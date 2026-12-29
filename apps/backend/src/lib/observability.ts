@@ -1,6 +1,10 @@
-import { runtimeUsageExhaustedMessage } from '@/lib/claude-code-preview/acp-refusal-notice'
+import {
+  isRuntimeAuthRequired,
+  runtimeUsageExhaustedMessage,
+} from '@/lib/claude-code-preview/acp-refusal-notice'
 import { normalizeError, sanitizeProperties } from '@/lib/observability-sanitize'
 import { recordTelemetryEvent } from '@/lib/telemetry/window'
+import { redactPath } from '@/otel/url'
 
 import type { ObservabilityProperties, Primitive } from '@/lib/observability-sanitize'
 import type { Context } from 'hono'
@@ -34,7 +38,7 @@ function requestContext(context: Context | undefined): Record<string, Primitive 
     user_id: contextValue(context, 'userId'),
     team_id: contextValue(context, 'teamId'),
     method: context.req.method,
-    path: context.req.path,
+    path: redactPath(context.req.path),
   })
 }
 
@@ -64,8 +68,16 @@ export function logError(
   properties?: ObservabilityProperties & { context?: Context },
   level: 'warn' | 'error' = 'error',
 ): void {
-  // An agent out of usage is an expected condition the user resolves, not a failure to page on.
-  logEvent(runtimeUsageExhaustedMessage(error) ? 'warn' : level, event, {
+  // An agent out of usage or refused its sign-in is for a person to resolve, not a failure to page on.
+  // Not `turnFailureCause`: it reads `AppError`, whose module imports this one.
+  const forAPerson =
+    runtimeUsageExhaustedMessage(error) ||
+    isRuntimeAuthRequired(error) ||
+    String((error as { code?: unknown } | null | undefined)?.code).endsWith(
+      'runtime_login_required',
+    )
+
+  logEvent(forAPerson ? 'warn' : level, event, {
     ...normalizeError(error),
     ...requestContext(properties?.context),
     ...properties,

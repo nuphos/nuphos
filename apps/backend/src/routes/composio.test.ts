@@ -789,6 +789,21 @@ describe('connecting a Microsoft account through Composio', () => {
     login: 'alice@outlook.test',
   })
 
+  // The stand-in's Teams profile answers without an email, so that login is the placeholder.
+  test.each([
+    { provider: 'outlook', existing: 'work@contoso.test', added: 'alice@outlook.test' },
+    { provider: 'microsoft-teams', existing: 'Microsoft account', added: 'Microsoft account' },
+  ])('adding a second $provider account keeps the first', async (row) => {
+    saved.push({ ...connection('alice', row.provider, 'ca_old'), login: row.existing })
+
+    expect((await connect(row.provider)).status).toBe(200)
+    expect(saved).toEqual([
+      expect.objectContaining({ login: row.existing, composioAccountId: 'ca_old' }),
+      expect.objectContaining({ login: row.added, composioAccountId: 'ca_new' }),
+    ])
+    expect(requests.filter((r) => r.method === 'DELETE')).toHaveLength(0)
+  })
+
   test('claiming records the mailbox address and keeps only the Composio account id', async () => {
     expect((await connect()).status).toBe(200)
     expect(saved).toEqual([

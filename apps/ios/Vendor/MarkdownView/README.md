@@ -21,3 +21,5 @@ Always on:
 - Bullets: radius 2.5 (3); depth 2 and deeper draw a ring, not a filled square.
 - Inline code corner radius 6 (5).
 - The quote bar is drawn behind the text.
+- Table cells are accessibility elements with their text as the label, read row
+  by row, with the first row as headers (UIKit).

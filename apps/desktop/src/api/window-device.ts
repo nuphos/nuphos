@@ -29,6 +29,7 @@ import type {
   LocalShareTrust,
   LocalShareInput,
   SignInAsk,
+  TeamComputer,
 } from './device-types.ts'
 
 export type WindowDeviceApi = {
@@ -90,6 +91,8 @@ export type WindowDeviceApi = {
   boxPause(deviceId: string, teamId: string): Promise<{ box: BoxStatus }>
   boxResume(deviceId: string, teamId: string): Promise<{ box: BoxStatus }>
   deviceRemove(deviceId: string, teamId: string): Promise<{ ok: true; machineLeft?: true }>
+  teamComputers(teamId: string): Promise<TeamComputer[]>
+  teamComputerRemove(teamId: string, ownerUserId: string, deviceId: string): Promise<void>
   deviceAppUpdate(deviceId: string, teamId: string): Promise<{ version: string }>
   boxClearCaches(deviceId: string, teamId: string): Promise<{ ok: true }>
   deviceSetAutoInstall(

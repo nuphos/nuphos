@@ -55,6 +55,21 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
 
 If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/runtimes/overview).
 
+## Skills from an imported Bot
+
+Skills that come with **Import from Grok Bot…** belong to the Bot you imported.
+Nuphos adds them only when you, its owner, have a turn:
+
+- in that Bot’s conversation
+- in a Task the Bot opened itself
+
+It doesn’t add them to Tasks opened by those Tasks, to other conversations, or
+to other people’s turns. This works only when the runtime is Claude Code. On
+other runtimes, such as Codex, these skills aren’t available.
+
+**Settings** → **Skills** doesn’t list them, and you can’t view, edit or remove
+them there after the import.
+
 ## Start from a template
 
 A template is a ready-made Bot for a common job, with its instructions already
@@ -131,6 +146,8 @@ A Bot talks in the personality you pick. Choose one in **Personality** when you 
 To change it later, open the Bot’s details, select **Edit Bot**, and pick a style in **Personality** on the **General** page. The personality section of the Bot’s instructions is rewritten at once, which you can see in **Advanced**. Select **Save** and the Bot follows it from its next turn. The rest of the instructions stay as they are. A Bot’s instructions are limited to 8,000 characters, so a style that would not fit is greyed out and says how many characters it is over. Shorten the instructions in **Advanced** to make it available.
 
 If you edit the personality section by hand in **Advanced**, **Personality** shows **Custom**. Picking a style then replaces that section from its heading to the end of the instructions, so keep your own rules above it. A Bot without a personality section gets one added at the end. You can also ask the Bot in its chat to change its tone.
+
+Saving instructions without the personality section, in **Edit Bot** or from the Bot itself, does not remove it: the section is added back and counts toward the 8,000 characters. A text that does not fit together with it is not saved.
 
 ## Pick a runtime and a model
 
@@ -218,7 +235,7 @@ A Bot is readable by its owner alone. A teammate who chats with your public Bot 
 
 ### See the chats teammates bring your Bot into
 
-If your Bot is public, teammates can talk to it without you. In the Desktop app you can read those chats.
+If your Bot is public, teammates can talk to it without you. You can read those chats in the Desktop, iPhone, iPad, and Android apps.
 
 1. Select the Bot’s name at the top of its chat to open **Bot details**.
 2. Find **Teammates’ chats**, below **Sub-tasks**. It appears only when there is at least one such chat.

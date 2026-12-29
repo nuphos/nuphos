@@ -30,6 +30,13 @@ export const teamRosterQuery = (
     staleTime: 60_000,
   })
 
+/** Every computer in the team, which only its administrators may read. */
+export const teamComputersQuery = (teamId: string) =>
+  queryOptions({
+    queryKey: queryKeys.teamComputers(teamId),
+    queryFn: () => api.teamComputers(teamId),
+  })
+
 /** The people in one chat, e.g. a channel's, which its `@` menu offers alone. */
 export const participantsQuery = (teamId: string, sessionId: string) =>
   queryOptions({

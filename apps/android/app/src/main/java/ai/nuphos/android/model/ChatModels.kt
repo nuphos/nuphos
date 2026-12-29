@@ -586,4 +586,9 @@ data class ComposerAttachment(
 data class ComposerSubmission(
     val text: String,
     val attachments: List<ComposerAttachment> = emptyList(),
+    /** The people [text] mentions, once each. */
+    val mentions: List<PersonMention> = emptyList(),
 )
+
+/** Someone picked from the `@` menu: `@[name]` in the text, and the id that notifies them. */
+data class PersonMention(val id: String, val name: String)

@@ -4,6 +4,7 @@ import { cutTitle, isSealedTitle } from '@/lib/identity/encryption'
 import { shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
 
+import { BOT_INSTRUCTIONS_LIMIT } from '../bot-instructions'
 import { carryBotPersona } from '../bot-persona'
 
 import { isBotChat } from './archive'
@@ -128,13 +129,14 @@ export type BotSelfUpdate = {
 
 // A Bot (a conversation with an avatar) edits its own name, face and
 // instructions. A Task has no avatar, so this never turns a Task into a Bot.
+// Returns what was stored, or false when there is no such Bot to write.
 export async function updateBotSelf(
   sessionId: string,
   userId: string,
   teamId: string | undefined,
   requested: BotSelfUpdate,
   via: 'update_self' | 'bot_import' = 'update_self',
-): Promise<boolean> {
+): Promise<BotSelfUpdate | false> {
   let update = requested
 
   if (update.botOnboarding && !update.instructions?.trim()) return false
@@ -146,10 +148,19 @@ export async function updateBotSelf(
       { projection: { instructions: 1 } },
     )
 
-    update = {
-      ...update,
-      instructions: carryBotPersona(current?.instructions, update.instructions),
-    }
+    const instructions = carryBotPersona(current?.instructions, update.instructions)
+    const { length } = instructions
+    const overBy = length - BOT_INSTRUCTIONS_LIMIT
+
+    // Callers check the text they got; the kept section can push the stored one past the limit.
+    if (overBy > 0)
+      throw new AppError(
+        400,
+        'invalid_request',
+        `The instructions are too long with the personality section kept: ${length} characters, ${overBy} over the ${BOT_INSTRUCTIONS_LIMIT} limit`,
+        { limit: BOT_INSTRUCTIONS_LIMIT, length, overBy },
+      )
+    update = { ...update, instructions }
   }
   const bot = await agentConversations().findOneAndUpdate(
     withTeamScope(
@@ -183,7 +194,7 @@ export async function updateBotSelf(
   // A photo the Bot wore until now is no longer its face.
   if (bot && update.avatar !== undefined) await pruneAvatars(bot._id.toHexString())
 
-  return bot !== null
+  return bot !== null && update
 }
 
 // Nests a conversation under another one, or stops nesting it when

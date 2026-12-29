@@ -1,3 +1,4 @@
+import { parseAtlasError } from '../../api'
 import { useReportVisibleError } from '../../components/VisibleErrorReporter'
 
 export type CommonProps = {
@@ -8,7 +9,9 @@ export type CommonProps = {
 }
 
 export function ErrorBlock({ message }: { message: string }) {
-  useReportVisibleError(message, 'linode_error_block')
+  const error = parseAtlasError(message)
 
-  return <div className="p-8 text-error text-[13px]">{message}</div>
+  useReportVisibleError(error.message, 'linode_error_block')
+
+  return <div className="p-8 text-error text-[13px]">{error.message}</div>
 }

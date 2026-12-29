@@ -26,6 +26,7 @@ useDb({ db: () => ({ collection: () => collection }) })
 const source = { sessionId: 's1', artifactId: 'tracker' }
 const live = {
   teamId: 't1',
+  source: { $exists: true },
   'source.sessionId': 's1',
   'source.artifactId': 'tracker',
   deletedAt: { $exists: false },

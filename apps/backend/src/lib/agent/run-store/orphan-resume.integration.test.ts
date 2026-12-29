@@ -17,6 +17,7 @@ useRedis({
 const {
   markAgentRunAdopting,
   mirrorAgentRunFrame,
+  reserveActiveAgentRunForSession,
   startAgentRunOwnership,
   streamAgentRunFromRedis,
   withAdoptingStream,
@@ -82,7 +83,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const sessionId = 'session'
     const streamId = randomUUID()
 
-    await markAgentRunAdopting(userId, streamId)
+    await markAgentRunAdopting(userId, sessionId, streamId)
     const response = await streamAgentRunFromRedis(userId, streamId, 0, {
       userId,
       sessionId,
@@ -145,7 +146,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const streamId = randomUUID()
     const startedAt = Date.now()
 
-    await markAgentRunAdopting(userId, streamId)
+    await markAgentRunAdopting(userId, sessionId, streamId)
     const response = await streamAgentRunFromRedis(userId, streamId, 0, {
       userId,
       sessionId,
@@ -160,6 +161,70 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
       'stream_unresumable',
       'atlas-stream-done',
     ])
+  }, 15_000)
+
+  test('waits for a parked turn that adopts late, as long as it holds its session claim', async () => {
+    const userId = `late-adopt-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    const releaseClaim = await reserveActiveAgentRunForSession(userId, sessionId, randomUUID())
+
+    await markAgentRunAdopting(userId, sessionId, streamId)
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+
+    let release: (() => void) | undefined
+    const registerTimer = setTimeout(() => {
+      release = startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
+      mirrorAgentRunFrame(
+        userId,
+        streamId,
+        `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
+      )
+    }, 9_000)
+
+    try {
+      expect(parseSseFrames(await response!.text())).toEqual([{ type: 'atlas-stream-done' }])
+    } finally {
+      clearTimeout(registerTimer)
+      release?.()
+      await releaseClaim?.()
+    }
+  }, 20_000)
+
+  test('fails fast once the parked turn ends, even if a new turn claims the session', async () => {
+    const userId = `ended-turn-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    const releaseClaim = await reserveActiveAgentRunForSession(userId, sessionId, randomUUID())
+    const startedAt = Date.now()
+
+    await markAgentRunAdopting(userId, sessionId, streamId)
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    await releaseClaim?.()
+    const releaseNext = await reserveActiveAgentRunForSession(userId, sessionId, randomUUID())
+
+    try {
+      const frames = parseSseFrames(await response!.text())
+
+      expect(Date.now() - startedAt).toBeLessThan(10_000)
+      expect(frames.map((frame) => frame.errorCode ?? frame.type)).toEqual([
+        'stream_unresumable',
+        'atlas-stream-done',
+      ])
+      expect(releaseNext).not.toBeNull()
+    } finally {
+      await releaseNext?.()
+    }
   }, 15_000)
 
   test('holds a slow POST preflight past 2.5s and attaches once the run registers', async () => {
