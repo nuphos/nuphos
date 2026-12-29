@@ -22,7 +22,8 @@ export const PAUSE_AFTER_FAILED_RUNS = 3
  * conversation too long for the model, a model the endpoint does not serve, an
  * agent CLI that cannot start, a signed-out agent, an agent that is gone, or a
  * Box its team's plan will not start. Undefined for anything
- * else, such as a usage limit.
+ * else, such as a usage limit or a model provider the computer could not reach:
+ * a slow or reset connection can work on the next run.
  */
 function lastingFailure(error: unknown): string | undefined {
   const setup = userSetupFailure(error)
@@ -38,7 +39,7 @@ function lastingFailure(error: unknown): string | undefined {
   )
     return error.message
 
-  if (setup) return USER_SETUP_MESSAGE[setup]
+  if (setup && setup !== 'provider_unreachable') return USER_SETUP_MESSAGE[setup]
   for (let cause = error; cause instanceof Error; cause = cause.cause)
     if (turnFailureCause(cause) === 'auth') {
       const renewUrl = subscriptionRenewUrl(cause)

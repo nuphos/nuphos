@@ -307,7 +307,7 @@ struct RuntimesPage: View {
             let desktopRuntimeId = waitsForThisIPhone(box) ? nil : device.desktopRuntimeId
             // Adding a runtime configures the computer, so it is for its managers, exactly as Desktop's + is.
             let addsRuntime = device.canAddRuntime && !waitsForThisIPhone(box)
-            let deletable = NewBox.deletable(isBox: device.box != nil, access: device.access)
+            let deletable = NewBox.deletable(isBox: device.box != nil, canDelete: device.canDelete, access: device.access)
             // Software has no chevron on the row, so the menu leads there instead.
             let softwareTarget = softwareTargets.first(where: { "device:\($0.deviceId)" == box.id })
             if desktopRuntimeId != nil || addsRuntime || deletable || softwareTarget != nil {

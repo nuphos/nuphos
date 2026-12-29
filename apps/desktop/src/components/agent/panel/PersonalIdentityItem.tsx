@@ -10,16 +10,16 @@ import type { PersonalCredential, PersonalCredentialProvider } from '../../../ty
 // the provider's bindings and counts like them.
 export function PersonalIdentityItem({
   provider,
-  personal,
+  accounts,
   value,
   onChange,
 }: {
   provider: PersonalCredentialProvider
-  personal: PersonalCredential[]
+  accounts: Pick<PersonalCredential, 'provider' | 'login'>[]
   value: CredentialSelectorControl['value']
   onChange: CredentialSelectorControl['onChange']
 }) {
-  const row = personalIdentityRow(provider, personal, value)
+  const row = personalIdentityRow(provider, accounts, value)
 
   if (!row) return null
 

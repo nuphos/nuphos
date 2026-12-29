@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
 import {
+  nuphosMcpConfigFile,
   nuphosMcpServersDelivery,
   patchClaudeMcpDelivery,
 } from '../image/claude-agent-acp/mcp-delivery.mjs'
@@ -68,15 +69,62 @@ test(
   },
 )
 
-test('the adapter passes the delivery next to the Claude Code it starts', () => {
+test('the adapter passes the delivery, writes the config file and removes it', () => {
   const anchor =
     '            pathToClaudeCodeExecutable: process.env.CLAUDE_CODE_EXECUTABLE ?? (await claudeCliPath()),\n'
-  const patched = patchClaudeMcpDelivery(`const options = {\n${anchor}};\n`)
+  const start =
+    '        const q = query({\n            prompt: input,\n            options,\n        });\n'
+  const started = '                initializationResult = await q.initializationResult();\n'
+  const patched = patchClaudeMcpDelivery(`const options = {\n${anchor}};\n${start}${started}`)
 
   assert.match(
     patched,
     /claudeCliPath\(\)\),\n {12}\.\.\.\(await nuphosMcpServersDelivery\(process\.env\.CLAUDE_CODE_EXECUTABLE\)\),\n/,
   )
   assert.match(patched, /^async function nuphosMcpServersDelivery\(/)
+  assert.match(patched, /await nuphosMcpConfigFile\(options\);/)
+  assert.match(patched, /options: nuphosMcp\.options \}/)
+  assert.match(
+    patched,
+    /await nuphosMcp\.remove\(\);\n {12}settingsManager\.dispose\(\);\n {12}throw error;/,
+  )
+  assert.match(patched, /initializationResult\(\)\.finally\(nuphosMcp\.remove\);/)
   assert.throws(() => patchClaudeMcpDelivery('const options = {};'), /executable handoff/)
+  assert.throws(() => patchClaudeMcpDelivery(anchor), /query start/)
+  assert.throws(() => patchClaudeMcpDelivery(`${anchor}${start}`), /initialization/)
+})
+
+test('on argv the servers are passed in a file only the user can read', async () => {
+  const sdk = { type: 'sdk', name: 'audit' }
+  const local = { type: 'stdio', command: 'cat', args: ['--key', 'one'], env: { KEY: 'two' } }
+  const remote = { type: 'http', url: 'https://example.com/mcp', headers: { Auth: 'three' } }
+  const options = {
+    mcpServersDelivery: 'argv',
+    env: { PATH: '/usr/bin' },
+    extraArgs: { 'replay-user-messages': '' },
+    mcpServers: { local, remote, sdk },
+  }
+  const { options: passed, remove } = await nuphosMcpConfigFile(options)
+  const file = passed.extraArgs['mcp-config']
+
+  try {
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { mcpServers: { local, remote } })
+    if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600)
+    assert.deepEqual(passed.mcpServers, { sdk })
+    assert.equal(passed.extraArgs['replay-user-messages'], '')
+    assert.equal(passed.env, options.env)
+    assert.equal(options.mcpServers.local, local)
+  } finally {
+    await remove()
+  }
+  assert.equal(existsSync(file), false)
+})
+
+test('over stdin, or with no server outside the adapter, the options are passed as they are', async () => {
+  for (const options of [
+    { mcpServers: { local: { env: { KEY: 'one' } } } },
+    { mcpServersDelivery: 'argv', mcpServers: { audit: { type: 'sdk' } } },
+    { mcpServersDelivery: 'argv' },
+  ])
+    assert.equal((await nuphosMcpConfigFile(options)).options, options)
 })

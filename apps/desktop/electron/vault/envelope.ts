@@ -42,20 +42,42 @@ export const isEnvelope = (value: string) => PREFIX.test(value)
  * anywhere in a string: a steer with files comes back as its envelope and then their names.
  * Each body stops where the next `e2e1.` begins and is at least OVERHEAD bytes long. A chat's
  * post in an agent's page follows the chat it is sealed for (the backend's `sealedFor`).
+ * `{59}` then `*`, since `{59,}` overflows V8's stack on a long message.
  */
 export const SEALED =
-  /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+)/g
+  // eslint-disable-next-line sonarjs/regex-complexity -- the simpler forms miss a long payload or end it in the wrong place
+  /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59}[\w-]*)+)(?<!e2e1(?=\.))(?!(?!e2e1\.)[\w-])/g
+
+/**
+ * The place every title and Bot's name is sealed for (nuphos/nuphos#7148), instead of its own
+ * conversation, so one opens wherever the backend quotes it: a list, a card, a prompt.
+ */
+export const NAME = 'name'
+const NAMED = `sealed-for:${NAME}:`
+
+export const holdsName = (text: string) => text.includes(NAMED)
+
+export const sealName = (teamKey: Buffer, version: number, teamId: string, name: string) =>
+  NAMED +
+  sealField(teamKey, version, { teamId, kind: 'message', recordId: NAME, field: 'text' }, name)
 
 /** The envelopes of a SEALED run. */
 export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
 
 /**
  * `text` with every run of envelopes as `open` gives it. A chat's post is written as the backend
- * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either.
+ * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either. A
+ * `text` that is one such run, as a title is, is in neither, nor is one that is not `quoted`.
  */
-export const openRuns = (text: string, open: (run: string, chatId?: string) => string) =>
-  text.replace(SEALED, (_, chatId: string | undefined, run: string) =>
-    chatId ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1) : open(run),
+export const openRuns = (
+  text: string,
+  open: (run: string, chatId?: string) => string,
+  quoted = true,
+) =>
+  text.replace(SEALED, (whole, chatId: string | undefined, run: string) =>
+    chatId && quoted && whole !== text
+      ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1)
+      : open(run, chatId),
   )
 
 /** A chat's post opened for an agent. One that cannot open says so, and the rest still reads. */

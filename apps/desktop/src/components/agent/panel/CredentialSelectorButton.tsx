@@ -12,6 +12,7 @@ import { expandAll, setAll, withoutAll } from './allSelection'
 import { allCredentialAccess, emptyCredentialAccess } from './credentialAccess'
 import { buildDeviceCredentialSections, selectAllDevices, shownDevices } from './credentialSections'
 import { countSelectedCredentials, countTotalCredentials } from './credentialSelectorButtonCounts'
+import { selectedCountText } from './credentialSelectorButtonCountText'
 import { useCredentialSections } from './credentialSelectorButtonHooks'
 import { CredentialSelectorSectionList } from './credentialSelectorButtonSections'
 import { personalRows, setAllPersonal } from './personalIdentity'
@@ -162,7 +163,7 @@ function SelectionButton({
             {/* Under All the switch below already says so. */}
             {!all && (
               <div className="text-[11.5px] text-tertiary">
-                {t('{picked} of {total} selected', { picked: selectedCount, total: totalCount })}
+                {selectedCountText(devices, selectedCount, totalCount)}
               </div>
             )}
           </div>
@@ -231,7 +232,8 @@ function SelectionButton({
             sections={sections}
             value={value}
             unseen={unseen}
-            personal={personalIdentity && menuOpen ? personal : null}
+            // Drawn from the options, like the count: also before the accounts are read, or if that fails.
+            personal={personalIdentity ? (personal ?? []) : null}
             ownCredentials={options.personalCredentials ?? []}
             onChange={onChange}
           />

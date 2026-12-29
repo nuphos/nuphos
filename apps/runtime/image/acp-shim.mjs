@@ -15,7 +15,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -33,8 +33,12 @@ import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import {
   openCodeBuild,
+  openCodeConfig,
   openCodeEndpoint,
   openCodeEvents,
+  openCodeParent,
+  openCodeToolInput,
+  openCodePermissionReply,
   openCodeInitializeCache,
   openCodePermissions,
   openCodeRefusal,
@@ -83,35 +87,56 @@ function customArgs(json) {
   }
 }
 
-// The name Grok has for our `nuphos-tools` server, new at every open: a server in the user's
-// own configuration can take the place of one with a name it knows.
-let grokTools
+// The name Grok or Oh My Pi has for our `nuphos-tools` server, new at every open: a server in the
+// user's own configuration can take the place of one with a name it knows.
+let nuphosTools
 
-function grokMcpServers(servers) {
-  grokTools = undefined
+function renameNuphosTools(servers) {
+  nuphosTools = undefined
   return servers.map((server) => {
     if (server?.name !== 'nuphos-tools') return server
-    grokTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
-    return { ...server, name: grokTools }
+    nuphosTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
+    return { ...server, name: nuphosTools }
   })
 }
 
+// The calls that can answer the channel that woke an automatic turn.
+const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
+
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
-// tool and nests its input where the backend does not read them. The calls that can answer
-// the channel that woke an automatic turn are put in the shape it reads.
+// tool and nests its input where the backend does not read them. The channel tools are put
+// in the shape it reads.
 function grokChannelCall(message) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
   const tool =
-    grokTools &&
+    nuphosTools &&
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
-    ['channel_read', 'channel_post', 'message_react'].find(
-      (name) => call.rawInput?.tool_name === `${grokTools}__${name}`,
-    )
+    CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${nuphosTools}__${name}`)
   if (tool)
     Object.assign(call, {
       title: `mcp__nuphos-tools__${tool}`,
       rawInput: call.rawInput.tool_input,
     })
+  return message
+}
+
+// Oh My Pi announces an MCP call as `mcp__<server>_<tool>`, dashes as underscores, and asks about
+// it by its id alone; one its shell runs it asks about as `<server>/<tool>`, under an `omp-side:`
+// id of its own. The channel tools are named here as the backend reads them.
+function ompChannelCall(message) {
+  const call =
+    message.method === 'session/request_permission'
+      ? message.params.toolCall
+      : message.params?.update?.sessionUpdate === 'tool_call' && message.params.update
+  const tool =
+    nuphosTools &&
+    call &&
+    CHANNEL_TOOLS.find((name) =>
+      call.name === undefined
+        ? call.toolCallId?.startsWith('omp-side:') && call.title === `${nuphosTools}/${name}`
+        : call.name === `mcp__${nuphosTools.replaceAll('-', '_')}_${name}`,
+    )
+  if (tool) call.name = call.title = `mcp__nuphos-tools__${tool}`
   return message
 }
 
@@ -133,7 +158,7 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
-    mcpServers: (_env, servers) => grokMcpServers(servers),
+    mcpServers: (_env, servers) => renameNuphosTools(servers),
     offers: (message) => [grokChannelCall(message)],
   },
   antigravity: {
@@ -168,17 +193,30 @@ export const PROVIDERS = {
   opencode: {
     name: 'OpenCode',
     command: ['opencode', 'acp'],
-    home: (providerHome, sessionHome, env, session) => ({
+    home: (providerHome, sessionHome, env, session, mcpServers) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
       // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
       // link in a conversation's home is often longer, so name the file it leads to (#8349).
       ...(process.platform === 'win32' && sessionHome && !env.OPENCODE_DB
         ? { OPENCODE_DB: join(providerHome, '.local', 'share', 'opencode', 'opencode.db') }
         : {}),
-      ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS),
+      ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS, mcpServers),
     }),
-    // The hidden skills are read when OpenCode starts: another list needs another process.
-    boundTo: (session) => session?.NUPHOS_HIDDEN_SKILLS ?? '',
+    // The hidden skills and the MCP servers' rules are read when OpenCode starts: another list
+    // needs another process, and so does another directory, whose config the rules follow.
+    boundTo: (session, mcpServers, cwd) =>
+      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', mcpServers, mcpServers.length && cwd]),
+    // The servers' rules are written after the person's, so those are read first.
+    prepare: async (env, { runtimeEnv, session, mcpServers, cwd, readConfig }) => {
+      const theirs = await readConfig(
+        env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
+        { ...env, OPENCODE_CONFIG_CONTENT: runtimeEnv.OPENCODE_CONFIG_CONTENT ?? '' },
+        cwd,
+      )
+      if (!theirs) return env
+      const hidden = session?.NUPHOS_HIDDEN_SKILLS
+      return { ...env, ...openCodePermissions(runtimeEnv, hidden, mcpServers, theirs) }
+    },
     // OpenCode keeps its login (auth.json) and its sessions in XDG_DATA_HOME/opencode,
     // and provider settings such as Bedrock's region in XDG_CONFIG_HOME/opencode. Only
     // those directories are shared with the runtime home; the rest of the XDG
@@ -286,15 +324,27 @@ export const PROVIDERS = {
   },
   omp: {
     name: 'Oh My Pi',
-    command: ['omp', 'acp'],
+    // Its default approves MCP tools, file writes and code by itself; this asks the conversation.
+    command: ['omp', 'acp', '--approval-mode', 'always-ask'],
     // Its credential store (agent.db), settings and sessions, under the OS home. Oh My Pi also
     // reads Pi's PI_CODING_AGENT_DIR, which a computer set up for Pi may have, so its agent
     // directory is pinned to its own one there.
-    home: (runtimeHome) => ({ PI_CODING_AGENT_DIR: join(runtimeHome, '.omp', 'agent') }),
+    // omp-config.yml comes last, over the user's own settings and any files the env names.
+    home: (runtimeHome, _sessionHome, runtimeEnv) => ({
+      PI_CODING_AGENT_DIR: join(runtimeHome, '.omp', 'agent'),
+      PI_CONFIG_FILES: [
+        runtimeEnv.PI_CONFIG_FILES,
+        fileURLToPath(new URL('./omp-config.yml', import.meta.url)),
+      ]
+        .filter(Boolean)
+        .join(delimiter),
+    }),
     shared: ['.omp'],
     // No system prompt parameter over ACP: the instructions lead the first prompt.
     instruct: null,
     serialPrompts: true,
+    mcpServers: (_env, servers) => renameNuphosTools(servers),
+    offers: (message) => [ompChannelCall(message)],
   },
   custom: {
     name: 'Custom agent',
@@ -347,7 +397,7 @@ export function sessionContext(params) {
   return context && typeof context === 'object' ? context : undefined
 }
 
-export function agentEnv(provider, context, runtimeEnv = process.env) {
+export function agentEnv(provider, context, runtimeEnv = process.env, mcpServers = []) {
   const providerHome = runtimeEnv.NUPHOS_AGENT_HOME || runtimeEnv.HOME || homedir()
   const env = Object.fromEntries(
     Object.entries(context?.env ?? {}).filter(
@@ -371,6 +421,7 @@ export function agentEnv(provider, context, runtimeEnv = process.env) {
       sessionHome.NUPHOS_SESSION_HOME,
       runtimeEnv,
       context?.env,
+      mcpServers,
     ),
   }
 }
@@ -643,6 +694,8 @@ export function runShim({
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
   readOpenCodeRefusal = openCodeRefusal,
+  // OpenCode's merged config for a session's directory (spec.prepare).
+  readOpenCodeConfig = openCodeConfig,
   // OpenCode's event stream, for the retries and errors of a turn's model requests.
   watchOpenCodeEvents = openCodeEvents,
   // How long a prompt waits for its session's MCP servers (spec.mcpReady).
@@ -712,16 +765,67 @@ export function runShim({
   // streams, by directory, that report its model requests' retries and errors.
   const timings = new Map()
   const eventStreams = new Map()
+  // OpenCode's ACP layer drops a permission request from a subagent's session, which then
+  // waits for good, so the shim asks for it under the session that started the subagent.
+  const subagentAsks = new Map()
+  // OpenCode's request for an MCP tool names the call but not its arguments, which the person
+  // answering needs. Unread, none are sent: `{}` would replace the ones the call's update shows.
+  const hasArguments = (toolCall) => Object.keys(toolCall.rawInput ?? {}).length > 0
+  const withArguments = async (endpoint, directory, sessionId, toolCall) => {
+    if (hasArguments(toolCall)) return toolCall
+    const { rawInput: _, ...rest } = toolCall
+    const input = await openCodeToolInput(endpoint, sessionId, toolCall.toolCallId, directory)
+    return input ? { ...rest, rawInput: input } : rest
+  }
+  const askForSubagent = async (endpoint, directory, asked) => {
+    let sessionId = asked.sessionID
+    while (sessionId && !sessionDirectories.has(sessionId))
+      sessionId = await openCodeParent(endpoint, sessionId, directory)
+    // OpenCode asks for its ACP sessions itself.
+    if (!sessionId || sessionId === asked.sessionID) return
+    const id = `nuphos-shim-${String(++nextId)}`
+    subagentAsks.set(id, { endpoint, directory, permissionId: asked.id })
+    const toolCall = await withArguments(endpoint, directory, asked.sessionID, {
+      toolCallId: asked.tool?.callID ?? asked.id,
+      title: asked.metadata?.command ?? asked.permission,
+      status: 'pending',
+      rawInput: asked.metadata,
+    })
+    write({
+      jsonrpc: '2.0',
+      id,
+      method: 'session/request_permission',
+      params: {
+        sessionId,
+        toolCall,
+        options: [
+          { optionId: 'once', kind: 'allow_once', name: 'Allow once' },
+          { optionId: 'always', kind: 'allow_always', name: 'Always allow' },
+          { optionId: 'reject', kind: 'reject_once', name: 'Reject' },
+        ],
+      },
+    })
+  }
+  const answerSubagent = ({ endpoint, directory, permissionId }, optionId) =>
+    openCodePermissionReply(
+      endpoint,
+      permissionId,
+      optionId === 'once' || optionId === 'always' ? optionId : 'reject',
+      directory,
+    ).catch((error) => log(`subagent permission reply failed: ${error.message}`))
   const followEvents = (sessionId) => {
     const directory = sessionDirectories.get(sessionId)
     if (!agentEndpoint || !directory || eventStreams.has(directory)) return
     // A stream that ends or never connects is dropped, so the directory's next prompt follows
     // it again.
     const follower = {}
+    const endpoint = agentEndpoint
     follower.stop = watchOpenCodeEvents(
-      agentEndpoint,
+      endpoint,
       directory,
       (event) => {
+        if (event?.type === 'permission.asked')
+          return void askForSubagent(endpoint, directory, event.properties)
         for (const [session, timing] of timings) {
           const seen = openCodeTurnEvent(event, session)
           if (!seen) continue
@@ -971,6 +1075,17 @@ export function runShim({
         id: message.id,
         result: { outcome: { outcome: 'selected', optionId: allow.optionId } },
       })
+    if (
+      message.method === 'session/request_permission' &&
+      agentEndpoint &&
+      !hasArguments(message.params.toolCall)
+    )
+      return void withArguments(
+        agentEndpoint,
+        sessionDirectories.get(sessionId),
+        sessionId,
+        message.params.toolCall,
+      ).then((toolCall) => write({ ...message, params: { ...message.params, toolCall } }))
     if (kind === 'config_option_update')
       rememberModel(sessionId, message.params.update.configOptions)
     const timing = message.method === 'session/update' && timings.get(sessionId)
@@ -1263,16 +1378,32 @@ export function runShim({
     const { [SPAWN_ENV_META]: spawnEnv, ...openMeta } = message.params?._meta ?? {}
     // This process's own, which its credential bridge and skill sync read.
     if (spawnEnv) Object.assign(runtimeEnv, spawnEnv)
-    const env = context?.env || spawnEnv ? agentEnv(provider, context, runtimeEnv) : undefined
-    const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env) ?? ''}`
+    const servers = spec.boundTo
+      ? (message.params?.mcpServers ?? []).map((server) => server.name).sort()
+      : []
+    const env =
+      context?.env || spawnEnv || servers.length
+        ? agentEnv(provider, context, runtimeEnv, servers)
+        : undefined
+    const cwd = message.params?.cwd
+    const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env, servers, cwd) ?? ''}`
     if (env && (spawnEnv || bound !== boundHome)) {
       // The agent runs under the runtime's own env (a warmed one under the pool's), or
       // the previous actor's when a teammate now acts in the conversation; restart it
       // under this one's before it opens the session. The client already holds the
       // initialize answer.
       boundHome = bound
-      if (!(await adopt(env, message.params?.cwd))) {
-        await start(env)
+      const ready = servers.length
+        ? await spec.prepare(env, {
+            runtimeEnv,
+            session: context?.env,
+            mcpServers: servers,
+            cwd,
+            readConfig: readOpenCodeConfig,
+          })
+        : env
+      if (!(await adopt(ready, cwd))) {
+        await start(ready)
         if (restarting) await restarting
         if (initialize) await request('initialize', initialize.params)
       }
@@ -1343,6 +1474,11 @@ export function runShim({
   const handle = async (message) => {
     trace('client', message)
     if (restarting) await restarting
+    const asked = message.method === undefined && subagentAsks.get(message.id)
+    if (asked) {
+      subagentAsks.delete(message.id)
+      return void answerSubagent(asked, message.result?.outcome?.optionId)
+    }
     // What the agent would do without asking the conversation is answered here instead.
     const refusal = spec.refuse?.(message)
     if (refusal) return void refusal.forEach(write)
