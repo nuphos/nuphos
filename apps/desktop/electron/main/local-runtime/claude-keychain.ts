@@ -17,14 +17,14 @@ export function claudeKeychainService(env: NodeJS.ProcessEnv): string {
 /** The env that selects the entry this Claude Code version reads. Before 2.1.144 it has no
  *  CLAUDE_SECURESTORAGE_CONFIG_DIR and keys the entry by CLAUDE_CONFIG_DIR alone, so a terminal
  *  sign-in does not reach it. */
-export function claudeSignInEnv(
+export function claudeSignInEnv<Env extends NodeJS.ProcessEnv | undefined>(
   version: string | void,
-  env: NodeJS.ProcessEnv | undefined,
-): NodeJS.ProcessEnv | undefined {
+  env: Env,
+): Env {
   if (!env || !version || !olderThan(version, '2.1.144')) return env
   const { CLAUDE_SECURESTORAGE_CONFIG_DIR: _ignored, ...read } = env
 
-  return read
+  return read as Env
 }
 
 /** `security` exits with errSecItemNotFound once no entry matches. */

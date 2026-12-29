@@ -5,6 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { mock, test } from 'node:test'
 
+import type { TestContext } from 'node:test'
+
 /** What the fake CLI prints for --version, and the one Keychain entry that exists. */
 let cli = { version: '', entry: '' }
 
@@ -27,17 +29,20 @@ mock.module('node:child_process', {
 })
 const { probeAgentCli } = await import('./agent-cli.ts')
 const { claudeKeychainService } = await import('./claude-keychain.ts')
+const { createUsageSampler } = await import('./usage-sampler.ts')
+
+function onMac(t: TestContext): void {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+
+  t.after(() => Object.defineProperty(process, 'platform', platform))
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
+}
 
 test('the probe reads the Keychain entry this Claude Code version reads', async (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-claude-probe-'))
-  const platform = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
-
-  t.after(() => {
-    Object.defineProperty(process, 'platform', platform)
-    rmSync(dir, { recursive: true, force: true })
-  })
+  onMac(t)
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(path.join(dir, 'claude'), '', { mode: 0o700 })
-  Object.defineProperty(process, 'platform', { value: 'darwin' })
   const home = path.join(dir, 'claude-home')
   const terminal = claudeKeychainService({})
   const own = claudeKeychainService({ CLAUDE_CONFIG_DIR: home })
@@ -52,5 +57,35 @@ test('the probe reads the Keychain entry this Claude Code version reads', async 
     const status = await probeAgentCli('claude-code', { PATH: dir, HOME: dir }, home)
 
     assert.equal(status.installed && status.loggedIn, loggedIn, `${version} with ${entry}`)
+  }
+})
+
+test('the usage meter reads the same entry as the probe', async (t) => {
+  onMac(t)
+  const home = '/nuphos/claude-home'
+  const terminal = claudeKeychainService({})
+  const own = claudeKeychainService({ CLAUDE_CONFIG_DIR: home })
+
+  for (const [version, entry] of [
+    ['2.1.143', own],
+    ['2.1.144', terminal],
+  ] as const) {
+    let read = ''
+    const agent = { cli: { installed: true, path: 'claude', version, loggedIn: true } }
+    const sampler = createUsageSampler(
+      { 'claude-code': { ...agent, generation: 0 } } as unknown as Parameters<
+        typeof createUsageSampler
+      >[0],
+      {
+        userEnv: async () => ({}),
+        agentHome: () => home,
+        readUsage: async (_provider, env) => void (read = claudeKeychainService(env)),
+      },
+      () => {},
+    )
+
+    await sampler.sample('claude-code')
+    sampler.stop()
+    assert.equal(read, entry, version)
   }
 })
