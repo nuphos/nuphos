@@ -11,6 +11,7 @@ import { logError, logEvent } from '@/lib/observability'
 
 import { pauseTrigger } from './trigger-executor-authorization'
 import { recordDroppedFire, runDeps, triggerIdOf } from './trigger-missed-runs'
+import { isAgentUnreported } from './turn-offline'
 
 import type { Delivered, TriggerRunDeps } from './trigger-missed-runs'
 
@@ -104,13 +105,19 @@ export async function recordFailedFires(
   const reason = offline ? undefined : lastingFailure(error)
 
   if (!offline && !reason) return
+  const absent = isAgentUnreported(error) ? (error as AppError).message : undefined
+
   for (const message of messages) {
     const triggerId = triggerIdOf(message)
 
     if (!triggerId) continue
     try {
       if (reason) await recordFailedFire(triggerId, reason, deps)
-      else await recordDroppedFire(triggerId, new Date(message.receivedAt), deps)
+      else {
+        const firedAt = new Date(message.receivedAt)
+
+        await recordDroppedFire(triggerId, firedAt, deps, 'did-not-run', absent)
+      }
     } catch (err) {
       logError('agent.trigger.dropped_fire_record_failed', err, { trigger_id: triggerId })
     }

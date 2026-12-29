@@ -43,6 +43,10 @@ export function boxRows(usage: BoxUsage, devices: AgentDevice[]): BoxRow[] {
   return rows
 }
 
+/** Whether running computers use all of the plan's vCPU. A team without a plan (0) has no limit to reach. */
+export const atVcpuLimit = (used: number | null, limit: number | null) =>
+  used !== null && limit !== null && limit > 0 && used >= limit
+
 /** What can't start now: one of the viewer's paused Boxes that doesn't fit, else a new Box. */
 export function blockedStart(usage: BoxUsage, rows: BoxRow[]): string | null {
   if (usage.usedVcpus === null || usage.limitVcpus === null) return null

@@ -44,7 +44,7 @@ Nuphos 透過 **OIDC 工作負載身分識別聯合**連上 Azure。你在 Entra
 
 ## 代理能為你做什麼
 
-代理會在你指派的角色範圍內，透過 Azure Resource Manager 操作訂用帳戶：檢查資源、將資源與你其他[已連接的帳號](/zh-Hant/connectors/overview)交叉比對，並在進行高風險變更之前請求你的[核准](/zh-Hant/use/approvals)。
+代理會在你指派的角色範圍內，透過 Azure Resource Manager 操作訂用帳戶：檢查資源、將資源與你其他[已連接的帳號](/zh-Hant/connectors/overview)交叉比對，並在進行高風險變更之前請求你的[核准](/zh-Hant/use/approvals)（完整存取除外）。
 
 ## 缺少雲端權限
 
@@ -54,7 +54,7 @@ Nuphos 透過 **OIDC 工作負載身分識別聯合**連上 Azure。你在 Entra
 
 - **你指派的 RBAC 角色**是最外層的上限。如果只想讓代理查看，就指派 Reader。
 - **硬性邊界：誰可以使用。** 只有團隊**管理員**可以綁定訂用帳戶。它一開始是連接它的成員的個人連接器，該成員可以用**切換為共用連接器**分享它（請見[存取控制](/zh-Hant/security/access-control)）。共用之後，任何管理員都可以移除訂用帳戶。
-- **軟性邊界：代理可以用它做什麼。** 指派的 RBAC 角色會限制存取範圍。具破壞性或高風險的雲端變更會等待你的核准，個別動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)處理。請見[核准](/zh-Hant/use/approvals)。
+- **軟性邊界：代理可以用它做什麼。** 指派的 RBAC 角色會限制存取範圍。在完整存取之外，具破壞性或高風險的雲端變更會等待你的核准，個別動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)處理。請見[核准](/zh-Hant/use/approvals)。
 
 ## 小提醒
 
