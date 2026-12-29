@@ -5,6 +5,7 @@ import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.SseClient
 import ai.nuphos.android.data.SseEvent
 import ai.nuphos.android.model.AgentConversationDetail
+import ai.nuphos.android.model.ChatMessage
 import ai.nuphos.android.model.ChatPart
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -16,15 +17,21 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import okhttp3.Request
 import okio.Buffer
 import org.junit.*
 import org.junit.Assert.*
+import org.junit.rules.TemporaryFolder
 
 /** A message sent while the agent is busy, and refused by the running turn, waits in the server queue. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RefusedSteeringTest {
+    @get:Rule val folder = TemporaryFolder()
+    /** What the app keeps on the device from one launch to the next. */
+    private val device by lazy { LaunchChats(folder.newFolder("launch-chats")) }
+
     @Before fun setup() { AiAccess.activate("fixture-steer"); AiAccess.grant("fixture-steer") }
     @After fun cleanup() { AiAccess.revoke(); Dispatchers.resetMain() }
 
@@ -51,6 +58,11 @@ class RefusedSteeringTest {
         val live = Channel<SseEvent>(Channel.UNLIMITED)
         var liveEnded = false
         var liveRequests = 0
+        var offline = false
+        var running = true
+        var waiting = emptyList<String>()
+        var stored = emptyList<ChatMessage>()
+        var firstIndex = 0
 
         fun steer(text: String): String { steered += text; throw AgentChatApi.Conflict.Other(code, "Refused", 409) }
         fun answer(request: Request): Flow<SseEvent> {
@@ -64,23 +76,41 @@ class RefusedSteeringTest {
             assertEquals(true, body["clientCapabilities"]!!["serverQueue"]?.boolValue)
             return answers[sent.size - 1]
         }
-        fun detail() = AgentConversationDetail(agentRuntime = "openab", isOwner = true, canRespondToRun = true,
+        /** The server has the message it was last sent. */
+        fun stores() { stored = listOf(ChatMessage.user(sent.last().second).copy(id = sent.last().first)) }
+        fun queue(): AgentChatApi.Queue {
+            if (offline) throw IOException("offline")
+            return AgentChatApi.Queue(waiting.map { AgentChatApi.QueuedMessage(it, true, "") })
+        }
+        fun detail() = if (offline) throw IOException("offline") else AgentConversationDetail(agentRuntime = "openab", isOwner = true, canRespondToRun = true,
+            messages = stored, messagesFirstIndex = firstIndex, activeRun = AgentConversationDetail.ActiveRun("live").takeIf { running },
             runtimeState = JsonValue.parse("""{"schemaVersion":2,"phase":"running","actions":{"reply":false,"send":false,"steer":true}}"""))
     }
 
-    private suspend fun TestScope.busyChat(server: Server): ChatSession {
+    private suspend fun TestScope.openChat(server: Server, kept: LaunchChats? = device): ChatSession {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val chat = ChatSession("fixture-steer", "team", "chat", readBypass = { _, _ -> false }, aiAllowed = { true },
             readDetail = { _, _, _ -> server.detail() }, readEvents = server::answer,
-            steerRuntime = { _, _, _, text -> server.steer(text) }, writeTranscript = { _, _, _, _, _, _ -> null })
+            steerRuntime = { _, _, _, text -> server.steer(text) }, writeTranscript = { _, _, _, _, _, _ -> null }, kept = kept)
+        val queue: suspend () -> AgentChatApi.Queue = { server.queue() }
+        ServerQueueStore::class.java.getDeclaredField("read").apply { isAccessible = true }.set(chat.serverQueue, queue)
+        chat.activateQueue { true }
         chat.load(); settle()
-        ChatSession::class.java.getDeclaredMethod("startTurn", ChatSession.TurnOptions::class.java).apply { isAccessible = true }
-            .invoke(chat, ChatSession.TurnOptions("live", explicitResume = true))
+        return chat
+    }
+    private suspend fun TestScope.busyChat(server: Server, kept: LaunchChats? = device): ChatSession {
+        val chat = openChat(server, kept)
         frames(server, """{"type":"start","messageId":"reply"}""", """{"type":"text-start","id":"t"}""", """{"type":"text-delta","id":"t","delta":"Working"}""")
         assertTrue(chat.isStreaming)
         assertTrue("the turn takes no steering", chat.canSteer)
         return chat
     }
+    /** The chat is on screen for this long, and reads the server as it does there. */
+    private fun TestScope.onScreen(chat: ChatSession, millis: Long) {
+        val reads = launch(Dispatchers.Main) { chat.pollWhileIdle() }
+        advanceTimeBy(millis); runCurrent(); reads.cancel(); runCurrent()
+    }
+    private fun relaunch(chat: ChatSession) { chat.disposeForConsent(); AiAccess.activate("fixture-steer"); AiAccess.grant("fixture-steer") }
     private fun TestScope.settle() { advanceTimeBy(1_000); runCurrent() }
     private fun TestScope.frames(server: Server, vararg data: String) { data.forEach { server.live.trySend(SseEvent(data = it)) }; settle() }
     private fun reply(chat: ChatSession) = chat.messages.flatMap { it.parts }.filterIsInstance<ChatPart.Text>().joinToString("") { it.text }
@@ -110,7 +140,7 @@ class RefusedSteeringTest {
             assertEquals("one message, one id", 1, server.sent.toSet().size)
             assertEquals("a refused message is steered once", 1, server.steered.size)
             assertTrue(chat.queued.isEmpty())
-            chat.disposeForConsent(); AiAccess.activate("fixture-steer"); AiAccess.grant("fixture-steer")
+            relaunch(chat)
         }
     }
 
@@ -123,8 +153,122 @@ class RefusedSteeringTest {
             assertEquals(listOf("Also this"), chat.queued)
             assertTrue("Retry settles it", chat.retryQueued()); settle()
             assertTrue(chat.queued.isEmpty())
-            chat.disposeForConsent(); AiAccess.activate("fixture-steer"); AiAccess.grant("fixture-steer")
+            relaunch(chat)
         }
+    }
+
+    @Test fun aLostAnswerIsSettledByTheNextRead() = runTest {
+        for (inQueue in listOf(true, false)) {
+            val server = Server(UNAVAILABLE, dropped)
+            val chat = busyChat(server)
+            assertTrue(chat.send("Also this")); settle()
+            assertFalse(chat.canTakeQueued(0))
+            if (inQueue) server.waiting = listOf(server.sent.single().first) else server.stores()
+            onScreen(chat, 40_000)
+            assertTrue("the server has it", chat.queued.isEmpty())
+            assertFalse(chat.steeringRetryRequired)
+            assertNull(chat.error)
+            assertEquals("it is sent once", 1, server.sent.size)
+            relaunch(chat)
+        }
+    }
+
+    @Test fun retryDoesNotSendAMessageThatArrived() = runTest {
+        val server = Server(UNAVAILABLE, dropped)
+        val chat = busyChat(server)
+        assertTrue(chat.send("Also this")); settle()
+        server.stores()
+        assertTrue(chat.retryQueued()); settle()
+        assertTrue("the server has it", chat.queued.isEmpty())
+        assertFalse(chat.steeringRetryRequired)
+        assertEquals("it would run twice", 1, server.sent.size)
+        chat.disposeForConsent()
+    }
+
+    @Test fun aMessageTheServerNeverStoredCanBeTakenBack() = runTest {
+        val server = Server(UNAVAILABLE, dropped)
+        val chat = busyChat(server)
+        assertTrue(chat.send("Also this")); settle()
+        server.offline = true
+        onScreen(chat, 3_600_000)
+        assertFalse("offline, nothing is known", chat.canTakeQueued(0))
+        server.offline = false
+        onScreen(chat, 10_000)
+        assertFalse("a turn that runs may still store it", chat.canTakeQueued(0))
+        server.running = false; server.firstIndex = 500
+        onScreen(chat, 10_000)
+        assertFalse("the read does not reach back to it", chat.canTakeQueued(0))
+        server.firstIndex = 0
+        onScreen(chat, 10_000)
+        assertEquals("the text is kept", listOf("Also this"), chat.queued)
+        assertTrue("nothing has it", chat.canTakeQueued(0))
+        assertTrue("Retry is still there", chat.steeringRetryRequired)
+        chat.removeQueued(0)
+        assertTrue(chat.queued.isEmpty())
+        assertEquals("it is not sent by itself", 1, server.sent.size)
+        relaunch(chat)
+        assertTrue("it does not come back", openChat(server).queued.isEmpty())
+    }
+
+    @Test fun aRequestMayStillStoreItsMessageForAWhile() = runTest {
+        val server = Server(UNAVAILABLE, dropped)
+        // Nothing kept: a write to the device takes real time, which the clock here would jump over.
+        val chat = busyChat(server, kept = null)
+        assertTrue(chat.send("Also this")); settle()
+        server.running = false
+        onScreen(chat, 20_000)
+        assertFalse(chat.canTakeQueued(0))
+        onScreen(chat, 20_000)
+        assertTrue(chat.canTakeQueued(0))
+        chat.disposeForConsent()
+    }
+
+    @Test fun aClosedAppKeepsTheMessage() = runTest {
+        val silent: Flow<SseEvent> = Channel<SseEvent>().receiveAsFlow()
+        for (unclear in listOf(silent, dropped)) for (arrived in listOf(true, false)) {
+            val server = Server(UNAVAILABLE, unclear, queued, queued)
+            val chat = busyChat(server)
+            assertTrue(chat.send("Also this")); assertTrue(chat.send("And that")); settle()
+            assertEquals(1, server.sent.size)
+            relaunch(chat)
+            if (arrived) server.stores()
+            val again = openChat(server)
+            if (arrived) assertEquals("the read settles the first, and the next one follows", listOf("Also this", "And that"), server.sent.map { it.second })
+            else {
+                assertEquals("the texts are kept", listOf("Also this", "And that"), again.queued)
+                assertFalse("it may have arrived", again.canTakeQueued(0))
+                assertTrue(again.steeringRetryRequired)
+                assertTrue(again.retryQueued()); settle()
+                assertEquals("the message keeps its id", server.sent[0], server.sent[1])
+                assertEquals("And that", server.sent[2].second)
+            }
+            assertTrue(again.queued.isEmpty())
+            relaunch(again)
+            assertTrue("nothing waits any more", openChat(server).queued.isEmpty())
+        }
+    }
+
+    @Test fun aClosedAppGivesBackAMessageTheServerNeverStored() = runTest {
+        val server = Server(UNAVAILABLE, dropped)
+        val chat = busyChat(server)
+        assertTrue(chat.send("Also this")); settle()
+        relaunch(chat)
+        server.running = false
+        val again = openChat(server)
+        assertFalse(again.canTakeQueued(0))
+        onScreen(again, 40_000)
+        assertEquals("the text is kept", listOf("Also this"), again.queued)
+        assertTrue(again.canTakeQueued(0))
+        again.disposeForConsent()
+    }
+
+    @Test fun signingOutForgetsTheMessage() = runTest {
+        val server = Server(UNAVAILABLE, dropped)
+        val chat = busyChat(server)
+        assertTrue(chat.send("Also this")); settle()
+        relaunch(chat)
+        device.forget("fixture-steer")
+        assertTrue(openChat(server).queued.isEmpty())
     }
 
     @Test fun aMessageTheQueueRefusesCanBeTakenBack() = runTest {
@@ -193,7 +337,7 @@ class RefusedSteeringTest {
             frames(server, """{"type":"text-delta","id":"t","delta":" on it"}""")
             assertTrue("later output is missing", reply(chat).contains("Working on it"))
             assertEquals("the stream was opened again", 1, server.liveRequests)
-            chat.disposeForConsent(); AiAccess.activate("fixture-steer"); AiAccess.grant("fixture-steer")
+            relaunch(chat); device.forget("fixture-steer")
         }
     }
 
