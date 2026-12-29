@@ -49,14 +49,7 @@ function SummaryRowBody({
         <span className="truncate">{label}</span>
         {labelEnd && <span className="shrink-0">{labelEnd}</span>}
       </span>
-      {note != null && (
-        <span
-          title={typeof note === 'string' ? note : undefined}
-          className="max-w-36 shrink-0 truncate text-[12px] text-tertiary"
-        >
-          {note}
-        </span>
-      )}
+      {note != null && <span className="shrink-0 text-[12px] text-tertiary">{note}</span>}
     </>
   )
 }
@@ -129,7 +122,7 @@ export function SummaryMenuRow({
 /** A menu row's current choice, cut short when long, with the menu's chevron. */
 export function SummaryMenuNote({ children }: { children: ReactNode }) {
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex max-w-36 items-center gap-1">
       <span className="truncate">{children}</span>
       <ChevronDown className="size-3.5 shrink-0" strokeWidth={1.8} />
     </span>

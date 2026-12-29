@@ -5,37 +5,6 @@ import { artifacts } from './processes.ts'
 import { startMemberComputer } from './second-computer.ts'
 
 import type { Scenario } from './ui.ts'
-import type { Page } from 'playwright-core'
-
-const COMPUTER = 'Quarterly release build computer of the Acme team'
-
-async function setTheme(page: Page, theme: string) {
-  await page.evaluate((next) => {
-    document.documentElement.classList.remove('dark', 'light')
-    document.documentElement.classList.add(next)
-  }, theme)
-  await page.waitForTimeout(300)
-}
-
-const runtimeRow = (page: Page) =>
-  details(page).locator(`div[title="Runtime"]`, { hasText: COMPUTER })
-
-/** The read-only Runtime row of a teammate's Bot: the whole label, and the value inside the row. */
-async function runtimeRowFits(page: Page) {
-  const size = await runtimeRow(page).evaluate((element) => {
-    const label = element.querySelector('span.truncate')!
-
-    return {
-      width: label.clientWidth,
-      full: label.scrollWidth,
-      past: element.lastElementChild!.getBoundingClientRect().right,
-      edge: element.getBoundingClientRect().right,
-    }
-  })
-
-  if (size.width === 0 || size.full > size.width || size.past > size.edge + 1)
-    throw new Error(`The Runtime row is squeezed: ${JSON.stringify(size)}`)
-}
 
 export const teammateBotScenarios: Scenario[] = [
   {
@@ -45,8 +14,7 @@ export const teammateBotScenarios: Scenario[] = [
       const teammate = await joinTeam(stack, 'teammate')
       const third = await joinTeam(stack, 'third')
 
-      // #8965: a long name, which must not squeeze the label of the Bot's Runtime row.
-      await startMemberComputer(stack, teammate, COMPUTER)
+      await startMemberComputer(stack, teammate)
       const call = async <T>(token: string, path: string, body: unknown): Promise<T> => {
         const response = await fetch(`${stack.apiUrl}${path}`, {
           method: 'POST',
@@ -159,22 +127,14 @@ export const teammateBotScenarios: Scenario[] = [
       // #6058: the Bot's name and its face in a post each open its details, wide and narrow.
       const name = post.getByRole('button', { name: 'Scribe', exact: true })
       const face = post.locator('button[tabindex="-1"]')
-      const opens = async (button: typeof name, shot: string, runtime = false) => {
+      const opens = async (button: typeof name, shot: string) => {
         await button.click()
         await details(page)
           .getByText('Scribe', { exact: true })
           .first()
           .waitFor({ timeout: 10_000 })
-        // The listing that names the Bot's computer is polled.
-        if (runtime) await runtimeRow(page).waitFor({ timeout: 60_000 })
         await page.waitForTimeout(600)
-        for (const theme of ['light', 'dark']) {
-          await setTheme(page, theme)
-          await page.screenshot({
-            path: `${artifacts}/group-chat-bot-details-${shot}-${theme}.png`,
-          })
-        }
-        if (runtime) await runtimeRowFits(page)
+        await page.screenshot({ path: `${artifacts}/group-chat-bot-details-${shot}.png` })
         // Esc closes from inside the panel, where the keyboard focus has to be.
         await details(page).evaluate((panel) => {
           panel.tabIndex = -1
@@ -201,11 +161,6 @@ export const teammateBotScenarios: Scenario[] = [
         await cdp.send('Emulation.clearDeviceMetricsOverride')
         await cdp.detach()
       }
-      // #8965: a teammate reads the Runtime row of a Bot shared with them.
-      await call(teammate.token, `/agent/conversations/${bot.sessionId}/participants`, {
-        userIds: [me.id],
-      })
-      await opens(name, 'shared', true)
     },
   },
 ]

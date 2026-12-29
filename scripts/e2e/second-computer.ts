@@ -218,12 +218,8 @@ export function signedInAgent(ownerId: string, provider: 'claude-code' | 'codex'
 }
 
 /** A teammate's own signed-in computer, the agent a member runs on when no team agent exists. */
-export async function startMemberComputer(
-  stack: Stack,
-  member: { id: string; token: string },
-  label = `E2E agent of ${member.id.slice(-6)}`,
-) {
-  const computer = await startSecondComputer(stack, label, {
+export async function startMemberComputer(stack: Stack, member: { id: string; token: string }) {
+  const computer = await startSecondComputer(stack, `E2E agent of ${member.id.slice(-6)}`, {
     token: member.token,
     runtimeDir: fixtureBundle(stack, `member-${member.id.slice(-6)}`, join(artifacts, 'release'), {
       provider: 'claude-code',
