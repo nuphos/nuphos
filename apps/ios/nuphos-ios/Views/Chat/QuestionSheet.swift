@@ -1,34 +1,6 @@
 import QuickLook
 import SwiftUI
 
-/// Where a question's sheet is: its answers so far, and which question it shows.
-struct QuestionDraft: Equatable {
-    var form: QuestionForm
-    /// The question shown; `form.questions.count` is the review of several answers.
-    var step = 0
-    /// The shown question was opened from the review, which it goes back to.
-    var editing = false
-
-    init(_ question: BotQuestion) {
-        form = QuestionForm(question.choices ?? [], typed: question.typed)
-    }
-
-    var reviewing: Bool { form.questions.count > 1 && step == form.questions.count }
-    /// Only one question is asked, or this is the last look at several: its button sends.
-    var sends: Bool { form.questions.count <= 1 || reviewing }
-
-    /// The next question, or back to the review the shown one was opened from.
-    mutating func advance() {
-        step = editing ? form.questions.count : step + 1
-        editing = false
-    }
-
-    mutating func edit(_ index: Int) {
-        step = index
-        editing = true
-    }
-}
-
 /// Answers an open question from its card in a Bot's chat, a Task's summary or a link to it:
 /// several questions one at a time, then a review that sends them together; a secret, a connection
 /// or a computer in its own way. Snooze and Dismiss are in the menu. Closing it sends nothing, and
