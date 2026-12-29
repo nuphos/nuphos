@@ -8,8 +8,8 @@ const STARTS = [
   'nuphos-runtime-skills-v1.',
 ]
 const TOKENS = [
-  /\beyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[\w-]+\.[\w-]+/g,
-  /\bnuphos-runtime-skills-v1\.[^\s"'\\]+/g,
+  /eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[\w-]+\.[\w-]+/g,
+  /nuphos-runtime-skills-v1\.[^\s"'\\]+/g,
 ]
 const SEPARATORS = new Set([' ', '\n', '\r', '\t', '"', "'", '\\'])
 
