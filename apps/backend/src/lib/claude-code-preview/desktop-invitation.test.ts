@@ -6,7 +6,10 @@ import type { Invited } from './desktop-invitation'
 
 // Run with: cd apps/backend && bun test src/lib/claude-code-preview/desktop-invitation.test.ts
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
+// Waits for the checks themselves: after a fixed sleep a stalled runner has often run too few.
+const until = async (done: () => boolean) => {
+  while (!done()) await new Promise((resolve) => setTimeout(resolve, 5))
+}
 
 let rejections: unknown[] = []
 const record = (reason: unknown) => {
@@ -29,9 +32,8 @@ test('a check that never answers is no invitation', async () => {
     (now) => answers.push(now),
   )
 
-  await settle()
+  await until(() => answers.length > 0)
   stop()
-  expect(answers.length).toBeGreaterThan(0)
   expect(answers.every((now) => now === undefined)).toBe(true)
 })
 
@@ -46,9 +48,8 @@ test('an apply that throws leaves no unhandled rejection, and the checks go on',
     },
   )
 
-  await settle()
+  await until(() => applied > 1)
   stop()
-  expect(applied).toBeGreaterThan(1)
   expect(rejections).toEqual([])
 })
 
@@ -61,9 +62,7 @@ test('a check slower than the interval but within the wait still answers', async
     100,
   )
 
-  await settle()
-  await settle()
+  await until(() => answers.length > 0)
   stop()
-  expect(answers.length).toBeGreaterThan(0)
   expect(answers.every((now) => now === 'view')).toBe(true)
 })
