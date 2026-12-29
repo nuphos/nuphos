@@ -240,7 +240,8 @@ function nuphosKeepSessionHome(root, home) {
 
 // Self-contained (its source is run as the sweep process): removes the direct
 // children of `root` named like a session home that no process uses and
-// where nothing in the tree changed within `idleMs`.
+// where nothing in the tree changed within `idleMs`. Under disk pressure it
+// also removes rebuildable directories from homes idle for `trimIdleMs`.
 export async function nuphosSweepSessionHomes(root, options = {}) {
   const fs = await import('node:fs/promises')
   const path = await import('node:path')
@@ -248,6 +249,7 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
   const { execFile } = await import('node:child_process')
   const { randomUUID } = await import('node:crypto')
   const { now = Date.now(), idleMs = 7 * 24 * 60 * 60 * 1000, pauseMs = 20 } = options
+  const { trimIdleMs = 6 * 60 * 60 * 1000 } = options
   const cutoff = now - idleMs
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   try {
@@ -295,14 +297,14 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
   // Everything removed must sit on the root's own filesystem: a home holding
   // a mount (bind mount, volume, disk image, network share) is kept whole.
   const dev = (await fs.lstat(root).catch(() => null))?.dev
-  // True when anything in the tree changed after the cutoff, cannot be read,
+  // True when anything in the tree changed after `since`, cannot be read,
   // or is on another filesystem.
-  const fresh = async (dir) => {
+  const fresh = async (dir, since = cutoff) => {
     for (const stack = [dir]; stack.length;) {
       const at = stack.pop()
       const stat = await fs.lstat(at).catch(() => null)
       if (!stat) continue
-      if (stat.mtimeMs > cutoff || stat.dev !== dev) return true
+      if (stat.mtimeMs > since || stat.dev !== dev) return true
       if (!stat.isDirectory()) continue
       const names = await fs.readdir(at).catch(() => null)
       if (!names) return true
@@ -324,6 +326,69 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
     } else await fs.unlink(at)
     if (++count % 200 === 0) await sleep(pauseMs)
   }
+  // On a disk over 80% full, a home idle for 6 hours also loses what can be
+  // downloaded or built again. Checkouts, credentials and other files stay.
+  const caches = ['.npm/_cacache', '.bun/install/cache'].concat(
+    ['electron', 'electron-builder', 'puppeteer', 'yarn', 'node'].map((name) => `.cache/${name}`),
+  )
+  const lockfiles = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb']
+  // The signature of https://bford.info/cachedir/, which cargo writes in `target`.
+  const tagged = async (dir) =>
+    (await fs.readFile(path.join(dir, 'CACHEDIR.TAG'), 'utf8').catch(() => '')).startsWith(
+      'Signature: 8a477f597d28d172789f06886806bc55',
+    )
+  // False for anything a checkout tracks, and when git cannot say.
+  const untracked = async (home, dir) => {
+    for (let at = path.dirname(dir); at.startsWith(home); at = path.dirname(at)) {
+      if (!(await fs.lstat(path.join(at, '.git')).catch(() => null))) continue
+      const git = ['-c', 'core.fsmonitor=false', '-C', path.dirname(dir), 'ls-files', '-z']
+      return (await run('git', [...git, '--', path.basename(dir)])) === ''
+    }
+    return true
+  }
+  const rebuildable = async (home) => {
+    const found = []
+    for (const stack = [home]; stack.length;) {
+      const at = stack.pop()
+      const entries = await fs.readdir(at, { withFileTypes: true }).catch(() => [])
+      const files = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name))
+      if (at !== home && files.has('CACHEDIR.TAG') && (await tagged(at))) {
+        found.push(at)
+        continue
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory() || entry.name === '.git') continue
+        const child = path.join(at, entry.name)
+        if (caches.includes(path.relative(home, child))) found.push(child)
+        else if (entry.name !== 'node_modules') stack.push(child)
+        else if (lockfiles.some((name) => files.has(name))) found.push(child)
+      }
+    }
+    return found
+  }
+  const trim = async (home) => {
+    const idleSince = now - trimIdleMs
+    if ((await fresh(home, idleSince)) || used(await processes(), home, home)) return
+    for (const dir of await rebuildable(home)) {
+      // A session opening this home touches it.
+      if ((await fs.lstat(home)).mtimeMs > idleSince) return
+      if (!(await untracked(home, dir))) continue
+      // Moved out under a reclaim name, so a removal cut short is finished by a
+      // later sweep. The parent keeps its age, or trimming would restart the week.
+      const parent = path.dirname(dir)
+      const { atime, mtime } = await fs.lstat(parent)
+      const aside = `${home}.reclaim-${Date.now()}-${randomUUID()}`
+      await fs.rename(dir, aside)
+      await fs.utimes(parent, atime, mtime)
+      await remove(aside)
+    }
+  }
+  const diskFull = async () => {
+    const disk = await fs.statfs(root).catch(() => null)
+    const taken = disk && disk.blocks - disk.bfree
+    return Boolean(disk) && taken / (taken + disk.bavail) > 0.8
+  }
+  const underPressure = options.diskFull ?? (await diskFull())
   // <sha256(session)>[.<sha256(actor)>], or one a reclaim left set aside.
   const homeName = /^[0-9a-f]{64}(\.[0-9a-f]{64})?(\.reclaim-\d+-[0-9a-f-]+)?$/
   const removed = []
@@ -333,7 +398,10 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
     const dir = path.join(root, entry.name)
     const home = path.join(root, entry.name.replace(/\.reclaim-.*$/, ''))
     try {
-      if ((await fresh(dir)) || used(await processes(), dir, home)) continue
+      if ((await fresh(dir)) || used(await processes(), dir, home)) {
+        if (underPressure && dir === home) await trim(home)
+        continue
+      }
       // Set aside, then look again: a session that starts now gets a fresh
       // home, and one that started during the scan keeps this one.
       const aside = dir === home ? `${home}.reclaim-${Date.now()}-${randomUUID()}` : dir

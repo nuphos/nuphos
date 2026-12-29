@@ -199,3 +199,78 @@ test('a home holding a mount is kept whole, mounted data included', async (t) =>
   assert.equal(result.config, true, 'nothing in the home is removed')
   assert.equal(result.names.includes(sha('mounted')), true)
 })
+
+const CACHEDIR_TAG = 'Signature: 8a477f597d28d172789f06886806bc55\n'
+
+function project(host, id) {
+  const dir = home(
+    host,
+    id,
+    'repo/package-lock.json',
+    'repo/node_modules/dep/index.js',
+    'repo/src/unsaved.js',
+    'repo/target/debug/app',
+    'repo/vendored/package.json',
+    'repo/vendored/node_modules/patched.js',
+    '.cache/electron/electron.zip',
+    '.cache/huggingface/token',
+    '.config/gh/hosts.yml',
+  )
+  put(join(dir, 'repo/target/CACHEDIR.TAG'), CACHEDIR_TAG)
+  return dir
+}
+
+const REBUILDABLE = ['repo/node_modules', 'repo/target', '.cache/electron']
+const KEPT = [
+  'repo/src/unsaved.js',
+  'repo/vendored/node_modules/patched.js',
+  '.cache/huggingface/token',
+  '.config/gh/hosts.yml',
+]
+
+test('a full disk trims only what can be rebuilt from an idle home', async (t) => {
+  if (!sweepable) return t.skip('Homes are only swept on Linux and macOS')
+  const host = runtime(t)
+  const idle = project(host, 'idle')
+  age(idle, 1)
+  await nuphosSweepSessionHomes(host.root, { diskFull: true, pauseMs: 0 })
+  for (const path of REBUILDABLE) assert.equal(existsSync(join(idle, path)), false, path)
+  for (const path of KEPT) assert.equal(existsSync(join(idle, path)), true, path)
+  assert.deepEqual(
+    readdirSync(host.root).filter((name) => name.includes('.reclaim-')),
+    [],
+  )
+  // Trimming is not use: the week still runs from the last real change.
+  for (const path of ['', 'repo', '.cache'])
+    assert.ok(statSync(join(idle, path)).mtimeMs < Date.now() - DAY / 2, path)
+})
+
+test('nothing is trimmed with room on the disk, or from a home in use or just used', async (t) => {
+  if (!sweepable) return t.skip('Homes are only swept on Linux and macOS')
+  const host = runtime(t)
+  const roomy = project(host, 'roomy')
+  const busy = project(host, 'busy')
+  const recent = project(host, 'recent')
+  age(roomy, 1)
+  age(busy, 1)
+  await live(t, { env: { PATH: host.PATH, HOME: busy } })
+  await nuphosSweepSessionHomes(host.root, { diskFull: false, pauseMs: 0 })
+  assert.equal(existsSync(join(roomy, 'repo/node_modules')), true)
+  age(roomy, 0)
+  await nuphosSweepSessionHomes(host.root, { diskFull: true, pauseMs: 0 })
+  for (const dir of [roomy, busy, recent])
+    for (const path of REBUILDABLE) assert.equal(existsSync(join(dir, path)), true, path)
+})
+
+test('a full disk keeps directories a checkout tracks', async (t) => {
+  if (!sweepable) return t.skip('Homes are only swept on Linux and macOS')
+  const host = runtime(t)
+  const idle = home(host, 'tracked', 'repo/yarn.lock', 'repo/node_modules/committed.js')
+  const git = (...args) =>
+    assert.equal(spawnSync('git', ['-C', join(idle, 'repo'), ...args]).status, 0)
+  git('init', '-q')
+  git('add', '-f', 'node_modules/committed.js')
+  age(idle, 1)
+  await nuphosSweepSessionHomes(host.root, { diskFull: true, pauseMs: 0 })
+  assert.equal(existsSync(join(idle, 'repo/node_modules/committed.js')), true)
+})
