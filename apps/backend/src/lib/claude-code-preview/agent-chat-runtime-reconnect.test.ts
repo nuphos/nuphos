@@ -20,6 +20,7 @@ const endpoint = {
   provider: 'claude-code' as const,
 }
 const attachment = { openabSessionId: 'session', runtimeUrl: endpoint.url }
+let stored: typeof attachment | null = attachment
 const calls: string[] = []
 let sendAllowed = true
 let phase: string | undefined
@@ -40,6 +41,12 @@ const replacement = {
     loaded = true
 
     return { alive }
+  },
+  createSession: async () => {
+    calls.push('create')
+    loaded = true
+
+    return { sessionId: 'session' }
   },
   prompt: async (_session: string, text: string, ...rest: unknown[]) => {
     expect(loaded).toBe(true)
@@ -62,7 +69,10 @@ let alive = true
 let restoreFails = false
 
 useAgentDb({
-  getConversationPreviewAttachment: async () => attachment,
+  getConversationPreviewAttachment: async () => stored,
+  setConversationPreviewAttachment: async (_id: string, _team: string, value) => {
+    stored = value
+  },
   markConversationWorkLost: async (_id: string, _team: string, reason: string) => {
     workLost = reason
   },
@@ -88,7 +98,7 @@ useAgentDb({
 useDb({ db: () => ({ collection: () => ({ findOne: async () => null }) }) })
 useSessionExecutionState({
   probeExecutionState: async (conversation) => {
-    expect(conversation.claudeCodePreview).toEqual(attachment)
+    expect(conversation.claudeCodePreview).toMatchObject(attachment)
     calls.push('observe-control')
     if (probeError) throw probeError
 
@@ -101,6 +111,7 @@ useSessionExecutionState({
   },
 })
 beforeEach(() => {
+  stored = attachment
   calls.length = 0
   loaded = false
   prompted = undefined
@@ -387,6 +398,30 @@ for (const [step, lose] of [
     loadError = undefined
     expect(await run()).toEqual({ stopReason: 'end_turn' })
     expect(calls.filter((call) => call === 'prompt')).toHaveLength(1)
+  })
+}
+
+for (const [step, lose] of [
+  [
+    'checking its state',
+    () => {
+      probeError = redialed()
+    },
+  ],
+  [
+    'connecting to prompt it',
+    () => acquire.mockResolvedValueOnce(replacement).mockRejectedValueOnce(redialed()),
+  ],
+] as const) {
+  test(`a new session lost while ${step} still gets the history on the resend (#8894)`, async () => {
+    stored = null
+    sessionsByConversation.delete('team:conversation')
+    lose()
+    expect(agentHostAway(await runFresh().catch((cause: unknown) => cause))).toBe(true)
+    probeError = undefined
+    expect(await runFresh()).toEqual({ stopReason: 'end_turn' })
+    expect(calls.filter((call) => call === 'create')).toHaveLength(1)
+    expect(prompted).toContain('your background work is gone')
   })
 }
 
