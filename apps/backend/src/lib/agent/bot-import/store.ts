@@ -38,7 +38,9 @@ export async function stageBotBundle(owner: ImportOwner, bytes: Uint8Array, copy
   const batch = newImportBatch(owner, archive.digest, archive.manifest, copyId)
   const existing = await batches().findOne(scope(batch.id, owner))
 
-  if (existing && existing.expiresAt.getTime() > Date.now()) return existing
+  // An older backend can renew a cleaned row without its content, so that one is filled again.
+  if (existing && existing.hasContent !== false && existing.expiresAt.getTime() > Date.now())
+    return existing
   batch.avatars = {}
   for (const bot of batch.manifest.bots) {
     const bytes = bot.avatar && archive.files.get(bot.avatar)

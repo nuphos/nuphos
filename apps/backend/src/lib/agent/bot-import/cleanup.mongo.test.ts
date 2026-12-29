@@ -174,6 +174,20 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Bot import cleanup on MongoDB', 
     expect(await files().countDocuments({ 'metadata.batchId': first.id })).toBe(0)
   })
 
+  test('a cleaned row that an older backend renewed gets its content back', async () => {
+    const { id, manifest } = await stageBotBundle(owner, bytes)
+
+    // A cleaned row, with the new expiry and ZIP an older backend gives it.
+    await rows().updateOne(
+      { _id: id },
+      { $set: { hasContent: false, 'manifest.bots': [], 'manifest.chats': [] } },
+    )
+    const again = await stageBotBundle(owner, bytes)
+
+    expect(again).toMatchObject({ id, manifest, hasContent: true })
+    expect(await files().countDocuments({ 'metadata.batchId': id })).toBe(1)
+  })
+
   test('what an apply saves after its lease lapsed goes with the next cleanup', async () => {
     const { id } = await stageBotBundle(owner, bytes)
     const { batch, save } = await claimBotImport(id, owner)
