@@ -305,17 +305,6 @@ final class ChannelSession {
         await questions.refresh { BotQuestions.under(bot: bot, rows: $0) }
     }
 
-    /// Answers a question in this chat: the server wakes the agent that asked, which replies
-    /// where it asked; no message is sent.
-    func answer(_ question: BotQuestion, with answer: DecisionAnswer) {
-        Task { await questions.answer(question, with: answer) }
-    }
-
-    /// Dismisses a question unanswered, as the desktop's Dismiss does: the agent that asked is told.
-    func dismiss(_ question: BotQuestion) {
-        Task { await questions.dismiss(question) }
-    }
-
     // MARK: - Posting
 
     /// Shown at once; files upload first, then the post goes out with their group.

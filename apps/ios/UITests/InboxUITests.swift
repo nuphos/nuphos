@@ -48,12 +48,58 @@ final class InboxUITests: XCTestCase {
         try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)])
         openCard("Roll out 1.4 to production?")
         XCTAssertFalse(app.buttons["question.send"].isEnabled)
+        shot("decision-verbatim")
         app.buttons[choice].firstMatch.tap()
         XCTAssertTrue(app.buttons["question.send"].isEnabled)
         app.buttons["question.send"].tap()
         let body = try answerBody(session: "bot-release", request: "q-deploy")
         XCTAssertEqual(body["choices"] as? [String], [choice])
         XCTAssertNil(body["answeredIn"], "An answer in the chat says it was given in the Inbox")
+    }
+
+    func testFailedChatAnswerStaysEditable() throws {
+        let ask = try XCTUnwrap((deploy["inputRequests"] as? [[String: Any]])?.first)
+        responses["POST /agent/conversations/bot-release/decisions/q-deploy/answer"] = [
+            "status": 409, "body": ["error": ["message": "Please try again."]]]
+        try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)],
+                        extra: ["-AppleInterfaceStyle", "Dark", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        shot("decision-chat-dark-large")
+        openCard("Roll out 1.4 to production?")
+        app.buttons["Wait for QA"].tap()
+        let send = app.buttons["question.send"]
+        send.tap()
+        XCTAssertTrue(app.staticTexts["question.failure"].waitForExistence(timeout: 8))
+        XCTAssertTrue(send.isEnabled)
+        shot("decision-retry-dark-large")
+    }
+
+    func testGroupStopsAfterSkippingItsOwnCards() throws {
+        try listQuestions([notes, staging])
+        app = launch(page: "inbox")
+        let review = app.buttons["inbox.reviewGroup"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 10))
+        shot("decision-inbox-groups")
+        review.tap()
+        let skip = app.buttons["inbox.skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        let title = app.staticTexts["question.title"]
+        let initial = title.label
+        shot("decision-group-skip")
+        skip.tap()
+        XCTAssertNotEqual(initial, title.label)
+        skip.tap()
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(review.exists)
+    }
+
+    func testSnoozedQuestionStillOpensInChat() throws {
+        var ask = try XCTUnwrap((deploy["inputRequests"] as? [[String: Any]])?.first)
+        ask["snoozedUntil"] = ISO8601DateFormatter().string(from: .now.addingTimeInterval(3600))
+        try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)])
+        openCard("Roll out 1.4 to production?")
+        XCTAssertTrue(app.buttons["Ship it"].exists)
+        app.buttons["question.more"].tap()
+        XCTAssertTrue(app.buttons["Unsnooze"].waitForExistence(timeout: 5))
     }
 
     /// #5969: a named chat the backend asks a Bot's questions in shows them, as its push says.
@@ -901,20 +947,23 @@ final class InboxUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "(any number)")).firstMatch.exists,
                        "The list written out for older clients shows beside the form")
 
-        // By label: the card's own identifier covers those inside it.
-        let send = app.buttons["question.send"]
-        XCTAssertTrue(send.exists && !send.isEnabled, "Send before every question is answered")
-        XCTAssertEqual(send.label, "Answer 3 more")
+        let next = app.buttons["question.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertFalse(next.isEnabled)
         app.buttons["us-east"].tap()
         app.buttons["eu-west"].tap()
+        shot("decision-multiple")
+        next.tap()
         app.buttons["Keep it for a week"].tap()
-        XCTAssertEqual(send.label, "Answer 1 more")
-        XCTAssertFalse(app.buttons["Reply…"].exists, "A form question with no options still asks for Reply…")
-        let note = app.textFields["Your answer"].firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 5), "No text box for the question with no options")
+        next.tap()
+        let note = app.textFields["question.other"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
         note.typeText("Mention the new region picker.")
-        XCTAssertTrue(send.isEnabled && send.label == "Send")
+        next.tap()
+        let send = app.buttons["question.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertTrue(send.isEnabled && send.label == "Send 3 answers")
         shot("12-inbox-several-questions-filled")
 
         send.tap()

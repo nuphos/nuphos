@@ -126,16 +126,14 @@ enum ChannelPostTests {
             ChannelPost(message("p", sender: me, parts: [text("Thanks")]))!,
         ]
         let sent = SubmittedAnswer(id: "req-1", lines: [.init(question: "When?", answer: "Friday")], at: posts[0].sentAt)
-        let rows = ChannelPost.items(posts: posts, events: [], typing: [], submitted: [sent], viewerId: "me")
+        let rows = ChannelPost.items(posts: posts, events: [], typing: [], submitted: [sent])
         #expect(rows.map(\.id) == ["time.a1", "post.a1", "post.a2", "post.p"])
         guard case .post(let first, _) = rows[1].item else { Issue.record("Missing reply"); return }
         #expect(first.replyTo?.text == "When? Soon.")
         #expect(first.chatRequest == "req-1")
 
-        let waiting = ChannelPost.items(posts: [posts[2]], events: [], typing: [], submitted: [sent], viewerId: "me")
+        let waiting = ChannelPost.items(posts: [posts[2]], events: [], typing: [], submitted: [sent])
         #expect(waiting.contains { $0.id == "submitted.req-1" })
-        let teammate = ChannelPost.items(posts: posts, events: [], typing: [], viewerId: "diana")
-        #expect(teammate.map(\.id) == ["time.a1", "post.a1", "post.a2", "post.p"], "\(teammate.map(\.id))")
     }
 
     private static func readsPeopleAgentsAndFiles() {

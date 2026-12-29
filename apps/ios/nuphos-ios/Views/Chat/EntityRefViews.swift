@@ -314,6 +314,7 @@ struct EntitySheet: View {
     /// Opens the Task the object belongs to.
     let onOpenTask: (String) -> Void
 
+    @State private var decision: InboxRound?
     @State private var questions: OpenQuestions
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -331,13 +332,9 @@ struct EntitySheet: View {
 
     var body: some View {
         Group {
-            if let question {
-                // Its source row opens the Task, as "Open Task" does for any other object.
-                QuestionSheet(question: question, showsSource: true, teamId: questions.teamId, questions: questions,
-                              onOpen: { onOpenTask(question.sessionId) },
-                              onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
-                              onDismiss: { Task { await questions.dismiss(question) } },
-                              onLink: open(link:))
+            if let decision {
+                InboxRoundSheet(inbox: questions, round: decision, openSource: { onOpenTask($0.sessionId) },
+                                inInbox: false, open: open(link:))
             } else {
                 object.presentationDetents([.medium, .large])
             }
@@ -345,6 +342,7 @@ struct EntitySheet: View {
         .task {
             guard entity.kind == .decision, entity.status == "pending", let session else { return }
             await questions.refresh { BotQuestions.open(rows: $0.filter { $0.sessionId == session }) }
+            if let question { decision = InboxRound(only: question) }
         }
     }
 

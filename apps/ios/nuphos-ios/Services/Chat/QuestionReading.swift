@@ -91,7 +91,7 @@ extension QuestionForm {
 }
 
 /// A card's answer as the chat keeps it: one line, which opens to each question and its answer.
-/// Made from the posts the server records the answer with, and shown from the tap until they arrive.
+/// Shown until the server returns the reply posts.
 struct SubmittedAnswer: Equatable, Identifiable, Sendable {
     struct Line: Equatable, Sendable {
         let question: String
@@ -104,8 +104,6 @@ struct SubmittedAnswer: Equatable, Identifiable, Sendable {
     /// Said in place of the count: a secret was saved, which no post records.
     var note: String? = nil
     let at: Date?
-    /// The posts that record it.
-    var posts: [String] = []
 
     init(id: String, lines: [Line] = [], note: String? = nil, at: Date?) {
         self.id = id
@@ -125,14 +123,6 @@ struct SubmittedAnswer: Equatable, Identifiable, Sendable {
         }, at: at)
     }
 
-    /// The posts that record one answer, one post per question.
-    init(id: String, posts: [ChannelPost]) {
-        self.init(id: id, lines: posts.map { post in
-            Line(question: post.replyTo.map { AgentConversation.DecisionQuestion(question: $0.text).asked.title } ?? "",
-                 answer: post.text)
-        }, at: posts.first?.sentAt)
-        self.posts = posts.map(\.id)
-    }
 }
 
 /// Where a question's sheet is: its answers so far, and which question it shows.

@@ -170,10 +170,9 @@ struct ChannelView: View {
             posts: partition.visible,
             events: channel.events,
             typing: activeCall ? [] : typing,
-            questions: channel.questions.waiting + Array(channel.questions.answeredCards.values),
+            questions: channel.questions.list + Array(channel.questions.answeredCards.values),
             cards: cards,
             submitted: channel.questions.submitted,
-            viewerId: channel.viewerId,
             fallback: activeCall ? nil : fallbackBot
         )
         if partition.deferredCount > 0 {
@@ -405,7 +404,7 @@ struct ChannelView: View {
     /// The chat's face and name on a floating capsule: a Bot's opens its
     /// details, a group chat's lists its Bots.
     private var header: some View {
-        let waiting = channel.questions.waiting
+        let waiting = channel.questions.list
         return HStack(spacing: 0) {
             Button(action: openDetails) {
                 HStack(spacing: 8) {
@@ -431,10 +430,10 @@ struct ChannelView: View {
             .buttonStyle(.plain)
             .disabled(channel.botId == nil && !channel.loaded)
             .accessibilityIdentifier("bot-details-entry")
-            if let first = waiting.first {
+            if !waiting.isEmpty {
                 Divider().frame(height: 22)
                 Button {
-                    round = InboxRound(channel.questions, startingAt: first.id)
+                    round = InboxRound(group: waiting)
                 } label: {
                     HStack(spacing: 5) {
                         Image("home-tab-inbox").renderingMode(.template).resizable().frame(width: 18, height: 18)
@@ -553,7 +552,7 @@ struct ChannelView: View {
             channelId: channel.channelId,
             botId: channel.botId,
             token: store.token,
-            questionsCount: channel.questions.waiting.count,
+            questionsCount: channel.questions.list.count,
             scenePhase: scenePhase,
             voiceUsage: $voiceUsage,
             liveCall: $liveCall,
@@ -642,11 +641,7 @@ struct ChannelView: View {
 
     private func show(post id: String) {
         guard channel.posts.contains(where: { $0.id == id }) else { return }
-        // An answer given on a card is in the card's own line.
-        let answer = rows.lazy.compactMap { row in
-            if case .channel(let rowID, .submitted(let answer)) = row, answer.posts.contains(id) { rowID } else { nil }
-        }.first
-        jump = TranscriptJump(rowID: answer ?? "post.\(id)")
+        jump = TranscriptJump(rowID: "post.\(id)")
         flashed = id
         Task {
             try? await Task.sleep(for: .milliseconds(900))
@@ -783,6 +778,9 @@ struct ChannelView: View {
                     .accessibilityHint("Open decision")
                     .accessibilityIdentifier("chat.decision")
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    if let failure = channel.questions.failures[question.id] {
+                        Text(verbatim: failure).font(.footnote).foregroundStyle(.red)
+                    }
                 }
             case .submitted(let answer):
                 SubmittedLine(answer: answer)

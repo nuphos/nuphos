@@ -214,29 +214,12 @@ extension ChannelPost {
         return sending.filter { !ids.contains($0.id) }
     }
 
-    /// The viewer's answers to question cards in this chat, by the first post that records each.
-    /// One people reacted to stays posts, which carry the reactions.
-    static func answers(in posts: [ChannelPost], viewerId: String?) -> [(posts: Range<Int>, answer: SubmittedAnswer)] {
-        var found: [(posts: Range<Int>, answer: SubmittedAnswer)] = []
-        var start = 0
-        while start < posts.count {
-            var end = start + 1
-            if let request = posts[start].chatRequest, posts[start].isMine(viewerId: viewerId) {
-                while end < posts.count, posts[end].chatRequest == request, posts[end].senderId == posts[start].senderId { end += 1 }
-                let record = Array(posts[start..<end])
-                if record.allSatisfy(\.reactions.isEmpty) { found.append((start..<end, SubmittedAnswer(id: request, posts: record))) }
-            }
-            start = end
-        }
-        return found
-    }
-
     /// Posts, the loop guard's lines and the typing bubble, as rows. `submitted`, answers given here
     /// that the chat has not returned yet, stand in for their posts.
     static func items(posts: [ChannelPost], events: [AgentConversationDetail.TimelineEvent],
                       typing: [ChannelAgent], questions: [BotQuestion] = [],
                       cards: [(at: Date, card: ToolCard)] = [],
-                      submitted: [SubmittedAnswer] = [], viewerId: String? = nil,
+                      submitted: [SubmittedAnswer] = [],
                       fallback: ChannelAgent? = nil) -> [(id: String, item: ChannelItem)] {
         var rows: [(at: Date, id: String, item: ChannelItem)] = []
         var previous: Date?

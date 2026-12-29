@@ -89,9 +89,8 @@ final class ChannelReplyStyleUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Diana Prince answered: Rotate the key? → Yes"].waitForExistence(timeout: 5),
                       "The old record lost its line")
         XCTAssertTrue(app.staticTexts["Diana Prince"].exists, "The answerer's name is missing")
-        XCTAssertTrue(app.staticTexts["You answered 1 question"].exists, "The answer given in the chat is not one line")
-        XCTAssertFalse(app.buttons["Replying to Preview Bot: Which day is the review?"].exists,
-                       "The answer given in the chat is still a bubble")
+        XCTAssertTrue(app.buttons["Replying to Preview Bot: Which day is the review?"].exists,
+                      "The recorded chat answer should quote its question")
         let dianasFirst = app.buttons["Replying to Preview Bot: Which day works for the move?"]
         let dianasLast = app.buttons["Replying to Preview Bot: Where should it go first?"]
         XCTAssertTrue(dianasFirst.exists && dianasLast.exists)

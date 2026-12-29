@@ -194,15 +194,10 @@ struct AgentSummaryPanel: View {
                     do { try await Task.sleep(for: .seconds(20)) } catch { return }
                 }
             }
-            // Open while the question is: an answer closes it, and a refused one brings it back with why.
-            .sheet(item: Binding(get: { pending.first { $0.id == selectedQuestion?.id } }, set: { selectedQuestion = $0 })) { question in
+            .sheet(item: $selectedQuestion) { question in
                 if let questions {
-                    QuestionSheet(question: question, showsSource: question.sessionId != session.sessionId,
-                                  teamId: session.teamId, questions: questions,
-                                  onOpen: { openQuestion(question) },
-                                  onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
-                                  onDismiss: { Task { await questions.dismiss(question) } },
-                                  onLink: open(link:))
+                    InboxRoundSheet(inbox: questions, round: InboxRound(only: question), openSource: openQuestion,
+                                    inInbox: false, botId: session.sessionId, open: open(link:))
                 }
             }
             .sheet(item: $guestChat) { chat in

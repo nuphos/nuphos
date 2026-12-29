@@ -14,11 +14,11 @@ struct QuestionSheet: View {
     /// Opens the conversation that asked.
     let onOpen: () -> Void
     let onAnswer: (DecisionAnswer) -> Void
-    let onDismiss: () -> Void
+    let snooze: (Date?) -> Void
     /// A tapped link in the background. Absent, the system opens it.
     var onLink: ((URL) -> Void)?
 
-    private let dismissWithReason: ((String?) -> Void)?
+    private let dismissWithReason: (String?) -> Void
     private let progress: String?
     private let skip: (() -> Void)?
     @State private var asksReason = false
@@ -35,8 +35,8 @@ struct QuestionSheet: View {
 
     init(question: BotQuestion, showsSource: Bool, teamId: String, questions: OpenQuestions,
          onOpen: @escaping () -> Void, onAnswer: @escaping (DecisionAnswer) -> Void,
-         onDismiss: @escaping () -> Void, onLink: ((URL) -> Void)? = nil,
-         dismissWithReason: ((String?) -> Void)? = nil,
+         snooze: @escaping (Date?) -> Void, onLink: ((URL) -> Void)? = nil,
+         dismissWithReason: @escaping (String?) -> Void,
          progress: String? = nil, skip: (() -> Void)? = nil) {
         self.question = question
         self.showsSource = showsSource
@@ -44,7 +44,7 @@ struct QuestionSheet: View {
         self.questions = questions
         self.onOpen = onOpen
         self.onAnswer = onAnswer
-        self.onDismiss = onDismiss
+        self.snooze = snooze
         self.onLink = onLink
         self.dismissWithReason = dismissWithReason
         self.progress = progress
@@ -57,7 +57,7 @@ struct QuestionSheet: View {
             page
                 .background(Theme.chatCanvas)
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if skip != nil && question.kind != .connection { failure }
+                    if question.kind != .connection { failure }
                 }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
@@ -91,7 +91,7 @@ struct QuestionSheet: View {
             TextField("Reason (optional)", text: $reason)
             Button("Cancel", role: .cancel) {}
             Button("Dismiss", role: .destructive) {
-                dismissWithReason?(Snooze.reason(String(reason.prefix(Snooze.reasonLimit))))
+                dismissWithReason(Snooze.reason(String(reason.prefix(Snooze.reasonLimit))))
             }
         }
         .accessibilityIdentifier("question.sheet")
@@ -135,11 +135,7 @@ struct QuestionSheet: View {
                 }
             }
             Button {
-                if dismissWithReason != nil { asksReason = true }
-                else {
-                    onDismiss()
-                    close()
-                }
+                asksReason = true
             } label: {
                 Label("Dismiss", image: "lucide-x")
             }
@@ -147,11 +143,6 @@ struct QuestionSheet: View {
             Label("More", image: "lucide-ellipsis")
         }
         .accessibilityIdentifier("question.more")
-    }
-
-    private func snooze(_ until: Date?) {
-        Task { await questions.snooze(question, until: until) }
-        if skip == nil { close() }
     }
 
     @ViewBuilder private var page: some View {
@@ -230,7 +221,6 @@ struct QuestionSheet: View {
     private func send() {
         guard draft.form.left == 0 else { return }
         onAnswer(draft.form.answer)
-        if skip == nil { close() }
     }
 
     private var review: some View {
@@ -361,7 +351,6 @@ struct QuestionSheet: View {
         let note = question.request.forConnector == true
             ? String(localized: "\(subject) sealed for the connector.") : String(localized: "\(subject) saved on the task's runtime.")
         Task { await questions.saved(question, note: note) }
-        if skip == nil { close() }
     }
 
     private var connection: some View {
@@ -459,7 +448,6 @@ struct QuestionSheet: View {
 
     private func answer(_ choice: String) {
         onAnswer(DecisionAnswer(choices: [choice]))
-        if skip == nil { close() }
     }
 }
 

@@ -265,16 +265,12 @@ struct InboxRound: Identifiable {
 
     init(only question: BotQuestion) { ids = [question.id] }
 
-    init(_ inbox: OpenQuestions, startingAt first: String) {
-        let ordered = inbox.groups.joined().map(\.id)
-        let start = ordered.firstIndex(of: first) ?? 0
-        ids = Array(ordered[start...] + ordered[..<start])
-    }
 }
 
 struct InboxRoundSheet: View {
     let inbox: OpenQuestions
     let round: InboxRound
+    var openSource: ((BotQuestion) -> Void)? = nil
     var inInbox = true
     var botId: String? = nil
     let open: (URL) -> Void
@@ -287,7 +283,7 @@ struct InboxRoundSheet: View {
 
     private var current: BotQuestion? {
         if let sending { return sending }
-        let waiting = inbox.waiting
+        let waiting = inInbox ? inbox.waiting : inbox.list
         for id in round.ids.dropFirst(cursor) {
             if let question = waiting.first(where: { $0.id == id }) { return question }
         }
@@ -299,11 +295,19 @@ struct InboxRoundSheet: View {
             if let question = current ?? lastVisible, let index = round.ids.firstIndex(of: question.id) {
                 QuestionSheet(
                     question: question, showsSource: inInbox || question.sessionId != botId, teamId: inbox.teamId, questions: inbox,
-                    onOpen: { open(question.link(team: inbox.teamId)) },
+                    onOpen: {
+                        if let openSource { openSource(question) }
+                        else { open(question.link(team: inbox.teamId)) }
+                    },
                     onAnswer: { answer in
                         submit(question) { await inbox.answer(question, with: answer, inInbox: inInbox) }
                     },
-                    onDismiss: { },
+                    snooze: { until in
+                        submit(question) {
+                            await inbox.snooze(question, until: until)
+                            if inbox.failures[question.id] == nil { cursor = index + 1 }
+                        }
+                    },
                     onLink: { url in
                         guard EntityRef(url: url) != nil || AppLink(url) != nil else { return openURL(url) }
                         open(url)
