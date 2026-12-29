@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { startMode } from '@/lib/agent/auto-mode/store'
 import { captureHumanChatTurn } from '@/lib/agent/human-interaction'
 import { withAdoptingStream } from '@/lib/agent/run-store'
+import { sentContentHash } from '@/lib/agent/sent-content-hash'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
 import { conversationExecutionState } from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
@@ -24,6 +25,7 @@ import { streamAgentRunResponse } from './run-stream'
 import { admitRuntimeChat } from './runtime-chat-admission'
 import { queueForOfflineComputer } from './session-queue-offline'
 import { isQueued, queuedReply, queueForSignIn } from './session-queue-sign-in'
+import { isAnsweredResend } from './session-queue-resend'
 import { admitQueueableChat, queuedChatContext, queuedChatReply } from './session-queue-turn'
 import { readTeamIdCandidate, resolveVerifiedTeamId, sanitizeKubeContextHeader } from './team-scope'
 import { getFirstUserMessage } from './transcript'
@@ -57,6 +59,8 @@ agent.post('/chat', async (c) => {
       await startMode(id, userId, requestedStartMode(body, c.get('principal')))
     }
     const readOnlyResume = body.resume === true && runOwnerUserId !== userId
+    // Taken now: for an id already stored, acceptClientTail puts the stored parts in its place.
+    const contentHash = sentContentHash(userId, body.messages.at(-1)?.parts)
     const clientView = await acceptClientTail(
       body,
       id,
@@ -95,6 +99,7 @@ agent.post('/chat', async (c) => {
       readOnlyResume,
       conversation: conversationForResume,
       clientView,
+      contentHash,
       credentialAccess: requested.credentialAccess,
       byAgent: fromAgent,
       context: queuedChatContext(c, locale, body, kubeContext),
@@ -174,6 +179,13 @@ agent.post('/chat', async (c) => {
     }
 
     try {
+      // Taken, as the queue takes a stored message: nothing starts again.
+      if (await isAnsweredResend(resumeParams)) {
+        releaseAgentRunClaim?.()
+        counted()
+
+        return queuedChatReply(body, { status: 'queued', streamId })
+      }
       const slackPlan =
         slackThread || conversationForResume
           ? await buildSlackBoundTurnPlan({

@@ -105,14 +105,20 @@ struct WhatsNewView: View {
 /// One article from the website, without its header and footer.
 struct ChangelogArticleView: View {
     let address: URL
-    @State var state = LoadState.loading
+    /// The page loaded for `address`. Nil when the app can't show it.
+    private let page: URL?
+    @State private var state: LoadState
     @Environment(\.openURL) private var openURL
     @State private var attempt = 0
 
     enum LoadState { case loading, shown, failed }
 
-    private var page: URL? {
-        ChangelogFeed.articleURL(address, prefix: ChangelogFeed.sitePrefix(language: Bundle.main.preferredLocalizations.first ?? "en"))
+    /// A test gives its own `page`, to stay off the network.
+    init(address: URL, page: URL? = nil, state: LoadState = .loading) {
+        self.address = address
+        self.page = page ?? ChangelogFeed.articleURL(
+            address, prefix: ChangelogFeed.sitePrefix(language: Bundle.main.preferredLocalizations.first ?? "en"))
+        _state = State(initialValue: state)
     }
 
     var body: some View {
@@ -132,8 +138,11 @@ struct ChangelogArticleView: View {
                                message: "Check your connection and try again.", identifier: "article.error") {
                     VStack(spacing: 8) {
                         Button("Try again") { state = .loading; attempt += 1 }.prominentButton()
-                        Button("Open in browser") { openURL(address) }.buttonStyle(.plain)
-                            .foregroundStyle(Theme.link).frame(minHeight: 44)
+                        Button { openURL(address) } label: {
+                            // Inside the label, so that all of it takes the tap and not only the words.
+                            Text("Open in browser").frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Theme.link)
                     }
                 }
             }

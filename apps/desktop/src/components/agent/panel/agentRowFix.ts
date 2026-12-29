@@ -1,4 +1,5 @@
 import { t } from '../../../i18n/index.ts'
+import { awayWord } from '../../../lib/agentName.ts'
 import { quotaSignedOut } from '../../../lib/runtimeQuota.ts'
 
 import { signInRoute } from './agentSignInModel.ts'
@@ -54,7 +55,7 @@ export function agentProblem(
     // back (pausedBoxLabel), so the row says the same word and offers nothing to press.
     if (pausedBoxLabel(local) !== null) return { reason: t('Paused'), pickable: false }
 
-    return { reason: t('Offline'), fix: { kind: 'retry' }, pickable: false }
+    return { reason: awayWord(local), fix: { kind: 'retry' }, pickable: false }
   }
   // The usage probe's sign-in hint is a guess (a token in the environment reads the same),
   // so it offers the fix but never stops the agent being picked.

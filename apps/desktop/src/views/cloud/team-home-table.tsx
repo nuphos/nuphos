@@ -223,11 +223,11 @@ export function IntegrationCatalog({
                         connectedSummary={
                           own
                             ? {
+                                ...summary,
                                 text: installed.length
                                   ? t('{n} connections', { n: installed.length + 1 })
                                   : `${t('Only me')} · ${own.login}`,
                                 attention: summary?.attention ?? false,
-                                reason: summary?.reason,
                               }
                             : summary
                         }

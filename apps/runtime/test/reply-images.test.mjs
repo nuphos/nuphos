@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, rm, symlink } from 'node:fs/promises'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, readFile, writeFile, rm, symlink } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { createServer as createTlsServer } from 'node:https'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -17,6 +22,11 @@ const env = {
   NUPHOS_SESSION_ID: 'session',
   TEAM: 'team',
   NUPHOS_BACKEND_URL: 'https://backend.invalid',
+}
+// The tests that mock fetch need a computer without a proxy, whatever runs them.
+for (const name of ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY']) {
+  delete process.env[name]
+  delete process.env[name.toLowerCase()]
 }
 async function fixture(t) {
   const cwd = await mkdtemp(join(tmpdir(), 'reply-images-'))
@@ -158,4 +168,190 @@ for (const provider of ['claude-code', 'codex'])
       await notify(chunk)
       assert.equal(sent.join(''), before + chunk)
     }
+  })
+
+const uploadScript = `
+  const { nuphosUploadReplyImages } = await import(process.argv[1])
+  const { cwd, env, timeout, exit } = JSON.parse(process.argv[2])
+  const uploadSignal = timeout ? AbortSignal.timeout(timeout) : undefined
+  const state = { cwd, env, cache: new Map(), uploadSignal }
+  console.log(await nuphosUploadReplyImages('![x](image.png)', state))
+  if (exit) process.exit()`
+
+/**
+ * Uploads a reply image from a process whose only proxy variables are \`proxyEnv\`, to an HTTPS
+ * backend and store that only the proxy can resolve, unless \`local\` puts them on localhost.
+ */
+async function uploadThrough(t, { proxyEnv, connected = 'tunnel', local = false, timeout }) {
+  const cwd = await mkdtemp(join(tmpdir(), 'reply-images-proxy-'))
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await writeFile(join(cwd, 'image.png'), png)
+  const [keyFile, certFile] = [join(cwd, 'key.pem'), join(cwd, 'cert.pem')]
+  execFileSync(
+    'openssl',
+    [
+      ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=test'],
+      ...['-addext', 'subjectAltName=DNS:backend.invalid,DNS:store.invalid,DNS:localhost'],
+      ...['-keyout', keyFile, '-out', certFile],
+    ],
+    { stdio: 'ignore' },
+  )
+
+  const requests = []
+  const backend = createTlsServer(
+    { key: await readFile(keyFile), cert: await readFile(certFile) },
+    async (request, response) => {
+      const chunks = []
+      for await (const chunk of request) chunks.push(chunk)
+      requests.push({ method: request.method, url: request.url, body: Buffer.concat(chunks) })
+      if (connected === 'silent backend') return
+      const store = local ? `https://localhost:${backend.address().port}` : 'https://store.invalid'
+      response.end(
+        JSON.stringify(
+          request.url.endsWith('/finalize')
+            ? { status: 'ready' }
+            : {
+                groupId,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+                files: [{ uploadUrl: `${store}/image` }],
+              },
+        ),
+      )
+    },
+  ).listen(0, 'localhost')
+  await once(backend, 'listening')
+
+  const reached = []
+  const authorizations = []
+  const sockets = new Set()
+  const proxy = createServer((request, response) => {
+    reached.push(request.url)
+    response.writeHead(502).end()
+  })
+  proxy.on('connect', (request, socket) => {
+    reached.push(request.url)
+    authorizations.push(request.headers['proxy-authorization'])
+    sockets.add(socket)
+    socket.on('close', () => sockets.delete(socket)).on('error', () => {})
+    if (connected === 'silent proxy') return
+    if (connected === 'refused') {
+      socket.end('HTTP/1.1 407 Proxy Authentication Required\r\n\r\n')
+      return
+    }
+    const { address, port } = backend.address()
+    const upstream = connect(port, address, () => {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+      socket.pipe(upstream).pipe(socket)
+    })
+    upstream.on('error', () => socket.destroy())
+  })
+  proxy.listen(0, '127.0.0.1')
+  await once(proxy, 'listening')
+  t.after(() => {
+    for (const socket of sockets) socket.destroy()
+    backend.closeAllConnections()
+    backend.close()
+    proxy.close()
+  })
+
+  const base = local ? `https://localhost:${backend.address().port}` : env.NUPHOS_BACKEND_URL
+  const child = spawn(
+    process.execPath,
+    [
+      ...['--input-type=module', '-e', uploadScript],
+      new URL('../image/reply-images.mjs', import.meta.url).href,
+      JSON.stringify({
+        cwd,
+        env: { ...env, NUPHOS_BACKEND_URL: base },
+        timeout,
+        // Its connection to the proxy closes on a limit of its own, longer than this test.
+        exit: connected === 'silent proxy',
+      }),
+    ],
+    {
+      env: {
+        PATH: process.env.PATH,
+        NODE_EXTRA_CA_CERTS: certFile,
+        ...proxyEnv(`127.0.0.1:${proxy.address().port}`),
+      },
+      timeout: 8_000,
+    },
+  )
+  let output = ''
+  for (const stream of [child.stdout, child.stderr])
+    stream.on('data', (chunk) => {
+      output += chunk
+    })
+  const [code, signal] = await once(child, 'close')
+  assert.deepEqual({ code, signal }, { code: 0, signal: null }, output)
+  return { output, reached, requests, authorizations }
+}
+
+const throughProxy = ['backend.invalid:443', 'store.invalid:443', 'backend.invalid:443']
+
+for (const [name, proxyEnv] of [
+  ['HTTPS_PROXY', (proxy) => ({ HTTPS_PROXY: `http://${proxy}` })],
+  ['https_proxy', (proxy) => ({ https_proxy: `http://${proxy}` })],
+  [
+    'ALL_PROXY, when HTTPS_PROXY has no scheme',
+    (proxy) => ({ ALL_PROXY: `http://${proxy}`, HTTPS_PROXY: 'proxy.invalid:3128' }),
+  ],
+])
+  test(`creates, stores and finalizes the upload through ${name}`, async (t) => {
+    const { output, reached, requests } = await uploadThrough(t, { proxyEnv })
+    assert.deepEqual(reached, throughProxy, output)
+    const files = '/agent-sessions/session/teams/team/file-transfers'
+    assert.deepEqual(
+      requests.map(({ method, url }) => `${method} ${url}`),
+      [`POST ${files}`, 'PUT /image', `POST ${files}/${groupId}/finalize`],
+    )
+    assert.deepEqual(requests[1].body, png)
+    assert.equal(output.trim(), `![x](${marker})`)
+  })
+
+for (const [name, proxyEnv] of [
+  [
+    'for a host in NO_PROXY',
+    (proxy) => ({ HTTPS_PROXY: `http://${proxy}`, NO_PROXY: 'example.com, .invalid' }),
+  ],
+  ['with NO_PROXY=*', (proxy) => ({ HTTPS_PROXY: `http://${proxy}`, NO_PROXY: '*' })],
+  ['with a SOCKS proxy', (proxy) => ({ ALL_PROXY: `socks5://${proxy}` })],
+  ['with a proxy that has no scheme', (proxy) => ({ HTTPS_PROXY: proxy })],
+])
+  test(`the upload connects directly ${name}`, async (t) => {
+    const { output, reached } = await uploadThrough(t, { proxyEnv })
+    assert.deepEqual(reached, [])
+    assert.match(output, /could not be uploaded/)
+  })
+
+test('the upload reaches a backend on this computer without the proxy', async (t) => {
+  const { output, reached, requests } = await uploadThrough(t, {
+    proxyEnv: (proxy) => ({ ALL_PROXY: `http://${proxy}`, NO_PROXY: 'example.com' }),
+    local: true,
+  })
+  assert.deepEqual(reached, [])
+  assert.equal(requests.length, 3)
+  assert.equal(output.trim(), `![x](${marker})`)
+})
+
+test('a proxy that refuses the upload does not put its password in the reply', async (t) => {
+  const { output, authorizations } = await uploadThrough(t, {
+    proxyEnv: (proxy) => ({ HTTPS_PROXY: `http://user:not-shown@${proxy}` }),
+    connected: 'refused',
+  })
+  const expected = `Basic ${Buffer.from('user:not-shown').toString('base64')}`
+  assert.deepEqual(authorizations, [expected])
+  assert.match(output, /could not be uploaded/)
+  assert.doesNotMatch(output, /not-shown/)
+})
+
+for (const connected of ['silent proxy', 'silent backend'])
+  test(`an upload that times out ends its reply with a ${connected}`, async (t) => {
+    const { output, reached } = await uploadThrough(t, {
+      proxyEnv: (proxy) => ({ HTTPS_PROXY: `http://${proxy}` }),
+      connected,
+      timeout: 1_000,
+    })
+    assert.deepEqual(reached, ['backend.invalid:443'])
+    assert.match(output, /could not be uploaded/)
   })

@@ -38,7 +38,7 @@ export const todoScenarios: Scenario[] = [
           'Track the draft',
           call('todos', { action: 'add', title: 'Ship the E2E draft' }),
           call('request_user_decision', {
-            category: 'approval',
+            category: 'preference',
             question: 'Publish the E2E draft?',
             body: 'It is ready.',
             options: ['Publish', 'Wait'],

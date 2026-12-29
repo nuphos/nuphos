@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
@@ -69,8 +69,9 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
     input,
     output,
     runtimeEnv: { HOME: home, PATH: process.env.PATH, ...runtimeEnv },
-    spawnAgent: (command, env, handoff) => {
+    spawnAgent: (command, env, handoff, cwd) => {
       const child = spawn(process.execPath, ['-e', agentScript], {
+        cwd,
         env: { ...env, FAKE_STATUS_PORT: command.includes('--port') ? command.at(-1) : '' },
         stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
       })
@@ -288,6 +289,28 @@ test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool ca
   })
 })
 
+test('OpenCode reads the person’s config for a session without MCP servers, in each directory', async () => {
+  const reads = []
+  const readOpenCodeConfig = async (executable, env, cwd) => {
+    reads.push(cwd)
+    return { permission: cwd === '/other' ? { bash: 'deny' } : {} }
+  }
+  const check = async ({ call }) => {
+    const load = (cwd) =>
+      call('session/load', { ...session('Be Nuphos.'), sessionId: 's1', cwd, mcpServers: [] })
+    await call('initialize', { protocolVersion: 1 })
+    const first = (await load('/work')).result.seen
+    const moved = (await load('/other')).result.seen
+    const bash = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).permission['bash *']
+
+    assert.deepEqual(bash(first), { '*': 'ask' })
+    assert.deepEqual(bash(moved), { '*': 'deny' })
+    assert.notEqual(moved.pid, first.pid)
+    assert.deepEqual(reads, ['/work', '/other'])
+  }
+  await withShim('opencode', check, undefined, undefined, { readOpenCodeConfig })
+})
+
 test('OpenCode asks before the tools of the MCP servers a session opens with', async () => {
   const reads = []
   let theirs = { permission: { team_crm_delete: 'deny' } }
@@ -296,9 +319,12 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     return theirs
   }
   const check = async ({ call }) => {
-    const load = (names, cwd = '/work') =>
-      call('session/load', {
-        ...session('Be Nuphos.'),
+    const load = (names, cwd = '/work', hidden = '') => {
+      const params = session('Be Nuphos.')
+      const context = params._meta[SESSION_META]
+      const env = { ...context.env, NUPHOS_HIDDEN_SKILLS: hidden }
+      return call('session/load', {
+        ...params,
         sessionId: 's1',
         cwd,
         mcpServers: names.map((name) => ({
@@ -307,13 +333,15 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
           url: 'http://127.0.0.1:1',
           headers: [],
         })),
+        _meta: { [SESSION_META]: { ...context, env } },
       })
+    }
     await call('initialize', { protocolVersion: 1 })
     const first = (await load(['team crm', 'notes'])).result.seen
     const reordered = (await load(['notes', 'team crm'])).result.seen
     const moved = (await load(['notes', 'team crm'], '/other')).result.seen
     theirs = undefined
-    const unread = (await load(['notes', 'billing'])).result.seen
+    const unread = (await load(['notes', 'billing'], '/work', 'aws')).result.seen
     const permission = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT ?? '{}').permission
 
     assert.equal(permission(first)['team_crm_**'], 'ask')
@@ -327,8 +355,11 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
       { executable: 'opencode', content: '', cwd: '/other' },
       { executable: 'opencode', content: '', cwd: '/work' },
     ])
-    // Unread, the servers' tools still ask.
-    assert.equal(permission(unread)['billing_**'], 'ask')
+    // Unread, no rules are added for the servers, so the person's own rules decide.
+    assert.equal(permission(unread)['billing_**'], undefined)
+    assert.equal(permission(unread)['notes_**'], undefined)
+    assert.deepEqual(permission(unread).skill, { aws: 'deny' })
+    assert.equal(permission(unread).bash, 'ask')
     assert.equal(permission(unread)['team_crm_**'], undefined)
     assert.equal(permission(unread)['team_crm_delete *'], undefined)
   }
@@ -366,12 +397,17 @@ test('opencode shares only its own data directory with the runtime home', async 
   })
 })
 
-test('cursor runs `cursor-agent acp` with its file login shared from the runtime home', async () => {
+test('cursor runs a trusted `cursor-agent acp` with its file login shared from the runtime home', async () => {
   await withShim('cursor', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
     const { seen } = (await call('session/new', session('Be Nuphos.'))).result
 
-    assert.deepEqual(children[1].command, ['cursor-agent', 'acp'])
+    assert.deepEqual(children[1].command, [
+      'cursor-agent',
+      '--trust',
+      '--disable-project-configs',
+      'acp',
+    ])
     assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
     assert.equal(seen.env.AGENT_CLI_CREDENTIAL_STORE, 'file')
     // Its login and settings: ~/.cursor on macOS, ~/.config/cursor elsewhere.
@@ -468,7 +504,7 @@ test('a cursor agent OpenAB warmed takes the session in place of a restart (#515
       const params = session('Be Nuphos.')
       const reply = await call('session/new', {
         ...params,
-        cwd: home,
+        cwd: process.cwd(),
         _meta: { ...params._meta, [SPAWN_ENV_META]: { OPENAB_CREDENTIALS_DIR: '/credentials' } },
       })
       const { seen } = reply.result
@@ -479,7 +515,7 @@ test('a cursor agent OpenAB warmed takes the session in place of a restart (#515
       assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
       assert.equal(seen.env.NUPHOS_TOKEN, 'token')
       assert.equal(seen.env.OPENAB_CREDENTIALS_DIR, '/credentials')
-      assert.equal(seen.cwd, await realpath(home))
+      assert.equal(seen.cwd, process.cwd())
       // The preload leaves nothing behind for the commands the agent runs.
       assert.equal(seen.env.NODE_OPTIONS, undefined)
       assert.equal(seen.env.NUPHOS_ADOPT_FD, undefined)
@@ -494,11 +530,11 @@ test('a cursor agent OpenAB warmed takes the session in place of a restart (#515
 test('a warmed cursor agent takes the spawn env of a session without its own home', async () => {
   await withShim(
     'cursor',
-    async ({ call, children, home }) => {
+    async ({ call, children }) => {
       await call('initialize', { protocolVersion: 1 })
       const { seen } = (
         await call('session/new', {
-          cwd: home,
+          cwd: process.cwd(),
           mcpServers: [],
           _meta: { [SPAWN_ENV_META]: { OPENAB_CREDENTIALS_DIR: '/credentials' } },
         })
@@ -518,8 +554,11 @@ test('a warmed cursor agent that cannot take the session is restarted under it',
     'cursor',
     async ({ call, children }) => {
       await call('initialize', { protocolVersion: 1 })
-      // A working directory it cannot enter: the handoff fails.
-      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+      // The handoff channel breaks as the shim writes to it.
+      const channel = children[0].child.stdio[3]
+      channel.write = () => channel.destroy()
+      const params = { ...session('Be Nuphos.'), cwd: process.cwd() }
+      const { seen } = (await call('session/new', params)).result
 
       assert.equal(children.length, 2)
       assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
@@ -530,6 +569,52 @@ test('a warmed cursor agent that cannot take the session is restarted under it',
     { runtimeEnv: { NUPHOS_PREWARM: '1' }, platform: 'linux' },
   )
 })
+
+test('a warmed cursor agent does not serve another folder, which it was not told to trust', async () => {
+  await withShim(
+    'cursor',
+    async ({ call, children, home }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const params = { ...session('Be Nuphos.'), cwd: home }
+      const { seen } = (await call('session/new', params)).result
+
+      assert.equal(children.length, 2)
+      assert.equal(seen.cwd, await realpath(home))
+    },
+    FAKE_AGENT,
+    undefined,
+    { runtimeEnv: { NUPHOS_PREWARM: '1' }, platform: 'linux' },
+  )
+})
+
+test(
+  'a cursor release without --disable-project-configs gets neither trust flag',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nuphos-cursor-version-'))
+    try {
+      for (const [version, flags] of [
+        ['2026.05.05-abc', []],
+        ['2026.05.16-abc', ['--trust', '--disable-project-configs']],
+      ]) {
+        const cli = join(dir, version)
+        fs.writeFileSync(cli, `#!/bin/sh\necho ${version}\n`, { mode: 0o755 })
+        await withShim(
+          'cursor',
+          async ({ call, children }) => {
+            await call('initialize', { protocolVersion: 1 })
+            assert.deepEqual(children[0].command, [cli, ...flags, 'acp'])
+          },
+          FAKE_AGENT,
+          undefined,
+          { runtimeEnv: { NUPHOS_AGENT_EXECUTABLE: cli } },
+        )
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 test('opencode on Windows opens its database by the short path, not through the link (#8349)', async () => {
   const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-test-'))
@@ -579,6 +664,43 @@ test('a link the OS refuses never fails the turn, and Windows gets a junction', 
   } finally {
     refused.mock.restore()
     syncBuiltinESMExports()
+  }
+})
+
+test("a conversation moved to another runtime gets that runtime's shared directories", async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-test-'))
+  const shared = join('.local', 'share', 'opencode')
+  const prepare = (runtime) => {
+    const env = { HOME: home, NUPHOS_AGENT_HOME: join(home, runtime) }
+    const { XDG_DATA_HOME } = agentEnv(
+      'opencode',
+      { env: { NUPHOS_SESSION_ID: 'conversation' } },
+      env,
+    )
+    return join(XDG_DATA_HOME, 'opencode')
+  }
+  try {
+    const link = prepare('a')
+    fs.writeFileSync(join(home, 'a', shared, 'auth.json'), 'a')
+
+    // While the first runtime is still there, its login must not follow the conversation.
+    assert.equal(prepare('b'), link)
+    assert.equal(await realpath(link), await realpath(join(home, 'b', shared)))
+    assert.equal(fs.readFileSync(join(home, 'a', shared, 'auth.json'), 'utf8'), 'a')
+
+    // Once it is removed, the link leads nowhere and the agent cannot start (EEXIST).
+    await rm(join(home, 'b'), { recursive: true })
+    prepare('c')
+    assert.equal(await realpath(link), await realpath(join(home, 'c', shared)))
+
+    // A directory the conversation made itself is kept.
+    fs.unlinkSync(link)
+    fs.mkdirSync(link)
+    fs.writeFileSync(join(link, 'own'), '')
+    prepare('a')
+    assert.ok(fs.existsSync(join(link, 'own')))
+  } finally {
+    await rm(home, { recursive: true, force: true })
   }
 })
 
@@ -931,6 +1053,39 @@ test('history replayed while a session loads does not open a turn', async () => 
     },
     REPLAYING_AGENT,
   )
+})
+
+test('antigravity refuses only its schedule tool, and keeps other hooks', async () => {
+  await withShim('antigravity', async ({ call, home }) => {
+    const config = join(home, '.gemini', 'config')
+    const file = join(config, 'hooks.json')
+    const read = () => JSON.parse(fs.readFileSync(file, 'utf8'))
+    const other = { PostToolUse: [{ matcher: 'run_command', hooks: [{ command: 'true' }] }] }
+    fs.mkdirSync(config, { recursive: true })
+    fs.writeFileSync(file, JSON.stringify({ other }))
+
+    await call('initialize', { protocolVersion: 1 })
+    await call('session/new', session('Be Nuphos.'))
+
+    const { 'nuphos-schedule': ours, ...rest } = read()
+    assert.deepEqual(rest, { other })
+    assert.deepEqual(Object.keys(ours), ['PreToolUse'])
+    assert.equal(ours.PreToolUse.length, 1)
+    assert.equal(ours.PreToolUse[0].matcher, 'schedule')
+    const { stdout } = spawnSync(ours.PreToolUse[0].hooks[0].command, {
+      shell: true,
+      cwd: config,
+      encoding: 'utf8',
+    })
+    const answer = JSON.parse(stdout)
+    assert.equal(answer.decision, 'deny')
+    assert.match(answer.reason, /Nuphos Trigger/)
+
+    // With the hook already in place, a start still restores its answer.
+    fs.rmSync(join(config, 'nuphos-schedule.json'))
+    await call('session/new', session('Be Nuphos.'))
+    assert.ok(fs.existsSync(join(config, 'nuphos-schedule.json')))
+  })
 })
 
 test('antigravity takes the instructions on the first prompt only', async () => {

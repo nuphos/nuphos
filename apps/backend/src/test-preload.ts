@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterAll, afterEach } from 'bun:test'
+import { afterAll } from 'bun:test'
 
 import { configureTurnRunner } from '@/lib/agent/turn-runner'
 
@@ -80,13 +80,4 @@ configureTurnRunner({
     (await import('@/lib/agent/run-admission')).claimAgentRunForSession(...args),
   hasActiveAgentRunForSession: async (...args) =>
     (await import('@/lib/agent/run-admission')).hasActiveAgentRunForSession(...args),
-})
-
-// A trace write outlives the test that started it: with no database it retries,
-// then logs `agent.trace.write_failed` into whichever suite is running by then.
-// Imported lazily for the same reason as above.
-afterEach(async () => {
-  const { flushTraceWrites } = await import('@/lib/agent/trace-store/store')
-
-  await flushTraceWrites()
 })

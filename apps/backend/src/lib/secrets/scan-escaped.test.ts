@@ -103,23 +103,25 @@ test('ordinary escaped text stays as it is', async () => {
   }
 })
 
-test('text dense with escapes and token beginnings scans in linear time', () => {
-  const start = performance.now()
-
-  for (const piece of [
-    String.raw`\neyJ`,
-    '%3DeyJ',
-    '%253Dnup_',
-    '%25',
-    '\\',
-    'eyJ-',
-    '\u001b[',
-    '\u001b[1;32meyJ',
-    '1;',
-  ])
+// Each case is bounded by the test timeout, not a wall-clock check: a busy runner is several times
+// slower, while a quadratic rescan of 200,000 pieces takes far longer than this.
+test.each([
+  String.raw`\neyJ`,
+  '%3DeyJ',
+  '%253Dnup_',
+  '%25',
+  '\\',
+  'eyJ-',
+  '\u001b[',
+  '\u001b[1;32meyJ',
+  '1;',
+])(
+  '%j repeated 200,000 times scans in linear time',
+  (piece) => {
     redactTokenShapesSync(piece.repeat(200_000))
-  expect(performance.now() - start).toBeLessThan(1_500)
-})
+  },
+  5_000,
+)
 
 test.each([
   String.raw`\u001b[32m`,

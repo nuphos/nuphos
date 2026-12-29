@@ -2,6 +2,7 @@ import { ExternalLink, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../api'
+import { parseAtlasError } from '../api/errors'
 import { GithubMark } from '../components/GithubMark'
 import { Modal } from '../components/Modal'
 import { Button } from '../components/ui/button'
@@ -45,7 +46,7 @@ export function BindGithubDialog({ open, teamId, onClose, onBound }: Props) {
       if (!finish()) return
       setPhase({
         kind: 'error',
-        message: e instanceof Error ? e.message : String(e),
+        message: parseAtlasError(e).message,
       })
     }
   }

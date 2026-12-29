@@ -5,6 +5,9 @@
 
 export const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Macintosh')
 export const isWindows = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
+/** Native caption buttons sit in a strip above the sheets, not beside the sidebar's controls. */
+export const hasTitleStrip =
+  isWindows || (typeof navigator !== 'undefined' && navigator.userAgent.includes('Linux'))
 
 const MAC_PARTS: Record<string, string> = {
   mod: '⌘',

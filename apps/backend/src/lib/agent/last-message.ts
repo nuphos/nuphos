@@ -1,4 +1,4 @@
-import { ENVELOPES } from '@/lib/identity/encryption'
+import { SEALED_TEXT } from '@/lib/identity/encryption'
 import { plainText } from '@/lib/push/turn-outcome'
 
 import { agentMessages } from './db/shared'
@@ -56,7 +56,7 @@ const newestMessage = perTranscript(async (chat) => {
               vars: { text: { $ifNull: ['$$this.text', ''] } },
               in: {
                 $let: {
-                  vars: { sealed: { $regexMatch: { input: '$$text', regex: ENVELOPES } } },
+                  vars: { sealed: { $regexMatch: { input: '$$text', regex: SEALED_TEXT } } },
                   in: {
                     type: '$$this.type',
                     sealed: '$$sealed',
@@ -124,7 +124,8 @@ function previewText(part: Part | undefined): string {
   const text = typeof part?.text === 'string' ? part.text : ''
 
   if (!part?.sealed) return plainText(text.slice(0, PREVIEW_CHARS))
-  const envelopes = text.split(/(?=e2e1\.)/u)
+  // The name of the conversation it is sealed for, if any, stays with the first.
+  const envelopes = text.split(/(?<!:)(?=e2e1\.)/u)
 
   // The projection may have cut the last one, even inside its prefix.
   return (text.length < SEALED_PREVIEW_CHARS ? envelopes : envelopes.slice(0, -1)).join('')

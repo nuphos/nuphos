@@ -130,14 +130,15 @@
     <string name="onboarding_ai_plan_pi">モデルプロバイダの API キーまたはサインイン</string>
     <string name="onboarding_ai_plan_cursor">Cursor アカウント</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy アカウント</string>
-    <string name="onboarding_ai_plan_minimax">MiniMax グローバルアカウント</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax アカウント</string>
     <string name="onboarding_ai_plan_copilot">GitHub Copilot のプラン</string>
     <string name="onboarding_ai_plan_omp">モデルプロバイダの API キーまたはサインイン</string>
     <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
     <string name="onboarding_ai_preparing">コンピュータを準備しています…</string>
     <string name="onboarding_ai_retry">もう一度試す</string>
     <string name="onboarding_ai_nosub_title">AI サブスクリプション</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos には AI の利用分は含まれていません。Bot は、あなた自身のサブスクリプションを使います。サブスクリプションをお持ちになったら、ここへ戻って接続してください。</string>
+    <string name="onboarding_ai_nosub_detail">Bot は、無料のコンピュータにある OpenCode ですぐに始められます。無料の AI 利用分には限りがあります。サブスクリプションをお持ちになったら、ここへ戻って接続してください。</string>
+    <string name="onboarding_ai_nosub_free">無料の OpenCode で始める</string>
     <string name="onboarding_ai_nosub_back">戻る</string>
     <string name="onboarding_ai_gpt_title">まずデバイスコードでのサインインをオンにします</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT での一度きりの設定です。約 1 分で終わります。</string>

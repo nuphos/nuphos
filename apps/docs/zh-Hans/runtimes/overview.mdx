@@ -18,7 +18,7 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 | **你的笔记本电脑** | 否 | 任何成员 | 试用 Nuphos，以及处理你已打开的代码的任务 |
 | **你自己的服务器** | 是，只要服务器保持开机 | 任何成员 | 在你已有的硬件或云账号上全天候运行 |
 
-这三种都会一起出现在**设置 → 电脑**。你可以从团队菜单的**计算机与运行时**打开，或按 **⌘⇧E**（Windows 和 Linux 为 **Ctrl+Shift+E**）。每台电脑都有一张卡片，列出它的运行环境与状态。
+这三种都会一起出现在**设置 → 电脑**。你可以从头像菜单的**计算机与运行时**打开，或按 **⌘⇧E**（Windows 和 Linux 为 **Ctrl+Shift+E**）。每台电脑都有一张卡片，列出它的运行环境与状态。
 
 <Frame caption="设置 → 电脑会列出每台电脑、它的状态，以及已安装的运行环境。">
   <img className="block dark:hidden" src="/zh-Hans/images/shots/computers-overview-light.avif" alt="设置 → 电脑页面，显示 Ada's MacBook（离线）、Studio server（运行中…）和 Nuphos 提供的电脑（运行中…）" />
@@ -44,7 +44,7 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 | [**Pi**](/zh-Hans/runtimes/pi) *（预览）* | 模型提供商（API 密钥或 OAuth） | 支持 | 支持（Node.js 22.19+） |
 | [**Cursor**](/zh-Hans/runtimes/cursor) *（预览）* | Cursor 账号 | 支持 | 仅限 macOS 和 Linux |
 | [**CodeBuddy**](/zh-Hans/runtimes/codebuddy) *（预览）* | CodeBuddy 账号 | 支持 | 仅限 macOS 和 Linux |
-| [**MiniMax Code**](/zh-Hans/runtimes/minimax) *（预览）* | MiniMax 国际站账号 | 支持 | 仅限 macOS 和 Linux（Node.js 22.19–22.x 或 24–26） |
+| [**MiniMax Code**](/zh-Hans/runtimes/minimax) *（预览）* | MiniMax 账号（国际站或中国区） | 支持 | 仅限 macOS 和 Linux（Node.js 22.19–22.x 或 24–26） |
 | [**GitHub Copilot**](/zh-Hans/runtimes/copilot) *（预览）* | 拥有 Copilot 订阅的 GitHub 账号 | 支持 | 仅限 macOS 和 Linux |
 | [**Oh My Pi**](/zh-Hans/runtimes/omp) *（预览）* | 模型提供商（API 密钥，或 Claude、ChatGPT、GitHub Copilot 账号） | 支持 | 支持 |
 
@@ -84,6 +84,9 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 当电脑卡片上的运行环境显示**在线**，就说明成功了。
 
 如果显示**需要登录**，请打开该运行环境的 **⋯** 菜单，选择**登录**。如果整台电脑都离线，请确认它已开机，且 Nuphos 正在上面运行。
+
+如果显示**不可用**，表示电脑已连接，但上面的 Agent 没有在运行。
+运行时详情和 Trigger 错过运行的通知会说明原因。
 
 ## 与队友共享你的电脑
 

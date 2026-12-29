@@ -70,7 +70,7 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
   server.onError((error, c) =>
     c.json({ error: error.message }, 'status' in error ? (error.status as 400) : 500),
   )
-  server.route('/', createDeviceAgentRoutes(deps))
+  server.route('/', createDeviceAgentRoutes(deps).mount())
   const create = (body: unknown) =>
     server.request('/devices/box/agents', {
       method: 'POST',

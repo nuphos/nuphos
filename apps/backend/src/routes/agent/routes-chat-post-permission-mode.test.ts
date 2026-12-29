@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
 import { options } from '@/lib/test/credential-options-fixture'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentTranscript } from '@/lib/test/doubles/agent-transcript'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
@@ -39,6 +40,7 @@ let queued: unknown[]
 // The conversation the request continues; null when it starts one.
 let existing: AgentConversation | null
 
+useAgentDb({ hasBeenAnswered: () => Promise.resolve(false) })
 useAuthMiddleware({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('userId', USER)

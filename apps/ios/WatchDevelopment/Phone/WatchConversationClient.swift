@@ -73,7 +73,9 @@ final class WatchConversationClient: DirectAPI {
             request.httpBody = body
         }
         try Task.checkCancellation()
-        let (bytes, response) = try await session.data(for: request, delegate: noRedirect)
+        let (bytes, response) = try await TeamTextTransport.data(for: request) { [session, noRedirect] in
+            try await session.data(for: $0, delegate: noRedirect)
+        }
         guard let http = response as? HTTPURLResponse, http.url == destination else { throw LiveProblem.service }
         if (200..<300).contains(http.statusCode) { return bytes }
         switch http.statusCode {

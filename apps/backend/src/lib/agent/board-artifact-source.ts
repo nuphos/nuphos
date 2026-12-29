@@ -18,6 +18,8 @@ export const artifactSourceSchema = z
 function sourceFilter(teamId: string, source: BoardSource) {
   return {
     teamId,
+    // The index on these fields is partial: MongoDB uses it only when the query says this.
+    source: { $exists: true },
     'source.sessionId': source.sessionId,
     'source.artifactId': source.artifactId,
     deletedAt: { $exists: false },
