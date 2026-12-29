@@ -67,7 +67,7 @@ struct ComposerAttachment: Identifiable, Equatable, Sendable {
     static func load(fileURL: URL) -> ComposerAttachment? {
         let scoped = fileURL.startAccessingSecurityScopedResource()
         defer { if scoped { fileURL.stopAccessingSecurityScopedResource() } }
-        let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(fileURL.pathExtension)
+        let dest = TransferFiles.localFile(extension: fileURL.pathExtension)
         do {
             try FileManager.default.copyItem(at: fileURL, to: dest)
         } catch {
@@ -157,8 +157,7 @@ private struct PickedMovie: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { received in
-            let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-                .appendingPathExtension(received.file.pathExtension)
+            let dest = TransferFiles.localFile(extension: received.file.pathExtension)
             try FileManager.default.copyItem(at: received.file, to: dest)
             return PickedMovie(url: dest)
         }
