@@ -4,7 +4,6 @@ import android.content.Context
 import ai.nuphos.android.data.Http
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.ChannelAgent
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 
@@ -15,7 +14,7 @@ import java.io.File
  * Files sit in the app's cache directory, which is never backed up and which the system may clear.
  * A file is named by a token fingerprint, never the token, so another account never opens on it.
  */
-class LaunchChats(private val dir: File, private val waitingDir: File = File(dir, WAITING)) {
+class LaunchChats(private val dir: File) {
     fun detail(token: String, sessionId: String): AgentConversationDetail? =
         read(token, sessionId)?.let { runCatching { Http.json.decodeFromString(AgentConversationDetail.serializer(), it) }.getOrNull() }
 
@@ -38,25 +37,10 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
         fun keep(channelId: String, agents: List<ChannelAgent>) = this@LaunchChats.keep(token, channelId, agents)
     }
 
-    /** Messages on their way to the server queue: the [texts] in order, the first sent as [id] while [after] was the last message in the chat from a person. */
-    @Serializable data class Waiting(val id: String, val texts: List<String>, val after: String?)
-
-    /** Unlike a read, this is the only copy: neither the system nor a later chat clears it. */
-    fun waiting(token: String, sessionId: String): Waiting? = runCatching {
-        Http.json.decodeFromString(Waiting.serializer(), file(token, sessionId, waitingDir).readText()).takeIf { it.texts.isNotEmpty() }
-    }.getOrNull()
-
-    fun keepWaiting(token: String, sessionId: String, waiting: Waiting?) {
-        runCatching {
-            val target = file(token, sessionId, waitingDir)
-            if (waiting == null) target.delete() else put(target, Http.json.encodeToString(Waiting.serializer(), waiting))
-        }
-    }
-
     /** Every chat this login kept. */
     fun forget(token: String) {
         val prefix = prefix(token)
-        for (folder in listOf(dir, waitingDir)) folder.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+        dir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
     }
 
     fun read(token: String, name: String): String? = runCatching { file(token, name).takeIf { it.isFile }?.readText() }.getOrNull()
@@ -65,30 +49,25 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
 
     fun write(token: String, name: String, value: String) {
         runCatching {
-            if (!put(file(token, name), value)) return
+            dir.mkdirs()
+            val target = file(token, name)
+            // Whole or not at all: a read never finds half a file.
+            val partial = File.createTempFile(target.name, ".partial", dir)
+            partial.writeText(value)
+            if (!partial.renameTo(target)) { partial.delete(); return }
+            target.setLastModified(System.currentTimeMillis())
             // Only the chats opened last keep their read, whichever login opened them.
             dir.listFiles { file -> file.name.endsWith(SUFFIX) }?.sortedByDescending { it.lastModified() }
                 ?.drop(CHAT_LIMIT)?.forEach { it.delete() }
         }
     }
 
-    /** Whole or not at all: a read never finds half a file. */
-    private fun put(target: File, value: String): Boolean {
-        val folder = target.parentFile!!.also { it.mkdirs() }
-        val partial = File.createTempFile(target.name, ".partial", folder)
-        partial.writeText(value)
-        if (!partial.renameTo(target)) { partial.delete(); return false }
-        target.setLastModified(System.currentTimeMillis())
-        return true
-    }
-
-    private fun file(token: String, name: String, folder: File = dir) = File(folder, prefix(token) + name.replace(UNSAFE, "_") + SUFFIX)
+    private fun file(token: String, name: String) = File(dir, prefix(token) + name.replace(UNSAFE, "_") + SUFFIX)
 
     companion object {
         /** As on iOS: the 40 chats opened last. */
         const val CHAT_LIMIT = 40
         const val DIRECTORY = "launch-chats"
-        private const val WAITING = "waiting-messages"
         private const val SUFFIX = ".json"
         private val UNSAFE = Regex("[^A-Za-z0-9._-]")
         private val AGENTS = ListSerializer(ChannelAgent.serializer())
@@ -97,6 +76,6 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
         private fun agentsName(channelId: String) = "$channelId.agents"
 
         fun directory(context: Context) = File(context.cacheDir, DIRECTORY)
-        fun cache(context: Context) = LaunchChats(directory(context), File(context.noBackupFilesDir, WAITING))
+        fun cache(context: Context) = LaunchChats(directory(context))
     }
 }
