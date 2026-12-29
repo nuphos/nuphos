@@ -95,8 +95,11 @@ export function useTeamBoards(teamId: string) {
   })
 }
 
-/** One board's page and its items, read again whenever it changes. */
-export function useTeamBoard(teamId: string, boardId: string) {
+/**
+ * One board's page and its items, read again whenever it changes. Its runners too for
+ * someone who may run them: a run starting or ending is a change to the board.
+ */
+export function useTeamBoard(teamId: string, boardId: string, canRun: boolean) {
   const refetchInterval = useTeamBoardChanges(teamId)
   const board = useQuery({
     queryKey: queryKeys.teamBoard(teamId, boardId),
@@ -109,6 +112,14 @@ export function useTeamBoard(teamId: string, boardId: string) {
     queryFn: () => api.teamBoardItems(teamId, boardId),
     refetchInterval,
   })
+  const runners = useQuery({
+    queryKey: queryKeys.teamBoardRunners(teamId, boardId),
+    queryFn: () => api.teamBoardRunners(teamId, boardId),
+    enabled: canRun,
+    // A run cut short (a backend restart) ends by its lease expiring, which pushes nothing.
+    refetchInterval: ({ state }) =>
+      state.data?.some((runner) => runner.running) ? POLL_MS : refetchInterval,
+  })
 
-  return { board, items }
+  return { board, items, runners }
 }

@@ -140,3 +140,47 @@ fn a_question_nobody_can_answer_ends_the_command() {
     assert!(shown.contains("AWS region") && shown.contains("Run this in a terminal"), "{shown}");
     assert!(answers.lock().unwrap().is_empty());
 }
+
+#[test]
+fn a_shortcut_adds_nothing_to_a_hidden_answer() {
+    let (address, answers) = serve(vec![json!({ "kind": "input", "message": "API key", "secret": true })]);
+    let dir = tempfile::tempdir().unwrap();
+    // `script` gives the command a terminal, which hidden input needs.
+    let mut child = Command::new("/usr/bin/script")
+        .args(["-qec", &format!("{} agents OpenCode --login", env!("CARGO_BIN_EXE_nuphos")), "/dev/null"])
+        .env_clear()
+        .env("HOME", dir.path())
+        .env("NUPHOS_CLI_CONFIG", dir.path().join("cli.yaml"))
+        .env("NUPHOS_API_URL", &address)
+        .env("NUPHOS_CLI_TOKEN", "device-fixture")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut screen = child.stdout.take().unwrap();
+    let (mut shown, mut byte) = (Vec::new(), [0]);
+    while !shown.ends_with(b"(hidden) > ") {
+        screen.read_exact(&mut byte).unwrap();
+        shown.push(byte[0]);
+    }
+    // The terminal turns raw just after the prompt.
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    // Ctrl-W, Alt-B, then the key.
+    let mut keyboard = child.stdin.take().unwrap();
+    keyboard.write_all(b"\x17\x1bbkey-1\r").unwrap();
+    screen.read_to_end(&mut shown).unwrap();
+
+    assert!(child.wait().unwrap().success(), "{}", String::from_utf8_lossy(&shown));
+    assert_eq!(*answers.lock().unwrap(), ["key-1"]);
+}
+
+#[test]
+fn a_step_this_version_does_not_know_asks_for_an_update() {
+    let (address, _) = serve(vec![json!({ "kind": "device" })]);
+
+    let output = sign_in(&address, "");
+
+    assert!(!output.status.success());
+    let shown = String::from_utf8_lossy(&output.stderr);
+    assert!(shown.contains("nuphos update"), "{shown}");
+}

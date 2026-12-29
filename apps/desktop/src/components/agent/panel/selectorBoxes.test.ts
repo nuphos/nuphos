@@ -268,3 +268,10 @@ test('the disk meter tells anyone a computer is shared with that it is almost fu
   assert.equal(diskMeterHint(shared('manage')), 'Studio Mac’s disk is almost full (96%).')
   assert.equal(diskMeterHint({ label: 'm5', device: device('m5') }), null)
 })
+
+test('a connected computer whose agents are absent is not grouped as offline', () => {
+  const absent = agent('a', 'mac')
+
+  absent.local = { ...absent.local!, online: false, probeError: 'The agent stopped.' }
+  assert.equal(selectorBoxes([absent], [])[0]?.unavailable, null)
+})

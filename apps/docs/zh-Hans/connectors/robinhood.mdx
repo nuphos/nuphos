@@ -22,4 +22,4 @@ description: 通过个人 OAuth 2.1、按对话显式开启与仅限拥有者交
 ## 交易安全
 
 - **开启 Robinhood 应用内 Trade approvals：** Robinhood 的 **Trade approvals** 默认关闭。请在 Robinhood 手机应用中开启，让每笔订单都在 Robinhood 端再次经你确认——这是独立的强制确认层。
-- **技能引导的逐笔订单确认卡片：** 内置 `robinhood` 技能会指引模型直接执行只读查询，并在下单、改单或撤单前先弹出固定格式审批卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 与 `Account`）。请注意此卡片属于技能/提示词层引导而非服务端密码学闸门；服务端参数绑定下单闸门由 #7356 跟踪，在 #7356 落地前功能开关默认保持关闭。
+- **技能引导的逐笔订单确认卡片：** 内置 `robinhood` 技能会指引模型直接执行只读查询，并在下单、改单或撤单前先弹出固定格式审批卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 与 `Account`）。请注意此卡片属于技能/提示词层引导而非服务端密码学闸门；服务端参数绑定下单闸门由 #7356 跟踪，在 #7356 落地前功能开关默认保持关闭。处于**完全访问**的对话不会显示此卡片。

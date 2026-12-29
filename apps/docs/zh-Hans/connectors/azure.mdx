@@ -44,7 +44,7 @@ Nuphos 通过 **OIDC 工作负载身份联合**访问 Azure。你在 Entra ID �
 
 ## 代理能为你做什么
 
-代理会在你分配的角色范围内，通过 Azure Resource Manager 操作订阅：检查资源、将资源与你其他[已连接的账号](/zh-Hans/connectors/overview)关联比对，并在进行高风险变更之前请求你的[审批](/zh-Hans/use/approvals)。
+代理会在你分配的角色范围内，通过 Azure Resource Manager 操作订阅：检查资源、将资源与你其他[已连接的账号](/zh-Hans/connectors/overview)关联比对，并在进行高风险变更之前请求你的[审批](/zh-Hans/use/approvals)（完全访问除外）。
 
 ## 缺少云权限
 
@@ -54,7 +54,7 @@ Nuphos 通过 **OIDC 工作负载身份联合**访问 Azure。你在 Entra ID �
 
 - **你分配的 RBAC 角色**是最外层的上限。如果只想让代理查看，就分配 Reader。
 - **硬性边界：谁可以使用。** 只有团队**管理员**可以绑定订阅。它一开始是连接它的成员的个人连接器，该成员可以用**切换为共享连接器**共享它（请见[访问控制](/zh-Hans/security/access-control)）。共享之后，任何管理员都可以移除订阅。
-- **软性边界：代理可以用它做什么。** 分配的 RBAC 角色会限制访问范围。破坏性或高风险的云变更会等待你的审批，单个操作则遵循[自动模式与完全访问](/zh-Hans/security/auto-mode)。请见[审批](/zh-Hans/use/approvals)。
+- **软性边界：代理可以用它做什么。** 分配的 RBAC 角色会限制访问范围。在完全访问之外，破坏性或高风险的云变更会等待你的审批，单个操作则遵循[自动模式与完全访问](/zh-Hans/security/auto-mode)。请见[审批](/zh-Hans/use/approvals)。
 
 ## 须知
 

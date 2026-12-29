@@ -67,7 +67,8 @@ enum BotWidgetFeed {
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: bot.name,
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
                 lastActiveAt: row.lastActiveAt ?? .distantPast,
-                lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) }, state: state)
+                // An end-to-end encrypted team's words are ciphertext here: the widget has no key.
+                lastMessage: row.lastMessage.flatMap { $0.text.contains("e2e1.") ? nil : BotWidgetSnapshot.post($0.text, mine: $0.mine) }, state: state)
         }
     }
 

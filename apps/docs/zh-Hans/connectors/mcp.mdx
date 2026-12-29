@@ -84,7 +84,7 @@ Authorization: Bearer <your Nuphos token>
 - 它启动的新任务默认为[完全访问](/zh-Hans/security/auto-mode)（除非另行指定），运行命令前不会询问。在你的 Bot 下启动的任务，则沿用该 Bot 的权限模式。
 - 它能回答任务提出的问题，包括破坏性或高风险更改的[审批](/zh-Hans/use/approvals)。
 
-改用 [Agent 令牌](/zh-Hans/developers/cli#agent-令牌)连接的客户端不会代你回答问题或审批操作。
+改用 [Agent 令牌](/zh-Hans/developers/cli#agent-令牌)连接的客户端不会代你回答问题或审批操作。属于 Bot 的令牌是例外，它可以回答偏好类问题。
 
 你的 AI 工具通过 Nuphos 所做的一切，都是以你的身份进行：
 

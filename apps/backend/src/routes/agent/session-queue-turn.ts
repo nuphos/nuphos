@@ -14,6 +14,7 @@ import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
+import { assertQueued } from './assert-queued'
 import { launchAcceptedChatTurn } from './chat-post-run'
 import { buildSlackBoundTurnPlan, findSlackBoundThread } from './chat-slack-bound'
 import { assertDecisionUnanswered, decisionReplyOf } from './decision-reply'
@@ -38,6 +39,8 @@ export type QueueableChat = {
   streamId: string
   readOnlyResume: boolean
   clientView: UIMessage[]
+  /** Of what the client sent, before the stored copy replaced a known id's parts. */
+  contentHash?: string
   snapshot: SessionExecutionState | undefined
   context: Omit<QueuedChatTurn, 'streamId' | 'message' | 'credentialAccess'>
   credentialAccess: AgentCredentialAccess | undefined
@@ -124,6 +127,7 @@ export async function admitQueueableChat(
       metadata: parseMessageMetadata(message.metadata),
     }),
     id: message.id,
+    ...(args.contentHash ? { contentHash: args.contentHash } : {}),
     ...(args.byAgent ? { byAgent: true as const } : {}),
     chat: {
       ...args.context,
@@ -143,12 +147,7 @@ export async function admitQueueableChat(
   // Letting go of the claim starts the queue; otherwise nudge it ourselves.
   if (release) release()
   else sessionReleased(owner, sessionId)
-  if (!queued)
-    throw new AppError(
-      503,
-      'message_queue_unavailable',
-      'Could not queue this message. Send it again.',
-    )
+  assertQueued(queued)
   logEvent('info', 'agent.chat.queued', {
     user_id: args.userId,
     session_id: sessionId,

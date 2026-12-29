@@ -133,8 +133,9 @@ async fn sign_in_runtime(ctx: &Ctx, runtime: &Value) -> Result<()> {
     let team = ctx.team_id();
     let id = runtime["id"].as_str().unwrap_or_default();
     let retry = format!("Try again with `nuphos agents '{}' --login`.", label(runtime));
-    let deadline = Instant::now() + SIGN_IN_TIMEOUT;
-    let wait = |what: &str| -> Result<()> {
+    // For waiting on the agent or the server; time spent answering is added back.
+    let mut deadline = Instant::now() + SIGN_IN_TIMEOUT;
+    let wait = |deadline: Instant, what: &str| -> Result<()> {
         if Instant::now() > deadline {
             bail!("{} did not {what} in time. {retry}", label(runtime));
         }
@@ -145,7 +146,7 @@ async fn sign_in_runtime(ctx: &Ctx, runtime: &Value) -> Result<()> {
     if !ctx.api.runtime_status(&team, id).await?["online"].as_bool().unwrap_or(false) {
         eprintln!("Starting {}…", label(runtime));
         while !ctx.api.runtime_status(&team, id).await?["online"].as_bool().unwrap_or(false) {
-            wait("start")?;
+            wait(deadline, "start")?;
             tokio::time::sleep(POLL).await;
         }
     }
@@ -166,13 +167,16 @@ async fn sign_in_runtime(ctx: &Ctx, runtime: &Value) -> Result<()> {
             "awaiting_authorization" if login["step"].is_object() && login["codeSubmitted"] != true => {
                 let step = &login["step"];
                 if *step != shown_step {
-                    if let Some(page) = login_step::show(&label(runtime), step) {
+                    if let Some(page) = login_step::show(&label(runtime), step)? {
                         open_https(page);
                     }
                     shown_step = step.clone();
                 }
                 if login_step::takes_answer(step) {
-                    if let Some(answer) = login_step::answer(step)? {
+                    let asked = Instant::now();
+                    let answer = login_step::answer(step)?;
+                    deadline += asked.elapsed();
+                    if let Some(answer) = answer {
                         match ctx.api.submit_runtime_login_code(&team, id, &attempt, &answer).await {
                             // The next step may ask the same again, such as a key that was refused.
                             Ok(_) => shown_step = Value::Null,
@@ -188,7 +192,9 @@ async fn sign_in_runtime(ctx: &Ctx, runtime: &Value) -> Result<()> {
                 if let Some(url) = login["authorizationUrl"].as_str() {
                     eprintln!("Sign {} in at:\n\n  {}\n", label(runtime), clean(url));
                     open_https(url);
+                    let asked = Instant::now();
                     let code = login_step::read_line("Paste the code the page shows: ")?;
+                    deadline += asked.elapsed();
                     login = ctx.api.submit_runtime_login_code(&team, id, &attempt, code.trim()).await?;
                     continue;
                 }
@@ -199,7 +205,7 @@ async fn sign_in_runtime(ctx: &Ctx, runtime: &Value) -> Result<()> {
             }
             _ => {}
         }
-        wait("sign in")?;
+        wait(deadline, "sign in")?;
         tokio::time::sleep(POLL).await;
         login = ctx.api.runtime_login(Method::GET, &team, id).await?;
     }
