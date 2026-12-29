@@ -19,6 +19,7 @@ enum ChannelPostTests {
         readsAndQuotesReplies()
         readsInboxAnswersAsTheAnswerersPosts()
         marksTheLastAnswerOfEachInboxCard()
+        keepsChatAnswersAsReplies()
         readsBotPresence()
         showsTheBackendsSentenceForABotThatCannotReply()
         offersOnlyMyBotsNotHereYet()
@@ -114,6 +115,27 @@ enum ChannelPostTests {
         #expect(rows[3].item == .answeredInInbox(posts[1]) && rows[5].item == .answeredInInbox(posts[2]))
         // One bubble per question: the answerer's face and name only on the first.
         #expect(firsts(ChannelPost.items(posts: posts, events: [], typing: [])) == ["a1", "b1"])
+    }
+
+    /// Recorded answers replace the local placeholder and keep their original quotes.
+    private static func keepsChatAnswersAsReplies() {
+        let me = person("me", "Bruce")
+        let posts = [
+            ChannelPost(answer("a1", by: me, request: "req-1", answer: "Friday (Recommended), Monday", question: "When? Soon.", answeredIn: nil))!,
+            ChannelPost(answer("a2", by: me, request: "req-1", answer: "Staging", question: "Where?", answeredIn: nil))!,
+            ChannelPost(message("p", sender: me, parts: [text("Thanks")]))!,
+        ]
+        let sent = SubmittedAnswer(id: "req-1", lines: [.init(question: "When?", answer: "Friday")], at: posts[0].sentAt)
+        let rows = ChannelPost.items(posts: posts, events: [], typing: [], submitted: [sent], viewerId: "me")
+        #expect(rows.map(\.id) == ["time.a1", "post.a1", "post.a2", "post.p"])
+        guard case .post(let first, _) = rows[1].item else { Issue.record("Missing reply"); return }
+        #expect(first.replyTo?.text == "When? Soon.")
+        #expect(first.chatRequest == "req-1")
+
+        let waiting = ChannelPost.items(posts: [posts[2]], events: [], typing: [], submitted: [sent], viewerId: "me")
+        #expect(waiting.contains { $0.id == "submitted.req-1" })
+        let teammate = ChannelPost.items(posts: posts, events: [], typing: [], viewerId: "diana")
+        #expect(teammate.map(\.id) == ["time.a1", "post.a1", "post.a2", "post.p"], "\(teammate.map(\.id))")
     }
 
     private static func readsPeopleAgentsAndFiles() {

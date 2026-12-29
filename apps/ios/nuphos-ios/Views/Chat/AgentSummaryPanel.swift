@@ -196,27 +196,13 @@ struct AgentSummaryPanel: View {
             }
             // Open while the question is: an answer closes it, and a refused one brings it back with why.
             .sheet(item: Binding(get: { pending.first { $0.id == selectedQuestion?.id } }, set: { selectedQuestion = $0 })) { question in
-                NavigationStack {
-                    ScrollView {
-                        if let questions {
-                        BotQuestionCard(question: question, showsFrom: question.sessionId != session.sessionId,
-                            onOpen: { selectedQuestion = nil; openQuestion(question) },
-                            teamId: session.teamId, questions: questions,
-                            onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
-                            onDismiss: { Task { await questions.dismiss(question) } },
-                            onLink: open(link:))
-                            .padding()
-                        }
-                    }
-                    .navigationTitle("Question")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar(.visible, for: .navigationBar)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button { selectedQuestion = nil } label: { LucideIcon("x") }
-                                .accessibilityLabel("Close question")
-                        }
-                    }
+                if let questions {
+                    QuestionSheet(question: question, showsSource: question.sessionId != session.sessionId,
+                                  teamId: session.teamId, questions: questions,
+                                  onOpen: { openQuestion(question) },
+                                  onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
+                                  onDismiss: { Task { await questions.dismiss(question) } },
+                                  onLink: open(link:))
                 }
             }
             .sheet(item: $guestChat) { chat in

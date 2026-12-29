@@ -330,26 +330,28 @@ struct EntitySheet: View {
     }
 
     var body: some View {
+        Group {
+            if let question {
+                // Its source row opens the Task, as "Open Task" does for any other object.
+                QuestionSheet(question: question, showsSource: true, teamId: questions.teamId, questions: questions,
+                              onOpen: { onOpenTask(question.sessionId) },
+                              onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
+                              onDismiss: { Task { await questions.dismiss(question) } },
+                              onLink: open(link:))
+            } else {
+                object.presentationDetents([.medium, .large])
+            }
+        }
+        .task {
+            guard entity.kind == .decision, entity.status == "pending", let session else { return }
+            await questions.refresh { BotQuestions.open(rows: $0.filter { $0.sessionId == session }) }
+        }
+    }
+
+    private var object: some View {
         NavigationStack {
             ScrollView {
-                Group {
-                    if let question {
-                        BotQuestionCard(
-                            question: question, showsFrom: false, onOpen: openTask, teamId: questions.teamId, questions: questions,
-                            onAnswer: { answer in
-                                Task { await questions.answer(question, with: answer) }
-                                dismiss()
-                            },
-                            onDismiss: {
-                                Task { await questions.dismiss(question) }
-                                dismiss()
-                            },
-                            onLink: open(link:))
-                    } else {
-                        EntityRow(entity: entity).raisedCard(cornerRadius: Theme.Radius.card)
-                    }
-                }
-                .padding(16)
+                EntityRow(entity: entity).raisedCard(cornerRadius: Theme.Radius.card).padding(16)
             }
             .navigationTitle(entity.kind == .todo ? "Todo" : "Inbox")
             .navigationBarTitleDisplayMode(.inline)
@@ -359,10 +361,6 @@ struct EntitySheet: View {
                     ToolbarItem(placement: .bottomBar) { Button("Open Task", action: openTask).accessibilityIdentifier("entity.openTask") }
                 }
             }
-        }
-        .task {
-            guard entity.kind == .decision, entity.status == "pending", let session else { return }
-            await questions.refresh { BotQuestions.open(rows: $0.filter { $0.sessionId == session }) }
         }
     }
 

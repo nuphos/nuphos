@@ -1,54 +1,25 @@
 import SwiftUI
 
-/// An open question in a Bot's chat, laid out as the Inbox lays one out: who asked, when another
-/// conversation did, the question as the heading, what the agent wrote to decide it from, then
-/// its answers: `QuestionOptions`, the options, "Other…" to answer in words in the card and "Dismiss"
-/// to close the question unanswered, telling the agent, one row of the same pill. A multi-select or
-/// several questions pick the same pills and send them at once. An answer wakes the agent
-/// that asked; no message is sent. A secret is asked for with the task's own `SecretCard`, saved
-/// and replied to in the conversation that asked. A connect question opens that conversation's
-/// credential picker, as in the Inbox. `showsFrom` is off for the Bot's own questions in its own chat.
+/// An open question in a Bot's chat, small enough to read past: what is waiting, the question, one
+/// line of what the agent found and how many files it attached. "Answer" opens its sheet
+/// (`QuestionSheet`), where every kind of question is answered. An answer wakes the agent that
+/// asked; no message is sent. `showsFrom` is off for the Bot's own questions in its own chat.
 struct BotQuestionCard: View {
     let question: BotQuestion
     var showsFrom = true
+    /// Opens the conversation that asked.
     let onOpen: () -> Void
-    /// The chat's team: a secret is saved in the conversation that asked.
-    let teamId: String
-    /// The chat's open questions: a connect question's picker saves through them, and they say why
-    /// the last answer or save failed while the question is still open.
+    /// The chat's open questions. Read here, not passed in: the transcript redraws a row only when
+    /// the row itself changes, and the files and a failed answer all come later.
     let questions: OpenQuestions
-    let onAnswer: (DecisionAnswer) -> Void
-    let onDismiss: () -> Void
-    /// A tapped link in the body. Absent, the system opens it.
-    var onLink: ((URL) -> Void)?
+    /// Opens the question's sheet.
+    let onAnswer: () -> Void
 
-    @State private var expanded = false
-    @State private var form: QuestionForm
-    /// The secret was sent: nothing is left to dismiss while the listing catches up.
-    @State private var saved = false
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.openURL) private var openURL
-
-    private var wide: Bool { sizeClass == .regular }
-
-    init(question: BotQuestion, showsFrom: Bool = true, onOpen: @escaping () -> Void, teamId: String,
-         questions: OpenQuestions, onAnswer: @escaping (DecisionAnswer) -> Void,
-         onDismiss: @escaping () -> Void, onLink: ((URL) -> Void)? = nil) {
-        self.question = question
-        self.showsFrom = showsFrom
-        self.onOpen = onOpen
-        self.teamId = teamId
-        self.questions = questions
-        self.onAnswer = onAnswer
-        self.onDismiss = onDismiss
-        self.onLink = onLink
-        _form = State(initialValue: QuestionForm(question.choices ?? [], typed: question.typed))
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let part = question.secretPart { secret(part, teamId) } else { card }
-            // Read here, not passed in: the transcript redraws a row only when the row itself changes.
+            card
             if let failure = questions.failures[question.id] {
                 Label("Couldn't send the message · \(failure)", systemImage: "exclamationmark.circle")
                     .font(Theme.Text.caption)
@@ -57,111 +28,147 @@ struct BotQuestionCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task { await questions.loadAttachments(question) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("botQuestion.card")
     }
 
-    /// A secret: who asked, then the task's own card, sending in the conversation that asked.
-    private func secret(_ part: ChatPart.ToolPart, _ teamId: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if showsFrom {
-                QuestionSource(question: question, prominent: true, identifier: "botQuestion.source", open: onOpen)
-            }
-            AskedSecretCard(question: question, part: part, teamId: teamId) { saved = true }
-            if !saved { dismiss }
-        }
-        .frame(maxWidth: wide ? 640 : nil, alignment: .leading)
-    }
-
     private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let asked = AgentConversation.DecisionQuestion(question: question.request.question).asked
+        return VStack(alignment: .leading, spacing: 0) {
             if showsFrom {
-                QuestionSource(question: question, prominent: true, identifier: "botQuestion.source", open: onOpen)
-                    .padding(.bottom, 6)
+                QuestionOrigin(question: question, identifier: "botQuestion.source", open: onOpen)
             }
-            Text(question.request.question)
+            status.padding(.bottom, 8)
+            Text(asked.title)
                 .font(.system(size: 17, weight: .semibold))
-                .lineSpacing(3)
                 .foregroundStyle(Theme.heading)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("botQuestion.title")
-            if let body = question.ownBody {
-                questionBody(body).padding(.top, 4)
+            if let line = question.conclusion ?? asked.context {
+                Text(line)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.body)
+                    .lineLimit(1)
+                    .padding(.top, 2)
+                    .accessibilityIdentifier("botQuestion.conclusion")
             }
-            if let files = question.request.files, !files.isEmpty {
-                TransferCard(groupIds: files, fromUser: false, resolve: questions.transferGroup)
-                    .padding(.top, 12)
-            }
-            if let desktop = question.request.desktop {
-                ComputerPreview(teamId: teamId, sessionId: question.sessionId, desktop: desktop) {
-                    onAnswer(DecisionAnswer(choices: [question.request.options?.first ?? "I'm done"]))
+            if let label = questions.attachmentsLabel(question) {
+                HStack(spacing: 6) {
+                    LucideIcon("paperclip", size: 14)
+                    Text(label)
                 }
-                .padding(.top, 12)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
+                .padding(.top, 10)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("botQuestion.attachments")
             }
-            // "Show more" is its own 44pt of room above the answers.
-            answers.padding(.top, question.ownBody.map(BotQuestion.isLongBody) == true ? 0 : 12)
+            Button("Answer", action: onAnswer)
+                .buttonStyle(QuestionButtonStyle(height: 44))
+                .padding(.top, 14)
+                .accessibilityIdentifier("botQuestion.answer")
         }
-        .padding(EdgeInsets(top: 14, leading: 16, bottom: 10, trailing: 16))
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .raisedCard()
-        // Wide, the body's lines stay readable.
-        .frame(maxWidth: wide ? 640 : nil)
+        // Wide, its lines stay readable.
+        .frame(maxWidth: sizeClass == .regular ? 640 : nil)
     }
 
-    @ViewBuilder private var answers: some View {
-        if question.choices != nil {
-            QuestionOptions(form: $form, typed: question.typed, onSubmit: onAnswer) { dismiss }
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                if question.signsInOnDesktop {
-                    QuestionDesktopSignIn()
-                } else {
-                    QuestionConnect(questions: questions, question: question, height: wide ? 40 : 44, size: 15, fill: !wide)
-                }
-                dismiss
-            }
+    private var status: some View {
+        let snoozed = question.request.isSnoozed(at: .now)
+        return HStack(spacing: 7) {
+            Circle().frame(width: 8, height: 8)
+            Text(snoozed ? question.snoozedDate.map { String(localized: "Snoozed until \(Snooze.returnTime($0))") } ?? "" : waiting)
+                .font(.system(size: 13, weight: .semibold))
+        }
+        .foregroundStyle(snoozed ? Theme.muted : Theme.attention)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("botQuestion.status")
+    }
+
+    private var waiting: String {
+        switch question.kind {
+        case .questions(1): String(localized: "1 question pending")
+        case .questions(let count): String(localized: "\(count) questions pending")
+        case .secret: String(localized: "Secret needed")
+        case .connection: String(localized: "Connection needed")
+        case .computer: String(localized: "Your turn on a computer")
         }
     }
+}
 
-    /// Closes the question unanswered, telling the agent. A chat offers no Snooze: that sets a
-    /// question aside in the Inbox.
-    private var dismiss: some View {
-        QuestionPill(title: String(localized: "Dismiss"), action: onDismiss)
-    }
+/// A card answered in this chat, in one line; it opens to each question and its answer.
+struct SubmittedLine: View {
+    let answer: SubmittedAnswer
+    @State private var open = false
+    @Environment(\.transcriptReadingInteraction) private var readingInteraction
 
-    /// The question's markdown body: four lines (84pt) at first, the last fading out, and a full-width
-    /// "Show more" for the rest. The collapsed body opens it too.
-    @ViewBuilder private func questionBody(_ text: String) -> some View {
-        let long = BotQuestion.isLongBody(text)
-        let collapsed = long && !expanded
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AssistantMarkdown(text: text, theme: InboxQuestionView.bodyTheme, onLink: { onLink?($0) ?? openURL($0) },
-                              resolveTransfer: questions.transferGroup)
-                .frame(maxHeight: collapsed ? 84 : nil, alignment: .top)
-                .clipped()
-                .mask(LinearGradient(
-                    stops: [.init(color: .black, location: collapsed ? 54.0 / 84 : 1), .init(color: collapsed ? .clear : .black, location: 1)],
-                    startPoint: .top, endPoint: .bottom))
-                .overlay {
-                    if collapsed { Color.clear.contentShape(Rectangle()).onTapGesture { expanded = true } }
-                }
-                .accessibilityIdentifier("botQuestion.body")
-            if long {
-                Button { expanded.toggle() } label: {
-                    HStack(spacing: 6) {
-                        Text(expanded ? "Show less" : "Show more").font(.system(size: 15, weight: .semibold))
-                        LucideIcon(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 16, weight: .semibold))
+            if answer.lines.isEmpty {
+                line.frame(minHeight: 44)
+            } else {
+                Button { disclose(readingInteraction) { open.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        line
+                        LucideIcon(open ? "chevron-up" : "chevron-down", size: 16).foregroundStyle(Theme.muted)
                     }
-                    .foregroundStyle(Theme.heading)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(minHeight: open ? 20 : 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("botQuestion.more")
+                .accessibilityIdentifier("channel.submitted.toggle")
+                .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
+            }
+            if open {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(answer.lines.enumerated()), id: \.offset) { _, line in
+                        VStack(alignment: .leading, spacing: 2) {
+                            if !line.question.isEmpty {
+                                Text(line.question).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                            }
+                            Text(line.answer).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading)
+                                .textSelection(.enabled)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.top, 14)
             }
         }
+        .padding(open ? 16 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(RaisedWhen(on: open))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("channel.submitted")
     }
+
+    private var line: some View {
+        HStack(spacing: 8) {
+            LucideIcon("check", size: 16).foregroundStyle(Theme.success)
+            HStack(spacing: 4) {
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.heading)
+                if let at = answer.at {
+                    Text(verbatim: "· \(at.formatted(date: .omitted, time: .shortened))")
+                        .font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1).layoutPriority(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var title: String {
+        answer.note ?? (answer.lines.count == 1 ? String(localized: "You answered 1 question")
+            : String(localized: "You answered \(answer.lines.count) questions"))
+    }
+}
+
+private struct RaisedWhen: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content.raisedCard() } else { content } }
 }
 
 /// A question card's options, one design for every question. One question with one answer is

@@ -63,7 +63,7 @@ final class ChannelReplyStyleUITests: XCTestCase {
              "metadata": ["version": 1, "sender": ["type": "system", "id": "nuphos:decision", "displayName": "Nuphos"],
                           "sentAt": "2026-11-03T09:00:00.000Z"],
              "createdAt": "2026-11-03T09:00:00.000Z"],
-            // Answered on the card in the chat: an answer post without the Inbox's line.
+            // Answered on the card in the chat: one line, not a bubble.
             post("c0", "Tuesday", me, at: "09:10", extra: ["source": "nuphos", "requestId": "req-0",
                                                            "replyTo": ["authorName": "Preview Bot", "text": "Which day is the review?"]]),
             post("a1", "Friday", diana, at: "09:20", extra: inbox("req-1", "Which day works for the move?")),
@@ -89,8 +89,9 @@ final class ChannelReplyStyleUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Diana Prince answered: Rotate the key? → Yes"].waitForExistence(timeout: 5),
                       "The old record lost its line")
         XCTAssertTrue(app.staticTexts["Diana Prince"].exists, "The answerer's name is missing")
-        let inChat = app.buttons["Replying to Preview Bot: Which day is the review?"]
-        XCTAssertTrue(inChat.exists, "The answer given in the chat is not a reply bubble")
+        XCTAssertTrue(app.staticTexts["You answered 1 question"].exists, "The answer given in the chat is not one line")
+        XCTAssertFalse(app.buttons["Replying to Preview Bot: Which day is the review?"].exists,
+                       "The answer given in the chat is still a bubble")
         let dianasFirst = app.buttons["Replying to Preview Bot: Which day works for the move?"]
         let dianasLast = app.buttons["Replying to Preview Bot: Where should it go first?"]
         XCTAssertTrue(dianasFirst.exists && dianasLast.exists)

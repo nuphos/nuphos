@@ -42,11 +42,17 @@ final class InboxUITests: XCTestCase {
 
     /// An answer given on the card in a Bot's chat does not claim the Inbox.
     func testAChatCardAnswerDoesNotSayInbox() throws {
-        let ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        var ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        let choice = "Wait for QA (Recommended)"
+        ask["options"] = ["Ship it", choice]
         try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)])
-        app.buttons["Ship it"].firstMatch.tap()
+        openCard("Roll out 1.4 to production?")
+        XCTAssertFalse(app.buttons["question.send"].isEnabled)
+        app.buttons[choice].firstMatch.tap()
+        XCTAssertTrue(app.buttons["question.send"].isEnabled)
+        app.buttons["question.send"].tap()
         let body = try answerBody(session: "bot-release", request: "q-deploy")
-        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+        XCTAssertEqual(body["choices"] as? [String], [choice])
         XCTAssertNil(body["answeredIn"], "An answer in the chat says it was given in the Inbox")
     }
 
@@ -55,7 +61,9 @@ final class InboxUITests: XCTestCase {
         let ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
         try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", ask)], named: true)
         shot("named-bot-chat")
+        openCard("Roll out 1.4 to production?")
         app.buttons["Ship it"].firstMatch.tap()
+        app.buttons["question.send"].tap()
         let body = try answerBody(session: "bot-release", request: "q-deploy")
         XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
     }
@@ -134,6 +142,18 @@ final class InboxUITests: XCTestCase {
 
         row.tap()
         XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5), "The question did not open")
+        if app.windows.firstMatch.horizontalSizeClass == .compact {
+            XCTAssertTrue(app.buttons["question.source"].exists)
+            XCTAssertFalse(app.buttons["inbox.skip"].exists)
+            app.buttons["Ship it"].tap()
+            app.buttons["question.send"].tap()
+            XCTAssertTrue(inboxTab.waitForExistence(timeout: 5))
+            XCTAssertTrue(inboxTab.isSelected)
+            let body = try answerBody(session: "agent-ops", request: "q-deploy")
+            XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+            XCTAssertEqual(body["answeredIn"] as? String, "inbox")
+            return
+        }
         XCTAssertTrue(app.buttons["inbox.source"].exists, "No link to who asked")
         XCTAssertFalse(app.buttons["Open conversation"].exists)
         XCTAssertTrue(app.buttons["Snooze"].exists, "No Snooze")
@@ -367,31 +387,39 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(try answerBody(session: "agent-ops", request: "q-deploy")["text"] as? String, "Ship after the freeze")
     }
 
-    /// In a Bot's chat too, "Other…" asks for the answer in the card, not in the chat's composer.
+    /// In a Bot's chat too, "Other…" asks for the answer in the card's sheet, not in the chat's composer.
     func testOtherAnswersInWordsInABotChat() throws {
         let ask = { (row: [String: Any]) in (row["inputRequests"] as? [[String: Any]])?.first ?? [:] }
         var own = InboxUITests.row("bot-release", "Release Lead", ask(deploy))
         own["inputRequests"] = [ask(deploy), ask(plan)]
         try openBotChat(listing: [own])
-        XCTAssertEqual(app.buttons.matching(identifier: "Other…").count, 1, "Other… on the plan, or missing")
-        let composerMics = mics.count
+        XCTAssertFalse(app.buttons["question.other"].exists, "The card in the chat offers its answers")
         shot("7-bot-chat")
 
-        app.buttons["Other…"].firstMatch.tap()
-        XCTAssertTrue(app.textFields["Your answer"].waitForExistence(timeout: 5),
-                      "Other… does not ask for the answer in the card")
-        XCTAssertEqual(mics.count, composerMics, "The card has a microphone beside the composer's")
+        openCard(try XCTUnwrap(ask(plan)["question"] as? String))
+        XCTAssertFalse(app.buttons["question.other"].exists, "Other… on the plan")
+        app.buttons["Close question"].tap()
+        XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5), "The plan did not close")
+
+        openCard("Roll out 1.4 to production?")
+        let send = app.buttons["question.send"]
+        XCTAssertFalse(send.isEnabled, "Send is on with nothing picked")
+        app.buttons["question.other"].tap()
+        let words = app.textFields["question.other"]
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not ask for the answer in the sheet")
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Replying to")).firstMatch.exists,
                        "The chat's composer quotes the question")
+        words.typeText("Ship after the freeze")
         shot("8-bot-chat-other-typed")
+        send.tap()
+        XCTAssertEqual(try answerBody(session: "bot-release", request: "q-deploy")["text"] as? String, "Ship after the freeze")
     }
 
-    /// A Bot's chat shows a question as the Inbox does: the question as the heading under who asked,
-    /// the options, "Other…" and "Dismiss" one row of the same pill in reading order, and "Show more" each a full
-    /// touch target. Dismiss withdraws it unanswered; a chat offers no Snooze.
-    func testABotChatCardLeadsWithTheQuestionAndDismisses() throws {
+    /// A Bot's chat shows a question as a short card, with who asked, the question, what was found
+    /// in one line, and one button. Its sheet has the options, the background and, in its menu, Dismiss.
+    func testABotChatCardOpensTheQuestionAndDismisses() throws {
         responses["POST /agent/conversations/agent-ops/decisions/q-deploy/resolve"] = ["status": 200, "body": ["ok": true]]
-        // Asked by a Task under the Bot, with more to read than four lines.
+        // Asked by a Task under the Bot, with more to read than a line.
         var task = deploy
         task["parentSessionId"] = "bot-release"
         var request = (task["inputRequests"] as? [[String: Any]])?.first ?? [:]
@@ -400,43 +428,28 @@ final class InboxUITests: XCTestCase {
         try openBotChat(listing: [task])
         shot("13-bot-chat-card")
 
-        let heading = app.staticTexts["Roll out 1.4 to production?"]
-        for label in ["Approval needed", "Decision needed", "From Release ops"] {
-            XCTAssertFalse(app.staticTexts[label].exists || app.buttons[label].exists, "The card still shows “\(label)”")
+        let heading = decision("Roll out 1.4 to production?")
+        for label in ["Ship it", "Wait for QA", "Dismiss", "Snooze"] {
+            XCTAssertFalse(app.buttons[label].exists, "The card in the chat offers \(label)")
         }
-        XCTAssertEqual(app.buttons["botQuestion.source"].label, "Release ops", "The source line does not name who asked")
-        let options = ["Ship it", "Wait for QA"].map { app.buttons[$0].frame }
-        // Pills in reading order, left to right and then down, each the same height (#3468).
-        XCTAssertTrue(options[0].minY < options[1].minY - 1 || (abs(options[0].minY - options[1].minY) <= 1 && options[0].minX < options[1].minX),
-                      "The first option is not first")
-        XCTAssertEqual(options[0].height, options[1].height, accuracy: 1, "The options are not one style")
+        XCTAssertGreaterThanOrEqual(heading.frame.height.rounded(), 44, "Answer is too small to hit")
 
-        // Touch targets: 44pt, and "Show more" spans the body. A chat offers no Skip and no Snooze.
-        XCTAssertFalse(app.buttons["Skip"].exists || app.buttons["Snooze"].exists, "The card offers Skip or Snooze")
-        for label in ["Other…", "Dismiss"] {
-            XCTAssertGreaterThanOrEqual(app.buttons[label].frame.height.rounded(), 44, "\(label) is too small to hit")
+        openCard("Roll out 1.4 to production?")
+        XCTAssertTrue(app.buttons["question.source"].label.hasPrefix("Release ops"), "The source line does not name who asked")
+        XCTAssertEqual(app.staticTexts["question.context"].label, "Finding 1: the canary held for thirty minutes.")
+        let options = ["Ship it", "Wait for QA"].map { app.buttons[$0].frame } + [app.buttons["question.other"].frame]
+        for (above, below) in zip(options, options.dropFirst()) {
+            XCTAssertGreaterThan(below.minY, above.maxY, "The options are not one under the other")
+            XCTAssertEqual(above.width, below.width, accuracy: 1, "The options are not one width")
         }
-        // "Other…" and "Dismiss" are buttons after the options, the same pill (#3468).
-        for label in ["Other…", "Dismiss"] {
-            XCTAssertEqual(app.buttons[label].frame.height, options[0].height, accuracy: 1, "\(label) is not the options' pill")
-        }
-        let other = app.buttons["Other…"].frame
-        XCTAssertTrue(other.minY > options[1].minY + 1 || (abs(other.minY - options[1].minY) <= 1 && other.minX > options[1].maxX),
-                      "Other… does not follow the options")
-        let more = app.buttons["botQuestion.more"]
-        XCTAssertGreaterThanOrEqual(more.frame.height.rounded(), 44, "Show more is too small to hit")
-        XCTAssertGreaterThanOrEqual(more.frame.width, app.descendants(matching: .any)["botQuestion.body"].frame.width - 1, "Show more is not full-width")
-        XCTAssertEqual(more.label, "Show more")
-        more.tap()
-        XCTAssertEqual(more.label, "Show less")
-        // Once the expansion settles, the row sits under the whole body, not on it.
-        let body = app.descendants(matching: .any)["botQuestion.body"]
-        let settled = NSPredicate { _, _ in body.frame.maxY <= more.frame.minY + 1 }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 5),
-                       .completed, "Show less is drawn over the body")
+        XCTAssertFalse(app.buttons["question.send"].isEnabled, "Send is on with nothing picked")
+        app.buttons["Background"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["question.background"].waitForExistence(timeout: 5), "Background does not open")
         sleep(1)
-        shot("14-bot-chat-card-expanded")
+        shot("14-bot-chat-sheet-background")
 
+        app.buttons["question.more"].tap()
+        XCTAssertTrue(app.buttons["Snooze"].waitForExistence(timeout: 5), "The menu has no Snooze")
         app.buttons["Dismiss"].tap()
         XCTAssertTrue(heading.waitForNonExistence(timeout: 5), "Dismiss left the question in the chat")
     }
@@ -445,8 +458,8 @@ final class InboxUITests: XCTestCase {
     /// question still open stays (#4175).
     func testAWithdrawnQuestionLeavesTheBotChat() throws {
         try openBotChat(listing: [notes], asking: "Post the 1.4 release notes to the blog too?")
-        let withdrawn = app.staticTexts["Post the 1.4 release notes to the blog too?"]
-        let kept = app.staticTexts["Which tone should the 1.4 release notes take?"]
+        let withdrawn = decision("Post the 1.4 release notes to the blog too?")
+        let kept = decision("Which tone should the 1.4 release notes take?")
         XCTAssertTrue(kept.exists, "The other open question is not in the Bot's chat")
         shot("20-bot-chat-before-withdraw")
 
@@ -469,24 +482,25 @@ final class InboxUITests: XCTestCase {
             "secretName": "DEPLOY_TOKEN", "askedAt": "2026-11-03T09:40:00Z", "status": "open"])
         task["parentSessionId"] = "bot-release"
         try openBotChat(listing: [task], asking: "The rollout needs a deploy token.")
+        openCard("The rollout needs a deploy token.")
+        XCTAssertTrue(app.buttons["question.source"].label.hasPrefix("Release ops"), "The source line does not name who asked")
 
         let field = app.secureTextFields["Paste the value"]
         let masked = field.waitForExistence(timeout: 10)
         shot("15-bot-chat-secret")
         XCTAssertTrue(masked, "No masked input for the secret in the Bot's chat")
         XCTAssertFalse(app.buttons["Answer in the task"].exists, "The secret is still sent to the task to be answered")
-        XCTAssertEqual(app.buttons["botQuestion.source"].label, "Release ops", "The source line does not name who asked")
-        XCTAssertTrue(app.buttons["Dismiss"].exists)
+        XCTAssertTrue(app.buttons["question.more"].exists, "The sheet has no menu to dismiss it from")
 
         field.tap()
         field.typeText("fixture-value")
         // Masked, not counted: on slower Macs typeText drops some of a secure field's characters.
         XCTAssertEqual(Set(field.value as? String ?? ""), ["•"], "The value is not masked")
         shot("16-bot-chat-secret-typed")
-        app.buttons["Send securely"].tap()
+        app.buttons["Send secret"].tap()
         XCTAssertTrue(app.staticTexts["DEPLOY_TOKEN saved on the task's runtime."].waitForExistence(timeout: 10),
                       "The secret was not saved on the conversation that asked")
-        XCTAssertFalse(app.buttons["Dismiss"].exists, "A saved secret can still be dismissed")
+        XCTAssertFalse(app.buttons["chat.decision"].exists, "A saved secret still waits")
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "fixture-value")).firstMatch.exists,
                        "The value shows in the chat")
         shot("17-bot-chat-secret-saved")
@@ -567,6 +581,7 @@ final class InboxUITests: XCTestCase {
         task["parentSessionId"] = "bot-release"
         // Asked outside this Bot: never in its chat, before or after a save.
         try openBotChat(listing: [task, staging], asking: question)
+        openCard(question)
         let choose = app.buttons["Choose credentials"]
         let offered = choose.waitForExistence(timeout: 10)
         shot("20-bot-chat-integration")
@@ -603,7 +618,24 @@ final class InboxUITests: XCTestCase {
         try listQuestions(listing)
         app = launch(extra: extra)
         app.staticTexts["release-planning"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts[question].waitForExistence(timeout: 15), "The question is not in the Bot's chat")
+        XCTAssertTrue(decision(question).waitForExistence(timeout: 15), "The question is not in the Bot's chat")
+    }
+
+    private func decision(_ question: String) -> XCUIElement {
+        app.buttons.matching(identifier: "chat.decision").matching(NSPredicate(format: "label CONTAINS %@", question)).firstMatch
+    }
+
+    private func openCard(_ question: String) {
+        let title = decision(question)
+        // The chat only has the rows near the screen: look above, then back below.
+        _ = title.waitForExistence(timeout: 3)
+        for swipe in 0..<8 where !title.exists {
+            if swipe < 3 { app.swipeDown() } else { app.swipeUp() }
+        }
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "No card asks “\(question)”")
+        title.tap()
+        XCTAssertTrue(app.staticTexts["question.title"].waitForExistence(timeout: 5), "Answer does not open the question")
+        sleep(1) // past the sheet's entrance
     }
 
     /// An integration question is answered in the Inbox: its conversation's credential picker
@@ -1348,6 +1380,7 @@ final class InboxUITests: XCTestCase {
         try openBotChat(listing: [InboxUITests.row("bot-release", "Release Lead", signIn)],
                         asking: "Sign in to analytics.northwind.example",
                         extra: ["-page", "chats", "-AppleInterfaceStyle", "Light", "-apiBaseURL", server])
+        openCard("Sign in to analytics.northwind.example")
         XCTAssertTrue(app.descendants(matching: .any)["computer.liveMark"].waitForExistence(timeout: 20), "The desktop did not go live")
         app.buttons["computer.takeOver"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["desktop.handOffStatus"].waitForExistence(timeout: 10), "Take over did not hand the desktop over")
@@ -1405,12 +1438,14 @@ final class InboxUITests: XCTestCase {
         var task = deploy
         task["parentSessionId"] = "bot-release"
         var request = (task["inputRequests"] as? [[String: Any]])?.first ?? [:]
-        request["question"] = Self.longQuestion
+        // One sentence: the card's title ends at the first question mark, and the rest is its context.
+        let asked = Self.longQuestion.replacingOccurrences(of: "？", with: "，")
+        request["question"] = asked
         task["inputRequests"] = [request]
-        try openBotChat(listing: [task], asking: Self.longQuestion, extra: ["-AppleInterfaceStyle", "Light"])
+        try openBotChat(listing: [task], asking: asked, extra: ["-AppleInterfaceStyle", "Light"])
         shot("bot-chat-long-title")
-        let title = app.staticTexts["botQuestion.title"]
-        XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
+        let title = decision(asked)
+        XCTAssertEqual(title.label, asked, "The title is not the whole question")
         XCTAssertGreaterThan(title.frame.height, 80, "The long question is cut instead of wrapping")
     }
 
