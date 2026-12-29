@@ -125,6 +125,8 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
     ```
 
     然後結束並重新開啟 Nuphos App。
+
+    在 Windows 上，App 不會讀取 shell 的啟動檔，而是從 App 啟動時的環境讀取這些變數，所以請改設成 Windows 的使用者環境變數。接著在通知區域的 Nuphos 圖示上按右鍵，選擇**結束 Nuphos**，再重新開啟 App。只關閉視窗不會結束 App。
   </Accordion>
   <Accordion title="在你自己的伺服器上">
     在伺服器的 shell 裡設定，再執行一次 `nuphos agent`：
