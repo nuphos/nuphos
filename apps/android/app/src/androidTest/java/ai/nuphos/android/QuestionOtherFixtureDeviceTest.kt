@@ -289,7 +289,9 @@ class QuestionOtherFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val directory = File(context.getExternalFilesDir(null), "review-2298").apply { mkdirs() }
+        val directory = if (name == "inbox-grouped") File(context.externalMediaDirs.first(), "additional_test_output")
+            else File(context.getExternalFilesDir(null), "review-2298")
+        directory.mkdirs()
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
         File(directory, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }

@@ -45,7 +45,7 @@ import java.io.File
 class BotDesktopFixtureDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val inst = InstrumentationRegistry.getInstrumentation()
-    private val dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
+    private var dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
     private val token = "synthetic-bot-desktop"
     private val team = Team("aaaaaaaaaaaaaaaaaaaaaaaa", "Fixture A")
     private lateinit var store: AgentStore
@@ -63,8 +63,8 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var dispatched = false
     /** A second Task asks too, with options to pick from. */
     @Volatile private var choices = false
-    /** The waiting Task's question cites a file between two paragraphs, long enough to be cut. */
     @Volatile private var failAnswer = false
+    /** The waiting Task's question cites a file between two paragraphs, long enough to be cut. */
     @Volatile private var citesFile = false
     private val citedGroup = "bbbbbbbbbbbbbbbbbbbbbbbb"
     /** Release notes is in chats without its owner; the server lists them to whoever asks, so only the app's check hides them. */
@@ -794,6 +794,26 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
     }
 
+    @Test fun snoozingAdvancesThenClosesWithoutRemovingTheBubbles() {
+        dispatched = true
+        choices = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("chat.decision").fetchSemanticsNodes().size == 2 }
+        openInbox()
+        fun snooze() {
+            compose.onNodeWithContentDescription("More actions").performClick()
+            compose.onNodeWithText("Snooze").performClick()
+            compose.onNodeWithText("1 hour").performClick()
+        }
+        compose.onNodeWithText("Card 1 of 2").assertIsDisplayed()
+        snooze()
+        compose.onNodeWithText("Card 2 of 2").assertIsDisplayed()
+        snooze()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithTag("chat.decision").assertCountEquals(2)
+        assertTrue(sentAnswers.isEmpty())
+    }
+
     @Test fun failedAnswersCanBeRetriedFromTheirBubble() {
         dispatched = true
         failAnswer = true
@@ -802,6 +822,7 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-question-answer").performTextInput("Friday works")
         compose.onNodeWithTag("decision-forward").performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("decision-error").fetchSemanticsNodes().isNotEmpty() }
+        capture("decision-failed")
         compose.onNodeWithTag("chat.decision").performClick()
         compose.onNodeWithTag("bot-question-answer").assertTextContains("Friday works")
         failAnswer = false
@@ -810,7 +831,14 @@ class BotDesktopFixtureDeviceTest {
         assertEquals("Friday works", org.json.JSONObject(sentAnswers.last()).getString("text"))
     }
 
-    @Test fun aBubbleOpensOneQuestionAndTheCountReviewsBoth() {
+    @Test fun darkDecisionScreens() {
+        dark = true
+        checkDecisionRound()
+    }
+
+    @Test fun aBubbleOpensOneQuestionAndTheCountReviewsBoth() = checkDecisionRound()
+
+    private fun checkDecisionRound() {
         dispatched = true
         choices = true
         render("chat-plain", taskNavigation = true, listBots = true)
@@ -1411,6 +1439,8 @@ class BotDesktopFixtureDeviceTest {
         Thread.sleep(500)
         val directory = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         val bitmap = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
-        File(directory, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val suffix = if (dark && name.startsWith("decision-")) "-dark" else ""
+        try { File(directory, "$name$suffix.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
+        finally { bitmap.recycle() }
     }
 }

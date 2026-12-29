@@ -659,7 +659,14 @@ internal fun ChatDecisions(inbox: OpenQuestions, waiting: List<BotQuestion>, bot
                 onAnswer = { if (allowed()) inbox.answer(q, it, scope) },
                 onForm = { if (allowed()) inbox.answer(q, it, scope) },
                 onConnect = { connect(q) }, onDismiss = { if (allowed()) inbox.dismiss(q, it, scope) },
-                onLater = { if (allowed()) inbox.snooze(q, it, scope) }, showSource = q.sessionId != botId,
+                onLater = { until ->
+                    if (allowed()) {
+                        inbox.snooze(q, until, scope)
+                        // Snoozed requests stay in the transcript, but leave this review round.
+                        if (until != null) cursor = index + 1
+                    }
+                },
+                showSource = q.sessionId != botId,
                 position = if (order.size > 1) stringResource(R.string.decision_card, index + 1, order.size) else null,
                 onSkip = if (order.size > 1) ({ cursor = index + 1 }) else null,
                 failure = inbox.failures[q.id], askReason = true)
