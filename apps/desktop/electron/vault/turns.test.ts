@@ -271,6 +271,19 @@ test('tokens are redacted before sealing, even split across chunks and flushes',
   assert.equal(opened(out, 1), '[redacted] and [redacted]')
 })
 
+test('a runtime skills token that arrives in two parts is replaced whole', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const token = `nuphos-runtime-skills-v1.c2tpbGxz.1700000000000.${'c'.repeat(43)}`
+  const { out, reply, ask, socket } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(chunk(`token ${token.slice(0, 30)}`))
+  t.mock.timers.tick(100)
+  reply(chunk(`${token.slice(30)} done`))
+  socket.close()
+  assert.equal(out.map((_, at) => opened(out, at)).join(''), 'token [redacted] done')
+})
+
 test('chunks of another shape or session are not merged', async () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const { out, reply, ask } = setup()
