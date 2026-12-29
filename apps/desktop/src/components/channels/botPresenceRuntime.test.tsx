@@ -58,6 +58,10 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'The runtime couldn’t start',
     ],
     ["Internal error: You've hit your 5-hour limit · resets 3pm", 'Usage limit reached'],
+    [
+      'Internal error: API Error: 400 You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+      'Usage limit reached',
+    ],
     // As production relayed them: OpenCode's free tier, Codex's workspace and an OpenRouter balance.
     [
       'Internal error: The model provider refused the request: Free usage exceeded, subscribe to Go',
