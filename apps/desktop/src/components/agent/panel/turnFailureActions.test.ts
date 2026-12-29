@@ -93,16 +93,10 @@ test('only this computer’s Codex or Claude Code, and only a broken CLI, offer 
 })
 
 test('a Task moved after its refused turn has no cause left to repair', () => {
-  const tab = failed()
-
-  tab.messages[1].createdAt = Date.parse('2026-11-10T00:00:00Z')
   const moved = (at: string) =>
-    failed({
-      messages: tab.messages,
-      timelineEvents: [{ kind: 'runtime_moved', at }] as Tab['timelineEvents'],
-    })
+    failed({ timelineEvents: [{ kind: 'runtime_moved', at }] as Tab['timelineEvents'] })
 
-  assert.equal(failureCause(tab), 'usage_limit')
+  assert.equal(failureCause(failed()), 'usage_limit')
   assert.equal(failureCause(moved('2026-11-09T23:59:00Z')), 'usage_limit')
   assert.equal(failureCause(moved('2026-11-10T00:00:01Z')), undefined)
 })

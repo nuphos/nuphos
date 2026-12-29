@@ -2,8 +2,6 @@ import { createContext } from 'react'
 
 import { agentTier } from '../../../lib/agentName.ts'
 
-import { placeTimelineEvents } from './timelineEvents.ts'
-
 import type { Tab } from './model.ts'
 import type { CliLoginProvider } from '../../../api/device-types.ts'
 import type { ThisComputer } from '../../../lib/agentName.ts'
@@ -71,8 +69,12 @@ export function latestFailure(tab: Pick<Tab, 'messages'> | null | undefined) {
 export function failureCause(tab: Pick<Tab, 'messages' | 'timelineEvents'> | null | undefined) {
   const failure = latestFailure(tab)
 
-  if (!tab || !failure) return undefined
-  const { trailing } = placeTimelineEvents(tab.messages, tab.timelineEvents)
+  if (!failure) return undefined
+  // Both stamps are the server's; the reply's own `createdAt` may still be the client's.
+  const failedAt = Date.parse(failure.createdAt)
+  const moved = tab?.timelineEvents?.some(
+    (event) => event.kind === 'runtime_moved' && Date.parse(event.at) >= failedAt,
+  )
 
-  return trailing.some((event) => event.kind === 'runtime_moved') ? undefined : failure.cause
+  return moved ? undefined : failure.cause
 }
