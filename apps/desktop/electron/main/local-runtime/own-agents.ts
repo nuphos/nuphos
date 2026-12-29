@@ -229,10 +229,20 @@ export class OwnAgents {
     const dir = userDir(this.deps.dataDir(), userId)
     const env = await this.deps.userEnv()
 
+    // Before the stop: the status it sends must already leave the agent out, because the backend
+    // does not save a later one that differs only in its inventory.
+    const wasListed = this.listed.delete(provider)
+
     await this.stoppedThenRefresh(provider, async () => {
-      // First, and it can fail: then the agent is still listed with all its files.
-      await deleteOwnKeychainEntry(provider, path.join(dir, agentHomeName(provider)))
-      this.listed.delete(provider)
+      // First, and it can fail: then the agent is listed again, with all its files.
+      try {
+        await deleteOwnKeychainEntry(provider, path.join(dir, agentHomeName(provider)))
+      } catch (error) {
+        if (wasListed) this.listed.add(provider)
+        // A removal of another agent may have saved the list without this one.
+        this.save(userId)
+        throw error
+      }
       this.removed.add(provider)
       this.save(userId)
       // Async: a home can hold many files, and a sync delete would stall the tunnel.

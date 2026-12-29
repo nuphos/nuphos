@@ -92,6 +92,7 @@ test('a failed Keychain delete changes nothing and starts the agent again', asyn
   mkdirSync(home, { recursive: true })
   writeFileSync(login, '{}')
   writeOwnAgents(dir, ['claude-code'])
+  await agents.load('alice')
   exitCode = 1
   for (const [index, method] of (['reset', 'remove'] as const).entries()) {
     await assert.rejects(agents.request(method, 'claude-code', 'alice'), /Keychain/u, method)
