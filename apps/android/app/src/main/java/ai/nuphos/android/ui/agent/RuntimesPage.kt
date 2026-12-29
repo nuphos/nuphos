@@ -1,10 +1,5 @@
 package ai.nuphos.android.ui.agent
 
-import ai.nuphos.android.ui.components.NuphosTextButton
-import ai.nuphos.android.ui.components.NuphosPullBox
-import ai.nuphos.android.ui.components.NuphosTonalButton
-import ai.nuphos.android.ui.components.nuphosSheetTopInset
-import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
@@ -47,7 +42,7 @@ import kotlinx.coroutines.isActive
  * [connecting] opens the Connect a computer guide from the host's own Add computer button.
  */
 @Composable
-fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, showConnectRow: Boolean = true) {
+fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
     val auth = LocalAuthSession.current
     val agents = LocalAgentStore.current
     val team = agents.selectedTeam
@@ -84,7 +79,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
         val softwareEntry = computerSoftware(software, observations, current, scope)
         if (current()) {
         RuntimeInventory(observations, thisPhone = thisPhone,
-            onRuntime = { setup.clearSignInFocus(); runtimeId = it; managing = true }, onAdd = { adding = it }, onConnect = if (showConnectRow) ({ guide = true }) else null, resume = { BoxResumeButton(it, observations::refresh) },
+            onRuntime = { setup.clearSignInFocus(); runtimeId = it; managing = true }, onAdd = { adding = it }, onConnect = { guide = true }, resume = { BoxResumeButton(it, observations::refresh) },
             onDesktop = { desktopRuntimeId = it },
             software = softwareEntry.chip, onRefresh = softwareEntry.refresh, restarting = softwareEntry.restarting, updating = softwareEntry.updating,
             deleteBox = { device ->
@@ -226,7 +221,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
     }
     var userRefreshing by remember(store) { mutableStateOf(false) }
     LaunchedEffect(store.loading) { if (!store.loading) userRefreshing = false }
-    NuphosPullBox(isRefreshing = userRefreshing && store.loading,
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = userRefreshing && store.loading,
         onRefresh = { if (!store.loading) { userRefreshing = true; store.refresh(); onRefresh() } },
         modifier = Modifier.fillMaxSize()) {
         if (!store.loaded) {
@@ -235,17 +230,17 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                 if (store.errors.isNotEmpty()) {
                     Text(stringResource(R.string.agent_couldnt_load_runtimes), style = MaterialTheme.typography.titleMedium)
                     store.errors.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    if (store.loading) NuphosSpinner(Modifier.testTag("runtimes-loading"))
-                    NuphosTonalButton(onClick = store::refresh, enabled = !store.loading) { Text(stringResource(R.string.try_again)) }
-                } else NuphosSpinner(Modifier.testTag("runtimes-loading"))
+                    if (store.loading) CircularProgressIndicator(Modifier.testTag("runtimes-loading"))
+                    OutlinedButton(onClick = store::refresh, enabled = !store.loading) { Text(stringResource(R.string.try_again)) }
+                } else CircularProgressIndicator(Modifier.testTag("runtimes-loading"))
             }
-        } else LazyColumn(Modifier.fillMaxSize().testTag("runtime-inventory"), contentPadding = ai.nuphos.android.ui.components.nuphosSheetContentPadding(horizontal = 20.dp, vertical = 16.dp),
+        } else LazyColumn(Modifier.fillMaxSize().testTag("runtime-inventory"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (onConnect != null) item { NuphosTextButton(onClick = onConnect, modifier = Modifier.testTag("connect-computer")) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.box_connect)) } }
+            if (onConnect != null) item { TextButton(onClick = onConnect, modifier = Modifier.testTag("connect-computer")) { Icon(Icons.Outlined.Add, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.box_connect)) } }
             if (store.errors.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     store.errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
-                    NuphosTextButton(onClick = store::refresh, enabled = !store.loading) { Text(stringResource(R.string.try_again)) }
+                    TextButton(onClick = store::refresh, enabled = !store.loading) { Text(stringResource(R.string.try_again)) }
                 }
             }
             if (store.runtimes.isEmpty() && store.devices.isEmpty() && thisPhone == null) item {
@@ -271,7 +266,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                         phone?.controls?.invoke()
                         val desktopId = group.device?.takeIf { it.online }?.desktopRuntimeId
                         if (desktopId != null && onDesktop != null) {
-                            NuphosTextButton(onClick = { onDesktop(desktopId) }, enabled = !held, modifier = Modifier.padding(start = 60.dp)) {
+                            TextButton(onClick = { onDesktop(desktopId) }, enabled = !held, modifier = Modifier.padding(start = 60.dp)) {
                                 Icon(Icons.Outlined.Computer, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.shell_desktop))
@@ -309,7 +304,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             }
                         }
                         if (waiting) Unit
-                        else if (group.device?.canAddRuntime == true) NuphosTextButton(onClick = { onAdd(group) }, enabled = !held,
+                        else if (group.device?.canAddRuntime == true) TextButton(onClick = { onAdd(group) }, enabled = !held,
                             modifier = Modifier.padding(horizontal = 16.dp).testTag("new-runtime-${group.device.id}")) {
                             Text(stringResource(R.string.new_runtime_title))
                         } else if (group.runtimes.isEmpty() && group.device?.box == null && phone == null) Text(
@@ -317,7 +312,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val device = group.device
                         if (deleteBox != null && device?.box != null && device.access == "owner") {
-                            NuphosTextButton(
+                            TextButton(
                                 onClick = { confirmingBox = device },
                                 enabled = !deletingBox && !store.loading && !held,
                                 modifier = Modifier.padding(start = 48.dp).testTag("delete-box-${device.id}"),
@@ -407,12 +402,11 @@ internal fun inventoryProviderName(provider: String) = ai.nuphos.android.model.R
 internal fun RuntimeInventoryInstructions(runtime: ai.nuphos.android.data.AgentRuntime?, destination: InventoryDestination?, onClose: () -> Unit, teammate: Boolean = false,
     onRemove: (suspend () -> Unit)? = null, onRemoved: (() -> Unit)? = null) {
     var removing by remember(runtime?.id) { mutableStateOf(false) }
-    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = { if (!removing) onClose() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ModalBottomSheet(onDismissRequest = { if (!removing) onClose() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !removing),
         containerColor = MaterialTheme.colorScheme.background) {
-        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { RuntimePickerHeader(stringResource(R.string.agent_sign_in), enabled = !removing, onClose = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onClose).let { d -> { if (!removing) d() } }) }) {
-            Column(Modifier.fillMaxWidth()) {
-Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).nuphosSheetTopInset().padding(24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        RuntimePickerHeader(stringResource(R.string.agent_sign_in), enabled = !removing, onClose = { if (!removing) onClose() })
+        Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             runtime?.let { ai.nuphos.android.ui.components.RuntimeMark(it.provider, 56.dp) }
             val host = runtime?.local?.deviceLabel
@@ -430,9 +424,7 @@ Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(androidx.co
                 RemoveRuntimeAction(runtime, enabled = true, removing = removing,
                     onRemovingChange = { removing = it }, onRemove = onRemove, onRemoved = onRemoved ?: onClose)
             }
-            NuphosTextButton(onClick = onClose, enabled = !removing) { Text(stringResource(R.string.done)) }
-        }
-            }
+            TextButton(onClick = onClose, enabled = !removing) { Text(stringResource(R.string.done)) }
         }
     }
 }

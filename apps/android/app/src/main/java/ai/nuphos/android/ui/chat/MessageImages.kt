@@ -1,6 +1,5 @@
 package ai.nuphos.android.ui.chat
 
-import ai.nuphos.android.ui.components.NuphosTextButton
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64InputStream
@@ -219,7 +218,7 @@ internal fun VideoPage(source: String, index: Int, count: Int, loader: MessageVi
                     Text(stringResource(R.string.chat_video_loading), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
                 }
                 failed -> ViewerNote {
-                    NuphosTextButton(onClick = { attempt++ }, modifier = androidx.compose.ui.Modifier.semantics { this.testTag = "video-retry" },
+                    TextButton(onClick = { attempt++ }, modifier = androidx.compose.ui.Modifier.semantics { this.testTag = "video-retry" },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(androidx.compose.material.icons.Icons.Outlined.Refresh, null)
@@ -235,7 +234,7 @@ internal fun VideoPage(source: String, index: Int, count: Int, loader: MessageVi
             }
         }
         if (onSave != null && !failed) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            ViewerNote { NuphosTextButton(onClick = onSave) { Text(stringResource(R.string.chat_video_save)) } }
+            ViewerNote { TextButton(onClick = onSave) { Text(stringResource(R.string.chat_video_save)) } }
         }
     }
 }

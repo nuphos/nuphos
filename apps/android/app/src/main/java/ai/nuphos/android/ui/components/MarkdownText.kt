@@ -33,10 +33,12 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -293,8 +295,7 @@ private fun StreamingMarkdownDocument(text: String, modifier: Modifier, compact:
 
 @Composable
 private fun StaticMarkdownDocument(text: String, modifier: Modifier, compact: Boolean, bodyStyle: TextStyle?, linkLead: LinkLead?, chips: Map<String, InlineTextContent>) {
-    // Parsed in place so a new message never draws as an empty bubble for a frame; a very long one stays off the main thread.
-    val markdownState = rememberMarkdownState(text, retainState = true, immediate = text.length <= 4_000)
+    val markdownState = rememberMarkdownState(text, retainState = true)
     NuphosMarkdown(compact, bodyStyle, linkLead, text, chips) {
         Markdown(
             markdownState = markdownState,
@@ -715,7 +716,7 @@ private fun CodeBlockBody(code: String, language: String?, style: TextStyle, cod
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    NuphosTapIcon(
+                    IconButton(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clipboard.setPrimaryClip(ClipData.newPlainText(headerLabel, code))
@@ -877,11 +878,11 @@ private fun MarkdownImagePreviewDialog(url: String, alt: String, onDismiss: () -
                 .testTag("markdown-image-preview"),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                NuphosTextButton(onClick = onDismiss, modifier = Modifier.testTag("markdown-image-preview-close")) {
+                TextButton(onClick = onDismiss, modifier = Modifier.testTag("markdown-image-preview-close")) {
                     Text(stringResource(R.string.chat_image_close), color = Color.White)
                 }
                 Spacer(Modifier.weight(1f))
-                NuphosTextButton(onClick = { scale = 1f; offset = Offset.Zero }) {
+                TextButton(onClick = { scale = 1f; offset = Offset.Zero }) {
                     Text(stringResource(R.string.chat_image_reset_zoom), color = Color.White)
                 }
             }
