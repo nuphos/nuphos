@@ -164,10 +164,8 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                 val token = if (entity == null) null else LocalAuthSession.current.token
                 val team = inbox.workspaceId
                 if (entity != null && token != null && team != null) {
-                    EntitySheet(entity, token, team, onOpenTask = { nav.navigate("conversation/$it") }, onLink = ::openQuestionLink) {
-                        linked = null
-                        scope.launch { inbox.refresh() }
-                    }
+                    EntitySheet(entity, token, team, onOpenTask = { nav.navigate("conversation/$it") }, onLink = ::openQuestionLink,
+                        inbox = inbox to scope) { linked = null }
                 }
             }
             // No pull to refresh, as iOS's Inbox: it reloads quietly whenever Home comes back, 16 under the bar.

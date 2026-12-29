@@ -14,6 +14,9 @@ import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -65,11 +68,14 @@ class InboxQuestionLinksFixtureDeviceTest {
                 val request = chain.request()
                 val asked = request.url.encodedPath.endsWith("/agent/conversations") && request.url.queryParameter("pendingDecision") == "true"
                 val path = request.url.encodedPath
-                if (path.endsWith("/answer")) answered += path
+                if (path.endsWith("/answer")) {
+                    answered += path
+                    sentBodies += okio.Buffer().also { request.body?.writeTo(it) }.readUtf8()
+                }
                 val reply = when {
                     asked -> listing
                     path.endsWith("/entity-refs/resolve") -> resolved
-                    path.endsWith("/answer") -> "{}"
+                    path.endsWith("/answer") -> "{}".takeUnless { refuses }
                     else -> null
                 }
                 Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (reply != null) 200 else 500)
@@ -109,12 +115,17 @@ class InboxQuestionLinksFixtureDeviceTest {
     private var listing = pending
     private var resolved = """{"refs":[]}"""
     private val answered = CopyOnWriteArrayList<String>()
+    private val sentBodies = CopyOnWriteArrayList<String>()
+    private var refuses = false
+    private var dark by mutableStateOf(false)
 
     @Test fun aDecisionLinkOpensThatCardAndReturnsToTheQuestion() {
         openLinkedCards(accessible = true)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-question-title").assertExists()
         shot("inbox-decision-link-sheet")
+        dark = true
+        shot("inbox-decision-link-sheet-dark")
         compose.onNodeWithTag("entity.sheet.done").performClick()
         compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
         compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
@@ -128,6 +139,21 @@ class InboxQuestionLinksFixtureDeviceTest {
         runCatching { compose.waitUntil(5_000) { answered.isNotEmpty() } }
         assertEquals(1, answered.size)
         assertTrue(answered.single(), answered.single().endsWith("/conversations/notes/decisions/q-links/answer"))
+        assertTrue(sentBodies.single(), sentBodies.single().contains("\"answeredIn\":\"inbox\""))
+        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
+        compose.onAllNodesWithText("Publish the release notes?").assertCountEquals(0)
+    }
+
+    @Test fun aRefusedAnswerFromALinkedCardSaysSoInTheInbox() {
+        refuses = true
+        openLinkedCards(accessible = true)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Publish").performClick()
+        compose.onNodeWithTag("inbox-back").performClick()
+        val failed = inst.targetContext.getString(R.string.chats_question_send_failed, "").trim()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(failed, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Publish the release notes?").assertIsDisplayed()
     }
 
     @Test fun aLinkToAHiddenCardShowsNothingOfIt() {
@@ -136,6 +162,8 @@ class InboxQuestionLinksFixtureDeviceTest {
         compose.onAllNodesWithText("Publish the release notes?").assertCountEquals(0)
         compose.onAllNodesWithTag("entity.openTask").assertCountEquals(0)
         shot("inbox-decision-link-unavailable")
+        dark = true
+        shot("inbox-decision-link-unavailable-dark")
         compose.onNodeWithTag("entity.sheet.done").performClick()
         compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
     }
@@ -156,7 +184,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         runBlocking { inbox.refresh() }
         val signedIn = auth!!
         compose.setContent {
-            NuphosTheme(darkTheme = false) {
+            NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides signedIn, LocalUriHandler provides system) {
                     InboxPage(inbox, rememberNavController(), allowed = { true })
                 }
