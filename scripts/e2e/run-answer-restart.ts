@@ -28,7 +28,7 @@ try {
   // The answer's turn completes a tool call, then holds until released.
   const ask = {
     label: 'Ask',
-    category: 'approval',
+    category: 'preference',
     question: 'Publish the E2E draft?',
     body: 'E2E_CALL list_user_decisions {"label":"List"} E2E_WAIT_RELEASE E2E_DELIVERY:answered',
     options: ['Publish', 'Wait'],
