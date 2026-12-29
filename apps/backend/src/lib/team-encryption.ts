@@ -94,19 +94,32 @@ export async function plaintextRefused(
   return 'This team is end-to-end encrypted, so this tool takes only text sealed on the agent’s computer. What was sent was not sealed.'
 }
 
-/** Part types that carry no words, or whose words the server wrote or already holds. */
-const WORDLESS = /^(step-start|memory-provenance|dynamic-tool|tool(-.+)?)$/
+/** Part types that carry no words, or whose words the server wrote. */
+const WORDLESS = /^(step-start|memory-provenance)$/
+const TOOL = /^(dynamic-tool|tool(-.+)?)$/
+/** The words a tool's answer is read by before it is opened, which computers leave as they are. */
+const SHAPE = /^(type:(text|content|diff)|ai\.nuphos\/toolPresentation:runtime)$/
+
+/** Every text in what a tool answered, but for its shape. */
+const answerTexts = (value: unknown, key = ''): unknown[] => {
+  if (typeof value === 'string') return !value || SHAPE.test(`${key}:${value}`) ? [] : [value]
+  if (Array.isArray(value)) return value.flatMap((item) => answerTexts(item))
+
+  return Object.entries(value ?? {}).flatMap(([name, one]) => answerTexts(one, name))
+}
 
 /**
  * What an uploaded part says, which an encrypted team takes only sealed. Any other kind of part,
  * an attachment among them, cannot be sealed yet and counts whole.
  */
 const unsealedContent = (part: unknown) => {
-  const { type, text, data, message, path } = (part ?? {}) as {
+  const { type, text, data, message, path, output, errorText } = (part ?? {}) as {
     type?: unknown
     text?: unknown
     message?: unknown
     path?: unknown
+    output?: unknown
+    errorText?: unknown
     data?: { text?: unknown; upload?: unknown }
   }
 
@@ -118,7 +131,11 @@ const unsealedContent = (part: unknown) => {
 
   if (type === 'data-steering') return data?.upload ? part : (data?.text ?? part)
 
-  return typeof type === 'string' && WORDLESS.test(type) ? undefined : part
+  const kind = typeof type === 'string' ? type : ''
+
+  if (TOOL.test(kind)) return answerTexts([output, errorText])
+
+  return WORDLESS.test(kind) ? undefined : part
 }
 
 /**
@@ -130,13 +147,13 @@ export async function assertTranscriptSealed(
   messages: { parts: unknown[] }[],
 ): Promise<void> {
   if ((await teamCapabilities(teamId ?? '')).plaintextTurns) return
-  const content = messages.flatMap(({ parts }) => parts.map(unsealedContent))
+  const content = messages.flatMap(({ parts }) => parts.flatMap(unsealedContent))
 
   if (await plaintextRefused(teamId ?? '', ...content))
     throw new AppError(
       409,
       'team_end_to_end_encrypted',
-      'This team is end-to-end encrypted, so it takes message text, local file paths and notices only when sealed, and no attachments yet.',
+      'This team is end-to-end encrypted, so it takes message text, tool results, local file paths and notices only when sealed, and no attachments yet.',
     )
   for (const message of messages) message.parts = knownSealedParts(message.parts)
 }

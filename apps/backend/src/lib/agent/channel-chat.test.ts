@@ -5,7 +5,6 @@ import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-reg
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { runtimeGone } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
-import * as observability from '@/lib/observability'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -263,6 +262,27 @@ const expiredSignIn = () =>
     code: -32603,
     message: 'Internal error: Failed to authenticate. API Error: 401',
   })
+
+// The level each failed turn was logged at.
+function turnFailures() {
+  const spies = (['warn', 'error'] as const).map(
+    (level) => [level, spyOn(console, level).mockImplementation(() => {})] as const,
+  )
+
+  return {
+    levels: () =>
+      spies.flatMap(([level, spy]) =>
+        spy.mock.calls.flatMap(([line]) => {
+          const event = /"event":"([^"]*turn_failed)"/u.exec(String(line))?.[1]
+
+          return event ? [[event, level]] : []
+        }),
+      ),
+    restore: () => {
+      for (const [, spy] of spies) spy.mockRestore()
+    },
+  }
+}
 // What only a person can fix, by signing in or restoring the runtime.
 const PERSONS_TO_FIX = [
   ['gone', runtimeGone],
@@ -1082,16 +1102,14 @@ describe('a person posting while an agent’s turn runs', () => {
           throw refusal()
         },
       })
-      const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+      const logged = turnFailures()
 
       try {
         sessionReleased('agent-a-owner', 'agent-a')
         await new Promise((resolve) => setTimeout(resolve, 20))
-        expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
-          ['agent.pending_messages.queued_turn_failed', 'warn'],
-        ])
+        expect(logged.levels()).toEqual([['agent.pending_messages.queued_turn_failed', 'warn']])
       } finally {
-        logged.mockRestore()
+        logged.restore()
       }
     },
   )
@@ -1361,15 +1379,13 @@ describe('reading a channel', () => {
           return { status: 'completed' }
         },
       })
-      const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+      const logged = turnFailures()
       const settled = () => new Promise((resolve) => setTimeout(resolve, 20))
 
       try {
         await say('are you there?')
         await settled()
-        expect(logged.mock.calls.map(([event, , , level]) => [event, level])).toEqual([
-          ['agent.channel.turn_failed', 'warn'],
-        ])
+        expect(logged.levels()).toEqual([['agent.channel.turn_failed', 'warn']])
         // The post stays unread, so a later wake has it once the runtime is back.
         shared = true
         await wakeMissedPosts({ sessionId: 'agent-a' })
@@ -1377,7 +1393,7 @@ describe('reading a channel', () => {
         expect(runs).toBe(2)
         expect((await channel()).agentReadIndex?.['agent-a']).toBe(0)
       } finally {
-        logged.mockRestore()
+        logged.restore()
       }
     },
   )

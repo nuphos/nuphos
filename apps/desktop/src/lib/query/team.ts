@@ -30,6 +30,13 @@ export const teamRosterQuery = (
     staleTime: 60_000,
   })
 
+/** Every computer in the team, which only its administrators may read. */
+export const teamComputersQuery = (teamId: string) =>
+  queryOptions({
+    queryKey: queryKeys.teamComputers(teamId),
+    queryFn: () => api.teamComputers(teamId),
+  })
+
 /** The people in one chat, e.g. a channel's, which its `@` menu offers alone. */
 export const participantsQuery = (teamId: string, sessionId: string) =>
   queryOptions({
@@ -43,6 +50,14 @@ export const teamDirectoryQuery = (teamId: string) =>
   queryOptions({
     queryKey: queryKeys.teamDirectory(teamId),
     queryFn: async () => (await api.agentGetTeamDirectory(teamId)).members,
+    staleTime: 30_000,
+  })
+
+/** The Boards pinned to a Bot's details, for everyone who can open the Bot. */
+export const botPinnedBoardsQuery = (teamId: string, botId: string) =>
+  queryOptions({
+    queryKey: queryKeys.botPinnedBoards(teamId, botId),
+    queryFn: async () => (await api.agentListBotPinnedBoards(botId, teamId)).boards,
     staleTime: 30_000,
   })
 

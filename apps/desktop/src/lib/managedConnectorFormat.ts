@@ -71,6 +71,8 @@ export type ManagedCatalogSummary = {
   text: string
   attention: boolean
   limitReached?: boolean
+  /** Why it needs attention, for where `text` is not shown. */
+  reason?: string
   pill: string
 }
 
@@ -102,6 +104,7 @@ export function managedCatalogSummary(
         }),
         attention: true,
         limitReached: true,
+        reason: t('Monthly limit reached'),
         pill: t('Included'),
       }
     }
@@ -126,6 +129,7 @@ export function managedCatalogSummary(
       }),
       attention: true,
       limitReached: true,
+      reason: t('Monthly limit reached'),
       pill: t('Included'),
     }
   }

@@ -20,7 +20,7 @@ enum DesignTokens {
     static let textLink = Theme.adaptive(light: 0x2F4F7F, dark: 0x7C9CCB)
 
     static let lineControl = Theme.adaptive(light: 0xE2DFDA, dark: 0x33312E)
-    static let lineFocus = Theme.adaptive(light: 0x69645D, dark: 0xA09C95)
+    static let lineFocus = Theme.adaptive(light: 0x8B867E, dark: 0x7D7972)
 
     static let actionPrimary = Theme.adaptive(light: 0x1C1A17, dark: 0xF2F0EC)
 

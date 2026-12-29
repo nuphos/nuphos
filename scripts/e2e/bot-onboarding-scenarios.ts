@@ -4,7 +4,7 @@ import { agentEvents } from './agent-log.ts'
 import { client } from './binding-access-scenarios.ts'
 import { loadingFree } from './channel-helpers.ts'
 import { artifacts, until } from './processes.ts'
-import { send } from './ui.ts'
+import { inboxBadge, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -27,6 +27,8 @@ export const botOnboardingScenarios: Scenario[] = [
             `/agent/conversations?teamId=${stack.teamId}&bots=true${pending ? '&pendingDecision=true' : ''}`,
           )
         ).body as { conversations: Row[] }
+
+      const waitingBefore = await inboxBadge(page)
 
       await page.getByRole('button', { name: 'New Bot', exact: true }).click()
       await page.getByRole('textbox', { name: 'Bot name' }).fill('Release Helper')
@@ -54,6 +56,11 @@ export const botOnboardingScenarios: Scenario[] = [
       await page
         .getByText('Which marker should the fixture use?', { exact: true })
         .waitFor({ state: 'hidden' })
+      assert.equal(
+        await page.locator(`[data-inbox-question="${bot.inputRequests![0]!.id}"]`).count(),
+        0,
+      )
+      assert.equal(await inboxBadge(page), waitingBefore)
       await page.screenshot({ path: `${artifacts}/onboarding-inbox-empty.png` })
       await page.getByRole('tab', { name: /^Bots/ }).click()
       await page
@@ -80,7 +87,7 @@ export const botOnboardingScenarios: Scenario[] = [
       // A Bot still in setup that is working shows its work dots, and its setup again at rest.
       const row = page.locator('[data-sidebar-row]').filter({ hasText: 'Release Helper' }).first()
 
-      // The row learns a turn ended from its 4 s poll: until then its dots are the last turn's.
+      // The row learns a turn ended from its 10 s poll: until then its dots are the last turn's.
       // Its setup chat was opened, so the row no longer says "Getting started"; the chat's bar still does.
       await until('the row to rest', async () => (await row.locator('.t-typing-dot').count()) === 0)
       assert.equal(await row.getByText('Getting started', { exact: true }).count(), 0)

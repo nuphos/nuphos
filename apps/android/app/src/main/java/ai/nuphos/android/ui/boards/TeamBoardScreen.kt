@@ -122,7 +122,7 @@ internal fun TeamBoardScreen(boards: TeamBoardsStore, boardId: String, wide: Boo
         if (wide) drawRect(line, size = Size(0.5.dp.toPx(), size.height))
     }.safeDrawingPadding().testTag("boards.detail")) {
         NuphosTopBar(title, onBack = if (wide) null else onBack, backContentDescription = stringResource(R.string.chats_back),
-            onTitleClick = detail::scrollToTop) {
+            onTitleClick = detail::scrollToTop, onTitleClickLabel = stringResource(R.string.boards_scroll_to_top)) {
             NuphosIconButton(reload, stringResource(R.string.boards_reload), Modifier.testTag("boards.reload"), enabled = !detail.loading) { tint ->
                 Image(painterResource(R.drawable.failed_turn_retry), contentDescription = null, colorFilter = ColorFilter.tint(tint))
             }

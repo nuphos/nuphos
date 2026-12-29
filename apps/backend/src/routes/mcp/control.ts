@@ -22,6 +22,9 @@ const text = (value: unknown) => (typeof value === 'string' && value.trim() ? va
 
 const EVENTS_PAGE = 200
 
+const botTokenId = ({ cliToken }: McpCallContext) =>
+  cliToken?.principal.botSessionId ? cliToken.principal.id : undefined
+
 export async function nuphosListRuntimes(
   args: Record<string, unknown>,
   ctx: McpCallContext,
@@ -110,13 +113,16 @@ export async function nuphosListQueue(
 
   if (isError(conversation)) return conversation
   const owner = conversation.userId
+  const token = botTokenId(ctx)
 
   return toolResult({
     session_id: conversation.sessionId,
     queued: (await queued(conversation)).map((message) => ({
       queued_id: message.id,
       text: message.renderedText,
-      mine: (message.actorUserId ?? owner) === ctx.userId,
+      mine:
+        (message.actorUserId ?? owner) === ctx.userId &&
+        (!token || message.metadata?.cliTokenId === token),
       received_at: new Date(message.receivedAt).toISOString(),
     })),
   })
@@ -132,7 +138,7 @@ export async function nuphosRemoveQueued(
   if (isError(conversation)) return conversation
   if (!queuedId) return toolError('`queued_id` is required. See nuphos_list_queue.')
   try {
-    const message = await takeOwnQueued(conversation, ctx.userId, queuedId)
+    const message = await takeOwnQueued(conversation, ctx.userId, queuedId, botTokenId(ctx))
 
     return toolResult({
       session_id: conversation.sessionId,

@@ -45,4 +45,6 @@
     <string name="article_error_title">โหลดหน้านี้ไม่ได้</string>
     <string name="article_open_browser">เปิดในเบราว์เซอร์</string>
     <string name="home_toolbar_account_new">มีบทความใหม่</string>
+    <string name="attachment_ref_image">รูปภาพ %1$d</string>
+    <string name="attachment_ref_video">วิดีโอ %1$d</string>
 </resources>

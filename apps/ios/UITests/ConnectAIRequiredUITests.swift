@@ -1,7 +1,8 @@
 import XCTest
 
 /// Connecting an AI subscription after claiming the cloud computer is required (#7651): while nothing is
-/// connected, no path leaves the step, and Continue to naming opens only once an account is connected.
+/// connected, only the free OpenCode button leaves the step (#8508), and Continue opens naming only once an
+/// account is connected.
 /// Each test attaches its screens, so the evidence for a head comes from here.
 final class ConnectAIRequiredUITests: XCTestCase {
 
@@ -124,6 +125,24 @@ final class ConnectAIRequiredUITests: XCTestCase {
         sleep(1)
         shot("one-2-naming")
         assertNoWayBack(app, naming)
+        app.terminate()
+    }
+
+    /// Someone with no subscription starts on the computer's free OpenCode: from the sheet straight to naming (#8508).
+    func testFreeOpenCodeOpensNamingWithNoSubscription() throws {
+        let app = try launchTour(connected: [])
+        let header = try reachConnectAI(app)
+        app.buttons["connect-ai.none"].tap()
+        let free = app.buttons["connect-ai.free"]
+        XCTAssertTrue(free.waitForExistence(timeout: 10), "No free OpenCode button on the sheet")
+        shot("free-1-no-subscription")
+        free.tap()
+        XCTAssertTrue(header.waitForNonExistence(timeout: 10), "The free button did not leave the step")
+        let naming = app.staticTexts["Name your first Bot"].firstMatch
+        XCTAssertTrue(naming.waitForExistence(timeout: 10), "The free button did not open naming")
+        assertNoWayBack(app, naming)
+        sleep(1)
+        shot("free-2-naming")
         app.terminate()
     }
 

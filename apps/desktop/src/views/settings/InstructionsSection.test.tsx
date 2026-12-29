@@ -13,7 +13,11 @@ const LISTING = {
   limits: { snippetsPerScope: 20, contentLength: 4000, totalLength: 16_000 },
 }
 
-async function renderTeam(listing: object, role: 'ADMINISTRATOR' | 'EDITOR') {
+async function renderSection(
+  listing: object,
+  role: 'ADMINISTRATOR' | 'EDITOR',
+  initialScope?: 'personal',
+) {
   const dom = new Window()
 
   Object.assign(dom, { api: { atlasListInstructions: () => Promise.resolve(listing) } })
@@ -44,7 +48,7 @@ async function renderTeam(listing: object, role: 'ADMINISTRATOR' | 'EDITOR') {
         { client: new QueryClient() },
         createElement(InstructionsSection, {
           team: { id: 't', role } as never,
-          scope: 'team',
+          initialScope,
         }),
       ),
     ),
@@ -55,7 +59,7 @@ async function renderTeam(listing: object, role: 'ADMINISTRATOR' | 'EDITOR') {
 
 test('a backend without the scope switch still shows the saved instructions', async () => {
   // What a backend that predates the switch answers: no `off`.
-  const { container, unmount } = await renderTeam(LISTING, 'ADMINISTRATOR')
+  const { container, unmount } = await renderSection(LISTING, 'ADMINISTRATOR')
 
   assert.match(container.textContent, /Saved rule/)
   // Only the saved instruction's own toggle: none for the scope.
@@ -70,7 +74,7 @@ test('tells an editor why the team switch is disabled', async () => {
     ['EDITOR', true],
     ['ADMINISTRATOR', false],
   ] as const) {
-    const { container, unmount } = await renderTeam(listing, role)
+    const { container, unmount } = await renderSection(listing, role)
     const toggle = container.querySelector<HTMLButtonElement>(
       '[aria-label="Turn off team Instructions"]',
     )
@@ -79,4 +83,30 @@ test('tells an editor why the team switch is disabled', async () => {
     assert.equal(/Only team administrators can change this/.test(container.textContent), locked)
     await unmount()
   }
+})
+
+const BOTH = { ...LISTING, personal: [{ ...LISTING.team[0], id: '2', title: 'My rule' }] }
+
+test('opens on Team and switches to Personal inside the same page', async () => {
+  const { container, unmount } = await renderSection(BOTH, 'ADMINISTRATOR')
+
+  assert.match(container.textContent, /Saved rule/)
+  assert.doesNotMatch(container.textContent, /My rule/)
+
+  const personal = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Personal',
+  )
+
+  await act(() => personal?.click())
+  assert.match(container.textContent, /My rule/)
+  assert.doesNotMatch(container.textContent, /Saved rule/)
+  await unmount()
+})
+
+test('opens on Personal when asked to', async () => {
+  const { container, unmount } = await renderSection(BOTH, 'ADMINISTRATOR', 'personal')
+
+  assert.match(container.textContent, /My rule/)
+  assert.doesNotMatch(container.textContent, /Saved rule/)
+  await unmount()
 })

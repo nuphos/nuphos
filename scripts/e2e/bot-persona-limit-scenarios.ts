@@ -75,9 +75,9 @@ export const botPersonaLimitScenarios: Scenario[] = [
           'Rewritten elsewhere.',
       )
       await shown.fill('Keep every answer short.')
-      // Once edited, a later write does not replace the text; the list polls every 4 s.
+      // Once edited, a later write does not replace the text; the list polls every 10 s.
       await rewrite('Rewritten again.')
-      await page.waitForTimeout(6_000)
+      await page.waitForTimeout(12_000)
       if ((await shown.inputValue()) !== 'Keep every answer short.')
         throw new Error("A newer listing replaced the owner's edit")
       await panel.getByRole('tab', { name: 'General' }).click()

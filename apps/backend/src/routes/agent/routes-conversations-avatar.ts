@@ -9,6 +9,7 @@ import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { getReadableConversation, setConversationAvatar, updateBotSelf } from '@/lib/agent/db'
 import { leaveChats, setBotPublic } from '@/lib/agent/db/bot-membership'
+import { titleOf } from '@/lib/agent/title-schema'
 import {
   validateRequestedAgentRuntime,
   validateRequestedRuntimeId,
@@ -174,7 +175,7 @@ const createBotBody = z
     persona: z.enum(BOT_PERSONAS).optional(),
     starter: z.literal('coordinate').optional(),
     locale: z.string().min(2).max(35).optional(),
-    title: z.string().trim().min(1).max(120).optional(),
+    title: titleOf(120).optional(),
     avatar: z.string().regex(FACE_NAME).optional(),
     background: z.enum(BOT_AVATAR_BACKGROUNDS).optional(),
     runtimeId: z.unknown().optional(),
