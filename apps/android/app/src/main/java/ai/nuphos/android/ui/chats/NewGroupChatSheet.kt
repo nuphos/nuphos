@@ -1,7 +1,6 @@
 package ai.nuphos.android.ui.chats
 
 import ai.nuphos.android.ui.components.NuphosAlertDialog
-import ai.nuphos.android.ui.components.NuphosCloseButton
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
@@ -73,17 +72,15 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
     // A grouped List: the cards on the canvas, as the Share sheet.
     val colors = GroupedColors(sheet = MaterialTheme.colorScheme.background, card = MaterialTheme.colorScheme.surface)
     CompositionLocalProvider(LocalGroupedColors provides colors) {
-        ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = { if (!state.creating) onDismiss() }, sheetState = sheet, containerColor = colors.sheet) {
+        ModalBottomSheet(onDismissRequest = { if (!state.creating) onDismiss() }, sheetState = sheet, containerColor = colors.sheet) {
             Column(Modifier.fillMaxWidth().imePadding().testTag("new-group-sheet")) {
-                ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { Column {
                 GroupedSheetBar(stringResource(R.string.chats_new_group_chat), "new-group", state.creating, onCancel = onDismiss) {
                     scope.launch { state.create()?.let(onCreated) }
                 }
-SearchField(search, stringResource(R.string.chats_new_group_search), "new-group-search", filled = true,
+                SearchField(search, stringResource(R.string.chats_new_group_search), "new-group-search", filled = true,
                     enabled = !state.creating) { search = it }
-} }) {
-LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
-                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, top = ai.nuphos.android.ui.components.LocalNuphosSheetTopInset.current, bottom = 24.dp)) {
+                LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
+                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
                     item(key = "name") {
                         Group(null, footer = stringResource(R.string.chats_new_group_name_note), top = Grouped.firstGap) {
                             GroupedNameField(state.name, stringResource(R.string.chats_new_group_name), "new-group-name",
@@ -130,7 +127,6 @@ LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
                         }
                     }
                 }
-}
             }
         }
     }
@@ -149,7 +145,7 @@ LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
 internal fun GroupedSheetBar(title: String, tag: String, creating: Boolean, canCreate: Boolean = true, onCancel: () -> Unit, onCreate: () -> Unit) {
     NuphosSheetHeader(
         title = title,
-        leading = { NuphosCloseButton(onClick = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onCancel), contentDescription = stringResource(R.string.cancel), modifier = Modifier.testTag("$tag-cancel"), enabled = !creating) },
+        leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onCancel, Modifier.testTag("$tag-cancel"), enabled = !creating) },
         actions = {
             if (creating) Box(Modifier.padding(horizontal = 16.dp).testTag("$tag-creating")) { Spinner() }
             else NuphosSheetTextAction(stringResource(R.string.chats_new_bot_create), onCreate, Modifier.testTag("$tag-create"), enabled = canCreate, emphasized = true)
