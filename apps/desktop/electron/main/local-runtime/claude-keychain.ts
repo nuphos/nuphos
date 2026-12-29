@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 
+import { olderThan } from './agent-cli-version.ts'
+
 /** The Keychain entry Claude keeps a sign-in in, selected by its secure-storage dir. */
 export function claudeKeychainService(env: NodeJS.ProcessEnv): string {
   const storageDir = env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? env.CLAUDE_CONFIG_DIR
@@ -10,6 +12,19 @@ export function claudeKeychainService(env: NodeJS.ProcessEnv): string {
       ? `-${createHash('sha256').update(storageDir.normalize('NFC')).digest('hex').slice(0, 8)}`
       : ''
   }`
+}
+
+/** The env that selects the entry this Claude Code version reads. Before 2.1.144 it has no
+ *  CLAUDE_SECURESTORAGE_CONFIG_DIR and keys the entry by CLAUDE_CONFIG_DIR alone, so a terminal
+ *  sign-in does not reach it. */
+export function claudeSignInEnv(
+  version: string | void,
+  env: NodeJS.ProcessEnv | undefined,
+): NodeJS.ProcessEnv | undefined {
+  if (!env || !version || !olderThan(version, '2.1.144')) return env
+  const { CLAUDE_SECURESTORAGE_CONFIG_DIR: _ignored, ...read } = env
+
+  return read
 }
 
 /** `security` exits with errSecItemNotFound once no entry matches. */

@@ -25,6 +25,7 @@ mock.module('node:child_process', {
   },
 })
 const { readAgentUsage } = await import('./agent-cli-usage.ts')
+const { claudeKeychainService, claudeSignInEnv } = await import('./claude-keychain.ts')
 
 test(
   'usage reads the same default or custom Keychain entry, for this account, as Claude',
@@ -51,3 +52,15 @@ test(
     assert.deepEqual(services, ['Claude Code-credentials', `Claude Code-credentials-${suffix}`])
   },
 )
+
+test('a Claude Code without secure storage is probed where it signs in', () => {
+  const env = { CLAUDE_CONFIG_DIR: '/agents/claude-home', CLAUDE_SECURESTORAGE_CONFIG_DIR: '' }
+  const own = claudeKeychainService({ CLAUDE_CONFIG_DIR: env.CLAUDE_CONFIG_DIR })
+
+  assert.equal(claudeKeychainService(claudeSignInEnv('2.1.143', env) ?? {}), own)
+  for (const version of ['2.1.144', '2.1.200', undefined])
+    assert.equal(
+      claudeKeychainService(claudeSignInEnv(version, env) ?? {}),
+      'Claude Code-credentials',
+    )
+})
