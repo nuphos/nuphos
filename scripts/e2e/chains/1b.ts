@@ -75,9 +75,10 @@ chain('1b', [
   ...triggerLinkScenarios,
   // After every turn of this shard: it reads what the backend logged for them.
   runEndTraceScenario,
-  // Late, as it leaves the E2E Bot's last turn failed.
-  ...spendLimitScenarios,
+  // Late, as both leave the E2E Bot's last turn failed. The spend limit goes last: it holds the
+  // Bot's queue until the limit resets, so no later message reaches its agent.
   ...codexAccountBotScenarios,
+  ...spendLimitScenarios,
   // Self-contained, so they balance the shards from here (#5695): about 37 seconds for slow
   // ps and 36 for each proxy, which 2b no longer waits on.
   ...slowPsScenarios,
