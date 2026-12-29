@@ -45,7 +45,7 @@ Supabase 透過 **OAuth** 連接：你在瀏覽器中登入 Supabase 並核准�
 
 > 在 https://abcdefghijklmnopqrst.supabase.co 這個專案中，檢查 `orders` 資料表結構並套用遷移，在 `created_at` 欄位加上索引。
 
-資料表可能含有個人資料，且已啟用寫入的連線可以執行 SQL 或部署可存取專案資料與執行期機密的 Edge Functions。不需要個別資料列時請改要求總數或計數，並在執行破壞性 SQL 或刪除操作前先確認。
+資料表可能含有個人資料，且已啟用寫入的連線可以執行 SQL 或部署可存取專案資料與執行期機密的 Edge Functions。不需要個別資料列時請改要求總數或計數，在[完整存取](/zh-Hant/security/auto-mode)中，破壞性 SQL 與刪除操作會直接執行，不會詢問；不在完整存取時，請先檢查再核准。
 
 ## 誰可以使用
 
