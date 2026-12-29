@@ -25,10 +25,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
-import android.Manifest
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.rememberUpdatedState
 import ai.nuphos.android.voice.*
 
@@ -370,56 +366,22 @@ fun ChatComposer(
     LaunchedEffect(focusRequest) { if (focusRequest != firstFocusRequest) runCatching { fieldFocus.requestFocus() } }
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
-    val injectedVoice = LocalVoiceServices.current
-    val voiceServices = remember(context, injectedVoice) { injectedVoice ?: deviceVoiceServices(context) }
     val latestText by rememberUpdatedState(text)
-    val latestWrite by rememberUpdatedState<(String) -> Boolean> { words ->
+    val voiceAuth = ai.nuphos.android.ui.LocalAuthSession.current
+    val voiceToken = voiceAuth.token.orEmpty()
+    val voiceAccount = voiceAuth.user?.id
+    val voiceTeam = draft?.key?.teamId ?: store.selectedTeam?.id
+    val voiceConsentRevision = ai.nuphos.android.session.AiAccess.revision
+    val fieldVoice = rememberFieldVoice(draft, voiceTeam, effectiveDraftingEnabled, draft?.key?.accountId) { words ->
         if (!effectiveDraftingEnabled || savingSend) false else {
             val appended = appendDictation(latestText, words)
             updateText(appended)
             fieldState.text.toString() == appended
         }
     }
-    val voiceAuth = ai.nuphos.android.ui.LocalAuthSession.current
-    val voiceToken = voiceAuth.token.orEmpty()
-    val voiceAccount = voiceAuth.user?.id
-    val voiceTeam = draft?.key?.teamId ?: store.selectedTeam?.id
-    val voiceConsentRevision = ai.nuphos.android.session.AiAccess.revision
-    val latestVoiceAllowed by rememberUpdatedState(effectiveDraftingEnabled)
-    val voice = remember(draft, voiceServices, voiceToken, voiceAccount, voiceTeam,
-        voiceAuth.generation, store.workspaceRevision, voiceConsentRevision) {
-        val authGeneration = voiceAuth.generation
-        val workspaceRevision = store.workspaceRevision
-        fun current() = latestVoiceAllowed && voiceToken.isNotBlank() && voiceAccount != null && voiceTeam != null &&
-            voiceAuth.token == voiceToken && voiceAuth.generation == authGeneration && voiceAuth.user?.id == voiceAccount &&
-            store.workspaceRevision == workspaceRevision && store.selectedTeam?.id == voiceTeam &&
-            ai.nuphos.android.session.AiAccess.allows(voiceToken) &&
-            (draft == null || draft.key.accountId == voiceAccount)
-        val access = ai.nuphos.android.voice.VoiceAccess(voiceToken, voiceTeam.orEmpty(), ::current,
-            unauthorized = { if (current()) voiceAuth.signOut(ai.nuphos.android.data.NuphosApi.Failure.Unauthorized.message) })
-        VoiceInput(voiceServices, scope, access) { latestWrite(it) }
-    }
+    val voice = fieldVoice.input
     var voiceSendRequested by remember(draft, voice) { mutableStateOf(false) }
-    var permissionTarget by remember { mutableStateOf<VoiceInput?>(null) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionTarget?.permissionResult(granted)
-        permissionTarget = null
-    }
-    fun recordVoice() {
-        try {
-            voice.awaitingPermission()
-            if (voiceServices.microphonePermissionGranted()) voice.permissionResult(true)
-            else if (permissionTarget == null) { permissionTarget = voice; permission.launch(Manifest.permission.RECORD_AUDIO) }
-            else voice.cancel()
-        } catch (_: Exception) { voice.cancel(); voice.error = resources.getString(R.string.composer_voice_start_failed) }
-    }
-    fun startVoice() {
-        if (voice.active || !effectiveDraftingEnabled || picking) return
-        if (!voice.available) { voice.error = resources.getString(R.string.composer_voice_unavailable); return }
-        focusManager.clearFocus()
-        keyboard?.hide()
-        voice.checkAccess(::recordVoice)
-    }
+    fun startVoice() { if (!picking) fieldVoice.start() }
     var answeredVoiceRequest by remember { mutableStateOf(0L) }
     LaunchedEffect(voiceRequest, effectiveDraftingEnabled) {
         if (voiceRequest != 0L && voiceRequest != answeredVoiceRequest && effectiveDraftingEnabled) {
@@ -427,35 +389,7 @@ fun ChatComposer(
             startVoice()
         }
     }
-    val voiceView = androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(voice.phase == VoiceInput.Phase.Recording, voiceView) {
-        val previous = voiceView.keepScreenOn
-        if (voice.phase == VoiceInput.Phase.Recording) voiceView.keepScreenOn = true
-        onDispose { voiceView.keepScreenOn = previous }
-    }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(voice, lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) { voice.cancel() }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); voice.cancel() }
-    }
     LaunchedEffect(effectiveDraftingEnabled) { if (!effectiveDraftingEnabled) attachmentJob?.cancel() }
-    LaunchedEffect(effectiveDraftingEnabled) { if (!effectiveDraftingEnabled) voice.cancel() }
-    BackHandler(enabled = voice.active) { voice.cancel() }
-    voice.error?.let { message ->
-        NuphosAlertDialog(onDismissRequest = { voice.error = null }, title = { Text(stringResource(R.string.composer_voice_failed)) },
-            text = { Column {
-                Text(message)
-                voice.pendingText?.let { words -> androidx.compose.foundation.text.selection.SelectionContainer { Text(words) } }
-            } },
-            confirmButton = {
-                if (voice.pendingText != null) NuphosDialogButton(onClick = voice::retryText) { Text(stringResource(R.string.composer_add_to_draft)) }
-                else NuphosDialogButton(onClick = { voice.error = null }) { Text(stringResource(R.string.composer_ok)) }
-            },
-            dismissButton = if (voice.pendingText != null) ({ NuphosDialogButton(onClick = voice::discardText) { Text(stringResource(R.string.composer_discard_transcript)) } }) else null)
-    }
     val hasText = text.isNotBlank()
     val hasPayload = hasText || attachments.isNotEmpty()
     val expanded = (focused || hasPayload)
