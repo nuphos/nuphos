@@ -47,7 +47,7 @@ function measure(scroller: HTMLDivElement | null) {
 function Chat() {
   const ref = useRef<HTMLDivElement | null>(null)
 
-  useStickToBottom(ref, null)
+  useStickToBottom(ref, null, [])
   useOpenAtPost('chat', posts, noReply)
   const caughtUp = useCaughtUp('chat', ref)
 
