@@ -32,7 +32,10 @@ export function reachabilityCopy(
   const problem = control.options?.find((instance) => instance.id === control.value?.id)?.local
     ?.probeError
 
-  return reachability === 'signIn' && problem ? { text: problem, action: null } : copy
+  if (!problem) return copy
+
+  // An offline agent with a reason is on a connected computer: the reason replaces "offline".
+  return reachability === 'signIn' ? { text: problem, action: null } : { ...copy, text: problem }
 }
 
 function signedOutOrOfflineCopy(

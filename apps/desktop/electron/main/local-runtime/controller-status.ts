@@ -19,6 +19,7 @@ export function tunnelStatusOf(
   listed: (provider: LocalAgentProvider) => boolean = () => true,
 ): LocalRuntimeTunnelStatus {
   const agents: LocalRuntimeTunnelStatus['agents'] = {}
+  const agentErrors: NonNullable<LocalRuntimeTunnelStatus['agentErrors']> = {}
   const agentInventory = LOCAL_AGENT_PROVIDERS.filter(listed)
 
   for (const provider of agentInventory) {
@@ -28,6 +29,7 @@ export function tunnelStatusOf(
       const failure = probeFailure(agent.cli, provider)
 
       if (failure) agents[provider] = failure
+      else if (agent.error) agentErrors[provider] = agent.error.slice(0, 500)
       continue
     }
     agents[provider] = {
@@ -48,7 +50,7 @@ export function tunnelStatusOf(
 
   const cliVersion = process.env.NUPHOS_CLI_VERSION
 
-  return { agents, backendUrl, agentInventory, ...(cliVersion ? { cliVersion } : {}) }
+  return { agents, agentErrors, backendUrl, agentInventory, ...(cliVersion ? { cliVersion } : {}) }
 }
 
 export function agentStatesOf(

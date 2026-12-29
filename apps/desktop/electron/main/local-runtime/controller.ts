@@ -229,6 +229,7 @@ export class LocalRuntimeController {
 
     if (!adapter) {
       agent.error = 'This build of Nuphos does not include this local runtime for this computer.'
+      this.tunnel?.sendStatus()
 
       return
     }
@@ -254,6 +255,7 @@ export class LocalRuntimeController {
     }
     if (!agentHome) {
       agent.error = AGENT_HOME_UNAVAILABLE[provider]
+      this.tunnel?.sendStatus()
 
       return
     }
@@ -278,6 +280,9 @@ export class LocalRuntimeController {
       return
     }
     if (!agent.runtime) {
+      agent.error = 'The agent failed to start. The log on its computer says why.'
+      this.tunnel?.sendStatus()
+      this.changed()
       scheduleAgentRestart(agent, run, () => this.startProcess(run))
 
       return
@@ -291,6 +296,7 @@ export class LocalRuntimeController {
       if (!run.current() || agent.process !== process) return
       this.deps.log?.('local agent: openab exited', { provider: run.provider, code })
       agent.runtime = null
+      agent.error = 'The agent stopped unexpectedly and is being restarted.'
       this.tunnel?.sendStatus()
       this.changed()
       if (Date.now() - startedAt > HEALTHY_AFTER_MS) agent.restartAttempt = 0

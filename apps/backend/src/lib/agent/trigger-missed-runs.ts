@@ -132,11 +132,13 @@ function alertMissedRun(
   expected: Date,
   notify: typeof notifyNudge,
   cause: DroppedFireCause = 'did-not-run',
+  reason?: string,
 ): void {
   logEvent('warn', 'agent.trigger.missed_run', {
     trigger_id: trigger._id?.toString(),
     team_id: trigger.teamId,
     expected_at: expected.toISOString(),
+    ...(reason ? { reason } : {}),
   })
   if (trigger.targetSessionId && trigger.teamId) {
     const due = describeDueTime(expected, trigger.timeZone)
@@ -149,7 +151,7 @@ function alertMissedRun(
       // A cut-off fire ran its tools, so running it again may repeat what they did.
       body: cutOff
         ? `${trigger.name} started at ${due} and a restart cut it off after it ran tools. Check what it did before running it again.`
-        : `${trigger.name} was due at ${due} and did not run.`,
+        : [`${trigger.name} was due at ${due} and did not run.`, reason].filter(Boolean).join(' '),
     })
   }
 }
@@ -185,13 +187,14 @@ export async function recordTriggerRan(triggerId: string, deps = runDeps()): Pro
  * A fire reached the worker and was dropped because its computer stayed
  * offline: a missed run like one that never fired. Only the first of an outage
  * finds no earlier `missedRunAt` and alerts; the run that ends it clears it.
- * `cause` picks what the owner is told.
+ * `cause` picks what the owner is told, and `reason` adds why.
  */
 export async function recordDroppedFire(
   triggerId: string,
   firedAt: Date,
   deps = runDeps(),
   cause: DroppedFireCause = 'did-not-run',
+  reason?: string,
 ): Promise<void> {
   const before = await deps.triggers.findOneAndUpdate(
     { _id: new ObjectId(triggerId), enabled: true },
@@ -199,7 +202,7 @@ export async function recordDroppedFire(
     { returnDocument: 'before' },
   )
 
-  if (before && !before.missedRunAt) alertMissedRun(before, firedAt, deps.notify, cause)
+  if (before && !before.missedRunAt) alertMissedRun(before, firedAt, deps.notify, cause, reason)
 }
 
 /**

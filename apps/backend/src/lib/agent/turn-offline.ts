@@ -1,5 +1,6 @@
 import { config } from '@/config'
 import { agentHostAway } from '@/lib/claude-code-preview/openab-acp-connect'
+import { AppError } from '@/lib/errors'
 
 import type { PendingUserMessage } from './pending-messages'
 
@@ -13,6 +14,10 @@ export const withinOfflineGrace = (message: PendingUserMessage) =>
 
 export const reconnecting = (error: unknown, message: PendingUserMessage) =>
   agentHostAway(error) && withinOfflineGrace(message)
+
+/** The computer is connected and does not report the agent; the error's message says why. */
+export const isAgentUnreported = (error: unknown) =>
+  error instanceof AppError && (error.details as { cause?: unknown })?.cause === 'agent_unreported'
 
 /** A thread whose runner started may have acted. One the host never took did not. */
 export const undeliveredLead = (source: string, started: boolean, error: unknown) =>
