@@ -6,6 +6,7 @@
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api'
 
 import { config } from '@/config'
+import { errorForOtel } from '@/lib/agent/tracing/shared'
 import { getTracer } from '@/otel/api'
 import { metricsRegistry } from '@/otel/metrics'
 
@@ -95,11 +96,10 @@ export function instrumentRedis(
     const recordFailure = (err: unknown) => {
       const durationMs = performance.now() - start
 
-      if (err instanceof Error) span.recordException(err)
-      span.setStatus({
-        code: SpanStatusCode.ERROR,
-        message: err instanceof Error ? err.message : String(err),
-      })
+      const safe = errorForOtel(err)
+
+      if (err instanceof Error) span.recordException(safe)
+      span.setStatus({ code: SpanStatusCode.ERROR, message: safe.message })
       span.end()
       m.dbClientOperationDuration.record(durationMs / 1_000, {
         'db.system': DB_SYSTEM,

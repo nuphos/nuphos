@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -312,6 +313,37 @@ class NewGroupChatFixtureDeviceTest {
         // It joins as a Bot, not as a person.
         assertEquals(listOf("POST /agent/channels", "POST /agent/conversations/group-1/agents"), writePaths())
         assertEquals(JsonValue.obj("sessionId" to JsonValue.Str("bot-mira")), JsonValue.parse(writes[1].third))
+    }
+
+    /** A teammate's Bot brings its owner, who can read the chat (#8208): said while one is picked, and read out by TalkBack. */
+    @Test fun pickingATeammatesBotSaysItsOwnerCanViewTheChat() {
+        val note = "The Bot’s owner can view this chat."
+        directoryJson = DIRECTORY
+        render()
+        openSheet()
+        reach("No teammate's Bot is listed") { allInSheet("Mira · Lena Park") }
+        pick("Atlas")
+        pick("Lena Park")
+        allInSheet(note).assertCountEquals(0) // Your own Bot and a person bring nobody else.
+        // TalkBack reads out text put into a live region it already had, so the region is there, with a size, before the pick.
+        val region = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite) and
+            hasAnyAncestor(hasTestTag("new-group-sheet"))
+        val before = compose.onAllNodes(region).fetchSemanticsNodes().singleOrNull()
+
+        pick("Mira · Lena Park")
+        inSheet(note).assertIsDisplayed().assert(region)
+        assertEquals("The note is not in the region TalkBack had", before?.id, inSheet(note).fetchSemanticsNode().id)
+        assertTrue("The empty region had no height", before!!.size.height > 0)
+        shot("owner-note")
+        // Outside the list: neither a search that leaves the Bot out nor scrolling hides it.
+        compose.onNodeWithTag("new-group-search").performTextInput("omar")
+        allInSheet("Mira · Lena Park").assertCountEquals(0)
+        inSheet(note).assertIsDisplayed()
+        compose.onNodeWithTag("new-group-search").performTextClearance()
+
+        pick("Mira · Lena Park") // Unpicked again.
+        allInSheet(note).assertCountEquals(0)
+        assertEquals(emptyList<String>(), writePaths())
     }
 
     @Test fun anUnreadableDirectoryStillOffersYourOwnBots() {

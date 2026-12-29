@@ -19,6 +19,7 @@ import { buildSlackBoundTurnPlan, findSlackBoundThread } from './chat-slack-boun
 import { assertDecisionUnanswered, decisionReplyOf } from './decision-reply'
 import { claimAgentRunForSession, createAgentRun } from './run-registry'
 import { queuedChatBody } from './session-queue-body'
+import { freshSend } from './session-queue-resend'
 import { getFirstUserMessage } from './transcript'
 import { acceptAgentRun } from './turn-start-frame'
 
@@ -80,17 +81,6 @@ const QUEUED_ID = /^[\w-]{1,128}$/
 // What a direct send can store: its message becomes one Mongo document, capped
 // at 16 MB. A waiting message (inline photos included) sits in Redis until then.
 const MAX_QUEUED_MESSAGE_CHARS = 12_000_000
-
-/** A new message, not a continuation or a reply. */
-function freshSend({ body, ...args }: QueueableChat): boolean {
-  return (
-    !args.readOnlyResume &&
-    !body.resume &&
-    !body.resumeReason &&
-    !body.continueAfterInterruption &&
-    args.clientView.at(-1)?.role === 'user'
-  )
-}
 
 /**
  * The session claim when the message runs now, 'queued' when it waits. Null

@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { AppError, errorHandler } from '@/lib/errors'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentTranscript } from '@/lib/test/doubles/agent-transcript'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useChatConversation } from '@/lib/test/doubles/chat-conversation'
@@ -36,6 +37,7 @@ usePosthog({
     events.push({ event, distinctId: options?.distinctId, properties: options?.properties })
   },
 })
+useAgentDb({ hasBeenAnswered: () => Promise.resolve(false) })
 useAuthMiddleware({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('userId', USER)

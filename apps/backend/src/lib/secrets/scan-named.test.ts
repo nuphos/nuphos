@@ -75,3 +75,11 @@ test('each value in a list under a secret field is replaced', () => {
     Regions: ['us-east-1'],
   })
 })
+
+test('a key shape in a property name is replaced', () => {
+  const key = ['ghp', 'abcdefghijklmnopqrstuvwxyz0123'].join('_')
+
+  expect(redactTokenShapesIn({ input: { [key]: 'ok' } })).toEqual({
+    input: { '[REDACTED:github-token]': 'ok' },
+  })
+})

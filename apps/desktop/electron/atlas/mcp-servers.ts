@@ -1,6 +1,6 @@
 import { call } from './client'
 
-import type { McpServerInput, TeamMcpServer } from '../../src/types/mcp-servers'
+import type { McpConnectionCheck, McpServerInput, TeamMcpServer } from '../../src/types/mcp-servers'
 
 function path(teamId: string, serverId?: string): string {
   const base = `/teams/${encodeURIComponent(teamId)}/mcp-servers`
@@ -42,6 +42,11 @@ export async function updateMcpServer(
   })
 
   return res.mcpServer
+}
+
+/** Tries a static-header server with its stored headers. */
+export function testMcpServer(teamId: string, serverId: string): Promise<McpConnectionCheck> {
+  return call('POST', `${path(teamId, serverId)}/test`, undefined, { retry: false })
 }
 
 export async function deleteMcpServer(teamId: string, serverId: string): Promise<void> {

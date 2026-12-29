@@ -79,7 +79,7 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
                 }
                 SearchField(search, stringResource(R.string.chats_new_group_search), "new-group-search", filled = true,
                     enabled = !state.creating) { search = it }
-                LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
+                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).testTag("new-group-list"),
                     contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
                     item(key = "name") {
                         Group(null, footer = stringResource(R.string.chats_new_group_name_note), top = Grouped.firstGap) {
@@ -127,6 +127,7 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
                         }
                     }
                 }
+                BotOwnerNote(state.teammateBotPicked)
             }
         }
     }

@@ -128,6 +128,14 @@ for (const [banner, step] of compactionBanners) {
   if (patched.split(banner).length !== 2) throw new Error('Expected one Claude compaction banner.')
   patched = patched.replace(banner, step)
 }
+// The forced cancel can fire while the loop is handling a message, such as during
+// the wait above. An abort that already happened never reaches a new listener.
+const abortWait = 'const raced = await Promise.race([nextMessage, abortRace]);'
+if (patched.split(abortWait).length !== 2) throw new Error('Expected one Claude abort wait.')
+patched = patched.replace(
+  abortWait,
+  'const raced = cancelController.signal.aborted ? "abort" : await Promise.race([nextMessage, abortRace]);',
+)
 // `result.modelUsage` is a running total that Claude Code restores from the
 // transcript when it resumes a session, but the adapter starts every session
 // with an empty reading, so the first turn after a resume was charged the whole

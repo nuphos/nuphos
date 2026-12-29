@@ -28,6 +28,7 @@ import { requestOrigin } from '@/lib/request-origin'
 import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { agent, stillSignedIn } from './router'
 
@@ -174,7 +175,7 @@ export function runtimeTunnelEvents(
 export function createDeviceRuntimeRoutes(
   deps: DeviceRuntimeRouteDependencies = defaultDependencies(),
 ) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
   // A Box is no one's own computer: only its host, signed in with the Box's own device
   // credential (which the router admits on this tunnel alone), reaches its row here.
@@ -190,7 +191,7 @@ export function createDeviceRuntimeRoutes(
   }
 
   // Connecting only makes the computer reachable; only its owner can open streams on it.
-  routes.get('/devices/:deviceId/runtime-tunnel', zv('param', deviceParam), async (c) => {
+  routes.handle('agent.devices.runtimeTunnel.list', zv('param', deviceParam), async (c) => {
     const userId = c.get('userId')
     const { deviceId } = c.req.valid('param')
 
@@ -232,8 +233,8 @@ export function createDeviceRuntimeRoutes(
     )
   })
 
-  routes.get(
-    '/devices/:deviceId/runtime-activity',
+  routes.handle(
+    'agent.devices.runtimeActivity.list',
     zv('param', deviceParam),
     zv('query', activityQuery),
     async (c) => {
@@ -272,7 +273,7 @@ export function createDeviceRuntimeRoutes(
     },
   )
 
-  return routes
+  return routes.mount()
 }
 
 agent.route('/', createDeviceRuntimeRoutes())

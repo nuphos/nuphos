@@ -72,6 +72,9 @@ export const STALL_WINDOW_TOOL_EXECUTION_MS = 150_000
 // inside it; this is a runaway fuse, not a budget.
 export const HEADLESS_TURN_DEADLINE_MS = 45 * 60 * 1000
 export const AGENT_RUN_TTL_MS = 60 * 60 * 1000
+// The `terminalPauseReason` the stall sweeper passes to finishAgentRun; also
+// the `agent.run.outcomes` outcome recorded for a stalled run.
+export const AGENT_RUN_STALL_REASON = 'producer-stalled'
 export const AGENT_STREAM_DONE_EVENT = 'atlas-stream-done'
 // Emitted right before AGENT_STREAM_DONE_EVENT only when the model itself
 // ended the turn (Bedrock end_turn → AI SDK finishReason 'stop'). Lets the

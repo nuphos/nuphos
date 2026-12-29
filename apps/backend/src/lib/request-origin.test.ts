@@ -1,5 +1,7 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
+import { Hono } from 'hono'
 
+import { config } from '@/config'
 import { parseClientIpSource } from '@/config/core'
 import { contextWithPeer as ctx } from '@/lib/test/client-peer'
 
@@ -212,4 +214,24 @@ test('a request names its app by header, else a browser is the web app and anyth
     from({ 'user-agent': 'curl/8.7' }),
     from({ 'x-atlas-client': 'constructor/1' }),
   ]).toEqual(['desktop', 'ios', 'android', 'cli', 'web', 'api', 'api'])
+})
+
+test('the unresolved client IP warning records the path by the same rule', async () => {
+  const nodeEnv = config.nodeEnv
+  const warn = spyOn(console, 'warn').mockImplementation(() => null)
+  const app = new Hono()
+
+  app.delete('/push/devices/:token', (c) => c.text(clientIp(c, SOCKET) ?? 'unknown'))
+  config.nodeEnv = 'development'
+
+  try {
+    await app.request('/push/devices/fakeValue0123456789', { method: 'DELETE' })
+
+    expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({
+      path: '/push/devices/***',
+    })
+  } finally {
+    config.nodeEnv = nodeEnv
+    warn.mockRestore()
+  }
 })

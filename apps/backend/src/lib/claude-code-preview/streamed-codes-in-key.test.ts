@@ -162,7 +162,7 @@ test.each([
   ],
 ])('a key is replaced when another update comes after %s', (_name, pieces, expected) => {
   const between: OpenAbSessionUpdate[] = [
-    { kind: 'status', status: 'active' },
+    { kind: 'agent', update: { kind: 'steering', id: 's', text: 'Wait.' } },
     { kind: 'agent', update: { kind: 'thought', text: 'Hm.' } },
     {
       kind: 'agent',
