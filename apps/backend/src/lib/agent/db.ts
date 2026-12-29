@@ -87,6 +87,7 @@ export {
 export {
   getConversationTranscriptForAgent,
   hasUserMessageSince,
+  hasBeenAnswered,
   liveTurnTranscriptLine,
 } from './db/transcript-read'
 export { recordMessageEditedInFork } from './db/message-edit'

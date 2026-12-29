@@ -179,3 +179,29 @@ export async function hasUserMessageSince(sessionId: string, since: Date): Promi
 
   return message !== null
 }
+
+/**
+ * Whether the message already ran: the reply right after it was not cut short.
+ * Storing it alone does not say so, since its turn may have been refused or failed.
+ */
+export async function hasBeenAnswered(
+  sessionId: string,
+  userId: string,
+  messageId: string,
+): Promise<boolean> {
+  const sent = await agentMessages().findOne(
+    { sessionId, userId, messageId },
+    { projection: { index: 1 } },
+  )
+
+  if (!sent) return false
+  const next = await agentMessages().findOne(
+    { sessionId, userId, index: { $gt: sent.index } },
+    { sort: { index: 1 }, projection: { role: 1, parts: 1 } },
+  )
+
+  return (
+    next?.role === 'assistant' &&
+    !next.parts.some((part) => (part as { type?: unknown } | null)?.type === 'turn-interrupted')
+  )
+}

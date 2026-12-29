@@ -1,10 +1,9 @@
-// The server queue is a session's only queue. Every new message from any
-// client runs now when the session is free, or waits in the queue behind
-// whatever arrived first, human or agent. The release that frees the session
-// starts the next one (startQueuedTurn).
+// The server queue is a session's only queue. Every new message from any client
+// runs now when the session is free, or waits in the queue behind whatever arrived
+// first, human or agent. The release that frees it starts the next (startQueuedTurn).
 import { randomUUID } from 'node:crypto'
 
-import { agentMessages } from '@/lib/agent/db'
+import { agentMessages, hasBeenAnswered } from '@/lib/agent/db'
 import { parseMessageMetadata } from '@/lib/agent/message-metadata'
 import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
 import { hasQueuedTranscriptMessage, takePendingUserMessages } from '@/lib/agent/pending-queue'
@@ -103,8 +102,12 @@ export async function admitQueueableChat(
 > {
   const { conversation } = args
   const message = args.clientView.at(-1)
+  const owner = args.runOwnerUserId
+  const sessionId = args.body.id
 
   if (!freshSend(args) || !message) return null
+  // Sent again after its answer was lost: taken as the queue takes it, starting nothing.
+  if (await hasBeenAnswered(sessionId, owner, message.id)) return { mode: 'queued' }
   // A runtime that did not answer its status read is waited for, like an offline one.
   const waits =
     args.runtimeOffline === true ||
@@ -117,8 +120,6 @@ export async function admitQueueableChat(
     throw new AppError(413, 'message_too_large', 'This message is too large to send')
   if (conversation && args.context.decisionReplyTo)
     await assertDecisionUnanswered(conversation, args.context.decisionReplyTo, message.id)
-  const owner = args.runOwnerUserId
-  const sessionId = args.body.id
   // Nothing overtakes a message that is already waiting.
   const release = (await hasQueuedTranscriptMessage(owner, sessionId))
     ? null
