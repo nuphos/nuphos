@@ -1,4 +1,4 @@
-import { isEmailConfigured, sendEmail } from '@/lib/email'
+import { escapeHtml, isEmailConfigured, sendEmail } from '@/lib/email'
 import { logError } from '@/lib/observability'
 import { postSlackMessage } from '@/lib/slack/api'
 import { resolveSlackBotForTeam } from '@/lib/slack/installations'
@@ -110,7 +110,7 @@ async function notify(
               to,
               subject: `${transition}: ${panel.title}`,
               text: line,
-              html: `<p>${line.replace(/\n/g, '<br>')}</p>`,
+              html: `<p>${escapeHtml(line).replace(/\n/g, '<br>')}</p>`,
             }),
           ),
         )
