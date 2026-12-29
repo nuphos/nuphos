@@ -12,6 +12,7 @@ import { prefetchTask } from '../agent/panel/taskTranscript.ts'
 import { pushed, useAgentChanges, usePushed } from './agentChanges.ts'
 import { channelRevision } from './channelRevision.ts'
 import { listedConversation } from './channelShared.ts'
+import { dropPostJump, usePostJump } from './postJump.ts'
 
 import type { AgentConversation, AgentConversationDetail, ChannelAgent } from '../../api'
 import type { QueryClient, QueryState } from '@tanstack/react-query'
@@ -30,8 +31,18 @@ const RETRY_MAX_MS = 60_000
 
 type Own = { has: (sessionId: string) => boolean }
 const TAIL = 200
+// The most the backend sends at once, read for a link to a post further back than TAIL.
+const DEEP_TAIL = 1_000
+/** The channels on screen that a link opened at such a post, until they are left. */
+const deep = new Set<string>()
 
-type Channel = { detail: AgentConversationDetail; agents: ChannelAgent[]; revision: string }
+type Channel = {
+  detail: AgentConversationDetail
+  agents: ChannelAgent[]
+  revision: string
+  /** How many posts the read asked for. */
+  tail: number
+}
 
 /**
  * Who is here on every load, since their presence changes without the chat. With a copy on
@@ -40,8 +51,8 @@ type Channel = { detail: AgentConversationDetail; agents: ChannelAgent[]; revisi
  */
 export async function loadChannel(client: QueryClient, teamId: string, channelId: string) {
   const last = client.getQueryData<Channel>(queryKeys.channel(teamId, channelId))
-  const all = () =>
-    api.agentGetConversation(channelId, teamId, { tail: TAIL, runtimeState: 'omit' })
+  const tail = deep.has(channelId) ? DEEP_TAIL : TAIL
+  const all = () => api.agentGetConversation(channelId, teamId, { tail, runtimeState: 'omit' })
   const probe = () =>
     api.agentGetConversation(channelId, teamId, { tail: 1, messages: 'omit', runtimeState: 'omit' })
   const [read, listed] = await Promise.all([
@@ -52,7 +63,7 @@ export async function loadChannel(client: QueryClient, teamId: string, channelId
   if (last?.revision === channelRevision(read)) return { ...last, agents: listed.agents }
   const detail = last?.revision ? await all() : read
 
-  return { detail, agents: listed.agents, revision: channelRevision(detail) }
+  return { detail, agents: listed.agents, revision: channelRevision(detail), tail }
 }
 
 /** Loads a Bot chat before it is opened, so it opens from memory. */
@@ -143,6 +154,30 @@ export function presencePollMs(
 }
 
 /**
+ * Reads further back for a post a link opens the channel at, where the copy on hand lacks it.
+ * One not there either is dropped, and the channel opens at its bottom.
+ */
+function useReadBackToPost(teamId: string, channelId: string, data: Channel | undefined) {
+  const client = useQueryClient()
+  const postId = usePostJump(channelId)
+
+  useEffect(() => {
+    if (!postId || !data || data.detail.messages.some((message) => message.id === postId)) return
+    if (!deep.has(channelId)) {
+      deep.add(channelId)
+      void refreshChannel(client, teamId, channelId)
+    } else if (data.tail === DEEP_TAIL && data.revision) dropPostJump(channelId)
+  }, [client, teamId, channelId, postId, data])
+
+  useEffect(
+    () => () => {
+      deep.delete(channelId)
+    },
+    [channelId],
+  )
+}
+
+/**
  * A channel's messages and agents, read again when the backend says it changed (or polled
  * from a backend that predates that), and polled for its Bots' presence. A failing channel
  * backs off, longer the longer it has failed.
@@ -166,6 +201,8 @@ export function useChannel(teamId: string, channelId: string) {
         ? presencePollMs(query.state)
         : channelRetryMs(query.state),
   })
+
+  useReadBackToPost(teamId, channelId, data)
 
   const refresh = useCallback(
     () => void refreshChannel(client, teamId, channelId),

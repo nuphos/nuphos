@@ -1,3 +1,4 @@
+import { glideTo } from './glideTo.ts'
 import { matchInputRequest } from './replyTarget.ts'
 
 import type { JournalChatTarget } from '../JournalPanel'
@@ -59,12 +60,13 @@ function centerInScroller(element: HTMLElement, root: HTMLElement) {
   const scroller = scrollerOf(element, root)
 
   if (!scroller) return
-  const offset = element.getBoundingClientRect().top - scroller.getBoundingClientRect().top
-
-  scroller.scrollTo({
-    top: scroller.scrollTop + offset - (scroller.clientHeight - element.offsetHeight) / 2,
-    behavior: 'smooth',
-  })
+  glideTo(
+    scroller,
+    () =>
+      element.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top -
+      (scroller.clientHeight - element.offsetHeight) / 2,
+  )
 }
 
 export function locateChatTarget(
