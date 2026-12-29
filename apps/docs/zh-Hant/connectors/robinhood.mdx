@@ -22,4 +22,4 @@ description: 透過個人 OAuth 2.1、逐對話明確啟用與僅限擁有者本
 ## 交易安全
 
 - **開啟 Robinhood App 內 Trade approvals：** Robinhood 的 **Trade approvals** 預設為關閉。請在 Robinhood 手機 App 中開啟，讓每筆委託都在 Robinhood 端再次經你確認——這是獨立的強制把關層。
-- **技能引導的逐筆委託核准卡片：** 內建 `robinhood` skill 會指引模型直接執行唯讀查詢，並在下單、改單或撤單前先彈出固定格式核准卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 與 `Account`）。請注意此卡片屬於 skill／提示詞引導，並非後端密碼學閘門；後端參數綁定下單閘門由 #7356 追蹤，在 #7356 落地前功能開關預設維持關閉。
+- **技能引導的逐筆委託核准卡片：** 內建 `robinhood` skill 會指引模型直接執行唯讀查詢，並在下單、改單或撤單前先彈出固定格式核准卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 與 `Account`）。請注意此卡片屬於 skill／提示詞引導，並非後端密碼學閘門；後端參數綁定下單閘門由 #7356 追蹤，在 #7356 落地前功能開關預設維持關閉。處於**完整存取**的對話不會顯示此卡片。
