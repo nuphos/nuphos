@@ -1,8 +1,10 @@
 import { AppError } from '@/lib/errors'
+import { redactSecretsSync } from '@/lib/secrets/scan'
 
 import {
   OpenAbRpcError,
   runtimeUsageExhaustedMessage,
+  sanitizeUpstreamErrorText,
   isRuntimeAuthRequired,
   RUNTIME_AUTH_REQUIRED_MESSAGE,
   subscriptionRenewMessage,
@@ -12,6 +14,10 @@ import {
 import type { AcpAdapterError } from './acp-refusal-notice'
 
 export * from './acp-refusal-notice'
+
+/** Upstream error text as a person may be shown it, or have it stored: secrets masked. */
+export const shownErrorText = (text: string): string =>
+  redactSecretsSync(sanitizeUpstreamErrorText(text))
 
 /** The runtime transport closed under in-flight calls, with the close reason when one was given. */
 export class OpenAbConnectionLostError extends Error {

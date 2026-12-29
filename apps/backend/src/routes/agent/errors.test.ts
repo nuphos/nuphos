@@ -337,3 +337,27 @@ test('Nuphos tools startup failure keeps its reason in both stream errors and sa
     message: 'The turn was stopped before the agent finished.',
   })
 })
+
+const VALUE = 'Zq7rT2mK9wX4pL8v'
+
+test('the sentence a client shows for a failed turn is masked', () => {
+  const error = new Error('upstream refused the request', {
+    cause: new Error(`client_secret=${VALUE}`),
+  })
+  const { errorText } = agentStreamErrorFrame(error, undefined)
+
+  expect(errorText).toContain('upstream refused the request')
+  expect(errorText).not.toContain(VALUE)
+  expect(failureLine(new Error(`request failed: token=${VALUE}`))).not.toContain(VALUE)
+})
+
+test('the stored copy of the agent’s own reason is masked too', () => {
+  const error = new OpenAbRpcError(
+    `**Internal Error** (code: -32603)\nInternal error: proxy refused password=${VALUE}`,
+    -32603,
+  )
+  const part = turnInterruptedPart('id', classifyPreviewInterruption(error, false))
+
+  expect(part.message).toContain('proxy refused')
+  expect(part.message).not.toContain(VALUE)
+})
