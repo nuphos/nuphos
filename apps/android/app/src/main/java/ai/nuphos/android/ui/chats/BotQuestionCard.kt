@@ -153,17 +153,16 @@ internal fun BotQuestionCard(
                 Column(Modifier.padding(top = if (longBody) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val form = question.form
                     val secret = question.secretPart
-                    // "Other…" and Dismiss each open a field under the row; one at a time.
-                    var box by rememberSaveable(question.id) { mutableStateOf<QuestionBox?>(null) }
-                    val dismissing = box == QuestionBox.Reason
+                    // Asked for Dismiss's reason: the field under the row, and Dismiss is its send button.
+                    var dismissing by rememberSaveable(question.id) { mutableStateOf(false) }
                     // Kept while the field is put away, so Dismiss again finds what was typed.
                     var reason by rememberSaveable(question.id) { mutableStateOf("") }
                     val asides: @Composable () -> Unit = {
-                        SetAside(onDismiss, asksReason, onSnooze, dismissing) { box = QuestionBox.Reason.takeUnless { dismissing } }
+                        SetAside(onDismiss, asksReason, onSnooze, dismissing) { dismissing = !dismissing }
                     }
                     if (form != null) QuestionForm(question.id, form, onForm, asides)
                     else if (replies != null && secret == null) QuestionOptions(question.id, DecisionQuestion(question.request.question, replies.map { it.second }),
-                        question.typed, answersInPlace, onAnswer, box, { box = it }, asides, lettered)
+                        question.typed, answersInPlace, onAnswer, asides, lettered)
                     else {
                         if (secret != null) AskedSecretCard(question, secret)
                         else if (question.signsInOnDesktop) QuestionDesktopSignIn()
@@ -215,9 +214,6 @@ internal fun cardReplies(question: BotQuestion): List<Pair<String, String>>? {
     return request.options.orEmpty().filter { it.isNotBlank() }.map { it to it }
 }
 
-/** The field a one-tap question has open under its options: its own words, or Dismiss's reason. */
-internal enum class QuestionBox { Words, Reason }
-
 /**
  * One single-choice question's options, as Desktop's `DecisionOptions`: each option answers it, and
  * "Other…", for the answer in words, ends one wrapping row of the same pill (in the Inbox,
@@ -231,16 +227,14 @@ internal fun QuestionOptions(
     typed: Boolean,
     answersInPlace: Boolean,
     onAnswer: (String) -> Unit,
-    box: QuestionBox?,
-    onBox: (QuestionBox?) -> Unit,
     /** Ends the row: Snooze and Dismiss. */
     trailing: @Composable () -> Unit,
     lettered: Boolean = false,
 ) {
-    // What is typed outlives a rotation or the process, as the composer's draft does.
+    // What is typed, and whether the box is open, outlive a rotation or the process, as the composer's draft does.
     var words by rememberSaveable(id, question) { mutableStateOf("") }
-    // As iOS: "Other…" opens the box; with no option to pick, the box is all there is, until Dismiss asks why.
-    val open = if (question.options.isNullOrEmpty()) typed && box != QuestionBox.Reason else box == QuestionBox.Words
+    // As iOS: "Other…" opens the box; with no option to pick, the box is all there is.
+    var open by rememberSaveable(id, question) { mutableStateOf(typed && question.options.isNullOrEmpty()) }
     val answer = words.trim()
     // Send, from its button or the keyboard's return key.
     val send = { if (answer.isNotEmpty()) onAnswer(answer) }
@@ -256,7 +250,7 @@ internal fun QuestionOptions(
             if (typed && !question.options.isNullOrEmpty() && (answersInPlace || !open)) QuestionPill(
                 stringResource(R.string.chats_question_other),
                 checked = null, Modifier.testTag("bot-question-other"), on = open,
-            ) { onBox(QuestionBox.Words.takeUnless { open }) }
+            ) { open = !open }
             trailing()
         }
         // One line, so the return key sends, as iOS's: a multi-line box takes it as a new line (#5112).

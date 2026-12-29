@@ -94,20 +94,59 @@ class QuestionOtherFixtureDeviceTest {
         compose.runOnIdle { assertEquals("Return does not send the answer", listOf("Ship after the freeze"), answers) }
     }
 
-    /** #8843: "Other…" and Dismiss's reason are one choice, so the last one tapped is the only one open. */
+    /** #8843: in the Inbox, "Other…" and Dismiss's reason are one choice: the last one tapped is the only one open. */
     @Test fun otherAndDismissOpenOneFieldAtATime() {
-        screen {
-            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                BotQuestionCard(deploy, onOpen = {}, onConnect = {}, onAnswer = {}, onDismiss = {}, asksReason = true, showsFrom = false)
+        val sent = mutableListOf<String>()
+        val inbox = OpenQuestions(object : OpenQuestions.Source {
+            override suspend fun pending() = listOf(
+                AgentConversation(deploy.sessionId, title = deploy.title, isOwner = true, inputRequests = listOf(deploy.request)),
+            )
+
+            override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) {
+                sent += "answer"
             }
+
+            override suspend fun dismiss(sessionId: String, requestId: String, reason: String?) {
+                sent += "dismiss"
+            }
+        })
+        var dark by mutableStateOf(false)
+        screen {
+            LaunchedEffect(inbox) { inbox.refresh() }
+            NuphosTheme(darkTheme = dark) { Surface(Modifier.fillMaxSize()) { InboxPage(inbox, rememberNavController(), allowed = { true }) } }
         }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(deploy.request.question).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(deploy.request.question).performClick()
+        fun onlyWords() {
+            compose.onNodeWithTag("bot-question-answer").assertExists()
+            compose.onNodeWithTag("bot-question-dismiss-reason").assertDoesNotExist()
+        }
+        fun onlyReason() {
+            compose.onNodeWithTag("bot-question-dismiss-reason").assertExists()
+            compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
+        }
+        // Other…, then Dismiss.
         compose.onNodeWithTag("bot-question-other").performClick()
+        onlyWords()
+        compose.onNodeWithTag("bot-question-answer").performTextInput("After QA signs off")
         compose.onNodeWithTag("bot-question-dismiss").performClick()
-        compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
-        compose.onNodeWithTag("bot-question-dismiss-send").assertExists()
+        onlyReason()
+        compose.onNodeWithTag("bot-question-dismiss-reason").performTextInput("Shipped by hand")
+        // Dismiss, then Other…: what was typed in each is still there.
         compose.onNodeWithTag("bot-question-other").performClick()
-        compose.onNodeWithTag("bot-question-answer").assertExists()
-        compose.onNodeWithTag("bot-question-dismiss-send").assertDoesNotExist()
+        onlyWords()
+        compose.onNodeWithTag("bot-question-answer").assertTextContains("After QA signs off")
+        artifact("inbox-other-open")
+        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        onlyReason()
+        compose.onNodeWithTag("bot-question-dismiss-reason").assertTextContains("Shipped by hand")
+        artifact("inbox-dismiss-open")
+        compose.runOnIdle { dark = true }
+        artifact("inbox-dismiss-open-dark")
+        compose.onNodeWithTag("bot-question-other").performClick()
+        onlyWords()
+        artifact("inbox-other-open-dark")
+        compose.runOnIdle { assertEquals(emptyList<String>(), sent) }
     }
 
     @Test fun inboxGroupsQuestionsAndAnswersOneAtATime() {
