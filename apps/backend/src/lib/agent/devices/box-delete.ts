@@ -5,6 +5,7 @@ import { revokeOpenRouterKey } from '@/lib/agent/devices/box-openrouter'
 import {
   deleteAgentDevice,
   getAgentDevice,
+  listTeamBoxes,
   revokeAgentDeviceCredential,
 } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
@@ -64,4 +65,20 @@ export async function deleteTeamBoxes(teamId: string, boxes: AgentDevice[]): Pro
       })
     })
   }
+}
+
+/**
+ * Runs `deleteTeam`, then deletes the team's Boxes if it answered `deleted`. They are listed
+ * first, so a list that cannot be read stops the delete while it can still be tried again.
+ */
+export async function deleteTeamWithBoxes<Result extends string>(
+  teamId: string,
+  deleteTeam: () => Promise<Result>,
+): Promise<Result> {
+  const boxes = await listTeamBoxes(teamId)
+  const result = await deleteTeam()
+
+  if (result === 'deleted') await deleteTeamBoxes(teamId, boxes)
+
+  return result
 }
