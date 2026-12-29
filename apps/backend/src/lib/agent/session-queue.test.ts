@@ -1552,6 +1552,68 @@ test('a queued turn whose agent is out of usage waits for its reset, at most an 
   }
 }, 10_000)
 
+test.each([
+  "Internal error: You've hit your weekly limit · resets Dec 31, 6am (UTC)",
+  "Internal error: Prompt is too long · automatic compaction failed: You've hit your weekly limit",
+])('a turn out of usage waits although a message is queued behind it: %s', async (notice) => {
+  const session = 'usage-behind-session'
+  // The refused turn looks its reset up before it puts its message back.
+  const resets = spyOn(runtimeCatalog, 'usageResetsAt').mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+
+    return undefined
+  })
+  let held = false
+
+  usageRuntime = 'claude-1'
+  installQueuedTurnStarter(startQueuedTurn)
+  installTurnRunner({
+    // Long enough for the refused turn to put its message back and let go of the claim.
+    hasActiveAgentRunForSession: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      return false
+    },
+    claimAgentRunForSession: async () => {
+      if (held) return null
+      held = true
+
+      return () => {
+        held = false
+        sessionReleased(OWNER, session)
+      }
+    },
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      // The run lets go first, while only the message behind it is in the queue.
+      sessionReleased(OWNER, session)
+      throw new OpenAbRpcError(`**Internal Error** (code: -32603)\n${notice}`, -32603)
+    },
+  })
+  try {
+    const refused = { ...agent('report'), attempts: 2 }
+    const behind = human('next')
+
+    await enqueuePendingUserMessage(OWNER, session, refused)
+    await enqueuePendingUserMessage(OWNER, session, behind)
+    await startQueuedTurn(OWNER, session)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    expect(runs).toHaveLength(1)
+    expect(launched).toEqual([])
+    const [head, next] = await listPendingUserMessages(OWNER, session)
+
+    expect(head).toMatchObject({ id: refused.id, attempts: 3 })
+    expect(Date.parse(head?.retryAfter ?? '')).toBeGreaterThan(Date.now())
+    expect(next?.id).toBe(behind.id)
+  } finally {
+    installQueuedTurnStarter(null)
+    resets.mockRestore()
+    usageRuntime = undefined
+    await clearPendingUserMessages(OWNER, session)
+  }
+})
+
 test('a send held for a sign-in waits while the ask is open, and runs as its sender once settled', async () => {
   signInRequest = {
     runtimeId: 'managed-1',
