@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -110,7 +111,7 @@ class InboxListParityFixtureDeviceTest {
     private val body get() = if (dark) Color(0xFFB8B4AD) else Color(0xFF5C5852)
     private val muted get() = if (dark) Color(0xFFA09C95) else Color(0xFF69645D)
 
-    @Test fun eachSourceIsOneCardOfOneLineRows() {
+    @Test fun eachSourceHasRowsWithOptionalMetadata() {
         show(asked)
         val page = compose.onNodeWithTag("inbox").bounds()
         val headers = all("inbox-source")
@@ -148,16 +149,16 @@ class InboxListParityFixtureDeviceTest {
         assertEquals(FontWeight.SemiBold, header.style().fontWeight)
         assertEquals(body, header.style().color)
 
-        // The row: one 15sp line; a Bot's question names its Task in the muted colour; a 16 chevron.
+        // Task metadata appears below the title.
         val line = compose.onAllNodesWithTag("inbox-question-text", useUnmergedTree = true)
         val first = line[1]
-        assertEquals(15.sp, first.style().fontSize)
+        assertEquals(16.sp, first.style().fontSize)
         val text = first.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single()
-        assertEquals("Which region should the docs site deploy to? · Docs deploy", text.text)
-        assertEquals(muted, text.spanStyles.last().item.color)
+        assertEquals("Which region should the docs site deploy to?", text.text)
+        assertEquals(muted, compose.onNodeWithText("Docs deploy", useUnmergedTree = true).style().color)
         val task = line[0].fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single()
         assertEquals("A Task's own question has no suffix", "Rotate the staging certificate tonight?", task.text)
-        assertTrue("One line", first.bounds().height < px(24.dp))
+        assertTrue("At most two lines", first.bounds().height <= px(43.dp))
         val chevrons = all("inbox-chevron")
         assertEquals(3, chevrons.size)
         assertEquals(px(16.dp), chevrons[0].width, 1f)
@@ -175,7 +176,7 @@ class InboxListParityFixtureDeviceTest {
 
         // Picking a row still opens its question.
         compose.onNodeWithText("Which region should the docs site deploy to?", substring = true).performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
     }
 
     @Test fun theSnoozedSectionSitsInTheSameCards() {

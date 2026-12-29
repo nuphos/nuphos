@@ -116,14 +116,14 @@ class QuestionOtherFixtureDeviceTest {
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(3)
         compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
         capture("inbox-grouped")
-        // A Bot's group follows the question with " · <Task title>", as on iOS.
+        compose.onNodeWithTag("inbox-review-group").assertIsDisplayed()
         compose.onNodeWithText(staging.request.question, substring = true).performClick()
-        capture("inbox-detail")
-        compose.onNodeWithTag("bot-question-answer").assertIsDisplayed().performTextInput("The arm64 pool")
-        compose.onNodeWithTag("bot-question-send").performClick()
-        compose.onNodeWithText("Ship it").assertIsDisplayed()
+        compose.onNodeWithTag("inbox-skip").assertDoesNotExist()
+        compose.onNodeWithTag("bot-question-answer").performTextInput("The arm64 pool")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(5_000) { answers.isNotEmpty() }
         compose.runOnIdle { assertEquals(listOf(staging.sessionId to staging.request.id), answers) }
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(2)
     }
 
@@ -143,8 +143,8 @@ class QuestionOtherFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("inbox-list").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("inbox-list").performScrollToIndex(28)
         compose.onNodeWithText("Synthetic question 28").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close question").performClick()
         compose.onNodeWithText("Synthetic question 28").assertIsDisplayed()
         compose.onNodeWithText("Synthetic question 1").assertIsNotDisplayed()
     }

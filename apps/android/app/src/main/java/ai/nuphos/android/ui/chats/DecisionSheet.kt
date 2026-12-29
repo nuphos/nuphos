@@ -9,6 +9,9 @@ import ai.nuphos.android.ui.chat.AskedSecretCard
 import ai.nuphos.android.ui.components.*
 import ai.nuphos.android.ui.theme.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,41 +62,12 @@ private fun Primary(text: String, modifier: Modifier, enabled: Boolean = true, c
 }
 
 @Composable
-internal fun CompactDecision(
-    q: BotQuestion, showSource: Boolean, onOpen: () -> Unit, onAnswer: () -> Unit, failure: String?,
-) {
-    val count = q.form?.size ?: 1
-    val status = if (q.request.snoozed(Instant.now())) "Snoozed" else q.kindLabel()
-        ?: if (count == 1) "1 question pending" else "$count questions pending"
-    Surface(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("bot-question"),
-        shape = NuphosRadius.card, color = questionCardColor(), shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, questionHairline())) {
-        Column(Modifier.padding(16.dp)) {
-            if (showSource) QuestionSourceRow(q, onOpen)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(8.dp).background(LocalAttention.current, androidx.compose.foundation.shape.CircleShape))
-                Text(status, color = LocalAttention.current, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
-            Text(q.request.question.substringBefore("? ").let { if (it == q.request.question) it else "$it?" },
-                Modifier.padding(top = 7.dp).testTag("bot-question-heading"), fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
-            q.summary?.let { Text(it, color = MaterialTheme.colorScheme.secondary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (!q.request.files.isNullOrEmpty()) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AttachFile, null, Modifier.size(16.dp), tint = LocalMuted.current)
-                Text("Attachments", color = LocalMuted.current, fontSize = 13.sp)
-            }
-            if (failure != null) Text(failure, color = MaterialTheme.colorScheme.error)
-            Primary("Answer", Modifier.padding(top = 14.dp).fillMaxWidth().testTag("bot-question-answer"), click = onAnswer)
-        }
-    }
-}
-
-@Composable
 private fun Choice(label: String, checked: Boolean, multi: Boolean, click: () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     Surface(shape = RoundedCornerShape(12.dp), color = questionCardColor(),
         border = BorderStroke(if (checked) 2.dp else 1.dp, if (checked) ink else questionHairline())) {
         Row(Modifier.fillMaxWidth().clickable(role = if (multi) Role.Checkbox else Role.RadioButton, onClick = click)
-            .semantics { selected = checked }.heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            .testTag("bot-question-option").semantics { selected = checked }.heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(when {
                 multi && checked -> Icons.Default.CheckBox
@@ -141,7 +115,22 @@ internal fun DecisionPage(
     var menu by remember { mutableStateOf(false) }
     var later by remember { mutableStateOf(false) }
     var dismiss by remember { mutableStateOf(false) }
-    var reason by remember { mutableStateOf("") }
+    var reason by rememberSaveable { mutableStateOf("") }
+    fun submitReason() {
+        dismiss = false
+        onDismiss?.invoke(reason.trim().ifEmpty { null })
+    }
+    fun forward() {
+        if (review || items.size == 1) {
+            if (!entries.all { it.answered }) return
+            if (q.form != null) onForm(BotQuestion.formAnswer(entries.toList()))
+            else if (entry.other) onForm(entry.answer)
+            else onAnswer(entry.picked.single())
+        } else if (entry.answered) {
+            step = if (editing) items.size else step + 1
+            editing = false
+        }
+    }
     val title = when {
         computer != null -> "Computer"
         isSecret -> "Secret"
@@ -181,7 +170,7 @@ internal fun DecisionPage(
                     .padding(top = 6.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (showSource) QuestionSourceRow(q, onOpen)
                     Text(if (review) "Send these answers?" else heading,
-                        Modifier.fillMaxWidth().semantics { heading() }, fontSize = 20.sp, lineHeight = 25.sp,
+                        Modifier.fillMaxWidth().testTag("decision-title").semantics { heading() }, fontSize = 20.sp, lineHeight = 25.sp,
                         fontWeight = FontWeight.Bold, color = ink)
                     if (!review && (multi || context.isNotEmpty())) Text(listOfNotNull(if (multi) "Choose any." else null,
                         context.takeIf { it.isNotBlank() }).joinToString(" "), color = MaterialTheme.colorScheme.secondary, fontSize = 15.sp, lineHeight = 20.sp)
@@ -228,7 +217,10 @@ internal fun DecisionPage(
                                     }
                                 }
                                 if (entry.other && q.typed) OutlinedTextField(entry.words, { entries[index] = entry.copy(words = it) },
-                                    Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.chats_question_your_answer)) })
+                                    Modifier.fillMaxWidth().testTag("bot-question-answer"), singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                    keyboardActions = KeyboardActions(onSend = { forward() }),
+                                    placeholder = { Text(stringResource(R.string.chats_question_your_answer)) })
                             }
                         }
                         if (index == 0) {
@@ -266,10 +258,7 @@ internal fun DecisionPage(
                         }
                         Primary(action, Modifier.weight(1f).heightIn(min = 50.dp).testTag("decision-forward"),
                             if (sends) entries.all { it.answered } else entry.answered) {
-                            if (!sends) { step = if (editing) items.size else step + 1; editing = false }
-                            else if (q.form != null) onForm(BotQuestion.formAnswer(entries.toList()))
-                            else if (entry.other) onForm(entry.answer)
-                            else onAnswer(entry.picked.single())
+                            forward()
                         }
                     }
                 }
@@ -292,8 +281,12 @@ internal fun DecisionPage(
         }, confirmButton = { TextButton({ later = false }) { Text(stringResource(R.string.cancel)) } })
     if (dismiss && onDismiss != null) AlertDialog(onDismissRequest = { dismiss = false },
         title = { Text(stringResource(R.string.chats_question_dismiss)) },
-        text = { OutlinedTextField(reason, { reason = it.take(DISMISS_REASON_LIMIT) }, placeholder = { Text(stringResource(R.string.chats_question_dismiss_reason)) }) },
-        confirmButton = { TextButton({ dismiss = false; onDismiss(reason.trim().ifEmpty { null }) }) { Text(stringResource(R.string.chats_question_dismiss)) } },
+        text = { OutlinedTextField(reason, { reason = it.take(DISMISS_REASON_LIMIT) },
+            Modifier.testTag("bot-question-dismiss-reason"), singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { submitReason() }),
+            placeholder = { Text(stringResource(R.string.chats_question_dismiss_reason)) }) },
+        confirmButton = { TextButton({ submitReason() }, Modifier.testTag("bot-question-dismiss-send")) { Text(stringResource(R.string.chats_question_dismiss)) } },
         dismissButton = { TextButton({ dismiss = false }) { Text(stringResource(R.string.cancel)) } })
 }
 

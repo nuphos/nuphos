@@ -716,7 +716,7 @@ class HomeNavigationFixtureDeviceTest {
         waitText("Choose a color")
         compose.waitUntil(8_000) { agent.channelsLoaded }
         compose.onNodeWithText("Choose a color").performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
     }
 
     /** After a conversation opened from the Inbox: Back lands on [tab]'s list, with no question open. */
@@ -727,10 +727,10 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithTag("home-tab-$other").assertIsNotSelected()
         compose.onNodeWithTag("home-tab-inbox").assertIsNotSelected()
         compose.onNodeWithTag("home-tab-$tab").assertIsSelected()
-        compose.onNodeWithTag("inbox-detail").assertDoesNotExist()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
         // The question is not selected anymore: the Inbox lists it again, not its page.
         select("inbox")
-        compose.onNodeWithTag("inbox-detail").assertDoesNotExist()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
         waitText("Choose a color")
         noWrites()
     }
@@ -738,14 +738,14 @@ class HomeNavigationFixtureDeviceTest {
     @Test fun theDetailsArrowOpensABotsChatOverTheBotsList() {
         askingBot = true
         openInboxQuestion()
-        compose.onNodeWithTag("inbox-open").performClick()
+        compose.onNodeWithTag("bot-question-from").performClick()
         waitText("Synthetic task destination")
         assertBackLandsOnList("chats", "agent")
     }
 
     @Test fun theDetailsArrowOpensATaskOverTheTasksList() {
         openInboxQuestion()
-        compose.onNodeWithTag("inbox-open").performClick()
+        compose.onNodeWithTag("bot-question-from").performClick()
         waitText("Synthetic task destination")
         assertBackLandsOnList("agent", "chats")
     }

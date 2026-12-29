@@ -116,26 +116,9 @@ internal fun BotQuestionCard(
     onSnooze: ((Instant) -> Unit)? = null,
     /** Each option is a row led by its letter, as a Bot's inbox panel lists them. */
     lettered: Boolean = false,
-    onLater: ((Instant?) -> Unit)? = null,
 ) {
     // In a chat or a Task, #2879's head leads the card. The Inbox and a Bot's inbox panel, which answer in place or snooze, keep their own title.
     val chat = !answersInPlace && onSnooze == null
-    if (chat) {
-        var open by rememberSaveable(question.id) { mutableStateOf(false) }
-        val state = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-        CompactDecision(question, showsFrom, onOpen, { open = true }, failure)
-        if (open) DecisionSheet({ open = false }) {
-            state.SaveableStateProvider(question.id) {
-                DecisionPage(question, onClose = { open = false }, onOpen = { open = false; onOpen() },
-                onLink = onLink, onAnswer = { open = false; onAnswer(it) }, onForm = { open = false; onForm(it) },
-                onConnect = { open = false; onConnect() },
-                onDismiss = onDismiss?.let { dismiss -> { reason -> open = false; dismiss(reason) } },
-                onLater = onLater?.let { later -> { until -> open = false; later(until) } },
-                showSource = showsFrom, failure = failure)
-            }
-        }
-        return
-    }
     val replies = cardReplies(question)
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("bot-question"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // iOS `raisedCard`: the raised surface, a hairline ring and a soft shadow, radius 14 (BotQuestionCard.swift:95-97).

@@ -87,7 +87,7 @@ class InboxCitedFileFixtureDeviceTest {
             "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/$group)\n\nIt replaces the old banner."), "inbox-cited-file", opens("header.png"))
         compose.onAllNodesWithText("_reply-images", substring = true).assertCountEquals(0)
         val card = compose.onNode(opens("header.png")).fetchSemanticsNode().boundsInRoot
-        val before = compose.onNodeWithText("The new header, as built:", substring = true).fetchSemanticsNode().boundsInRoot
+        val before = compose.onAllNodesWithText("The new header, as built:", substring = true).onLast().fetchSemanticsNode().boundsInRoot
         val after = compose.onNodeWithText("It replaces the old banner.", substring = true).fetchSemanticsNode().boundsInRoot
         assertTrue("The card sits where the body cites it", before.bottom <= card.top && card.bottom <= after.top)
     }
@@ -127,6 +127,7 @@ class InboxCitedFileFixtureDeviceTest {
             } }
         }
         compose.onNodeWithText(request.question).performClick()
+        compose.onNodeWithText(if (request.files.isNullOrEmpty()) "Background" else "Attachments").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(ready).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         // Idle is not yet drawn: a slow emulator can still show the previous frame.

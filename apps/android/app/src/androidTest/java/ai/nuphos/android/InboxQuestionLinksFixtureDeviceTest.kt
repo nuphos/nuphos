@@ -207,6 +207,7 @@ class InboxQuestionLinksFixtureDeviceTest {
             } }
         }
         compose.onNodeWithText(request.question).performClick()
+        compose.onNodeWithText("Background").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("the docs chat", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         // Idle is not yet drawn: a slow emulator can still show the previous frame.
