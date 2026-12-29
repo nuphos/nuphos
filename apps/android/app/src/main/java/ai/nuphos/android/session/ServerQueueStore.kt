@@ -40,23 +40,20 @@ internal class ServerQueueStore(
 
     fun invalidate() { revision++; items = emptyList(); held = null; busy = emptySet(); steering = emptySet(); error = null; recoveredText = null; reading = false }
 
-    /** Whether [items] is now what the server holds. */
-    suspend fun refresh(): Boolean {
-        if (!current() || reading || busy.isNotEmpty()) return false
+    suspend fun refresh() {
+        if (!current() || reading || busy.isNotEmpty()) return
         reading = true
         val epoch = revision
         try {
             val result = read()
-            if (!current() || revision != epoch) return false
-            items = result.messages.filter { it.mine }.distinctBy { it.id }
-            held = result.held
-            error = null
-            return true
+            if (current() && revision == epoch) { items = result.messages.filter { it.mine }.distinctBy { it.id }; held = result.held; error = null }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { if (current() && revision == epoch) error = "Could not refresh queued messages. Retry to check their current state." }
         finally { if (revision == epoch) reading = false }
-        return false
     }
+
+    /** Whether the message [id] waits on the server now; throws when that cannot be read. */
+    suspend fun holds(id: String): Boolean = read().messages.any { it.id == id }
 
     suspend fun take(id: String, restore: ((AgentChatApi.QueueRecall) -> Boolean)? = null) {
         if (!current() || !writable() || busy.isNotEmpty() || items.none { it.id == id } || (restore != null && recoveredText != null)) return

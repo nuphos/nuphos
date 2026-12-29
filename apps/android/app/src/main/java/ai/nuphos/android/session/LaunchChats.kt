@@ -38,8 +38,8 @@ class LaunchChats(private val dir: File, private val waitingDir: File = File(dir
         fun keep(channelId: String, agents: List<ChannelAgent>) = this@LaunchChats.keep(token, channelId, agents)
     }
 
-    /** Messages on their way to the server queue: the [texts] in order, the first sent as [id] when the chat had [after] messages. */
-    @Serializable data class Waiting(val id: String, val texts: List<String>, val after: Int)
+    /** Messages on their way to the server queue: the [texts] in order, the first sent as [id] while [after] was the last message in the chat from a person. */
+    @Serializable data class Waiting(val id: String, val texts: List<String>, val after: String?)
 
     /** Unlike a read, this is the only copy: neither the system nor a later chat clears it. */
     fun waiting(token: String, sessionId: String): Waiting? = runCatching {

@@ -50,6 +50,7 @@ class ChatSession(
     title: String = Words(R.string.chat_new_task),
     private val transfers: AttachmentTransfers = AttachmentTransfers(),
     private val readDetail: suspend (String, String, String) -> AgentConversationDetail = NuphosApi::conversationDetail,
+    private val readBefore: suspend (String, String, String, Int) -> AgentConversationDetail = NuphosApi::messagesBefore,
     private val aiAllowed: () -> Boolean = AiAccess.bind(token),
     val creationRuntimeBinding: ai.nuphos.android.data.RuntimeBinding? = null,
     private val moveRuntime: suspend (String, String, String, ai.nuphos.android.data.AgentRuntime) -> ai.nuphos.android.data.RuntimeBinding = ai.nuphos.android.data.ConversationRuntimeApi::move,
@@ -238,8 +239,10 @@ class ChatSession(
     private var unclearBehindTurn by mutableStateOf<String?>(null)
     /** Runs while a request with no clear answer may still store its message. */
     private var landing: Job? = null
-    /** How many messages the chat had when [behindTurn] was refused: a read from there on shows it if it was stored. */
-    private var behindTurnAfter = 0
+    /** Reads whether the unclear message arrived, at most once in [STORED_WITHIN_MS]. */
+    private var settling: Job? = null
+    /** The last message from a person when the turn refused [behindTurn]: the server can only have stored it after this one. */
+    private var behindTurnAfter: String? = null
     /** A runtime's refusal of the turn, with the error it was shown as; any later error retires it. */
     private var blockedError by mutableStateOf<Pair<String, AgentChatApi.Conflict.RuntimeBlocked>?>(null)
     /** The runtime refusal [error] shows: the conversation offers Switch runtime, and an ask when it is signed out. */
@@ -1120,14 +1123,7 @@ class ChatSession(
         detail.runtimeState?.let { receiveRuntime(it, observedAt) }
         detail.title?.takeIf { it.isNotEmpty() }?.let { title = it }
         if (detail.isChannel) markChannel()
-        val unclear = behindTurn?.id?.takeIf { steeringRetryRequired }
-        if (unclear != null && (detail.messages.any { it.id == unclear } || serverQueue.items.any { it.id == unclear })) {
-            // A send with no clear answer did arrive.
-            takenBehindTurn(unclear)
-            unclearBehindTurn = null
-            steeringRetryRequired = false
-            error = null
-        }
+        settleUnclear()
         if (isNative && !steeringUnconfirmed && !steeringRetryRequired && queued.isNotEmpty()) submitSteering()
     }
 
@@ -1189,7 +1185,7 @@ class ChatSession(
                 if (!hasAiAccess) return@launch
                 if ((e as? AgentChatApi.Conflict.Other)?.code == "runtime_steering_unavailable") {
                     // This turn does not take it: the message waits for the next one, as on iOS and Desktop.
-                    if (queued.firstOrNull() == text) { behindTurn = ChatMessage.user(text); behindTurnAfter = baseIndex + messages.size; keepWaiting() }
+                    if (queued.firstOrNull() == text) { behindTurn = ChatMessage.user(text); behindTurnAfter = messages.lastOrNull { it.role == ChatMessage.Role.User }?.id; keepWaiting() }
                 } else if (RuntimeApi.definitelyRejected(e)) {
                     steeringRetryRequired = true
                     showError(e, Words(R.string.convtext_steering_rejected))
@@ -1212,8 +1208,14 @@ class ChatSession(
             try {
                 if (!permissions.writable) return@launch
                 // Read first: a message that did arrive and ran would run again.
-                val arrived = message.id == unclearBehindTurn && readDetail(token, teamId, sessionId).messages.any { it.id == message.id }
-                val failure = if (arrived) null else sendBehindTurn(message)
+                val delivery = if (message.id == unclearBehindTurn) delivery(message.id) else Delivery.NotStored
+                if (!hasAiAccess) return@launch
+                if (delivery == Delivery.Unknown) {
+                    steeringRetryRequired = true
+                    error = Words(R.string.convtext_delivery_unconfirmed)
+                    return@launch
+                }
+                val failure = if (delivery == Delivery.Stored) null else sendBehindTurn(message)
                 if (!hasAiAccess) return@launch
                 if (failure != null) {
                     holdUnclear(message.id)
@@ -1289,7 +1291,6 @@ class ChatSession(
     private fun nextBehindTurn() {
         if (behindTurn == null) return
         behindTurn = queued.firstOrNull()?.let { ChatMessage.user(it) }
-        behindTurnAfter = baseIndex + messages.size
         keepWaiting()
     }
 
@@ -1317,12 +1318,50 @@ class ChatSession(
         landing = scope.launch { delay(STORED_WITHIN_MS) }
     }
 
-    /** Neither the queue nor [detail], read after it, has the unclear message, and no turn runs: it was never stored, and can be taken back. */
-    private fun settleNeverStored(detail: AgentConversationDetail) {
-        if (steeringPending || landing?.isActive == true || detail.activeRun != null || behindTurn?.id != unclearBehindTurn) return
-        if ((detail.messagesFirstIndex ?: 0) > behindTurnAfter) return
-        unclearBehindTurn = null
-        error = null
+    private enum class Delivery { Stored, NotStored, Unknown }
+
+    /**
+     * Whether the server has the message [id], in its queue or in the chat. [Delivery.NotStored] needs a read that goes
+     * back to [behindTurnAfter], or to the start of the chat. A read that fails, or stops after [OLDER_PAGES], proves nothing.
+     */
+    private suspend fun delivery(id: String): Delivery {
+        try {
+            // The queue first: a message leaves it only once it is in the chat.
+            if (serverQueue.holds(id)) return Delivery.Stored
+            var read = readDetail(token, teamId, sessionId)
+            for (older in 0..OLDER_PAGES) {
+                if (read.messages.any { it.id == id }) return Delivery.Stored
+                if (read.messagesFirstIndex == 0 || read.messages.any { it.id == behindTurnAfter }) return Delivery.NotStored
+                val first = read.messagesFirstIndex ?: break
+                if (older < OLDER_PAGES) read = readBefore(token, teamId, sessionId, first)
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+        }
+        return Delivery.Unknown
+    }
+
+    /** Lets go of the unclear message if the server has it, and gives it back if it was not stored and no longer can be. */
+    private fun settleUnclear() {
+        val id = unclearBehindTurn?.takeIf { it == behindTurn?.id && !steeringPending } ?: return
+        if (settling?.isActive == true) return
+        settling = scope.launch {
+            val delivery = delivery(id)
+            // Retry may have started meanwhile, and gets an answer of its own.
+            if (hasAiAccess && !steeringPending && unclearBehindTurn == id && behindTurn?.id == id) {
+                if (delivery == Delivery.Stored) {
+                    takenBehindTurn(id)
+                    unclearBehindTurn = null
+                    steeringRetryRequired = false
+                    error = null
+                    submitSteering()
+                } else if (delivery == Delivery.NotStored && landing?.isActive != true && !hasActiveRun) {
+                    unclearBehindTurn = null
+                    error = null
+                }
+            }
+            delay(STORED_WITHIN_MS)
+        }
     }
 
     fun retryQueued(): Boolean {
@@ -1468,8 +1507,6 @@ class ChatSession(
                 if (!hasAiAccess) return
                 observationClock = RuntimeObservation.now()
                 if (!loaded || loadError != null || movingAgent || (!isNative && isStreaming)) continue
-                // The queue first: a message leaves it only once it is in the chat.
-                val queueRead = unclearBehindTurn != null && landing?.isActive != true && serverQueue.refresh()
                 val generation = transportGeneration
                 val observedAt = RuntimeObservation.now()
                 val watchReadRevision = watchRevision
@@ -1477,7 +1514,6 @@ class ChatSession(
                 if (generation != transportGeneration || movingAgent || !hasAiAccess) continue
                 if (detail == null) { recallRows = emptySet(); continue }
                 refreshMetadata(detail, observedAt, watchReadRevision)
-                if (queueRead) settleNeverStored(detail)
                 reconcileAdmission(detail)
                 val run = detail.activeRun
                 val follow = followOptions(run?.streamId)
@@ -2037,6 +2073,8 @@ class ChatSession(
     companion object {
         private const val TAG = "nuphos.chat"
         private const val STORED_WITHIN_MS = 30_000L
+        /** How many pages of 100 messages to read behind the last 100 while looking for an unclear message. */
+        private const val OLDER_PAGES = 10
         private val GATEWAY = setOf(502, 503, 504, 520, 521, 522, 523, 524)
         private val CLIENT_CAPABILITIES = mapOf("localTools" to false, "serverQueue" to true, "secretCard" to true)
 
