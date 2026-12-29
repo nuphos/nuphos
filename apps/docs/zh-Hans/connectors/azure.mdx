@@ -42,19 +42,19 @@ Nuphos 通过 **OIDC 工作负载身份联合**访问 Azure。你在 Entra ID �
 - **应用**：绑定在这个订阅下的应用，以及每个应用的 RBAC 角色分配，也就是“它实际能做什么”的一览。
 - **集群**：在订阅中发现的 AKS 集群，会和 EKS、GKE 等其他集群一起出现在共享的 [集群浏览器](/zh-Hans/infrastructure/clusters)中。
 
-## 代理能为你做什么
+## agent 能为你做什么
 
-代理会在你分配的角色范围内，通过 Azure Resource Manager 操作订阅：检查资源、将资源与你其他[已连接的账号](/zh-Hans/connectors/overview)关联比对，并在进行高风险变更之前请求你的[审批](/zh-Hans/use/approvals)。
+agent 会在你分配的角色范围内，通过 Azure Resource Manager 操作订阅：检查资源、将资源与你其他[已连接的账号](/zh-Hans/connectors/overview)关联比对，并在进行高风险变更之前请求你的[审批](/zh-Hans/use/approvals)。
 
 ## 缺少云权限
 
-之前的[权限管理流程](/zh-Hans/troubleshooting/permission-errors#旧的权限管理员连接)已停用。如果 Azure 返回 AuthorizationFailed 错误，请确认订阅和应用身份，再请有权限的管理员添加范围最小的缺失 RBAC 分配。代理可以通过所选电脑上已授权的本地 CLI 协助处理。请见[云权限错误](/zh-Hans/troubleshooting/permission-errors#云权限错误)。
+之前的[权限管理流程](/zh-Hans/troubleshooting/permission-errors#旧的权限管理员连接)已停用。如果 Azure 返回 AuthorizationFailed 错误，请确认订阅和应用身份，再请有权限的管理员添加范围最小的缺失 RBAC 分配。agent 可以通过所选电脑上已授权的本地 CLI 协助处理。请见[云权限错误](/zh-Hans/troubleshooting/permission-errors#云权限错误)。
 
 ## 权限与授权
 
-- **你分配的 RBAC 角色**是最外层的上限。如果只想让代理查看，就分配 Reader。
+- **你分配的 RBAC 角色**是最外层的上限。如果只想让 agent 查看，就分配 Reader。
 - **硬性边界：谁可以使用。** 只有团队**管理员**可以绑定订阅。它一开始是连接它的成员的个人连接器，该成员可以用**切换为共享连接器**共享它（请见[访问控制](/zh-Hans/security/access-control)）。共享之后，任何管理员都可以移除订阅。
-- **软性边界：代理可以用它做什么。** 分配的 RBAC 角色会限制访问范围。破坏性或高风险的云变更会等待你的审批，单个操作则遵循[自动模式与完全访问](/zh-Hans/security/auto-mode)。请见[审批](/zh-Hans/use/approvals)。
+- **软性边界：agent 可以用它做什么。** 分配的 RBAC 角色会限制访问范围。破坏性或高风险的云变更会等待你的审批，单个操作则遵循[自动模式与完全访问](/zh-Hans/security/auto-mode)。请见[审批](/zh-Hans/use/approvals)。
 
 ## 须知
 
