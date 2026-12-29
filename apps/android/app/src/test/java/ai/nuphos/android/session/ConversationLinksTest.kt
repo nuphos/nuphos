@@ -67,8 +67,8 @@ class ConversationLinksTest {
     }
 
     private val site = "https://nuphos.ai/teams/$team"
-    private val computerPages = listOf("$site/designs/board-1", "$site/designs/board-1?page=2#frame", "$site/designs/", "$site/boards",
-        "$site/devices/box-1", "$site/infra/aws/123456789012",
+    private val computerPages = listOf("$site/designs/board-1", "$site/designs/board-1?page=2#frame", "$site/designs/",
+        "$site/settings/billing", "$site/home", "$site/new", "$site/devices/box-1", "$site/infra/aws/123456789012",
         "$site/agent/memories", "$site/agent/skills?tab=team#list", "$site/agent/archived/")
 
     /** What nuphos.ai sends: `path` carries the page's query and fragment too. */
@@ -91,6 +91,9 @@ class ConversationLinksTest {
         listOf(
             url, "$url/", "$url?message=1", "$url#latest", "$site/agent", "$site/agent/memories-1", "$site/agent/memories/1", "$site/chats", "$site/chats/chat-1",
             "$site/plans", "$site/plans/plan-1", "$site/plans/plan-1?tab=notes", "$site/plans/plan-1#step",
+            "$site/boards", "$site/boards/", "$site/boards/board-1", "$site/boards/board-1?view=1#item", "$site/inbox", "$site/triggers", "$site/schedule",
+            "$site/connectors", "$site/connectors?add-modal-opened=1", "$site/settings", "$site/settings/", "$site/settings/integrations",
+            "$site/settings/members", "$site/settings/members/", "$site/agents", "$site/desktop/box-1",
             "https://nuphos.ai", "https://nuphos.ai/privacy", "https://nuphos.ai/terms", "https://nuphos.ai/changelog/designs",
             site, "$site/", "https://nuphos.ai/teams/other/designs/board-1", "https://docs.nuphos.ai/teams/$team/designs/board-1",
             "http://nuphos.ai/teams/$team/designs/board-1", "https://user@nuphos.ai/teams/$team/designs/board-1",

@@ -60,13 +60,16 @@ data class ConversationLink(val teamId: String, val conversationId: String) {
 
 /**
  * A Nuphos Cloud team page this app has no screen for, such as a design. The browser cannot show it
- * either: the website hands it straight back to the app. Tasks, chats and plans have screens, so a link
- * in their sections is never one of these, whatever its query or fragment. Only
- * [ConversationLink.agentPages] are, because they sit beside the Tasks without being one.
+ * either: the website hands it straight back to the app. A link in a section with a screen here is never
+ * one of these, whatever its query or fragment, even when a tap cannot open that screen yet. The sections
+ * are the ones in Desktop's `appRoutes.ts`; a screen added to this app belongs in the lists below.
  */
 object ComputerPage {
     private val path = Regex("/teams/[a-fA-F0-9]{24}/([^/]+)(?:/(.*))?")
-    private val sectionsWithScreens = setOf("agent", "chats", "plans")
+    /** `agents` is Runtimes, and `triggers` and `schedule` are older addresses of the Inbox. */
+    private val sectionsWithScreens = setOf("agents", "boards", "chats", "connectors", "desktop", "inbox", "plans", "schedule", "triggers")
+    /** `integrations`, and Settings with no page, are older addresses of Connectors. */
+    private val settingsWithScreens = setOf("", "integrations", "members")
 
     /** [value] is a page's full address or its bare path. */
     fun matches(value: String): Boolean = runCatching {
@@ -75,7 +78,12 @@ object ComputerPage {
         val site = URI(ai.nuphos.android.data.NuphosWeb.SITE_URL)
         if ((uri.scheme != null || uri.rawAuthority != null) && (uri.scheme != site.scheme || uri.rawAuthority != site.rawAuthority)) return false
         val (section, rest) = path.matchEntire(uri.rawPath ?: return false)?.destructured ?: return false
-        section !in sectionsWithScreens || section == "agent" && rest.removeSuffix("/") in ConversationLink.agentPages
+        when (section) {
+            // These sit beside the Tasks without being one.
+            "agent" -> rest.removeSuffix("/") in ConversationLink.agentPages
+            "settings" -> rest.substringBefore('/') !in settingsWithScreens
+            else -> section !in sectionsWithScreens
+        }
     }.getOrDefault(false)
 
     /** Also unwraps the website's envelope. Only a message follows, so its `path` field needs no check. */
