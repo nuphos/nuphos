@@ -25,7 +25,8 @@ import { cmdShell } from './cmd-shell.mjs'
 // (`bash` in OpenCode 1.x, `shell` in 2.x), file edits, web fetches and the `nuphos-tools` and
 // `nuphos-credentials` calls always ask; a path outside the working directory already does.
 // OpenCode names an MCP tool `<server>_<tool>`, with any other character in the server's name
-// replaced by `_`, so every server the session opens with asks too. The `nuphos-tools` ones the Claude Code session
+// replaced by `_`, so every server the session opens with asks too,
+// once the person's config is read (below). The `nuphos-tools` ones the Claude Code session
 // runs without asking (its settings.json allowlist) run here too, and so do the computer and
 // Vault tools, which the backend asks about itself for a runtime like this one, so that each
 // call gets one card. The provider skills the backend names as unselected for this
@@ -42,7 +43,7 @@ import { cmdShell } from './cmd-shell.mjs'
 // question. So before it starts, OpenCode is asked for its merged config (`openCodeConfig`), and
 // the rules that can still decide a server's tool are written again after the server's `ask`,
 // each as `<key> *`: the same pattern under a key no config of theirs uses. Where the config
-// cannot be read, the server's tools still ask.
+// cannot be read, no rules are added for the servers, so the person's own rules decide.
 const RULES = {
   bash: 'ask',
   shell: 'ask',
@@ -64,7 +65,7 @@ const RULES = {
 
 /**
  * The config Nuphos adds to OpenCode's. `theirs` is what OpenCode reads without it, from
- * `openCodeConfig`, when the session has MCP servers.
+ * `openCodeConfig`, when the session has MCP servers. Without it their tools get no rule.
  */
 export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
@@ -76,7 +77,7 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  const prefixes = mcpServers
+  const prefixes = (theirs ? mcpServers : [])
     .map((name) => `${name.replace(/[^\w-]/g, '_')}_`)
     .filter((prefix) => !(`${prefix}*` in RULES))
   const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])

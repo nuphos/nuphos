@@ -25,3 +25,18 @@ export function mcpAuthError(header: string | null): string | undefined {
 
   return code && AUTH_ERRORS.has(code) ? code : undefined
 }
+
+/** Why a server refused a request, by its status alone. */
+export function statusReason(status: number): string {
+  if (status === 405) {
+    return (
+      'the server answered HTTP 405 to POST, as a legacy HTTP+SSE endpoint does. Only ' +
+      'Streamable HTTP is supported: use its Streamable HTTP endpoint (often /mcp) instead'
+    )
+  }
+  if (status >= 300 && status < 400) {
+    return `the server redirected (HTTP ${String(status)}), which is not followed`
+  }
+
+  return `the server answered HTTP ${String(status)}`
+}

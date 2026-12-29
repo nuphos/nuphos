@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { AppError, errorHandler } from '@/lib/errors'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useAgentTranscript } from '@/lib/test/doubles/agent-transcript'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
@@ -26,9 +27,11 @@ const state = {
   teamId: 'team-1' as string | undefined,
   persistFails: false,
   staleTail: false,
+  answered: false,
   released: 0,
 }
 
+useAgentDb({ hasBeenAnswered: () => Promise.resolve(state.answered) })
 useAuthMiddleware({
   requireAuth: async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
     c.set('userId', USER)
@@ -117,6 +120,7 @@ beforeEach(() => {
   state.teamId = 'team-1'
   state.persistFails = false
   state.staleTail = false
+  state.answered = false
   state.released = 0
   installTranscript({
     persistAcceptedConversationTurn: async () => {
@@ -202,7 +206,7 @@ test('a stale client tail during the Slack lookup is the 409 reply, not an unhan
 })
 
 test('a resolved preview wait hands the owner stream to awaitAdoptedPreviewRun and attaches via Redis', async () => {
-  const adoptedArgs: { userId: string; streamId: string }[] = []
+  const adoptedArgs: { userId: string; sessionId: string; streamId: string }[] = []
 
   state.conversation = {
     sessionId: 'preview-shared',
@@ -227,8 +231,8 @@ test('a resolved preview wait hands the owner stream to awaitAdoptedPreviewRun a
         kind: 'agent-permission',
         createdAt: 1,
       }),
-    awaitAdoptedPreviewRun: (userId: string, streamId: string) => {
-      adoptedArgs.push({ userId, streamId })
+    awaitAdoptedPreviewRun: (userId: string, sessionId: string, streamId: string) => {
+      adoptedArgs.push({ userId, sessionId, streamId })
 
       return Promise.resolve(null)
     },
@@ -248,7 +252,9 @@ test('a resolved preview wait hands the owner stream to awaitAdoptedPreviewRun a
   const response = await post('preview-shared')
 
   expect(response.status).toBe(200)
-  expect(adoptedArgs).toEqual([{ userId: 'owner-other', streamId: 'stream-preview-shared' }])
+  expect(adoptedArgs).toEqual([
+    { userId: 'owner-other', sessionId: 'preview-shared', streamId: 'stream-preview-shared' },
+  ])
   expect(await response.text()).toContain('owner-other')
 })
 
@@ -299,4 +305,19 @@ test('a fresh POST advertises adopting during preflight, keeps on accept, and cl
     { userId: USER, streamId: 'stream-adopting-ok', kept: true },
     { userId: USER, streamId: 'stream-adopting-fail', kept: false },
   ])
+})
+
+test('an answered message sent again is taken and starts nothing, the claim released', async () => {
+  state.conversation = { userId: USER, sessionId: 'resent-1', teamId: 'team-1' }
+  state.answered = true
+
+  const response = await post('resent-1')
+
+  const reader = response.body!.getReader()
+  const first = new TextDecoder().decode((await reader.read()).value)
+
+  void reader.cancel().catch(() => {})
+  expect(first).toContain('atlas-stream-done')
+  expect(state.released).toBe(1)
+  expect(order).toEqual([])
 })
