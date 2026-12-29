@@ -14,7 +14,7 @@ const MAX_CELLS = 32
 const CELL_CLASS: Record<QuotaCell, string> = {
   used: 'bg-action-primary',
   adding: 'bg-action-primary/35 ring-1 ring-inset ring-line-focus',
-  over: 'bg-status-warning',
+  over: 'bg-status-danger',
   free: 'bg-surface-sunken',
 }
 
@@ -99,7 +99,7 @@ export function BoxQuotaMeter({
                 {t('{n} left after the new computer', { n: quota.left - adding })}
               </span>
             ) : (
-              <span className="block font-medium text-status-warning">
+              <span className="block font-medium text-status-danger">
                 {t('{n} vCPU over your plan', { n: adding - quota.left })}
               </span>
             ))}

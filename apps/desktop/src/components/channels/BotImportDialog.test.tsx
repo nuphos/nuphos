@@ -37,6 +37,7 @@ const preview: BotImportPreview = {
   target: { runtimeId: 'box', agentRuntime: 'claude-code' },
   expiresAt: '2030-01-01T00:00:00Z',
   manifest: {
+    source: { application: 'grok-bot' },
     bots: [
       {
         ...bot('scout', 'Scout'),
@@ -73,11 +74,12 @@ const applied = (running: boolean): BotImportPreview => ({
   ],
 })
 
+let choose = () => Promise.resolve(preview)
 let apply = () => Promise.resolve(applied(false))
 
 mock.module('../../api', () => ({
   api: {
-    agentChooseBotImport: () => Promise.resolve(preview),
+    agentChooseBotImport: () => choose(),
     agentApplyBotImport: () => apply(),
   },
 }))
@@ -117,6 +119,7 @@ async function openReview() {
 }
 
 beforeEach(() => {
+  choose = () => Promise.resolve(preview)
   apply = () => Promise.resolve(applied(false))
 })
 
@@ -126,6 +129,13 @@ test('the review keeps warnings outside the fold and toggles a Bot by its name',
     .map((entry) => entry.textContent)
     .join('')
 
+  // happy-dom has no layout, so this checks the wrapping class the row's text sits in.
+  for (const words of ['Manual setup: Watch inbox', 'Poll · '])
+    assert.ok(
+      [...dom.document.querySelectorAll('section p')]
+        .find((entry) => entry.textContent?.startsWith(words))
+        ?.closest('.break-words'),
+    )
   assert.match(text(), /Manual setup: Watch inbox/)
   assert.match(text(), /Requires manual setup/)
   assert.match(text(), /Requested active/)
@@ -139,6 +149,25 @@ test('the review keeps warnings outside the fold and toggles a Bot by its name',
   await act(() => root.unmount())
 })
 
+test('only a Grok Bot export offers to turn on its schedules, others list them as disabled', async () => {
+  const scheduleSwitch = () => dom.document.querySelector('[aria-label="Turn on schedules"]')
+  let root = await openReview()
+
+  assert.ok(scheduleSwitch())
+  await act(() => root.unmount())
+
+  choose = () =>
+    Promise.resolve({
+      ...preview,
+      manifest: { ...preview.manifest, source: { application: 'nuphos-bot' } },
+    })
+  root = await openReview()
+  assert.match(text(), /Poll · .* · Disabled/)
+  assert.doesNotMatch(text(), /Requested active/)
+  assert.equal(scheduleSwitch(), null)
+  await act(() => root.unmount())
+})
+
 test('the results show each outcome and offer Retry only for an incomplete item', async () => {
   const root = await openReview()
 
@@ -147,6 +176,13 @@ test('the results show each outcome and offer Retry only for an incomplete item'
   assert.match(text(), /Reconnect Gmail\./)
   assert.match(text(), /The avatar could not be uploaded\./)
   assert.equal(button('Retry')?.disabled, false)
+  // happy-dom has no layout, so this checks the wrapping class each row's text sits in.
+  for (const words of ['Scout', 'Reconnect Gmail.', 'The avatar could not be uploaded.'])
+    assert.ok(
+      [...dom.document.querySelectorAll('section p')]
+        .find((entry) => entry.textContent === words)
+        ?.closest('.break-words'),
+    )
   assert.ok(button('Done'))
 
   apply = () => Promise.resolve(applied(true))

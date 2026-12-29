@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-
+import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
 import { openInputRequests } from './db/pending-decision'
@@ -32,6 +31,8 @@ type WokeMessage = Pick<PendingUserMessage, 'id' | 'source' | 'metadata'>
 /** A thread reminder's sender id; its turn end notifies a child Task's parent if still unreported. */
 const THREAD_REMINDER_PREFIX = 'nuphos:thread-reminder:'
 const RESOURCE_SOURCE = 'agent.resource' as const
+/** How long a reminder or notice the queue refused waits for its one other try. */
+const QUEUE_RETRY_MS = 5_000
 
 /**
  * Checks delegated thread wakes at turn end (#5833): reminds once when nothing
@@ -53,12 +54,14 @@ export async function remindUnreportedThreads(
   )
 
   for (const message of bySender.values())
-    await remindUnreported(agent, message, start).catch((error: unknown) => {
-      logError('agent.thread.remind_failed', error, {
-        message_id: message.id,
-        session_id: sessionId,
-      })
-    })
+    await retryIfQueueRefused(() => remindUnreported(agent, message, start)).catch(
+      (error: unknown) => {
+        logError('agent.thread.remind_failed', error, {
+          message_id: message.id,
+          session_id: sessionId,
+        })
+      },
+    )
   const reminders = new Map(
     woke.flatMap((m) => {
       const parsed = threadReminderOf(m)
@@ -68,12 +71,25 @@ export async function remindUnreportedThreads(
   )
 
   for (const reminder of reminders.values())
-    await notifyParentUnreported(agent, reminder, start).catch((error: unknown) => {
-      logError('agent.thread.parent_notify_failed', error, {
-        parent_session_id: reminder.parentId,
-        session_id: sessionId,
-      })
-    })
+    await retryIfQueueRefused(() => notifyParentUnreported(agent, reminder, start)).catch(
+      (error: unknown) => {
+        logError('agent.thread.parent_notify_failed', error, {
+          parent_session_id: reminder.parentId,
+          session_id: sessionId,
+        })
+      },
+    )
+}
+
+/** Nothing sends these again later. `send` must reuse its message id, so neither arrives twice. */
+async function retryIfQueueRefused(send: () => Promise<void>): Promise<void> {
+  try {
+    await send()
+  } catch (error) {
+    if (!(error instanceof AppError) || error.code !== 'conversation_queue_unavailable') throw error
+    await Bun.sleep(QUEUE_RETRY_MS)
+    await send()
+  }
 }
 
 function threadReminderOf(
@@ -118,13 +134,13 @@ async function remindUnreported(agent: AgentConversation, message: WokeMessage, 
       userId,
       teamId,
       targetSessionId: sessionId,
-      messageId: randomUUID(),
+      messageId: `thread-reminder-${sessionId}-${message.id}`,
       locale: agent.metadata?.locale ?? 'en-US',
     },
     agent,
     `Your last turn ended without sending anything to the agent whose message woke it (threadId ${sender}): your turn's own text is never shown to that agent. ` +
-      'If that message handed you work, send it the result now, once: with report_task when it is your parent, otherwise with send_message_to_thread. ' +
-      'If it was a report, an answer or an acknowledgement, end the turn without sending.',
+      'If that message handed you work, send it the result now, once: with report_task when it is your parent, otherwise with send_message_to_thread, or with channel_post in your Bot DM when it is another Bot. ' +
+      'If you already sent it, or it was a report, an answer or an acknowledgement, end the turn without sending.',
     RESOURCE_SOURCE,
     systemSender(
       { kind: 'nuphos', subkind: `thread-reminder:${sender}:${message.id}` },

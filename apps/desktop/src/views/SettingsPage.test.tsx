@@ -51,7 +51,13 @@ const pressEscape = () =>
 
 mock.module('./settings/ArchivedChatsSection', () => ({ ArchivedChatsSection: nothing }))
 mock.module('./settings/BillingSection', () => ({ BillingSection: nothing }))
-mock.module('./settings/ComputersSection', () => ({ ComputersSection: nothing }))
+// Stands in for Computers with a runtime's panel open, or slid shut and left inert.
+let runtimePanelShut = false
+
+mock.module('./settings/ComputersSection', () => ({
+  ComputersSection: () =>
+    createElement('aside', { className: 't-agent-panel', inert: runtimePanelShut }),
+}))
 mock.module('./settings/personalSections', () => ({
   AuditSection: SectionWithPane,
   MembersSection: nothing,
@@ -180,6 +186,138 @@ test('Escape closes an open detail pane before it leaves Settings', async () => 
 
   await pressEscape()
   assert.equal(closed, 1)
+
+  await act(async () => root.unmount())
+})
+
+test('Settings leaves Escape to an open runtime panel, but not to a shut one', async () => {
+  const { createRoot } = await import('react-dom/client')
+
+  for (const [shut, expected] of [
+    [false, 0],
+    [true, 1],
+  ] as const) {
+    runtimePanelShut = shut
+    const container = document.createElement('div')
+
+    document.body.append(container)
+    const root = createRoot(container)
+    let closed = 0
+
+    await act(async () =>
+      root.render(
+        createElement(SettingsPage, {
+          onClose: () => closed++,
+          initialSection: 'workspace.computers',
+          team: undefined,
+          user: { id: 'me' } as never,
+          onUserUpdated: nothing,
+          onTeamUpdated: nothing,
+          onTeamRemoved: nothing,
+          onSignOut: nothing,
+        }),
+      ),
+    )
+    await pressEscape()
+    await act(async () => root.unmount())
+    container.remove()
+    assert.equal(closed, expected)
+  }
+})
+
+// macOS sends the press that ends an IME composition twice, the second time as a plain Escape.
+const escapeAt = (timeStamp: number, composing: boolean) =>
+  act(async () => {
+    const event = new dom.KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    })
+    const init = { timeStamp, isComposing: composing, keyCode: composing ? 229 : 27 }
+
+    for (const [key, value] of Object.entries(init)) Object.defineProperty(event, key, { value })
+    document.body.dispatchEvent(event as never)
+  })
+
+test('Escape that ends an IME composition keeps Settings, and the next one leaves it', async () => {
+  const { createRoot } = await import('react-dom/client')
+  const container = document.createElement('div')
+
+  document.body.append(container)
+  const root = createRoot(container)
+  let closed = 0
+
+  await act(async () =>
+    root.render(
+      createElement(SettingsPage, {
+        onClose: () => closed++,
+        team: undefined,
+        user: { id: 'me' } as never,
+        onUserUpdated: nothing,
+        onTeamUpdated: nothing,
+        onTeamRemoved: nothing,
+        onSignOut: nothing,
+      }),
+    ),
+  )
+  await escapeAt(1000, true)
+  await escapeAt(1000, false)
+  assert.equal(closed, 0)
+
+  await escapeAt(1060, false)
+  assert.equal(closed, 1)
+
+  await act(async () => root.unmount())
+})
+
+test('Escape that ends an IME composition keeps a dialog and the Settings behind it', async () => {
+  const { createRoot } = await import('react-dom/client')
+  const { Modal } = await import('../components/Modal')
+
+  function Dialog() {
+    const [open, setOpen] = useState(true)
+
+    return open
+      ? createElement(Modal, {
+          open,
+          onClose: () => setOpen(false),
+          title: 'New instruction',
+          children: null,
+        })
+      : null
+  }
+  const container = document.createElement('div')
+
+  document.body.append(container)
+  const root = createRoot(container)
+  let closed = 0
+
+  await act(async () =>
+    root.render(
+      createElement(
+        'div',
+        null,
+        createElement(SettingsPage, {
+          onClose: () => closed++,
+          team: undefined,
+          user: { id: 'me' } as never,
+          onUserUpdated: nothing,
+          onTeamUpdated: nothing,
+          onTeamRemoved: nothing,
+          onSignOut: nothing,
+        }),
+        createElement(Dialog),
+      ),
+    ),
+  )
+  const dialogs = () => document.querySelectorAll('[role="dialog"]').length
+
+  await escapeAt(2000, true)
+  await escapeAt(2000, false)
+  assert.deepEqual({ dialogs: dialogs(), closed }, { dialogs: 1, closed: 0 })
+
+  await escapeAt(2060, false)
+  assert.deepEqual({ dialogs: dialogs(), closed }, { dialogs: 0, closed: 0 })
 
   await act(async () => root.unmount())
 })

@@ -132,6 +132,7 @@ const behindRequireAuth = (route: { method: string; path: string }) =>
 /* Id prefixes whose every route is served through `handle()`. Add one once its area has moved. */
 const HANDLED = [
   'admin',
+  'agent.conversations.pinnedBoards',
   'agent.reminders',
   'agent.triggerHistory',
   'agent.triggers',

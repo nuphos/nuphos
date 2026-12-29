@@ -2,14 +2,14 @@ import { isGoogle, isTeamScoped } from '../../types/personal-credentials.ts'
 
 import type { PersonalCredential, PersonalCredentialProvider, TeamGoogleClient } from '../../types'
 
-// Google supports both connection paths; Microsoft connectors remain single-account.
+// Google needs a connection path for the team first; every other provider but Robinhood can add one.
 export function canConnectAnotherAccount(
   provider: PersonalCredentialProvider,
   client: TeamGoogleClient | null,
 ): boolean {
   if (isGoogle(provider)) return Boolean(client?.clientId || client?.composio)
 
-  return provider === 'github' || provider === 'linear'
+  return provider !== 'robinhood'
 }
 
 /** Every account that applies in this team: Google grants are per team. */

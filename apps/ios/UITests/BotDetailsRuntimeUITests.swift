@@ -5,7 +5,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     private func launch(owner: Bool, textSize: String? = nil, language: String? = nil, requests: URL? = nil,
-                        fixtureFile: URL? = nil, botRead adjust: (inout [String: Any]) -> Void = { _ in },
+                        fixtureFile: URL? = nil, previewPhoto: Bool = false, botRead adjust: (inout [String: Any]) -> Void = { _ in },
                         responses extra: (inout [String: Any]) throws -> Void = { _ in }) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
@@ -59,6 +59,7 @@ final class BotDetailsRuntimeUITests: XCTestCase {
             + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         if let requests { app.launchEnvironment["NUPHOS_PREVIEW_REQUESTS"] = requests.path }
+        if previewPhoto { app.launchEnvironment["NUPHOS_PREVIEW_PHOTO"] = "1" }
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15)); row.tap()
@@ -100,6 +101,72 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/title") && log.contains("Release notes v2"), log)
         XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/avatar") && log.contains("\"background\":\"sky\"") && log.contains("02-leonardo"), log)
         XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/instructions") && log.contains("Be brief."), log)
+    }
+
+    /// A picked photo uploads at once and becomes the Bot's face. `NUPHOS_PREVIEW_PHOTO` stands in for
+    /// the system photo library.
+    func testOwnerPicksABotPhoto() throws {
+        let path = "/avatars/507f1f77bcf86cd799439011/" + String(repeating: "a", count: 64) + ".webp"
+        // The square the app crops out of its drawn picture, as the backend would serve it.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let hosted = UIGraphicsImageRenderer(size: CGSize(width: 384, height: 384), format: format).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 384, height: 384))
+            UIColor.systemYellow.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 112, y: 70, width: 160, height: 160))
+            UIColor.systemGreen.setFill()
+            context.fill(CGRect(x: 0, y: 260, width: 384, height: 124))
+        }
+        let app = try launch(owner: true, previewPhoto: true, responses: { responses in
+            responses["PUT /agent/conversations/bot-plain/avatar/image"] = [
+                "status": 200, "body": ["avatar": "https://api.preview.invalid" + path], "delayMs": 8000,
+            ]
+            responses["GET \(path)"] = [
+                "status": 200, "headers": ["Content-Type": "image/png"], "bodyBase64": hosted.base64EncodedString(),
+            ]
+        })
+        openDetails(app)
+        app.buttons["bot-edit-entry"].tap()
+        let pick = app.buttons["edit-bot-photo"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        XCTAssertEqual(pick.label, "Choose photo")
+        XCTAssertGreaterThanOrEqual(pick.frame.height, 44)
+        shot("edit-bot-ios-no-photo")
+        pick.tap()
+        // A character picked now would be replaced by the photo, so none can be picked, nor the sheet saved.
+        let characters = [app.buttons["02-leonardo"], app.buttons["03-mona-lisa"]]
+        for character in characters { XCTAssertFalse(character.isEnabled) }
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        shot("edit-bot-ios-uploading")
+        let preview = app.descendants(matching: .any)["edit-bot-photo-preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 15), "The uploaded photo never showed")
+        XCTAssertEqual(pick.label, "Change photo")
+        XCTAssertGreaterThanOrEqual(pick.frame.height, 44)
+        for character in characters { XCTAssertTrue(character.isEnabled) }
+        shot("edit-bot-ios-photo-picked")
+    }
+
+    /// A failed upload gives the characters back.
+    func testCharactersReturnAfterAFailedPhotoUpload() throws {
+        let app = try launch(owner: true, previewPhoto: true, responses: { responses in
+            responses["PUT /agent/conversations/bot-plain/avatar/image"] = [
+                "status": 500, "body": ["error": "Upload refused"], "delayMs": 8000,
+            ]
+        })
+        openDetails(app)
+        app.buttons["bot-edit-entry"].tap()
+        let pick = app.buttons["edit-bot-photo"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        pick.tap()
+        let character = app.buttons["03-mona-lisa"]
+        XCTAssertFalse(character.isEnabled)
+        let alert = app.alerts["Could not update photo"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 15))
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(character.isEnabled)
+        character.tap()
+        XCTAssertTrue(character.isSelected)
     }
 
     /// Nothing changed, nothing sent.
@@ -170,9 +237,9 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         }
     }
 
-    /// One usage bar reads the same as the picker's: amber from 80% used, spent at 100%.
-    func testUsageBarShowsAmberAndSpentStates() throws {
-        for (used, text, name) in [(85, "15% left", "amber"), (100, "Limit reached", "spent")] {
+    /// One usage bar reads the same as the picker's: amber from 80% used, red from 95%, spent at 100%.
+    func testUsageBarShowsAmberRedAndSpentStates() throws {
+        for (used, text, name) in [(85, "15% left", "amber"), (96, "4% left", "red"), (100, "Limit reached", "spent")] {
             let app = try launch(owner: true, responses: quota(used: used))
             openDetails(app)
             let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch

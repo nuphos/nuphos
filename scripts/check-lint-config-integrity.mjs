@@ -173,11 +173,14 @@ async function resolveTarget(absDir) {
   return { eslintModule, builtinRules: internals.builtinRules, configArray, configName }
 }
 
-// A rule counts as live when any sampled file the block matches resolves it at
+// A rule counts as live when any sampled file the block applies to resolves it at
 // a real severity. One file is not enough: a later block may legitimately
 // switch a rule off for tests.
-async function sampleBlock(eslint, absDir, files, block, resolvedCache) {
-  const matched = files.filter((file) => matchesBlock(file, block.files))
+export async function sampleBlock(eslint, absDir, files, block, resolvedCache) {
+  const matched = files.filter(
+    (file) =>
+      matchesBlock(file, block.files) && !(block.ignores && matchesBlock(file, block.ignores)),
+  )
   const sample = []
 
   for (const file of spread(matched, SAMPLE_PER_BLOCK * 3)) {

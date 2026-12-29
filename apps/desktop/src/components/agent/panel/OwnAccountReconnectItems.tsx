@@ -35,7 +35,7 @@ export function OwnAccountReconnectItems({
       hint={t('Reconnect required')}
       onClick={() => void connectPersonalCredential(provider, credential.teamId ?? undefined)}
     >
-      <span className="block truncate text-[12.5px] text-warning">
+      <span className="block truncate text-[12.5px] text-status-attention">
         {t('Reconnect {name}', { name: credential.login })}
       </span>
     </MenuItem>

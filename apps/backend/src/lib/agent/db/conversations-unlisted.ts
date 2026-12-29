@@ -10,8 +10,10 @@ export const UNLISTED_FIELDS = {
   conversationTraceParent: 0,
   runtimeMigration: 0,
   modelFallback: 0,
+  resetSuggestion: 0,
   archiveLog: 0,
   timelineEvents: 0,
   claudeCodePreviewContext: 0,
   claudeCodePreviewWorkLost: 0,
+  personalHeld: 0,
 } as const

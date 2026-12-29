@@ -12,6 +12,7 @@ import kotlinx.serialization.Transient
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import ai.nuphos.android.vault.TeamText
 import java.time.Instant
 import java.util.UUID
 
@@ -37,6 +38,10 @@ data class ChatMessage(
             fun from(raw: String?) = entries.firstOrNull { it.raw == raw } ?: Assistant
         }
     }
+
+    /** Whether the server holds words of this message that are not here, so writing it back would lose them. */
+    val isIncomplete: Boolean
+        get() = isUnreadable || wireParts.any { TeamText.UNREADABLE in it.json.compact }
 
     val text: String
         get() = parts.mapNotNull { (it as? ChatPart.Text)?.text }.joinToString("")

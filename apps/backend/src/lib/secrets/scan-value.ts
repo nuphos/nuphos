@@ -5,33 +5,30 @@ import { redactTokenShapesSync } from './scan'
 // An AWS secret has no shape of its own, so its field is read together with its name.
 const AWS_SECRET_FIELD =
   /^(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)$/i
-const isAwsSecret = (name: string, value: unknown): value is string =>
-  typeof value === 'string' && AWS_SECRET_FIELD.test(name)
+const nameBefore = (field = '') => (AWS_SECRET_FIELD.test(field) ? `${field}=` : '')
 
-function mapStrings(value: unknown, sealed: boolean): unknown {
-  if (typeof value === 'string')
-    return sealed && isEnvelope(value) ? value : redactTokenShapesSync(value)
-  if (Array.isArray(value)) return value.map((item) => mapStrings(item, sealed))
+/** `value` with every string in it replaced by `change` of it and of the field that holds it. */
+export function mapStrings(
+  value: unknown,
+  change: (text: string, field?: string) => string,
+  field?: string,
+): unknown {
+  if (typeof value === 'string') return change(value, field)
+  // The items of a list are read with the name of the field that holds it.
+  if (Array.isArray(value)) return value.map((inner) => mapStrings(inner, change, field))
   if (!value || typeof value !== 'object') return value
 
   return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [
-      key,
-      // Ciphertext is left to the string branch, which keeps it.
-      isAwsSecret(key, inner) && !(sealed && isEnvelope(inner))
-        ? redactTokenShapesSync(`${key}=${inner}`).slice(key.length + 1)
-        : mapStrings(inner, sealed),
-    ]),
+    Object.entries(value).map(([key, inner]) => [key, mapStrings(inner, change, key)]),
   )
 }
 
-const stringsIn = (value: unknown): string[] => {
-  if (typeof value === 'string') return [value]
+const stringsIn = (value: unknown, field?: string): string[] => {
+  if (typeof value === 'string') return [nameBefore(field) + value]
+  if (Array.isArray(value)) return value.flatMap((item) => stringsIn(item, field))
 
   return value && typeof value === 'object'
-    ? Object.entries(value).flatMap(([key, inner]) =>
-        isAwsSecret(key, inner) ? [`${key}=${inner}`] : stringsIn(inner),
-      )
+    ? Object.entries(value).flatMap(([key, inner]) => stringsIn(inner, key))
     : []
 }
 
@@ -45,5 +42,12 @@ export function redactTokenShapesIn<T extends object>(value: T, sealed = false):
   // One scan over the strings as they read, not as JSON encodes them: scanning each alone is slow.
   const text = stringsIn(value).join('\n')
 
-  return redactTokenShapesSync(text) === text ? value : (mapStrings(value, sealed) as T)
+  if (redactTokenShapesSync(text) === text) return value
+
+  return mapStrings(value, (inner, field) => {
+    if (sealed && isEnvelope(inner)) return inner
+    const name = nameBefore(field)
+
+    return redactTokenShapesSync(name + inner).slice(name.length)
+  }) as T
 }

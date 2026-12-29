@@ -20,7 +20,7 @@ import { logError } from '@/lib/observability'
 import { plaintextRefused } from '@/lib/team-encryption'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
 import { startChoice } from '@/routes/mcp/ask-pick'
-import { FULL_ACCESS_REFUSED } from '@/routes/mcp/bot-scope'
+import { FULL_ACCESS_REFUSED, mcpEventData } from '@/routes/mcp/bot-scope'
 import { queuedReply } from '@/routes/mcp/queue-hold'
 import { answerToolAuthorization } from '@/routes/mcp/tool-authorizations'
 import { persistedMessageToUiMessage, readLatestAnswer } from '@/routes/mcp/transcript'
@@ -70,14 +70,15 @@ async function answerQuestion(
       conversation,
       requestId,
       answer: { text },
-      actor: { id: ctx.userId, displayName: sender.displayName, avatarURL: sender.avatarURL },
+      actor: { id: ctx.userId, displayName: sender.displayName, sentBy: sender },
+      byAgent: !ctx.principal.person,
       teamId,
     })
     recordAgentEvent({
       conversationId: conversation.sessionId,
       userId: ctx.userId,
       event: 'decision.answered',
-      data: { requestId, via: 'mcp', ...(ctx.client?.name ? { client: ctx.client.name } : {}) },
+      data: { requestId, ...mcpEventData(ctx) },
     })
   } catch (err) {
     if (err instanceof AppError) return toolError(err.message)
@@ -110,9 +111,8 @@ export async function nuphosAsk(
 
   if (!prompt) return toolError('`prompt` is required and must be a non-empty string.')
 
-  // Required: every conversation must belong to a team so it stays visible and
-  // governable in that team's workspace (teamless sessions are invisible to
-  // team admins and audit).
+  // Required: every conversation must belong to a team so it stays visible and governable in that
+  // team's workspace (teamless sessions are invisible to team admins and audit).
   const teamId =
     typeof args.team_id === 'string' && args.team_id.trim() ? args.team_id.trim() : undefined
 

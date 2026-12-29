@@ -120,7 +120,6 @@
     <string name="shell_clear">Borrar</string>
     <string name="shell_technical_details">Detalles técnicos</string>
     <string name="shell_hide_technical_details">Ocultar detalles técnicos</string>
-    <string name="shell_table_swipe_hint">Desliza horizontalmente para ver más columnas</string>
     <string name="shell_status_proposed">Propuesto</string>
     <string name="shell_status_approved">Aprobado</string>
     <string name="shell_status_executing">En ejecución</string>

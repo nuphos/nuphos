@@ -37,6 +37,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import coil3.asImage
 import java.io.File
 
 /** Synthetic Bot chats only: the header's desktop button follows the Bot's runtime. Never touches a live API. */
@@ -65,6 +66,12 @@ class BotDesktopFixtureDeviceTest {
     /** The waiting Task's question cites a file between two paragraphs, long enough to be cut. */
     @Volatile private var citesFile = false
     private val citedGroup = "bbbbbbbbbbbbbbbbbbbbbbbb"
+    /** Release notes is in chats without its owner; the server lists them to whoever asks, so only the app's check hides them. */
+    @Volatile private var guestChats = false
+    private val guestReads = java.util.concurrent.atomic.AtomicInteger()
+    private fun guestChat(id: String, user: String, group: Boolean = false, title: String? = null, bots: String = "\"Release notes\"", botToBot: Boolean = false) =
+        """{"sessionId":"$id","group":$group,"title":${title?.let { "\"$it\"" }},"user":{"id":"u-$id","name":"$user","email":null,"avatarURL":null},
+            "lastActiveAt":"2026-11-08T09:00:00Z","archived":false,"botToBot":$botToBot,"bots":[$bots],"own":false}"""
     /** chat-plain's Bot name, long enough to fill the header when set. */
     @Volatile private var plainTitle = "Release notes"
     /** A pull request linked to the Bot's own session, which Bot details leaves out (#4790). */
@@ -81,6 +88,14 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var quotaNeedsSignIn = false
     @Volatile private var sentTitle: String? = null
     @Volatile private var sentAvatar: Pair<String, String>? = null
+    /** Where the backend says the uploaded photo is hosted; the test's image loader answers it, so no network is used. */
+    private val hostedPhoto = "https://lh3.googleusercontent.com/a/synthetic-bot-photo"
+    /** The raw image the Edit Bot photo upload sent, and its content type. */
+    @Volatile private var sentPhoto: ByteArray? = null
+    @Volatile private var sentPhotoType: String? = null
+    /** Holds the photo upload's answer, and makes it a failure. */
+    @Volatile private var holdPhotoUpload: java.util.concurrent.CountDownLatch? = null
+    @Volatile private var failPhotoUpload = false
     @Volatile private var sentInstructions: String? = null
     @Volatile private var sentBypass: Boolean? = null
     private val patchPaths = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -174,6 +189,16 @@ class BotDesktopFixtureDeviceTest {
                 return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                     .body("""{"title":"$next"}""".toResponseBody(Http.jsonMedia)).build()
             }
+            if (request.method == "PUT" && path.endsWith("/agent/conversations/bot-plain/avatar/image")) {
+                patchPaths.add(path)
+                sentPhotoType = request.body?.contentType()?.toString()
+                sentPhoto = okio.Buffer().also { request.body?.writeTo(it) }.readByteArray()
+                holdPhotoUpload?.await(30, java.util.concurrent.TimeUnit.SECONDS)
+                val url = hostedPhoto
+                return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(if (failPhotoUpload) 500 else 200).message("fixture")
+                    .body("""{"avatar":"$url"}""".toResponseBody(Http.jsonMedia)).build()
+            }
             if (request.method == "PATCH" && path.endsWith("/agent/conversations/bot-plain/avatar")) {
                 patchPaths.add(path)
                 val sent = okio.Buffer().also { request.body?.writeTo(it) }.readUtf8()
@@ -198,7 +223,19 @@ class BotDesktopFixtureDeviceTest {
                 return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                     .body("""{"ok":true}""".toResponseBody(Http.jsonMedia)).build()
             }
+            if (path.contains("/guest-chats")) guestReads.incrementAndGet()
             val body = when {
+                guestChats && path.endsWith("/bot-plain/guest-chats") -> """{"chats":[${listOf(
+                    guestChat("guest-bots", "Mei Chen", bots = "\"Release notes\",\"Budget keeper\"", botToBot = true),
+                    guestChat("guest-group", "Mei Chen", group = true, title = "Offsite planning"),
+                    guestChat("guest-leo", "Leo Park"), guestChat("guest-ana", "Ana Silva"),
+                    guestChat("guest-sam", "Sam Okafor"), guestChat("guest-ivy", "Ivy Tanaka"),
+                ).joinToString(",")}]}"""
+                guestChats && path.endsWith("/bot-plain/guest-chats/guest-bots") -> """{"messages":[
+                    {"index":0,"sender":{"type":"agent","id":"bot-budget","name":"Budget keeper"},"sentAt":"2026-11-08T09:00:00.000Z","text":"What is in 0.26?"},
+                    {"index":1,"sender":{"type":"agent","id":"bot-plain","name":"Release notes"},"sentAt":"2026-11-08T09:01:00.000Z","text":"Twelve merged changes, two of them fixes."},
+                    {"index":2,"sender":{"type":"agent","id":"bot-budget","name":"Budget keeper"},"sentAt":"2026-11-08T09:02:00.000Z","text":"Please list them by area, and say which ones change something a person sees, so that I can check the cost of each one before the release notes go out."},
+                    {"index":3,"sender":{"type":"agent","id":"bot-plain","name":"Release notes"},"sentAt":"2026-11-08T09:03:00.000Z","text":"| Area | Changes | Fixes |\n| --- | --- | --- |\n| Chat | 7 | 1 |\n| Desktop | 5 | 1 |"}]}"""
                 dockFallbacks && path.endsWith("/favorites") ->
                     """{"entries":[{"label":"Legacy favorite","key":"legacy.page"}],"revision":1}"""
                 dockSources && path.endsWith("/favorites") ->
@@ -704,6 +741,44 @@ class BotDesktopFixtureDeviceTest {
         capture("8-bot-header")
     }
 
+    @Test fun theOwnerReadsATeammatesChat() {
+        guestChats = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("bot-details-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-guest-chat").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(5)
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_guest_chats)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_show_more)).performScrollTo()
+        capture("guest-chats-section")
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_show_more)).performClick()
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(6)
+
+        compose.onNodeWithText("Release notes & Budget keeper").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-guest-bubble").fetchSemanticsNodes().isNotEmpty() }
+        // The chat opens at its newest message; a small screen composes the oldest one only after scrolling up.
+        compose.onNodeWithTag("bot-guest-transcript").performScrollToNode(hasText(inst.targetContext.getString(R.string.chat_bot_read_only)))
+        // A short message's bubble is as wide as its words, not the column.
+        val column = compose.onNodeWithTag("bot-guest-transcript").getBoundsInRoot()
+        val short = compose.onNode(hasTestTag("bot-guest-bubble") and hasAnyDescendant(hasText("What is in 0.26?"))).getBoundsInRoot()
+        assertTrue("$short in $column", short.right - short.left < (column.right - column.left) * 0.75f)
+        capture("guest-chat-transcript")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-guest-chat").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun someoneElsesBotListsNoChats() {
+        guestChats = true
+        composerFixture = true
+        nonOwner = true
+        render("chat-plain")
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-entry").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(0)
+        assertEquals(0, guestReads.get())
+    }
+
     /** The capsule's two tap zones: the name opens Bot details as before, the count opens the Bot's inbox over the chat. */
     @Test fun theCountOpensTheInboxAndAnswersThere() {
         dispatched = true
@@ -1002,7 +1077,7 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithContentDescription(close).assertHasClickAction()
     }
 
-    /** Runtime usage bar renders amber (>=80%) and spent (100% Limit reached) states. */
+    /** Runtime usage bar renders amber (>=80%), red (>=95%) and spent (100% Limit reached) states. */
     @Test fun usageBarShowsAmberState() {
         composerFixture = true
         quotaUsedPercent = 85.0
@@ -1010,6 +1085,15 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-details-usage").assertTextContains("15% left", substring = true)
         captureComposer("bot-details-android-usage-amber")
+    }
+
+    @Test fun usageBarShowsRedState() {
+        composerFixture = true
+        quotaUsedPercent = 96.0
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-usage").assertTextContains("4% left", substring = true)
+        captureComposer("bot-details-android-usage-red")
     }
 
     @Test fun usageBarShowsSpentState() {
@@ -1145,6 +1229,146 @@ class BotDesktopFixtureDeviceTest {
         assertEquals("02-leonardo" to "sky", sentAvatar)
         assertEquals("Be brief.", sentInstructions)
         assertEquals(3, patchPaths.size)
+    }
+
+    /**
+     * The owner picks a real photo from the system photo picker: it is uploaded as a JPEG, the preview wears it
+     * over the Bot's chosen scene, and the sheet saves nothing else. While an upload is on its way, neither a
+     * character nor Save can be tapped; a failed upload gives the characters back.
+     */
+    @Test fun ownerPicksAPhotoFromTheSystemPickerAndItUploads() {
+        composerFixture = true
+        val resolver = inst.targetContext.contentResolver
+        val seeded = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "nuphos-e2e-photo-${System.nanoTime()}.png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/nuphos-e2e")
+        }.let { resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it) } ?: error("Could not seed a photo")
+        installHostedPhotoLoader()
+        try {
+            resolver.openOutputStream(seeded)!!.use {
+                Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF2F6FDE.toInt()) }
+                    .compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            openPlainDetails()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-edit-entry").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("bot-edit-entry").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-photo").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("edit-bot-bg:winter-grove").performScrollTo().performClick()
+            compose.onNodeWithTag("edit-bot-photo").performScrollTo().performClick()
+
+            // The real system picker opens; tap the first photo in it.
+            fun pickFirstPhoto() {
+                val deadline = System.currentTimeMillis() + 60_000
+                var picked = false
+                while (!picked && System.currentTimeMillis() < deadline) {
+                    picked = tapFirstPhotoInPicker()
+                    if (!picked) Thread.sleep(500)
+                }
+                assertTrue("The system photo picker never showed a photo to pick", picked)
+            }
+            fun characters() = compose.onAllNodes(SemanticsMatcher("a built-in character") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("edit-bot-face:") == true
+            })
+            fun assertCharactersEnabled(enabled: Boolean) {
+                val nodes = characters()
+                val count = nodes.fetchSemanticsNodes().size
+                assertTrue("No characters on the sheet", count > 0)
+                repeat(count) { if (enabled) nodes[it].assertIsEnabled() else nodes[it].assertIsNotEnabled() }
+            }
+
+            // A first upload that fails.
+            val failing = java.util.concurrent.CountDownLatch(1)
+            holdPhotoUpload = failing
+            failPhotoUpload = true
+            pickFirstPhoto()
+            compose.waitUntil(30_000) { sentPhoto != null }
+            assertCharactersEnabled(false)
+            compose.onNodeWithTag("edit-bot-save").assertIsNotEnabled()
+            characters()[0].performScrollTo()
+            captureComposer("edit-bot-android-uploading")
+            failing.countDown()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("edit-bot-photo-error").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(inst.targetContext.getString(R.string.chat_ok)).performClick()
+            assertCharactersEnabled(true)
+
+            // The second succeeds.
+            val succeeding = java.util.concurrent.CountDownLatch(1)
+            holdPhotoUpload = succeeding
+            failPhotoUpload = false
+            sentPhoto = null
+            compose.onNodeWithTag("edit-bot-photo").performScrollTo().performClick()
+            pickFirstPhoto()
+            compose.waitUntil(30_000) { sentPhoto != null }
+            assertCharactersEnabled(false)
+            succeeding.countDown()
+            val sent = sentPhoto!!
+            // The upload is a raw body, as on Desktop; the server reads the image format from the bytes.
+            assertEquals("application/octet-stream", sentPhotoType)
+            assertTrue("Not a JPEG", sent.size > 3 && sent[0] == 0xFF.toByte() && sent[1] == 0xD8.toByte())
+            assertTrue("Over the 2 MB limit", sent.size <= 2 * 1024 * 1024)
+            val decoded = android.graphics.BitmapFactory.decodeByteArray(sent, 0, sent.size)
+            assertEquals("A centered square", decoded.width, decoded.height)
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(inst.targetContext.getString(R.string.profile_edit_change_photo)).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertCharactersEnabled(true)
+            compose.onNodeWithTag("edit-bot-photo-preview").performScrollTo().assertIsDisplayed()
+            captureComposer("edit-bot-android-photo-picked")
+            // The photo is already saved; saving the sheet sends nothing more.
+            compose.onNodeWithTag("edit-bot-save").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-sheet").fetchSemanticsNodes().isEmpty() }
+            assertEquals("Only the two photo uploads were sent: $patchPaths", 2, patchPaths.size)
+            assertTrue(patchPaths.all { it.contains("/agent/conversations/bot-plain/avatar/image") })
+        } finally {
+            resolver.delete(seeded, null, null)
+            restoreImageLoader()
+        }
+    }
+
+    /**
+     * Swaps the app's avatar image loader for one that answers [hostedPhoto] with a transparent image holding a
+     * magenta disc, so the Bot's scene shows around the photo and nothing reaches the network.
+     */
+    @OptIn(coil3.annotation.ExperimentalCoilApi::class)
+    private fun installHostedPhotoLoader() {
+        val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also {
+            android.graphics.Canvas(it).drawCircle(32f, 32f, 20f, android.graphics.Paint().apply { color = 0xFFE0457B.toInt() })
+        }
+        val loader = coil3.ImageLoader.Builder(inst.targetContext.applicationContext).components {
+            add(coil3.svg.SvgDecoder.Factory())
+            add(coil3.intercept.Interceptor { chain ->
+                val request = chain.request
+                if (request.data == hostedPhoto) coil3.request.SuccessResult(image.asImage(), request) else chain.proceed()
+            })
+        }.build()
+        agentImagesLoaderField().apply { isAccessible = true }.set(agentImagesInstance(), loader)
+    }
+
+    private fun restoreImageLoader() {
+        agentImagesLoaderField().apply { isAccessible = true }.set(agentImagesInstance(), null)
+    }
+
+    private fun agentImagesClass() = Class.forName("ai.nuphos.android.ui.components.AgentImages")
+    private fun agentImagesLoaderField() = agentImagesClass().getDeclaredField("loader")
+    private fun agentImagesInstance() = agentImagesClass().getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
+
+    /** Taps the first thumbnail of the system photo picker, found through the accessibility tree. */
+    private fun tapFirstPhotoInPicker(): Boolean {
+        val root = inst.uiAutomation.rootInActiveWindow ?: return false
+        val queue = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val node = queue.poll()
+            val id = node.viewIdResourceName.orEmpty()
+            val described = node.contentDescription?.toString().orEmpty().startsWith("Photo")
+            if (id.endsWith(":id/icon_thumbnail") || described && node.packageName?.toString() != inst.targetContext.packageName) {
+                var target: android.view.accessibility.AccessibilityNodeInfo? = node
+                while (target != null && !target.isClickable) target = target.parent
+                if (target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return false
     }
 
     /** Saving Edit Bot without changes sends no PATCH requests. */

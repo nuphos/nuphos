@@ -57,4 +57,25 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('archiving a Task on an offline c
       for (const spy of [cancel, abandoned, logged]) spy.mockRestore()
     }
   })
+
+  test.each([
+    ['warn', new AppError(404, 'runtime_not_found', 'Agent is not available')],
+    ['error', new Error('cancel failed')],
+  ] as const)('logs a failed stop as %s', async (level, failure) => {
+    const cancel = spyOn(runtime, 'cancelConversationRuntime').mockRejectedValue(failure)
+    const logged = spyOn(observability, 'logError')
+
+    try {
+      await setConversationArchived(sessionId, true, { source: 'user' })
+      await stopArchivedTurns([sessionId])
+      expect(logged).toHaveBeenCalledWith(
+        'agent.archive_stop_turn.failed',
+        failure,
+        { session_id: sessionId },
+        level,
+      )
+    } finally {
+      for (const spy of [cancel, logged]) spy.mockRestore()
+    }
+  })
 })

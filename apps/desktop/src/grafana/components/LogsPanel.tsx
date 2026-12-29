@@ -51,7 +51,7 @@ function levelColor(level: string): string {
   const l = level.toLowerCase()
 
   if (l.startsWith('err') || l === 'fatal') return 'text-error'
-  if (l.startsWith('warn')) return 'text-status-attention'
+  if (l.startsWith('warn')) return 'text-status-warning'
   if (l.startsWith('info')) return 'text-secondary'
 
   return 'text-tertiary'

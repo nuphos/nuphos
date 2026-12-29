@@ -44,7 +44,9 @@ data class RuntimeHost(
 )
 /** `box`: present only for a Box. */
 data class RuntimeDevice(val id: String, val label: String, val online: Boolean, val box: Box?,
-    val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null) {
+    val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null,
+    /** Whether the viewer may delete it; from its access when the backend is older. */
+    val canDelete: Boolean = access == "owner") {
     /** Connected, and running when it is a Box: what Desktop calls `boxState(device) == "running"`. */
     val running get() = online && (box == null || box.state == "running")
     val canAddRuntime get() = running
@@ -76,6 +78,7 @@ fun decodeRuntimeDevices(value: JsonObject): List<RuntimeDevice> {
         RuntimeDevice(id, text("label") ?: "Computer", online, box, status,
             (metrics?.get("cpuPercent") as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it in 0.0..100.0 },
             capacity("memory"), capacity("disk"), text("access"),
-            text("desktopRuntimeId")?.takeIf { it.isNotBlank() })
+            text("desktopRuntimeId")?.takeIf { it.isNotBlank() },
+            (obj["canDelete"] as? JsonPrimitive)?.booleanOrNull ?: (text("access") == "owner"))
     }.also { if (it.map(RuntimeDevice::id).distinct().size != it.size) throw NuphosApi.Failure.InvalidResponse }
 }

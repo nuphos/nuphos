@@ -49,13 +49,16 @@ export function coreConfig() {
     // Set by deploy/compose and `bun run dev`: runtimes on this machine or the
     // compose network count as internal. Never applies to production backends.
     localStack: process.env.NODE_ENV !== 'production' && bool('NUPHOS_LOCAL_STACK', false),
+    // Whether an administrator may turn on end-to-end encryption for a team. Off by default while
+    // it is being built; a team that already has it on keeps it.
+    teamEncryptionEnabled: bool('NUPHOS_TEAM_ENCRYPTION_ENABLED', false),
     // Pod name in k8s (injected by the platform); unset on a dev machine. Used to
     // derive a stable replica identity for the redis pub/sub channel.
     hostname: optional('HOSTNAME'),
     mongoUri: required('MONGODB_URI'),
     mongoDb: process.env.MONGODB_DB ?? 'atlas',
     admin: {
-      // Admin access = membership in this team. No default: unset denies admin
+      // Admin access = Administrator of this team. No default: unset denies admin
       // access rather than handing it to whichever team a hardcoded id named.
       teamId: optional('ATLAS_ADMIN_TEAM_ID'),
       cookieNames: optionalList('ATLAS_ADMIN_COOKIE_NAMES'),

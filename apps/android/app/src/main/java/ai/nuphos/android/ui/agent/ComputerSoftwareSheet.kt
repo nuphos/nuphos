@@ -211,7 +211,7 @@ internal fun ComputerSoftwareSheet(
                 Column {
                     rows.forEachIndexed { index, row ->
                         if (index > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = IosColor.separator)
-                        SoftwareRow(row, name(row.id), updated == row.id) {
+                        SoftwareRow(row, name(row.id), online, updated == row.id) {
                             when {
                                 row.updating -> NuphosSpinner(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 restarting && row.id == ComputerUpdate.RUNTIME -> SoftwareButton(stringResource(R.string.software_updating), row.id, enabled = false) {}
@@ -235,7 +235,8 @@ internal fun ComputerSoftwareSheet(
                 underway != null -> SoftwareState(null, stringResource(R.string.software_restarting_cli, name(underway.id)),
                     stringResource(R.string.software_restarting_cli_body, name(underway.id), label))
                 failed != null -> {
-                    // The computer's own words, as it sent them. They can already say which version it is still on.
+                    // The computer's own words, as it sent them. They can already say which version it is still on,
+                    // so the line after them does not; when they don't, its row does.
                     val reason = failed.error.orEmpty()
                     SoftwareState(Icons.Outlined.WarningAmber to IosColor.attention, stringResource(R.string.software_failed, name(failed.id)),
                         if (reason.isNotBlank()) "$reason\n${stringResource(R.string.software_failed_reason_body)}"
@@ -282,8 +283,16 @@ internal fun ComputerSoftwareSheet(
     }
 }
 
+/** The version a failed update left it on, when the computer's reason does not name it. Without a reason, the line under the rows names it. */
+private val ComputerUpdate.Row.unnamed: String?
+    get() = current?.takeIf { it.isNotEmpty() && !error.isNullOrBlank() && !namesVersion(it, error) }
+
+/** Whether [text] names this very [version]: 1.2 is not named by 1.2.3, nor 1.2.3 by 1.2.3-beta.1. */
+private fun namesVersion(version: String, text: String): Boolean =
+    Regex("""(?<![0-9A-Za-z.+-])v?""" + Regex.escape(version) + """(?![0-9A-Za-z+-]|\.[0-9A-Za-z])""").containsMatchIn(text)
+
 @Composable
-private fun SoftwareRow(row: ComputerUpdate.Row, name: String, justUpdated: Boolean, trailing: @Composable () -> Unit) {
+private fun SoftwareRow(row: ComputerUpdate.Row, name: String, online: Boolean, justUpdated: Boolean, trailing: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp).testTag("software-${row.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
@@ -298,7 +307,7 @@ private fun SoftwareRow(row: ComputerUpdate.Row, name: String, justUpdated: Bool
                 val caption = MaterialTheme.typography.bodyMedium
                 when {
                     row.updating && row.latest != null -> Text(stringResource(R.string.software_installing, row.latest), style = caption, color = IosColor.link)
-                    row.error != null -> Text(stringResource(R.string.software_couldnt_update), style = caption, color = IosColor.attention)
+                    row.error != null -> Text(listOfNotNull(row.unnamed.takeIf { online }, stringResource(R.string.software_couldnt_update)).joinToString(" · "), style = caption, color = IosColor.attention)
                     row.newer && row.current != null && row.latest != null -> {
                         val heading = MaterialTheme.colorScheme.onSurface
                         Text(buildAnnotatedString {
