@@ -59,7 +59,7 @@ runs:
               -f query='query($owner: String!, $name: String!, $prepare: String!, $openab: String!) { repository(owner: $owner, name: $name) { prepare: object(expression: $prepare) { oid } openab: object(expression: $openab) { oid } } }' \
               -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" \
               -f prepare="$sha:apps/desktop/local-runtime/prepare.mjs" -f openab="$sha:apps/runtime/openab" \
-              --jq '.data.repository | "\(.prepare.oid) \(.openab.oid)"')
+              --jq '.data.repository | "\(.prepare.oid) \(.openab.oid)"') || got=
             if [ "$got" = "$want" ]; then
               ok=true
               break

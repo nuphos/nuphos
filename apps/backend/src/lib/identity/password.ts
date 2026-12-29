@@ -173,5 +173,7 @@ export async function signOutEverywhere(userId: string): Promise<void> {
     revokeAllUserSessions(userId),
     revokeAllCliTokens(userId),
     revokeAllMcpOAuthGrants(userId),
+    // A passkey still being added is dropped with them.
+    users().updateOne({ _id: new ObjectId(userId) }, { $unset: { passkeyChallenge: '' } }),
   ])
 }

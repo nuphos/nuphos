@@ -116,3 +116,9 @@ export async function setTeamFaces(teamId: string, names: string[]): Promise<boo
 
   return result.matchedCount > 0
 }
+
+export const FACE_REFUSED = ' A face this team cannot pick is refused with the list it can.'
+export const faceRefusal = async (teamId: string | null | undefined, avatar?: string) => ({
+  error: `The face ${String(avatar)} is not available to this team. Pick one from available_faces.`,
+  available_faces: await pickableFaces(teamId),
+})

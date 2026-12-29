@@ -93,7 +93,7 @@ class OwnCredentialCardFixtureDeviceTest {
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup = error("No files in this fixture")
         override suspend fun upload(attachments: List<ai.nuphos.android.model.ComposerAttachment>): String = error("Not posting in this fixture")
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("Not posting in this fixture")
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
         override suspend fun pending() = listOf(
             AgentConversation(sessionId = "bot-mail", title = "Mail Helper", isOwner = true,
                 inputRequests = if (saved.isNotEmpty()) emptyList() else listOf(Http.json.decodeFromString<InputRequest>(

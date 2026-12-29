@@ -81,6 +81,8 @@ export type LocalAgentState = {
   available: boolean
   /** This computer lists it; one it does not is only read, so its own sign-in can be offered. */
   adopted: boolean
+  /** Not listed, and its host can list it with the sign-in the computer's own CLI has. */
+  adoptable?: true
   online: boolean
   error?: string
   cli: AgentCliStatus | null
