@@ -220,7 +220,7 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
         : '',
       await retractedPrompt(session, fresh, putBack),
       session.endpoint.provider === 'codex' ? '' : update.text,
-      await backgroundWorkPrompt(session, fresh, args, putBack),
+      await backgroundWorkPrompt(session, args, putBack),
     ]
       .filter(Boolean)
       .join('\n\n')
