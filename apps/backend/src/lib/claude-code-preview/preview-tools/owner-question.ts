@@ -2,7 +2,7 @@
 // channel_post notices one in the owner's chat with the Bot and hints at a card.
 import { z } from 'zod'
 
-import { isPrivateBotChat } from '@/lib/agent/db/archive'
+import { isBotChat } from '@/lib/agent/db/archive'
 import { OWNER_QUESTION_HINT } from '@/lib/agent/db/channel-notes'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import {
@@ -103,8 +103,7 @@ export async function ownerQuestionHint(
   self: AgentConversation,
   text: string,
 ): Promise<string | undefined> {
-  if (!isPrivateBotChat(channel) || channel.userId !== self.userId || !endsOnAsk(text))
-    return undefined
+  if (!isBotChat(channel) || channel.userId !== self.userId || !endsOnAsk(text)) return undefined
   const run = await getActiveAgentRunForSession(self.userId, ctx.sessionId)
   const started = Number(run?.startedAt) || 0
   const asked = (self.inputRequests ?? []).some(

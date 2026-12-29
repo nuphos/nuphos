@@ -130,6 +130,9 @@ const issuedCodes = new Map<string, { challenge: string; clientId: string }>()
 const revokedTokens: string[] = []
 let activeToken = 'access-v1'
 let refreshCount = 0
+// A server that refuses registration and reads Client ID Metadata Documents instead.
+let readsMetadataDocument = false
+const clientIdsAtTokenAndRevoke: (string | null)[] = []
 
 const prevAllowPrivate = config.byos.outbound.allowPrivateHosts
 const prevPublicBackendUrl = config.agent.publicBackendUrl
@@ -155,14 +158,19 @@ beforeAll(() => {
           registration_endpoint: `${upstreamOrigin}/oauth/register`,
           revocation_endpoint: `${upstreamOrigin}/oauth/revoke`,
           code_challenge_methods_supported: ['S256'],
+          client_id_metadata_document_supported: readsMetadataDocument,
         })
       }
       if (url.pathname === '/oauth/register' && req.method === 'POST') {
-        return Response.json({ client_id: 'live-dcr-client' })
+        return readsMetadataDocument
+          ? Response.json({ error: 'invalid_redirect_uri' }, { status: 400 })
+          : Response.json({ client_id: 'live-dcr-client' })
       }
       if (url.pathname === '/oauth/token' && req.method === 'POST') {
         const params = new URLSearchParams(await req.text())
         const grantType = params.get('grant_type')
+
+        clientIdsAtTokenAndRevoke.push(params.get('client_id'))
 
         if (grantType === 'authorization_code') {
           const code = params.get('code') ?? ''
@@ -204,6 +212,7 @@ beforeAll(() => {
         const tok = params.get('token')
 
         if (tok) revokedTokens.push(tok)
+        clientIdsAtTokenAndRevoke.push(params.get('client_id'))
 
         return new Response(null, { status: 200 })
       }
@@ -234,6 +243,7 @@ beforeEach(() => {
   tables.clear()
   issuedCodes.clear()
   revokedTokens.length = 0
+  clientIdsAtTokenAndRevoke.length = 0
   refreshCount = 0
   activeToken = 'access-v1'
   clearCachedOAuth21Client()
@@ -248,7 +258,11 @@ afterEach(() => {
 })
 
 describe('custom MCP OAuth 2.1 end-to-end (real local HTTP OAuth + MCP server)', () => {
-  test('runs start -> consent -> callback -> claim -> proxied tool call -> teammate isolation -> refresh -> disconnect/revoke', async () => {
+  test.each([
+    ['dynamic registration', false],
+    ['a client ID metadata document', true],
+  ])('runs the full sign-in, refresh and revoke flow with %s', async (_, usesDocument) => {
+    readsMetadataDocument = usesDocument
     const selectedIds: string[] = []
     const app = new Hono()
 
@@ -304,9 +318,22 @@ describe('custom MCP OAuth 2.1 end-to-end (real local HTTP OAuth + MCP server)',
     const authUrl = new URL(authorizeUrl)
 
     expect(authUrl.origin + authUrl.pathname).toBe(`${upstreamOrigin}/oauth/authorize`)
+    const clientId = authUrl.searchParams.get('client_id') ?? ''
+
+    if (usesDocument) {
+      // What the authorization server does with a URL client_id: read it and match both values.
+      const documentRes = await app.request(new URL(clientId).pathname)
+
+      expect(await documentRes.json()).toMatchObject({
+        client_id: clientId,
+        redirect_uris: [authUrl.searchParams.get('redirect_uri')],
+      })
+    } else {
+      expect(clientId).toBe('live-dcr-client')
+    }
     issuedCodes.set('consent-code-1', {
       challenge: authUrl.searchParams.get('code_challenge') ?? '',
-      clientId: authUrl.searchParams.get('client_id') ?? '',
+      clientId,
     })
 
     // 3. Browser callback with RFC 9207 iss exchanges PKCE code at the live /oauth/token endpoint.
@@ -379,6 +406,8 @@ describe('custom MCP OAuth 2.1 end-to-end (real local HTTP OAuth + MCP server)',
 
     expect(discRes.status).toBe(204)
     expect(revokedTokens).toEqual(['access-v2'])
+    // Exchange, refresh and revoke.
+    expect(clientIdsAtTokenAndRevoke).toEqual([clientId, clientId, clientId])
 
     const call3 = await app.request(`/proxy/${mcpServer.id}`, {
       method: 'POST',
@@ -387,5 +416,60 @@ describe('custom MCP OAuth 2.1 end-to-end (real local HTTP OAuth + MCP server)',
     })
 
     expect(call3.status).toBe(401)
+  })
+
+  test('a refused callback tells the app which server it was for, and the OAuth error', async () => {
+    const app = new Hono()
+
+    app.onError(errorHandler)
+    app.use('/teams/:teamId/mcp-servers/*', async (c, next) => {
+      c.set('teamId' as never, 'team-1')
+      c.set('userId' as never, ADMIN)
+      c.set('teamRole' as never, 'ADMINISTRATOR')
+      await next()
+    })
+    app.route('/teams/:teamId/mcp-servers', teamMcpServersRoutes)
+    app.route('/personal-credentials', personalCredentialRoutes)
+
+    const createdRes = await app.request('/teams/team-1/mcp-servers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'RefusingMcp',
+        url: `${upstreamOrigin}/mcp`,
+        authType: 'oauth',
+      }),
+    })
+    const { mcpServer } = (await createdRes.json()) as { mcpServer: { id: string } }
+    const startRes = await app.request(`/teams/team-1/mcp-servers/${mcpServer.id}/oauth/start`, {
+      method: 'POST',
+    })
+    const { state } = (await startRes.json()) as { state: string }
+    // The server never issued this code, so it answers invalid_grant.
+    const cbRes = await app.request(
+      `/personal-credentials/custom-mcp/callback?state=${encodeURIComponent(state)}&code=unknown-code`,
+    )
+    const cbHtml = await cbRes.text()
+    const deepLink = /nuphos:\/\/personal-credential\?[^"'\s<]+/u.exec(cbHtml)?.[0]
+    const params = new URL(deepLink!.replaceAll('&amp;', '&')).searchParams
+
+    expect(params.get('error')).toBe('invalid_grant')
+    expect(params.get('state')).toBe(state)
+    expect(params.get('serverId')).toBe(mcpServer.id)
+    expect(cbHtml).toContain('The error was invalid_grant.')
+
+    // The sign-in page itself can refuse too, and that answer names the server as well.
+    const again = await app.request(`/teams/team-1/mcp-servers/${mcpServer.id}/oauth/start`, {
+      method: 'POST',
+    })
+    const next = (await again.json()) as { state: string }
+    const denied = await app.request(
+      `/personal-credentials/custom-mcp/callback?state=${encodeURIComponent(next.state)}&error=access_denied`,
+    )
+    const deniedLink = /nuphos:\/\/personal-credential\?[^"'\s<]+/u.exec(await denied.text())?.[0]
+    const deniedParams = new URL(deniedLink!.replaceAll('&amp;', '&')).searchParams
+
+    expect(deniedParams.get('error')).toBe('access_denied')
+    expect(deniedParams.get('serverId')).toBe(mcpServer.id)
   })
 })

@@ -47,15 +47,36 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
   and **Import from Grok Bot…**, to bring your Bots over. You can also turn an
   existing Task into a Bot at any time — see
   [Turn a Task into a Bot](/use/tasks#turn-a-task-into-a-bot).
+
+  A Bot from a template or an import starts with
+  [Full Access](/security/auto-mode#full-access) off, so it asks you before
+  actions that need permission.
 </Tip>
 
 If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/runtimes/overview).
+
+## Skills from an imported Bot
+
+Skills that come with **Import from Grok Bot…** belong to the Bot you imported.
+Nuphos adds them only when you, its owner, have a turn:
+
+- in that Bot’s conversation
+- in a Task the Bot opened itself
+
+It doesn’t add them to Tasks opened by those Tasks, to other conversations, or
+to other people’s turns. This works only when the runtime is Claude Code. On
+other runtimes, such as Codex, these skills aren’t available.
+
+**Settings** → **Skills** doesn’t list them, and you can’t view, edit or remove
+them there after the import.
 
 ## Start from a template
 
 A template is a ready-made Bot for a common job, with its instructions already
 written. Each template adds one Bot. It belongs to you, and you can change it
-like any Bot you created yourself.
+like any Bot you created yourself. It starts with
+[Full Access](/security/auto-mode#full-access) off, so it asks you before
+actions that need permission.
 
 <Steps>
   <Step title="Open the templates">
@@ -241,6 +262,8 @@ A Bot can wear a photo instead of a face and a background.
 
 The photo takes effect right away, without **Save**.
 
+On iPhone and Android, you can also upload a photo from the Nuphos mobile app. Open the Bot, select **Edit Bot**, then next to **Photo** select **Choose photo** (or **Change photo** if the Bot already wears one) and pick an image from your photo library. The app uses the center square of the image, so there is no crop step, and it can't take a new picture with the camera. As on desktop, the photo takes effect right away, without **Save**. Picking a face afterward replaces the photo.
+
 ## Control which faces a team can pick
 
 Faces are stored as data on the backend, so you can add one without a release. If you [run your own Nuphos server](/developers/self-host), an admin controls who can pick each face with two calls. They only work when `ATLAS_ADMIN_TEAM_ID` is set to your team's ID, and they read your login token from the `nuphos_token` cookie.
@@ -265,7 +288,7 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 
 ## Let teammates use your Bot
 
-A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
+A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it, chat with it one-on-one and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
 
 <Steps>
   <Step title="Open the Bot’s settings">
@@ -295,6 +318,8 @@ You’ll know it worked when teammates can find the Bot and add it to their chat
   teammates to use that access, or narrow the connections selected for it.
   See [Access control](/security/access-control).
 </Warning>
+
+To chat with a teammate’s public Bot, select **+** next to **Bots** in the sidebar, then **Add a public Bot**, and pick the Bot. Its chat opens like a chat with your own Bot. Picking a Bot you already chat with opens that chat again instead of starting another. The Bot’s owner can view the chat.
 
 When you turn **Public** off again:
 

@@ -31,6 +31,7 @@ export type OAuth21DiscoveredMetadata = {
   authorizationEndpoint: string
   tokenEndpoint: string
   registrationEndpoint?: string
+  clientIdMetadataDocumentSupported?: boolean
   revocationEndpoint?: string
   tokenEndpointAuthMethods?: string[]
   scopesSupported?: string[]
@@ -185,6 +186,7 @@ type AuthServerMetadata = {
   authorization_endpoint?: unknown
   token_endpoint?: unknown
   registration_endpoint?: unknown
+  client_id_metadata_document_supported?: unknown
   revocation_endpoint?: unknown
   code_challenge_methods_supported?: unknown
   token_endpoint_auth_methods_supported?: unknown
@@ -254,6 +256,8 @@ function validateAuthServerMeta(
     tokenEndpoint: raw.token_endpoint,
     registrationEndpoint:
       typeof raw.registration_endpoint === 'string' ? raw.registration_endpoint : undefined,
+    clientIdMetadataDocumentSupported:
+      raw.client_id_metadata_document_supported === true || undefined,
     revocationEndpoint:
       typeof raw.revocation_endpoint === 'string' ? raw.revocation_endpoint : undefined,
     tokenEndpointAuthMethods: Array.isArray(raw.token_endpoint_auth_methods_supported)

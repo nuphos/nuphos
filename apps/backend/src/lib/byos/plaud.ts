@@ -34,7 +34,11 @@ async function plaudFetchJson<T>(url: string, init: RequestInit): Promise<T> {
   let res: Response
 
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(PLAUD_FETCH_TIMEOUT_MS) })
+    res = await fetch(url, {
+      ...init,
+      redirect: 'error',
+      signal: AbortSignal.timeout(PLAUD_FETCH_TIMEOUT_MS),
+    })
   } catch {
     throw new PlaudApiError(502, `Plaud ${new URL(url).pathname} is unreachable`)
   }
@@ -160,6 +164,7 @@ export async function revokePlaudGrant(teamId: ObjectId, binding: PlaudAccountBi
 
     await fetch(`${PLAUD_API_BASE_URL}/open/third-party/users/current/revoke`, {
       method: 'POST',
+      redirect: 'error',
       headers: { Authorization: `Bearer ${token.token}` },
       signal: AbortSignal.timeout(PLAUD_FETCH_TIMEOUT_MS),
     })

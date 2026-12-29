@@ -39,3 +39,39 @@ test('a named value is replaced in each string of a value', () => {
     })
   }
 })
+
+test.each(['SecretAccessKey', 'SessionToken', 'aws_secret_access_key', 'AWS_SESSION_TOKEN'])(
+  'a value under the %s field is replaced',
+  (name) => {
+    const value = { result: [{ [name]: NAMED, Region: 'us-east-1' }] }
+
+    expect(redactTokenShapesIn(value)).toEqual({
+      result: [{ [name]: '[REDACTED:aws-secret]', Region: 'us-east-1' }],
+    })
+  },
+)
+
+test('other fields and short values are left as they are', () => {
+  const value = { SessionToken: 'none', TokenId: NAMED, NextSessionToken: { id: NAMED } }
+
+  expect(redactTokenShapesIn(value)).toBe(value)
+})
+
+test('in an encrypted team, ciphertext under a secret field is left as it is', () => {
+  const value = { SessionToken: `e2e1.1.${'A'.repeat(59)}`, SecretAccessKey: NAMED }
+
+  expect(redactTokenShapesIn(value, true)).toEqual({
+    SessionToken: value.SessionToken,
+    SecretAccessKey: '[REDACTED:aws-secret]',
+  })
+})
+
+test('each value in a list under a secret field is replaced', () => {
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+  const value = { SecretAccessKey: [NAMED, [NAMED], sealed], Regions: ['us-east-1'] }
+
+  expect(redactTokenShapesIn(value, true)).toEqual({
+    SecretAccessKey: ['[REDACTED:aws-secret]', ['[REDACTED:aws-secret]'], sealed],
+    Regions: ['us-east-1'],
+  })
+})

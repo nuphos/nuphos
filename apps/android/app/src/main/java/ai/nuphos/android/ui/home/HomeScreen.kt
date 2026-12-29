@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -89,6 +90,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -160,6 +162,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.calculateEndPadding
 import ai.nuphos.android.ui.components.SetupEmptyState
+import ai.nuphos.android.ui.components.unreadDotShift
+import ai.nuphos.android.ui.components.unreadGap
 import ai.nuphos.android.ui.plans.PlanDetailScreen
 import ai.nuphos.android.ui.chats.CreateBotDialog
 import ai.nuphos.android.ui.profile.ProfileSheet
@@ -614,6 +618,11 @@ internal fun HomeScreen(
     }
     val inboxCount = inbox?.waiting?.size ?: 0
     val profileLabel = stringResource(R.string.home_toolbar_account)
+    val whatsNew = (context.applicationContext as ai.nuphos.android.NuphosApplication).whatsNew
+    val offersWhatsNew = ai.nuphos.android.data.BackendOrigin.isCloud(auth.serverOrigin)
+    LaunchedEffect(whatsNew, offersWhatsNew, lifecycle) {
+        if (offersWhatsNew) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { whatsNew.refresh() }
+    }
     // The Bots and Tasks lists sit on the surface, as on iOS.
     val canvas = if (current == HomePage.Chats || current == HomePage.Agent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
     // The lists run under the top bar and the tab bar, which blur them, as iOS's navigation bar and floating tab
@@ -637,9 +646,11 @@ internal fun HomeScreen(
                         HomeAccountCircle(
                             onClick = { toolbarFocus.clearFocus(); showProfile = true },
                             contentDescription = profileLabel,
+                            unread = offersWhatsNew && whatsNew.unread,
                         ) {
+                            val gap = if (offersWhatsNew && whatsNew.unread) Modifier.unreadGap() else Modifier
                             NuphosAvatar(user, size = HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp,
-                                modifier = Modifier.testTag("home-account-avatar"))
+                                modifier = gap.testTag("home-account-avatar"))
                         }
                     }
                 },
@@ -907,8 +918,10 @@ private val HomePage.tabIconRes: Int
 private fun HomeAccountCircle(
     onClick: () -> Unit,
     contentDescription: String,
+    unread: Boolean,
     content: @Composable () -> Unit,
-) {
+) = Box(contentAlignment = Alignment.Center) {
+    val newUpdates = stringResource(R.string.home_toolbar_account_new)
     Surface(
         modifier = Modifier
             .size(HomeChromeMetrics.ACCOUNT_CIRCLE_SIZE.dp)
@@ -922,11 +935,17 @@ private fun HomeAccountCircle(
                 .fillMaxSize()
                 .clip(CircleShape)
                 .testTag("home-account")
-                .semantics { this.contentDescription = contentDescription }
+                .semantics {
+                    this.contentDescription = contentDescription
+                    if (unread) stateDescription = newUpdates
+                }
                 .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { content() }
     }
+    // Outside the button, whose circle would clip the dot on a larger avatar.
+    val edge = unreadDotShift(HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp)
+    if (unread) ai.nuphos.android.ui.components.UnreadDot(Modifier.offset(x = edge, y = -edge).testTag("home-account-unread"))
 }
 
 /** The 1dp light rim on iOS 26's Liquid Glass edge: white in light mode, 16% white over the raised fill in dark. */

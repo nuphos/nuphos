@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -9,7 +10,8 @@ import { t } from '../../i18n'
 
 import { InstructionCard } from './InstructionCard'
 import { InstructionEditorDialog } from './InstructionEditorDialog'
-import { LoadFailed, SectionHeader } from './shared'
+import { InstructionScopeSwitch } from './InstructionScopeSwitch'
+import { AdminOnlyHint, LoadFailed, SectionHeader } from './shared'
 import { useAdminName } from './useAdminName'
 
 import type { InstructionEditorTarget } from './InstructionEditorDialog'
@@ -18,11 +20,10 @@ import type { Instruction, InstructionScope } from '../../types/instructions'
 
 const GROUPS: Record<
   InstructionScope,
-  { title: string; header: string; headerDescription: string; description: string }
+  { title: string; headerDescription: string; description: string }
 > = {
   team: {
     title: t('Team'),
-    header: t('Instructions'),
     headerDescription: t(
       'Standing guidance every new Bot and task in this team follows, like CLAUDE.md or AGENTS.md. Applies to all of them, including Slack, Discord, and trigger runs.',
     ),
@@ -30,7 +31,6 @@ const GROUPS: Record<
   },
   personal: {
     title: t('Personal'),
-    header: t('Personal instructions'),
     headerDescription: t(
       'Your own standing guidance for your Bots and tasks in this team. Nobody else in the team sees or receives it.',
     ),
@@ -40,11 +40,12 @@ const GROUPS: Record<
 
 export function InstructionsSection({
   team,
-  scope,
+  initialScope = 'team',
 }: {
   team: AtlasTeam | undefined
-  scope: InstructionScope
+  initialScope?: InstructionScope
 }) {
+  const [scope, setScope] = useState<InstructionScope>(initialScope)
   const { listing, loading, failed, refresh } = useInstructions(team?.id)
   const admin = useAdminName(team?.id, Boolean(listing && !listing.canManageTeam))
   const [editor, setEditor] = useState<InstructionEditorTarget | null>(null)
@@ -64,6 +65,16 @@ export function InstructionsSection({
       toast.apiError(t('Couldn’t update the instruction'), err)
     } finally {
       setBusyId(null)
+    }
+  }
+
+  async function switchScope(enabled: boolean) {
+    if (!team) return
+    try {
+      await api.atlasSetInstructionScope(team.id, scope, enabled)
+      refresh()
+    } catch (err) {
+      toast.apiError(t('Couldn’t update the instruction'), err)
     }
   }
 
@@ -91,7 +102,25 @@ export function InstructionsSection({
 
   return (
     <div>
-      <SectionHeader title={GROUPS[scope].header} description={GROUPS[scope].headerDescription} />
+      <SectionHeader title={t('Instructions')} description={GROUPS[scope].headerDescription} />
+      <div className="mb-4 flex items-center gap-1">
+        {(Object.keys(GROUPS) as InstructionScope[]).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={scope === option}
+            onClick={() => setScope(option)}
+            className={clsx(
+              'rounded-full px-2.5 py-1 text-[12px] transition-colors',
+              scope === option
+                ? 'bg-surface-sunken text-main'
+                : 'text-tertiary hover:text-secondary',
+            )}
+          >
+            {GROUPS[option].title}
+          </button>
+        ))}
+      </div>
       {loading && !listing && (
         <div aria-busy="true" className="space-y-3">
           <div className="h-16 animate-pulse rounded-xl bg-state-selected" />
@@ -103,10 +132,14 @@ export function InstructionsSection({
       )}
       {team && listing && (
         <InstructionGroup
+          teamId={team.id}
           scope={scope}
           admin={admin}
           items={listing[scope]}
           editable={canEdit(scope)}
+          off={listing.off?.[scope]}
+          canSwitch={scope === 'personal' || team.role === 'ADMINISTRATOR'}
+          onSwitch={(enabled) => void switchScope(enabled)}
           full={listing[scope].length >= listing.limits.snippetsPerScope}
           busyId={busyId}
           onAdd={() => setEditor({ kind: 'create', scope })}
@@ -141,10 +174,14 @@ export function InstructionsSection({
 }
 
 function InstructionGroup({
+  teamId,
   scope,
   admin,
   items,
   editable,
+  off,
+  canSwitch,
+  onSwitch,
   full,
   busyId,
   onAdd,
@@ -152,11 +189,16 @@ function InstructionGroup({
   onOpen,
   onDelete,
 }: {
+  teamId: string
   scope: InstructionScope
   /** Who to ask when the viewer cannot edit; null until known. */
   admin: string | null
   items: Instruction[]
   editable: boolean
+  /** Undefined when the backend cannot switch the scope. */
+  off: boolean | undefined
+  canSwitch: boolean
+  onSwitch: (enabled: boolean) => void
   full: boolean
   busyId: string | null
   onAdd: () => void
@@ -177,12 +219,32 @@ function InstructionGroup({
               ` ${admin ? t('Ask {name} or an editor to change them.', { name: admin }) : t('Only administrators and editors can change them.')}`}
           </p>
         </div>
-        {editable && (
-          <Button type="button" size="sm" disabled={full} onClick={onAdd}>
-            + {t('Add')}
-          </Button>
-        )}
+        <div className="flex items-center gap-3">
+          {off !== undefined && (
+            <InstructionScopeSwitch
+              scope={scope}
+              off={off}
+              disabled={!canSwitch}
+              onChange={onSwitch}
+            />
+          )}
+          {editable && (
+            <Button type="button" size="sm" disabled={full} onClick={onAdd}>
+              + {t('Add')}
+            </Button>
+          )}
+        </div>
       </div>
+      {off !== undefined && !canSwitch && (
+        <div className="mb-3">
+          <AdminOnlyHint teamId={teamId} />
+        </div>
+      )}
+      {off && (
+        <p className="mb-3 text-[12.5px] text-tertiary">
+          {t('Off: saved instructions stay, but no Bot or task receives them.')}
+        </p>
+      )}
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line-control p-6 text-sm text-tertiary">
           {editable
@@ -194,7 +256,7 @@ function InstructionGroup({
               : t('No team instructions yet. Ask a team administrator to add some.')}
         </p>
       ) : (
-        <div className="space-y-3">
+        <div className={clsx('space-y-3', off && 'opacity-60')}>
           {items.map((instruction) => (
             <InstructionCard
               key={instruction.id}

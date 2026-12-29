@@ -36,7 +36,7 @@ type AccessFields = ReadGrants & {
 /** A Bot is its owner's alone: nobody else is invited to it or sees it. */
 export const isBot = (conversation: { kind?: string; avatar?: string }) =>
   conversation.kind !== 'channel' && conversation.avatar !== undefined
-const BOT = { kind: { $ne: 'channel' }, avatar: { $exists: true } }
+export const BOT = { kind: { $ne: 'channel' as const }, avatar: { $exists: true } }
 
 /** Every field conversationAccess reads: a projection that drops one reads it wrong. */
 export const ACCESS_PROJECTION = {
@@ -149,8 +149,10 @@ export function readableConversationScope(
 ): Record<string, unknown> {
   // An agent token reads its own team's conversations, whatever the caller asked for.
   teamId = tokenTeamScope() ?? teamId
-  if (!teamId) return { ...base, userId: viewerUserId }
-
   // A Slack channel's record is its Bots' alone, not a Nuphos chat (#4936).
-  return { ...base, teamId, external: { $exists: false }, ...readableByFilter(viewerUserId) }
+  const chats = { ...base, external: { $exists: false } }
+
+  if (!teamId) return { ...chats, userId: viewerUserId }
+
+  return { ...chats, teamId, ...readableByFilter(viewerUserId) }
 }

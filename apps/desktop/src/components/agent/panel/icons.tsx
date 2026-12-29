@@ -1,4 +1,5 @@
 import { faOpenai } from '@fortawesome/free-brands-svg-icons'
+import { useId } from 'react'
 
 import type { AgentProvider } from '../../../types/runtime'
 import type { ReactElement, SVGProps } from 'react'
@@ -116,6 +117,25 @@ export function PiIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** Oh My Pi's mark: the pi of its favicon, with a longer left leg, in the favicon's gradient. */
+export function OhMyPiIcon(props: SVGProps<SVGSVGElement>) {
+  // Many can be on one page, and an id must name only one of them.
+  const gradientId = useId()
+
+  return (
+    <svg viewBox="8 10 49 49" aria-hidden="true" {...props}>
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f84fcc" />
+          <stop offset="0.5" stopColor="#9362f4" />
+          <stop offset="1" stopColor="#00dbe4" />
+        </linearGradient>
+      </defs>
+      <path fill={`url(#${gradientId})`} d="M10 14h45v9h-9v33h-9V23h-9v22h-9V23h-9z" />
+    </svg>
+  )
+}
+
 export function CustomAgentIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -144,6 +164,7 @@ const PROVIDER_ICON: Record<AgentProvider, (props: SVGProps<SVGSVGElement>) => R
   codebuddy: CodeBuddyIcon,
   minimax: MiniMaxIcon,
   copilot: CopilotIcon,
+  omp: OhMyPiIcon,
   custom: CustomAgentIcon,
 }
 

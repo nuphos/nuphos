@@ -1,0 +1,242 @@
+package ai.nuphos.android.vault
+
+import ai.nuphos.android.data.Http
+import ai.nuphos.android.data.JsonValue
+import ai.nuphos.android.model.ChatMessage
+import ai.nuphos.android.model.ChatPart
+import ai.nuphos.android.vault.TeamEnvelope.Place
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.IOException
+
+/** The app's side of the network against a server that answers what each test says. */
+class TeamTextInterceptorTest {
+    private val team = "64b5f1c2e4b0a1d2c3e4f501"
+    private val key = ByteArray(32) { 0x22 }
+    private val sent = mutableListOf<Pair<Request, String>>()
+    private var state = """{"encryption":{"state":"on"}}"""
+    private var stateCode = 200
+    private var reply = "{}"
+    private var type = "application/json"
+    private var clock = 0L
+    private var opens = 0
+
+    private val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(TeamTextInterceptor(ask = { ask(it) })).addInterceptor { chain ->
+        val request = chain.request()
+        sent += request to Buffer().also { request.body?.writeTo(it) }.readUtf8()
+        val about = request.url.encodedPath == "/api/teams/$team"
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).message("").code(if (about) stateCode else 200)
+            .body((if (about) state else reply).toResponseBody((if (about) "application/json" else type).toMediaType())).build()
+    }.build()
+
+    private fun ask(request: Request) = client.newCall(request).execute()
+
+    @Before fun signedIn() {
+        TeamKeys.identityReset()
+        TeamKeys.now = { clock }
+        hold(TeamKeys.Held(mapOf(2 to key)))
+    }
+
+    @After fun signedOut() { TeamKeys.identityReset(); TeamKeys.host = null }
+
+    private fun hold(held: TeamKeys.Held) { TeamKeys.host = { opens++; TeamKeys.Held(held.keys, held.missing) } }
+    private fun sealed(words: String, id: String = "s-1", version: Int = 2, kind: String = "message") =
+        TeamEnvelope.seal(key, version, Place(team, kind, id, if (kind == "title") "title" else "text"), words)
+    private fun call(method: String, path: String, body: String? = null, query: String = "?teamId=$team"): Pair<Int, String> =
+        client.newCall(Request.Builder().url("https://nuphos.test/api/agent/$path$query").method(method, body?.toRequestBody(Http.jsonMedia)).build())
+            .execute().use { it.code to it.body.string() }
+    private fun open(json: String, id: String = "s-1") =
+        TeamText(team, mapOf(2 to key)) { it.name }.open(Http.json.parseToJsonElement(json), id)
+
+    @Test fun `each way of sending words leaves the phone sealed for its conversation`() {
+        for ((method, path, body) in listOf(
+            Triple("POST", "chat", """{"id":"s-1","teamId":"$team","messages":[{"id":"m","role":"user","parts":[{"type":"text","text":"SECRET"}]}]}"""),
+            Triple("PUT", "conversations/s-1/transcript", """{"title":"","messages":[{"id":"m","role":"user","parts":[{"type":"text","text":"SECRET"}]}]}"""),
+            Triple("POST", "conversations/s-1/steer", """{"messageId":"m","text":"SECRET"}"""),
+            Triple("POST", "conversations/s-1/channel-messages", """{"messageId":"m","text":"SECRET","mentions":["b"]}"""),
+            Triple("POST", "conversations/s-1/decisions/d-1/answer", """{"text":"SECRET","questions":[{"id":"q","text":"SECRET"}]}"""),
+            Triple("POST", "conversations/s-1/decisions/d-1/resolve", """{"dismissed":true,"reason":"SECRET"}"""),
+            Triple("PATCH", "conversations/s-1/title", """{"title":"SECRET"}"""),
+        )) {
+            assertEquals(path, 200, call(method, path, body, if (path == "chat") "" else "?teamId=$team").first)
+            val (request, wire) = sent.last()
+            assertEquals(method, request.method)
+            assertFalse(path, "SECRET" in wire)
+            assertTrue(path, "e2e1.2." in wire)
+            assertEquals(path, Http.json.parseToJsonElement(body), open(wire))
+        }
+        assertEquals("the key is opened once", 1, opens)
+        assertEquals("the team is asked about once", 1, sent.count { it.first.url.encodedPath == "/api/teams/$team" })
+    }
+
+    @Test fun `a title made from the history is not sent`() {
+        call("PUT", "conversations/s-1/transcript", """{"title":"SECRET","messages":[]}""")
+        assertEquals("""{"title":"","messages":[]}""", sent.last().second)
+    }
+
+    @Test fun `a team that does not encrypt gets the words as they are, and no key is opened`() {
+        state = "{}"
+        val body = """{"messageId":"m", "text":"plain"}"""
+        call("POST", "conversations/s-1/steer", body)
+        state = """{"encryption":{"state":"off"}}"""
+        call("POST", "conversations/s-1/steer", body)
+        assertEquals(listOf(body, body), sent.filter { it.first.method == "POST" }.map { it.second })
+        assertEquals(0, opens)
+        // Turned on elsewhere since: the next send is sealed.
+        state = """{"encryption":{"state":"enabling"}}"""
+        call("POST", "conversations/s-1/steer", body)
+        assertFalse("plain" in sent.last().second)
+    }
+
+    @Test fun `an envelope read in a team that does not encrypt leaves sending alone, without the key`() =
+        readsAnEnvelopeInAPlainTeam(TeamKeys.Held(emptyMap(), TeamKeys.Missing.NoAccess))
+
+    @Test fun `an envelope read in a team that does not encrypt leaves sending alone, with the key`() =
+        readsAnEnvelopeInAPlainTeam(TeamKeys.Held(mapOf(1 to key)))
+
+    private fun readsAnEnvelopeInAPlainTeam(held: TeamKeys.Held) {
+        hold(held)
+        state = """{"encryption":{"state":"off"}}"""
+        val body = """{"messageId":"m","text":"plain"}"""
+        val typed = """{"text":"e2e1.1.${"A".repeat(60)}"}"""
+        assertEquals(200 to "{}", call("POST", "conversations/s-1/steer", body))
+        reply = typed
+        val read = call("GET", "conversations/s-1").second
+        reply = "{}"
+        assertEquals(200 to "{}", call("POST", "conversations/s-1/steer", body))
+        assertEquals(body, sent.last().second)
+        assertEquals("the words are shown as they were typed", typed, read)
+        assertEquals(0, opens)
+    }
+
+    @Test fun `nothing is sent while it is unknown whether the team encrypts`() {
+        stateCode = 503
+        assertEquals(503, call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""").first)
+        stateCode = 200; state = "<html>"
+        assertThrows(IOException::class.java) { call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""") }
+        assertTrue(sent.all { it.first.url.encodedPath == "/api/teams/$team" })
+    }
+
+    @Test fun `an envelope is not opened or kept while it is unknown whether the team encrypts`() {
+        reply = """{"text":"${sealed("SECRET")}"}"""
+        stateCode = 503
+        assertThrows(IOException::class.java) { call("GET", "conversations/s-1") }
+        stateCode = 200; state = "<html>"
+        assertThrows(IOException::class.java) { call("GET", "conversations/s-1") }
+        assertEquals(0, opens)
+        assertFalse(TeamKeys.encrypts(team))
+    }
+
+    @Test fun `the team is asked about once for a whole stream, and not at all without an envelope`() {
+        type = "text/event-stream"
+        reply = "data: {\"delta\":\"plain\"}\n"
+        call("GET", "conversations/s-1/stream")
+        assertEquals(1, sent.size)
+        state = """{"encryption":{"state":"off"}}"""
+        reply = "data: {\"delta\":\"${sealed("one")}\"}\n".repeat(3)
+        assertEquals(reply, call("GET", "conversations/s-1/stream").second)
+        assertEquals(3, sent.size)
+    }
+
+    @Test fun `without the key a send is refused with the reason, and nothing leaves`() {
+        for (missing in TeamKeys.Missing.entries) {
+            hold(TeamKeys.Held(emptyMap(), missing)); TeamKeys.lock()
+            val (code, answer) = call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""")
+            assertEquals(422, code)
+            assertTrue(answer, ai.nuphos.android.model.Words(missing.send) in Http.json.parseToJsonElement(answer).toString())
+        }
+        TeamKeys.host = null; TeamKeys.lock()
+        assertThrows(IOException::class.java) { call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""") }
+        assertTrue(sent.all { it.first.method == "GET" })
+    }
+
+    @Test fun `what is read is opened, rows by their own conversation`() {
+        reply = """{"conversations":[{"sessionId":"a","title":"${sealed("Alpha", "a", kind = "title")}"},{"sessionId":"b","title":"${sealed("Beta", "b", kind = "title")}"}]}"""
+        assertEquals(Http.json.parseToJsonElement("""{"conversations":[{"sessionId":"a","title":"Alpha"},{"sessionId":"b","title":"Beta"}]}"""),
+            Http.json.parseToJsonElement(call("GET", "conversations").second))
+        reply = """{"messages":[{"id":"m","mine":true,"text":"${sealed("queued \"words\"")}"}]}"""
+        assertEquals(Http.json.parseToJsonElement("""{"messages":[{"id":"m","mine":true,"text":"queued \"words\""}]}"""),
+            Http.json.parseToJsonElement(call("GET", "conversations/s-1/queue").second))
+        assertTrue(TeamKeys.encrypts(team))
+    }
+
+    @Test fun `the chats a Bot was brought into are named, each by its own conversation`() {
+        reply = """{"chats":[{"sessionId":"c-1","title":"${sealed("Launch", "c-1", kind = "title")}","bots":[]},{"sessionId":"c-2","title":"","bots":["Ada"]}]}"""
+        assertEquals("""{"chats":[{"sessionId":"c-1","title":"Launch","bots":[]},{"sessionId":"c-2","title":"","bots":["Ada"]}]}""",
+            call("GET", "conversations/bot-1/guest-chats").second)
+    }
+
+    @Test fun `a chat read through a Bot in it opens as that chat`() {
+        reply = """{"messages":[{"index":0,"sender":null,"sentAt":null,"text":"${sealed("hello", "c-1")}"}]}"""
+        assertEquals("""{"messages":[{"index":0,"sender":null,"sentAt":null,"text":"hello"}]}""",
+            call("GET", "conversations/bot-1/guest-chats/c-1").second)
+    }
+
+    @Test fun `a running turn is opened line by line`() {
+        type = "text/event-stream"
+        reply = ": ping\n\ndata: {\"type\":\"text-delta\",\"id\":\"1\",\"delta\":\"${sealed("one")}${sealed(" two")}\"}\n\ndata: {\"type\":\"finish\"}\n\ndata: [DONE]"
+        assertEquals(": ping\n\ndata: {\"type\":\"text-delta\",\"id\":\"1\",\"delta\":\"one two\"}\n\ndata: {\"type\":\"finish\"}\n\ndata: [DONE]",
+            call("GET", "conversations/s-1/stream").second)
+    }
+
+    @Test fun `words that cannot be opened say so, and are never sent back`() {
+        val locked = ai.nuphos.android.model.Words(TeamKeys.Missing.Locked.read)
+        reply = """{"text":"${sealed("SECRET")}","other":"${sealed("SECRET", "s-9")}"}"""
+        assertTrue(ai.nuphos.android.model.Words(ai.nuphos.android.R.string.team_text_elsewhere) in call("GET", "conversations/s-1").second)
+        hold(TeamKeys.Held(emptyMap(), TeamKeys.Missing.Locked)); TeamKeys.lock()
+        val read = call("GET", "conversations/s-1").second
+        assertTrue(locked in read); assertFalse("e2e1." in read)
+        val shown = (Http.json.parseToJsonElement(read) as kotlinx.serialization.json.JsonObject)["text"].toString()
+        val message = ChatMessage(id = "m", parts = listOf(ChatPart.from(JsonValue.parse("""{"type":"text","text":$shown}""")!!)))
+        assertTrue(message.isIncomplete); assertFalse(message.isUnreadable)
+        assertFalse(ChatMessage(id = "n", parts = listOf(ChatPart.from(JsonValue.parse("""{"type":"text","text":"fine"}""")!!))).isIncomplete)
+        hold(TeamKeys.Held(mapOf(2 to key)))
+        assertEquals(422, call("PUT", "conversations/s-1/transcript", """{"messages":[{"id":"m","role":"user","parts":[{"type":"text","text":$shown}]}]}""").first)
+        assertTrue(sent.all { it.first.method == "GET" })
+    }
+
+    @Test fun `an unlock that was declined is asked for again only to send`() {
+        hold(TeamKeys.Held(emptyMap(), TeamKeys.Missing.Locked))
+        reply = """{"text":"${sealed("words")}"}"""
+        repeat(3) { call("GET", "conversations/s-1"); clock += 120_000 }
+        assertEquals(1, opens)
+        hold(TeamKeys.Held(mapOf(2 to key)))
+        call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""")
+        assertEquals(2, opens)
+        assertTrue("words" in call("GET", "conversations/s-1").second)
+    }
+
+    @Test fun `a version this phone lacks is looked for once a minute, and what it holds stays`() {
+        reply = """{"text":"${sealed("words", version = 3)}"}"""
+        repeat(3) { call("GET", "conversations/s-1") }
+        assertEquals(1, opens)
+        clock += 60_000
+        hold(TeamKeys.Held(emptyMap(), TeamKeys.Missing.Failed)); call("GET", "conversations/s-1")
+        assertEquals(2, opens)
+        assertEquals(200, call("POST", "conversations/s-1/steer", """{"text":"SECRET"}""").first)
+        clock += 60_000
+        hold(TeamKeys.Held(mapOf(2 to key, 3 to key)))
+        assertTrue("words" in call("GET", "conversations/s-1").second)
+    }
+
+    @Test fun `other requests pass untouched`() {
+        reply = """{"text":"${sealed("words")}"}"""
+        assertEquals(reply, call("GET", "runtimes").second)
+        type = "application/octet-stream"
+        assertEquals(reply, call("GET", "conversations/s-1/attachments/g").second)
+        assertEquals(0, opens)
+    }
+}

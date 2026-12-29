@@ -41,7 +41,7 @@ test('the setting never builds the client before the app is ready, and toggles i
   analytics.setMainAnalyticsEnabled(true)
   assert.deepEqual(calls, [])
 
-  analytics.initMainAnalytics()
+  analytics.initMainAnalytics('9.8.7')
   assert.deepEqual(calls, ['construct'])
 
   analytics.setMainAnalyticsEnabled(false)
@@ -56,7 +56,7 @@ test('a client that is off at launch is never built, so nothing can be sent', as
 
   // What crash-reporter.ts passes for a self-hosted backend, or with the setting off.
   fresh.setMainAnalyticsEnabled(false)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   fresh.setAnalyticsUser('user-1', { email: 'someone@example.com' })
   fresh.captureMain('app_launched')
   fresh.captureMainException(new Error('boom'))
@@ -74,7 +74,7 @@ test('an exception reaches PostHog with its message, stack and causes redacted',
   const fresh = await freshAnalytics('redact')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
   const root = new Error(`upstream said ${fakeKey}`)
@@ -101,7 +101,7 @@ test('package paths in stack frames survive redaction', async () => {
   const fresh = await freshAnalytics('frames')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
   const error = new Error('socket hang up')
@@ -118,7 +118,7 @@ test('a message line that looks like a frame is still redacted as message text',
   const fresh = await freshAnalytics('frame-like-message')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
   const email = 'alice@example.com'
@@ -137,7 +137,7 @@ test('an email address in a stack frame is redacted, a package version is not', 
   const fresh = await freshAnalytics('frame-email')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
   const error = new Error('request failed')
@@ -161,7 +161,7 @@ test('the properties sent with an exception are redacted too', async () => {
   const fresh = await freshAnalytics('properties')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptionProperties.length = 0
 
   fresh.captureMainException(new Error('boom'), {
@@ -171,17 +171,34 @@ test('the properties sent with an exception are redacted too', async () => {
   })
 
   assert.deepEqual(exceptionProperties[0], {
+    current_version: '9.8.7',
     kind: 'uncaught_exception',
     detail: 'while loading [redacted_key]',
     attempt: 2,
   })
 })
 
+test('every exception carries the app version', async () => {
+  const fresh = await freshAnalytics('version')
+
+  fresh.setMainAnalyticsEnabled(true)
+  fresh.initMainAnalytics('9.8.7')
+  exceptionProperties.length = 0
+
+  fresh.captureMainException(new Error('boom'), { kind: 'uncaught_exception' })
+  fresh.captureMainException(new Error('boom'))
+
+  assert.deepEqual(exceptionProperties, [
+    { current_version: '9.8.7', kind: 'uncaught_exception' },
+    { current_version: '9.8.7' },
+  ])
+})
+
 test('when the stack no longer holds the message, frames are found from the top', async () => {
   const fresh = await freshAnalytics('message-not-found')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
   const email = 'alice@example.com'
@@ -203,7 +220,7 @@ test('an exception reaches PostHog without identifiers or local paths in its mes
   const fresh = await freshAnalytics('identifiers')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
   const detail =

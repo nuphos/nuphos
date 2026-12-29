@@ -58,6 +58,17 @@ describe('errorHandler', () => {
     expect(body.error).toMatchObject({ code: 'cloud_api_error', upstreamStatus: 403 })
   })
 
+  test('says why it refused a WebSocket in a header, which its client can read', async () => {
+    const app = appThrowing(new AppError(409, 'agent_instance_failed', 'It’s off.\nTry later.'))
+    const refused = await app.request('/', { headers: { upgrade: 'websocket' } })
+
+    expect(refused.status).toBe(409)
+    expect(decodeURIComponent(refused.headers.get('x-nuphos-refusal') ?? '')).toBe(
+      'It’s off.\nTry later.',
+    )
+    expect((await app.request('/')).headers.has('x-nuphos-refusal')).toBe(false)
+  })
+
   test('leaves other statuses unchanged', async () => {
     const res = await appThrowing(new AppError(409, 'conflict', 'taken')).request('/')
 

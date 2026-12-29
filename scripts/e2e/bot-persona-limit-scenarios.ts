@@ -63,7 +63,23 @@ export const botPersonaLimitScenarios: Scenario[] = [
       await page.keyboard.press('Escape')
 
       await panel.getByRole('tab', { name: 'Advanced' }).click()
-      await panel.locator('textarea').fill('Keep every answer short.')
+      const rewrite = (instructions: string) =>
+        call(stack, 'PATCH', `/agent/conversations/${bot.sessionId}/instructions`, { instructions })
+      const shown = panel.locator('textarea')
+
+      // A write from elsewhere reaches the open dialog with the next listing.
+      await rewrite('Rewritten elsewhere.')
+      await page.waitForFunction(
+        () =>
+          document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')?.value ===
+          'Rewritten elsewhere.',
+      )
+      await shown.fill('Keep every answer short.')
+      // Once edited, a later write does not replace the text; the list polls every 10 s.
+      await rewrite('Rewritten again.')
+      await page.waitForTimeout(12_000)
+      if ((await shown.inputValue()) !== 'Keep every answer short.')
+        throw new Error("A newer listing replaced the owner's edit")
       await panel.getByRole('tab', { name: 'General' }).click()
       await options()
       await cheeky.waitFor()

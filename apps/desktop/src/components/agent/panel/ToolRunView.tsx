@@ -4,7 +4,12 @@ import { useState } from 'react'
 
 import { t } from '../../../i18n'
 
-import { disclosureControlClass, LoadingText, ToolElapsedBadge } from './partChrome'
+import {
+  DeliveryModeBadge,
+  disclosureControlClass,
+  LoadingText,
+  ToolElapsedBadge,
+} from './partChrome'
 import { getToolLabel, isCommandTool } from './toolPartUtils'
 import { pendingApproval } from './toolRuns'
 
@@ -89,6 +94,7 @@ export function ToolRunView({
               <span className="min-w-0 truncate text-left">{label}</span>
             </>
           )}
+          <DeliveryModeBadge part={latest} />
           <ToolElapsedBadge part={latest} now={now} />
         </span>
         {count > 1 && (

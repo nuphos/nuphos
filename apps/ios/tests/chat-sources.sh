@@ -46,6 +46,7 @@ chat_sources=(
   nuphos-ios/Services/NuphosAPI+Members.swift \
   nuphos-ios/Services/StepUp.swift \
   nuphos-ios/Views/Home/LucideIcon.swift \
+  Shared/DesignTokens.generated.swift \
   Shared/Theme.swift \
   nuphos-ios/Services/Passkeys.swift \
   nuphos-ios/Services/Vault/TeamEnvelope.swift \

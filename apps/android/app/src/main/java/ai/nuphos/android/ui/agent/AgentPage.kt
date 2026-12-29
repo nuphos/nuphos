@@ -7,6 +7,7 @@ import ai.nuphos.android.ui.components.PageEmptyState
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
+import ai.nuphos.android.ui.theme.isLargeText
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -194,10 +195,8 @@ fun AgentPage(
     val showInitialLoading = store.phase == AgentStore.Phase.Loading || store.phase == AgentStore.Phase.Idle
     // When page 1 contains only hidden Bots/Bot-dispatched threads (#6551), keep loading pages while
     // `hasMore` is true so human Tasks on later pages are not hidden behind a false empty state.
-    var autoLoadAttemptedCount by remember(store, team?.id, revision) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(store.isRefreshing) {
-        if (store.isRefreshing) autoLoadAttemptedCount = null
-    }
+    // An attempt only counts for the list it was made on: a reload starts that list again.
+    var autoLoadAttemptedCount by remember(store, team?.id, revision, store.loadGeneration) { mutableStateOf<Int?>(null) }
     val needsMoreForEmptyList =
         store.phase == AgentStore.Phase.Loaded &&
             listedConversations.isEmpty() &&
@@ -205,9 +204,9 @@ fun AgentPage(
     val autoLoadingMore =
         needsMoreForEmptyList &&
             !store.isRefreshing &&
-            (store.isLoadingMore || autoLoadAttemptedCount != store.conversations.size)
-    LaunchedEffect(store, team?.id, revision, needsMoreForEmptyList, store.isRefreshing, store.conversations.size) {
-        if (needsMoreForEmptyList && !store.isRefreshing && autoLoadAttemptedCount != store.conversations.size) {
+            (store.isReloading || store.isLoadingMore || autoLoadAttemptedCount != store.conversations.size)
+    LaunchedEffect(store, team?.id, revision, store.loadGeneration, needsMoreForEmptyList, store.isRefreshing, store.isReloading, store.conversations.size) {
+        if (needsMoreForEmptyList && !store.isRefreshing && !store.isReloading && autoLoadAttemptedCount != store.conversations.size) {
             autoLoadAttemptedCount = store.conversations.size
             store.loadMore()
         }
@@ -775,7 +774,7 @@ internal fun ConversationRow(
                         Modifier.weight(1f).testTag("task-meta:${conversation.sessionId}"),
                         style = IosText.subheadline,
                         color = heading.copy(alpha = 0.52f),
-                        maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) Int.MAX_VALUE else 1,
+                        maxLines = if (isLargeText) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (threads > 0) {

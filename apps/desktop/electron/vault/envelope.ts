@@ -10,6 +10,8 @@ export type Kind = (typeof KINDS)[number]
 /** Where a value lives, bound as associated data so it opens nowhere else. */
 export type Place = { teamId: string; kind: Kind; recordId: string; field: string }
 
+export const UNREADABLE = 'Can’t decrypt this message on this device.'
+
 const PREFIX = /^e2e(\d+)\./
 const SALT = 16
 const NONCE = 12
@@ -38,12 +40,65 @@ export const isEnvelope = (value: string) => PREFIX.test(value)
 /**
  * A run of envelopes back to back, as a computer streams a reply (the backend's `ENVELOPES`),
  * anywhere in a string: a steer with files comes back as its envelope and then their names.
- * Each body stops where the next `e2e1.` begins and is at least OVERHEAD bytes long.
+ * Each body stops where the next `e2e1.` begins and is at least OVERHEAD bytes long. A chat's
+ * post in an agent's page follows the chat it is sealed for (the backend's `sealedFor`).
+ * `{59}` then `*`, since `{59,}` overflows V8's stack on a long message.
  */
-export const SEALED = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
+export const SEALED =
+  // eslint-disable-next-line sonarjs/regex-complexity -- the simpler forms miss a long payload or end it in the wrong place
+  /(?:sealed-for:([\w-]+):|(?<![\w-]))((?:e2e1\.[1-9]\d{0,3}\.[\w-]{59}[\w-]*)+)(?<!e2e1(?=\.))(?!(?!e2e1\.)[\w-])/g
+
+/**
+ * The place every title and Bot's name is sealed for (nuphos/nuphos#7148), instead of its own
+ * conversation, so one opens wherever the backend quotes it: a list, a card, a prompt.
+ */
+export const NAME = 'name'
+const NAMED = `sealed-for:${NAME}:`
+
+export const holdsName = (text: string) => text.includes(NAMED)
+
+export const sealName = (teamKey: Buffer, version: number, teamId: string, name: string) =>
+  NAMED +
+  sealField(teamKey, version, { teamId, kind: 'message', recordId: NAME, field: 'text' }, name)
 
 /** The envelopes of a SEALED run. */
 export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
+
+/**
+ * `text` with every run of envelopes as `open` gives it. A chat's post is written as the backend
+ * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either. A
+ * `text` that is one such run, as a title is, is in neither, nor is one that is not `quoted`.
+ */
+export const openRuns = (
+  text: string,
+  open: (run: string, chatId?: string) => string,
+  quoted = true,
+) =>
+  text.replace(SEALED, (whole, chatId: string | undefined, run: string) =>
+    chatId && quoted && whole !== text
+      ? JSON.stringify(open(run, chatId).replaceAll('<', '&lt;')).slice(1, -1)
+      : open(run, chatId),
+  )
+
+/** A chat's post opened for an agent. One that cannot open says so, and the rest still reads. */
+export function openPost(keys: Map<number, Buffer>, teamId: string, chatId: string, run: string) {
+  const key = (version: number) => {
+    const held = keys.get(version)
+
+    if (!held) throw new Error('no key of that version')
+
+    return held
+  }
+  const at: Place = { teamId, kind: 'message', recordId: chatId, field: 'text' }
+
+  try {
+    return envelopes(run)
+      .map((one) => openField(key, at, one))
+      .join('')
+  } catch {
+    return UNREADABLE
+  }
+}
 
 export function sealField(teamKey: Buffer, version: number, at: Place, plain: string): string {
   if (!Number.isInteger(version) || version < 1 || version > MAX_VERSION)

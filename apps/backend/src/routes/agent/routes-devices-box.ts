@@ -86,6 +86,9 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
             return view
               ? {
                   ...view,
+                  // An administrator deletes any Box of the team, as `requireBoxDeletion` allows.
+                  canDelete:
+                    level === 'owner' || (role === 'ADMINISTRATOR' && device.box !== undefined),
                   // The host reports under its transport owner, never the viewer.
                   ...(view.online
                     ? await deps.readMetrics(device.userId, device.deviceId, demand)
@@ -244,7 +247,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
         throw new AppError(404, 'device_not_found', 'Device is not available')
       const memberIds = members.map((member) => member.id)
 
-      await deps.revokeStreams([device], losingUse(memberIds, device, access))
+      await deps.revokeStreams([device], losingUse(memberIds, device, access), boxTeam)
 
       return c.json({ access })
     },

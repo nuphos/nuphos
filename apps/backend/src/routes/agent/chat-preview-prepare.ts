@@ -21,9 +21,10 @@ import {
 import { renderInjectedUserMessages } from '@/lib/agent/pending-messages'
 import { takeTurnQueue } from '@/lib/agent/pending-queue'
 import { markCarried } from '@/lib/agent/retract-marks'
+import { turnContextFor } from '@/lib/claude-code-preview/bot-skills-note'
 import { nuphosToolsVersion } from '@/lib/claude-code-preview/nuphos-tools-mcp'
 import { previewHistoryPreamble } from '@/lib/claude-code-preview/preview-history-preamble'
-import { buildPreviewSystemPrompt, withPageContext } from '@/lib/claude-code-preview/preview-prompt'
+import { buildPreviewSystemPrompt } from '@/lib/claude-code-preview/preview-prompt'
 import { previewCompactionSummary } from '@/lib/claude-code-preview/preview-transcript'
 import { runtimeAttachments } from '@/lib/claude-code-preview/runtime-attachments'
 
@@ -132,9 +133,8 @@ export function resumeMessage(resume: PreviewChatTurnArgs['resume']): string | n
 }
 
 /**
- * The desktop's per-turn context, which MCP handlers read back. Every field but
- * one is best-effort; `localTools` is not, because a stale `true` left by an
- * earlier Desktop turn would let this one publish a tool its client cannot run.
+ * The desktop's per-turn context, read back by MCP handlers. All best-effort but
+ * `localTools`: a stale `true` would let this turn publish a tool its client cannot run.
  */
 export async function persistPreviewTurnContext(
   args: PreviewChatTurnArgs,
@@ -146,6 +146,7 @@ export async function persistPreviewTurnContext(
     await setConversationPreviewContext(args.sessionId, args.teamId, {
       activeTurnKey: requestId,
       activeTurnOrigin: args.origin,
+      activeTurnUserId: args.actorUserId ?? args.userId,
       ...(args.localToolsEnabled ? { localTools: true } : {}),
       ...(args.secretCardEnabled ? { secretCard: true } : {}),
       ...(args.diagramId ? { diagramId: args.diagramId } : {}),
@@ -241,10 +242,7 @@ export async function preparePreviewTurn(
   const { lead, text } = turnPrompt({
     resume: resumeMessage(args.resume),
     inputs,
-    turnContext: await withPageContext(args.turnContext, {
-      ...args,
-      provider: args.endpoint.provider,
-    }),
+    turnContext: await turnContextFor(args, actorUserId),
     carried: carried.length > 0 ? renderInjectedUserMessages(carried) : '',
     language,
   })

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 
 import { openCodexCard } from './codex-card.ts'
 import { artifacts, home, until } from './processes.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { AddressInfo } from 'node:net'
@@ -110,9 +110,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
           throw new Error(`The provider was asked ${asked.join(', ')}`)
         await card.getByRole('button', { name: 'Remove', exact: true }).click()
         await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
-        // Escape closes the details and leaves Settings.
-        await page.keyboard.press('Escape')
-        await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+        await escapeRuntimeSettings(page)
       } finally {
         provider.close()
         await page
@@ -222,9 +220,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
 
         if (JSON.stringify(JSON.parse(read())) !== '{"modelProvider":"gemini"}')
           throw new Error(`Antigravity's settings.json: ${read()}`)
-        // Escape closes the details and leaves Settings.
-        await page.keyboard.press('Escape')
-        await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+        await escapeRuntimeSettings(page)
 
         await newTask(page)
         await page.getByRole('button', { name: /^Runtime:/ }).click()
@@ -245,8 +241,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         await card.getByRole('button', { name: 'Remove', exact: true }).click()
         await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
         await until('the switch to the Gemini API to go', async () => read().trim() === '{}')
-        await page.keyboard.press('Escape')
-        await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+        await escapeRuntimeSettings(page)
       } finally {
         gateway.close()
         await page.evaluate(() => {

@@ -133,7 +133,7 @@ export function GalleryTile({
           data-kind={card.kind}
           aria-describedby={status ? `${descriptionId} ${statusId}` : descriptionId}
           onClick={onAdd}
-          className="absolute inset-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus"
+          className="absolute inset-0 cursor-pointer rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus"
         >
           <span className="sr-only">{card.title}</span>
         </button>

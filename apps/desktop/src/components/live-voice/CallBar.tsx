@@ -53,14 +53,14 @@ function liveTitle(
 
 const CHIP_ICON = {
   working: <Loader2 className="h-3.5 w-3.5 animate-spin text-secondary" />,
-  question: <CircleHelp className="h-3.5 w-3.5 text-warning" />,
+  question: <CircleHelp className="h-3.5 w-3.5 text-status-attention" />,
   done: <Check className="h-3.5 w-3.5 text-success" />,
   failed: <X className="h-3.5 w-3.5 text-error" />,
 }
 
 const CHIP_FILL = {
   working: 'bg-surface-sunken',
-  question: 'bg-warning/10',
+  question: 'bg-status-attention/10',
   done: 'bg-success/10',
   failed: 'bg-error/10',
 }

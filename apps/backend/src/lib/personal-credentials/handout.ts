@@ -14,6 +14,7 @@ import {
 import { logError } from '@/lib/observability'
 import { CUSTOM_MCP_PROVIDER, personalCredentials } from '@/models'
 
+import { accountKeyOf } from './account-key'
 import { chooseCredential } from './choose'
 import { refreshGithubToken } from './github'
 import { isGoogleProvider, refreshGoogleToken, teamGoogleClient } from './google'
@@ -26,7 +27,13 @@ import type { GoogleProvider } from './google'
 import type { MicrosoftProvider } from './microsoft'
 import type { PersonalCredential, PersonalCredentialProvider } from '@/models'
 
-export type PersonalToken = { token: string; expiresAt: Date | null; login: string }
+export type PersonalToken = {
+  token: string
+  expiresAt: Date | null
+  login: string
+  /** The account's key, for `handOut`. */
+  account: string
+}
 
 const refreshing = new Map<string, Promise<PersonalToken | null>>()
 
@@ -89,6 +96,7 @@ async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
         token: open(latest.provider, latest.encryptedAccessToken),
         expiresAt: latest.accessTokenExpiresAt,
         login: latest.login,
+        account: accountKeyOf(latest),
       }
     }
     logError('personal_credential.refresh_failed', error, { provider: doc.provider })
@@ -117,7 +125,12 @@ async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
     },
   )
 
-  return { token: tokens.accessToken, expiresAt: tokens.expiresAt, login: doc.login }
+  return {
+    token: tokens.accessToken,
+    expiresAt: tokens.expiresAt,
+    login: doc.login,
+    account: accountKeyOf(doc),
+  }
 }
 
 async function currentToken(doc: PersonalCredential): Promise<PersonalToken | null> {
@@ -128,6 +141,7 @@ async function currentToken(doc: PersonalCredential): Promise<PersonalToken | nu
       token: open(doc.provider, doc.encryptedAccessToken),
       expiresAt: doc.accessTokenExpiresAt,
       login: doc.login,
+      account: accountKeyOf(doc),
     }
   }
   const key = doc._id.toHexString()
@@ -228,7 +242,7 @@ export async function personalCredentialSubjectFor(
   provider: 'github' | 'linear',
   authorization: string | undefined,
   identity?: string,
-): Promise<{ userId: string } | null> {
+): Promise<{ userId: string; sessionId: string } | null> {
   const subject = personalCredentialSubject(authorization, identity)
   const sessionId = subject
     ? verifyPreviewMcpToken(authorization!.slice('Bearer '.length))?.sid
@@ -240,5 +254,5 @@ export async function personalCredentialSubjectFor(
 
   return conversation?.credentialAccess?.teamIdentity?.includes(provider)
     ? null
-    : { userId: subject }
+    : { userId: subject, sessionId }
 }

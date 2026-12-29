@@ -1,6 +1,9 @@
 package ai.nuphos.android.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -28,3 +31,6 @@ val NuphosTypography = Typography(
     labelMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp),
 )
+
+/** Whether the reader chose large text, where a line that is otherwise kept short takes the room it needs. */
+internal val isLargeText: Boolean @Composable @ReadOnlyComposable get() = LocalDensity.current.fontScale > 1.3f

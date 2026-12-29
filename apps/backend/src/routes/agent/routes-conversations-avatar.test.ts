@@ -287,6 +287,13 @@ const createBot = (body: Record<string, unknown> = {}, team = teamId) =>
     body: JSON.stringify(body),
   })
 
+test('a Bot takes a sealed name longer than one in words may be', async () => {
+  const title = `sealed-for:name:e2e1.1.${'A'.repeat(300)}`
+
+  expect(await (await createBot({ title })).json()).toMatchObject({ title })
+  expect((await createBot({ title: 'x'.repeat(121) })).status).toBe(400)
+})
+
 test('"+" on Bots creates a Bot with a name and its derived face, before any message', async () => {
   const response = await createBot()
   const body = (await response.json()) as { sessionId: string; title: string; avatar: string }
@@ -329,6 +336,31 @@ test('an agent token creates a Bot without Full Access, which stays its person�
 
   expect(response.status).toBe(201)
   expect(bypass.get(`${caller}:${sessionId}`)).toBe(false)
+})
+
+test('an agent token creates a Bot without its person’s computers and custom MCP servers', async () => {
+  signedInAs = { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
+  optionsLoad = () =>
+    Promise.resolve({
+      ...options,
+      mcpServers: [{ id: 'srv', name: 'Internal', authType: 'headers' }],
+    } as never)
+  try {
+    expect((await createBot()).status).toBe(201)
+  } finally {
+    optionsLoad = () => Promise.resolve(options)
+  }
+  const { credentialAccess } = shells[0] as { credentialAccess: Record<string, unknown> }
+
+  expect(credentialAccess).toMatchObject({
+    awsRoleIds: ['role-1'],
+    githubInstallationIds: ['github'],
+    deviceIds: [],
+    mcpServerIds: [],
+  })
+  // No "All": it would fill both in again on a later turn.
+  expect(credentialAccess).not.toHaveProperty('allCredentials')
+  expect(credentialAccess).not.toHaveProperty('allDevices')
 })
 
 test('an agent token cannot create a public Bot, which is its person’s to share', async () => {

@@ -233,6 +233,24 @@ test('strings inside a thrown non-Error value are redacted before JSON escaping'
   )
 })
 
+test('a Windows path inside a sentence is redacted in a key and in encoded JSON', () => {
+  for (const path of ['C:\\Users\\Jane Doe\\app\\main.js', 'D:\\work\\jdoe\\secret.txt']) {
+    const encoded = JSON.stringify({ detail: `read ${path} failed` })
+
+    for (const value of [
+      { [`read ${path} failed`]: 1 },
+      { body: encoded },
+      { body: JSON.stringify({ body: encoded }) },
+      encoded,
+    ]) {
+      const { message } = redactedException(value)
+
+      assert.match(message, /read \[redacted_path\]/)
+      assert.doesNotMatch(message, /Doe|jdoe/)
+    }
+  }
+})
+
 test('a thrown non-Error value keeps the rest of its JSON, and its fallback', () => {
   const value = { password: 'hunter2', at: new Date(0), count: 2, account: 123456789012 }
   const cyclic: Record<string, unknown> = {}
@@ -252,4 +270,54 @@ test('a thrown value that is nothing but a path is still redacted whole, spaces 
       .message,
     '{"dir":"[redacted_path]","dll":"[redacted_path]"}',
   )
+})
+
+test('a named field is redacted in JSON at any depth of encoding', () => {
+  // Fictional values.
+  for (const name of ['SecretAccessKey', 'SessionToken', 'aws_session_token', 'password']) {
+    for (let depth = 0; depth < 4; depth++) {
+      const encoded = (value: string) => {
+        let text = JSON.stringify({ [name]: value, next: 'kept' })
+
+        for (let i = 0; i < depth; i++) text = JSON.stringify({ out: text })
+
+        return text
+      }
+
+      for (const value of ['a1B2'.repeat(10), 'with "quotes" inside', 'ends with \\']) {
+        assert.equal(sanitizeReportText(encoded(value)), encoded('[redacted]'))
+      }
+    }
+  }
+})
+
+test('an assignment inside an already hidden value is still followed to its end', () => {
+  // Fictional values.
+  for (const text of [
+    `token: \\'}=token='\\'hidden99}`,
+    String.raw`token\": "a password="hidden99"`,
+    String.raw`secret_key=\"a token='b\"c hidden99'`,
+  ]) {
+    assert.doesNotMatch(sanitizeReportText(text), /hidden99/)
+  }
+})
+
+test('a cut off encoded value ends where the string around it ends', () => {
+  // Fictional values.
+  const cut = String.raw`{"error":"upstream said {\"token\":\"first-m...",`
+
+  for (const rest of [String.raw`"token":"made\"up-tail","region":"kept"}`, `"status":401}`]) {
+    assert.equal(
+      sanitizeReportText(cut + rest),
+      String.raw`{"error":"upstream said {\"token\":\"[redacted]",` +
+        rest.replace(String.raw`made\"up-tail`, '[redacted]'),
+    )
+  }
+})
+
+test('a long run of assignments is redacted in linear time', () => {
+  const started = performance.now()
+
+  assert.equal(sanitizeReportText('token='.repeat(20_000)).startsWith('token=[redacted]'), true)
+  assert.ok(performance.now() - started < 2_000)
 })

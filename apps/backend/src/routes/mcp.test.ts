@@ -159,11 +159,16 @@ test('an OAuth access token acts as its person only while the account stands', a
     signAccessToken({
       userId,
       clientId: 'mcp_client',
+      grantId: 'grant-1',
       resource: mcpResourceUrl(config.auth.publicBaseUrl),
       issuer: config.auth.publicBaseUrl,
+      approvedAt: new Date(),
       ttlSec: 60,
     })
 
+  store.rows.mcp_oauth_connections = [
+    { _id: `${USER.id}:mcp_client`, grantId: 'grant-1', endedAt: null, lastUsedAt: new Date() },
+  ]
   expect(await teamIds(await listTeams(accessToken(USER.id)))).toEqual(['t1', 't2'])
 
   // Deleted, or signed out everywhere since the token was issued.
