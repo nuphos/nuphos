@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { useComposerOverlay } from '../agent/panel/composerOverlay'
+import { AUTO_SCROLL_BOTTOM_THRESHOLD } from '../agent/panel/model'
 
-import { nearBottom, stillStuck } from './followBottom'
+import { stillStuck } from './followBottom'
 
 import type { RefObject } from 'react'
 
@@ -78,8 +79,9 @@ export function useStickToBottom(
  */
 function settle(scroller: HTMLElement, stuck: RefObject<boolean>, lastTop: RefObject<number>) {
   const top = scroller.scrollTop
+  const near = scroller.scrollHeight - top - scroller.clientHeight <= AUTO_SCROLL_BOTTOM_THRESHOLD
 
-  stuck.current = stillStuck(stuck.current, nearBottom(scroller), top, lastTop.current)
+  stuck.current = stillStuck(stuck.current, near, top, lastTop.current)
   scroller.style.overflowAnchor = stuck.current ? 'none' : ''
   lastTop.current = top
 }
