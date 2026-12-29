@@ -304,7 +304,7 @@ describe('OpenAB permission bridge', () => {
         handleTool: () => undefined,
         ...(run ? { run } : {}),
       },
-      { getSessionBypass: async () => true, registerWait: unused, awaitDecision: unused },
+      { turnFullAccess: async () => true, registerWait: unused, awaitDecision: unused },
     )
 
     expect(outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'once' } })
