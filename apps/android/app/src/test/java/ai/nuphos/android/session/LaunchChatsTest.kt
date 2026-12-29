@@ -132,6 +132,21 @@ class LaunchChatsTest {
         assertFalse("no teams twice is no change", chats.settle("token-new", emptySet()))
     }
 
+    /** A removed team takes its own waiting message. Another team's stays, as it is the only copy. */
+    @Test fun aWaitingMessageSurvivesARemovedTeam() {
+        val waiting = LaunchChats.Waiting("msg-1", listOf("first", "second"), "m-0", "team")
+        chats.settle("token-a", setOf("team", "other"))
+        chats.keep("token-a", "team", "ses_1", detail("m-1"))
+        chats.keepWaiting("token-a", "ses_1", waiting)
+        chats.keepWaiting("token-a", "ses_2", waiting.copy(id = "msg-2", teamId = "other"))
+
+        assertTrue(chats.settle("token-a", setOf("team")))
+
+        assertNull("the kept read goes", chats.detail("token-a", "ses_1"))
+        assertEquals("the message stays", waiting, chats.waiting("token-a", "ses_1"))
+        assertNull("the removed team's message goes", chats.waiting("token-a", "ses_2"))
+    }
+
     @Test fun anUnreadableFileIsANormalOpen() {
         chats.write("token-a", "ses_1", "{not json")
         assertNull(chats.detail("token-a", "ses_1"))

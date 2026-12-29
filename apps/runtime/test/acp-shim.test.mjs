@@ -288,6 +288,28 @@ test('OpenCode asks before shell commands, edits, web fetches and Nuphos tool ca
   })
 })
 
+test('OpenCode reads the person’s config for a session without MCP servers, in each directory', async () => {
+  const reads = []
+  const readOpenCodeConfig = async (executable, env, cwd) => {
+    reads.push(cwd)
+    return { permission: cwd === '/other' ? { bash: 'deny' } : {} }
+  }
+  const check = async ({ call }) => {
+    const load = (cwd) =>
+      call('session/load', { ...session('Be Nuphos.'), sessionId: 's1', cwd, mcpServers: [] })
+    await call('initialize', { protocolVersion: 1 })
+    const first = (await load('/work')).result.seen
+    const moved = (await load('/other')).result.seen
+    const bash = (seen) => JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).permission['bash *']
+
+    assert.deepEqual(bash(first), { '*': 'ask' })
+    assert.deepEqual(bash(moved), { '*': 'deny' })
+    assert.notEqual(moved.pid, first.pid)
+    assert.deepEqual(reads, ['/work', '/other'])
+  }
+  await withShim('opencode', check, undefined, undefined, { readOpenCodeConfig })
+})
+
 test('OpenCode asks before the tools of the MCP servers a session opens with', async () => {
   const reads = []
   let theirs = { permission: { team_crm_delete: 'deny' } }
@@ -587,6 +609,43 @@ test('a link the OS refuses never fails the turn, and Windows gets a junction', 
   } finally {
     refused.mock.restore()
     syncBuiltinESMExports()
+  }
+})
+
+test("a conversation moved to another runtime gets that runtime's shared directories", async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-test-'))
+  const shared = join('.local', 'share', 'opencode')
+  const prepare = (runtime) => {
+    const env = { HOME: home, NUPHOS_AGENT_HOME: join(home, runtime) }
+    const { XDG_DATA_HOME } = agentEnv(
+      'opencode',
+      { env: { NUPHOS_SESSION_ID: 'conversation' } },
+      env,
+    )
+    return join(XDG_DATA_HOME, 'opencode')
+  }
+  try {
+    const link = prepare('a')
+    fs.writeFileSync(join(home, 'a', shared, 'auth.json'), 'a')
+
+    // While the first runtime is still there, its login must not follow the conversation.
+    assert.equal(prepare('b'), link)
+    assert.equal(await realpath(link), await realpath(join(home, 'b', shared)))
+    assert.equal(fs.readFileSync(join(home, 'a', shared, 'auth.json'), 'utf8'), 'a')
+
+    // Once it is removed, the link leads nowhere and the agent cannot start (EEXIST).
+    await rm(join(home, 'b'), { recursive: true })
+    prepare('c')
+    assert.equal(await realpath(link), await realpath(join(home, 'c', shared)))
+
+    // A directory the conversation made itself is kept.
+    fs.unlinkSync(link)
+    fs.mkdirSync(link)
+    fs.writeFileSync(join(link, 'own'), '')
+    prepare('a')
+    assert.ok(fs.existsSync(join(link, 'own')))
+  } finally {
+    await rm(home, { recursive: true, force: true })
   }
 })
 

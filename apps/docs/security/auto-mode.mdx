@@ -3,7 +3,7 @@ title: "Auto Mode and Full Access"
 description: "How the agent asks before risky actions, and the per-conversation switch that lets it run without asking."
 ---
 
-[Approvals](/use/approvals) let you review destructive or high-risk cloud
+Outside Full Access, [approvals](/use/approvals) let you review destructive or high-risk cloud
 changes. They are separate from the permission mode, which governs individual
 actions such as running a shell command, editing a file or calling a tool. Not
 every write asks for approval; use provider permissions to enforce a read-only
@@ -52,6 +52,7 @@ way to allow an action, it is denied instead.
   it. In the app, only the conversation's owner can switch it, so a teammate you
   invite there is still asked. In a Discord thread, any linked team member can
   switch it for their own turns with `/nuphos full-access` or `/nuphos auto`.
+- **No approval cards.** The agent also skips the [approvals](/use/approvals) it would ask before risky changes, and the cards to [change team connectors](/connectors/from-a-task). A turn that runs as a team Admin changes connectors at once.
 - **It stays on until you turn it off.** It does not expire.
 - **It leaves a trail.** Turning it on or off is recorded on the conversation,
   and every action it allows is marked as allowed because Full Access is on.
@@ -80,14 +81,6 @@ approve once or deny.
 
 A thread the agent opens starts in its parent conversation's mode. The agent
 can give a thread Full Access only from a conversation that already has it.
-
-One exception: with Nuphos's own Computer Use driver, a call that can take over
-your screen still waits for your approval. That covers foreground input, bringing
-a window to the front, desktop scope, and running a script or replaying a
-recording, because what those do cannot be read in advance. In a turn that an
-event started, such a call is not run unless the event is a message in your own
-Bot chat, where you are asked. A step that succeeded shows whether its input went
-to the background or the foreground, when that is known.
 
 <Warning>
 Full Access means the agent can run destructive work — deleting resources,

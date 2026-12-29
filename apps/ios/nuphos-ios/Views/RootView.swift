@@ -47,6 +47,15 @@ struct RootView: View {
         // This iPhone as a computer follows the signed-in account (off unless the build has the runtime).
         .task(id: "\(session.token ?? "")\n\(session.user?.id ?? "")") {
             ThisIPhone.shared.signedIn(token: session.token, userId: session.user?.id)
+            TeamKeyVault.signedIn(token: session.token, userId: session.user?.id)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { TeamKeyVault.appLeft() }
+            if phase == .active { TeamKeyVault.appBack() }
+        }
+        // The device was locked.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            TeamKeyVault.drop()
         }
         // Team plans bought in the App Store that billing hasn't confirmed yet.
         .task(id: session.token) {

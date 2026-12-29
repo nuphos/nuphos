@@ -66,4 +66,68 @@ class SentAttachmentsTest {
             assertTrue(TransferUpload.display(listOf(ChatPart.Other(JsonValue.parse(raw)!!))).uploads.isEmpty())
         }
     }
+
+    /** A photo part as a client sends it (`file`) or as the backend and Desktop save it (`image`). */
+    private fun photo(name: String?, data: String = "eA==", saved: Boolean = true): ChatPart {
+        val key = if (saved) "fileName" else "filename"
+        val named = name?.let { ""","$key":"$it"""" }.orEmpty()
+        return ChatPart.from(JsonValue.parse(
+            """{"type":"${if (saved) "image" else "file"}","mediaType":"image/jpeg","url":"data:image/jpeg;base64,$data"$named}""")!!)
+    }
+    private fun upload(vararg names: String) = ChatPart.Other(JsonValue.parse(
+        """{"type":"transfer-upload","groupId":"$id","status":"ready","files":[${names.joinToString(",") { """{"fileName":"$it"}""" }}]}""")!!)
+    private fun row(vararg parts: ChatPart) =
+        ChatRow.rows(listOf(ChatMessage(role = ChatMessage.Role.User, parts = parts.toList()))).filterIsInstance<ChatRow.User>().single()
+
+    @Test fun aSavedPhotoIsShownWithItsName() {
+        val row = row(ChatPart.Text(text = "Look at this"), photo("harbour.jpg"))
+        assertEquals("Look at this", row.text)
+        assertEquals(listOf("data:image/jpeg;base64,eA=="), row.images)
+        assertEquals(listOf("harbour.jpg"), row.imageNames)
+    }
+
+    @Test fun aMessageThatIsOnlyASavedPhotoHasARow() {
+        val rows = ChatRow.rows(listOf(ChatMessage(role = ChatMessage.Role.User, parts = listOf(photo("harbour.jpg")))))
+        assertEquals(listOf(1), rows.filterIsInstance<ChatRow.User>().map { it.images.size })
+    }
+
+    @Test fun aSavedPhotoIsShownBesideAnUploadedFile() {
+        val row = row(photo("harbour.jpg"), upload("report.txt"))
+        assertEquals(listOf("harbour.jpg"), row.imageNames)
+        assertEquals(listOf("report.txt"), row.uploads.single().names)
+    }
+
+    @Test fun aPhotoSentBothInlineAndUploadedIsShownOnce() {
+        for (saved in listOf(false, true)) for (sent in listOf(upload("photo.jpg", "report.txt"), ChatPart.Text(text = instruction()))) {
+            val row = row(photo("photo.jpg", saved = saved), sent)
+            assertTrue("saved=$saved", row.images.isEmpty())
+            assertEquals(listOf("photo.jpg", "report.txt"), row.uploads.single().names)
+        }
+    }
+
+    @Test fun aPhotoInALegacyLabelThatCannotBeSplitIsShownOnce() {
+        for (name in listOf("photo.jpg", "Image")) {
+            assertTrue(name, row(photo(name), ChatPart.Text(text = instruction("photo.jpg, notes, draft.txt", 2))).images.isEmpty())
+        }
+    }
+
+    @Test fun aPhotoSavedWithoutAFileNameIsNotShownBesideItsUpload() {
+        for (name in listOf(null, "Image")) {
+            assertTrue("$name", row(photo(name), upload("photo.jpg")).images.isEmpty())
+            assertEquals("$name", 1, row(photo(name), upload("report.txt")).images.size)
+            assertEquals("The upload is the named photo's", listOf(name),
+                row(photo(name, "AA=="), photo("photo.jpg"), upload("photo.jpg")).imageNames)
+        }
+    }
+
+    @Test fun eachUploadHidesOnePhotoOfItsName() {
+        val row = row(photo("image.png", "AA=="), photo("image.png", "AQ=="), upload("image.png"))
+        assertEquals(listOf("data:image/jpeg;base64,AQ=="), row.images)
+    }
+
+    @Test fun aSavedPhotoIsWrittenBackAsItWasSaved() {
+        val saved = JsonValue.parse(
+            """{"type":"image","mediaType":"image/jpeg","url":"data:image/jpeg;base64,eA==","fileName":"harbour.jpg","path":"/tmp/harbour.jpg"}""")!!
+        assertEquals(saved, ChatPart.from(saved).json)
+    }
 }

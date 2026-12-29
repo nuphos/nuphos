@@ -10,7 +10,8 @@ import { cutUnsealed } from '@/lib/identity/encryption'
 import { logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
 
-import { parkedFor, wakeUpKey } from './pending-message-types'
+import { ENQUEUE_SCRIPT } from './pending-enqueue-script'
+import { differentSend, parkedFor, wakeUpKey } from './pending-message-types'
 
 export { renderInjectedUserMessages } from './pending-message-render'
 
@@ -65,15 +66,18 @@ export function buildPendingUserMessage(args: {
   }
 }
 
-const seenKey = (messageId: string) => `atlas:agentrun-pending-seen:${messageId}`
+// Per session and content: only a copy of this very message counts as having seen it.
+const seenKey = (userId: string, sessionId: string, message: PendingUserMessage) =>
+  `atlas:agentrun-pending-seen:${userId}:${sessionId}:${message.id}:${message.contentHash ?? ''}`
 
 /** False when the message could not be parked anywhere — the caller must not
- *  report it as queued. */
+ *  report it as queued. 'conflict' when a different message waits under its id,
+ *  which stays as it is. */
 export async function enqueuePendingUserMessage(
   userId: string,
   sessionId: string,
   message: PendingUserMessage,
-): Promise<boolean> {
+): Promise<boolean | 'conflict'> {
   const key = pendingKey(userId, sessionId)
   const wakeUp = wakeUpKey(message)
 
@@ -83,7 +87,9 @@ export async function enqueuePendingUserMessage(
   if (!config.redis.enabled) {
     const queue = localQueues.get(key) ?? []
 
-    if (wakeUp && queue.some((parked) => wakeUpKey(parked) === wakeUp)) return true
+    const same = wakeUp ? queue.find((parked) => wakeUpKey(parked) === wakeUp) : undefined
+
+    if (same) return differentSend(same, message) ? 'conflict' : true
     queue.push(message)
     localQueues.set(key, queue)
 
@@ -91,36 +97,30 @@ export async function enqueuePendingUserMessage(
   }
   const stored = await tryRedis((c) =>
     c.eval(
-      `
-        redis.call('SADD', KEYS[2], ARGV[3])
-        redis.call('SET', KEYS[3], 1, 'EX', 600)
-        for _, raw in ipairs(ARGV[2] ~= '' and redis.call('LRANGE', KEYS[1], 0, -1) or {}) do
-          local ok, item = pcall(cjson.decode, raw)
-          if ok and type(item) == 'table' and (item.source == 'app' and 'app ' .. tostring(item.id)
-            or item.source == 'agent.resource' and type(item.metadata) == 'table'
-            and tostring(item.metadata.resourceUrl) .. ' ' .. tostring(item.renderedText)) == ARGV[2] then
-            return 1
-          end
-        end
-        redis.call('RPUSH', KEYS[1], ARGV[1])
-        return 1
-      `,
+      ENQUEUE_SCRIPT,
       3,
       key,
       QUEUED_SESSIONS_KEY,
-      seenKey(message.id),
+      seenKey(userId, sessionId, message),
       JSON.stringify(message),
       wakeUp,
       queuedSession(userId, sessionId),
+      message.contentHash ?? '',
     ),
   )
 
   if (stored === 1) return true
+  if (stored === 2) return 'conflict'
   // No reply is not "not stored": the push may still land, and Redis runs the withdraw after
-  // it. Gone but seen means a turn already took it, so it will run.
-  const withdrawn = await removePendingUserMessage(userId, sessionId, message.id)
+  // it. Gone but seen means a turn already took it, so it will run. Withdrawn by value: another
+  // entry under this id is not ours to remove.
+  const withdrawn = await tryRedis((c) => c.lrem(key, 1, JSON.stringify(message)))
 
-  if (!withdrawn && (await tryRedis((c) => c.exists(seenKey(message.id)))) === 1) return true
+  if (
+    withdrawn !== 1 &&
+    (await tryRedis((c) => c.exists(seenKey(userId, sessionId, message)))) === 1
+  )
+    return true
   logEvent('error', 'agent.pending_messages.enqueue_failed', {
     user_id: userId,
     session_id: sessionId,

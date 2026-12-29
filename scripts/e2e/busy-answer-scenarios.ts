@@ -25,7 +25,7 @@ export const busyAnswerScenarios: Scenario[] = [
       const asked = calls('request_user_decision').length
       const ask = {
         label: 'Ask',
-        category: 'approval',
+        category: 'preference',
         question: QUESTION,
         body: 'The draft is ready.',
         options: ['Post', 'Wait'],
