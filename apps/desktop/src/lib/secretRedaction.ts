@@ -87,10 +87,10 @@ function unquotedEnd(value: string, start: number) {
   return end
 }
 
-// In `\ntoken=` the `n` reads as the first letter of the field's name.
+// In `\ntoken=` the `n`, or in `[mtoken=` the `m`, reads as part of the field's name.
 function isSecretField(field: string, before: string | undefined) {
   const name = field.toLowerCase().replaceAll('-', '_')
-  const escaped = before === '\\' && /^[nrt]/.test(name)
+  const escaped = /^(\\[nrt]|[[;]m)/.test(`${before}${name}`)
 
   return SECRET_FIELDS.has(name) || (escaped && SECRET_FIELDS.has(name.slice(1)))
 }
