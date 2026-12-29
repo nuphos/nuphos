@@ -752,7 +752,8 @@ so its config, MCP servers and sessions stay apart from the terminal's:
 `~/.grok/auth.json`, `~/.dsh/.credentials.yaml`, `~/.hermes/auth.json`,
 Cursor's `auth.json` (`~/.cursor` on macOS, `~/.config/cursor`
 elsewhere), CodeBuddy's `Tencent-Cloud.coding-copilot.info` under its data directory, and
-MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/en/mcode-public`.
+MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/{en,cn}/mcode-public`
+with its region choice, `~/.minimax/preferences/mcode-region.json`.
 Only a file the terminal has is linked, never copied, so a sign-in made from Nuphos stays in
 the runtime's home. DeepSeek Harness takes its route from the `acp` profile, not the login, so a
 linked OpenCode Go or DeepSeek account login gets the profile overlay a sign-in from Nuphos

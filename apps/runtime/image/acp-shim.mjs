@@ -30,6 +30,7 @@ import {
   copilotRefusal,
 } from './copilot-session.mjs'
 import { hermesProfile } from './hermes-session.mjs'
+import { minimaxRegion } from './minimax-auth.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import {
   openCodeBuild,
@@ -291,7 +292,12 @@ export const PROVIDERS = {
   minimax: {
     name: 'MiniMax Code',
     command: ['mcode', 'acp'],
-    home: () => ({}),
+    // The signed-in region: by itself the CLI may take the other one.
+    home: (providerHome) => {
+      const region = minimaxRegion(providerHome)
+
+      return region ? { MAVIS_REGION: region } : {}
+    },
     // Its login and sessions (minimax-login.mjs), under the OS home.
     shared: ['.minimax'],
     instruct: null,

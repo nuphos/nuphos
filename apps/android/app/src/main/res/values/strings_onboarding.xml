@@ -142,7 +142,7 @@
     <string name="onboarding_ai_plan_pi">A model provider’s API key or sign-in</string>
     <string name="onboarding_ai_plan_cursor">Cursor account</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy account</string>
-    <string name="onboarding_ai_plan_minimax">MiniMax global account</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax account</string>
     <string name="onboarding_ai_plan_copilot">GitHub Copilot plan</string>
     <string name="onboarding_ai_plan_omp">A model provider’s API key or sign-in</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
