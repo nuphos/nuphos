@@ -4,6 +4,7 @@ import { runtimeStateOf, subscribeRuntimeStates } from '../../lib/agentRuntimeSt
 
 import { ownsBot } from './botChannel'
 import { BotDetailsPanel } from './BotDetails'
+import { listedConversation } from './channelShared'
 import { useBotCredentials } from './useBotCredentials'
 import { useBotRuntimeControl } from './useBotRuntimeControl'
 
@@ -42,7 +43,11 @@ export function GroupBotDetails({
       bot={bot}
       asked={named}
       readable={owned}
-      title={agents.find((agent) => agent.sessionId === bot)?.title ?? ''}
+      title={
+        agents.find((agent) => agent.sessionId === bot)?.title ??
+        listedConversation(teamId, bot)?.title ??
+        ''
+      }
       agents={agents}
       loading={false}
       owned={owned}
