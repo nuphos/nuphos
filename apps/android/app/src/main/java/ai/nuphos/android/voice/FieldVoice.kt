@@ -101,9 +101,12 @@ fun rememberFieldVoice(owner: Any?, teamId: String?, enabled: Boolean, accountId
         voice.checkAccess(::record)
     }
     val view = LocalView.current
-    DisposableEffect(voice.phase == VoiceInput.Phase.Recording, view) {
+    val recording = voice.phase == VoiceInput.Phase.Recording
+    // The fields of a page share the view: one that is not recording must not save or restore what another set.
+    DisposableEffect(recording, view) {
+        if (!recording) return@DisposableEffect onDispose {}
         val previous = view.keepScreenOn
-        if (voice.phase == VoiceInput.Phase.Recording) view.keepScreenOn = true
+        view.keepScreenOn = true
         onDispose { view.keepScreenOn = previous }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

@@ -24,6 +24,7 @@ import ai.nuphos.android.voice.VoiceSettings
 import ai.nuphos.android.voice.VoiceTake
 import ai.nuphos.android.voice.WhisperTransport
 import android.graphics.Bitmap
+import android.view.View
 import android.view.WindowInsets
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
@@ -90,6 +92,7 @@ class InboxVoiceAnswerFixtureDeviceTest {
     private var permissionRequests = 0
     private var granted = true
     private lateinit var savedAccess: Any
+    private lateinit var view: View
     private var fixtureStore: AgentStore? = null
     private var fixtureAuth: AuthSession? = null
 
@@ -140,6 +143,7 @@ class InboxVoiceAnswerFixtureDeviceTest {
             compose.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         compose.setContent {
+            view = LocalView.current
             val context = LocalContext.current
             val services = remember {
                 VoiceServices(object : VoiceSettings { override var prompt = "" }, transport,
@@ -430,6 +434,35 @@ class InboxVoiceAnswerFixtureDeviceTest {
         assertEquals(1, takes.size)
         assertTrue(sent.isEmpty())
         capture("form")
+    }
+
+    /** The questions of a form share the view: only a recording keeps the screen on, whichever fields open or close. */
+    @Test fun aFormLetsTheScreenTurnOffAfterRecording() {
+        inbox(plan)
+        open(plan)
+        fun other(index: Int) = compose.onAllNodesWithTag("bot-question-other")[index].performScrollTo().performClick()
+        fun screenStaysOn() = compose.runOnIdle { view.keepScreenOn }
+        fun cancel() = compose.onNodeWithContentDescription("Cancel voice input").performScrollTo().performClick()
+        other(0)
+        record()
+        assertTrue("The screen may turn off while recording", screenStaysOn())
+        other(1)
+        answer().assertExists()
+        cancel()
+        assertFalse("The screen stays on after recording", screenStaysOn())
+        other(1)
+        assertFalse("The screen stays on after closing the other field", screenStaysOn())
+        // One field after the other.
+        other(1)
+        for (index in 0..1) {
+            assertMicrophones(2)
+            microphones()[index].performScrollTo().performClick()
+            compose.waitUntil(5_000) { takes.last().recording }
+            assertEquals(index + 2, takes.size)
+            assertTrue("The screen may turn off while field $index records", screenStaysOn())
+            cancel()
+            assertFalse("The screen stays on after field $index", screenStaysOn())
+        }
     }
 
     @Test fun microphoneAndSendFitWithLargeTextAboveTheKeyboard() {
