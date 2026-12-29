@@ -13,6 +13,7 @@ mock.module('electron', {
       },
     },
     BrowserWindow: { fromWebContents: () => null },
+    nativeTheme: { shouldUseDarkColors: false },
   },
 })
 

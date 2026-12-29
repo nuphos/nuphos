@@ -200,12 +200,6 @@ export function observeAutonomousUpdates(session: TeamSession): void {
           : snapshot.state,
       }
     }
-    // Legacy usage frames are accounting, never session lifecycle.
-    if (
-      update.kind === 'complete' &&
-      (update.origin as { kind?: string } | undefined)?.kind !== 'async-task'
-    )
-      return
     if (update.kind === 'async-task') {
       observeCodexAsyncTask(session, update)
 
@@ -288,6 +282,12 @@ export function observeAutonomousUpdates(session: TeamSession): void {
   const stopUpdates = session.client.onSessionUpdate(session.openabSessionId, (update) => {
     // Native-provider idle may precede gateway completion and buffered text, so it ends no text.
     if (update.kind === 'status' && session.runtimeProjectionObserved) return
+    // Legacy usage frames are accounting, never session lifecycle.
+    if (
+      update.kind === 'complete' &&
+      (update.origin as { kind?: string } | undefined)?.kind !== 'async-task'
+    )
+      return
     live.deliver(update)
   })
 

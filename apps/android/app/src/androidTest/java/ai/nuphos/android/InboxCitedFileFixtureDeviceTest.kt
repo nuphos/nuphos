@@ -78,7 +78,7 @@ class InboxCitedFileFixtureDeviceTest {
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup = error("Not a channel in this fixture")
         override suspend fun upload(attachments: List<ComposerAttachment>): String = error("Not posting in this fixture")
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("Not posting in this fixture")
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
         override suspend fun pending() = asked
     }
 

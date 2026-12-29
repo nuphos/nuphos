@@ -1,21 +1,14 @@
-// The E2E Bot and the chain of scenarios in its chat, which CI runs as a part of its own.
+// The E2E Bot the scenarios in its chat start from; CI runs those as parts of their own.
 import { agentEvents } from './agent-log.ts'
-import { botDmScenarios } from './bot-dm-scenarios.ts'
-import { botUnreadScenarios } from './bot-unread-scenarios.ts'
-import { botWorkingDotsScenarios } from './bot-working-dots-scenarios.ts'
-import { channelAwayScenarios } from './channel-away-scenarios.ts'
-import { channelRestartScenarios } from './channel-restart-scenarios.ts'
-import { channelScenarios } from './channel-scenarios.ts'
 import { checkDecisionOutline, checkOutgoingChip } from './chat-presentation.ts'
 import { checkDropFrame } from './drop-overlay-scenarios.ts'
 import { artifacts, until } from './processes.ts'
-import { replyDiskScenario } from './reply-disk-scenario.ts'
 import { newTask, pickAgent, send, transcriptPost } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
 // The flow #2412 was reported in: a Bot's credential question with choices, answered in its chat.
-// Later scenarios in both the first part and the Bot chats need this Bot.
+// Later scenarios in both part 1b and the Bot chats need this Bot.
 export const createBotScenario: Scenario = {
   name: 'create a Bot, talk to it in its chat, and answer its question there',
   run: async (page, stack) => {
@@ -67,15 +60,3 @@ export const finishBotSetupScenario: Scenario = {
       .waitFor({ state: 'hidden' })
   },
 }
-
-// One run of scenarios in the chat of the Bot created above, each picking up where the one
-// before left it. CI runs them on a runner of their own (E2E_SHARD=bots).
-export const botChatScenarios: Scenario[] = [
-  { name: 'a reply and low disk warning remain visible together', run: replyDiskScenario },
-  ...botUnreadScenarios,
-  ...botDmScenarios,
-  ...channelScenarios,
-  ...botWorkingDotsScenarios,
-  ...channelAwayScenarios,
-  ...channelRestartScenarios,
-]

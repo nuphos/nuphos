@@ -4,6 +4,7 @@ import { getConnInfo } from 'hono/bun'
 
 import { config } from '@/config'
 import { logEvent } from '@/lib/observability'
+import { redactPath } from '@/otel/url'
 
 import type { ClientIpSource } from '@/config/core'
 import type { Context } from 'hono'
@@ -21,7 +22,7 @@ function reportUnresolvedClientIp(c: Context, source: ClientIpSource): void {
   reportedUnresolvedClientIp = true
   logEvent('warn', 'http.client_ip.unresolved', {
     source: source.kind === 'forwarded' ? `forwarded:${String(source.hops)}` : source.kind,
-    path: c.req.path,
+    path: redactPath(c.req.path),
   })
 }
 

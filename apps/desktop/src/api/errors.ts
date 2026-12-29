@@ -31,6 +31,19 @@ export function parseAtlasError(e: unknown): AtlasError {
   return { message: raw }
 }
 
+// `ipcRenderer.invoke` rejections arrive as
+// `Error invoking remote method 'agent:foo': Error: <message>`.
+const IPC_WRAPPER = /^Error invoking remote method '[^']*':\s*(?:[A-Za-z]*Error:\s*)?/
+
+/** The message a failed IPC call carried, without Electron's wrapper or the backend's
+ *  structured error encoding (a failed apply or status call arrives encoded). */
+export const ipcErrorMessage = (cause: unknown, fallback: string) => {
+  const message =
+    cause instanceof Error ? parseAtlasError(cause).message.replace(IPC_WRAPPER, '').trim() : ''
+
+  return message || fallback
+}
+
 // Transient network-layer failures: offline, DNS lookup failure, connection
 // refused/reset/timeout, or a request that exceeded its `AbortSignal.timeout()`
 // budget. The main-process `fetch` surfaces these as a raw `TypeError: fetch

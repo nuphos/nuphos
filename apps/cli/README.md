@@ -62,6 +62,8 @@ nuphos agents "Claude Code" --login   # sign a Cloud runtime in again
 
 Rent a computer from Nuphos or connect your own in Nuphos. Signing in
 opens the provider's page; paste the code it shows back into the terminal.
+An agent that asks questions first, such as OpenCode, asks them there too: pick
+from the list by number or name, and type a key without it being shown.
 
 Every TUI action is also a command that needs no terminal, for scripts and
 other agents. `--json` prints machine-readable output.
