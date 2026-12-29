@@ -271,6 +271,124 @@ test('tokens are redacted before sealing, even split across chunks and flushes',
   assert.equal(opened(out, 1), '[redacted] and [redacted]')
 })
 
+test('a runtime skills token that arrives in two parts is replaced whole', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const token = `nuphos-runtime-skills-v1.c2tpbGxz.1700000000000.${'c'.repeat(43)}`
+  const { out, reply, ask, socket } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(chunk(`token ${token.slice(0, 30)}`))
+  t.mock.timers.tick(100)
+  reply(chunk(`${token.slice(30)} done`))
+  socket.close()
+  assert.equal(out.map((_, at) => opened(out, at)).join(''), 'token [redacted] done')
+})
+
+/** The opened text of every message chunk in `out`, in order. */
+const said = (out: unknown[]) =>
+  out
+    .map((frame) => (frame as { params?: { update?: Record<string, any> } }).params?.update)
+    .filter((one) => one?.sessionUpdate === 'agent_message_chunk')
+    .map((one) => open(one!.content.text))
+    .join('')
+const toolCall = {
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', toolCallId: 't' } },
+}
+const ending = { jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } }
+
+const SKILLS = 'nuphos-runtime-skills-v1.abcdefghij'
+const state = (name: string) => ({
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: {
+    sessionId: 's1',
+    update: { sessionUpdate: 'runtime_state', snapshot: { state: name } },
+  },
+})
+
+test('tokens are redacted with other frames between their chunks', async () => {
+  const between = [
+    toolCall,
+    chunk('hm', 'agent_thought_chunk'),
+    state('active'),
+    { jsonrpc: '2.0', id: 9, error: { code: -32000, message: 'refused' } },
+    { jsonrpc: '2.0', id: 2, result: { stopReason: 'end_turn' } },
+  ]
+  const cuts = [
+    ...[3, 14, 30, JWT.length - 5].map((at) => [JWT, at] as const),
+    ...[7, 30].map((at) => [SKILLS, at] as const),
+  ]
+
+  for (const frame of between)
+    for (const [token, at] of cuts) {
+      const { out, reply, ask } = setup()
+
+      await ask(prompt(seal('go')))
+      // Another session's turn, which the last frame above ends.
+      await ask(prompt(seal('go'), E2E, 2, 's2'))
+      reply(chunk(`token ${token.slice(0, at)}`))
+      reply(frame)
+      reply(chunk(`${token.slice(at)} done`))
+      reply(ending)
+      assert.equal(said(out), 'token [redacted] done')
+    }
+})
+
+test('tokens are redacted where a connection or a reply ends', async () => {
+  for (const last of [ending, state('idle'), state('interrupted'), 'close' as const]) {
+    const { out, reply, ask, socket } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk(`token ${JWT.slice(0, -5)}`))
+    reply(toolCall)
+    if (last === 'close') socket.close()
+    else reply(last)
+    assert.equal(said(out), 'token [redacted]')
+  }
+})
+
+test('words at the end of a chunk stay before the frame that follows them', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const replies = [
+    ['Let me run'],
+    ['Let me s', 'ee'],
+    ['look at nuphos/nuphos'],
+    ['see https://nuphos.ai/teams'],
+    ['open nuphos'],
+    ['option n'],
+  ]
+
+  for (const pieces of replies) {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    for (const piece of pieces) {
+      reply(chunk(piece))
+      t.mock.timers.tick(100)
+    }
+    reply(toolCall)
+    assert.equal(said(out), pieces.join(''))
+  }
+})
+
+test('a new message does not take the words that ended the one before', async () => {
+  const { out, reply, ask } = setup()
+  const inMessage = (messageId: string, text: string) => {
+    const frame = chunk(text)
+
+    return { ...frame, params: { ...frame.params, update: { ...frame.params.update, messageId } } }
+  }
+
+  await ask(prompt(seal('go')))
+  reply(inMessage('m1', 'ends at nuphos/nuphos'))
+  reply(inMessage('m2', 'Next message'))
+  reply(ending)
+  assert.equal(opened(out, 0), 'ends at nuphos/nuphos')
+  assert.equal(opened(out, 1), 'Next message')
+})
+
 test('chunks of another shape or session are not merged', async () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const { out, reply, ask } = setup()
@@ -302,12 +420,12 @@ test('a steer’s echo goes back sealed as the steer came, and any other echo se
     params: { sessionId: 's1', messageId: 'm1', prompt: [{ type: 'text', text: steer }] },
   })
   echo('m1', 'rotate the db password\n\n[Attached: plan.pdf]')
-  echo('m2', 'never steered')
+  echo('m2', `never steered ${JWT}`)
   const texts = out.map((frame) => (update(frame) as unknown as { text: string }).text)
 
   assert.equal(texts[0], steer)
   assert.match(texts[1] ?? '', /^e2e1\.1\.[\w-]+$/)
-  assert.equal(open(texts[1] ?? ''), 'never steered')
+  assert.equal(open(texts[1] ?? ''), 'never steered [redacted]')
 })
 
 test('an MCP call keeps the name its input gives, and any other title goes by its kind', async () => {
