@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">Butuh waktu lebih lama dari biasanya</string>
     <string name="onboarding_claim_ready">Siap</string>
     <string name="onboarding_claim_instabox_body">InstaBox menjalankan komputer. Komputer Nuphos Anda adalah salah satunya, jadi Bot menyimpan file dan alat di satu tempat dan tetap bekerja saat ponsel terkunci.</string>
-    <string name="onboarding_claim_instabox_visit">Kunjungi instabox.sh</string>
     <string name="onboarding_claim_failed">Komputer gratis Anda tidak menyala. Anda bisa memakai komputer sendiri.</string>
     <string name="onboarding_claim_nubie_failed">Tidak dapat menyiapkan Nubie. Coba lagi.</string>
     <string name="onboarding_connector_connect">Hubungkan %1$s</string>
@@ -137,11 +136,8 @@
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">Menyiapkan komputer Anda…</string>
     <string name="onboarding_ai_retry">Coba lagi</string>
-    <string name="onboarding_ai_nosub_title">Anda memerlukan langganan AI</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos tidak menyertakan kuota AI. Bot memakai paket Anda sendiri. Berlangganan dulu di penyedia, lalu kembali ke sini. Kemajuan Anda tersimpan.</string>
-    <string name="onboarding_ai_nosub_chatgpt">Buka chatgpt.com (Plus, Pro, Team, atau Enterprise)</string>
-    <string name="onboarding_ai_nosub_claude">Buka claude.ai (Pro, Max, atau Team)</string>
-    <string name="onboarding_ai_nosub_other">Penyedia lain, seperti Grok dan CodeBuddy, memakai akun masing-masing.</string>
+    <string name="onboarding_ai_nosub_title">Langganan AI</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos tidak menyertakan penggunaan AI. Bot Anda memakai langganan milik Anda sendiri. Setelah Anda memilikinya, kembali ke sini untuk menghubungkannya.</string>
     <string name="onboarding_ai_nosub_back">Kembali</string>
     <string name="onboarding_ai_gpt_title">Aktifkan dulu masuk dengan kode perangkat</string>
     <string name="onboarding_ai_gpt_detail">Pengaturan sekali saja di ChatGPT. Sekitar satu menit.</string>

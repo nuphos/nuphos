@@ -122,6 +122,17 @@ Nuphos 工具使用的设置和运行环境的其他部分相同：
 
     然后退出并重新打开 Nuphos 应用。
   </Accordion>
+  <Accordion title="在你自己的服务器上">
+    在服务器的 shell 里设置，再运行一次 `nuphos agent`：
+
+    ```bash
+    export HTTPS_PROXY=http://proxy.example.com:3128
+    export NODE_EXTRA_CA_CERTS=/path/to/gateway-ca.pem
+    nuphos agent
+    ```
+
+    证书请用绝对路径。在使用 systemd 的 Linux 和 macOS 上，后台服务会保留你上次运行 `nuphos agent` 时 shell 里的值。要更改或移除时，先在 shell 里改好，再运行一次 `nuphos agent`。
+  </Accordion>
   <Accordion title="在 Docker 中运行的运行环境">
     把它们加进启动容器时用的 `nuphos.env`，并让容器内能读到证书：
 

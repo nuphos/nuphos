@@ -66,7 +66,7 @@ function mayGoOn(run: string): boolean {
   return pendingTokenStart(rest) < rest.length
 }
 
-function heldBack(emit: EmitText) {
+function heldBack(emit: EmitText): TextStream {
   const owners = textOwners(emit)
   // The last characters already sent, or replaced: a token split right after them still matches.
   let sent = ''
@@ -79,6 +79,8 @@ function heldBack(emit: EmitText) {
   let marked = false
   // How much was sent since the cut.
   let sentAfter = 0
+  // What may still go out unread after cut-off tokens. Other text or a flush renews it.
+  let allowance = SHORT_CHARS
   let messageId: string | undefined
 
   const carry = (text: string) => {
@@ -122,10 +124,11 @@ function heldBack(emit: EmitText) {
       if (cutOff) {
         sent = goesOnIn(sent, held + text)
         cutOff = sent !== ''
-        if (cutOff && sentAfter + held.length + text.length <= SHORT_CHARS) {
+        if (cutOff && held.length + text.length <= allowance) {
           owners.consume(text)
           sent += text
           sentAfter += text.length
+          allowance -= text.length
 
           return
         }
@@ -150,6 +153,7 @@ function heldBack(emit: EmitText) {
         owners.consume(fresh.slice(0, cut))
         sent = (context + fresh.slice(0, cut)).slice(-SENT_CHARS)
         cutOff = false
+        if (all === raw) allowance = SHORT_CHARS
       }
     },
     flush() {
@@ -165,6 +169,7 @@ function heldBack(emit: EmitText) {
       held = ''
       boundary()
       marked = false
+      allowance = SHORT_CHARS
     },
   }
 }
@@ -174,14 +179,10 @@ const withoutKeys = (emit: EmitText) => failClosed(checkedForKeys, emit)
 
 function checkedForKeys(emit: EmitText): TextStream {
   const shapes = streamedKeyShapes(emit)
-  const signed = heldBack((text, metadata) => {
-    shapes.push(text, metadata)
-  })
+  const signed = heldBack(shapes.push)
 
   return {
-    push: (text, metadata) => {
-      signed.push(text, metadata)
-    },
+    push: signed.push,
     boundary: () => {
       signed.boundary()
       shapes.boundary()
@@ -213,12 +214,10 @@ const sessionTerminalRedactors = new WeakMap<object, TerminalOutputRedactor>()
 
 /** Shared per-session terminal redactor so prompt and autonomous updates share stream state. */
 export function sessionTerminalRedactor(session: object): TerminalOutputRedactor {
-  let redactor = sessionTerminalRedactors.get(session)
+  const redactor =
+    sessionTerminalRedactors.get(session) ?? createTerminalOutputRedactor(withoutKeys)
 
-  if (!redactor) {
-    redactor = createTerminalOutputRedactor(withoutKeys)
-    sessionTerminalRedactors.set(session, redactor)
-  }
+  sessionTerminalRedactors.set(session, redactor)
 
   return redactor
 }
@@ -283,9 +282,14 @@ export function redactStreamedUpdates(
               : redactedTool,
         })
       } else {
-        if (turnEnds(update)) flush()
-        text.boundary()
-        thought.boundary()
+        const ends = turnEnds(update)
+
+        if (ends) flush()
+        // The state of a turn that goes on is not shown between two pieces of its text.
+        if (ends || update.kind !== 'agent' || update.update.kind !== 'runtime-state') {
+          text.boundary()
+          thought.boundary()
+        }
         // Every other update arrives whole.
         handler(redactTokenShapesIn(update, sealed()))
       }

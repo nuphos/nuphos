@@ -26,6 +26,8 @@ export const KEYS: [kind: string, key: string][] = [
 
 const ESC = '\u001b'
 
+const OCTAL_RESET = String.raw`\033[0m`
+
 /** What a terminal acts on and does not show. */
 export const CODES: Record<string, string> = {
   color: `${ESC}[01;31m`,
@@ -49,4 +51,6 @@ export const CODES: Record<string, string> = {
   'written as \\e': String.raw`\e[0;32m`,
   'written as ^[': '^[[32m',
   'percent-encoded': '%1B%5B32m',
+  'link written as \\u001b, then a color': String.raw`\u001b]8;;\u001b\\\u001b[0m`,
+  'link, then a color written as \\033': `${ESC}]8;;${ESC}\\${OCTAL_RESET}`,
 }

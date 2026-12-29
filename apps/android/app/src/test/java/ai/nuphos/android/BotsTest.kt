@@ -137,6 +137,24 @@ class BotsTest {
         }
         Unit
     }
+    /** A Bot's photo goes to the route Desktop uses as raw bytes, and the URL the server now serves it from comes back. */
+    @Test fun uploadingABotsPhotoSendsTheImageAndReturnsItsUrl() = runBlocking {
+        val image = byteArrayOf(1, 2, 3)
+        val served = "https://api.example.test/avatars/${"a".repeat(24)}/${"b".repeat(64)}.webp"
+        var sent: ByteArray? = null
+        val url = BotActions.uploadPhoto("synthetic", "team", "bot /", image) { method, path, token, query, bytes ->
+            assertEquals("PUT", method); assertEquals("agent/conversations/bot%20%2F/avatar/image", path)
+            assertEquals("synthetic", token); assertEquals(listOf("teamId" to "team"), query)
+            sent = bytes
+            """{"avatar":"$served"}"""
+        }
+        assertEquals(served, url)
+        assertArrayEquals(image, sent)
+        assertThrows(NuphosApi.Failure.InvalidResponse::class.java) {
+            runBlocking { BotActions.uploadPhoto("synthetic", "team", "bot", image) { _, _, _, _, _ -> "{}" } }
+        }
+        Unit
+    }
     /** A refusal keeps the server's own reason, which Bot details shows under the field. */
     @Test fun aRefusedSaveCarriesTheServersReason() {
         val refused = ai.nuphos.android.data.AgentChatApi.conflict(400,

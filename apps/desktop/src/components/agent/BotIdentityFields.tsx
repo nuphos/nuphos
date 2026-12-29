@@ -72,7 +72,7 @@ export function BotIdentityFields({
         title={t('Change avatar')}
         disabled={busy || identityLocked}
         onClick={() => setPicking(true)}
-        className="group relative self-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus disabled:cursor-default"
+        className="group relative self-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-line-focus disabled:cursor-default"
       >
         {face('size-16')}
         {/* Says the face is editable; a bare avatar doesn't read as a button. */}

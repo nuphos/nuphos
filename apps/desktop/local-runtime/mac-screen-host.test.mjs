@@ -427,6 +427,7 @@ test(
         'import AppKit',
         'import CoreMedia',
         'import ScreenCaptureKit',
+        'func leave(_ code: Int32) -> Never { exit(code) }',
         'let parent: pid_t = 1',
         ...source
           .split('\n')
@@ -568,7 +569,7 @@ nonisolated final class SCStream: @unchecked Sendable {
     func startCapture(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { completionHandler(startError) }
     func stopCapture(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { fail(); completionHandler(nil) }
     func updateConfiguration(_ config: SCStreamConfiguration, completionHandler: @escaping @Sendable ((any Error)?) -> Void) { completionHandler(nil) }
-    func fail() { delegate?.stream(self, didStopWithError: error(.systemStoppedStream)) }
+    func fail(_ code: SCStreamError.Code = .systemStoppedStream) { delegate?.stream(self, didStopWithError: error(code)) }
 }
 func error(_ code: SCStreamError.Code) -> any Error { NSError(domain: SCStreamErrorDomain, code: code.rawValue) }
 `
@@ -588,6 +589,7 @@ test(
         'import ScreenCaptureKit',
         'import VideoToolbox',
         'func fail(_ message: String) -> Never { fatalError(message) }',
+        'func leave(_ code: Int32 = 0) -> Never { print("host exits \\(code)"); exit(0) }',
         'let parent: pid_t = 1',
         ...source
           .split('\n')
@@ -617,6 +619,9 @@ test(
         'watch("replaced", sending: [251, 0, 0, 0, 0, 0, 0, 0]) { streams[0].fail() }',
         'startError = error(.failedToStart)',
         'watch("refused")',
+        // Stop Sharing ends the host itself, with the code mac-screen.ts knows it by.
+        'startError = nil',
+        'watch("stopped by the user") { streams[0].fail(.userStopped) }',
       ].join('\n'),
     )
     execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'capture'), program], {
@@ -629,6 +634,7 @@ test(
         'stopped: closed after 1',
         'replaced: open after 2',
         'refused: closed after 1',
+        'host exits 3',
       ],
     )
   },

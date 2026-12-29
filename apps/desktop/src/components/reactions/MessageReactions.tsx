@@ -81,7 +81,7 @@ export function ReactionChips({
                 })}
                 onClick={() => target && void setReaction(target, messageId, group.emoji, !mine)}
                 className={clsx(
-                  'inline-flex h-7 items-center gap-0.5 rounded-full border px-2.5 text-[12px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-line-focus',
+                  'inline-flex h-7 items-center gap-0.5 rounded-full border px-2.5 text-[12px] tabular-nums outline-none focus-visible:ring-1 focus-visible:ring-line-focus',
                   mine
                     ? 'border-transparent bg-data-1/10 text-link'
                     : 'border-line-control/60 text-secondary',

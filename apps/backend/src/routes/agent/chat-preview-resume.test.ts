@@ -320,6 +320,8 @@ describe('awaitAdoptedPreviewRun', () => {
       withRedis: ((op: (redis: unknown) => unknown) =>
         Promise.resolve(
           op({
+            get: (key: string) =>
+              Promise.resolve(key === 'atlas:agentrun-active:u1:s1:reservation' ? 'claim' : null),
             set: (...args: unknown[]) => {
               setCalls.push(args)
 
@@ -330,13 +332,14 @@ describe('awaitAdoptedPreviewRun', () => {
     })
     const startedAt = Date.now()
 
-    expect(await awaitAdoptedPreviewRun('u1', 'st-remote', 5_000)).toBeNull()
+    expect(await awaitAdoptedPreviewRun('u1', 's1', 'st-remote', 5_000)).toBeNull()
     const elapsedMs = Date.now() - startedAt
 
     expect(elapsedMs).toBeGreaterThanOrEqual(900)
     expect(elapsedMs).toBeLessThan(2_000)
     expect(setCalls).toHaveLength(1)
     expect(setCalls[0]?.[0]).toBe('atlas:agentrun:u1:st-remote:adopting')
+    expect(setCalls[0]?.[1]).toBe('claim')
     expect(setCalls[0]?.[2]).toBe('EX')
     expect(setCalls[0]?.[3]).toBe(4)
   })
@@ -350,7 +353,7 @@ describe('awaitAdoptedPreviewRun', () => {
     }, 400)
 
     try {
-      expect(await awaitAdoptedPreviewRun('u1', 'st-local-400ms', 5_000)).toBe(fakeRun)
+      expect(await awaitAdoptedPreviewRun('u1', 's1', 'st-local-400ms', 5_000)).toBe(fakeRun)
     } finally {
       clearTimeout(timer)
       agentRuns.delete(key)
@@ -365,7 +368,7 @@ describe('awaitAdoptedPreviewRun', () => {
     }, 150)
 
     try {
-      expect(await awaitAdoptedPreviewRun('u1', 'st-local-delayed', 1_000)).toBe(fakeRun)
+      expect(await awaitAdoptedPreviewRun('u1', 's1', 'st-local-delayed', 1_000)).toBe(fakeRun)
     } finally {
       clearTimeout(timer)
       agentRuns.delete(key)

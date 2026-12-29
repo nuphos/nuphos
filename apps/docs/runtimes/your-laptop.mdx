@@ -41,7 +41,10 @@ Nuphos keeps each runtime's settings apart from your own terminal setup. Grok Bu
 DeepSeek Harness, Hermes Agent, Cursor, CodeBuddy and MiniMax Code on your own computer
 start signed in when the terminal tool already is: they link only its login file. DeepSeek
 Harness then uses the provider of that login, whether a DeepSeek API key, a DeepSeek account
-or OpenCode Go. Signing
+or OpenCode Go. When the default model you set in `dsh web`, or in `~/.dsh/cordis.patch.yml`,
+is on a custom provider such as Ollama, and the key of that provider is saved in DeepSeek
+Harness, Nuphos uses that provider and model instead. Ollama ignores the key, but DeepSeek
+Harness needs one, so save any value. Signing
 out in Nuphos removes that link and never touches your terminal's login; your terminal's login is then not linked again until the runtime is removed. Other tools may
 ask you to sign in even if they are already signed in in your terminal, and so do Cursor
 and MiniMax Code when they keep the login in the OS keychain instead of a file. Pi,

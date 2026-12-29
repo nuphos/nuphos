@@ -1160,11 +1160,9 @@ private struct NotificationsPage: View {
 
 // MARK: - 5 Claim
 
-/// What InstaBox is, when its name is tapped: a short panel, a third of the screen.
+/// What InstaBox is, when its name is tapped: a short panel, a third of the screen. It links to no website:
+/// App Review limits links that lead to purchases outside the App Store (guideline 3.1.1).
 private struct InstaBoxInfo: View {
-    @Environment(\.openURL) private var openURL
-    @Environment(\.dismiss) private var dismiss
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
@@ -1178,13 +1176,6 @@ private struct InstaBoxInfo: View {
             Text("InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your phone is locked.")
                 .font(.subheadline).foregroundStyle(Theme.body)
                 .fixedSize(horizontal: false, vertical: true)
-            Button {
-                dismiss()
-                openURL(URL(string: "https://instabox.sh")!)
-            } label: {
-                Label("Visit instabox.sh", systemImage: "arrow.up.right").font(.subheadline.weight(.semibold))
-            }
-            .tint(Theme.heading)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1206,8 +1197,7 @@ private struct InstaBoxLinks: ViewModifier {
                 return .handled
             })
             .sheet(isPresented: $showing) {
-                // Inside the panel, the link goes to the website itself.
-                InstaBoxInfo().environment(\.openURL, OpenURLAction { _ in .systemAction })
+                InstaBoxInfo()
             }
     }
 }
@@ -1446,9 +1436,10 @@ private struct ClaimFlow: View {
                               session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks,
                               progress: progress, pushedNaming: true, more: more, events: events)
                         .transition(.push(from: .trailing))
-                } else if let team = progress.team, let deviceId = progress.runtime?.local?.deviceId {
-                    ConnectAIStep(team: team, deviceId: deviceId, onContinue: { connected in
-                        events?.completed(.connectAI)
+                } else if let team = progress.team, let claimed = progress.runtime, let deviceId = claimed.local?.deviceId {
+                    ConnectAIStep(team: team, deviceId: deviceId, free: claimed, onContinue: { connected in
+                        // The free OpenCode is not a connected subscription.
+                        if connected.provider == .opencode { events?.skipped(.connectAI) } else { events?.completed(.connectAI) }
                         events?.viewed(.createBot)
                         progress.runtime = connected
                         withAnimation(animate ? .easeInOut(duration: 0.35) : nil) { progress.aiConnected = true }

@@ -96,7 +96,7 @@ test('imports a listed session as a new conversation stamped with the runtime', 
   )
 })
 
-test('an encrypted team imports the history only as ciphertext, without its title', async () => {
+test('an encrypted team imports the history only as ciphertext, its title too', async () => {
   calls.length = 0
   await importLocalSession({
     source: 'claude-code',
@@ -106,7 +106,7 @@ test('an encrypted team imports the history only as ciphertext, without its titl
   })
   const body = calls[0]?.body as { title: string; messages: { parts: { text: string }[] }[] }
 
-  assert.equal(body.title, '')
+  assert.match(body.title, /^sealed-for:name:e2e1\./u)
   assert.ok(isEnvelope(body.messages[0]!.parts[0]!.text))
   assert.doesNotMatch(JSON.stringify(body), /Scale the cluster/u)
 })

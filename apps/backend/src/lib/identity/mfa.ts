@@ -121,7 +121,7 @@ export async function confirmTotpSetup(userId: string, code: unknown) {
   }
   const { modifiedCount } = await users().updateOne(
     { _id: new ObjectId(userId), mfa: { $exists: false } },
-    { $set: { mfa }, $unset: { mfaPending: '', mfaFailures: '' } },
+    { $set: { mfa }, $unset: { mfaPending: '', mfaFailures: '', passkeyChallenge: '' } },
   )
 
   if (!modifiedCount) {
