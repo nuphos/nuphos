@@ -14,7 +14,7 @@
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { lstatSync, mkdirSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
 import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
@@ -429,15 +429,19 @@ export function agentEnv(provider, context, runtimeEnv = process.env, mcpServers
 /** Links `path` in the conversation's home to the same path in the runtime's home. */
 function shareFromRuntimeHome(path, sessionHome, runtimeHome) {
   const link = join(sessionHome, path)
-  mkdirSync(join(runtimeHome, path), { recursive: true, mode: 0o700 })
+  const target = join(runtimeHome, path)
+  mkdirSync(target, { recursive: true, mode: 0o700 })
   mkdirSync(dirname(link), { recursive: true, mode: 0o700 })
+  const existing = lstatSync(link, { throwIfNoEntry: false })
+  if (existing && !existing.isSymbolicLink()) return // The conversation's own directory.
   try {
-    lstatSync(link)
-    return
-  } catch {}
+    if (realpathSync(link) === realpathSync(target)) return
+  } catch {} // Not linked yet, or the runtime it led to was removed.
   try {
+    // The conversation last ran on another runtime of this agent, with its own login.
+    if (existing) unlinkSync(link)
     // A junction on Windows, where a symlink needs Developer Mode or an administrator.
-    symlinkSync(join(runtimeHome, path), link, 'junction')
+    symlinkSync(target, link, 'junction')
   } catch (error) {
     // Unshared, the agent starts without the runtime's login there; the turn still runs.
     process.stderr.write(
