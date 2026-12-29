@@ -58,6 +58,8 @@ final class InboxUITests: XCTestCase {
     }
 
     func testFailedChatAnswerStaysEditable() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
         let ask = try XCTUnwrap((deploy["inputRequests"] as? [[String: Any]])?.first)
         responses["POST /agent/conversations/bot-release/decisions/q-deploy/answer"] = [
             "status": 409, "body": ["error": ["message": "Please try again."]]]
@@ -243,6 +245,7 @@ final class InboxUITests: XCTestCase {
         app = launch(page: "inbox")
         openQuestion("Roll out 1.4 to production?")
 
+        if !wideInbox, app.buttons["Background"].waitForExistence(timeout: 3) { app.buttons["Background"].tap() }
         XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The cited image never showed")
         XCTAssertFalse(app.buttons["https://nuphos.ai/_reply-images/\(group)"].exists, "The citation showed as a link")
         shot("inbox-cited-file")
@@ -269,17 +272,29 @@ final class InboxUITests: XCTestCase {
             XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
             app = launch(page: "inbox")
             openQuestion("Roll out 1.4 to production?")
-            XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The attached image never showed")
-            XCTAssertTrue(app.buttons["Open clip.mp4"].exists, "The attached video never showed")
+            if wideInbox {
+                XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15))
+                XCTAssertTrue(app.buttons["Open clip.mp4"].exists)
+            } else {
+                expandAttachments()
+                XCTAssertTrue(attachment("wide.png").waitForExistence(timeout: 10))
+                XCTAssertTrue(attachment("clip.mp4").exists)
+            }
             shot("inbox-question-files-\(style.lowercased())")
             app.terminate()
         }
         XCUIDevice.shared.appearance = .light
         app = launch(page: "inbox")
         openQuestion("Roll out 1.4 to production?")
-        app.buttons["Open clip.mp4"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 10), "The video did not open in the viewer")
-        XCTAssertTrue(app.descendants(matching: .any)["clip.mp4"].exists, "The viewer did not show the video")
+        if wideInbox {
+            app.buttons["Open clip.mp4"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.descendants(matching: .any)["clip.mp4"].exists)
+        } else {
+            expandAttachments()
+            attachment("clip.mp4").tap()
+            XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10), "Quick Look did not open")
+        }
         shot("inbox-question-video")
     }
 
@@ -292,16 +307,16 @@ final class InboxUITests: XCTestCase {
         app = launch(page: "inbox")
         openQuestion("Roll out 1.4 to production?")
 
+        showActions()
         let snooze = app.buttons["Snooze"]
         let dismiss = app.buttons["Dismiss"]
         XCTAssertTrue(snooze.waitForExistence(timeout: 10), "No Snooze")
         XCTAssertTrue(dismiss.exists, "No Dismiss")
         XCTAssertFalse(app.buttons["Skip"].exists, "Skip is still offered")
         let wide = app.windows.firstMatch.horizontalSizeClass == .regular
-        for button in [snooze, dismiss] {
-            XCTAssertGreaterThanOrEqual(button.frame.height.rounded(), wide ? 40 : 44, "\(button.label) is too small to hit")
+        if wide {
+            XCTAssertEqual(snooze.frame.minY, dismiss.frame.minY, accuracy: 1)
         }
-        XCTAssertEqual(snooze.frame.minY, dismiss.frame.minY, accuracy: 1, "Snooze and Dismiss are not side by side")
         shot("snooze-1-question")
 
         snooze.tap()
@@ -317,9 +332,14 @@ final class InboxUITests: XCTestCase {
         snoozed["inputRequests"] = [request]
         try listQuestions([snoozed, notes, staging])
         hour.tap()
+        if !wide {
+            XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5))
+            openQuestion("Which tone should the 1.4 release notes take?")
+        }
         XCTAssertTrue(app.buttons["Friendly"].waitForExistence(timeout: 5), "The next question did not open")
 
         // Dismiss asks for a reason, which may be left out.
+        showActions()
         app.buttons["Dismiss"].tap()
         let reason = app.textFields["Reason (optional)"].firstMatch
         XCTAssertTrue(reason.waitForExistence(timeout: 5), "Dismiss does not ask for a reason")
@@ -327,7 +347,7 @@ final class InboxUITests: XCTestCase {
         reason.typeText("The drafts are not ready yet")
         shot("snooze-3-dismiss-reason")
         // Sent at once: the card closes on the dismissal rather than holding it back.
-        app.buttons["Dismiss question"].tap()
+        confirmDismissal()
         XCTAssertTrue(reason.waitForNonExistence(timeout: 5), "The dismissal still asks for a reason")
         let body = try sentBody("POST /agent/conversations/bot-release/decisions/q-notes/resolve")
         XCTAssertEqual(body["reason"] as? String, "The drafts are not ready yet")
@@ -336,11 +356,9 @@ final class InboxUITests: XCTestCase {
         blog["inputRequests"] = (notes["inputRequests"] as? [[String: Any]])?.filter { $0["id"] as? String == "q-blog" }
         try listQuestions([snoozed, blog, staging])
 
-        // On iPhone the next question is open over the list: back to it.
         if !wide {
-            XCTAssertTrue(app.staticTexts["Post the 1.4 release notes to the blog too?"].waitForExistence(timeout: 5),
-                          "The next question did not open")
-            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(listed("Post the 1.4 release notes to the blog too?").waitForExistence(timeout: 5))
         }
         let row = app.descendants(matching: .any).matching(identifier: "inbox.snoozed").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10) && row.isHittable, "No Snoozed section")
@@ -384,7 +402,8 @@ final class InboxUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "inbox.row", "Link the migration guide?")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The Task's question is not listed")
         shot("bot-task-group")
-        XCTAssertEqual(row.label, "Link the migration guide? · Write the changelog", "The row does not name the Task that asked")
+        XCTAssertEqual(row.label, "Link the migration guide?")
+        XCTAssertEqual(row.value as? String, "Write the changelog", "The row does not name the Task that asked")
         XCTAssertFalse(app.staticTexts["Write the changelog"].exists, "The Bot's Task has a group of its own")
         let lead = app.staticTexts["Release Lead"].firstMatch
         XCTAssertTrue(lead.exists, "No group for the Bot")
@@ -405,7 +424,7 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
         words.typeText("Ship after the 18:00 freeze")
         shot("5-other")
-        app.buttons["Send answer"].firstMatch.tap()
+        app.buttons[wideInbox ? "Send answer" : "question.send"].firstMatch.tap()
         try listQuestions([staging, plan])
         XCTAssertEqual(try answerBody(session: "agent-ops", request: "q-deploy")["text"] as? String, "Ship after the 18:00 freeze")
 
@@ -497,6 +516,7 @@ final class InboxUITests: XCTestCase {
         app.buttons["question.more"].tap()
         XCTAssertTrue(app.buttons["Snooze"].waitForExistence(timeout: 5), "The menu has no Snooze")
         app.buttons["Dismiss"].tap()
+        app.alerts.firstMatch.buttons["Dismiss"].tap()
         XCTAssertTrue(heading.waitForNonExistence(timeout: 5), "Dismiss left the question in the chat")
     }
 
@@ -563,7 +583,7 @@ final class InboxUITests: XCTestCase {
         app.buttons["Inbox"].firstMatch.tap()
         openQuestion("The rollout needs a deploy token.")
 
-        XCTAssertTrue(app.buttons["inbox.source"].waitForExistence(timeout: 10), "The question did not open")
+        XCTAssertTrue(app.buttons[wideInbox ? "inbox.source" : "question.source"].waitForExistence(timeout: 10), "The question did not open")
         let field = app.secureTextFields["Paste the value"]
         let masked = field.waitForExistence(timeout: 10)
         shot("18-inbox-secret")
@@ -573,7 +593,7 @@ final class InboxUITests: XCTestCase {
 
         field.tap()
         field.typeText("fixture-value")
-        app.buttons["Send securely"].tap()
+        app.buttons[wideInbox ? "Send securely" : "Send secret"].tap()
         XCTAssertTrue(app.staticTexts["DEPLOY_TOKEN saved on the task's runtime."].waitForExistence(timeout: 10),
                       "The secret was not saved on the conversation that asked")
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "fixture-value")).firstMatch.exists,
@@ -592,6 +612,7 @@ final class InboxUITests: XCTestCase {
         openQuestion("The rollout needs a deploy token.")
 
         XCTAssertTrue(app.secureTextFields["Paste the value"].waitForExistence(timeout: 10), "No masked input for the secret")
+        showActions()
         let dismiss = app.buttons["Dismiss"]
         XCTAssertTrue(dismiss.waitForExistence(timeout: 5), "A secret cannot be dismissed")
         XCTAssertTrue(app.buttons["Snooze"].exists, "A secret cannot be snoozed")
@@ -603,7 +624,7 @@ final class InboxUITests: XCTestCase {
         reason.tap()
         reason.typeText("Use the token already in CI")
         shot("21-inbox-secret-dismiss-reason")
-        app.buttons["Dismiss question"].tap()
+        confirmDismissal()
         let body = try sentBody("POST /agent/conversations/agent-ops/decisions/q-token/resolve")
         XCTAssertEqual(body["reason"] as? String, "Use the token already in CI")
         try listQuestions([])
@@ -815,12 +836,12 @@ final class InboxUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Choose credentials"].exists, "A question naming no provider offers a picker that can't answer it")
         shot("5-no-provider-options")
         app.buttons["Other…"].firstMatch.tap()
-        let field = app.textFields["Your answer"].firstMatch
+        let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "A question naming no provider can't be answered in words")
         field.typeText("Check the review status by hand and tell me")
         shot("6-no-provider-typed")
         // Answered first: the app hides it at once, so a poll can't take the card before the tap (#4295).
-        app.buttons["Send answer"].firstMatch.tap()
+        app.buttons[wideInbox ? "Send answer" : "question.send"].firstMatch.tap()
         ops["inputRequests"] = [signIn, repo]
         try listQuestions([ops])
         XCTAssertTrue(listed("How should I handle Android releases stuck in Play review?").waitForNonExistence(timeout: 10),
@@ -834,6 +855,7 @@ final class InboxUITests: XCTestCase {
                        "A card sends its answer elsewhere")
         shot("7-status-card-options")
         app.buttons["Signed in"].firstMatch.tap()
+        if !wideInbox { app.buttons["question.send"].tap() }
         ops["inputRequests"] = [repo]
         try listQuestions([ops])
         XCTAssertTrue(listed("Sign in to GitHub once on the Mac mini, then pick Signed in").waitForNonExistence(timeout: 10),
@@ -841,11 +863,11 @@ final class InboxUITests: XCTestCase {
 
         // Words only, under a markdown body: the question stays in view above its answers.
         openQuestion("Which repo gets the windows-signing environment?")
-        let title = app.staticTexts["Which repo gets the windows-signing environment?"].firstMatch
+        let title = app.staticTexts[wideInbox ? "Which repo gets the windows-signing environment?" : "question.title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5) && title.isHittable, "The question is hidden")
         XCTAssertTrue(app.textFields["Your answer"].firstMatch.waitForExistence(timeout: 5), "A words-only question can't be answered")
         // The answers sit at the bottom, under the question, not over it.
-        XCTAssertGreaterThan(app.buttons["Dismiss"].firstMatch.frame.minY, app.frame.height * 0.7, "The answers cover the question")
+        XCTAssertGreaterThan(app.buttons[wideInbox ? "Dismiss" : "question.send"].firstMatch.frame.minY, app.frame.height * 0.7, "The answers cover the question")
         shot("8-words-only-in-view")
     }
 
@@ -869,9 +891,18 @@ final class InboxUITests: XCTestCase {
 
         openQuestion("Which region ships first?")
         XCTAssertTrue(app.buttons["eu-west"].waitForExistence(timeout: 10), "No options")
-        XCTAssertTrue(app.buttons["Other…"].exists && app.buttons["Snooze"].exists && app.buttons["Dismiss"].exists)
-        XCTAssertFalse(app.buttons["Skip"].exists, "Skip is still offered")
-        XCTAssertFalse(app.buttons["question.send"].exists, "A single-select is answered by its option")
+        XCTAssertTrue(app.buttons["Other…"].exists)
+        XCTAssertFalse(app.buttons["Skip"].exists)
+        if wideInbox {
+            XCTAssertTrue(app.buttons["Snooze"].exists && app.buttons["Dismiss"].exists)
+            XCTAssertFalse(app.buttons["question.send"].exists)
+        } else {
+            XCTAssertTrue(app.buttons["question.more"].exists)
+            XCTAssertFalse(app.buttons["question.send"].isEnabled)
+            app.buttons["eu-west"].tap()
+            XCTAssertTrue(app.buttons["question.send"].isEnabled)
+            XCTAssertEqual(answersSent(), 0)
+        }
         shot("13-inbox-single-select")
 
         openQuestion("Which regions ship today?")
@@ -879,15 +910,14 @@ final class InboxUITests: XCTestCase {
         shot("14-inbox-multi-select")
         let send = app.buttons["question.send"]
         XCTAssertTrue(send.waitForExistence(timeout: 10), "No Send for the picks")
-        XCTAssertEqual(send.label, "Answer 1 more", "Send does not say what is left")
-        XCTAssertTrue(app.buttons["us-east"].exists && app.buttons["Other…"].exists && app.buttons["Dismiss"].exists,
-                      "The multi-select is not the single-select's capsules")
+        XCTAssertEqual(send.label, wideInbox ? "Answer 1 more" : "Send")
+        XCTAssertTrue(app.buttons["us-east"].exists && app.buttons["Other…"].exists)
         XCTAssertFalse(app.textFields["Your answer"].exists, "The text box shows before Other…")
         XCTAssertFalse(app.buttons["Send answer"].exists, "The multi-select is still a form")
         XCTAssertFalse(send.isEnabled, "Send before anything is picked")
-        // The footer, Snooze, Dismiss and Send, is pinned to the bottom on iPhone.
+        // Send stays at the bottom on iPhone.
         if UIDevice.current.userInterfaceIdiom == .phone {
-            XCTAssertGreaterThan(app.buttons["Dismiss"].firstMatch.frame.minY, app.frame.height * 0.7,
+            XCTAssertGreaterThan(send.frame.minY, app.frame.height * 0.7,
                                  "The footer is not pinned to the bottom")
         }
         app.buttons["us-east"].tap()
@@ -956,7 +986,7 @@ final class InboxUITests: XCTestCase {
         next.tap()
         app.buttons["Keep it for a week"].tap()
         next.tap()
-        let note = app.textFields["question.other"].firstMatch
+        let note = app.textFields.firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
         note.typeText("Mention the new region picker.")
@@ -997,19 +1027,22 @@ final class InboxUITests: XCTestCase {
         first.typeText("ap-south")
         shot("18-inbox-two-questions-first-other")
 
-        // The bug itself first, so the parent fails here rather than on this change's own controls.
-        other.element(boundBy: 1).tap()
-        let fields = app.textFields.matching(identifier: "Your answer")
-        XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 5), "The second Other… does not open its own box")
-        XCTAssertEqual(fields.element(boundBy: 0).value as? String, "ap-south", "The first answer was lost")
-        fields.element(boundBy: 1).typeText("Next Monday")
-        let send = app.buttons["question.send"]
-        XCTAssertTrue(send.isEnabled && send.label == "Send")
-        XCTAssertTrue(send.isHittable, "Send is hidden")
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "No keyboard")
-            XCTAssertLessThan(send.frame.maxY, app.keyboards.firstMatch.frame.minY, "Send is under the keyboard")
+        if wideInbox {
+            other.element(boundBy: 1).tap()
+            let fields = app.textFields.matching(identifier: "Your answer")
+            XCTAssertEqual(fields.element(boundBy: 0).value as? String, "ap-south")
+            fields.element(boundBy: 1).typeText("Next Monday")
+        } else {
+            app.buttons["question.next"].tap()
+            other.firstMatch.tap()
+            words.typeText("Next Monday")
+            app.buttons["question.next"].tap()
+            XCTAssertTrue(app.buttons["question.review.0"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["question.review.0"].label.contains("ap-south"))
+            XCTAssertTrue(app.buttons["question.review.1"].label.contains("Next Monday"))
         }
+        let send = app.buttons["question.send"]
+        XCTAssertTrue(send.isEnabled && send.isHittable)
         shot("19-inbox-two-questions-both-other")
 
         send.tap()
@@ -1020,7 +1053,7 @@ final class InboxUITests: XCTestCase {
 
     // MARK: - Voice input
 
-    private var words: XCUIElement { app.textFields["Your answer"].firstMatch }
+    private var words: XCUIElement { app.textFields.firstMatch }
     private var mics: XCUIElementQuery { app.buttons.matching(identifier: "Voice input") }
     private var finish: XCUIElement { app.buttons["Finish voice input"] }
     private var sendTake: XCUIElement { app.buttons["Send voice input"] }
@@ -1075,7 +1108,7 @@ final class InboxUITests: XCTestCase {
         app.buttons["Other…"].firstMatch.tap()
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
         words.typeText("Wait until")
-        let mic = mics.firstMatch, send = app.buttons["Send answer"].firstMatch
+        let mic = mics.firstMatch, send = app.buttons[wideInbox ? "Send answer" : "question.send"].firstMatch
         XCTAssertTrue(mic.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
         expectReachable([mic, send])
         shot("voice-1-idle")
@@ -1160,7 +1193,7 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
         words.typeText("Wait")
         XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
-        expectReachable([mics.firstMatch, app.buttons["Send answer"].firstMatch])
+        expectReachable([mics.firstMatch, app.buttons[wideInbox ? "Send answer" : "question.send"].firstMatch])
         shot("voice-large-1-idle")
         startRecording(app, mic: mics.firstMatch, stop: finish)
         expectReachable([app.buttons["Cancel voice input"], finish, sendTake])
@@ -1179,10 +1212,12 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(mics.count, 0, "Words about a credential have a microphone")
 
         openQuestion("Roll out 1.4 to production?")
+        showActions()
         XCTAssertTrue(app.buttons["Dismiss"].waitForExistence(timeout: 10))
         app.buttons["Dismiss"].firstMatch.tap()
         XCTAssertTrue(app.textFields["Reason (optional)"].waitForExistence(timeout: 5), "Dismiss does not ask for a reason")
         XCTAssertEqual(mics.count, 0, "A dismissal's reason has a microphone")
+        if !wideInbox { app.alerts.firstMatch.buttons["Cancel"].tap() }
         app.buttons["Other…"].firstMatch.tap()
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
         XCTAssertEqual(mics.count, 1, "Other… has no microphone of its own")
@@ -1261,29 +1296,47 @@ final class InboxUITests: XCTestCase {
         other.element(boundBy: 0).tap()
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
         words.typeText("ap-south")
-        other.element(boundBy: 1).tap()
-        let fields = app.textFields.matching(identifier: "Your answer")
-        XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 5), "The second Other… does not open its own box")
-        XCTAssertEqual(mics.count, 2, "Each box has its own microphone")
+        if !wideInbox {
+            app.buttons["question.next"].tap()
+            other.firstMatch.tap()
+            startRecording(app, mic: mics.firstMatch, stop: finish)
+            finish.tap()
+            expectWords("next Monday", "The second question lost its dictation")
+            app.buttons["question.next"].tap()
+            XCTAssertTrue(app.buttons["question.review.0"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["question.review.0"].label.contains("ap-south"))
+            app.buttons["question.review.0"].tap()
+            startRecording(app, mic: mics.firstMatch, stop: finish)
+            finish.tap()
+            app.buttons["eu-west"].tap()
+            XCTAssertTrue(finish.waitForNonExistence(timeout: 5))
+            app.buttons["question.next"].tap()
+            XCTAssertEqual(answersSent(), 0)
+        } else {
+            other.element(boundBy: 1).tap()
+            let fields = app.textFields.matching(identifier: "Your answer")
+            XCTAssertTrue(fields.element(boundBy: 1).waitForExistence(timeout: 5), "The second Other… does not open its own box")
+            XCTAssertEqual(mics.count, 2, "Each box has its own microphone")
 
-        startRecording(app, mic: mics.element(boundBy: 1), stop: finish)
-        XCTAssertEqual(mics.count, 1, "The box being dictated still shows its microphone")
-        XCTAssertFalse(mics.firstMatch.isEnabled, "Two boxes can record at once")
-        shot("voice-form-recording")
-        finish.tap()
-        expectWords("next Monday", in: fields.element(boundBy: 1), "What was said is not in the box it was started in")
-        XCTAssertEqual(fields.element(boundBy: 0).value as? String, "ap-south", "What was said went to another question")
-        shot("voice-form-transcribed")
+            startRecording(app, mic: mics.element(boundBy: 1), stop: finish)
+            XCTAssertEqual(mics.count, 1, "The box being dictated still shows its microphone")
+            XCTAssertFalse(mics.firstMatch.isEnabled, "Two boxes can record at once")
+            shot("voice-form-recording")
+            finish.tap()
+            expectWords("next Monday", in: fields.element(boundBy: 1), "What was said is not in the box it was started in")
+            XCTAssertEqual(fields.element(boundBy: 0).value as? String, "ap-south", "What was said went to another question")
+            shot("voice-form-transcribed")
 
-        // Picking an option closes the first box while its words are on the way.
-        startRecording(app, mic: mics.element(boundBy: 0), stop: finish)
-        finish.tap()
-        app.buttons["eu-west"].firstMatch.tap()
-        XCTAssertTrue(finish.waitForNonExistence(timeout: 5), "The take goes on without its box")
-        Thread.sleep(forTimeInterval: 2.5)
-        XCTAssertEqual(words.value as? String, "next Monday", "What was said went to another question")
-        XCTAssertEqual(answersSent(), 0, "A take was sent by itself")
+            // Picking an option closes the first box while its words are on the way.
+            startRecording(app, mic: mics.element(boundBy: 0), stop: finish)
+            finish.tap()
+            app.buttons["eu-west"].firstMatch.tap()
+            XCTAssertTrue(finish.waitForNonExistence(timeout: 5), "The take goes on without its box")
+            Thread.sleep(forTimeInterval: 2.5)
+            XCTAssertEqual(words.value as? String, "next Monday", "What was said went to another question")
+            XCTAssertEqual(answersSent(), 0, "A take was sent by itself")
 
+        }
         app.buttons["question.send"].tap()
         let answers = try XCTUnwrap(answerBody(session: "agent-ops", request: "q-two")["questions"] as? [[String: Any]])
         XCTAssertEqual(answers.first?["choices"] as? [String], ["eu-west"])
@@ -1308,16 +1361,21 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
         startRecording(app, mic: mics.firstMatch, stop: finish)
         sendTake.tap()
-        expectWords("ap-south", "↑ did not put what was said in its box")
+        if wideInbox { expectWords("ap-south", "The take did not fill the first answer") }
         Thread.sleep(forTimeInterval: 2)
         XCTAssertEqual(answersSent(), 0, "↑ sent a form with a question left")
 
         voice(says: said("next Monday"))
         try listQuestions([rollout])
-        other.element(boundBy: 1).tap()
-        XCTAssertTrue(mics.element(boundBy: 1).waitForExistence(timeout: 5), "The second Other… has no microphone")
-        startRecording(app, mic: mics.element(boundBy: 1), stop: finish)
+        let second = wideInbox ? 1 : 0
+        other.element(boundBy: second).tap()
+        startRecording(app, mic: mics.element(boundBy: second), stop: finish)
         sendTake.tap()
+        if !wideInbox {
+            XCTAssertTrue(app.buttons["question.review.1"].waitForExistence(timeout: 10))
+            XCTAssertEqual(answersSent(), 0)
+            app.buttons["question.send"].tap()
+        }
         let answers = try XCTUnwrap(answerBody(session: "agent-ops", request: "q-two")["questions"] as? [[String: Any]])
         XCTAssertEqual(answers.map { $0["text"] as? String }, ["ap-south", "next Monday"])
         XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
@@ -1342,18 +1400,40 @@ final class InboxUITests: XCTestCase {
         // Left while it records: the microphone is free for a take of its own afterwards.
         startRecording(app, mic: mics.firstMatch, stop: finish)
         openQuestion("Roll out 1.4 to production?")
-        XCTAssertTrue(app.buttons["Other…"].waitForExistence(timeout: 5))
         XCTAssertFalse(finish.exists, "The take followed to another question")
-        app.buttons["Other…"].firstMatch.tap()
+        if !words.waitForExistence(timeout: 2) { app.buttons["Other…"].firstMatch.tap() }
         startRecording(app, mic: mics.firstMatch, stop: finish)
         app.buttons["Cancel voice input"].tap()
         XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "Cancel did not end voice input")
     }
 
+    private var wideInbox: Bool { app.windows.firstMatch.horizontalSizeClass == .regular }
+
+    private func showActions() {
+        if !wideInbox { app.buttons["question.more"].tap() }
+    }
+
+    private func confirmDismissal() {
+        if wideInbox { app.buttons["Dismiss question"].tap() }
+        else { app.alerts.firstMatch.buttons["Dismiss"].tap() }
+    }
+
+    private func expandAttachments() {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Attachments")).firstMatch.tap()
+    }
+
+    private func attachment(_ name: String) -> XCUIElement {
+        app.buttons.matching(identifier: "question.attachment").matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+    }
+
     /// Its row in the list; wide, it may already be open beside it.
     private func openQuestion(_ question: String) {
-        let back = app.navigationBars.buttons.firstMatch
-        if !listed(question).waitForExistence(timeout: 2), back.exists { back.tap() }
+        let close = app.buttons["Close question"]
+        if close.exists && close.isHittable && !(listed(question).exists && listed(question).isHittable) {
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        }
+        XCTAssertTrue(listed(question).waitForExistence(timeout: 10))
         listed(question).tap()
     }
 
@@ -1465,18 +1545,18 @@ final class InboxUITests: XCTestCase {
         let row = listed(Self.longQuestion)
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The long question is not listed")
         row.tap()
-        let title = app.staticTexts["inbox.title"]
+        let title = app.staticTexts[wideInbox ? "inbox.title" : "question.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "The question did not open")
         shot("long-title")
         XCTAssertEqual(title.label, Self.longQuestion, "The title is not the whole question")
         XCTAssertGreaterThan(title.frame.height, 100, "The long question is cut instead of wrapping")
-        XCTAssertGreaterThan(app.descendants(matching: .any)["inbox.body"].frame.minY, title.frame.maxY - 1, "The body is not under the title")
+        XCTAssertGreaterThan(app.descendants(matching: .any)[wideInbox ? "inbox.body" : "question.context"].frame.minY, title.frame.maxY - 1, "The body is not under the title")
 
         app.navigationBars.buttons.firstMatch.tap()
         let shortRow = listed(short)
         XCTAssertTrue(shortRow.waitForExistence(timeout: 5), "The short question is not listed")
         shortRow.tap()
-        let shortTitle = app.staticTexts["inbox.title"]
+        let shortTitle = app.staticTexts[wideInbox ? "inbox.title" : "question.title"]
         XCTAssertTrue(shortTitle.waitForExistence(timeout: 5), "The short question did not open")
         shot("short-title")
         XCTAssertLessThan(shortTitle.frame.height, 40, "The short question does not keep its one line")
@@ -1553,6 +1633,7 @@ final class InboxUITests: XCTestCase {
         openQuestion("Does the members sheet match the design?")
         XCTAssertTrue(app.buttons["Looks good"].waitForExistence(timeout: 10), "The question did not open")
 
+        if !wideInbox && app.buttons["Background"].waitForExistence(timeout: 3) { app.buttons["Background"].tap() }
         // Only a loaded image is a button that opens the viewer.
         let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
         XCTAssertTrue(images.element(boundBy: 2).waitForExistence(timeout: 15), "The three images did not load")

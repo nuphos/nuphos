@@ -11,6 +11,10 @@ struct QuestionSheet: View {
     let showsSource: Bool
     let teamId: String
     let questions: OpenQuestions
+    private let inInbox: Bool
+    @Environment(AuthSession.self) private var auth
+    @State private var voice = VoiceInput()
+
     /// Opens the conversation that asked.
     let onOpen: () -> Void
     let onAnswer: (DecisionAnswer) -> Void
@@ -33,7 +37,7 @@ struct QuestionSheet: View {
     @Environment(\.dismiss) private var close
     @Environment(\.openURL) private var openURL
 
-    init(question: BotQuestion, showsSource: Bool, teamId: String, questions: OpenQuestions,
+    init(question: BotQuestion, showsSource: Bool, teamId: String, questions: OpenQuestions, inInbox: Bool = false,
          onOpen: @escaping () -> Void, onAnswer: @escaping (DecisionAnswer) -> Void,
          snooze: @escaping (Date?) -> Void, onLink: ((URL) -> Void)? = nil,
          dismissWithReason: @escaping (String?) -> Void,
@@ -41,6 +45,7 @@ struct QuestionSheet: View {
         self.question = question
         self.showsSource = showsSource
         self.teamId = teamId
+        self.inInbox = inInbox
         self.questions = questions
         self.onOpen = onOpen
         self.onAnswer = onAnswer
@@ -86,6 +91,12 @@ struct QuestionSheet: View {
         .modifier(QuestionDetents(height: height, tall: $tall))
         .onChange(of: typing) { _, typing in fit(typing: typing) }
         .onChange(of: draft) { _, draft in questions.drafts[question.id] = draft }
+        .voiceInputFailures(voice, teamId: teamId)
+        .onChange(of: draft.step) { voice.cancel() }
+        .onChange(of: draft.form.other) { _, other in
+            if !other.indices.contains(voice.field) || !other[voice.field] { voice.cancel() }
+        }
+        .onDisappear(perform: voice.cancel)
         .task { await questions.loadAttachments(question) }
         .alert("Dismiss", isPresented: $asksReason) {
             TextField("Reason (optional)", text: $reason)
@@ -179,7 +190,7 @@ struct QuestionSheet: View {
         } action: {
             Button(draft.sends ? String(localized: "Send") : nextLabel(index)) { forward() }
                 .buttonStyle(QuestionButtonStyle())
-                .disabled(!draft.form.answered(index))
+                .disabled(!draft.form.answered(index) || voice.dictation != nil)
                 .accessibilityIdentifier(draft.sends ? "question.send" : "question.next")
         }
         .id(index)
@@ -201,7 +212,15 @@ struct QuestionSheet: View {
                     typing = false
                 }
             }
-            if question.typed {
+            if question.typed && inInbox && draft.form.other[index] && question.request.category != "credential" {
+                // The Inbox has no composer. Keep credentials and dismissal reasons out of dictation.
+                AnswerField(words: $draft.form.words[index], focused: $typing, arrow: false,
+                            voice: AnswerVoice(input: voice, token: auth.token, teamId: teamId).at(index)) {
+                    if draft.step == index && draft.form.answered(index) { forward() }
+                }
+                .submitLabel(draft.sends ? .send : .next)
+                .onAppear { if !options.isEmpty && draft.form.words[index].isEmpty { typing = true } }
+            } else if question.typed {
                 QuestionOtherRow(words: $draft.form.words[index], open: draft.form.other[index],
                                  // Focused only when "Other…" opened it, not where words are the only answer.
                                  focus: !options.isEmpty, focused: $typing, sends: draft.sends) {

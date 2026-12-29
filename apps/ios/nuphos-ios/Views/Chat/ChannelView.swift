@@ -1032,8 +1032,8 @@ private struct ChannelPostRow: View {
     private func quote(_ reply: ChannelReply) -> some View {
         Button { onQuote(reply) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(reply.authorName).fontWeight(.medium).foregroundStyle(mine && !flashed ? Theme.chatCanvas : Theme.body)
-                Text(reply.text).foregroundStyle(mine && !flashed ? Theme.chatCanvas.opacity(0.85) : Theme.muted)
+                Text(reply.authorName).fontWeight(.medium).foregroundStyle(mine && !flashed ? Theme.onSentBubble : Theme.body)
+                Text(reply.text).foregroundStyle(mine && !flashed ? Theme.onSentBubble.opacity(0.85) : Theme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
@@ -1041,7 +1041,7 @@ private struct ChannelPostRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .frame(maxWidth: 240, alignment: .leading)
-            .background(mine && !flashed ? Theme.chatCanvas.opacity(0.14) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(mine && !flashed ? Theme.onSentBubble.opacity(0.14) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .padding(.horizontal, -4)

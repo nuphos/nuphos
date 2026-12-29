@@ -294,7 +294,7 @@ struct InboxRoundSheet: View {
         Group {
             if let question = current ?? lastVisible, let index = round.ids.firstIndex(of: question.id) {
                 QuestionSheet(
-                    question: question, showsSource: inInbox || question.sessionId != botId, teamId: inbox.teamId, questions: inbox,
+                    question: question, showsSource: inInbox || question.sessionId != botId, teamId: inbox.teamId, questions: inbox, inInbox: inInbox,
                     onOpen: {
                         if let openSource { openSource(question) }
                         else { open(question.link(team: inbox.teamId)) }
