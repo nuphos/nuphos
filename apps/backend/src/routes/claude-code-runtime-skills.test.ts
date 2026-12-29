@@ -205,13 +205,18 @@ describe('Claude runtime skills route', () => {
       `${home(alice)}skills/notes/old.md`,
       `${home(alice)}bots/bot-1/skills/notes/SKILL.md`,
     ]
+    let open = 0
+    let mostOpen = 0
     const store = {
-      listUnderPrefix: (prefix: string) =>
-        Promise.resolve(
-          keys
-            .filter((key) => key.startsWith(prefix))
-            .map((key) => ({ key, etag: key, size: 7, lastModified: new Date(0) })),
-        ),
+      listUnderPrefix: async (prefix: string) => {
+        mostOpen = Math.max(mostOpen, ++open)
+        await Bun.sleep(5)
+        open--
+
+        return keys
+          .filter((key) => key.startsWith(prefix))
+          .map((key) => ({ key, etag: key, size: 7, lastModified: new Date(0) }))
+      },
       getObjectBody: (key: string) => Promise.resolve(Buffer.from(key)),
     } as unknown as skillsS3.SkillsS3Client
     // Watched, not replaced: the route asks the real lookup.
@@ -237,6 +242,8 @@ describe('Claude runtime skills route', () => {
 
     try {
       expect(await filesFor(alice, 'bot-1')).toEqual(withBot)
+      // The member's scope and the Bot's are listed at once.
+      expect(mostOpen).toBe(2)
       expect(await filesFor(alice, 'task-1')).toEqual(withBot)
       expect(await filesFor(alice, 'subtask-1')).toEqual(personal)
       expect(await filesFor(alice, 'plain')).toEqual(personal)

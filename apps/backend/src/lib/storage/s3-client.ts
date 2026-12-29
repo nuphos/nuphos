@@ -56,9 +56,15 @@ export function makeS3Client(opts: S3StoreClientOptions): S3Client {
     ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
     // Not `requestTimeout`: it stops counting at the response headers, so a body
     // that stalls would still hang. These two also leave a slow transfer alone.
-    requestHandler: {
-      ...(idleTimeoutMs ? { connectionTimeout: idleTimeoutMs, socketTimeout: idleTimeoutMs } : {}),
-      ...(maxSockets ? { httpAgent: { maxSockets }, httpsAgent: { maxSockets } } : {}),
-    },
+    ...(idleTimeoutMs || maxSockets
+      ? {
+          requestHandler: {
+            ...(idleTimeoutMs
+              ? { connectionTimeout: idleTimeoutMs, socketTimeout: idleTimeoutMs }
+              : {}),
+            ...(maxSockets ? { httpAgent: { maxSockets }, httpsAgent: { maxSockets } } : {}),
+          },
+        }
+      : {}),
   })
 }
