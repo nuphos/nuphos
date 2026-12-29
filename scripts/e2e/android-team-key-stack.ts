@@ -110,12 +110,7 @@ try {
       NUPHOS_BACKEND_URL: apiUrl,
     },
   })
-  // A busy CI Mac needs more than the usual minute to start it.
-  await until(
-    'the backend to be ready',
-    async () => (await fetch(`${apiUrl}/health/ready`)).ok,
-    180_000,
-  )
+  await until('the backend to be ready', async () => (await fetch(`${apiUrl}/health/ready`)).ok)
 
   const owner = await person('hiro')
   const teamId = String((await owner.call('POST', '/teams', { name: 'Acme' })).team.id)
