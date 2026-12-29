@@ -19,6 +19,7 @@ enum LocalAgentTests {
         modelSettingsRemainAvailable()
         measuresWhatIsLeft()
         marksAWindowUsedUpOnlyAtTheLimit()
+        tintsUsageFromEightyAndNinetyFive()
         saysWhenUsageResets()
         namesTheFamilyAntigravityMeters()
         neverWrapsUsageInsideTheTime()
@@ -213,8 +214,13 @@ enum LocalAgentTests {
 
     // The same threshold as Desktop: 99.5% used floors to 0% left but is not used up yet.
     private static func marksAWindowUsedUpOnlyAtTheLimit() {
-        let used = [0, 99, 99.5, 99.99, 100, 120].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).isExhausted }
+        let used = [0, 95, 99.5, 99.99, 100, 120].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).isExhausted }
         #expect(used == [false, false, false, false, true, true])
+    }
+
+    private static func tintsUsageFromEightyAndNinetyFive() {
+        let tints = [79.9, 80, 94.9, 95, 99.9, 100].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).labelTint }
+        #expect(tints == [nil, Theme.warning, Theme.warning, Theme.danger, Theme.danger, Theme.danger])
     }
 
     /// #8195: the names are the backend's own, read out of its window labels as Desktop does.

@@ -512,7 +512,7 @@ test(
       for (const session of sessions) session.stdin.end()
       for (const [, display] of displays)
         spawnSync('pkill', ['-TERM', '-f', `^Xvnc :${String(display)} `])
-      spawnSync('pkill', ['-TERM', '-f', `--address=unix:path=${pool}/`])
+      spawnSync('pkill', ['-TERM', '-f', '--', `--address=unix:path=${pool}/`])
     }
   },
 )

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
+import { shownText } from '@/lib/secrets/shown-text'
 
 import { telegramChats } from './store'
 
@@ -33,7 +34,7 @@ export async function ensureTelegramExternalChat(
     kind: 'channel',
     external: 'telegram',
     generalAccess: 'none',
-    title: chat.title,
+    title: await shownText(chat.title),
     firstMessage: '',
     messageCount: 0,
     agentSessionIds: [],

@@ -169,8 +169,10 @@ final class DesktopSession {
             if controlling { resumeControl = true }
             controlling = false
             if shown { live = true; misses = 0 } else { misses += 1 }
-            let known = !live && !stalled && (failure is RFBClient.Failure || failure is OpenFailure)
-            if !shown && (known || !live || misses >= Self.reconnects) {
+            // After a live picture only the computer's own reason is shown: the others may be the computer going away.
+            let refused = if case RFBClient.Failure.refused = failure { true } else { false }
+            let known = !stalled && (refused || !live && (failure is RFBClient.Failure || failure is OpenFailure))
+            if !shown && (!live || misses >= Self.reconnects) {
                 phase = .failed((known ? failure : Unreachable()).localizedDescription)
                 return
             }
@@ -274,7 +276,15 @@ final class DesktopSession {
                     received.add(data.count)
                     input.yield(Array(data))
                 }
-            } catch { input.finish(throwing: error) }
+            } catch {
+                // A refused handshake says why in a header: URLSession drops its body.
+                let answer = socket.response as? HTTPURLResponse
+                if answer?.statusCode == 409, let reason = answer?.value(forHTTPHeaderField: "x-nuphos-refusal")?.removingPercentEncoding {
+                    input.finish(throwing: RFBClient.Failure.refused(reason))
+                } else {
+                    input.finish(throwing: error)
+                }
+            }
         }
         defer { receiver.cancel() }
 
@@ -620,6 +630,7 @@ final class DesktopSession {
         if (200..<300).contains(status), let display = json?["display"]?.numberValue { return Int(display) }
         if status == 401 { throw NuphosAPI.Failure.unauthorized }
         if status == 404 { throw OpenFailure(message: "This task's computer can't show a desktop. Update Nuphos on it, or check that it is online.") }
+        if status == 409, let reason = json?["error"]?["message"]?.stringValue { throw RFBClient.Failure.refused(reason) }
         throw OpenFailure(message: json?["error"]?["message"]?.stringValue ?? "The desktop could not be opened (\(status)).")
     }
 }

@@ -145,6 +145,21 @@ test('a thread turn lost to a runtime restart tells its sender, once', async () 
   expect(JSON.stringify(runs[1]?.messages.at(-1)?.parts)).toContain('was cut off')
 })
 
+test('the notice quotes a sealed message whole, for the thread it was sealed for', async () => {
+  const sealed = `e2e1.1.${'A'.repeat(300)}`
+
+  attach(true, 'dormant')
+  await (
+    await startThreadTurn({ ...data, prompt: sealed })
+  ).run
+  await settle()
+
+  // Part of an envelope opens nowhere, and a turn that holds one is refused.
+  expect(JSON.stringify(runs[1]?.messages.at(-1)?.parts)).toContain(
+    `It began: \\"sealed-for:child:${sealed}\\".`,
+  )
+})
+
 test('an answer whose turn a runtime restart cut off keeps its question answered', async () => {
   attach(true, 'dormant')
   await (
@@ -272,6 +287,41 @@ test('a Trigger fire a runtime restart cut off goes back to the queue', async ()
 
   expect(runs.map((run) => run.sessionId)).toEqual(['child'])
   expect((await listPendingUserMessages('owner', 'child')).map((m) => m.id)).toEqual(['fire'])
+})
+
+test('a turn a restart cut off goes back without an earlier wait on its computer', async () => {
+  attach(true, 'idle')
+  const fire = (id: string): PendingUserMessage => ({
+    id,
+    renderedText: 'Nightly check',
+    source: 'agent.resource',
+    receivedAt: new Date().toISOString(),
+    metadata: systemSender({ kind: 'trigger', triggerId: '0123456789abcdef01234567' }, 'Nightly'),
+  })
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async () => ({
+      mode: 'run',
+      carried: [{ ...fire('waited'), offlineSince: new Date(Date.now() - 61_000).toISOString() }],
+      release: () => {},
+    }),
+    runAgentForTrigger: async () => ({ status: 'completed', finishReason: 'connection-lost' }),
+  })
+  await (
+    await startConversationTurn(
+      { ...data, messageId: 'fire' },
+      { ...conversation, sessionId: 'child' },
+      'Nightly check',
+      'agent.resource',
+      systemSender({ kind: 'trigger', triggerId: '0123456789abcdef01234567' }, 'Nightly'),
+    )
+  ).run
+  await settle()
+
+  const [head] = await listPendingUserMessages('owner', 'child')
+
+  expect(head?.id).toBe('waited')
+  expect(head?.offlineSince).toBeUndefined()
 })
 
 // #6001: sending a fire that already ran a tool again would run that tool a second time.

@@ -19,7 +19,7 @@ router.use(requireAdmin)
 
 // Lightweight validation endpoint used by the Admin frontend before it
 // renders protected pages. The auth middleware has already verified both the
-// Nuphos session and membership in the configured admin team.
+// Nuphos session and the Administrator role in the configured admin team.
 router.handle('admin.session.list', (c) => {
   return c.json({ userId: c.get('adminUserId') })
 })

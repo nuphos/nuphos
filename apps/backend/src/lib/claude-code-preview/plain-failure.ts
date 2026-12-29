@@ -34,10 +34,11 @@ const MODEL_UNAVAILABLE =
 /**
  * The agent's CLI could not connect to its provider's API: Claude Code's `Unable to connect to
  * API (<code>)` or OpenCode's `Cannot connect to API: <code>: …` for a TLS failure, a reset or a
- * timeout, which the computer's own network, proxy or VPN causes.
+ * timeout, which the computer's own network, proxy or VPN causes. Codex says `workspace routing
+ * discovery timed out` when ChatGPT does not answer it in time.
  */
 const PROVIDER_UNREACHABLE =
-  /\b(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)\b/u
+  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)|workspace routing discovery timed out)\b/u
 /**
  * Node's refusal to start the agent's CLI: missing, not executable, not a program (npm's
  * placeholder claude.exe before its postinstall ran, which Windows reports as UNKNOWN), or a
@@ -49,7 +50,7 @@ const AGENT_CLI_UNSTARTABLE =
   /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
 /**
  * Claude Code giving up after three compactions that refilled at once. Its own advice names
- * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which Nuphos sets and the user cannot.
+ * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which the backend sets and the user cannot.
  */
 const COMPACTION_THRASH = /\bAutocompact is thrashing\b/u
 /**

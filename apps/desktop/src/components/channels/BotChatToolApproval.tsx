@@ -40,10 +40,13 @@ export function BotChatToolApproval({
     <div
       data-decision-card=""
       data-tool-approval={approval.toolCallId}
-      className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2.5"
+      className="rounded-lg border border-status-attention/40 bg-status-attention/5 px-3 py-2.5"
     >
       <div className="flex items-start gap-1.5 text-[12px] text-main">
-        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-warning" strokeWidth={2} />
+        <ShieldCheck
+          className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-status-attention"
+          strokeWidth={2}
+        />
         <span className="min-w-0 break-words">
           {approval.title
             ? t('Authorization required — {reason}', { reason: approval.title })

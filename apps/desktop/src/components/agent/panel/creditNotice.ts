@@ -1,4 +1,5 @@
 import type { SessionConfigState } from '../../../api/session-config-types'
+import type { QuotaTone } from '../../../lib/runtimeQuota'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 
 /**
@@ -97,9 +98,10 @@ export function creditBoxes(
     .sort((a, b) => a.box.localeCompare(b.box))
 }
 
-/** The usage bar's tone for the credit: its warning when low, red once used up. */
-export function creditTone(credit: FreeCredit): 'ok' | 'warning' | 'exhausted' {
+/** The usage bar's tone for the credit: its warning when low, red from 95% used. */
+export function creditTone(credit: FreeCredit): QuotaTone {
   if (creditUsedUp(credit)) return 'exhausted'
+  if (credit.usedPercent >= 95) return 'danger'
 
   return creditRunningLow(credit) ? 'warning' : 'ok'
 }

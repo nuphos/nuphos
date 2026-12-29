@@ -6,11 +6,12 @@ import type { QuotaTone } from '../../lib/runtimeQuota'
 import type { RuntimeInstance, RuntimeMetricSample } from '../../types/runtime'
 import type { OpenAbRuntimeStatus } from '../../types/team'
 
-export type RuntimeStatusTone = 'online' | 'pending' | 'off' | 'error'
+export type RuntimeStatusTone = 'online' | 'attention' | 'pending' | 'off' | 'error'
 export type RuntimeStatusView = { label: string; tone: RuntimeStatusTone }
 
 export const STATUS_DOT: Record<RuntimeStatusTone, string> = {
   online: 'bg-status-success',
+  attention: 'bg-status-attention',
   pending: 'bg-status-warning',
   off: 'bg-line-control',
   error: 'bg-status-danger',
@@ -27,7 +28,7 @@ export function runtimeStatusView(
       : { label: t('Deleting…'), tone: 'pending' }
   }
   if (instance.status !== 'active') return { label: t('Disabled'), tone: 'off' }
-  if (runtime?.authenticated === false) return { label: t('Sign in required'), tone: 'pending' }
+  if (runtime?.authenticated === false) return { label: t('Sign in required'), tone: 'attention' }
   if (runtime?.credentialRevoked) return { label: t('Connection revoked'), tone: 'error' }
   if (statusError) return { label: t('Status unavailable'), tone: 'error' }
   if (runtime?.online) return { label: t('Online'), tone: 'online' }
@@ -59,11 +60,12 @@ export function reportedSeries<Series extends { key: RuntimeMetricKey }>(
   return series.filter(({ key }) => samples.some((sample) => sample[key] !== null))
 }
 
-/** A draining usage bar is green while healthy, amber when it runs low and red once it is spent. */
-// Data, as every usage meter: green is the running dot's alone.
+/** A draining usage bar is amber when it runs low and red when it is nearly or fully spent. */
+// Data while healthy, as every usage meter: green is the running dot's alone.
 export const QUOTA_FILL_CLASS: Record<QuotaTone, string> = {
   ok: 'bg-data-1',
   warning: 'bg-warning',
+  danger: 'bg-error',
   exhausted: 'bg-error',
 }
 
@@ -71,6 +73,7 @@ export const QUOTA_FILL_CLASS: Record<QuotaTone, string> = {
 export const QUOTA_LABEL_CLASS: Record<QuotaTone, string> = {
   ok: '',
   warning: 'text-warning',
+  danger: 'text-error',
   exhausted: 'text-error',
 }
 

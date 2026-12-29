@@ -14,10 +14,15 @@ useRedis({
   getRedis: () => client,
 })
 
-const { mirrorAgentRunFrame, startAgentRunOwnership, streamAgentRunFromRedis } =
-  await import('../run-store')
+const {
+  markAgentRunAdopting,
+  mirrorAgentRunFrame,
+  startAgentRunOwnership,
+  streamAgentRunFromRedis,
+  withAdoptingStream,
+} = await import('../run-store')
 const { getActiveAgentRunForSession } = await import('./ownership')
-const { cancellationKey, ownerKey } = await import('./shared')
+const { adoptingKey, cancellationKey, ownerKey } = await import('./shared')
 
 afterAll(() => client?.disconnect())
 
@@ -61,6 +66,189 @@ describe.skipIf(!client)('a send that waits in the session queue', () => {
 
   test('ends cleanly for a phone that reads only an event stream', async () => {
     expect(await queuedSend(false, 0)).toEqual([{ type: 'atlas-stream-done' }])
+  })
+})
+
+function parseSseFrames(text: string): Record<string, unknown>[] {
+  return text
+    .split('\n\n')
+    .filter((frame) => frame.startsWith('data: '))
+    .map((frame) => JSON.parse(frame.slice('data: '.length)) as Record<string, unknown>)
+}
+
+describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', () => {
+  test('waits past the orphan-probe window when marked adopting and attaches once registered', async () => {
+    const userId = `adopting-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+
+    await markAgentRunAdopting(userId, streamId)
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+
+    let release: (() => void) | undefined
+    const registerTimer = setTimeout(() => {
+      release = startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
+      mirrorAgentRunFrame(
+        userId,
+        streamId,
+        `data: ${JSON.stringify({ type: 'text-delta', delta: 'continued' })}\n\n`,
+      )
+      mirrorAgentRunFrame(
+        userId,
+        streamId,
+        `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
+      )
+    }, 2_700)
+
+    try {
+      const frames = parseSseFrames(await response!.text())
+
+      expect(frames.some((frame) => frame.errorCode === 'stream_unresumable')).toBe(false)
+      expect(frames).toEqual([
+        { type: 'text-delta', delta: 'continued' },
+        { type: 'atlas-stream-done' },
+      ])
+    } finally {
+      clearTimeout(registerTimer)
+      release?.()
+    }
+  }, 15_000)
+
+  test('still fails fast as an orphan when a stream was never marked adopting', async () => {
+    const userId = `orphan-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    const startedAt = Date.now()
+
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+    const frames = parseSseFrames(await response!.text())
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeLessThan(4_000)
+    expect(frames.map((frame) => frame.errorCode ?? frame.type)).toEqual([
+      'stream_unresumable',
+      'atlas-stream-done',
+    ])
+  }, 15_000)
+
+  test('answered but never adopted fails within ~7.5s instead of waiting out the 30s grace', async () => {
+    const userId = `unadopted-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    const startedAt = Date.now()
+
+    await markAgentRunAdopting(userId, streamId)
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+    const frames = parseSseFrames(await response!.text())
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeGreaterThanOrEqual(4_000)
+    expect(elapsedMs).toBeLessThan(10_000)
+    expect(frames.map((frame) => frame.errorCode ?? frame.type)).toEqual([
+      'stream_unresumable',
+      'atlas-stream-done',
+    ])
+  }, 15_000)
+
+  test('holds a slow POST preflight past 2.5s and attaches once the run registers', async () => {
+    const userId = `slow-preflight-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    let release: (() => void) | undefined
+
+    const preflight = withAdoptingStream(userId, streamId, async (keep) => {
+      await new Promise((resolve) => setTimeout(resolve, 3_000))
+      release = startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
+      mirrorAgentRunFrame(
+        userId,
+        streamId,
+        `data: ${JSON.stringify({ type: 'text-delta', delta: 'after-slow-preflight' })}\n\n`,
+      )
+      mirrorAgentRunFrame(
+        userId,
+        streamId,
+        `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
+      )
+      keep()
+    })
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+
+    try {
+      await preflight
+      const frames = parseSseFrames(await response!.text())
+
+      expect(frames.some((frame) => frame.errorCode === 'stream_unresumable')).toBe(false)
+      expect(frames).toEqual([
+        { type: 'text-delta', delta: 'after-slow-preflight' },
+        { type: 'atlas-stream-done' },
+      ])
+    } finally {
+      release?.()
+    }
+  }, 15_000)
+
+  test('waits while a slow POST preflight is in flight, and fails fast if preflight aborts', async () => {
+    const userId = `preflight-${randomUUID()}`
+    const sessionId = 'session'
+    const streamId = randomUUID()
+    const startedAt = Date.now()
+
+    const preflight = withAdoptingStream(userId, streamId, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      throw new Error('preflight failed')
+    }).catch(() => {})
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+      userId,
+      sessionId,
+      streamId,
+    })
+
+    await preflight
+    const frames = parseSseFrames(await response!.text())
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeLessThan(4_500)
+    expect(frames.map((frame) => frame.errorCode ?? frame.type)).toEqual([
+      'stream_unresumable',
+      'atlas-stream-done',
+    ])
+  }, 15_000)
+
+  test('a second withAdoptingStream for the same stream id cannot delete a marker kept by the first', async () => {
+    const userId = `concurrent-${randomUUID()}`
+    const streamId = randomUUID()
+
+    await withAdoptingStream(userId, streamId, (keep) => {
+      keep()
+
+      return Promise.resolve()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await client?.exists(adoptingKey(userId, streamId))).toBe(1)
+
+    await withAdoptingStream(userId, streamId, () => Promise.resolve())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await client?.exists(adoptingKey(userId, streamId))).toBe(1)
   })
 })
 

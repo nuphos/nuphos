@@ -20,8 +20,8 @@ import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 export const AGENT_USAGE_COLUMNS =
   'grid-cols-[minmax(0,1fr)_200px_40px] gap-4 @3xl:grid-cols-[minmax(0,1fr)_300px_minmax(120px,180px)_40px]'
 
-/** The used-up orange is a token the theme leaves alone. */
-const LIMIT_FILL = 'rgba(var(--color-status-attention), 0.7)'
+/** The used-up red, from the theme rather than the usage scale. */
+const LIMIT_FILL = 'rgba(var(--color-status-danger), 0.75)'
 
 /** Each stretch of hours at a limit, as a share of the strip. */
 function limitRuns(peak: readonly MetricPoint[]): { left: number; width: number }[] {

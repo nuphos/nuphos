@@ -107,8 +107,14 @@ enum BotAvatars {
         case "codebuddy": "logo-codebuddy"
         case "minimax": "logo-minimax"
         case "copilot": "logo-copilot"
+        case "omp": "logo-omp"
         default: nil
         }
+    }
+
+    /// Marks that keep their own colors; the others follow the text color.
+    static func originalColor(_ runtime: String?) -> Bool {
+        runtime == "claude-code" || runtime == "omp"
     }
 
     /// The tints a Bot's character may sit on (`avatar.*` in packages/design-tokens).
@@ -148,7 +154,7 @@ enum BotAvatars {
     static func notificationPNG(avatar: String?, provider: String?, background: String? = nil) -> Data? {
         let bundle = Bundle(for: BotAvatarBundle.self)
         let logo = runtimeLogo(provider).flatMap { UIImage(named: $0, in: bundle, compatibleWith: nil) }
-        let mark = provider == "claude-code" ? logo : logo?.withTintColor(.label, renderingMode: .alwaysOriginal)
+        let mark = originalColor(provider) ? logo : logo?.withTintColor(.label, renderingMode: .alwaysOriginal)
         let size = CGSize(width: 120, height: 120)
         guard let avatar else {
             guard let mark else { return nil }

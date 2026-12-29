@@ -120,7 +120,7 @@ export async function addPasskey(userId: string, response: unknown, name: unknow
   }
 
   const { modifiedCount } = await users().updateOne(
-    { _id: new ObjectId(userId), 'mfa.passkeys.id': { $ne: passkey.id } },
+    { _id: new ObjectId(userId), mfa: { $exists: true }, 'mfa.passkeys.id': { $ne: passkey.id } },
     { $push: { 'mfa.passkeys': passkey }, $unset: { passkeyChallenge: '' } },
   )
 
@@ -131,6 +131,10 @@ export async function addPasskey(userId: string, response: unknown, name: unknow
       'A passkey was added to your Nuphos account.',
       NOT_YOU.passkey,
     )
+  } else {
+    // Nothing written: the passkey is already stored, or two-factor was turned
+    // off meanwhile, which this refuses.
+    await account(userId)
   }
 
   return publicPasskeys([passkey])[0]

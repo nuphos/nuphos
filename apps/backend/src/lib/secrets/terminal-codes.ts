@@ -14,7 +14,9 @@ const SHORT = String.raw`${ESC}(?:[()*+][0-9A-Z<=>]|[78=>DEHMNOZc])|[\u000e\u000
 // A title, a link or a message to the terminal: its text is not shown, up to a bell or `ESC \`.
 const STRING_OPEN = String.raw`${ESC}[\]PX_^]`
 const STRING_TEXT = String.raw`[^\u0000-\u001f\u009c\\^\u241b]{0,2048}`
-const STRING_END = String.raw`(?:\u0007|\u009c|${SLASHES}(?:u0007|x07|0?07|a)|${ESC}\\{1,8})`
+// The backslash of `ESC \` ends where another code begins: a written-out one starts with its own.
+const CLOSING_SLASHES = String.raw`(?:\\{1,8}?(?=${CSI}|${ESC}\])|\\{1,8})`
+const STRING_END = String.raw`(?:\u0007|\u009c|${SLASHES}(?:u0007|x07|0?07|a)|${ESC}${CLOSING_SLASHES})`
 
 // How any of them begins, read first so that other text is passed over quickly.
 const FIRST = String.raw`[\u001b\u241b\u009b\u000e\u000f^%\\]`

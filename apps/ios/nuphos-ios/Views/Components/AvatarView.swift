@@ -57,7 +57,7 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
             }
         }
         .task(id: url) {
-            guard let url, AvatarImageCache.shared.image(for: url) == nil else { return }
+            guard let url else { return }
             if await AvatarImageCache.shared.load(url) != nil { arrived = url }
         }
     }

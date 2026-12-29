@@ -29,7 +29,7 @@ const { dialBackend } = await import('./backend-socket.ts')
 
 // Analytics is off until the user turns it on.
 setMainAnalyticsEnabled(true)
-initMainAnalytics()
+initMainAnalytics('9.8.7')
 setAnalyticsTeam('t1')
 
 function last(event: string): Record<string, unknown> | undefined {

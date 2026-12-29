@@ -733,6 +733,8 @@ export const teamsRoutes = {
   'teams.zeaburProviders.list': { method: 'get', path: "/teams/:teamId/zeabur-providers" },
   'teams.zeaburProviders.create': { method: 'post', path: "/teams/:teamId/zeabur-providers" },
   'teams.zeaburProviders.delete': { method: 'delete', path: "/teams/:teamId/zeabur-providers/:zeaburId" },
+  'teams.zeaburProviders.access.list': { method: 'get', path: "/teams/:teamId/zeabur-providers/:zeaburId/access" },
+  'teams.zeaburProviders.access.put': { method: 'put', path: "/teams/:teamId/zeabur-providers/:zeaburId/access" },
   'teams.zeaburProviders.credentials.list': { method: 'get', path: "/teams/:teamId/zeabur-providers/:zeaburId/credentials" },
   'teams.zeaburProjects.list': { method: 'get', path: "/teams/:teamId/zeabur-providers/:zeaburId/projects" },
   'teams.zeaburServers.list': { method: 'get', path: "/teams/:teamId/zeabur-providers/:zeaburId/servers" },

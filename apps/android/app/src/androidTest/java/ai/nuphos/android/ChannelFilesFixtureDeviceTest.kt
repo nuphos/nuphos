@@ -1,5 +1,7 @@
 package ai.nuphos.android
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -125,6 +127,38 @@ class ChannelFilesFixtureDeviceTest {
     // A post is long-pressable, so its merged node is the whole post; the words' own node is in the unmerged tree.
     private fun words(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     private fun scrollTo(text: String) = compose.onNodeWithTag("channel-transcript").performScrollToNode(hasText(text))
+
+    private fun chip(index: Int) = compose.onAllNodesWithTag("attachment-chip", useUnmergedTree = true)[index]
+
+    private fun chipsOpenTheirFiles() {
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("clip.mp4").fetchSemanticsNodes().isNotEmpty() }
+        chip(1).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(at("2 / 2")).fetchSemanticsNodes().isNotEmpty() }
+        bar("Close").performClick()
+        chip(0).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(at("1 / 2")).fetchSemanticsNodes().isNotEmpty() }
+        bar("Close").performClick()
+    }
+
+    @Test fun aChipInAPostOpensTheUploadedImageOrVideo() {
+        render(listOf(post("p1", 0, "See [Image #1] and [Video #1].", uploads = listOf(TransferUpload("gB1", listOf("four.png", "clip.mp4"))), agent = false)))
+        chipsOpenTheirFiles()
+    }
+
+    @Test fun aChipInATaskMessageOpensTheUploadedImageOrVideo() {
+        val session = ChannelSession("team", "chat-files", "release-planning", Transport())
+        val words = "See [Image #1] and [Video #1]."
+        compose.setContent {
+            NuphosTheme { androidx.compose.material3.Surface {
+                val refs = ai.nuphos.android.ui.components.rememberAttachmentRefs(listOf("four.png", "clip.mp4"), words)
+                ai.nuphos.android.ui.chat.UserMessageContent(null, words, selectable = false, refs = refs) {
+                    ai.nuphos.android.ui.chats.ChannelFiles(listOf(TransferUpload("gB1", listOf("four.png", "clip.mp4"))), true,
+                        session::transferGroup, { true }, storage, refs = refs)
+                }
+            } }
+        }
+        chipsOpenTheirFiles()
+    }
 
     @Test fun aPostsGroupsShareOneGridAndOnePager() {
         render()

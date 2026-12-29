@@ -5,6 +5,7 @@ import type { BindingAccess } from './teams'
 /** The binding collections whose member list is edited through the generic routes. */
 const COLLECTIONS = new Set([
   'asana-accounts',
+  'zeabur-providers',
   'cloudflare-accounts',
   'figma-integrations',
   'supabase-integrations',

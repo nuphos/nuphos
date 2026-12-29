@@ -29,7 +29,7 @@ async function assertCallableConversation(conversation: AgentConversation) {
 }
 
 /**
- * Live voice calls from Desktop (#7096): each start or renewal returns a short-lived
+ * Live voice calls from the app (#7096): each start or renewal returns a short-lived
  * Gemini Live token for the next stretch of the call. When the deployment has a billing
  * service, a team needs the voice minutes billing sets on it.
  */

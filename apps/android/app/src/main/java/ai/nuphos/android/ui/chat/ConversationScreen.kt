@@ -1,5 +1,14 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.model.refKind
+import ai.nuphos.android.data.TransferDownloads
+import ai.nuphos.android.model.RefKind
+import androidx.compose.ui.text.AnnotatedString
+import ai.nuphos.android.ui.chats.ChannelFiles
+import ai.nuphos.android.ui.components.rememberAttachmentRefs
+import ai.nuphos.android.ui.components.annotate
+import ai.nuphos.android.ui.components.attachmentChips
+import ai.nuphos.android.ui.components.AttachmentRefState
 import ai.nuphos.android.ui.components.NuphosScaffold
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
@@ -671,12 +680,15 @@ private fun ChatRowView(
     when (row) {
         is ChatRow.Timestamp -> TimestampLabel(row.date)
         is ChatRow.Event -> AgentEventRow(row, onLink, onOpenChannel) {
-            UserAttachments(row.content, session)
+            UserAttachments(row.content, session, userRefs(row.content, session.canReadAttachments))
         }
         is ChatRow.Answered -> AnsweredLine(row, onLink)
-        is ChatRow.User -> if (row.reactable) MessageActions(row.messageId, session, selectable = row.text.isNotEmpty()) { selecting ->
-            UserMessageContent(row.sender, row.text, selectable = selecting) { UserAttachments(row, session) }
-        } else UserMessageContent(row.sender, row.text) { UserAttachments(row, session) }
+        is ChatRow.User -> {
+            val refs = userRefs(row, session.canReadAttachments)
+            if (row.reactable) MessageActions(row.messageId, session, selectable = row.text.isNotEmpty()) { selecting ->
+                UserMessageContent(row.sender, row.text, selectable = selecting, refs = refs) { UserAttachments(row, session, refs) }
+            } else UserMessageContent(row.sender, row.text, refs = refs) { UserAttachments(row, session, refs) }
+        }
         is ChatRow.AssistantText -> if (row.reactable || row.finished) MessageActions(
             messageId = row.messageId,
             session = session,
@@ -983,21 +995,34 @@ private val COMPOSER_TOP_MARGIN = 8.dp
 
 /** Sender, attachments and text, the same 6 dp apart as iOS. A part that isn't there takes no space. */
 @Composable
-internal fun UserMessageContent(sender: MessageAttribution?, text: String, selectable: Boolean = true, attachments: @Composable () -> Unit) {
+internal fun UserMessageContent(sender: MessageAttribution?, text: String, selectable: Boolean = true, refs: AttachmentRefState? = null, attachments: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
         sender?.let { MessageSenderLabel(it) }
         attachments()
-        if (text.isNotEmpty()) UserMessageBubble(text, selectable)
+        if (text.isNotEmpty()) UserMessageBubble(text, selectable, refs)
     }
 }
 
+/** Inline pictures first, then uploads in order, as Desktop numbers them; an unnamed picture still counts. */
 @Composable
-private fun UserAttachments(row: ChatRow.User, session: ChatSession) {
-    MessageImages(row.images, row.messageId, alignEnd = true, names = row.imageNames)
-    row.uploads.forEach { attachment ->
-        key(attachment.groupId, session) {
-            TransferCard(attachment, { session.transferGroup(attachment.groupId) }, session.canReadAttachments, { session.canReadAttachments })
-        }
+private fun userRefs(row: ChatRow.User, canRead: Boolean): AttachmentRefState {
+    // An upload this reader may not open gets no chip: its token stays as typed.
+    val names = remember(row.images, row.imageNames, row.uploads, canRead) {
+        List(row.images.size) { row.imageNames.getOrNull(it)?.takeIf { name -> refKind(name) == RefKind.Image } ?: "image.png" } +
+            if (canRead) row.uploads.flatMap { it.names } else emptyList()
+    }
+    return rememberAttachmentRefs(names, row.text)
+}
+
+@Composable
+private fun UserAttachments(row: ChatRow.User, session: ChatSession, refs: AttachmentRefState) {
+    MessageImages(row.images, row.messageId, alignEnd = true, names = row.imageNames, refs = refs)
+    if (row.uploads.isEmpty()) return
+    if (!session.canReadAttachments) {
+        Text(stringResource(R.string.composer_attachments_unavailable), style = MaterialTheme.typography.bodySmall)
+    } else key(session) {
+        ChannelFiles(row.uploads, mine = true, session::transferGroup, { session.canReadAttachments }, remember { TransferDownloads() },
+            refs = refs, refOffset = row.images.size)
     }
 }
 
@@ -1369,10 +1394,12 @@ internal fun TimestampLabel(date: java.time.Instant) {
 
 /** iOS `UserBubble` (ConversationView.swift:609-672): `Theme.bubble` (sunken), radius 18, 16 by 12 inside. */
 @Composable
-internal fun UserMessageBubble(text: String, selectable: Boolean = true) {
+internal fun UserMessageBubble(text: String, selectable: Boolean = true, refs: AttachmentRefState? = null) {
     var expanded by remember(text) { mutableStateOf(false) }
     val preview = remember(text) { MessagePreview.head(text) }
     val folded = preview != null && !expanded
+    val chips = if (refs == null) emptyMap() else attachmentChips(refs, MaterialTheme.colorScheme.surface)
+    fun words(shown: String) = refs?.annotate(shown) ?: AnnotatedString(shown)
     Surface(
         modifier = Modifier.padding(start = 56.dp).widthIn(max = 640.dp).testTag("user-bubble"),
         shape = RoundedCornerShape(18.dp),
@@ -1383,9 +1410,9 @@ internal fun UserMessageBubble(text: String, selectable: Boolean = true) {
         Column(Modifier.foldSize(preview != null, NuphosMotion.BUBBLE_SETTLE).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Selection must never copy an abbreviated preview as the full message.
-            if (folded) Text(preview.orEmpty(), color = MaterialTheme.colorScheme.onSurface)
-            else if (selectable) SelectionContainer(Modifier.testTag("user-selectable")) { Text(text, color = MaterialTheme.colorScheme.onSurface) }
-            else Text(text, color = MaterialTheme.colorScheme.onSurface)
+            if (folded) Text(words(preview.orEmpty()), color = MaterialTheme.colorScheme.onSurface, inlineContent = chips)
+            else if (selectable) SelectionContainer(Modifier.testTag("user-selectable")) { Text(words(text), color = MaterialTheme.colorScheme.onSurface, inlineContent = chips) }
+            else Text(words(text), color = MaterialTheme.colorScheme.onSurface, inlineContent = chips)
             // iOS: a plain button, footnote (13) medium in the muted colour, no larger than its words.
             if (preview != null) Text(
                 if (expanded) stringResource(R.string.chat_show_less) else stringResource(R.string.chat_show_more),
