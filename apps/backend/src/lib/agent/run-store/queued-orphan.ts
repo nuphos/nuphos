@@ -4,13 +4,14 @@ import { redisEnabled, withRedis } from '@/lib/redis'
 
 import { listPendingUserMessages } from '../pending-queue'
 
-import { adoptingKey } from './shared'
+import { activeRunReservationKey, ADOPTING_KEY_SUFFIX, adoptingKey } from './shared'
 
+import type { Redis } from 'ioredis'
 import type { AgentRunStoreTrace } from './trace'
 
 /** Bound for how long a non-resume `/agent/chat` preflight may advertise `:adopting`. */
 export const PREFLIGHT_ADOPTING_TTL_SEC = 15
-/** Bound for a resolved preview-wait handoff waiting for the owning replica to adopt. */
+/** How long a resolved preview-wait handoff outlives its parked turn's last seen session claim. */
 export const PREVIEW_ADOPTING_TTL_SEC = 4
 
 const RELEASE_ADOPTING_LUA = `
@@ -28,16 +29,42 @@ export async function isQueuedStream(trace?: AgentRunStoreTrace): Promise<boolea
   return queued.some((message) => message.chat?.streamId === trace.streamId)
 }
 
-/** Record that a stream is handed to a parked turn to adopt, so a reader
- *  attaching before the owner replica's poll lands waits briefly instead of
- *  failing fast at 2.5s as an orphan. */
+/** Record that a stream is handed to a parked turn to adopt. The marker names the turn by its
+ *  session claim, so `isAdopting` holds it for as long as that turn lives and no longer. */
 export async function markAgentRunAdopting(
   userId: string,
+  sessionId: string,
   streamId: string,
-  ttlSec = PREVIEW_ADOPTING_TTL_SEC,
 ): Promise<void> {
   if (!redisEnabled()) return
-  await withRedis((c) => c.set(adoptingKey(userId, streamId), randomUUID(), 'EX', ttlSec))
+  await withRedis(async (c) => {
+    const claim = await c.get(activeRunReservationKey(userId, sessionId))
+
+    return c.set(
+      adoptingKey(userId, streamId),
+      claim ?? randomUUID(),
+      'EX',
+      PREVIEW_ADOPTING_TTL_SEC,
+    )
+  })
+}
+
+/** Whether a send or a parked turn may still register the stream under `key`. */
+export async function isAdopting(
+  c: Redis,
+  key: string,
+  trace?: AgentRunStoreTrace,
+): Promise<boolean> {
+  const aKey = `${key}${ADOPTING_KEY_SUFFIX}`
+  const [marker, claim] = await Promise.all([
+    c.get(aKey),
+    trace?.sessionId ? c.get(activeRunReservationKey(trace.userId, trace.sessionId)) : null,
+  ])
+
+  // The turn that was handed the stream still runs, so its replica can yet adopt it (#8518).
+  if (marker && marker === claim) await c.expire(aKey, PREVIEW_ADOPTING_TTL_SEC)
+
+  return Boolean(marker)
 }
 
 async function clearAgentRunAdopting(

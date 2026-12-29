@@ -1,6 +1,10 @@
 package ai.nuphos.android.ui.inbox
 
 import ai.nuphos.android.R
+import ai.nuphos.android.model.EntityRef
+import ai.nuphos.android.model.ResolvedEntity
+import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.chats.EntitySheet
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.BotQuestions
 import ai.nuphos.android.session.returnTime
@@ -125,12 +129,19 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         ?.takeUnless { it.id == selected.id }?.id
                 }
 
+                // A link to another Inbox card opens it over this one, so Back returns here (#8844).
+                var linked by remember { mutableStateOf<ResolvedEntity?>(null) }
+                fun openQuestionLink(url: String) {
+                    val ref = EntityRef.from(url)?.takeIf { it.kind == EntityRef.Kind.decision }
+                    if (ref == null) openLink(url) else scope.launch { linked = inbox.resolve(ref) }
+                }
+
                 InboxQuestionDetail(
                     selected,
                     failure = inbox.failures[selected.id],
                     onBack = { selectedId = null },
                     onOpen = { nav.navigate("conversation/${selected.sessionId}") },
-                    onLink = openLink,
+                    onLink = ::openQuestionLink,
                     onAnswer = { answer -> if (allowed()) {
                         advance()
                         inbox.answer(selected, answer, scope, inInbox = true)
@@ -149,6 +160,13 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         inbox.snooze(selected, until, scope)
                     } },
                 )
+                val entity = linked
+                val token = if (entity == null) null else LocalAuthSession.current.token
+                val team = inbox.workspaceId
+                if (entity != null && token != null && team != null) {
+                    EntitySheet(entity, token, team, onOpenTask = { nav.navigate("conversation/$it") }, onLink = ::openQuestionLink,
+                        inbox = inbox to scope) { linked = null }
+                }
             }
             // No pull to refresh, as iOS's Inbox: it reloads quietly whenever Home comes back, 16 under the bar.
             else -> Box(Modifier.fillMaxSize()) {

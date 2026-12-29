@@ -3,14 +3,18 @@ package ai.nuphos.android
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.Http
@@ -134,11 +138,13 @@ class ConnectAiFixtureDeviceTest {
     private var connected: AgentRuntime? = null
     private var left = 0
 
-    private fun show(dark: Boolean = false) {
+    private fun show(dark: Boolean = false, small: Boolean = false) {
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    ConnectAiPage("synthetic-connect-ai", team.id, box, onLeave = { left++ }, onConnected = { connected = it })
+                    Box(if (small) Modifier.size(320.dp, 640.dp) else Modifier) {
+                        ConnectAiPage("synthetic-connect-ai", team.id, box, onLeave = { left++ }, onConnected = { connected = it })
+                    }
                 }
             }
         }
@@ -167,15 +173,15 @@ class ConnectAiFixtureDeviceTest {
         show()
         waitFor("onboarding.ai.provider.claude-code")
         shot("list-light")
-        listOf("claude-code", "codex", "grok", "codebuddy").forEach {
+        listOf("claude-code", "codex", "grok", "antigravity", "codebuddy").forEach {
             tag("onboarding.ai.provider.$it").performScrollTo().assertExists()
         }
         // Opencode, and the providers hidden until their sign-in works on a phone, are not listed.
-        listOf("opencode", "antigravity", "dsh", "hermes", "pi", "cursor", "minimax", "copilot", "omp").forEach {
+        listOf("opencode", "dsh", "hermes", "pi", "cursor", "minimax", "copilot", "omp").forEach {
             compose.onAllNodesWithTag("onboarding.ai.provider.$it").assertCountEquals(0)
         }
         compose.onAllNodesWithText("CodeBuddy \u00b7 Preview", substring = true).assertCountEquals(1)
-        // No subscription: explains, links to no provider, and only goes back.
+        // No subscription: explains, links to no provider, and can go back without choosing anything.
         tag("onboarding.ai.none").performScrollTo().performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.onboarding_ai_nosub_title)).assertExists()
         listOf("chatgpt.com", "claude.ai").forEach { compose.onAllNodesWithText(it, substring = true).assertCountEquals(0) }
@@ -184,6 +190,26 @@ class ConnectAiFixtureDeviceTest {
         waitFor("onboarding.ai.provider.claude-code")
         assertNull(connected)
     }
+
+    /** The free OpenCode on the claimed Box is a way on for someone without a subscription (#8508). */
+    private fun freeModel(dark: Boolean) {
+        show(dark, small = true)
+        waitFor("onboarding.ai.provider.claude-code")
+        tag("onboarding.ai.none").performScrollTo().performClick()
+        waitFor("onboarding.ai.nosub")
+        // Whole and in view on a 320 by 640 dp screen, before any scrolling.
+        val free = tag("onboarding.ai.nosub.free").assertExists("Someone without a subscription has no way on").assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("The free model button is cut off", free.size.height.toFloat(), free.boundsInRoot.height, 1f)
+        shot("nosub-free-${if (dark) "dark" else "light"}")
+        assertNull(connected)
+        tag("onboarding.ai.nosub.free").performClick()
+        compose.runOnIdle { assertEquals(box, connected) }
+        assertTrue("The free model added a runtime: $created", created.isEmpty())
+        assertEquals(0, left)
+    }
+
+    @Test fun lightNoSubscriptionStartsWithTheFreeModel() = freeModel(false)
+    @Test fun darkNoSubscriptionStartsWithTheFreeModel() = freeModel(true)
 
     @Test fun aBoxThatCannotTakeARuntimeSaysWhyAndCanRetryOrLeave() {
         boxState = "paused"

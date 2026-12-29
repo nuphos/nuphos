@@ -1,3 +1,4 @@
+import { withoutIpcWrapper } from '../../api/errors.ts'
 import { t } from '../../i18n/index.ts'
 
 export type TraceNotice = {
@@ -45,7 +46,7 @@ function looksLikeTraceQl(value: string): boolean {
 export function formatTraceError(error: unknown, mode: 'search' | 'trace'): TraceNotice {
   const message = String(error instanceof Error ? error.message : error)
   const downstream = extractDownstreamError(message)
-  const detail = downstream || cleanupErrorMessage(message)
+  const detail = downstream || withoutIpcWrapper(message)
 
   if (/not found/i.test(detail) || /failed to get trace/i.test(detail)) {
     return {
@@ -94,13 +95,6 @@ function extractDownstreamError(message: string): string | null {
   } catch {
     return null
   }
-}
-
-function cleanupErrorMessage(message: string): string {
-  return message
-    .replace(/^Error invoking remote method '[^']+':\s*/i, '')
-    .replace(/^Error:\s*/i, '')
-    .trim()
 }
 
 export function isTraceId(value: string): boolean {

@@ -19,6 +19,12 @@ A **runtime** is one coding tool installed and signed in on a **computer** — y
   Nuphos supports running MiniMax Code as a local runtime on **macOS and Linux only** (running MiniMax Code through Nuphos on Windows is not supported yet, Alpine/musl Linux is not supported by MiniMax's installer, and Nuphos does not publish a standalone Docker image for MiniMax Code).
 </Note>
 
+## Before you connect
+
+- **Use a MiniMax account**, global (`account.minimax.io`) or mainland China (`account.minimax.cn`). Nuphos's own sign-in asks which one you have.
+- **Sign in with an account.** An API key or other settings that only exist in your terminal do not count as signed in.
+- **Plan to sign in inside Nuphos.** See [Reusing your terminal sign-in](#reusing-your-terminal-sign-in) for the one case where you do not have to.
+
 ## Requirements and installation
 
 MiniMax Code requires **Node.js 22.19 to 22.x, or Node.js 24, 25, or 26**. Nuphos checks your Node.js version before installing.
@@ -41,7 +47,7 @@ If `mcode` is installed outside your `PATH` and standard local bin folders, choo
 
 ## Sign in
 
-In Nuphos, MiniMax Code's built-in sign-in uses your **MiniMax global account** (`account.minimax.io`) in your browser (no code paste required).
+In Nuphos, MiniMax Code's built-in sign-in first asks which account you have, **MiniMax global** (`account.minimax.io`) or **MiniMax China** (`account.minimax.cn`), then opens that page in your browser (no code paste required).
 
 <Steps>
   <Step title="Open Computers">
@@ -59,7 +65,7 @@ You'll know it worked when MiniMax Code shows **Online** on the computer's card.
 
 ### Reusing your terminal sign-in
 
-On your own computer, if `mcode` is already signed in in your terminal using file storage (`~/.minimax/auth/prod/en/mcode-public/auth-state.json`), Nuphos links those login files automatically while keeping its configuration separate. If your terminal CLI stores its login in the OS keychain instead of a file, Nuphos asks you to sign in once inside Nuphos. Signing out in Nuphos removes only the link and never touches your terminal login.
+Nuphos reuses your terminal sign-in only if `mcode` was already signed in the first time Nuphos set up the agents on this computer. If you add MiniMax Code later with **+**, or sign in to `mcode` in your terminal after that first time, sign in inside Nuphos. Removing MiniMax Code and adding it again does not bring the terminal sign-in back. The sign-in must be saved in a file (`~/.minimax/auth/prod/{en,cn}/mcode-public/auth-state.json`), not in the operating system's keychain. Nuphos keeps the rest of your settings apart. Signing out in Nuphos only removes its link to the file; your terminal stays signed in.
 
 ## Models, usage, and limits
 
@@ -71,14 +77,23 @@ On your own computer, if `mcode` is already signed in in your terminal using fil
 ## Troubleshooting
 
 <AccordionGroup>
+  <Accordion title="The terminal works, but Nuphos says it couldn’t find mcode">
+    During first-time setup the message is **Nuphos couldn’t find mcode on this computer. If it’s installed, add it to your login shell’s PATH, then reopen Nuphos.** Apps you open from the desktop do not see everything your terminal sees, so Nuphos asks your login shell where programs are.
+
+    1. Open a new terminal window and run `command -v mcode`. It prints where the program is. Also run `node --version`; see the supported versions above.
+    2. In Nuphos, choose **Locate…** and pick that file, or add its folder to `PATH` in your shell's startup file.
+    3. Quit Nuphos completely, open it again, and choose **Check again**.
+
+    If your shell takes more than 10 seconds to start, Nuphos stops waiting for it. Make the startup file faster or use **Locate…**.
+  </Accordion>
+  <Accordion title="The terminal is signed in, but Nuphos asks me to sign in">
+    Choose **Sign in** on the computer's card and finish the sign-in inside Nuphos. This is expected when you added MiniMax Code with **+**, or use only an API key in your terminal.
+  </Accordion>
   <Accordion title="MiniMax Code says my Node.js version is unsupported">
     MiniMax Code requires **Node.js 22.19 to 22.x, or Node.js 24, 25, or 26**. Install a supported version from `https://nodejs.org`, then try again.
   </Accordion>
   <Accordion title="MiniMax Code is not offered on my Windows computer">
     Nuphos supports MiniMax Code as a local runtime on macOS and Linux only. Use a macOS or Linux computer, or a computer from Nuphos, to run MiniMax Code.
-  </Accordion>
-  <Accordion title="Nuphos did not detect my terminal mcode login">
-    Nuphos links file-stored terminal credentials (`~/.minimax/auth/prod/en/mcode-public/auth-state.json`). When your terminal login is stored in the OS keychain instead, sign in once directly through Nuphos.
   </Accordion>
   <Accordion title="'The Nuphos tools could not start'">
     Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).

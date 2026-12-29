@@ -16,7 +16,7 @@ import {
 } from './agentPresentation.ts'
 import { boxAgents } from './boxPresentation.ts'
 
-import type { LocalAgentState, LocalRuntimeState } from '../../api/device-types.ts'
+import type { LocalRuntimeState } from '../../api/device-types.ts'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime.ts'
 
 function local(id: string, deviceId: string, signedIn: boolean | null): RuntimeInstance {
@@ -323,36 +323,14 @@ test('each Claude Code, Codex or OpenCode on this computer, an added one too, ha
   assert.equal(ownCliProvider(teamAgent('external'), here), undefined)
 })
 
-test("New runtime offers this computer's own sign-in only for a linked CLI that no agent uses (#6501)", () => {
+test("New runtime offers this computer's own sign-in when its host can list the agent (#6501)", () => {
   const cli = { installed: true, path: '/bin/x', loggedIn: true } as const
-  const agent = (state: Partial<LocalAgentState>): LocalAgentState => ({
-    available: true,
-    adopted: false,
-    online: false,
-    cli,
-    ...state,
-  })
+  const agent = { available: true, adopted: false, online: false, cli } as const
   const state = {
-    agents: {
-      'claude-code': agent({}),
-      codex: agent({ adopted: true }),
-      grok: agent({}),
-      cursor: agent({ cli: { ...cli, loggedIn: false } }),
-    },
+    agents: { codebuddy: { ...agent, adoptable: true }, opencode: agent },
   } as unknown as LocalRuntimeState
 
-  assert.equal(ownSignIn(state, 'claude-code'), true)
-  // Already linked, or another provider's login, which is never copied.
-  assert.equal(ownSignIn(state, 'codex'), false)
-  assert.equal(ownSignIn(state, 'grok'), false)
-  assert.equal(
-    ownSignIn(
-      {
-        agents: { codex: agent({ cli: { ...cli, loggedIn: false } }) },
-      } as unknown as LocalRuntimeState,
-      'codex',
-    ),
-    false,
-  )
-  assert.equal(ownSignIn(null, 'claude-code'), false)
+  assert.equal(ownSignIn(state, 'codebuddy'), true)
+  assert.equal(ownSignIn(state, 'opencode'), false)
+  assert.equal(ownSignIn(null, 'codebuddy'), false)
 })

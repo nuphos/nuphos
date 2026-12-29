@@ -294,8 +294,10 @@ export async function nuphosApplyRuntimeDefaults(agent, params, response) {
     )
       return 'effort'
     if (['fast-mode', 'fast_mode', 'fast'].includes(option.id)) return 'fast'
+    // The backend sends none: the shim does, for what a folder's settings choose.
+    if (option.category === 'mode' || option.id === 'mode') return 'mode'
   }
-  for (const kind of ['model', 'fast', 'effort']) {
+  for (const kind of ['model', 'fast', 'effort', 'mode']) {
     const value = defaults[kind]
     if (value === undefined) continue
     const option = options?.find((entry) => kindOf(entry) === kind)

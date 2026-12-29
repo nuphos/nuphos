@@ -11,9 +11,9 @@ Nuphos 是專為團隊打造的開源 Grok Bot 替代方案（與 xAI 無關）�
 
 側邊欄以三個分頁呈現這些內容：**Bot**、**任務** 與 **收件匣**。**連接器** 按鈕位於側邊欄底部。
 
-<Frame caption="桌面版側邊欄：團隊選單、Bot 清單、導覽分頁與連接器。">
-  <img className="block dark:hidden" src="/zh-Hant/images/shots/sidebar-overview-light.avif" alt="Nuphos 桌面版側邊欄，顯示 Acme Studio 團隊選單、Bot 清單、底部的「Bot」、「任務」與「收件匣」分頁，以及「連接器」按鈕" />
-  <img className="hidden dark:block" src="/zh-Hant/images/shots/sidebar-overview-dark.avif" alt="Nuphos 桌面版側邊欄，顯示 Acme Studio 團隊選單、Bot 清單、底部的「Bot」、「任務」與「收件匣」分頁，以及「連接器」按鈕" />
+<Frame caption="桌面版側邊欄：Bot 清單、導覽分頁與連接器。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/sidebar-overview-light.avif" alt="Nuphos 桌面版側邊欄，顯示 Bot 清單、底部的「Bot」、「任務」與「收件匣」分頁，以及「連接器」按鈕" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/sidebar-overview-dark.avif" alt="Nuphos 桌面版側邊欄，顯示 Bot 清單、底部的「Bot」、「任務」與「收件匣」分頁，以及「連接器」按鈕" />
 </Frame>
 
 ## 名詞解釋
@@ -36,7 +36,7 @@ Nuphos 是專為團隊打造的開源 Grok Bot 替代方案（與 xAI 無關）�
 
 ### 收件匣
 
-你的**收件匣**會集中所有需要你處理的事項：Bot 的提問、需要你做的選擇，或是高風險變更前的核准。開啟側邊欄的 **收件匣** 分頁即可回覆。如果你開啟了通知，有新事項時 Nuphos 也會通知你。
+你的**收件匣**會集中所有需要你處理的事項：Bot 的提問、需要你做的選擇，或是高風險變更前的核准（完整存取除外）。開啟側邊欄的 **收件匣** 分頁即可回覆。如果你開啟了通知，有新事項時 Nuphos 也會通知你。
 
 ### 電腦
 
@@ -73,7 +73,7 @@ Nuphos 是專為團隊打造的開源 Grok Bot 替代方案（與 xAI 無關）�
 
 ## 核准與權限模式
 
-在進行破壞性或高風險的雲端變更之前，Bot 會在你的收件匣中請求你的**核准**。請求內容會列出步驟、成本、風險，以及如何復原這項變更。並非每項變更都需要核准，只有高風險的才需要。
+在完整存取之外，進行破壞性或高風險的雲端變更之前，Bot 會在你的收件匣中請求你的**核准**。請求內容會列出步驟、成本、風險，以及如何復原這項變更。並非每項變更都需要核准，只有高風險的才需要（完整存取除外）。
 
 **自動模式**與**完整存取**是另外兩回事，它們控制的是 agent 在執行指令前停下來詢問的頻率。兩者都無法讓已連接的雲端帳號獲得它原本沒有的權限。請見[核准](/zh-Hant/use/approvals)與[權限模式](/zh-Hant/security/auto-mode)。
 

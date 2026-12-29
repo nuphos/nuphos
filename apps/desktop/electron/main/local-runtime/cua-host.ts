@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { CUA_CLIENT } from './agent-home.ts'
 import { BrowserAccessHost } from './cua-browser-access.ts'
+import { CUA_CLIENT } from './cua-paths.ts'
 
 /** What one `local_cua` call asks of this computer: Codex JavaScript, or one Cua Driver tool. */
 export type CuaCall = {

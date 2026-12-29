@@ -13,6 +13,7 @@
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api'
 
 import { config } from '@/config'
+import { errorForOtel } from '@/lib/agent/tracing/shared'
 import { getTracer } from '@/otel/api'
 import { metricsRegistry } from '@/otel/metrics'
 
@@ -130,12 +131,11 @@ export function instrumentMongoClient(client: MongoClient): void {
     inFlight.delete(event.requestId)
     const durationMs = performance.now() - entry.start
 
-    entry.span.setStatus({
-      code: SpanStatusCode.ERROR,
-      message: event.failure?.message ?? 'mongo command failed',
-    })
+    const safe = errorForOtel(event.failure ?? 'mongo command failed')
+
+    entry.span.setStatus({ code: SpanStatusCode.ERROR, message: safe.message })
     if (event.failure instanceof Error) {
-      entry.span.recordException(event.failure)
+      entry.span.recordException(safe)
     }
     entry.span.end()
     m.dbClientOperationDuration.record(durationMs / 1_000, {

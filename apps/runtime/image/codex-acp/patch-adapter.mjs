@@ -40,7 +40,7 @@ export function patchAdapter(source, helper, runtime) {
   const mcpBridge = readFileSync(
     new URL('../mcp-bridge-config.mjs', import.meta.url),
     'utf8',
-  ).replace('export function', 'function')
+  ).replaceAll('export function', 'function')
   const routeAnchor =
     '.onRequest(GOAL_CONTROL_METHOD, goalControlParamsParser, (ctx) => getAgent().extMethod(GOAL_CONTROL_METHOD, ctx.params))'
   const initializeAnchor = '      authMethods: getCodexAuthMethods(_params.clientCapabilities)'

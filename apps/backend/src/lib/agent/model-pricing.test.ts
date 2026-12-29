@@ -85,6 +85,57 @@ describe('providerCostUsd', () => {
     expect(cost('gpt-6-luna')).toBeCloseTo(0.1 + 0.01 + 0.5, 6)
   })
 
+  // Rates: https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-29.
+  test.each([
+    ['claude-fable-5-2', 8, 40, 0.2, 10],
+    ['claude-fable-5-1', 10, 50, 0.25, 12.5],
+    ['claude-fable-5', 10, 50, 1, 12.5],
+    ['claude-mythos-5-2', 8, 40, 0.2, 10],
+    ['claude-mythos-5-1', 10, 50, 0.25, 12.5],
+    ['claude-mythos-5', 10, 50, 1, 12.5],
+    ['claude-opus-5-6', 4, 20, 0.2, 5],
+    ['claude-opus-5-5', 4, 20, 0.2, 5],
+    ['claude-opus-5', 5, 25, 0.5, 6.25],
+    ['claude-sonnet-5-6', 2, 10, 0.1, 2.5],
+    ['claude-sonnet-5-5', 2, 10, 0.1, 2.5],
+    ['claude-sonnet-5', 2, 10, 0.2, 2.5],
+  ])('%s is priced at Anthropic’s published rates', (bareId, input, output, read, write) => {
+    const million = 1_000_000
+
+    // The bare id, then the Bedrock model id and its inference profile forms.
+    for (const prefix of ['', 'anthropic.', 'global.anthropic.', 'us.anthropic.']) {
+      const modelId = `${prefix}${bareId}`
+      const rates = [
+        providerCostUsd({ modelId, inputTokens: million }),
+        providerCostUsd({ modelId, outputTokens: million }),
+        providerCostUsd({ modelId, inputTokens: million, cachedInputTokens: million }),
+        providerCostUsd({ modelId, inputTokens: million, cacheWriteTokens: million }),
+      ]
+
+      expect({ modelId, rates }).toEqual({ modelId, rates: [input, output, read, write] })
+    }
+  })
+
+  test.each([
+    ['openrouter/anthropic/claude-opus-5.6', 'claude-opus-5-6'],
+    ['openrouter/anthropic/claude-opus-4.5', 'claude-opus-4-5'],
+    ['anthropic/claude-sonnet-5.5', 'claude-sonnet-5-5'],
+    ['anthropic/claude-fable-5.2', 'claude-fable-5-2'],
+    ['claude-mythos-5.1', 'claude-mythos-5-1'],
+    ['claude-haiku-4.5', 'claude-haiku-4-5'],
+  ])('%s is priced like %s', (dotted, dashed) => {
+    const usage = {
+      inputTokens: 4_000_000,
+      cachedInputTokens: 1_000_000,
+      cacheWriteTokens: 1_000_000,
+      outputTokens: 1_000_000,
+    }
+    const expected = providerCostUsd({ modelId: dashed, ...usage })
+
+    expect(expected).toBeDefined()
+    expect(providerCostUsd({ modelId: dotted, ...usage })).toBe(expected)
+  })
+
   test('unknown model returns undefined, not 0', () => {
     expect(providerCostUsd({ modelId: 'gemini-2.5-flash-lite', inputTokens: 1000 })).toBeUndefined()
   })

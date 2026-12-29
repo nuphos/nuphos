@@ -326,25 +326,29 @@ test.each([4, 20])(
   },
 )
 
-test.each(['text', 'thought'] as const)(
-  'the state of a running turn between two pieces of %s does not split a key',
-  (kind) => {
-    const pieces = `said ghp_${'e2eFakeSaid0'.repeat(3)}, end`.match(/.{1,5}/gu) ?? []
+test.each<[string, OpenAbSessionUpdate]>([
+  ['state', { kind: 'agent', update: { kind: 'runtime-state', snapshot: { state: 'active' } } }],
+  ['status', { kind: 'status', status: 'active' }],
+  ['usage', { kind: 'agent', update: { kind: 'turn-usage', usage: {} } }],
+  ['settings', { kind: 'session-config', options: [] }],
+  ['suggestion', { kind: 'prompt-suggestion', suggestion: 'go on' }],
+  ['background work', { kind: 'async-task', asyncTaskId: 'task-1', phase: 'spawned' }],
+])('the %s of a running turn between two pieces of text does not split a key', (_, quiet) => {
+  const pieces = `said ghp_${'e2eFakeSaid0'.repeat(3)}, end`.match(/.{1,5}/gu) ?? []
 
+  for (const kind of ['text', 'thought'] as const)
     for (let at = 1; at < pieces.length; at++) {
       const { live, emitted } = collect()
 
       for (const piece of pieces.slice(0, at)) live.deliver(say[kind](piece))
-      live.deliver({
-        kind: 'agent',
-        update: { kind: 'runtime-state', snapshot: { state: 'active' } },
-      })
+      live.deliver(quiet)
       for (const piece of pieces.slice(at)) live.deliver(say[kind](piece))
       live.flush()
-      expect(emitted().replaceAll(/[<>]|\|\w+\|/gu, '')).toBe('said [REDACTED:github-token], end')
+      expect(emitted().replaceAll(/[<>]|\|[\w-]+\|/gu, '')).toBe(
+        'said [REDACTED:github-token], end',
+      )
     }
-  },
-)
+})
 
 test('a token that goes on in another message gets its marker there too', () => {
   const { live, emitted } = collect()

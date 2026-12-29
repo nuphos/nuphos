@@ -235,11 +235,10 @@ function sealedSocket(
     const one = held
 
     if (!one) return
-    const text = redactTokens(one.text)
-    const cut = whole ? text.length : unfinishedToken(text)
+    const cut = whole ? one.text.length : unfinishedToken(one.text)
 
-    held = cut < text.length ? { ...one, text: text.slice(cut) } : undefined
-    if (cut > 0) seal(one, text.slice(0, cut))
+    held = cut < one.text.length ? { ...one, text: one.text.slice(cut) } : undefined
+    if (cut > 0) seal(one, redactTokens(one.text.slice(0, cut)))
   }
 
   /** The runtime's echo of a steer, sealed as the steer came, or whole when it reads otherwise. */
@@ -251,7 +250,7 @@ function sealedSocket(
     const sent = steers.get(String(update.id))?.get(update.text)
 
     steers.delete(String(update.id))
-    const text = sent ?? sealField(turn.key, turn.version, at(turn), update.text)
+    const text = sent ?? sealField(turn.key, turn.version, at(turn), redactTokens(update.text))
 
     return { ...message, params: { ...message.params, update: { ...update, text } } }
   }

@@ -2,6 +2,7 @@ import { ShieldCheck, Loader2, AlertTriangle } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api } from '../../api'
+import { parseAtlasError } from '../../api/errors'
 import { t } from '../../i18n'
 import { useReportVisibleError } from '../VisibleErrorReporter'
 
@@ -58,7 +59,7 @@ export function PermissionGrantCard({
         if (req === reqRef.current) setProposal(p)
       })
       .catch((e: unknown) => {
-        if (req === reqRef.current) setLoadError(String(e instanceof Error ? e.message : e))
+        if (req === reqRef.current) setLoadError(parseAtlasError(e).message)
       })
   }, [teamId, proposalId])
 

@@ -66,7 +66,7 @@ function startTurn(timeoutMs = 60_000) {
       onDecision: (decision) => state.onResume(decision),
     },
     {
-      getSessionBypass: async () => false,
+      turnFullAccess: async () => false,
       registerWait: registerPreviewWait,
       awaitDecision: (args) => awaitPreviewDecision({ ...args, timeoutMs, pollMs: 5 }),
       hasPendingMessages: async () => false,

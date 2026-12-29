@@ -31,7 +31,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.channels.Channel
 import ai.nuphos.android.model.ComposerAttachment
 import ai.nuphos.android.model.ComposerSubmission
-import ai.nuphos.android.vault.TeamKeys
 
 /**
  * A chat: people and agents talking. It runs no agent of its own; each agent
@@ -53,8 +52,8 @@ class ChannelSession(
         suspend fun upload(attachments: List<ComposerAttachment>): String
         /** [upload], telling [onProgress] how far the files have gone. */
         suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit): String = upload(attachments)
-        /** `POST …/channel-messages` with `{text, id, upload, replyTo}`; a repeated id is not posted twice. */
-        suspend fun post(text: String, id: String, upload: String?, replyTo: String?)
+        /** `POST …/channel-messages` with `{text, id, upload, replyTo, mentions}`; a repeated id is not posted twice. */
+        suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>)
         /**
          * Follows which of the team's conversations change (#3906) until the stream ends or fails:
          * [opened] once it is up, [changed] with each changed session. False when the backend has
@@ -68,8 +67,6 @@ class ChannelSession(
         suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean = false
         /** `PUT` adds and `DELETE` removes the viewer's [emoji] on a post. */
         suspend fun react(messageId: String, emoji: String, add: Boolean): Unit = throw UnsupportedOperationException()
-        /** What the objects posts name are now, for the viewer, up to 50 at a time. */
-        suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> = throw UnsupportedOperationException()
     }
 
     class Api(private val token: String, private val teamId: String, private val channelId: String) : Transport {
@@ -82,11 +79,12 @@ class ChannelSession(
             val pending = transfers.retain(attachments)
             return transfers.prepare(token, teamId, pending, allowed = { AiAccess.bind(token)() }, onProgress = onProgress).groupId
         }
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) {
             val body = buildList {
                 add("text" to JsonValue.Str(text)); add("id" to JsonValue.Str(id))
                 if (upload != null) add("upload" to JsonValue.Str(upload))
                 if (replyTo != null) add("replyTo" to JsonValue.Str(replyTo))
+                if (mentions.isNotEmpty()) add("mentions" to JsonValue.Arr(mentions.map { JsonValue.Str(it) }))
             }
             AgentChatApi.send("POST", "agent/conversations/${android.net.Uri.encode(channelId)}/channel-messages", token,
                 query = listOf("teamId" to teamId), body = JsonValue.obj(*body.toTypedArray()))
@@ -117,11 +115,7 @@ class ChannelSession(
         }
         override suspend fun react(messageId: String, emoji: String, add: Boolean) =
             AgentChatApi.setReaction(token, teamId, channelId, messageId, emoji, add)
-        override suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> {
-            val body = JsonValue.obj("refs" to JsonValue.Arr(refs.map { JsonValue.obj("kind" to JsonValue.Str(it.kind.name), "id" to JsonValue.Str(it.id)) }))
-            val data = AgentChatApi.send("POST", "teams/${android.net.Uri.encode(teamId)}/entity-refs/resolve", token, body = body, encodedPath = true)
-            return JsonValue.parse(data)?.get("refs")?.arrayValue.orEmpty().mapNotNull(ResolvedEntity::from)
-        }
+        override suspend fun resolve(refs: List<EntityRef>) = questions.resolve(refs)
         private val questions = OpenQuestions.Api(token, teamId)
         override suspend fun pending() = questions.pending()
         override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) =
@@ -235,7 +229,7 @@ class ChannelSession(
      * not posted twice, and the chat then reads it back. Throws when the post fails.
      */
     suspend fun postSpokenMessage(id: String, text: String) {
-        transport.post(text, id, null, null)
+        transport.post(text, id, null, null, emptyList())
         refresh(force = true)
     }
 
@@ -330,7 +324,7 @@ class ChannelSession(
                 // Once on its way, the post finishes even if the screen that sent it leaves: cancelling here would drop
                 // a post the server may already have, with no error and no Retry.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                    transport.post(text, id, upload, reply?.id)
+                    transport.post(text, id, upload, reply?.id, submission.mentions.map { it.id })
                     retry = null
                     // Only for the identity that posted: a Direct Share suggestion never outlives a sign-out (#5751).
                     if (allowed()) posted()
@@ -348,7 +342,7 @@ class ChannelSession(
                 val earlier = unsent
                 unsent = if (earlier == null) submission else ComposerSubmission(
                     listOf(earlier.text, submission.text).filter { it.isNotEmpty() }.joinToString("\n\n"),
-                    earlier.attachments + submission.attachments)
+                    earlier.attachments + submission.attachments, (earlier.mentions + submission.mentions).distinct())
                 replying = reply.takeIf { earlier == null || replying?.id == it?.id }
             }
         }
@@ -563,8 +557,7 @@ class ChannelSession(
 
     /** What a full read showed, for the next launch to open on; written off the main thread. */
     private suspend fun keep(detail: AgentConversationDetail, listed: List<ChannelAgent>) {
-        // Opened words stay in memory.
-        val cache = kept?.takeUnless { TeamKeys.encrypts(teamId) } ?: return
+        val cache = kept ?: return
         runCatching {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 cache.keep(channelId, detail)

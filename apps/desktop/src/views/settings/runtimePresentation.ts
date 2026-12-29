@@ -91,7 +91,7 @@ export function runtimeRemovalDescription(instance: RuntimeInstance): string {
       'This removes {name} and its settings from {device}. The CLI sign-in on {device} is yours and stays.',
       { name: instance.label, device: local.deviceLabel },
     )
-  if (local.online === false)
+  if (local.online === false && !local.probeError)
     return t(
       '{device} is offline. The runtime leaves this team now, and {device} deletes it and its sign-in the next time it connects.',
       { device: local.deviceLabel },

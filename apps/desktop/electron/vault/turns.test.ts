@@ -271,6 +271,19 @@ test('tokens are redacted before sealing, even split across chunks and flushes',
   assert.equal(opened(out, 1), '[redacted] and [redacted]')
 })
 
+test('a runtime skills token that arrives in two parts is replaced whole', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const token = `nuphos-runtime-skills-v1.c2tpbGxz.1700000000000.${'c'.repeat(43)}`
+  const { out, reply, ask, socket } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(chunk(`token ${token.slice(0, 30)}`))
+  t.mock.timers.tick(100)
+  reply(chunk(`${token.slice(30)} done`))
+  socket.close()
+  assert.equal(out.map((_, at) => opened(out, at)).join(''), 'token [redacted] done')
+})
+
 test('chunks of another shape or session are not merged', async () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const { out, reply, ask } = setup()
@@ -302,12 +315,12 @@ test('a steer’s echo goes back sealed as the steer came, and any other echo se
     params: { sessionId: 's1', messageId: 'm1', prompt: [{ type: 'text', text: steer }] },
   })
   echo('m1', 'rotate the db password\n\n[Attached: plan.pdf]')
-  echo('m2', 'never steered')
+  echo('m2', `never steered ${JWT}`)
   const texts = out.map((frame) => (update(frame) as unknown as { text: string }).text)
 
   assert.equal(texts[0], steer)
   assert.match(texts[1] ?? '', /^e2e1\.1\.[\w-]+$/)
-  assert.equal(open(texts[1] ?? ''), 'never steered')
+  assert.equal(open(texts[1] ?? ''), 'never steered [redacted]')
 })
 
 test('an MCP call keeps the name its input gives, and any other title goes by its kind', async () => {

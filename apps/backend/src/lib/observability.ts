@@ -1,6 +1,10 @@
-import { runtimeUsageExhaustedMessage } from '@/lib/claude-code-preview/acp-refusal-notice'
+import {
+  isRuntimeAuthRequired,
+  runtimeUsageExhaustedMessage,
+} from '@/lib/claude-code-preview/acp-refusal-notice'
 import { normalizeError, sanitizeProperties } from '@/lib/observability-sanitize'
 import { recordTelemetryEvent } from '@/lib/telemetry/window'
+import { redactPath } from '@/otel/url'
 
 import type { ObservabilityProperties, Primitive } from '@/lib/observability-sanitize'
 import type { Context } from 'hono'
@@ -15,8 +19,25 @@ export type { ObservabilityProperties } from '@/lib/observability-sanitize'
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-export function errorTelemetryProperties(error: unknown): Record<string, Primitive> {
-  return normalizeError(error)
+/** A plan refusing to start a computer, or an agent out of usage or refused its sign-in: no page. */
+function levelFor(error: unknown, level: LogLevel): LogLevel {
+  const code = (error as { code?: unknown } | null | undefined)?.code
+
+  // The plan refusal itself already logged a warning.
+  if (code === 'box_vcpu_limit') return 'info'
+
+  // Not `turnFailureCause`: it reads `AppError`, whose module imports this one.
+  const forAPerson =
+    runtimeUsageExhaustedMessage(error) ||
+    isRuntimeAuthRequired(error) ||
+    String(code).endsWith('runtime_login_required')
+
+  return forAPerson ? 'warn' : level
+}
+
+/** Masked and cut here: some callers send these straight to a client. */
+export function errorTelemetryProperties(error: unknown): Record<string, Primitive | Primitive[]> {
+  return sanitizeProperties(normalizeError(error))
 }
 
 function contextValue(context: Context | undefined, key: string): string | undefined {
@@ -34,7 +55,7 @@ function requestContext(context: Context | undefined): Record<string, Primitive 
     user_id: contextValue(context, 'userId'),
     team_id: contextValue(context, 'teamId'),
     method: context.req.method,
-    path: context.req.path,
+    path: redactPath(context.req.path),
   })
 }
 
@@ -64,8 +85,7 @@ export function logError(
   properties?: ObservabilityProperties & { context?: Context },
   level: 'warn' | 'error' = 'error',
 ): void {
-  // An agent out of usage is an expected condition the user resolves, not a failure to page on.
-  logEvent(runtimeUsageExhaustedMessage(error) ? 'warn' : level, event, {
+  logEvent(levelFor(error, level), event, {
     ...normalizeError(error),
     ...requestContext(properties?.context),
     ...properties,

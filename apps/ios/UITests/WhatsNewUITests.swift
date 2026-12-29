@@ -32,6 +32,34 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertEqual(row.label, "What's New")
     }
 
+    func testOpenInBrowserTakesATapAnywhereInItsHeight() throws {
+        let app = try launch(offered: true)
+        let account = app.buttons["Account"]
+        XCTAssertTrue(account.waitForExistence(timeout: 15))
+        account.tap()
+        let row = app.buttons["account.whats-new"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let article = app.buttons.matching(identifier: "whats-new.row").firstMatch
+        XCTAssertTrue(article.waitForExistence(timeout: 5))
+        article.tap()
+        let retry = app.buttons["Try again"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 15))
+        // The toolbar has a button with the same name.
+        let button = try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == 'Open in browser'"))
+            .allElementsBoundByIndex.first { $0.frame.minY >= retry.frame.maxY })
+        XCTAssertGreaterThanOrEqual(button.frame.height.rounded(), 44, "The button is too small to hit")
+        let middle = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: button.frame.midX, dy: button.frame.midY))
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        for offset in [-19.0, 19] {
+            middle.withOffset(CGVector(dx: 0, dy: offset)).tap()
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15), "A tap \(offset) points from the middle did nothing")
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        }
+    }
+
     func testSelfHostedAccountHasNeitherDotNorRow() throws {
         let app = try launch(offered: false)
         let account = app.buttons["Account"]

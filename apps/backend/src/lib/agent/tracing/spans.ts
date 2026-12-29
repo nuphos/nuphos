@@ -1,6 +1,6 @@
-import { context as otelContextApi, SpanStatusCode, trace } from '@opentelemetry/api'
+import { randomUUID } from 'node:crypto'
 
-import { MongoTraceSpan } from '../trace-store/span'
+import { context as otelContextApi, SpanStatusCode, trace } from '@opentelemetry/api'
 
 import {
   agentTracer,
@@ -17,20 +17,19 @@ import type { SpanLike, SpanType } from './shared'
 import type { Attributes, Context as OtelContext, Span as OtelSpan } from '@opentelemetry/api'
 
 export class AgentTraceSpan implements SpanLike {
+  /** Names this span as a parent. It means something only in this process. */
+  private readonly id = randomUUID()
   private localEnded = false
 
   constructor(
-    private readonly mongoSpan: MongoTraceSpan,
     private readonly otelSpan: OtelSpan | undefined,
     private readonly otelSpanContext: OtelContext | undefined,
   ) {}
 
   async export(): Promise<string> {
-    const exported = this.mongoSpan.export()
+    rememberOtelParent(this.id, this.otelSpanContext)
 
-    rememberOtelParent(exported, this.otelSpanContext)
-
-    return exported
+    return this.id
   }
 
   log(event: {
@@ -40,7 +39,6 @@ export class AgentTraceSpan implements SpanLike {
     metrics?: Record<string, number>
     error?: unknown
   }): void {
-    this.mongoSpan.record('log', event)
     if (!this.otelSpan) return
     if (event.error !== undefined) {
       const error = errorForOtel(event.error)
@@ -61,14 +59,12 @@ export class AgentTraceSpan implements SpanLike {
   }
 
   event(name: string, attrs?: Record<string, unknown>): void {
-    this.mongoSpan.record('event', { name, attributes: attrs })
     this.otelSpan?.addEvent(name, prefixedAttrs('atlas.', attrs))
   }
 
   end(): number {
     if (!this.localEnded) {
       this.localEnded = true
-      this.mongoSpan.end()
       this.otelSpan?.end()
     }
 
@@ -76,9 +72,7 @@ export class AgentTraceSpan implements SpanLike {
   }
 
   withActive<R>(fn: () => R): R {
-    return this.mongoSpan.withActive(() =>
-      this.otelSpanContext ? otelContextApi.with(this.otelSpanContext, fn) : fn(),
-    )
+    return this.otelSpanContext ? otelContextApi.with(this.otelSpanContext, fn) : fn()
   }
 }
 
@@ -89,7 +83,7 @@ function startOtelSpan(args: {
   metadata?: Record<string, unknown>
   input?: unknown
 }): { span?: OtelSpan; spanContext?: OtelContext } {
-  if (!otelEnabled) return {}
+  if (!otelEnabled()) return {}
   const parentContext = lookupOtelParent(args.parent) ?? otelContextApi.active()
   const span = agentTracer.startSpan(
     args.name,
@@ -115,5 +109,5 @@ export function startTraceSpan(args: {
 }): AgentTraceSpan {
   const { span, spanContext } = startOtelSpan(args)
 
-  return new AgentTraceSpan(new MongoTraceSpan(args), span, spanContext)
+  return new AgentTraceSpan(span, spanContext)
 }

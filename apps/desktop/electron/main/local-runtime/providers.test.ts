@@ -7,22 +7,24 @@ import { fileURLToPath } from 'node:url'
 
 import { homeLogin, LOGIN_FILE } from './providers.ts'
 
-test('MiniMax Code counts as signed in only once mcode stored a login, not while it waits', async () => {
-  const home = mkdtempSync(path.join(tmpdir(), 'minimax-home-'))
-  const file = path.join(home, LOGIN_FILE.minimax ?? '')
+for (const region of ['en', 'cn']) {
+  test(`MiniMax Code counts as signed in only once mcode stored a ${region} login, not while it waits`, async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'minimax-home-'))
+    const file = path.join(home, `.minimax/auth/prod/${region}/mcode-public/auth-state.json`)
 
-  try {
-    assert.equal(await homeLogin('minimax', home), false)
-    mkdirSync(path.dirname(file), { recursive: true })
-    // What `mcode login` writes while it waits, and leaves behind when cancelled or timed out.
-    writeFileSync(file, '{"status":"authorizing"}')
-    assert.equal(await homeLogin('minimax', home), false)
-    writeFileSync(file, '{"status":"authenticated"}')
-    assert.equal(await homeLogin('minimax', home), true)
-  } finally {
-    rmSync(home, { recursive: true, force: true })
-  }
-})
+    try {
+      assert.equal(await homeLogin('minimax', home), false)
+      mkdirSync(path.dirname(file), { recursive: true })
+      // What `mcode login` writes while it waits, and leaves behind when cancelled or timed out.
+      writeFileSync(file, '{"status":"authorizing"}')
+      assert.equal(await homeLogin('minimax', home), false)
+      writeFileSync(file, '{"status":"authenticated"}')
+      assert.equal(await homeLogin('minimax', home), true)
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+}
 
 test('GitHub Copilot counts as signed in only once its config names an account', async () => {
   const home = mkdtempSync(path.join(tmpdir(), 'copilot-home-'))

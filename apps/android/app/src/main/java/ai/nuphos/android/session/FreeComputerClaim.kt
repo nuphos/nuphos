@@ -33,6 +33,12 @@ object FreeComputerClaim {
         data object Failed : Step
     }
 
+    /**
+     * Whether the claim page offers a way out: before the claim, once the computer failed to start,
+     * and while the last try at creating the first Bot has failed.
+     */
+    fun canSkip(claimed: Boolean, claimFailed: Boolean, createFailed: Boolean): Boolean = !claimed || claimFailed || createFailed
+
     /** As iOS `RuntimeInstance.isSelectable`: active and not signed out. */
     private fun selectable(runtime: AgentRuntime) = runtime.status == "active" && runtime.signedIn != false
 

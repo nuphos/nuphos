@@ -19,6 +19,6 @@ if [[ "${1:-}" == --inbox-only ]]; then exit 0; fi
 
 for suite in DirectChat Projection Live; do
   xcrun swiftc -j 2 Wire/*.swift Phone/{DirectChat,DirectService,Inbox,WatchConversationClient,CompanionRouter,CompanionMenu}.swift \
-    "Checks/${suite}Checks.swift" -o "build/${suite}Checks"
+    Checks/PlainTransport.swift "Checks/${suite}Checks.swift" -o "build/${suite}Checks"
   "build/${suite}Checks"
 done

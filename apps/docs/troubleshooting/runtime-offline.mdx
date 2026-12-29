@@ -98,7 +98,7 @@ Whether Nuphos reuses your terminal's `agy` sign-in depends on the runtime and o
 
 For full Antigravity setup — including CLI version `1.5.26+`, binary discovery (**Locate…**), **Sign in in a terminal**, Gemini Enterprise, **Gemini API key**, **Google Cloud**, mobile sign-in, and Docker instructions — see the dedicated [Antigravity runtime guide](/runtimes/antigravity).
 
-## "The Nuphos tools could not start"
+## The Nuphos tools could not start
 
 Before a conversation opens, the runtime checks that it can reach Nuphos to list its tools.
 When it can't, the conversation doesn't open and shows **The Nuphos tools could not start**, followed by the reason.
@@ -115,6 +115,7 @@ The Nuphos tools use the same settings as the rest of the runtime:
 
     - Your system settings use a SOCKS proxy, which isn't supported here.
     - The Nuphos tools need a different proxy. Any proxy set in your shell is used instead of the one in your system settings.
+    - The agent itself needs a proxy to reach its model provider. The system proxy is used only for the Nuphos tools.
 
     The app reads these variables from your terminal's shell. Add the ones you need to your shell's startup file, such as `~/.zshrc`:
 
@@ -124,6 +125,8 @@ The Nuphos tools use the same settings as the rest of the runtime:
     ```
 
     Then quit and reopen the Nuphos app.
+
+    On Windows, the app doesn't read a shell startup file. It reads these variables from the environment it starts with, so set them as Windows user environment variables instead. Then right-click the Nuphos icon in the notification area, select **Quit Nuphos**, and open the app again. Closing the window doesn't quit the app.
   </Accordion>
   <Accordion title="On your own server">
     Set them in the shell on the server, then run `nuphos agent` again:
