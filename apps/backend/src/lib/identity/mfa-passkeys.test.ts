@@ -114,6 +114,7 @@ useEmail({
 })
 
 const mfa = await import('@/lib/identity/mfa')
+const { signOutEverywhere } = await import('@/lib/identity/password')
 const { base32Decode, totpCode } = await import('@/lib/identity/mfa-codes')
 const { auth } = await import('@/routes/auth')
 
@@ -202,6 +203,17 @@ describe('adding a passkey', () => {
       await off(secret)
       await enroll()
     }
+    const res = await addPasskey()
+
+    expect(res.status).toBe(400)
+    expect((await json(res)).error.code).toBe('passkey_challenge_expired')
+    expect(account().mfa.passkeys).toBeUndefined()
+    expect(sent.map((email) => email.subject)).not.toContain('Passkey added')
+  })
+
+  test('writes nothing once the account has been signed out everywhere', async () => {
+    await enroll()
+    meanwhile = () => signOutEverywhere(USER_ID)
     const res = await addPasskey()
 
     expect(res.status).toBe(400)
