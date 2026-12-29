@@ -46,7 +46,7 @@ test("signing out or removing Claude Code deletes its own home's Keychain entry"
       probeCli: async () => ({ installed: true, path: 'claude', loggedIn: false }),
     } as unknown as ConstructorParameters<typeof OwnAgents>[0],
     {
-      refresh: async () => {},
+      refresh: () => Promise.resolve(),
       whileStopped: async <T>(_provider: unknown, work: () => Promise<T> | T) => work(),
       state: () => ({ agents: {} }),
     } as unknown as OwnAgentHost,
