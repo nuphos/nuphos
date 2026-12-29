@@ -21,9 +21,9 @@ const { useComposerActions } = await import('./useComposerActions')
 const { createRoot } = await import('react-dom/client')
 const { api } = await import('../../../api')
 
-const retract = async () => ({ text: 'retracted', filePaths: [] })
+const takeBack = async () => ({ text: 'retracted', filePaths: [] })
 
-async function mount() {
+async function mount(retract = takeBack) {
   const host = document.createElement('div')
   const sent: [string, string[]][] = []
   let actions!: ReturnType<typeof useComposerActions>
@@ -52,6 +52,9 @@ async function mount() {
       ref: state.ref,
       contentEditable: true,
       onKeyDown: actions.onKeyDown,
+      onInput: state.syncEmpty,
+      onCompositionStart: state.onCompositionStart,
+      onCompositionEnd: state.onCompositionEnd,
     })
   }
 
@@ -302,3 +305,47 @@ for (const key of ['ArrowUp', 'Escape']) {
     }
   })
 }
+
+test('Escape that ends an IME composition takes nothing back; the next one does', async () => {
+  let retracts = 0
+  const pane = await mount(() => {
+    retracts++
+
+    return takeBack()
+  })
+  const { editor } = pane
+  const fire = (type: string) =>
+    act(async () => void editor.dispatchEvent(new window.Event(type, { bubbles: true })))
+  const escapeAt = (timeStamp: number, composing = false) =>
+    act(async () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+
+      // The input method's own keydown carries `isComposing` and 229.
+      for (const [key, value] of Object.entries({
+        timeStamp,
+        isComposing: composing,
+        keyCode: composing ? 229 : 27,
+      }))
+        Object.defineProperty(event, key, { value })
+      editor.dispatchEvent(event)
+    })
+
+  try {
+    await fire('compositionstart')
+    editor.textContent = 'ㄋㄧ'
+    await fire('input')
+    await escapeAt(1000, true)
+    // This input method drops what was composed, so the box is empty again.
+    editor.textContent = ''
+    await fire('compositionend')
+    assert.equal(retracts, 0)
+    // macOS sends the same press again once the composition has ended.
+    await escapeAt(1000)
+    assert.equal(retracts, 0)
+    await escapeAt(1060)
+    assert.equal(retracts, 1)
+    assert.equal(editor.textContent, 'retracted')
+  } finally {
+    await pane.unmount()
+  }
+})
