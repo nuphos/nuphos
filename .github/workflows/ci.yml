@@ -1534,11 +1534,16 @@ jobs:
   # The emulator run is the longest job here, so the merge queue and releases skip it: a pull
   # request that changes Android and the nightly run cover it.
   android-device:
-    name: Android (device tests on an emulator)
+    name: Android (device tests on an emulator, shard ${{ matrix.shard }}, ${{ matrix.cores }} cores)
     needs: changes
     if: ${{ !cancelled() && (inputs.nightly || github.event_name == 'pull_request' && needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+        cores: [2, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1578,6 +1583,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          cores: ${{ matrix.cores }}
           disable-animations: true
           working-directory: apps/android
           script: >-
@@ -1585,7 +1591,9 @@ jobs:
             | grep --line-buffered -E "[IWEF]/(TestRunner|ActivityTaskManager|WindowManager *[(]|AndroidRuntime|wm_|am_(crash|anr|wtf|proc_died)|configuration_changed|input_focus|screen_toggled)"'
             > "$RUNNER_TEMP/logcat-lifecycle.txt" &
             logcat_pid=$!; status=0;
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true || status=$?;
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
+            -Pandroid.testInstrumentationRunnerArguments.numShards=2
+            -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} || status=$?;
             pkill -P "$logcat_pid" 2>/dev/null || true;
             kill "$logcat_pid" 2>/dev/null || true;
             wait "$logcat_pid" 2>/dev/null || true;
@@ -1600,7 +1608,7 @@ jobs:
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
         with:
-          name: android-device-tests
+          name: android-device-tests-${{ matrix.shard }}-${{ matrix.cores }}
           # The report, and the screenshots tests write to the build's additional test output.
           path: |
             apps/android/app/build/reports/androidTests
