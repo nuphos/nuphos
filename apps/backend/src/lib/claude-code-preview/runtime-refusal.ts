@@ -21,12 +21,16 @@ export const refusal = (label: string) => new AppError(409, 'runtime_not_accepti
 export const isRuntimeRefusal = (error: unknown) =>
   error instanceof AppError && error.code === 'runtime_not_accepting_message'
 
-/** Anthropic holds the account until its holder verifies it: no wait ends that. */
-const VERIFICATION_HOLD = /^(?:API Error: )?Your account can['’]t receive replies from Claude\b/u
+/**
+ * No wait ends these: Anthropic holds the account until its holder verifies it, and an OpenRouter
+ * key past its total limit has no reset, unlike a daily, weekly or monthly one.
+ */
+const NEVER_RESETS =
+  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|(?:The model provider refused the request: )?Key limit exceeded \(total limit\))/u
 
-/** Out of usage that the allowance resetting ends, unlike an account held for verification. */
+/** Out of usage that the allowance resetting ends. */
 export const outOfUsageUntilReset = (error: unknown) =>
-  Boolean(runtimeUsageExhaustedMessage(error)) && !VERIFICATION_HOLD.test(claudeNotice(error) ?? '')
+  Boolean(runtimeUsageExhaustedMessage(error)) && !NEVER_RESETS.test(claudeNotice(error) ?? '')
 
 /**
  * The provider's own words behind an adapter's refusal: Codex reports them as a failed
