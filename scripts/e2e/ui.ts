@@ -50,7 +50,7 @@ export async function pickAgent(page: Page, label: string, provider = 'Claude Co
   await pickInRow(page, label, new RegExp(`^${provider}`))
 }
 
-/** Hovers a computer's row, then takes the runtime by key without pressing its action chips. */
+/** Opens a computer's row and takes the runtime, all by key, without pressing its action chips. */
 export async function pickInRow(page: Page, row: string, item: RegExp) {
   // Offline rows have no submenu until their computer comes back.
   const trigger = page
@@ -66,14 +66,11 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
     .last()
     .and(page.locator(':not([data-disabled]):not([aria-disabled="true"])'))
 
-  // The menu opens upward, so a computer that joins while it is open slides another row under
-  // the pointer and opens that row's submenu instead: hover again until the menu takes the key.
+  // Keys only: the menu opens upward, so a computer that joins while it is open slides another
+  // row under the pointer (#5902), and hovering a row the pointer already rests on does not
+  // open its submenu again.
   await until(`${row}'s runtime to take the key`, async () => {
-    // A submenu the pointer opened shields the rest of the menu from the pointer, and hover()
-    // waits for the row rather than moving the pointer. Moving onto the row anyway closes that
-    // submenu and lifts the shield, while the pointer stays on the menu (#5902).
-    await trigger.hover({ force: true })
-    await trigger.hover()
+    await trigger.press('ArrowRight', { timeout: 2_000 })
     await runtime.press('Enter', { timeout: 2_000 })
     await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
 

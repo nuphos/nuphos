@@ -9,7 +9,7 @@ An **approval** is a question an agent asks before a risky or costly change. It 
 
 ## When the agent asks
 
-The agent asks before:
+Unless the conversation is in **Full Access**, the agent asks before:
 
 - Deleting or replacing shared data or a non-ephemeral resource that you keep, such as a cluster, database, storage bucket, or DNS zone. This includes something it created a few minutes ago.
 - Sending email or publishing to an external audience on your behalf.
@@ -58,7 +58,7 @@ Not ready yet? Select **Snooze** to bring the card back later, or **Dismiss** if
 
 The owner of the Task or Bot approves. Their Inbox is where the card waits. If a teammate answers in the chat instead, the agent treats it as information, not as the owner’s approval.
 
-A card to add, change or remove a team connector is the exception. Nuphos writes it, not the agent, and any team Admin who can open the chat can approve it. See [Let a Task manage connectors](/connectors/from-a-task).
+A card to add, change or remove a team connector is the exception. Nuphos writes it, not the agent, and any team Admin who can open the chat can approve it. In a **Full Access** conversation there is no card. See [Let a Task manage connectors](/connectors/from-a-task).
 
 Approving doesn’t give anyone access to an account they couldn’t use before. It also doesn’t widen what a connected account is allowed to do. See [Access control](/security/access-control).
 
@@ -68,14 +68,14 @@ Approving doesn’t give anyone access to an account they couldn’t use before.
   permissions.
 </Warning>
 
-Triggers and chat apps can run work when nobody is around to answer. Write the approvals you want into their instructions, and limit what their accounts can do. See [Triggers](/agent/triggers).
+Triggers, Slack and Discord start in **Full Access** by default, so no approval card appears there. To keep approvals, switch the conversation to **Auto Mode**, and limit what its accounts can do. See [Triggers](/agent/triggers).
 
 ## Approvals and permission modes
 
 Approvals are different from your Bot’s permission mode.
 
 - **Permission mode** decides whether each single action, such as a command, needs a yes. In **Auto Mode**, you see a card with **Approve once** and **Deny**. In **Full Access**, those actions run without asking. See [Auto Mode and Full Access](/security/auto-mode).
-- **Approvals** cover destructive, irreversible, or high-impact changes. **Full Access** doesn’t answer them for you, and approving one change doesn’t approve other work.
+- **Approvals** cover destructive, irreversible, or high-impact changes. **Full Access** has none: no approval card appears and the agent makes the change. Questions about your preferences or missing information still arrive as cards. Outside Full Access, approving one change doesn’t approve other work.
 
 A permission card does not wait the way an approval does. If nobody answers within 2 minutes, the action is rejected. See [Auto Mode](/security/auto-mode#auto-mode).
 
