@@ -45,7 +45,7 @@ Supabase 通过 **OAuth** 连接：你在浏览器中登录 Supabase 并批准�
 
 > 在 https://abcdefghijklmnopqrst.supabase.co 这个项目中，检查 `orders` 数据表结构并应用迁移，在 `created_at` 字段上添加索引。
 
-数据表可能包含个人数据，且已启用写入的连接可以运行 SQL 或部署可访问项目数据与运行时机密的 Edge Functions。不需要单独的行时请改为要求总数或计数，在[完全访问](/zh-Hans/security/auto-mode)中，破坏性 SQL 与删除操作会直接执行，不会询问；不在完全访问时，请先检查再批准。
+数据表可能包含个人数据，且已启用写入的连接可以运行 SQL 或部署可访问项目数据与运行时机密的 Edge Functions。不需要单独的行时请改为要求总数或计数。在[完全访问](/zh-Hans/security/auto-mode)中，破坏性 SQL 与删除操作会直接执行，不会询问；不在完全访问时，请先检查再批准。
 
 ## 谁可以使用
 
