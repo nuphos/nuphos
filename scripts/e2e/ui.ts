@@ -41,6 +41,8 @@ export const transcriptPost = (page: Page, text: string) =>
 export async function send(page: Page, text: string) {
   await page.getByRole('textbox', { name: 'Message' }).click()
   await page.keyboard.type(text)
+  // A blocked composer drops Enter silently, as when the chat still calls a restarted host offline.
+  await page.locator('button[aria-label^="Send ("]:visible').first().waitFor({ state: 'hidden' })
   await page.keyboard.press('Enter')
 }
 
