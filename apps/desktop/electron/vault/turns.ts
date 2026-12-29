@@ -251,7 +251,7 @@ function sealedSocket(
     const sent = steers.get(String(update.id))?.get(update.text)
 
     steers.delete(String(update.id))
-    const text = sent ?? sealField(turn.key, turn.version, at(turn), update.text)
+    const text = sent ?? sealField(turn.key, turn.version, at(turn), redactTokens(update.text))
 
     return { ...message, params: { ...message.params, update: { ...update, text } } }
   }
