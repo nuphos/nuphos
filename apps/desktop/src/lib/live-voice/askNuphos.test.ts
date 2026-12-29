@@ -180,6 +180,46 @@ test('a turn that stops, fails or never starts answers with an error', async () 
   assert.deepEqual(failing.responses[0]?.response, { error: 'Runtime is offline' })
 })
 
+// What an error says, and what the voice model is told of it. All values are invented.
+const TOLD = [
+  [
+    'cannot read /Users/jane.doe/plan.txt for jane.doe@example.com, token=made-up-value',
+    'cannot read [redacted_path] for [redacted_email], token=[redacted]',
+  ],
+  ['The cluster did not answer in 30 seconds', 'The cluster did not answer in 30 seconds'],
+]
+/** The whole response the call hands to the voice model. */
+const failed = (id: string, error: string): FunctionResponse => ({
+  id,
+  name: 'ask_nuphos',
+  response: { error },
+  scheduling: 'WHEN_IDLE',
+})
+
+test('a failed turn tells the reason without the path, email or key in it', async () => {
+  for (const [raw, told] of TOLD) {
+    const { agent, responses, bridge } = setup()
+
+    bridge.ask([ASK, { ...ASK, id: 'f2' }])
+    agent.push({ type: 'error', error: raw })
+    agent.sse({ type: 'error', errorText: raw }, 's2')
+    agent.push({ type: 'end' }, 's2')
+    await settle()
+    assert.deepEqual(responses, [failed('f1', told), failed('f2', told)])
+  }
+})
+
+test('a turn that never starts tells the reason without the path, email or key in it', async () => {
+  for (const [raw, told] of TOLD) {
+    const { agent, responses, bridge } = setup()
+
+    agent.startError = new Error(raw, { cause: new Error(raw) })
+    bridge.ask([ASK])
+    await settle()
+    assert.deepEqual(responses, [failed('f1', told)])
+  }
+})
+
 test('a busy conversation queues the request and says so', async () => {
   const { agent, responses, bridge } = setup()
 

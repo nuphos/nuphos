@@ -3,6 +3,7 @@ import { inspect } from 'node:util'
 import { config } from '@/config'
 import { trimUnderscores } from '@/lib/agent/text-scan'
 import { sanitizeProperties } from '@/lib/observability'
+import { redactSecretsSync } from '@/lib/secrets/scan'
 import { getTracer } from '@/otel/api'
 
 import type { Attributes, Context as OtelContext } from '@opentelemetry/api'
@@ -70,6 +71,18 @@ export function lookupOtelParent(exported: string | undefined): OtelContext | un
   return found.context
 }
 
+// A home directory, with either slash, also JSON-escaped, and the user name under it. A name with
+// spaces counts when a separator follows it.
+const HOME = /(?:\/(?:Users|home)|:[\\/]+Users)[\\/]+/
+const USER = /(?:[\w.-]{1,64}(?: [\w.-]{1,64}){1,2}(?=[\\/])|[^\\/\s"':,;)]+)/
+const HOME_USER = new RegExp(`(${HOME.source})${USER.source}`, 'g')
+const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w.-]{1,253}\.[A-Za-z]{2,24}/g
+
+/** Without the addresses and user names a trace has no use for. Secrets are masked by the caller. */
+function withoutPersonal(text: string): string {
+  return text.replace(HOME_USER, '$1[user]').replace(EMAIL, '[email]')
+}
+
 function attrKey(key: string): string {
   const collapsed = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^a-zA-Z0-9_.-]+/g, '_')
 
@@ -80,61 +93,65 @@ export function prefixedAttrs(
   prefix: string,
   values: Record<string, unknown> | undefined,
 ): Attributes {
-  const sanitized = sanitizeProperties(values)
+  const sanitized = sanitizeProperties(values, withoutPersonal)
   const out: Attributes = {}
 
   for (const [key, value] of Object.entries(sanitized)) {
     if (value === null) continue
-    out[`${prefix}${attrKey(key)}`] = Array.isArray(value)
-      ? (truncateText(JSON.stringify(value), 1_000) as string)
-      : value
+    const text = Array.isArray(value) ? JSON.stringify(value) : value
+
+    out[`${prefix}${attrKey(key)}`] =
+      typeof text === 'string' ? (truncateText(withoutPersonal(text), 1_000) as string) : text
   }
 
   return out
 }
 
+// Masked before it is cut: half of a value no longer matches its shape.
+function previewAttrs(prefix: string, text: string): Attributes {
+  const shown = withoutPersonal(redactSecretsSync(text))
+
+  return {
+    [`${prefix}.size`]: text.length,
+    [`${prefix}.preview`]: truncateText(shown, 2_000) as string,
+  }
+}
+
 export function payloadAttrs(prefix: string, value: unknown): Attributes {
   if (value === undefined) return {}
-  if (typeof value === 'string') {
-    return {
-      [`${prefix}.size`]: value.length,
-      [`${prefix}.preview`]: truncateText(value, 2_000) as string,
-    }
-  }
+  if (typeof value === 'string') return previewAttrs(prefix, value)
   try {
-    const json = JSON.stringify(value)
-
-    return {
-      [`${prefix}.size`]: json.length,
-      [`${prefix}.preview`]: truncateText(json, 2_000) as string,
-    }
+    return previewAttrs(prefix, JSON.stringify(value))
   } catch {
-    const text = inspect(value, { depth: 3 })
-
-    return {
-      [`${prefix}.size`]: text.length,
-      [`${prefix}.preview`]: truncateText(text, 2_000) as string,
-    }
+    return previewAttrs(prefix, inspect(value, { depth: 3 }))
   }
 }
 
 export function errorForOtel(error: unknown): Error {
-  if (error instanceof Error) return error
   const safe = safeError(error)
-  const err = new Error(safe.message)
+  const err = new Error(withoutPersonal(redactSecretsSync(safe.message)))
 
-  err.name = safe.name ?? 'Error'
-  if (safe.stack) err.stack = safe.stack
+  err.name = withoutPersonal(redactSecretsSync(safe.name ?? 'Error'))
+  if (safe.stack) err.stack = withoutPersonal(redactSecretsSync(safe.stack))
 
   return err
 }
 
+// A library can hand over an Error whose fields are not strings.
+function asText(value: unknown, fallback: string): string {
+  if (typeof value === 'string') return value
+
+  return value === undefined || value === null ? fallback : inspect(value, { depth: 3 })
+}
+
 export function safeError(error: unknown) {
   if (error instanceof Error) {
+    const { name, message, stack } = error as { name: unknown; message: unknown; stack: unknown }
+
     return {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
+      name: asText(name, 'Error'),
+      message: asText(message, ''),
+      stack: typeof stack === 'string' ? stack : undefined,
     }
   }
 

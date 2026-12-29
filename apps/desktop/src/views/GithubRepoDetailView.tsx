@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { Table } from '../components/Table'
 import { useSlowPoll } from '../hooks/useSlowPoll'
 import { t } from '../i18n'
@@ -61,7 +61,7 @@ export function GithubRepoDetailView({
         })
         .catch((e: unknown) => {
           if (req !== prsReqRef.current || background) return
-          setPrsError(String(e instanceof Error ? e.message : e))
+          setPrsError(parseAtlasError(e).message)
         })
     },
     [teamId, installation.installationId, owner, repo.name, prState],
@@ -80,7 +80,7 @@ export function GithubRepoDetailView({
         })
         .catch((e: unknown) => {
           if (req !== runsReqRef.current || background) return
-          setRunsError(String(e instanceof Error ? e.message : e))
+          setRunsError(parseAtlasError(e).message)
         })
     },
     [teamId, installation.installationId, owner, repo.name],

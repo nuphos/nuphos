@@ -103,7 +103,11 @@ agent.post('/chat/:streamId/report-failure', async (c) => {
   const run = agentRuns.get(agentRunKey(userId, streamId))
   const sessionId =
     (typeof body.sessionId === 'string' && body.sessionId) || run?.sessionId || 'unknown'
-  const phase = typeof body.phase === 'string' ? body.phase : 'client_failure'
+  // It names a span, so only a plain word is taken.
+  const phase =
+    typeof body.phase === 'string' && /^[a-z0-9_]{1,64}$/.test(body.phase)
+      ? body.phase
+      : 'client_failure'
   // The client also beacons non-terminal breadcrumbs here (a dispatch that
   // produced no request, a first-byte timeout, a reconnect). Those are not
   // failures — recording them as exceptions would drown the real ones — but

@@ -10,6 +10,7 @@ import {
 } from '@/lib/claude-code-preview/decision-waiter'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
+import { mcpEventData } from '@/routes/mcp/bot-scope'
 
 import type { LiveTurn } from '@/lib/agent/live-turn'
 import type { ToolResult } from '@/lib/mcp/protocol'
@@ -88,12 +89,7 @@ export async function answerToolAuthorization(
     conversationId: sessionId,
     userId: ctx.userId,
     event: 'decision.answered',
-    data: {
-      requestId,
-      decision,
-      via: 'mcp',
-      ...(ctx.client?.name ? { client: ctx.client.name } : {}),
-    },
+    data: { requestId, decision, ...mcpEventData(ctx) },
   })
 
   return toolResult({

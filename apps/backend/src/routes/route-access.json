@@ -318,6 +318,7 @@
   "GET /openapi.json": "public",
   "GET /personal-credentials": "user",
   "GET /personal-credentials/:provider/callback": "public",
+  "GET /personal-credentials/custom-mcp/client-metadata.json": "public",
   "GET /plaud-app/callback": "public",
   "GET /posthog-app/callback": "public",
   "GET /posthog-app/client-metadata.json": "public",
