@@ -259,7 +259,9 @@ export const PROVIDERS = {
   cursor: {
     name: 'Cursor',
     // `cursor-agent`, not its shorter name `agent`, which other CLIs also install.
-    command: ['cursor-agent', 'acp'],
+    // Cursor refuses a folder it was not told to trust, and ACP has no way to ask. --trust also
+    // loads that folder's hooks and MCP servers; its .cursor/cli.json permissions stay off.
+    command: ['cursor-agent', '--trust', '--disable-project-configs', 'acp'],
     // Its login as a file (cursor-login.mjs), not in a keychain every home shares.
     home: () => ({ AGENT_CLI_CREDENTIAL_STORE: 'file' }),
     // The login and settings: ~/.cursor on macOS, ~/.config/cursor elsewhere.

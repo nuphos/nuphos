@@ -396,12 +396,17 @@ test('opencode shares only its own data directory with the runtime home', async 
   })
 })
 
-test('cursor runs `cursor-agent acp` with its file login shared from the runtime home', async () => {
+test('cursor runs a trusted `cursor-agent acp` with its file login shared from the runtime home', async () => {
   await withShim('cursor', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
     const { seen } = (await call('session/new', session('Be Nuphos.'))).result
 
-    assert.deepEqual(children[1].command, ['cursor-agent', 'acp'])
+    assert.deepEqual(children[1].command, [
+      'cursor-agent',
+      '--trust',
+      '--disable-project-configs',
+      'acp',
+    ])
     assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
     assert.equal(seen.env.AGENT_CLI_CREDENTIAL_STORE, 'file')
     // Its login and settings: ~/.cursor on macOS, ~/.config/cursor elsewhere.
