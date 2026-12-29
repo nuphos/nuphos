@@ -1499,6 +1499,37 @@ test('a queued turn whose agent is out of usage keeps the queue, and it runs onc
   }
 }, 10_000)
 
+test('a queued turn whose provider key is past its total limit fails once and is not tried again', async () => {
+  const session = 'total-limit-session'
+
+  installQueuedTurnStarter(startQueuedTurn)
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {
+      released++
+      sessionReleased(OWNER, session)
+    },
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      throw new OpenAbRpcError(
+        '**Internal Error** (code: -32603)\nInternal error: The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00',
+        -32603,
+      )
+    },
+  })
+  try {
+    await enqueuePendingUserMessage(OWNER, session, agent('wake'))
+    await expect(startQueuedTurn(OWNER, session)).rejects.toThrow('Key limit exceeded')
+    // Past the quick retries, which would try a requeued message again.
+    await new Promise((resolve) => setTimeout(resolve, 2_200))
+
+    expect(runs).toHaveLength(1)
+    expect(await listPendingUserMessages(OWNER, session)).toEqual([])
+  } finally {
+    await clearPendingUserMessages(OWNER, session)
+  }
+}, 10_000)
+
 test('a queued turn whose agent is out of usage waits for its reset, at most an hour, and a release still starts it', async () => {
   const session = 'usage-reset-session'
   const resetsAt = new Date(Date.now() + 20 * 60_000).toISOString()
