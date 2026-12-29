@@ -151,13 +151,13 @@ function decodeEntry(bytes: Buffer, entry: Entry, payloads: [number, number][]):
   return output
 }
 
-/** A bundle of another version is named as such, not as a broken one. */
+/** A bundle of a later version is named as such. Any other version is a broken bundle. */
 function checkVersion(parsed: unknown) {
   if (!parsed || typeof parsed !== 'object') return
   const { format, version } = parsed as { format?: unknown; version?: unknown }
 
-  if (format !== 'nuphos-bot-bundle' || typeof version !== 'number' || version === BUNDLE_VERSION)
-    return
+  if (format !== 'nuphos-bot-bundle' || typeof version !== 'number') return
+  if (!Number.isSafeInteger(version) || version <= BUNDLE_VERSION) return
   throw new AppError(
     400,
     'unsupported_bundle_version',
@@ -235,7 +235,8 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
   checkVersion(parsed)
   const result = botBundleSchema.safeParse(parsed)
 
-  if (!result.success) invalid('manifest does not match nuphos-bot-bundle version 1')
+  if (!result.success)
+    invalid(`manifest does not match nuphos-bot-bundle version ${String(BUNDLE_VERSION)}`)
   // Walk parsed strings separately: JSON escaping must not conceal a secret from the scanner.
   const strings: string[] = []
   const scan = (value: unknown): void => {

@@ -49,4 +49,4 @@ Every object in the manifest is strict: a server refuses a field it does not kno
 - A new field is optional, and the writer leaves it out when it is empty. A bundle that does not use it still imports on every server that reads the same version.
 - Any other change raises `version`: a required field, a new meaning, or a field an older server must not miss.
 
-A server refuses a version it does not read with `400 unsupported_bundle_version`, which is separate from `invalid_bot_bundle`.
+A server refuses a later version with `400 unsupported_bundle_version`, which is separate from `invalid_bot_bundle`. Any other value of `version` is a broken bundle.
