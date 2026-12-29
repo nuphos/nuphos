@@ -178,7 +178,7 @@ export const teamsPolicies = {
   'teams.boards.runners.update': { access: 'editor', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.boards.runners.run.create': { access: 'editor', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'canonical' } },
   'teams.boards.wake.list': { access: 'editor', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
-  'teams.boards.wake.create': { access: 'editor', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'teams.boards.wake.create': { access: 'editor', scope: 'team', agents: { personal: 'allow' } },
   'teams.boards.wake.get': { access: 'editor', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.boxUsage.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.boxUsage.history.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },

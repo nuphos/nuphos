@@ -70,6 +70,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^POST$/, /^\/agent\/conversations\/[^/]+\/browser\/hand-back\/?$/],
   // So is a permission change an agent proposed: approving or rejecting it is the person's call.
   [/^POST$/, /^\/teams\/[^/]+\/permission-grant-proposals\/[^/]+\/(approve|reject)\/?$/],
+  // So is waking a Bot from a Board: the person confirms it in their own session.
+  [/^POST$/, /^\/teams\/[^/]+\/boards\/[^/]+\/wake\/?$/],
   // So is what a conversation may use, which also answers a credential ask.
   [/^PATCH$/, /^\/agent\/conversations\/[^/]+\/credentials\/?$/],
   // An import makes Bots with their own instructions and schedules, as "+" on Bots does.
