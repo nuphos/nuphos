@@ -29,10 +29,15 @@ test.each([
   await expect(read(bundle({ bots: [{ ...bot, ...extra }] }))).rejects.toMatchObject({
     status: 400,
     code: 'missing_file_reference',
+    message:
+      'Instructions or a schedule prompt names a file that is not in the export. Add the file or remove the "{{file:" text, then export again.',
   })
 })
 
-test('a preview counts instructions with their file paths filled in', async () => {
+test.each([
+  ['instructions', (text: string) => ({ instructions: text })],
+  ['a schedule prompt', (text: string) => ({ schedules: [routine(text)] })],
+])('a preview counts %s with the file paths filled in', async (_, extra) => {
   const files = [{ path: 'files/a.txt', destination: 'a.txt' }]
   const reference = '{{file:a.txt}}'
   // An import writes the path of the Bot's own folder, whose id is a UUID, over the reference.
@@ -40,7 +45,7 @@ test('a preview counts instructions with their file paths filled in', async () =
   const of = (length: number) =>
     read(
       bundle({
-        bots: [{ ...bot, files, instructions: reference + 'x'.repeat(length - filled.length) }],
+        bots: [{ ...bot, files, ...extra(reference + 'x'.repeat(length - filled.length)) }],
       }),
       { 'files/a.txt': strToU8('notes') },
     )
@@ -48,6 +53,8 @@ test('a preview counts instructions with their file paths filled in', async () =
   expect((await of(8000)).manifest.bots).toHaveLength(1)
   await expect(of(8001)).rejects.toMatchObject({
     code: 'import_text_too_long',
+    message:
+      'Instructions or a schedule prompt exceeds 8,000 characters once file paths are filled in. Shorten it, then export again.',
     details: { length: 8001, limit: 8000 },
   })
 })

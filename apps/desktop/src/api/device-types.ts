@@ -187,6 +187,8 @@ export type AgentDevice = {
    *  everyone else it is shared with may do the same: the backend still sends 'manage' to former
    *  managers and 'use' to the rest only so released apps behave as before. */
   access?: 'use' | 'manage' | 'owner'
+  /** Whether the viewer may remove it, or delete it when it is a Box. Missing from older backends. */
+  canDelete?: boolean
   /** Who owns it: whoever added a person's computer or created a cloud computer. */
   ownerUserId?: string
   /** For the owner: when and from where the host last reported in. */
@@ -209,6 +211,19 @@ export type AgentDeviceList = {
   boxAvailable?: boolean
   /** Whether the viewer may create a Box in the team asked about: only its administrators. */
   canCreateBox?: boolean
+}
+
+/** A computer in the team as its administrators see it, whoever's it is and whether they still are a member. */
+export type TeamComputer = {
+  deviceId: string
+  ownerUserId: string
+  ownerIsMember: boolean
+  label: string
+  platform: string
+  createdAt: string
+  lastSeenAt?: string
+  /** Rented from Nuphos: deleted for good, where a member's own computer only leaves the team. */
+  box?: true
 }
 
 export type BoxSize = { vcpus: number; memMiB: number }

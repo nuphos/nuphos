@@ -552,7 +552,7 @@ test('a key without a digit is replaced before many invisible characters', () =>
       const shown = live.end().replaceAll('\u200B', '')
 
       expect(shown).toContain('[REDACTED:github-token]')
-      if (count === 513) expect(shown).toBe('use ghp_[REDACTED:github-token] done')
+      if (count === 513) expect(shown).toBe('use [REDACTED:github-token] done')
     }
   }
 })
@@ -649,7 +649,7 @@ test('a key that a second tool call splits where it could be complete is replace
   live.tool()
   live.push('QjQUYGjSQqeGaoMsYkjdhNoA done')
 
-  expect(live.end()).toBe('xoxb-mqh[REDACTED:slack-token] done')
+  expect(live.end()).toBe('[REDACTED:slack-token] done')
 })
 
 test('invisible characters after a word and a tool call are not waited for without end', () => {

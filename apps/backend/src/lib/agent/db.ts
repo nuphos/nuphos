@@ -120,5 +120,6 @@ export type {
   ConversationsSort,
 } from './db/conversations-list'
 export { setConversationCredentialFields } from './db/credential-fields'
+export { botWithSkillsFor } from './db/bot-skills-owner'
 export { credentialHeirs, credentialSource, credentialSourceOf } from './db/credential-source'
 export type { CredentialSource } from './db/credential-source'
