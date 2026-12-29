@@ -259,9 +259,10 @@ struct LiveVoiceTests {
         #expect(interruptions == 1)
     }
 
+    // 44.1 kHz matches the simulator input format; the engine does not start at 48 kHz.
     @MainActor private func manualRenderingEngine() throws -> AVAudioEngine {
         let engine = AVAudioEngine()
-        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1))
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
         #expect(engine.inputNode.setManualRenderingInputPCMFormat(format) { _ in nil })
         return engine
