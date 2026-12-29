@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import * as childProcess from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { mock, test } from 'node:test'
+
+import type { OwnAgentHost } from './own-agents.ts'
+import type { TestContext } from 'node:test'
+
+/** The Keychain services `security` was asked to delete, and the exit code it answers with:
+ *  44 is "not found", anything else a failure. */
+const deleted: string[] = []
+let exitCode = 44
+
+mock.module('node:child_process', {
+  namedExports: {
+    ...childProcess,
+    execFile: (
+      _file: string,
+      args: string[],
+      _options: unknown,
+      callback: (error: (Error & { code: number }) | null) => void,
+    ) => {
+      deleted.push(args[args.indexOf('-s') + 1] ?? '')
+      callback(Object.assign(new Error('security failed'), { code: exitCode }))
+    },
+  },
+})
+const { OwnAgents } = await import('./own-agents.ts')
+const { claudeKeychainService } = await import('./claude-keychain.ts')
+const { readOwnAgents, writeOwnAgents } = await import('./own-agents.ts')
+
+function setup(t: TestContext) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-own-keychain-'))
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor
+
+  t.after(() => {
+    Object.defineProperty(process, 'platform', platform)
+    rmSync(root, { recursive: true, force: true })
+  })
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
+  const dir = path.join(root, 'users', 'alice')
+  const home = path.join(dir, 'claude-home')
+  let refreshes = 0
+  let refreshError: Error | undefined
+  const agents = new OwnAgents(
+    {
+      dataDir: () => root,
+      userEnv: async () => ({ HOME: root }),
+      prepareAgentHome: () => home,
+      probeCli: async () => ({ installed: true, path: 'claude', loggedIn: false }),
+    } as unknown as ConstructorParameters<typeof OwnAgents>[0],
+    {
+      refresh: () => {
+        refreshes += 1
+
+        return refreshError ? Promise.reject(refreshError) : Promise.resolve()
+      },
+      whileStopped: async <T>(_provider: unknown, work: () => Promise<T> | T) => work(),
+      state: () => ({ agents: {} }),
+    } as unknown as OwnAgentHost,
+  )
+
+  return {
+    agents,
+    dir,
+    home,
+    own: claudeKeychainService({ CLAUDE_CONFIG_DIR: home }),
+    refreshes: () => refreshes,
+    failRefresh: () => {
+      refreshError = new Error('refresh failed')
+    },
+  }
+}
+
+test("signing out or removing Claude Code deletes its own home's Keychain entry", async (t) => {
+  const { agents, own } = setup(t)
+
+  exitCode = 44
+  for (const method of ['reset', 'remove'] as const) {
+    deleted.length = 0
+    await agents.request(method, 'claude-code', 'alice')
+    assert.deepEqual(deleted, [own], method)
+  }
+})
+
+test('a failed Keychain delete changes nothing and starts the agent again', async (t) => {
+  const { agents, dir, home, refreshes } = setup(t)
+  const login = path.join(home, '.credentials.json')
+
+  mkdirSync(home, { recursive: true })
+  writeFileSync(login, '{}')
+  writeOwnAgents(dir, ['claude-code'])
+  await agents.load('alice')
+  exitCode = 1
+  for (const [index, method] of (['reset', 'remove'] as const).entries()) {
+    await assert.rejects(agents.request(method, 'claude-code', 'alice'), /Keychain/u, method)
+    assert.ok(existsSync(login), method)
+    assert.deepEqual(readOwnAgents(dir), { agents: ['claude-code'], removed: [] }, method)
+    assert.equal(refreshes(), index + 1, method)
+  }
+})
+
+test('a refresh that fails too does not replace the Keychain error', async (t) => {
+  const { agents, failRefresh } = setup(t)
+
+  failRefresh()
+  for (const method of ['reset', 'remove'] as const) {
+    exitCode = 1
+    await assert.rejects(agents.request(method, 'claude-code', 'alice'), /Keychain/u, method)
+    exitCode = 44
+    await assert.rejects(agents.request(method, 'claude-code', 'alice'), /refresh failed/u, method)
+  }
+})
