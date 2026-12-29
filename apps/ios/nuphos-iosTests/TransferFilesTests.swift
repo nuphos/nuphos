@@ -1,5 +1,6 @@
-import Foundation
 import Testing
+import UIKit
+@testable import MarkdownView
 @testable import nuphos_ios
 
 /// A file opened once opens again from disk: no re-signed link, no download,
@@ -11,6 +12,7 @@ enum TransferFilesTests {
         await opensACopyOffline()
         await clearingDropsADownloadUnderWay()
         keepsTheCopiesBounded()
+        await clearsAnExportedFile()
         print("Transfer file cache passed")
     }
 
@@ -142,5 +144,18 @@ enum TransferFilesTests {
         TransferFiles.trim(root, keeping: ["old"], limit: 10_000)
         let left = (try? FileManager.default.contentsOfDirectory(atPath: root.path).sorted()) ?? []
         #expect(left == ["new", "old"], "the oldest copies go, except ones being shown: \(left)")
+    }
+    @MainActor private static func clearsAnExportedFile() {
+        let name = "\(UUID().uuidString).csv"
+        let screen = UIViewController()
+        FileExporter.export(Data("a,b".utf8), fileName: name, from: screen.view)
+        #expect(inTemporaryFolder(name), "an export writes a file for the picker")
+        TransferFiles.clear()
+        #expect(!inTemporaryFolder(name), "an exported file is cleared with the other copies")
+    }
+
+    private static func inTemporaryFolder(_ name: String) -> Bool {
+        let paths = FileManager.default.enumerator(atPath: FileManager.default.temporaryDirectory.path)
+        return paths?.contains { ($0 as? String)?.hasSuffix(name) == true } == true
     }
 }

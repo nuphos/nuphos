@@ -26,3 +26,5 @@ Always on:
 - Emphasis is italic, not underlined, in headings and table headers too. Text in
   a font without an italic face, such as Chinese, Japanese and Korean, is slanted.
   Inline code keeps its face. `colors.emphasis`, the old underline colour, is unused.
+- An exported table or code block is staged in the app's `local-files` temporary
+  folder (UIKit).
