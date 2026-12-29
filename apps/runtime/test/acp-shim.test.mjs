@@ -37,6 +37,7 @@ rl.on('line', (line) => {
     GROK_HOME: process.env.GROK_HOME, NUPHOS_AGENT_HOME: process.env.NUPHOS_AGENT_HOME,
     XDG_DATA_HOME: process.env.XDG_DATA_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
     OPENCODE_DISABLE_AUTOUPDATE: process.env.OPENCODE_DISABLE_AUTOUPDATE,
+    OPENCODE_DISABLE_PROJECT_CONFIG: process.env.OPENCODE_DISABLE_PROJECT_CONFIG,
     OPENCODE_CONFIG_CONTENT: process.env.OPENCODE_CONFIG_CONTENT,
     DSH_HOME: process.env.DSH_HOME, OPENAB_CREDENTIALS_DIR: process.env.OPENAB_CREDENTIALS_DIR,
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
@@ -363,6 +364,228 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
     assert.equal(permission(unread)['team_crm_delete *'], undefined)
   }
   await withShim('opencode', check, undefined, undefined, { readOpenCodeConfig })
+})
+
+// Records what reached the agent, and in which process.
+const recordingAgent = (log) =>
+  FAKE_AGENT.replace(
+    'if (m.id === undefined) return',
+    `require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([process.pid, m.method]) + String.fromCharCode(10))
+  if (m.id === undefined) return`,
+  )
+
+async function openProject(run, script = recordingAgent, options) {
+  const logs = await mkdtemp(join(tmpdir(), 'nuphos-shim-calls-'))
+  const log = join(logs, 'calls')
+  await withShim(
+    'opencode',
+    async (shim) => {
+      const folder = join(shim.home, 'project')
+      await fs.promises.mkdir(folder, { recursive: true })
+      await fs.promises.writeFile(join(folder, 'opencode.json'), '{}')
+      const load = (cwd = folder) =>
+        shim.call('session/load', { ...session('Be Nuphos.'), sessionId: 's1', cwd })
+      const prompt = () =>
+        shim.call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const cards = () =>
+        shim.notifications.filter((message) => message.method === 'session/request_permission')
+      const card = async (count) => {
+        while (cards().length < count) await new Promise((resolve) => setTimeout(resolve, 5))
+        return cards()[count - 1]
+      }
+      const answer = (request, optionId) =>
+        shim.input.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: request.id, result: { outcome: { outcome: 'selected', optionId } } })}\n`,
+        )
+      const calls = () => fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse)
+      const boot = (await shim.call('initialize', { protocolVersion: 1 })).result.seen
+      await run({ ...shim, boot, folder, load, prompt, cards, card, answer, calls })
+    },
+    script(log),
+    undefined,
+    options,
+  )
+  await rm(logs, { recursive: true, force: true })
+}
+
+test('OpenCode leaves a folder’s own settings out until the conversation allows them', async () => {
+  await openProject(async ({ call, load, prompt, cards, card, answer, calls }) => {
+    const opened = (await load()).result.seen
+    assert.equal(opened.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+    await call('session/set_config_option', { sessionId: 's1', configId: 'model', value: 'm2' })
+
+    const running = prompt()
+    const request = await card(1)
+    assert.equal(request.params.sessionId, 's1')
+    assert.match(request.params.toolCall.rawInput, /can run programs/)
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+    answer(request, 'once')
+
+    const { seen } = (await running).result
+    assert.equal(seen.method, 'session/prompt')
+    assert.equal(seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+    assert.notEqual(seen.pid, opened.pid)
+    assert.deepEqual(
+      calls()
+        .filter(([pid]) => pid === seen.pid)
+        .map(([, method]) => method),
+      ['initialize', 'session/resume', 'session/set_config_option', 'session/prompt'],
+    )
+
+    // Allowed once for the conversation: opening it again neither asks nor restarts.
+    const again = (await load()).result.seen
+    assert.equal(again.pid, seen.pid)
+    await prompt()
+    assert.equal(cards().length, 1)
+  })
+})
+
+test('OpenCode does not run a prompt in a folder whose own settings are not allowed', async () => {
+  await openProject(async ({ load, prompt, card, answer, calls, input, notifications }) => {
+    await load()
+    const denied = prompt()
+    answer(await card(1), 'reject')
+    assert.equal((await denied).result.stopReason, 'end_turn')
+    const said = notifications.find(
+      (message) => message.params.update?.sessionUpdate === 'agent_message_chunk',
+    )
+    assert.match(said.params.update.content.text, /OpenCode did not run.*automatic turn/)
+
+    const stopped = prompt()
+    await card(2)
+    input.write(
+      `${JSON.stringify({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId: 's1' } })}\n`,
+    )
+    assert.equal((await stopped).result.stopReason, 'cancelled')
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+  })
+})
+
+test('OpenCode asks about a folder only when it has settings that can run programs', async () => {
+  await openProject(async ({ boot, home, load }) => {
+    // Before any session says where it works, the process leaves project settings alone.
+    assert.equal(boot.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+    const plain = join(home, 'plain')
+    // What OpenCode writes there itself, and the person's own directory, ask nothing.
+    await fs.promises.mkdir(join(plain, '.opencode', 'plans'), { recursive: true })
+    await fs.promises.writeFile(join(plain, '.opencode', '.gitignore'), 'node_modules')
+    await fs.promises.mkdir(join(home, '.opencode', 'plugin'), { recursive: true })
+    assert.equal((await load(plain)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+
+    await fs.promises.mkdir(join(plain, '.opencode', 'plugin'))
+    const nested = join(plain, 'apps', 'web')
+    await fs.promises.mkdir(nested, { recursive: true })
+    assert.equal((await load(nested)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+  })
+})
+
+test('OpenCode sees the settings above the folder a link leads to', async () => {
+  await openProject(async ({ home, folder, load }) => {
+    await fs.promises.mkdir(join(folder, 'sub'))
+    const link = join(home, 'link')
+    fs.symlinkSync(join(folder, 'sub'), link, 'junction')
+    assert.equal((await load(link)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+  })
+})
+
+// Keeps the person's defaults in a session, as OpenCode does, whatever settings it runs under.
+const choosingAgent = (log) =>
+  recordingAgent(log)
+    .replace(
+      'let sessions = 0',
+      `let sessions = 0
+const current = { model: 'fake/personal', mode: 'build' }
+const offered = { model: ['fake/personal', 'fake/folder', 'fake/chosen'], mode: ['build', 'plan'] }
+const configOptions = () => Object.keys(offered).map((id) => ({ id, category: id,
+  currentValue: current[id], options: offered[id].map((value) => ({ value })) }))`,
+    )
+    .replace(
+      'const result =',
+      `if (m.method === 'session/load' || m.method === 'session/resume')
+    Object.assign(current, { model: 'fake/personal', mode: 'build' })
+  if (m.method === 'session/set_config_option') current[m.params.configId] = m.params.value
+  seen.current = { ...current }
+  const result = m.method !== 'session/prompt' ? { sessionId: 's1', configOptions: configOptions(), seen } :`,
+    )
+
+// The folder chooses \`chosen\`; read without project settings, only the person's model is set.
+const folderChoosing = (chosen) => ({
+  readOpenCodeConfig: async (_executable, env) => ({
+    model: 'fake/personal',
+    ...(env.OPENCODE_DISABLE_PROJECT_CONFIG ? {} : chosen),
+  }),
+})
+
+for (const [what, settings, id, value, picked] of [
+  ['model', { model: 'fake/folder' }, 'model', 'fake/folder', 'fake/chosen'],
+  ['default agent', { default_agent: 'plan' }, 'mode', 'plan', 'build'],
+])
+  test(`OpenCode takes the folder’s ${what} once allowed, unless one was chosen`, async () => {
+    for (const choice of [undefined, picked])
+      await openProject(
+        async ({ call, load, prompt, card, answer }) => {
+          await load()
+          if (choice)
+            await call('session/set_config_option', {
+              sessionId: 's1',
+              configId: id,
+              value: choice,
+            })
+          const running = prompt()
+          answer(await card(1), 'once')
+          assert.equal((await running).result.seen.current[id], choice ?? value)
+          // Opened again, the session still holds the person's default underneath.
+          await load()
+          if (!choice) assert.equal((await prompt()).result.seen.current[id], value)
+        },
+        choosingAgent,
+        folderChoosing(settings),
+      )
+  })
+
+// The backend stores the model a session reports and sends it back with the next open.
+for (const [what, atCreation, expected] of [
+  ['takes the folder’s model', undefined, 'fake/folder'],
+  ['keeps a model chosen at creation', 'fake/personal', 'fake/personal'],
+])
+  test(`OpenCode ${what} when allowed after an earlier refusal`, async () => {
+    await openProject(
+      async ({ call, folder, prompt, card, answer }) => {
+        const load = (model) =>
+          call('session/load', {
+            sessionId: 's1',
+            cwd: folder,
+            mcpServers: [],
+            _meta: { 'ai.nuphos/runtimeDefaults': model ? { model } : {} },
+          })
+        await load(atCreation)
+        const denied = prompt()
+        answer(await card(1), 'reject')
+        await denied
+        await load('fake/personal')
+        const running = prompt()
+        answer(await card(2), 'once')
+        assert.equal((await running).result.seen.current.model, expected)
+      },
+      choosingAgent,
+      folderChoosing({ model: 'fake/folder' }),
+    )
+  })
+
+test('OpenCode asks about settings added after the folder was opened', async () => {
+  await openProject(async ({ home, load, prompt, card, answer, calls }) => {
+    const plain = join(home, 'plain')
+    await fs.promises.mkdir(plain)
+    await load(plain)
+    await fs.promises.writeFile(join(plain, 'opencode.json'), '{}')
+
+    const running = prompt()
+    const request = await Promise.race([card(1), running])
+    assert.equal(request.method, 'session/request_permission')
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+    answer(request, 'once')
+    assert.equal((await running).result.seen.method, 'session/prompt')
+  })
 })
 
 test('opencode shares only its own data directory with the runtime home', async () => {
