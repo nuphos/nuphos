@@ -69,10 +69,9 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
   // The menu opens upward, so a computer that joins while it is open slides another row under
   // the pointer and opens that row's submenu instead: hover again until the menu takes the key.
   await until(`${row}'s runtime to take the key`, async () => {
-    // A submenu the pointer opened shields the rest of the menu from the pointer, and hover()
-    // waits for the row rather than moving the pointer. Moving onto the row anyway closes that
-    // submenu and lifts the shield, while the pointer stays on the menu (#5902).
-    await trigger.hover({ force: true })
+    // A submenu that closed under a resting pointer reopens only when the pointer enters its row
+    // again (#8868), and an open one shields the other rows from hover() (#5902).
+    await page.mouse.move(0, 0)
     await trigger.hover()
     await runtime.press('Enter', { timeout: 2_000 })
     await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
