@@ -98,7 +98,20 @@ const schedule = z
   })
   .strict()
 
-const manualTask = z.object({ name, prompt: instruction, reason: z.string().max(1000) }).strict()
+const manualTask = z
+  .object({
+    name,
+    prompt: instruction,
+    /** A sentence to show as it is. */
+    reason: z.string().max(1000),
+    /** For a client that words the reason itself. One it does not know falls back to `reason`. */
+    code: z.string().min(1).max(64).optional(),
+    values: z
+      .record(z.string().max(64), z.union([z.string().max(200), z.number()]))
+      .refine((values) => Object.keys(values).length <= 10, 'At most 10 values')
+      .optional(),
+  })
+  .strict()
 const setup = {
   key,
   name,
@@ -145,10 +158,19 @@ const chat = z
   })
   .strict()
 
+/**
+ * Every object here is strict, so a server refuses a field it does not know. To change the format:
+ * - A new field is optional, and whoever writes the file leaves it out when it is empty. A file
+ *   that does not use it still imports on every server that reads this version.
+ * - Anything else raises the version: a required field, a new meaning, or a field an older server
+ *   must not miss. A server names a version it does not read with `unsupported_bundle_version`.
+ */
+export const BUNDLE_VERSION = 1
+
 export const botBundleSchema = z
   .object({
     format: z.literal('nuphos-bot-bundle'),
-    version: z.literal(1),
+    version: z.literal(BUNDLE_VERSION),
     source: z.discriminatedUnion('application', [
       z
         .object({
