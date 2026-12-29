@@ -146,6 +146,10 @@ export async function startQueuedTurn(
     const queue = await listPendingUserMessages(userId, sessionId)
     const next = queueHead(queue, userId)
 
+    // A refused turn lets go of its run before it puts its messages back, so the head
+    // seen above may have been the message behind them.
+    if (waitingOutRefusal(next[0], released)) return
+
     // Someone was asked to sign its agent in: their sign-in starts it (sign-in-settle).
     const ask = next[0]?.chat ? openSignInRequest(target) : null
 
