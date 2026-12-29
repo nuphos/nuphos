@@ -12,9 +12,21 @@ data class ConversationLink(val teamId: String, val conversationId: String) {
 
     companion object {
         private val path = Regex("/teams/([a-fA-F0-9]{24})/agent/([A-Za-z0-9][A-Za-z0-9_-]{0,127})/?")
+        /** Pages under `/agent/` that are not conversations. */
+        internal val agentPages = setOf("memories", "skills", "archived")
+
         /** The website's desktop-compatible envelope is a destination, never an OAuth callback. */
         fun parseIncoming(value: String): ConversationLink? = runCatching {
             parse(value)?.let { return it }
+            val parameters = openEnvelope(value) ?: return null
+            val url = parameters["url"] ?: return null
+            val destination = parse(url) ?: return null
+            if (parameters["path"]?.let { it != URI(url).rawPath } == true) return null
+            destination
+        }.getOrNull()
+
+        /** The fields of a strict `nuphos://open?url=…&path=…`, decoded once; null for any other link. */
+        internal fun openEnvelope(value: String): Map<String, String>? {
             if (value.length > 4096) return null
             val envelope = URI(value)
             if (envelope.scheme != "nuphos" || envelope.rawAuthority != "open" ||
@@ -30,11 +42,8 @@ data class ConversationLink(val teamId: String, val conversationId: String) {
                 // Decode the outer query exactly once. The strict HTTPS parser never decodes paths.
                 parameters[key] = URLDecoder.decode(field.substring(separator + 1), StandardCharsets.UTF_8.name())
             }
-            val url = parameters["url"] ?: return null
-            val destination = parse(url) ?: return null
-            if (parameters["path"]?.let { it != URI(url).rawPath } == true) return null
-            destination
-        }.getOrNull()
+            return parameters
+        }
 
         fun parse(value: String): ConversationLink? = runCatching {
             val uri = URI(value)
@@ -43,9 +52,35 @@ data class ConversationLink(val teamId: String, val conversationId: String) {
             if (uri.scheme != site.scheme || site.scheme !in setOf("https", "http") || uri.rawAuthority != site.rawAuthority ||
                 uri.rawQuery != null || uri.rawFragment != null) return null
             val match = path.matchEntire(uri.rawPath ?: return null) ?: return null
+            if (match.groupValues[2] in agentPages) return null
             ConversationLink(match.groupValues[1], match.groupValues[2])
         }.getOrNull()
     }
+}
+
+/**
+ * A Nuphos Cloud team page this app has no screen for, such as a design. The browser cannot show it
+ * either: the website hands it straight back to the app. Tasks, chats and plans have screens, so a link
+ * in their sections is never one of these, whatever its query or fragment. Only
+ * [ConversationLink.agentPages] are, because they sit beside the Tasks without being one.
+ */
+object ComputerPage {
+    private val path = Regex("/teams/[a-fA-F0-9]{24}/([^/]+)(?:/(.*))?")
+    private val sectionsWithScreens = setOf("agent", "chats", "plans")
+
+    /** [value] is a page's full address or its bare path. */
+    fun matches(value: String): Boolean = runCatching {
+        if (!ai.nuphos.android.data.BackendOrigin.isCloud()) return false
+        val uri = URI(value)
+        val site = URI(ai.nuphos.android.data.NuphosWeb.SITE_URL)
+        if ((uri.scheme != null || uri.rawAuthority != null) && (uri.scheme != site.scheme || uri.rawAuthority != site.rawAuthority)) return false
+        val (section, rest) = path.matchEntire(uri.rawPath ?: return false)?.destructured ?: return false
+        section !in sectionsWithScreens || section == "agent" && rest.removeSuffix("/") in ConversationLink.agentPages
+    }.getOrDefault(false)
+
+    /** Also unwraps the website's envelope. Only a message follows, so its `path` field needs no check. */
+    fun matchesIncoming(value: String): Boolean = matches(value) ||
+        runCatching { ConversationLink.openEnvelope(value)?.get("url")?.let(::matches) }.getOrNull() == true
 }
 
 /** A new tap supersedes an older one. Completion of an old request cannot consume a new tap. */

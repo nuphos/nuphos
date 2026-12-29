@@ -394,6 +394,32 @@ class ConversationLinksFixtureDeviceTest {
         assertNull(app.conversationLinks.value.value)
     }
 
+    /** The website hands a design back as nuphos://open: the app says where it opens, once, and stays where it was. */
+    @Test fun aDesignHandedOverByTheWebsiteSaysToOpenItOnAComputerOnce() {
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        val message = app.getString(R.string.chat_link_open_on_computer)
+        fun says(action: () -> Unit) = runCatching {
+            instrumentation.uiAutomation.executeAndWaitForEvent(action, {
+                it.eventType == android.view.accessibility.AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { text -> text.toString() == message }
+            }, 5_000)
+        }.isSuccess
+        websiteEnvelope = true
+        val page = "https://nuphos.ai/teams/$a/designs/board-1?page=2"
+        val design = "nuphos://open?url=${Uri.encode(page)}&path=${Uri.encode(page.removePrefix("https://nuphos.ai"))}"
+        assertTrue("Nothing said where the design opens", says { warm(design) })
+        awaitText("Fixture content: fixture-chat")
+        instrumentation.runOnMainSync {
+            val resumed = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>().single()
+            activity = resumed
+            assertNull("Intent was not consumed", resumed.intent.data)
+        }
+        assertFalse("The message came back with the recreated screen", says { recreate() })
+        assertNull(app.conversationLinks.value.value)
+    }
+
     @Test fun unlistedGroupFromLinkAndNotificationOpensAsAChatWithoutTheTaskScreen() {
         groupDetailDelay = 3_000
         identity()

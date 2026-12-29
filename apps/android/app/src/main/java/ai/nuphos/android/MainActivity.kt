@@ -180,6 +180,13 @@ class MainActivity : ComponentActivity() {
                 setIntent(Intent(intent).also { it.data = null })
                 return
             }
+            if (ai.nuphos.android.session.ComputerPage.matchesIncoming(data.toString())) {
+                // Consumed like a conversation link, so a resume or a recreation does not say it again.
+                handledConversationUrl = data.toString()
+                ai.nuphos.android.ui.chat.showOpenOnComputer(this)
+                setIntent(Intent(intent).also { it.data = null })
+                return
+            }
         }
         if (ai.nuphos.android.session.ConnectorIntents.dispatch(data.toString()) ||
             ai.nuphos.android.session.PersonalCredentialIntents.dispatch(data.toString()) || auth.handleCallback(data)

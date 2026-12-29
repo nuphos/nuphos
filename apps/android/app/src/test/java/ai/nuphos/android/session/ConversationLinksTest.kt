@@ -1,5 +1,6 @@
 package ai.nuphos.android.session
 
+import ai.nuphos.android.data.BackendOrigin
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -63,6 +64,57 @@ class ConversationLinksTest {
             envelope(url.replace("/agent/", "/agent/%252f")),
             "nuphos://open?url=${"a".repeat(4096)}",
         ).forEach { assertNull(it, ConversationLink.parseIncoming(it)) }
+    }
+
+    private val site = "https://nuphos.ai/teams/$team"
+    private val computerPages = listOf("$site/designs/board-1", "$site/designs/board-1?page=2#frame", "$site/designs/", "$site/boards",
+        "$site/devices/box-1", "$site/infra/aws/123456789012",
+        "$site/agent/memories", "$site/agent/skills?tab=team#list", "$site/agent/archived/")
+
+    /** What nuphos.ai sends: `path` carries the page's query and fragment too. */
+    private fun handoff(page: String) = "${envelope(page)}&path=${encoded(page.removePrefix("https://nuphos.ai"))}"
+
+    @Test fun teamPagesWithoutAScreenAreForAComputerTappedOrHandedOver() {
+        for (page in computerPages) {
+            assertTrue(page, ComputerPage.matches(page))
+            assertTrue(page, ComputerPage.matches(page.removePrefix("https://nuphos.ai")))
+            assertTrue(page, ComputerPage.matchesIncoming(page))
+            assertTrue(page, ComputerPage.matchesIncoming(handoff(page)))
+            assertTrue(page, ComputerPage.matchesIncoming(envelope(page)))
+            assertFalse("Only the incoming-intent boundary unwraps envelopes", ComputerPage.matches(handoff(page)))
+            assertNull(page, ConversationLink.parse(page))
+            assertNull(page, ConversationLink.parseIncoming(handoff(page)))
+        }
+    }
+
+    @Test fun linksThatAlreadyOpenSomewhereAreNotForAComputer() {
+        listOf(
+            url, "$url/", "$url?message=1", "$url#latest", "$site/agent", "$site/agent/memories-1", "$site/agent/memories/1", "$site/chats", "$site/chats/chat-1",
+            "$site/plans", "$site/plans/plan-1", "$site/plans/plan-1?tab=notes", "$site/plans/plan-1#step",
+            "https://nuphos.ai", "https://nuphos.ai/privacy", "https://nuphos.ai/terms", "https://nuphos.ai/changelog/designs",
+            site, "$site/", "https://nuphos.ai/teams/other/designs/board-1", "https://docs.nuphos.ai/teams/$team/designs/board-1",
+            "http://nuphos.ai/teams/$team/designs/board-1", "https://user@nuphos.ai/teams/$team/designs/board-1",
+            "https://nuphos.ai.evil.example/teams/$team/designs/board-1", "//evil.example/teams/$team/designs/board-1",
+            "https://example.com", "mailto:hi@example.com", "tel:+15550100", "not a URL", "",
+        ).forEach {
+            assertFalse(it, ComputerPage.matches(it))
+            assertFalse(it, ComputerPage.matchesIncoming(it))
+            assertFalse(it, ComputerPage.matchesIncoming(envelope(it)))
+        }
+        val page = computerPages.first()
+        listOf(envelope(envelope(page)), "${envelope(page)}&unknown=x", "${envelope(page)}#fragment",
+            envelope(page).replace("//open?", "//google-callback?"), "nuphos://open", "nuphos://open?path=${encoded("/teams/$team/designs/1")}",
+        ).forEach { assertFalse(it, ComputerPage.matchesIncoming(it)) }
+    }
+
+    @Test fun aSelfHostedServersPagesStillOpenInTheBrowser() {
+        try {
+            BackendOrigin.select("https://nuphos.example.test")
+            for (page in computerPages + "https://nuphos.example.test/teams/$team/designs/board-1") {
+                assertFalse(page, ComputerPage.matches(page))
+                assertFalse(page, ComputerPage.matchesIncoming(envelope(page)))
+            }
+        } finally { BackendOrigin.select(BackendOrigin.DEFAULT) }
     }
 
     @Test fun pendingSurvivesLoginAndRecreationAndIsConsumedOnce() {
