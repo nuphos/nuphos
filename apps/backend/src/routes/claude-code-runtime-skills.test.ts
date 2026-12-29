@@ -1,31 +1,12 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 
-import * as db from '@/lib/agent/db'
 import * as inject from '@/lib/agent/skill-store/inject'
 import * as skillsS3 from '@/lib/agent/skill-store/skills-s3'
 import { mintRuntimeSkillsToken } from '@/lib/claude-code-preview/runtime-skills-token'
 import { errorHandler } from '@/lib/errors'
-import { useDb } from '@/lib/test/doubles/db'
 
 import { claudeCodeRuntimeSkills } from './claude-code-runtime-skills'
-
-import type * as dbActual from '@/lib/db'
-
-const alice = '64f1a2b3c4d5e6f7a8b9c0d2'
-const bob = '64f1a2b3c4d5e6f7a8b9c0d3'
-let conversations: Record<string, unknown>[] = []
-
-useDb({
-  db: (() => ({
-    collection: () => ({
-      findOne: async ({ sessionId, userId, teamId }: Record<string, unknown>) =>
-        conversations.find(
-          (doc) => doc.sessionId === sessionId && doc.userId === userId && doc.teamId === teamId,
-        ) ?? null,
-    }),
-  })) as unknown as typeof dbActual.db,
-})
 
 const app = new Hono()
 
@@ -132,71 +113,6 @@ describe('Claude runtime skills route', () => {
       } finally {
         reads.mockRestore()
       }
-    } finally {
-      for (const spy of spies) spy.mockRestore()
-    }
-  })
-
-  test("a Bot's own skills load in its conversation and its own Tasks, and win over a personal one", async () => {
-    const teamId = `team-bot-${String(Date.now())}`
-
-    conversations = [
-      { sessionId: 'bot-1', userId: alice, teamId, avatar: '' },
-      { sessionId: 'task-1', userId: alice, teamId, parentSessionId: 'bot-1' },
-      { sessionId: 'subtask-1', userId: alice, teamId, parentSessionId: 'task-1' },
-      { sessionId: 'plain', userId: alice, teamId },
-    ]
-    const home = (user: string) => `teams/${teamId}/users/${user}/`
-    const keys = [
-      `${home(alice)}skills/own/SKILL.md`,
-      `${home(alice)}skills/notes/SKILL.md`,
-      `${home(alice)}skills/notes/old.md`,
-      `${home(alice)}bots/bot-1/skills/notes/SKILL.md`,
-    ]
-    const store = {
-      listUnderPrefix: (prefix: string) =>
-        Promise.resolve(
-          keys
-            .filter((key) => key.startsWith(prefix))
-            .map((key) => ({ key, etag: key, size: 7, lastModified: new Date(0) })),
-        ),
-      getObjectBody: (key: string) => Promise.resolve(Buffer.from(key)),
-    } as unknown as skillsS3.SkillsS3Client
-    // Watched, not replaced: the route asks the real lookup.
-    const lookup = spyOn(db, 'botWithSkillsFor')
-    const spies = [
-      spyOn(skillsS3, 'isSkillsS3Configured').mockReturnValue(true),
-      spyOn(skillsS3, 'getSkillsStore').mockReturnValue(store),
-      lookup,
-    ]
-    const filesFor = async (user: string, conversationId?: string, query = '') => {
-      const token = mintRuntimeSkillsToken(teamId, user, undefined, conversationId)
-      const response = await app.request(`/skills/${teamId}?scope=personal${query}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const { files } = (await response.json()) as {
-        files: { path: string; contentBase64: string }[]
-      }
-
-      return files.map((file) => Buffer.from(file.contentBase64, 'base64').toString())
-    }
-    const personal = [keys[1], keys[2], keys[0]] as string[]
-    const withBot = [keys[3], keys[0]] as string[]
-
-    try {
-      expect(await filesFor(alice, 'bot-1')).toEqual(withBot)
-      expect(await filesFor(alice, 'task-1')).toEqual(withBot)
-      expect(await filesFor(alice, 'subtask-1')).toEqual(personal)
-      expect(await filesFor(alice, 'plain')).toEqual(personal)
-      expect(await filesFor(bob, 'bot-1')).toEqual([])
-      // A Bot or conversation named in the request changes nothing.
-      expect(await filesFor(alice, 'plain', '&conversationId=bot-1&botSessionId=bot-1')).toEqual(
-        personal,
-      )
-      // A credential from before conversations were signed in.
-      lookup.mockClear()
-      expect(await filesFor(alice)).toEqual(personal)
-      expect(lookup).not.toHaveBeenCalled()
     } finally {
       for (const spy of spies) spy.mockRestore()
     }

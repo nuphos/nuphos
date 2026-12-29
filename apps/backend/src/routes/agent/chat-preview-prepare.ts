@@ -21,10 +21,9 @@ import {
 import { renderInjectedUserMessages } from '@/lib/agent/pending-messages'
 import { takeTurnQueue } from '@/lib/agent/pending-queue'
 import { markCarried } from '@/lib/agent/retract-marks'
-import { turnContextFor } from '@/lib/claude-code-preview/bot-skills-note'
 import { nuphosToolsVersion } from '@/lib/claude-code-preview/nuphos-tools-mcp'
 import { previewHistoryPreamble } from '@/lib/claude-code-preview/preview-history-preamble'
-import { buildPreviewSystemPrompt } from '@/lib/claude-code-preview/preview-prompt'
+import { buildPreviewSystemPrompt, withPageContext } from '@/lib/claude-code-preview/preview-prompt'
 import { previewCompactionSummary } from '@/lib/claude-code-preview/preview-transcript'
 import { runtimeAttachments } from '@/lib/claude-code-preview/runtime-attachments'
 
@@ -242,7 +241,10 @@ export async function preparePreviewTurn(
   const { lead, text } = turnPrompt({
     resume: resumeMessage(args.resume),
     inputs,
-    turnContext: await turnContextFor(args, actorUserId),
+    turnContext: await withPageContext(args.turnContext, {
+      ...args,
+      provider: args.endpoint.provider,
+    }),
     carried: carried.length > 0 ? renderInjectedUserMessages(carried) : '',
     language,
   })

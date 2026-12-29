@@ -1,10 +1,11 @@
 // What an imported Bot gets beside its instructions: memories, skills and a picture.
+import { createHash } from 'node:crypto'
+
 import { getConversationBySessionId, updateBotSelf } from '@/lib/agent/db'
 import { getMemoryProvider } from '@/lib/agent/memory-slots'
 import {
-  botSkillsScope,
   deleteSkillByName,
-  listBuiltinSkillNames,
+  personalSkillsScope,
   putSkillObjects,
   skillPackageEtags,
 } from '@/lib/agent/skill-store/service'
@@ -39,33 +40,6 @@ export async function saveFacts(
   undo.add(async () => records.removeImportedFacts?.(batch.userId, added))
 }
 
-// Skills the runtime leaves out by name, whoever wrote them (`nativeSkillFiles`).
-const LEFT_OUT = ['plan', 'knowledge-base', 'monid']
-
-/**
- * A skill keeps the name it has in the file. Only a name Nuphos uses itself is
- * changed, to `imported-<name>`, or to the next free one when the file has that too.
- */
-export function skillInstallNames(keys: string[], builtin: string[]): Map<string, string> {
-  const reserved = new Set([...builtin, ...LEFT_OUT])
-  const taken = new Set([...reserved, ...keys])
-  const names = new Map<string, string>()
-
-  for (const key of keys) {
-    let name = reserved.has(key) ? `imported-${key}` : key
-    let copy = 2
-
-    while (name !== key && taken.has(name)) {
-      name = `imported-${key}-${String(copy)}`
-      copy += 1
-    }
-    taken.add(name)
-    names.set(key, name)
-  }
-
-  return names
-}
-
 export async function saveSkills(
   batch: ImportBatch,
   item: ImportItem,
@@ -73,19 +47,18 @@ export async function saveSkills(
   archive: BotBundleArchive,
   undo: ImportUndo,
 ) {
-  const scope = botSkillsScope(batch.teamId, batch.userId, item.sessionId)
+  const scope = personalSkillsScope(batch.teamId, batch.userId)
   const context = {
     actor: { userId: batch.userId, source: 'import', conversationId: item.sessionId },
   } as const
 
-  if (!source.skills.length) return
-  const names = skillInstallNames(
-    source.skills.map((skill) => skill.key),
-    await listBuiltinSkillNames(),
-  )
-
   for (const skill of source.skills) {
-    const name = names.get(skill.key) ?? skill.key
+    // Namespaced packages never replace an unrelated personal or team skill.
+    const suffix = createHash('sha256')
+      .update(`${batch.digest}:${source.key}:${skill.key}`)
+      .digest('hex')
+      .slice(0, 12)
+    const name = `import-${skill.key.slice(0, 32)}-${suffix}`
     const prefix = `${skill.directory}/`
     // What an earlier apply stored stays as it is, with any edit made since.
     const stored = await skillPackageEtags(scope, name)
