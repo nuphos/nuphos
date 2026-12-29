@@ -137,7 +137,8 @@
     <string name="onboarding_ai_preparing">正在准备你的电脑…</string>
     <string name="onboarding_ai_retry">重试</string>
     <string name="onboarding_ai_nosub_title">AI 订阅</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos 不包含 AI 用量。你的 Bot 使用你自己的订阅。有了订阅后，回到这里连接。</string>
+    <string name="onboarding_ai_nosub_detail">你的 Bot 可以先用免费电脑上的 OpenCode 开始，其中包含有限的免费 AI 用量。有了订阅后，回到这里连接。</string>
+    <string name="onboarding_ai_nosub_free">用免费的 OpenCode 开始</string>
     <string name="onboarding_ai_nosub_back">返回</string>
     <string name="onboarding_ai_gpt_title">先开启设备代码登录</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性设置，约 1 分钟。</string>

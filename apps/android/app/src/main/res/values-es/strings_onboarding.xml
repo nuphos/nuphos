@@ -137,7 +137,8 @@
     <string name="onboarding_ai_preparing">Preparando tu ordenador…</string>
     <string name="onboarding_ai_retry">Reintentar</string>
     <string name="onboarding_ai_nosub_title">Suscripciones de IA</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos no incluye uso de IA. Tus Bots usan una suscripción tuya. Cuando tengas una, vuelve aquí para conectarla.</string>
+    <string name="onboarding_ai_nosub_detail">Tus Bots pueden empezar con OpenCode en tu ordenador gratuito, que incluye un uso de IA gratuito limitado. Cuando tengas una suscripción, vuelve aquí para conectarla.</string>
+    <string name="onboarding_ai_nosub_free">Empezar gratis con OpenCode</string>
     <string name="onboarding_ai_nosub_back">Atrás</string>
     <string name="onboarding_ai_gpt_title">Activa primero el inicio de sesión con código de dispositivo</string>
     <string name="onboarding_ai_gpt_detail">Un ajuste único en ChatGPT. Lleva alrededor de un minuto.</string>

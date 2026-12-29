@@ -93,9 +93,10 @@ object NuphosApi {
         pendingDecision: Boolean = false,
         includeOnboarding: Boolean = false,
         archived: Boolean = false,
+        timeoutSeconds: Long = 20,
     ): AgentConversationsPage {
         val query = conversationQuery(teamId, cursor, limit, scope, includeArchived, channels, bots, pendingDecision, includeOnboarding, archived)
-        return get("agent/conversations", token, query, timeoutSeconds = 20)
+        return get("agent/conversations", token, query, timeoutSeconds = timeoutSeconds)
     }
 
     fun conversationQuery(
