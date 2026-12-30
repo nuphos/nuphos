@@ -101,7 +101,7 @@ struct TeamBoardRunners {
     private var path: String { "teams/\(teamId)/boards/\(boardId)/runners" }
 
     private func list() async throws -> [Runner] {
-        let data = try await AgentChatAPI.send("GET", path, token: token, timeout: 20)
+        let data = try await AgentChatAPI.send("GET", path, token: token, body: JSONValue?.none, timeout: 20)
         return try JSONDecoder().decode(Envelope.self, from: data).runners
     }
 
@@ -111,7 +111,7 @@ struct TeamBoardRunners {
         var failure: Error?
         for runner in runners where !runner.running {
             do {
-                _ = try await AgentChatAPI.send("POST", "\(path)/\(runner.id)/run", token: token, timeout: 20)
+                _ = try await AgentChatAPI.send("POST", "\(path)/\(runner.id)/run", token: token, body: JSONValue?.none, timeout: 20)
             } catch AgentChatAPI.Conflict.other("board_runner_running", _, _) {
             } catch {
                 failure = error
