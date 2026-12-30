@@ -178,14 +178,22 @@ test('a session whose Nuphos tools cannot start fails to open, saying why', asyn
   )
 })
 
-test('a failed OpenCode session call says what OpenCode logged', async () => {
-  // As `opencode acp` 1.x answers when it cannot write its database.
-  const locked = `
+test('a failed OpenCode session call says what OpenCode logged', async (t) => {
+  // As `opencode acp` 1.19.6 logs a write its database refused, shortened; the second line
+  // names no cause.
+  const failed = String.raw`timestamp=2026-01-01T00:00:00.000Z level=ERROR run=1 message=failed ref=err_1 error="EffectDrizzleQueryError: Failed query: insert into \"session\" (\"id\") values (?)\nparams: made-up value`
+  const logged = [
+    `timestamp=2026-01-01T00:00:00.000Z level=INFO run=1 message=opening\n${failed}${String.raw` (cause: Cause([Fail(effect/sql/SqlError: Failed to execute statement (cause: effect/sql/SqlError/ConstraintError: Failed to execute statement (cause: SQLiteError: no \"session\" today)))]))" cause="EffectDrizzleQueryError: Failed query\n    at x"`}`,
+    `${failed}" cause="EffectDrizzleQueryError"`,
+  ]
+  // As it answers then.
+  const agent = `
+    const logged = ${JSON.stringify(logged)}
     require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
       const { id, method } = JSON.parse(line)
       const reply = (body) => console.log(JSON.stringify({ jsonrpc: '2.0', id, ...body }))
       if (method !== 'session/new') return reply({ result: {} })
-      console.error('timestamp=2026-01-01T00:00:00.000Z level=ERROR run=1 message=failed error="SqlError: database is locked" cause="SqlError\\n    at x"')
+      console.error(logged.shift())
       setTimeout(() => reply({ error: {
         code: -32603,
         message: 'Internal error: OpenCode service failure',
@@ -193,22 +201,38 @@ test('a failed OpenCode session call says what OpenCode logged', async () => {
       } }), 200)
     })
   `
+  const written = []
+  const write = process.stderr.write.bind(process.stderr)
+  t.mock.method(process.stderr, 'write', (chunk, ...rest) => {
+    written.push(String(chunk))
+    return write('', ...rest)
+  })
 
   await withShim(
     'opencode',
     async ({ call, home }) => {
       await call('initialize', { protocolVersion: 1 })
-      const reply = await call('session/new', { cwd: home, mcpServers: [] })
+      const open = () => call('session/new', { cwd: home, mcpServers: [] })
+      const named = await open()
+      const unnamed = await open()
 
       assert.equal(
-        reply.error.message,
-        'Internal error: OpenCode service failure: SqlError: database is locked',
+        named.error.message,
+        'Internal error: OpenCode service failure: SQLiteError: no "session" today',
       )
-      assert.deepEqual(reply.error.data, { service: 'session' })
+      assert.deepEqual(named.error.data, { service: 'session' })
+      assert.equal(unnamed.error.message, 'Internal error: OpenCode service failure')
+      assert.deepEqual(
+        written.filter((chunk) => /OpenCode|timestamp=|made-up/u.test(chunk)),
+        ['acp-shim: OpenCode error: SQLiteError: no "session" today\n'],
+      )
     },
-    locked,
+    agent,
     undefined,
-    { readOpenCodeConfig: async () => undefined },
+    {
+      readOpenCodeConfig: async () => undefined,
+      log: (line) => process.stderr.write(`acp-shim: ${line}\n`),
+    },
   )
 })
 
