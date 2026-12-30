@@ -65,8 +65,9 @@ afterEach(() => {
   sessionsByConversation.delete(`${TEAM}:conversation`)
 })
 
-const turn = () =>
+const turn = (extra: { promptId?: string } = {}) =>
   runClaudeCodePreviewPrompt({
+    ...extra,
     teamId: TEAM,
     conversationId: 'conversation',
     userId: 'owner',
@@ -100,4 +101,11 @@ test('a Task’s turn in an encrypted team also names its parent', async () => {
   parent = 'parent'
   await turn()
   expect(sent?.e2e).toEqual({ teamId: TEAM, conversationId: 'conversation', parentId: 'parent' })
+})
+
+// How a restarted runtime tells whether its agent ever had this send.
+test('a turn’s prompt goes out under the name its caller gave it', async () => {
+  state = 'off'
+  await turn({ promptId: 'prompt-1' })
+  expect(promptMeta(false, sent)).toMatchObject({ _meta: { 'ai.nuphos/promptId': 'prompt-1' } })
 })

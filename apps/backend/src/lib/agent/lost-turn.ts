@@ -17,6 +17,15 @@ export const FINISHED_UNSEEN =
 export const FAILED_UNSEEN =
   'lost its connection to the runtime, which reports that its last turn failed. It was not sent again.'
 
+export const NEVER_DELIVERED = 'was not sent: the runtime restarted before the agent received it.'
+
+/** A prompt whose connection dropped, and how its messages wait again if it never ran. */
+export type LostPrompt = {
+  id: string
+  /** True when that leaves nothing to tell its sender. */
+  putBack: () => Promise<boolean>
+}
+
 const RESTORE_POLL_MS = 500
 const RESTORE_POLLS = 120
 
@@ -32,6 +41,7 @@ const RESTORE_POLLS = 120
 export async function lostTurn(data: {
   teamId?: string
   targetSessionId: string
+  promptId?: string
 }): Promise<string | undefined> {
   const session = sessionsByConversation.get(`${data.teamId}:${data.targetSessionId}`)
 
@@ -42,6 +52,13 @@ export async function lostTurn(data: {
   if (back === 'gave up') return LOST_TURN
   // False means superseded or shutting down; only a session back on the air says anything.
   if (!back) return
+  // The runtime gives this up once, then never hands it to the agent. No answer, or an older
+  // runtime, leaves the prompt as taken.
+  if (
+    data.promptId &&
+    (await session.client.reclaimPrompt(session.openabSessionId, data.promptId).catch(() => false))
+  )
+    return NEVER_DELIVERED
   const read = () => session.client.getSessionExecutionState(session.openabSessionId)
   let snapshot = await read()
 

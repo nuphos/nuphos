@@ -23,6 +23,7 @@ import {
 import { createAgentRun, registerAgentRun } from './run-registry'
 
 import type { AgentChatBody, AgentRun } from './types'
+import type { LostPrompt } from '@/lib/agent/lost-turn'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { PendingUserMessage } from '@/lib/agent/pending-messages'
 import type { PreviewDecision, PreviewWait } from '@/lib/claude-code-preview/decision-waiter'
@@ -69,6 +70,8 @@ export type PreviewChatTurnArgs = {
   /** `queued` was sent just now and never waited there, so a Stop is aimed at it. */
   direct?: boolean
   onRunHandoff?: (next: AgentRun) => void
+  /** The connection dropped with the turn left to the runtime. */
+  onPromptLost?: (prompt: LostPrompt) => void
   /** The usage the runtime reported for this turn, for per-turn accounting. */
   onTurnUsage?: (report: TurnUsageReport) => void
 }

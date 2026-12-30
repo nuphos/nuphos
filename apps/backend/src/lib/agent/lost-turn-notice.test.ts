@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
-import { FAILED_UNSEEN, FINISHED_UNSEEN } from './lost-turn'
+import { FAILED_UNSEEN, FINISHED_UNSEEN, NEVER_DELIVERED } from './lost-turn'
 import { noteLostTurn, settleLostTurn } from './undelivered-send'
 
 import type { PendingUserMessage } from './pending-messages'
@@ -124,4 +124,64 @@ test('a turn the runtime kept running or someone stopped, or a session that did 
   sessionsByConversation.delete('team:task')
   await noteLostTurn(target)
   expect(appended).toEqual([])
+})
+
+/** A restarted runtime, giving a prompt back or not; `puts` counts how often it waits again. */
+async function lose(reclaim: () => Promise<boolean>, putBackCovers = true) {
+  const asked: string[] = []
+  let puts = 0
+
+  sessionsByConversation.set('team:task', {
+    openabSessionId: 'sess-1',
+    reattached: Promise.resolve(true),
+    client: {
+      reclaimPrompt: async (_session: string, id: string) => {
+        asked.push(id)
+
+        return reclaim()
+      },
+      getSessionExecutionState: async () => ({ state: 'dormant' }),
+    },
+  } as unknown as TeamSession)
+  await noteLostTurn({
+    ...target,
+    lost: {
+      id: 'prompt-1',
+      putBack: async () => {
+        puts += 1
+
+        return putBackCovers
+      },
+    },
+  })
+
+  return { asked, puts, said: appended.map((entry) => entry.messages[0]?.parts) }
+}
+
+test('a send the agent never received waits again, with nothing said', async () => {
+  expect(await lose(async () => true)).toEqual({ asked: ['prompt-1'], puts: 1, said: [] })
+})
+
+test('a send that never ran and cannot wait again says it was not sent', async () => {
+  expect((await lose(async () => true, false)).said).toEqual([
+    [{ type: 'text', text: `This message ${NEVER_DELIVERED}` }],
+  ])
+})
+
+test('a prompt the runtime may have delivered is not sent again', async () => {
+  // It reached the agent, or an older runtime does not know the request.
+  for (const reclaim of [
+    async () => false,
+    async (): Promise<boolean> => {
+      throw new Error('Method not found')
+    },
+  ]) {
+    appended = []
+    const { puts, said } = await lose(reclaim)
+
+    expect(puts).toBe(0)
+    expect(said).toEqual([
+      [{ type: 'text', text: expect.stringMatching(/^This message was cut off/) }],
+    ])
+  }
 })

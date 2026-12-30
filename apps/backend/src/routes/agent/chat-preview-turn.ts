@@ -38,8 +38,9 @@ import {
   lostToReattach,
   stopOnAccessRemoval,
 } from './chat-preview-handoff'
+import { previewHandOff } from './chat-preview-lost'
 import { carriedUserMessages, preparePreviewTurn } from './chat-preview-prepare'
-import { createPreviewRunState, createPreviewToolLog, queuedHandOff } from './chat-preview-run'
+import { createPreviewRunState, createPreviewToolLog } from './chat-preview-run'
 import { handlePreviewToolUpdate, trackSteerCutOff } from './chat-preview-tool-update'
 import { appendAgentRunPhase } from './run-frames'
 import { turnSnapshots } from './turn-snapshots'
@@ -72,7 +73,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   const pauses = new AbortController()
   const steered: UIMessage[] = []
   const steer = trackSteerCutOff(state.emit, toolLog)
-  const handOff = queuedHandOff(args, state)
+  const handOff = previewHandOff(args, state)
 
   appendAgentRunPhase(run, 'connecting-model')
   const [prepared, desktops] = await Promise.all([preparePreviewTurn(args, requestId), tracking])
@@ -136,6 +137,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       teamId,
       conversationId: sessionId,
       turnKey: requestId,
+      promptId: handOff.promptId,
       userId: actorUserId,
       conversationOwnerUserId: userId,
       locale: args.locale,
@@ -238,7 +240,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   } catch (err) {
     pauses.abort()
     if (lostToReattach(err, state.signal)) {
-      await persistHandedOff(CONNECTION_LOST_TOOL_ERROR)
+      await handOff.lost(prepared.carried, () => persistHandedOff(CONNECTION_LOST_TOOL_ERROR))
       await clearActiveTurn()
       state.finish()
 
