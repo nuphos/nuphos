@@ -38,6 +38,8 @@ struct HomeView: View {
     @State private var connectors: ConnectorsStore?
     /// The selected team's open questions: the Inbox page and its badge.
     @State private var inbox: OpenQuestions?
+    /// Where the viewer is @mentioned in the selected team: listed and counted with the questions.
+    @State private var mentions: ChannelMentions?
     /// The selected team's Boards and folders.
     @State private var boards: TeamBoardsStore?
     @State private var openChat: AgentPage.OpenChat?
@@ -349,10 +351,11 @@ struct HomeView: View {
         // While a chat is open and the app active, it is read up to its newest
         // post, and it alone polls; becoming active again reads it at once.
         .onChange(of: scenePhase == .active ? openChat?.channel?.channelId : nil, initial: true) { _, id in
-            store?.unread.setReading(id != nil, reader: chatReader,
-                                                 team: openChat?.channel?.teamId ?? "", session: id ?? "")
+            readChat()
             store?.poll(id == nil ? nil : openChat?.channel)
         }
+        // One opened at an older message is read once its reader gets down to the newest.
+        .onChange(of: openChat?.channel.map { ChannelPostJump.shared.isBehind($0.channelId) }) { readChat() }
         // An agent's conversation the same way: read and polled while it is open and the app active.
         .onChange(of: scenePhase == .active ? openChat?.session?.sessionId : nil, initial: true) { _, id in
             store?.unread.setReading(id != nil, reader: conversationReader,
@@ -369,7 +372,8 @@ struct HomeView: View {
             guard id != nil, page == .agent else { return }
             page = .chats
         }
-        .onChange(of: openChat?.id) { _, _ in
+        .onChange(of: openChat?.id) { old, _ in
+            if let old { ChannelPostJump.shared.leave(old) }
             if usesConversationDrawer || openChat == nil { resetSidebarVisibility() }
             showBotTask = false
             botTask = nil
@@ -394,9 +398,12 @@ struct HomeView: View {
             guard scenePhase == .active, let store, let team = store.selectedTeam?.id else { return }
             if inbox?.teamId != team {
                 inbox = OpenQuestions(token: store.token, teamId: team)
+                mentions = ChannelMentions(token: store.token, teamId: team)
             }
             while !Task.isCancelled {
+                async let mentioned: Void? = mentions?.refresh()
                 await inbox?.refresh()
+                _ = await mentioned
                 try? await Task.sleep(for: .seconds(15))
             }
         }
@@ -412,7 +419,7 @@ struct HomeView: View {
             Analytics.shared.screen(page.rawValue, teamID: teamID)
             // The polling above replaces the Inbox only when there is a team: with none left, the
             // last one's questions would stay on its badge and an open question.
-            if inbox?.teamId != teamID { inbox = nil }
+            if inbox?.teamId != teamID { inbox = nil; mentions = nil }
             if boards?.teamId != teamID { boards = nil }
         }
         // The widgets show what the Bots page shows, written whenever it changes (#5803).
@@ -527,6 +534,13 @@ struct HomeView: View {
         .disabled(store == nil)
     }
 
+    /// Marks the open chat read while the app is active, unless what is below the message it was opened at is unseen.
+    private func readChat() {
+        let chat = scenePhase == .active ? openChat?.channel : nil
+        store?.unread.setReading(chat != nil, reader: chatReader, team: chat?.teamId ?? "", session: chat?.channelId ?? "",
+                                 caughtUp: chat.map { !ChannelPostJump.shared.isBehind($0.channelId) } ?? true)
+    }
+
     /// The viewer moving to another page closes the open chat, but a Bot's stays on Bots. A link
     /// that moves the page sets it directly: it keeps the chat it opened, whichever lands first (#5389).
     private func show(_ newPage: HomePage) {
@@ -544,9 +558,10 @@ struct HomeView: View {
             }
             .badge(store?.unreadTaskCount ?? 0)
             Tab("Inbox", image: "home-tab-inbox", value: HomePage.inbox) {
-                InboxPage(inbox: inbox, wide: sizeClass == .regular)
+                InboxPage(inbox: inbox, mentions: mentions, viewerName: user.name.isEmpty ? user.email : user.name,
+                          wide: sizeClass == .regular)
             }
-            .badge(inbox?.waiting.count ?? 0)
+            .badge((inbox?.waiting.count ?? 0) + (mentions?.list.count ?? 0))
             Tab("Boards", image: "home-tab-boards", value: HomePage.boards) {
                 TeamBoardsPage(boards: boards, canEdit: store?.selectedTeam?.canEdit == true, wide: sizeClass == .regular)
             }
