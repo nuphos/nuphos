@@ -27,7 +27,7 @@ const windowScope = (window: RuntimeQuotaWindow) =>
     ? undefined
     : labelParts(window).find((part) => part !== 'Weekly' && !isHourPart(part))
 
-export type QuotaRow = { name: string; window: RuntimeQuotaWindow }
+export type QuotaRow = { name: string; scope?: string; window: RuntimeQuotaWindow }
 
 /** The unscoped windows, or, when there are none, the scoped ones. */
 const unscopedFirst = (windows: RuntimeQuotaWindow[]) => {
@@ -59,7 +59,7 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const add = (name: string, window: RuntimeQuotaWindow) => {
     const scope = windowScope(window)
 
-    rows.push({ name: scope ? `${name} ${scope}` : name, window })
+    rows.push({ name: scope ? `${name} ${scope}` : name, ...(scope ? { scope } : {}), window })
   }
 
   if (session) add(t('{h}h', { h: windowHours(session) ?? '' }), session)
@@ -70,15 +70,6 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const names: Record<string, string> = { Monthly: t('Month'), Daily: t('Day') }
 
   return only ? [{ name: names[only.label] ?? only.label, window: only }] : []
-}
-
-/** The line of `quotaRows` that reads when only one fits: the tightest. A window that stays in
- *  the tooltip (Claude's "Weekly · Opus", say) never picks it. */
-export function tightestQuotaRow(quota: RuntimeQuota | undefined): QuotaRow | undefined {
-  return quotaRows(quota).reduce<QuotaRow | undefined>(
-    (worst, row) => (!worst || row.window.usedPercent > worst.window.usedPercent ? row : worst),
-    undefined,
-  )
 }
 
 export function quotaWindowTone(window: RuntimeQuotaWindow): QuotaTone {
