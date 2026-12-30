@@ -1,7 +1,8 @@
 // Puts a turn's attachments on the runtime's disk and prints their paths. A fixed
 // program: only signed download references travel on job stdin, and image bytes never
 // pass through ACP or a shell command. Desktop bundles this file for its local runtime.
-import { mkdir, mkdtemp, readFile, readdir, lstat, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, readdir, lstat, rename, rm } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
 import { extname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
@@ -63,7 +64,8 @@ for (const entry of await readdir(root, { withFileTypes: true })) {
   if (info?.isDirectory() && info.mtimeMs < cutoff)
     await rm(path, { recursive: true, force: true }).catch(() => {})
 }
-const dir = await mkdtemp(join(root, secret === true ? 'nuphos-secret-' : 'nuphos-attachments-'))
+const prefix = secret === true ? 'nuphos-secret-' : 'nuphos-attachments-'
+const dir = await mkdtemp(join(root, prefix))
 const paths = []
 try {
   for (const [index, file] of files.entries()) {
@@ -120,7 +122,23 @@ try {
     if (size !== file.size) throw expected(`only ${size} of ${file.size} bytes arrived`)
     paths.push(path)
   }
-  process.stdout.write(JSON.stringify({ paths }))
+  // The same files must get the same paths every time: a retried message is matched against
+  // the one already in the agent's history. Only the URL's signature changes between tries.
+  const identity = files.map(({ url, name, size }) => [new URL(url).pathname, name, size])
+  const stable = join(
+    root,
+    prefix + createHash('sha256').update(JSON.stringify(identity)).digest('hex').slice(0, 32),
+  )
+  // The random folder still works, so failing to move it must not fail the attachment.
+  const final = await rm(stable, { recursive: true, force: true })
+    .then(() => rename(dir, stable))
+    .then(
+      () => stable,
+      () => dir,
+    )
+  process.stdout.write(
+    JSON.stringify({ paths: paths.map((path) => final + path.slice(dir.length)) }),
+  )
 } catch (error) {
   await rm(dir, { recursive: true, force: true })
   report(error)

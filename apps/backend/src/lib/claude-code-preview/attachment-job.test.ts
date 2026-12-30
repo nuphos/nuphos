@@ -1,5 +1,16 @@
 import { spawnSync } from 'node:child_process'
-import { access, mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -55,5 +66,38 @@ test('a cloud run expires week-old secrets in the shared /tmp, never other attac
         rm(path, { recursive: true, force: true }),
       ),
     )
+  }
+})
+
+test('preparing the same files again gives the same paths, so a retried message is unchanged', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'attachment-job-retry-'))
+  const root = join(workspace, '.nuphos-attachments')
+  const server = Bun.serve({ port: 0, fetch: () => new Response('notes') })
+  const prepare = async (object: string, signature: string) => {
+    const child = Bun.spawn([process.execPath, program, '--local-root', root], {
+      stdin: new Blob([
+        JSON.stringify({
+          files: [
+            { name: 'notes.txt', size: 5, url: `${server.url.href}${object}?sig=${signature}` },
+          ],
+        }),
+      ]),
+    })
+    const { paths } = JSON.parse(await new Response(child.stdout).text()) as { paths: string[] }
+
+    return paths[0]!
+  }
+
+  try {
+    const first = await prepare('one', 'a')
+
+    await writeFile(first, 'edited by the agent')
+    expect(await prepare('one', 'b')).toBe(first)
+    expect(await readFile(first, 'utf8')).toBe('notes')
+    expect(await prepare('two', 'a')).not.toBe(first)
+    expect(await readdir(root)).toHaveLength(2)
+  } finally {
+    await server.stop(true)
+    await rm(workspace, { recursive: true, force: true })
   }
 })
