@@ -186,6 +186,10 @@ You'll know it worked when the container appears under **Settings →
 Computers** and its runtime shows **Online**. If it does not appear, run
 `docker logs nuphos-runtime`.
 
+**Protect against low memory** starts off in a container, because it measures
+the memory of the whole machine, not the container's limit. To turn it on, open
+the computer's **⋯** menu and choose **Settings…**.
+
 If your team uses a self-hosted Nuphos, also set `NUPHOS_API_URL` in
 `nuphos.env` to your backend's address. See [Self-host Nuphos](/developers/self-host).
 
