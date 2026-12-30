@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { Modal } from '../components/Modal'
 import { Button } from '../components/ui/button'
 import { t } from '../i18n'
@@ -150,7 +150,7 @@ export function PortForwardDialog({ open, context, target: forwardTarget, onClos
       handleClose()
       requestOpenPortForwardList()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(parseAtlasError(e).message)
       setStatus('error')
     }
   }
@@ -161,7 +161,7 @@ export function PortForwardDialog({ open, context, target: forwardTarget, onClos
       await api.k8sStopPortForward(activeInfo.id)
       reset()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(parseAtlasError(e).message)
       setStatus('error')
     }
   }

@@ -1,7 +1,7 @@
 import { AlertTriangle, Eye, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Button } from '../../components/ui/button'
 import { YamlEditor } from '../../components/YamlEditor'
 import { useRequiredKubeContext } from '../../hooks/useKubeContext'
@@ -71,7 +71,7 @@ export function YamlTab({ target, refreshKey }: { target: DetailTarget; refreshK
         setYamlText(refreshed.yamlText)
         setDraftYaml(refreshed.draftYaml)
       })
-      .catch((e: unknown) => !cancelled && setError(String(e)))
+      .catch((e: unknown) => !cancelled && setError(parseAtlasError(e).message))
 
     return () => {
       cancelled = true
@@ -124,7 +124,7 @@ export function YamlTab({ target, refreshKey }: { target: DetailTarget; refreshK
       setDraftYaml(next)
     } catch (e) {
       if (!isCurrentTarget()) return
-      setActionError(String(e instanceof Error ? e.message : e))
+      setActionError(parseAtlasError(e).message)
     } finally {
       if (isCurrentTarget()) setSaving(false)
     }
