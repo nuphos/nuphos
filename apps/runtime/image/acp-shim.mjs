@@ -220,6 +220,8 @@ export const PROVIDERS = {
     command: ['opencode', 'acp'],
     home: (providerHome, sessionHome, env, session, opened) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // Its errors name the cause only in its log (runShim's readAgentLog).
+      OPENCODE_PRINT_LOGS: '1',
       // Until the conversation allows the folder's own OpenCode settings.
       ...(opened && !opened.ask ? {} : { OPENCODE_DISABLE_PROJECT_CONFIG: '1' }),
       // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
@@ -750,7 +752,12 @@ export function runShim({
     return spawn(launch.file, launch.args, {
       cwd,
       env,
-      stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
+      stdio: [
+        'pipe',
+        'pipe',
+        provider === 'opencode' ? 'pipe' : 'inherit',
+        ...(handoff ? ['pipe'] : []),
+      ],
       shell: launch.shell,
       windowsHide: true,
     })
@@ -971,6 +978,17 @@ export function runShim({
   let warmSession
   let warming
 
+  // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
+  // "OpenCode service failure", and the cause is in its log.
+  let logged
+  const readAgentLog = (stream) =>
+    createInterface({ input: stream }).on('line', (line) => {
+      // It prints its whole log for this; only the errors are worth keeping.
+      if (/^timestamp=\S+ level=(?:DEBUG|INFO|WARN) /u.test(line)) return
+      process.stderr.write(`${line}\n`)
+      const cause = /^timestamp=\S+ level=ERROR .*? error="((?:\\.|[^"\\])*)"/u.exec(line)?.[1]
+      if (cause) logged = { cause: cause.split('\\n')[0].slice(0, 300), at: Date.now() }
+    })
   const start = async (env, failedStarts = 0) => {
     const previous = agent
 
@@ -1011,6 +1029,7 @@ export function runShim({
       warm,
       folder,
     )
+    if (child.stderr) readAgentLog(child.stderr)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1123,6 +1142,14 @@ export function runShim({
       pendingInstructions.set(sessionId, givenInstructions.get(sessionId))
   }
   const fromAgent = (message) => {
+    if (
+      message.error?.message?.endsWith('OpenCode service failure') &&
+      Date.now() - logged?.at < 5000
+    )
+      message = {
+        ...message,
+        error: { ...message.error, message: `${message.error.message}: ${logged.cause}` },
+      }
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
     if (sessionId) {
