@@ -1,7 +1,6 @@
 // Durable join between conversation-scoped MCP requests and one Claude Code
-// chat turn. The live bridge updates the hosting accumulator immediately; this
-// store is the cross-replica/race-safe source the finalizer merges before it
-// snapshots provenance and attribution.
+// chat turn: the finalizer merges what any replica recorded before it snapshots
+// provenance and attribution.
 import { db } from '@/lib/db'
 
 import type { TurnMemoryAccumulator } from './turn-accumulator'
