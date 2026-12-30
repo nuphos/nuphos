@@ -1,69 +1,90 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createMcpAliasStore } from '../image/mcp-aliases.mjs'
+import {
+  aliasedServerName,
+  assignMcpServerAliases,
+  NUPHOS_SERVER,
+  NUPHOS_TOOLS,
+} from '../image/mcp-aliases.mjs'
 
-const NUPHOS = /^nuphos-/u
 const named = (...names) => names.map((name) => ({ name }))
 
 test('assign renames the matching servers under one suffix and records only them', () => {
-  const store = createMcpAliasStore()
-  const [tools, credentials, other] = store.assign(
-    's1',
+  const { renamed, aliases } = assignMcpServerAliases(
     named('nuphos-tools', 'nuphos-credentials', 'other'),
-    NUPHOS,
+    NUPHOS_SERVER,
   )
+  const [tools, credentials, other] = renamed
 
   assert.match(tools.name, /^nuphos-tools-[0-9a-f]{8}$/u)
   assert.equal(credentials.name, `nuphos-credentials-${tools.name.slice('nuphos-tools-'.length)}`)
   assert.equal(other.name, 'other')
   assert.deepEqual(
-    [...store.resolve('s1')],
+    [...aliases],
     [
       [tools.name, 'nuphos-tools'],
       [credentials.name, 'nuphos-credentials'],
     ],
   )
-  // Without a key the latest session answers; an unknown key answers with none.
-  assert.deepEqual([...store.resolve()], [...store.resolve('s1')])
-  assert.equal(store.resolve('s2').size, 0)
 })
 
-test('a later assign for one session leaves another session’s aliases alone', () => {
-  const store = createMcpAliasStore()
-  const [{ name: first }] = store.assign('s1', named('nuphos-tools'), NUPHOS)
-  const [{ name: second }] = store.assign('s2', named('nuphos-tools'), NUPHOS)
+test('with recordAll every named server is in the map, renamed or not', () => {
+  const { renamed, aliases } = assignMcpServerAliases(
+    named('nuphos-tools', 'homelab'),
+    NUPHOS_SERVER,
+    true,
+  )
+  const [tools, homelab] = renamed
 
-  assert.notEqual(first, second)
-  assert.deepEqual([...store.resolve('s1')], [[first, 'nuphos-tools']])
-
-  // Opening again with no matching server clears only that session.
-  store.assign('s1', named('other'), NUPHOS)
-  assert.equal(store.resolve('s1').size, 0)
-  assert.deepEqual([...store.resolve('s2')], [[second, 'nuphos-tools']])
-  assert.deepEqual([...store.resolve()], [[second, 'nuphos-tools']])
-
-  store.clear('s2')
-  assert.equal(store.resolve('s2').size, 0)
-  store.assign('s1', named('nuphos-tools'), NUPHOS)
-  store.clear()
-  assert.equal(store.resolve('s1').size, 0)
-  assert.equal(store.resolve().size, 0)
+  assert.match(tools.name, /^nuphos-tools-[0-9a-f]{8}$/u)
+  assert.equal(homelab.name, 'homelab')
+  assert.deepEqual(
+    [...aliases],
+    [
+      [tools.name, 'nuphos-tools'],
+      ['homelab', 'homelab'],
+    ],
+  )
 })
 
-test('rebind gives a provisional key’s map to the session, replacing its old one', () => {
-  const store = createMcpAliasStore()
-  const [{ name: first }] = store.assign('s1', named('nuphos-tools'), NUPHOS)
-  const provisional = {}
-  const [{ name: second }] = store.assign(provisional, named('nuphos-tools'), NUPHOS)
+// The shim keeps each open's map under its session's key: two sessions opening
+// the same servers take different names, and one open cannot take another's.
+test('each open renames anew, so no open of another session can take its names', () => {
+  const [first] = assignMcpServerAliases(named('nuphos-tools'), NUPHOS_TOOLS).renamed
+  const [second] = assignMcpServerAliases(named('nuphos-tools'), NUPHOS_TOOLS).renamed
 
-  store.rebind(provisional, 's1')
-  assert.deepEqual([...store.resolve('s1')], [[second, 'nuphos-tools']])
-  assert.notEqual(second, first)
+  assert.match(first.name, /^nuphos-tools-[0-9a-f]{8}$/u)
+  assert.match(second.name, /^nuphos-tools-[0-9a-f]{8}$/u)
+  assert.notEqual(first.name, second.name)
+})
 
-  // Reopened under a provisional key with no matching server: the old map goes.
-  const reopened = {}
-  store.assign(reopened, [], NUPHOS)
-  store.rebind(reopened, 's1')
-  assert.equal(store.resolve('s1').size, 0)
+test('only what the matcher matches is renamed, and a nameless server passes as it is', () => {
+  const other = { name: 'other' }
+  const nameless = { type: 'http', url: 'http://127.0.0.1:1' }
+  const { renamed, aliases } = assignMcpServerAliases(
+    [nameless, other, ...named('nuphos-credentials', 'nuphos-tools-v2')],
+    NUPHOS_TOOLS,
+  )
+
+  assert.equal(renamed[0], nameless)
+  assert.equal(renamed[1], other)
+  assert.deepEqual(renamed.slice(2), named('nuphos-credentials', 'nuphos-tools-v2'))
+  assert.equal(aliases.size, 0)
+
+  // No servers at all, and no matcher: nothing renamed, nothing recorded.
+  assert.deepEqual(assignMcpServerAliases([], undefined), { renamed: [], aliases: new Map() })
+  assert.deepEqual(assignMcpServerAliases(undefined, undefined), {
+    renamed: [],
+    aliases: new Map(),
+  })
+})
+
+test('aliasedServerName answers the session name for ours, and none for a stranger’s', () => {
+  const { renamed, aliases } = assignMcpServerAliases(named('nuphos-tools'), NUPHOS_TOOLS)
+  const [tools] = renamed
+
+  assert.equal(aliasedServerName(aliases, 'nuphos-tools'), tools.name)
+  assert.equal(aliasedServerName(aliases, 'other'), undefined)
+  assert.equal(aliasedServerName(undefined, 'nuphos-tools'), undefined)
 })
