@@ -146,6 +146,7 @@ const controllerDeps: LocalRuntimeControllerDeps = {
       ...localToolStreams(bundleRoot(), askAccessibility),
       ...browserStreams,
       connectTerminal: createDockTerminalStream,
+      teamKeys: keysFor,
       connectRuntime: runtimeSockets(keysFor, runtime),
       status,
       onChange,

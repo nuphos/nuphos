@@ -362,3 +362,95 @@ test('a messaging call it cannot seal is answered here and never sent', async ()
     [...Array(5).fill([200, 7, -32602]), ...Array(2).fill([200, null, -32602])],
   )
 })
+
+test('a call for a computer is sealed for its conversation, exactly as the agent wrote it', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const key = `ghp_${'x9Y2'.repeat(9)}` // Made up. The computer needs the command as it is.
+  const sent = async (name: string, args: object) => {
+    reached.length = 0
+    await call(endpoint, name, args)
+
+    return reached[0]!.body.params.arguments
+  }
+  const { command, ...exec } = await sent('local_exec', {
+    label: 'List files',
+    device: 'mac',
+    command: `ls && echo ${key}`,
+  })
+
+  assert.equal(open(command, 'task-1'), `ls && echo ${key}`)
+  assert.throws(() => open(command, 'other'), 'it opens only for its conversation')
+  assert.deepEqual(exec, { label: 'List files', device: 'mac' })
+  const { data, cwd, ...terminal } = await sent('local_terminal', {
+    action: 'write',
+    terminalId: 't-1',
+    data: 'make "all"\r\n',
+    cwd: '/srv',
+  })
+
+  assert.deepEqual([open(data, 'task-1'), open(cwd, 'task-1')], ['make "all"', '/srv'])
+  assert.deepEqual(terminal, { action: 'write', terminalId: 't-1' })
+  assert.deepEqual(await sent('local_terminal', { action: 'list' }), { action: 'list' })
+  assert.deepEqual(await sent('local_terminal', { action: 'write', data: '\n' }), {
+    action: 'write',
+    data: '',
+  })
+  const { url, ...browser } = await sent('local_browser', { action: 'open', url: 'https://a.b' })
+
+  assert.deepEqual([open(url, 'task-1'), browser], ['https://a.b', { action: 'open' }])
+  const cua = await sent('local_cua', {
+    tool: 'click',
+    title: 'Send it',
+    arguments: { app: 'Notes', at: [3, 4], note: { title: 'Plan' } },
+  })
+  const { title, tool, arguments: told } = cua
+  const heading = (value: string) =>
+    openField(() => KEY, { teamId: TEAM, kind: 'title', recordId: 'task-1', field: 'title' }, value)
+
+  assert.deepEqual([tool, told.at], ['click', [3, 4]])
+  assert.deepEqual([heading(title), heading(told.note.title)], ['Send it', 'Plan'])
+  assert.equal(open(told.app, 'task-1'), 'Notes')
+  const [, refusal] = await call(endpoint, 'local_browser', { action: 'fill', fields: [] })
+
+  assert.match(refusal, /`fields` cannot be sealed/)
+  assert.equal(reached.length, 1, 'it is never sent')
+})
+
+test('what a computer answered with reaches its agent in words, pictures too', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const seal = (text: string, recordId = 'task-1') =>
+    sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, text)
+  const read = async (name: string, content: object[]) => {
+    answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result: { content } })
+    const [, body] = await call(endpoint, name, {}).finally(() => {
+      answering = '{"result":"done"}'
+    })
+
+    return JSON.parse(body).result.content
+  }
+  const text = (value: string) => ({ type: 'text', text: value })
+  const picture = randomBytes(1 << 20).toString('base64')
+  const said = 'said "hi"\nand left'
+
+  // local_exec answers with JSON text, which stays JSON.
+  const [exec] = await read('local_exec', [
+    text(JSON.stringify({ stdout: seal(said), stderr: '', exitCode: 0 }, null, 2)),
+  ])
+
+  assert.deepEqual(JSON.parse(exec.text), { stdout: said, stderr: '', exitCode: 0 })
+  assert.deepEqual(
+    await read('local_cua', [
+      text(seal(said)),
+      { type: 'image', mimeType: 'image/png', data: seal(picture) },
+    ]),
+    [text(said), { type: 'image', mimeType: 'image/png', data: picture }],
+  )
+  const [elsewhere] = await read('local_browser', [text(seal(said, 'task-2'))])
+
+  assert.match(elsewhere.text, /^Can’t decrypt/, 'another conversation’s does not open')
+  const foreign = [text(seal(said))]
+
+  assert.deepEqual(await read('slack_read', foreign), foreign, 'another tool’s stays as it is')
+})

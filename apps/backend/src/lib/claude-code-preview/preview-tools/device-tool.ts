@@ -13,7 +13,7 @@ import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { describeDevices, pickDevice } from '@/lib/agent/tools-skilled/local-tools'
 import { toolError } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
-import { teamCapabilities } from '@/lib/team-encryption'
+import { answerTexts, encryptedTurn, plaintextRefused } from '@/lib/team-encryption'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
 
 import { TOOL_PRESENTATION_FRAME } from '../preview-tool-presentation'
@@ -25,6 +25,7 @@ import { resolveAvailableLocalExecDevices } from './local-exec'
 import type { PreviewToolContext } from '../preview-tool-context'
 import type { DeviceExecOutcome as DeviceOutcome } from '@/lib/agent/devices/audit'
 import type { ToolResult } from '@/lib/mcp/protocol'
+import type { EncryptedTurn } from '@/lib/team-encryption'
 
 /** Covers a human approval (two minutes) plus the call itself. */
 export const DEVICE_TOOL_TIMEOUT_MS = 4 * 60_000
@@ -45,6 +46,7 @@ export type DeviceToolDeps = {
     deviceId: string,
     ownerUserId: string,
     purpose: DeviceTool['purpose'],
+    e2e?: EncryptedTurn,
   ) => Pick<DeviceRuntimeSocket, 'addEventListener' | 'send' | 'close' | 'connect'>
   approve: (
     ctx: PreviewToolContext,
@@ -86,9 +88,9 @@ export const defaultDeviceToolDeps: DeviceToolDeps = {
       (device) => device.userId,
       () => null,
     ),
-  connect: (ctx, deviceId, ownerUserId, purpose) =>
+  connect: (ctx, deviceId, ownerUserId, purpose, e2e) =>
     new DeviceRuntimeSocket(
-      { userId: ownerUserId, actorId: ctx.userId, deviceId, teamId: ctx.teamId, purpose },
+      { userId: ownerUserId, actorId: ctx.userId, deviceId, teamId: ctx.teamId, purpose, e2e },
       { bus: tunnelBus(), presence: runtimePresenceStore() },
     ),
   approve: approveAppForComputerUse,
@@ -209,6 +211,11 @@ export function createDeviceToolHandler(
     const invalid = tool.invalid(args)
 
     if (invalid) return toolError(invalid)
+    // What names the call and its computer stays readable; everything it says must be sealed.
+    const { action: _action, tool: _tool, device: _device, label: _label, ...said } = args
+    const unsealed = await plaintextRefused(ctx.teamId, ...answerTexts(said))
+
+    if (unsealed) return toolError(unsealed)
     const target = await resolveDevice(
       ctx,
       tool,
@@ -225,15 +232,15 @@ export function createDeviceToolHandler(
 
     const toolCallId = `nuphos-${randomUUID()}`
     const requestedAt = new Date()
-    const { plaintextTurns } = await teamCapabilities(ctx.teamId)
+    const e2e = await encryptedTurn({ teamId: ctx.teamId, conversationId: ctx.sessionId })
 
     // An end-to-end encrypted team shows the runtime's own call instead, which its computer sealed.
     await deps
       .publish(
         ctx,
-        plaintextTurns
-          ? { type: 'tool-input-available', toolCallId, toolName: tool.name, input: args }
-          : { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: tool.name },
+        e2e
+          ? { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: tool.name }
+          : { type: 'tool-input-available', toolCallId, toolName: tool.name, input: args },
       )
       .catch(() => {})
     const intent = {
@@ -250,7 +257,7 @@ export function createDeviceToolHandler(
     }
 
     await deps.audit({ ...intent, outcome: 'unknown', finishedAt: null })
-    const socket = deps.connect(ctx, deviceId, ownerUserId, tool.purpose)
+    const socket = deps.connect(ctx, deviceId, ownerUserId, tool.purpose, e2e)
     const { status, result } = await dispatch(ctx, socket, await tool.frame(args, ctx), deps)
 
     await deps.audit({
@@ -268,7 +275,7 @@ export function createDeviceToolHandler(
           : tool.unsupported,
       )
 
-    if (!plaintextTurns) return final
+    if (e2e) return final
     await deps
       .publish(
         ctx,

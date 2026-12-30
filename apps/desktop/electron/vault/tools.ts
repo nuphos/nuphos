@@ -14,7 +14,7 @@ import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-syn
 
 import { NAME, holdsName, openPost, openRuns, sealField, sealName } from './envelope.ts'
 import { parse } from './turn-frames.ts'
-import { record } from './turn-seal.ts'
+import { at, eachText, record } from './turn-seal.ts'
 
 import type { Fields } from './turn-seal.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -48,6 +48,15 @@ const TEXT = new Map<string, Tool>([
 ])
 /** Tools answered with text sealed for the turn's conversation: its notes, and what the app ran. */
 const OWN = new Set(['todos', 'port_forward_start', 'port_forward_stop', 'port_forward_list'])
+/** A computer's tools, and what they are told: the computer that runs one opens it (tool-streams.ts). */
+const RUN = new Map([
+  ['local_exec', ['command']],
+  ['local_terminal', ['data', 'cwd']],
+  ['local_browser', ['url', 'script']],
+  ['local_cua', ['code', 'title', 'arguments']],
+])
+/** The Enter the backend ends a terminal's input with itself, sealed or not. */
+const ENTER = /(?:[\r\n]|\\[rn])$/
 const SERVERS = 'dev.openab/mcpServers'
 const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length'])
 
@@ -55,6 +64,22 @@ const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'c
 const refused = (id: unknown, message: string) => ({
   refusal: JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code: -32602, message } }),
 })
+
+/** A call's arguments with what the computer that runs it opens sealed, exactly as given. */
+function runSealed(args: Fields, told: string[], turn: Sealing): Fields {
+  const seal = (text: string, field: string) =>
+    sealField(turn.key, turn.version, at(turn, field), text)
+  let { data } = args
+
+  while (typeof data === 'string' && ENTER.test(data)) data = data.replace(ENTER, '')
+
+  return Object.fromEntries(
+    Object.entries({ ...args, data }).map(([name, value]) => [
+      name,
+      told.includes(name) ? eachText(value, seal, name) : value,
+    ]),
+  )
+}
 
 /**
  * A tool call's body with its messaging text sealed, anything else as it came, or a refusal.
@@ -75,8 +100,16 @@ function sealed(
 
   if (params?.name === 'channel_read' && typeof args?.channelId === 'string')
     return { body, opens: { recordId: args.channelId, chatId: args.channelId } }
-  const opens = OWN.has(String(params?.name)) ? { recordId: turn.conversationId } : undefined
+  const run = RUN.get(String(params?.name))
+  const opens = run || OWN.has(String(params?.name)) ? { recordId: turn.conversationId } : undefined
 
+  if (call.method === 'tools/call' && run && args) {
+    if (args.fields !== undefined)
+      return refused(call.id, '`fields` cannot be sealed: leave it out in an encrypted team.')
+    const sent = { ...call, params: { ...params, arguments: runSealed(args, run, turn) } }
+
+    return { body: JSON.stringify(sent), opens }
+  }
   if (call.method !== 'tools/call' || !tool || !args) return { body, opens }
   const { field, at, unsealed } = tool
   const text = args[field]
@@ -115,13 +148,17 @@ function openedAnswer(answer: string, opens: Opens | undefined, { keys, teamId }
       if (!opens || named !== opens.chatId) return named ? `sealed-for:${named}:${run}` : run
       const text = openPost(keys, teamId, opens.recordId, run)
 
-      // openRuns escapes only a post that names its chat.
-      return named ? text : JSON.stringify(text).slice(1, -1)
+      // openRuns escapes only a post that names its chat. One that is all of a text is in no JSON.
+      return named || run === json ? text : JSON.stringify(text).slice(1, -1)
     })
   const block = (value: unknown) => {
-    const { text } = record(value) ?? {}
+    const { text, data } = record(value) ?? {}
 
-    return typeof text === 'string' ? { ...record(value), text: open(text) } : value
+    return {
+      ...record(value),
+      ...(typeof text === 'string' && { text: open(text) }),
+      ...(typeof data === 'string' && { data: open(data) }),
+    }
   }
 
   return JSON.stringify({
