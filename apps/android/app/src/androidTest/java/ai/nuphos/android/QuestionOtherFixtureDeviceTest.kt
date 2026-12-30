@@ -94,6 +94,63 @@ class QuestionOtherFixtureDeviceTest {
         compose.runOnIdle { assertEquals("Return does not send the answer", listOf("Ship after the freeze"), answers) }
     }
 
+    /** #8843: in the Inbox, "Other…" and Dismiss's reason are one choice: the last one tapped is the only one open. */
+    @Test fun otherAndDismissOpenOneFieldAtATime() {
+        val sent = mutableListOf<String>()
+        val inbox = OpenQuestions(object : OpenQuestions.Source {
+            override suspend fun pending() = listOf(
+                AgentConversation(deploy.sessionId, title = deploy.title, isOwner = true, inputRequests = listOf(deploy.request)),
+            )
+
+            override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) {
+                sent += "answer"
+            }
+
+            override suspend fun dismiss(sessionId: String, requestId: String, reason: String?) {
+                sent += "dismiss"
+            }
+        })
+        var dark by mutableStateOf(false)
+        screen {
+            LaunchedEffect(inbox) { inbox.refresh() }
+            NuphosTheme(darkTheme = dark) { Surface(Modifier.fillMaxSize()) { InboxPage(inbox, rememberNavController(), allowed = { true }) } }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(deploy.request.question).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(deploy.request.question).performClick()
+        fun onlyWords() {
+            compose.onNodeWithTag("bot-question-answer").assertExists()
+            compose.onNodeWithTag("bot-question-dismiss-reason").assertDoesNotExist()
+        }
+        fun onlyReason() {
+            compose.onNodeWithTag("bot-question-dismiss-reason").assertExists()
+            compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
+        }
+        // Other…, then Dismiss.
+        compose.onNodeWithTag("bot-question-other").performClick()
+        onlyWords()
+        compose.onNodeWithTag("bot-question-answer").performTextInput("After QA signs off")
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
+        onlyReason()
+        compose.onNodeWithTag("bot-question-dismiss-reason").performTextInput("Shipped by hand")
+        // Cancel returns to Other…: what was typed in each is still there.
+        compose.onNodeWithText("Cancel").performClick()
+        onlyWords()
+        compose.onNodeWithTag("bot-question-answer").assertTextContains("After QA signs off")
+        artifact("inbox-other-open")
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
+        onlyReason()
+        compose.onNodeWithTag("bot-question-dismiss-reason").assertTextContains("Shipped by hand")
+        artifact("inbox-dismiss-open")
+        compose.runOnIdle { dark = true }
+        artifact("inbox-dismiss-open-dark")
+        compose.onNodeWithText("Cancel").performClick()
+        onlyWords()
+        artifact("inbox-other-open-dark")
+        compose.runOnIdle { assertEquals(emptyList<String>(), sent) }
+    }
+
     @Test fun inboxGroupsQuestionsAndAnswersOneAtATime() {
         val answers = mutableListOf<Pair<String, String>>()
         val inbox = OpenQuestions(object : OpenQuestions.Source {
@@ -116,14 +173,14 @@ class QuestionOtherFixtureDeviceTest {
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(3)
         compose.onNodeWithTag("bot-question-answer").assertDoesNotExist()
         capture("inbox-grouped")
-        // A Bot's group follows the question with " · <Task title>", as on iOS.
+        compose.onNodeWithTag("inbox-review-group").assertIsDisplayed()
         compose.onNodeWithText(staging.request.question, substring = true).performClick()
-        capture("inbox-detail")
-        compose.onNodeWithTag("bot-question-answer").assertIsDisplayed().performTextInput("The arm64 pool")
-        compose.onNodeWithTag("bot-question-send").performClick()
-        compose.onNodeWithText("Ship it").assertIsDisplayed()
+        compose.onNodeWithTag("inbox-skip").assertDoesNotExist()
+        compose.onNodeWithTag("bot-question-answer").performTextInput("The arm64 pool")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(5_000) { answers.isNotEmpty() }
         compose.runOnIdle { assertEquals(listOf(staging.sessionId to staging.request.id), answers) }
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
         compose.onAllNodesWithTag("inbox-question").assertCountEquals(2)
     }
 
@@ -143,8 +200,8 @@ class QuestionOtherFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("inbox-list").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("inbox-list").performScrollToIndex(28)
         compose.onNodeWithText("Synthetic question 28").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close question").performClick()
         compose.onNodeWithText("Synthetic question 28").assertIsDisplayed()
         compose.onNodeWithText("Synthetic question 1").assertIsNotDisplayed()
     }
@@ -289,7 +346,9 @@ class QuestionOtherFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val directory = File(context.getExternalFilesDir(null), "review-2298").apply { mkdirs() }
+        val directory = if (name == "inbox-grouped") File(context.externalMediaDirs.first(), "additional_test_output")
+            else File(context.getExternalFilesDir(null), "review-2298")
+        directory.mkdirs()
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
         File(directory, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }

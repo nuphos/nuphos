@@ -271,10 +271,11 @@ class ArchivedListFixtureDeviceTest {
         val list = compose.onNodeWithTag("archived-list").fetchSemanticsNode().boundsInRoot
         // Under the shared sheet header: its 10 inset and 56 bar.
         val header = ai.nuphos.android.ui.components.NuphosSheetHeaderDefaults.let { it.TopInset + it.Height }
-        assertEquals(header.value, dp(list.top - sheet.top), 1f)
+        // The list itself runs behind the header (it fades under it), so its first separator is where it rests.
+        assertEquals(0f, dp(list.top - sheet.top), 1f)
         val dividers = compose.onAllNodesWithTag("archived-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
         val above = dividers.first()
-        assertEquals(list.top, above.top, 1f)
+        assertEquals(header.value, dp(above.top - sheet.top), 1f)
         assertEquals(above.bottom, row.top, 1f)
         val under = dividers.first { it.top >= row.bottom - 0.5f }
         assertEquals(row.bottom, under.top, 1f)

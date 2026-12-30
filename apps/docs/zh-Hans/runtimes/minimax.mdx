@@ -21,9 +21,9 @@ description: "在 macOS 和 Linux 上安装、登录与运行预览中的 MiniMa
 
 ## 接入前要先确认
 
-- **要用 MiniMax 国际站账号**（`account.minimax.io`）。在 MiniMax 中国大陆站（`account.minimax.cn`）的登录，即使 `mcode` 在终端里可以用，Nuphos 也读不到；Nuphos 自己的登录只会打开国际站。
+- **要用 MiniMax 账号**，国际站（`account.minimax.io`）或中国区（`account.minimax.cn`）都可以。Nuphos 自己的登录会先问你用的是哪一种。
 - **要用账号登录。** 只设置在终端里的 API 密钥或其他设置，不算已登录。
-- **预期要在 Nuphos 里登录一次。** 唯一不用登录的情况见[沿用终端登录](#沿用终端登录)。
+- **预期要在 Nuphos 里登录一次。** 什么时候不用登录见[沿用终端登录](#沿用终端登录)。
 
 ## 系统要求与安装
 
@@ -47,7 +47,7 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
 
 ## 登录
 
-在 Nuphos 中，MiniMax Code 内置的登录流程使用 **MiniMax 国际站账号**（`account.minimax.io`）在浏览器中登录（无需粘贴验证码）。
+在 Nuphos 中，MiniMax Code 内置的登录流程会先让你选择账号类型：**MiniMax 国际站**（`account.minimax.io`）或 **MiniMax 中国区**（`account.minimax.cn`），然后在浏览器中打开对应页面（无需粘贴验证码）。
 
 <Steps>
   <Step title="打开电脑">
@@ -65,7 +65,7 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
 
 ### 沿用终端登录
 
-只有在 Nuphos 第一次设置这台电脑上的 Agent 时，`mcode` 就已经登录，Nuphos 才会沿用终端的登录。如果你之后才用 **+** 添加 MiniMax Code，或在那之后才在终端登录 `mcode`，请在 Nuphos 里登录。移除 MiniMax Code 再重新添加，也不会重新沿用终端的登录。终端的登录必须存在文件里（`~/.minimax/auth/prod/en/mcode-public/auth-state.json`），而不是操作系统的钥匙串。其他设置 Nuphos 会分开保存。在 Nuphos 中退出登录只会移除对这个文件的链接，终端仍保持登录。
+只有在 Nuphos 第一次设置这台电脑上的 Agent 时，`mcode` 就已经登录，Nuphos 才会自行沿用终端的登录。之后用 **+** 添加的运行环境一开始是未登录的。要在第一次设置之后沿用终端的登录（包括移除过 MiniMax Code 或在 Nuphos 中退出登录之后），如果卡片上还有 MiniMax Code 运行环境就先移除，再用 **+** 添加，然后选择**使用本机的登录**。终端的登录必须存在文件里（`~/.minimax/auth/prod/{en,cn}/mcode-public/auth-state.json`），而不是操作系统的钥匙串。其他设置 Nuphos 会分开保存。在 Nuphos 中退出登录只会移除对这个文件的链接，终端仍保持登录。
 
 ## 模型、用量与限制
 
@@ -87,7 +87,7 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
     如果你的 shell 启动超过 10 秒，Nuphos 就不会再等。请精简启动配置文件，或改用**查找…**。
   </Accordion>
   <Accordion title="终端已经登录，但 Nuphos 仍要求登录">
-    在电脑卡片上选择**登录**，并在 Nuphos 里完成登录。如果你是用 **+** 添加 MiniMax Code，或在终端只用 API 密钥，出现这个要求是正常的。中国大陆站账号在这里无法使用。见[接入前要先确认](#接入前要先确认)。
+    在电脑卡片上选择**登录**，并在 Nuphos 里完成登录。如果你是用 **+** 添加 MiniMax Code，或在终端只用 API 密钥，出现这个要求是正常的。如果终端已用账号登录，也可以移除 MiniMax Code，用 **+** 添加回来，然后选择**使用本机的登录**。
   </Accordion>
   <Accordion title="MiniMax Code 提示我的 Node.js 版本不受支持">
     MiniMax Code 需要 **Node.js 22.19 至 22.x，或 Node.js 24、25、26**。请从 `https://nodejs.org` 安装受支持的版本后重试。

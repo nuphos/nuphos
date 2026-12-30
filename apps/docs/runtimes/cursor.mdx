@@ -49,7 +49,7 @@ You'll know it worked when Cursor shows **Online** on the computer's card.
 
 ### Reusing your terminal sign-in
 
-Nuphos runs Cursor with file-based credential storage (`~/.cursor/auth.json` on macOS, `~/.config/cursor/auth.json` on Linux). If your terminal Cursor CLI already stores its login in that file, Nuphos links it automatically so Cursor starts signed in while keeping configuration isolated. If your terminal CLI stores its login in the OS keychain instead of a file, Nuphos asks you to sign in once inside Nuphos. Signing out in Nuphos removes only the link and never touches your terminal login.
+Nuphos runs Cursor with file-based credential storage (`~/.cursor/auth.json` on macOS, `~/.config/cursor/auth.json` on Linux). If your terminal Cursor CLI already stored its login in that file the first time Nuphos set up the agents on this computer, Nuphos links it automatically so Cursor starts signed in while keeping configuration isolated. If your terminal CLI stores its login in the OS keychain instead of a file, Nuphos asks you to sign in once inside Nuphos. A runtime you add later with **+** starts signed out. Signing out in Nuphos removes only the link and never touches your terminal login. To use a file-stored terminal sign-in in either case, remove the runtime if it is still on the card, add it with **+** and choose **Use this computer's sign-in**.
 
 ## Models, usage, and limits
 
@@ -65,7 +65,7 @@ Nuphos runs Cursor with file-based credential storage (`~/.cursor/auth.json` on 
     Nuphos supports Cursor as a local runtime on macOS and Linux only. Use a macOS or Linux computer, or a computer from Nuphos, to run Cursor.
   </Accordion>
   <Accordion title="Nuphos did not detect my terminal Cursor login">
-    Nuphos links file-stored terminal credentials (`~/.cursor/auth.json` on macOS or `~/.config/cursor/auth.json` on Linux). When your terminal login is kept in the OS keychain instead, sign in once directly through Nuphos.
+    Nuphos links file-stored terminal credentials (`~/.cursor/auth.json` on macOS or `~/.config/cursor/auth.json` on Linux) on its own only if they were there the first time Nuphos set up the agents on this computer. After that, remove the Cursor runtime if it is still on the card, add it with **+** and choose **Use this computer's sign-in**. When your terminal login is kept in the OS keychain instead, sign in once directly through Nuphos.
   </Accordion>
   <Accordion title="'The Nuphos tools could not start'">
     Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).

@@ -13,11 +13,19 @@ import { assertImportOwner, newImportBatch } from './batch'
 import { BUNDLE_LIMITS } from './manifest'
 
 import type { ImportBatch, ImportItem, ImportOwner, ImportSelection } from './batch'
+import type { BotBundle } from './manifest'
 import type { ObjectId } from 'mongodb'
 
-type StoredBatch = ImportBatch & {
+export type StoredBatch = ImportBatch & {
   _id: string
   fileId: ObjectId
+  stagedRemoved?: boolean
+  /**
+   * Whether the row holds what the file said: names, instructions, prompts, memories, avatars.
+   * The cleanup takes that out once the import is over and sets this to false. A row from before
+   * this field has none, and the cleanup leaves its content alone.
+   */
+  hasContent?: boolean
   lease?: string
   leaseUntil?: Date
 }
@@ -30,7 +38,9 @@ export async function stageBotBundle(owner: ImportOwner, bytes: Uint8Array, copy
   const batch = newImportBatch(owner, archive.digest, archive.manifest, copyId)
   const existing = await batches().findOne(scope(batch.id, owner))
 
-  if (existing && existing.expiresAt.getTime() > Date.now()) return existing
+  // An older backend can renew a cleaned row without its content, so that one is filled again.
+  if (existing && existing.hasContent !== false && existing.expiresAt.getTime() > Date.now())
+    return existing
   batch.avatars = {}
   for (const bot of batch.manifest.bots) {
     const bytes = bot.avatar && archive.files.get(bot.avatar)
@@ -45,13 +55,22 @@ export async function stageBotBundle(owner: ImportOwner, bytes: Uint8Array, copy
 
   try {
     await pipeline(Readable.from([bytes]), upload)
-    const stored: StoredBatch = { ...batch, _id: batch.id, fileId: upload.id }
+    const stored: StoredBatch = { ...batch, _id: batch.id, fileId: upload.id, hasContent: true }
 
     if (existing) {
       await batches().updateOne(
         { ...scope(batch.id, owner), fileId: existing.fileId },
         {
-          $set: { fileId: upload.id, expiresAt: batch.expiresAt },
+          $set: {
+            fileId: upload.id,
+            expiresAt: batch.expiresAt,
+            // The digest in the id makes this the same file, so it says what the row said before.
+            ...(existing.hasContent !== undefined && {
+              manifest: batch.manifest,
+              avatars: batch.avatars,
+              hasContent: true,
+            }),
+          },
           $unset: { stagedRemoved: '' },
         },
       )
@@ -148,7 +167,12 @@ export async function claimBotImport(id: string, owner: ImportOwner) {
       const saved = await batches().updateOne(
         { ...scope(id, owner), lease, 'items.sessionId': item.sessionId },
         {
-          $set: { 'items.$': item, leaseUntil: new Date(Date.now() + 180_000) },
+          $set: {
+            'items.$': item,
+            leaseUntil: new Date(Date.now() + 180_000),
+            // An item brings warnings that name what the file held, even to a row already cleaned.
+            ...(batch.hasContent && { hasContent: true }),
+          },
         },
       )
 
@@ -176,13 +200,36 @@ export async function discardBotImport(id: string, owner: ImportOwner) {
   })
 }
 
+/** A cleaned row lists its items under their keys, which the results screen shows for the names. */
+function listedManifest({ manifest, items }: ImportBatch): BotBundle {
+  // A file always holds a Bot, so a row without one has been cleaned.
+  if (manifest.bots.length) return manifest
+  const listed = (kind: ImportItem['kind']) =>
+    items
+      .filter((item) => item.kind === kind)
+      .map(({ key }) => ({
+        key,
+        name: key,
+        instructions: '',
+        memories: [],
+        schedules: [],
+        manualTasks: [],
+      }))
+
+  return {
+    ...manifest,
+    bots: listed('bot').map((bot) => ({ ...bot, skills: [], files: [] })),
+    chats: listed('chat').map((chat) => ({ ...chat, members: [] })),
+  }
+}
+
 export function botImportPreview(batch: ImportBatch & { leaseUntil?: Date }) {
   return {
     id: batch.id,
     digest: batch.digest,
     target: { runtimeId: batch.runtimeId, agentRuntime: batch.agentRuntime },
     expiresAt: batch.expiresAt,
-    manifest: batch.manifest,
+    manifest: listedManifest(batch),
     items: batch.items,
     avatars: batch.avatars,
     selection: batch.selection,

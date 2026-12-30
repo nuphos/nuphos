@@ -66,7 +66,7 @@ final class ChannelEntityRefsUITests: XCTestCase {
         XCTAssertTrue(decision.waitForExistence(timeout: 5))
         decision.tap()
         XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 10), "The open question did not show to answer")
-        XCTAssertTrue(app.buttons["entity.openTask"].exists)
+        XCTAssertTrue(app.buttons["question.source"].exists)
         sleep(1)
         keep(app.screenshot(), "entity-inbox-\(style.lowercased())")
     }

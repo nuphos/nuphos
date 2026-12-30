@@ -21,9 +21,9 @@ A **runtime** is one coding tool installed and signed in on a **computer** — y
 
 ## Before you connect
 
-- **Use a MiniMax global account** (`account.minimax.io`). Nuphos does not pick up a sign-in made on MiniMax's mainland China site (`account.minimax.cn`), even if `mcode` works with it in your terminal, and Nuphos's own sign-in only opens the global site.
+- **Use a MiniMax account**, global (`account.minimax.io`) or mainland China (`account.minimax.cn`). Nuphos's own sign-in asks which one you have.
 - **Sign in with an account.** An API key or other settings that only exist in your terminal do not count as signed in.
-- **Plan to sign in inside Nuphos.** See [Reusing your terminal sign-in](#reusing-your-terminal-sign-in) for the one case where you do not have to.
+- **Plan to sign in inside Nuphos.** See [Reusing your terminal sign-in](#reusing-your-terminal-sign-in) for when you do not have to.
 
 ## Requirements and installation
 
@@ -47,7 +47,7 @@ If `mcode` is installed outside your `PATH` and standard local bin folders, choo
 
 ## Sign in
 
-In Nuphos, MiniMax Code's built-in sign-in uses your **MiniMax global account** (`account.minimax.io`) in your browser (no code paste required).
+In Nuphos, MiniMax Code's built-in sign-in first asks which account you have, **MiniMax global** (`account.minimax.io`) or **MiniMax China** (`account.minimax.cn`), then opens that page in your browser (no code paste required).
 
 <Steps>
   <Step title="Open Computers">
@@ -65,7 +65,7 @@ You'll know it worked when MiniMax Code shows **Online** on the computer's card.
 
 ### Reusing your terminal sign-in
 
-Nuphos reuses your terminal sign-in only if `mcode` was already signed in the first time Nuphos set up the agents on this computer. If you add MiniMax Code later with **+**, or sign in to `mcode` in your terminal after that first time, sign in inside Nuphos. Removing MiniMax Code and adding it again does not bring the terminal sign-in back. The sign-in must be saved in a file (`~/.minimax/auth/prod/en/mcode-public/auth-state.json`), not in the operating system's keychain. Nuphos keeps the rest of your settings apart. Signing out in Nuphos only removes its link to the file; your terminal stays signed in.
+Nuphos reuses your terminal sign-in on its own only if `mcode` was already signed in the first time Nuphos set up the agents on this computer. A runtime you add later with **+** starts signed out. To use the terminal sign-in after that first time, including after you removed MiniMax Code or signed it out in Nuphos, remove the MiniMax Code runtime if it is still on the card, add it with **+** and choose **Use this computer's sign-in**. The sign-in must be saved in a file (`~/.minimax/auth/prod/{en,cn}/mcode-public/auth-state.json`), not in the operating system's keychain. Nuphos keeps the rest of your settings apart. Signing out in Nuphos only removes its link to the file; your terminal stays signed in.
 
 ## Models, usage, and limits
 
@@ -87,7 +87,7 @@ Nuphos reuses your terminal sign-in only if `mcode` was already signed in the fi
     If your shell takes more than 10 seconds to start, Nuphos stops waiting for it. Make the startup file faster or use **Locate…**.
   </Accordion>
   <Accordion title="The terminal is signed in, but Nuphos asks me to sign in">
-    Choose **Sign in** on the computer's card and finish the sign-in inside Nuphos. This is expected when you added MiniMax Code with **+**, or use only an API key in your terminal. A mainland China account cannot be used here. See [Before you connect](#before-you-connect).
+    Choose **Sign in** on the computer's card and finish the sign-in inside Nuphos. This is expected when you added MiniMax Code with **+**, or use only an API key in your terminal. If your terminal is signed in with an account, you can instead remove MiniMax Code, add it with **+** and choose **Use this computer's sign-in**.
   </Accordion>
   <Accordion title="MiniMax Code says my Node.js version is unsupported">
     MiniMax Code requires **Node.js 22.19 to 22.x, or Node.js 24, 25, or 26**. Install a supported version from `https://nodejs.org`, then try again.

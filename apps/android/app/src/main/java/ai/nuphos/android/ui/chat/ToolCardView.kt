@@ -216,7 +216,7 @@ private fun ToolCardPanel(card: ToolCard, onLink: (String) -> Unit, onClose: () 
 
 /**
  * An artifact's page: its scripts run so it draws, with no file access and no bridge to the
- * app. A link leaves for the browser instead of replacing the page.
+ * app. A link leaves for the browser instead of replacing the page, unless its page is only on a computer.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -234,8 +234,10 @@ private fun ArtifactPage(html: String, onError: () -> Unit) {
                 // Only a tap on a link leaves for the browser; a script or redirect cannot move the page.
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url
-                    if (request.hasGesture() && !request.isRedirect && url.scheme?.lowercase() in setOf("http", "https", "mailto"))
-                        runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    if (request.hasGesture() && !request.isRedirect && url.scheme?.lowercase() in setOf("http", "https", "mailto")) {
+                        if (ai.nuphos.android.session.ComputerPage.matches(url.toString())) showOpenOnComputer(view.context)
+                        else runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
                     return true
                 }
 

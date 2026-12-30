@@ -63,7 +63,6 @@ if not token:
     raise SystemExit("Credentials response missing accessToken; reconnect the Plaud account.")
 values = {
     "PLAUD_ACCESS_TOKEN": token,
-    "PLAUD_API_BASE_URL": data.get("apiBaseUrl") or "https://platform.plaud.ai/developer/api",
     "PLAUD_MCP_URL": data.get("mcpUrl") or "https://mcp.plaud.ai/mcp",
     "PLAUD_ACCOUNT_LABEL": data.get("label") or "",
     "PLAUD_BINDING_ID": data.get("bindingId") or "",

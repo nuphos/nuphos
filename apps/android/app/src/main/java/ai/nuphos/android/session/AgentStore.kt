@@ -75,6 +75,7 @@ class AgentStore(
     var hasMore by mutableStateOf(false)
         private set
     private var nextCursor: String? = null
+    private var nextScope = ConversationScope.Mine
     private val historyObservations = mutableMapOf<Pair<String, String>, HistoryStatus.Observation>()
     var historyRevision by mutableStateOf(0)
         private set
@@ -797,6 +798,7 @@ class AgentStore(
         loadGeneration++
         conversations = emptyList()
         nextCursor = null
+        nextScope = ConversationScope.Mine
         hasMore = false
         isLoadingMore = false
         phase = Phase.Idle
@@ -1448,22 +1450,53 @@ class AgentStore(
         if (!hasLoadedHistory) phase = Phase.Loading
         try {
             val observedAt = RuntimeObservation.now()
-            val page = NuphosApi.conversations(
-                token = token,
-                teamId = team.id,
-                limit = pageSize,
-                // Like iOS: only the user's own, non-archived agents.
-                scope = ConversationScope.Mine,
-            )
+            // Every page of the agents the user owns or was invited to, as iOS reads them: Bots and their
+            // threads are left out of this list, so one page can show a handful of Tasks above a "Load
+            // more" that adds nothing to see.
+            val rows = mutableListOf<AgentConversation>()
+            var failedScope: ConversationScope? = null
+            var failedCursor: String? = null
+            for (scope in taskScopes) {
+                val cursors = mutableSetOf<String>()
+                var cursor: String? = null
+                do {
+                    val page = try {
+                        NuphosApi.conversations(
+                            token = token,
+                            teamId = team.id,
+                            cursor = cursor,
+                            limit = pageSize,
+                            scope = scope,
+                        )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // A page that fails keeps what was read; "Load more" asks for it again. Without
+                        // the very first page the list shown stays as it was.
+                        if (cursor == null && scope == taskScopes.first()) throw e
+                        failedScope = scope
+                        failedCursor = cursor
+                        break
+                    }
+                    if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
+                    rows += page.rows
+                    cursor = page.nextCursor?.takeIf { page.hasMore && cursors.add(it) }
+                } while (cursor != null)
+                if (failedScope != null) break
+            }
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
-            observeHistory(page.rows, team.id, observedAt)
-            conversations = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
+            observeHistory(rows, team.id, observedAt)
+            // A read that stopped part way keeps the rows already shown that it did not reach.
+            val unread = if (failedScope != null) conversations else emptyList()
+            conversations = (mergeHistory(rows, team.id) + unread).distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }
             // The listing is the newer read of these agents' turns than a chat closed since.
-            agentTurns = agentTurns - page.rows.map { it.sessionId }.toSet()
-            agentRunStarts = agentRunStarts - page.rows.map { it.sessionId }.toSet()
+            agentTurns = agentTurns - rows.map { it.sessionId }.toSet()
+            agentRunStarts = agentRunStarts - rows.map { it.sessionId }.toSet()
             BotFaces.learn(conversations)
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
+            // A later page that failed is asked for again.
+            nextScope = failedScope ?: ConversationScope.Mine
+            nextCursor = failedCursor
+            hasMore = failedScope != null
             phase = Phase.Loaded
             phaseError = null
             listsFromCache = false
@@ -1486,36 +1519,49 @@ class AgentStore(
         }
     }
 
+    private val taskScopes = listOf(ConversationScope.Mine, ConversationScope.Shared)
+
     /** Runs on [workScope]: a list effect that restarts cancels its call, and that must not drop the page. */
     suspend fun loadMore() = workScope.launch { loadMore(allowDuringRefresh = false) }.join()
 
     private suspend fun loadMore(allowDuringRefresh: Boolean) {
         val team = selectedTeam
-        val cursor = nextCursor
-        if (disposed || !hasAiAccess() || (!allowDuringRefresh && isRefreshing) || isReloading || phase != Phase.Loaded || !hasMore || isLoadingMore || team == null || cursor == null) return
+        var cursor = nextCursor
+        var scope = nextScope
+        if (disposed || !hasAiAccess() || (!allowDuringRefresh && isRefreshing) || isReloading || phase != Phase.Loaded || !hasMore || isLoadingMore || team == null) return
         isLoadingMore = true
         val generation = loadGeneration
         val workspace = workspaceRevision
         try {
-            val observedAt = RuntimeObservation.now()
-            val page = NuphosApi.conversations(
-                token = token,
-                teamId = team.id,
-                cursor = cursor,
-                limit = pageSize,
-                // Like iOS: only the user's own, non-archived agents.
-                scope = ConversationScope.Mine,
-            )
-            if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
-            observeHistory(page.rows, team.id, observedAt)
-            val merged = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
-            val seen = conversations.map { it.sessionId }.toSet()
-            conversations = conversations.map { current ->
-                merged.firstOrNull { it.sessionId == current.sessionId && (it.teamId ?: team.id) == (current.teamId ?: team.id) } ?: current
-            } + merged.filter { it.sessionId !in seen }
-            BotFaces.learn(merged)
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
+            while (true) {
+                val observedAt = RuntimeObservation.now()
+                val page = NuphosApi.conversations(
+                    token = token,
+                    teamId = team.id,
+                    cursor = cursor,
+                    limit = pageSize,
+                    scope = scope,
+                )
+                if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
+                observeHistory(page.rows, team.id, observedAt)
+                val merged = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
+                val seen = conversations.map { it.sessionId }.toSet()
+                conversations = conversations.map { current ->
+                    merged.firstOrNull { it.sessionId == current.sessionId && (it.teamId ?: team.id) == (current.teamId ?: team.id) } ?: current
+                } + merged.filter { it.sessionId !in seen }
+                conversations = conversations.sortedByDescending { it.lastActiveAt }
+                BotFaces.learn(merged)
+                val next = page.nextCursor?.takeIf { page.hasMore && it != cursor }
+                // The scope still unread follows the one that just ended.
+                val following = if (next == null) taskScopes.getOrNull(taskScopes.indexOf(scope) + 1) else null
+                nextScope = following ?: scope
+                nextCursor = next
+                hasMore = next != null || following != null
+                if (next != null || following == null) break
+                // Read the following scope in the same go, so one tap brings everything that is left.
+                scope = following
+                cursor = null
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {

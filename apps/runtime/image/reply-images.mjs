@@ -1,3 +1,6 @@
+import http from 'node:http'
+import https from 'node:https'
+import { nuphosProxyEnv } from './mcp-bridge-config.mjs'
 import { nuphosStreamReplyImages } from './reply-image-stream.mjs'
 
 // Installed beside both native adapters, so local and cloud use the same contract.
@@ -91,6 +94,45 @@ export function nuphosReplyImages(agent, params, response) {
   return response
 }
 
+// Node's fetch ignores the proxy variables, so an upload that has a proxy goes through
+// node:http(s), whose agents take them. NODE_USE_ENV_PROXY would change fetch too, but the agent
+// CLI and every command it runs would inherit it. Node before 22.21 (or 24.5) ignores proxyEnv
+// and connects directly, as fetch does. A backend on this computer never goes through the proxy.
+function nuphosUploadFetch(url, options) {
+  const { protocol } = new URL(url)
+  const proxyEnv = nuphosProxyEnv(process.env)
+  const key = protocol === 'https:' ? 'HTTPS_PROXY' : 'HTTP_PROXY'
+  if (!proxyEnv[key] && !proxyEnv[key.toLowerCase()]) return fetch(url, options)
+
+  const noProxy = proxyEnv.no_proxy || proxyEnv.NO_PROXY
+  proxyEnv.no_proxy = [noProxy, 'localhost', '127.0.0.1', '::1'].filter(Boolean).join(',')
+  const transport = protocol === 'https:' ? https : http
+  const { body, signal, ...rest } = options
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted()
+    // An aborted request stays silent until its proxy answers, so the abort rejects here, and
+    // `timeout` closes a connection the proxy leaves unanswered (as long as fetch's own limit).
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    const request = transport.request(
+      url,
+      { ...rest, signal, timeout: 10_000, agent: new transport.Agent({ proxyEnv }) },
+      (response) => {
+        const chunks = []
+        response.on('data', (chunk) => chunks.push(chunk))
+        response.on('error', reject)
+        response.on('end', () =>
+          resolve({
+            ok: response.statusCode >= 200 && response.statusCode < 300,
+            json: async () => JSON.parse(Buffer.concat(chunks).toString('utf8')),
+          }),
+        )
+      },
+    )
+    request.on('error', reject)
+    request.end(body)
+  })
+}
+
 export async function nuphosUploadReplyImages(text, state) {
   const fs = await import('node:fs/promises')
   const path = await import('node:path')
@@ -180,7 +222,7 @@ export async function nuphosUploadReplyImages(text, state) {
         const base = `${env.NUPHOS_BACKEND_URL.replace(/\/$/, '')}/agent-sessions/${encodeURIComponent(env.NUPHOS_SESSION_ID)}/teams/${encodeURIComponent(env.TEAM || env.NUPHOS_TEAM_ID)}/file-transfers`
         const signal = uploadSignal
         const request = async (url, options) => {
-          const result = await fetch(url, { ...options, signal })
+          const result = await nuphosUploadFetch(url, { ...options, signal })
           if (!result.ok) throw new Error('Image upload failed; ask the agent to retry')
           return result
         }

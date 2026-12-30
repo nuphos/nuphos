@@ -134,18 +134,18 @@ enum class NuphosFadeEdge { Top, Bottom }
  */
 object NuphosEdgeFadeDefaults {
     /** Wash alpha at the screen edge; dense enough that text scrolled under the status bar does not read. */
-    const val EDGE_ALPHA = 0.94f
+    const val EDGE_ALPHA = 1f
     /** Wash alpha halfway down the bar. */
-    const val MID_ALPHA = 0.72f
+    const val MID_ALPHA = 0.97f
     /** Fraction of the bar over which the blur stays full before it fades out. */
-    const val BLUR_HOLD = 0.5f
+    const val BLUR_HOLD = 0.7f
     val BlurRadius = 24.dp
     /**
      * The clear band a floating composer keeps above its card, inside its bottom edge fade, so the transcript
      * fades out before the card (iOS's scroll edge effect reaches above a `safeAreaInset` composer) and the
      * last message rests this far clear of it.
      */
-    val ComposerFadeBand = 32.dp
+    val ComposerFadeBand = 20.dp
 }
 
 /**
@@ -201,7 +201,7 @@ fun Modifier.nuphosBackdropEdgeFade(
             drawRect(
                 Brush.verticalGradient(
                     0f to tint.copy(alpha = NuphosEdgeFadeDefaults.EDGE_ALPHA),
-                    0.5f to tint.copy(alpha = NuphosEdgeFadeDefaults.MID_ALPHA),
+                    0.88f to tint.copy(alpha = NuphosEdgeFadeDefaults.MID_ALPHA),
                     1f to tint.copy(alpha = 0f),
                     startY = fromY,
                     endY = toY,
@@ -223,8 +223,7 @@ fun NuphosComposerFadeBand(canvas: Color) {
             // Eased rather than linear, so neither end of the band reads as an edge.
             .background(Brush.verticalGradient(
                 0f to canvas.copy(alpha = 0f),
-                0.35f to canvas.copy(alpha = 0.3f),
-                0.7f to canvas.copy(alpha = 0.78f),
+                0.5f to canvas.copy(alpha = 0.7f),
                 1f to canvas,
             ))
             .testTag("composer-fade-band"),

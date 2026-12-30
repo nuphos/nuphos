@@ -64,8 +64,11 @@ export async function importBotFiles(
     sessionId: item.sessionId,
   }
 
-  for (const file of source.files) {
-    if (item.deliveredFiles?.includes(file.path)) continue
+  // Sent in order, so a count says which arrived once the cleanup has cleared their names.
+  const delivered = Math.max(item.deliveredCount ?? 0, item.deliveredFiles?.length ?? 0)
+
+  for (const [index, file] of source.files.entries()) {
+    if (index < delivered) continue
     await save(item)
     const bytes = archive.files.get(file.path)
 
@@ -113,6 +116,7 @@ export async function importBotFiles(
       sha256: createHash('sha256').update(bytes).digest('hex'),
     })
     item.deliveredFiles = [...(item.deliveredFiles ?? []), file.path]
+    item.deliveredCount = index + 1
     await save(item)
   }
 }

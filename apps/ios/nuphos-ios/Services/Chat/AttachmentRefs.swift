@@ -39,22 +39,38 @@ struct AttachmentRefs: Equatable, Sendable {
         let ref: Ref
     }
 
-    let inlineImages: Int
+    /// The number of each image sent in the message itself, in the order the message holds them.
+    private(set) var inlineRefs: [Ref] = []
     private(set) var uploads: [Upload] = []
     private var counts: [Ref.Kind: Int] = [:]
 
     /// `inlineImages` were sent in the message itself and are numbered first;
     /// `groups` are the file names of each uploaded group, in order.
     init(inlineImages: Int = 0, groups: [[String]] = []) {
-        self.inlineImages = inlineImages
-        counts[.image] = inlineImages
-        for (group, names) in groups.enumerated() {
-            for name in names {
-                guard let kind = Self.kind(of: name) else { continue }
-                counts[kind, default: 0] += 1
-                uploads.append(Upload(group: group, name: name, ref: Ref(kind, counts[kind]!)))
+        self.init(inlineImages: inlineImages, uploads: groups.map { $0.map { ($0, nil) } })
+    }
+
+    /// `photo` is the inline image an uploaded file is a copy of. That image takes the
+    /// file's place in the order, and the file has no number of its own.
+    init(inlineImages: Int, uploads groups: [[(name: String, photo: Int?)]]) {
+        let copied = Set(groups.joined().compactMap { $0.photo })
+        var numbers: [Int: Ref] = [:]
+        func next(_ kind: Ref.Kind) -> Ref {
+            counts[kind, default: 0] += 1
+            return Ref(kind, counts[kind]!)
+        }
+        for photo in 0..<inlineImages where !copied.contains(photo) { numbers[photo] = next(.image) }
+        for (group, files) in groups.enumerated() {
+            for file in files {
+                if let photo = file.photo {
+                    numbers[photo] = next(.image)
+                } else if let kind = Self.kind(of: file.name) {
+                    let ref = next(kind)
+                    uploads.append(Upload(group: group, name: file.name, ref: ref))
+                }
             }
         }
+        inlineRefs = (0..<inlineImages).compactMap { numbers[$0] }
     }
 
     static func kind(of fileName: String) -> Ref.Kind? {

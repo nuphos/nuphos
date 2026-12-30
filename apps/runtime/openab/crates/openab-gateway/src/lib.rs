@@ -174,6 +174,8 @@ pub struct AppState {
     pub acp: Option<adapters::acp_server::AcpConfig>,
     pub acp_session_snapshot: Option<AcpSessionSnapshot>,
     pub acp_session_cancel: Option<AcpSessionCancel>,
+    /// Stops the background tasks a session's earlier turns left running.
+    pub acp_session_stop_background: Option<AcpSessionCancel>,
     pub acp_session_steer: Option<AcpSessionSteer>,
     pub acp_session_credentials: Option<AcpSessionCredentials>,
     pub acp_session_inventory: Option<AcpSessionInventory>,
@@ -258,6 +260,7 @@ impl AppState {
             acp: None,
             acp_session_snapshot: None,
             acp_session_cancel: None,
+            acp_session_stop_background: None,
             acp_session_steer: None,
             acp_session_credentials: None,
             acp_session_inventory: None,
@@ -396,6 +399,7 @@ impl AppState {
             acp,
             acp_session_snapshot: None,
             acp_session_cancel: None,
+            acp_session_stop_background: None,
             acp_session_steer: None,
             acp_session_credentials: None,
             acp_session_inventory: None,
@@ -1031,6 +1035,7 @@ pub async fn serve(config: ServeConfig) -> anyhow::Result<()> {
         acp,
         acp_session_snapshot: None,
         acp_session_cancel: None,
+        acp_session_stop_background: None,
         acp_session_steer: None,
         acp_session_credentials: None,
         acp_session_inventory: None,
@@ -1283,6 +1288,11 @@ async fn handle_oab_connection(state: Arc<AppState>, socket: axum::extract::ws::
                             }
                             "acp" => {
                                 if let Some(ref registry) = state_for_recv.acp_reply_registry {
+                                    adapters::acp_server::record_turn_end(
+                                        &state_for_recv.acp_session_operations,
+                                        &reply,
+                                        None,
+                                    );
                                     adapters::acp_server::publish_runtime_snapshot(
                                         &state_for_recv,
                                         &reply.channel.id,

@@ -403,6 +403,7 @@ final class AuthSession {
         if !accepted {
             ComposerDrafts.clear()
             LaunchCache.clear()
+            TransferFiles.clear()
         }
     }
 

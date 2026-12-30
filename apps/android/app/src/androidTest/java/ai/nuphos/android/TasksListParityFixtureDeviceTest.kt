@@ -290,7 +290,6 @@ class TasksListParityFixtureDeviceTest {
         val titleBounds = titleNode.fetchSemanticsNode().boundsInRoot
         val stampNode = compose.onNodeWithTag("task-stamp:task-waiting", useUnmergedTree = true)
         val stampBounds = stampNode.fetchSemanticsNode().boundsInRoot
-        val chevronBounds = compose.onNodeWithTag("task-chevron:task-waiting", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val metaNode = compose.onNodeWithTag("task-meta:task-waiting", useUnmergedTree = true)
         val metaBounds = metaNode.fetchSemanticsNode().boundsInRoot
 
@@ -310,7 +309,8 @@ class TasksListParityFixtureDeviceTest {
 
         // Right-aligned timestamp + chevron share the title line; meta sits below without relative age.
         assertTrue("Timestamp must sit to the right of title", stampBounds.left >= titleBounds.right)
-        assertTrue("Chevron must sit to the right of timestamp", chevronBounds.left >= stampBounds.right)
+        // iOS list rows have no trailing chevron.
+        compose.onNodeWithTag("task-chevron:task-waiting", useUnmergedTree = true).assertDoesNotExist()
         val titleCenterY = (titleBounds.top + titleBounds.bottom) / 2f
         val stampCenterY = (stampBounds.top + stampBounds.bottom) / 2f
         assertTrue("Timestamp shares title line", abs(dp(stampCenterY - titleCenterY)) <= 4f)

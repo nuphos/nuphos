@@ -25,6 +25,7 @@ import { useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../components/ui/menu'
 import { t } from '../../i18n'
+import { isImeEscape } from '../../lib/imeEscape'
 import { FRAME_PRESETS } from '../schema'
 
 import { INK_COLORS } from './helpers'
@@ -109,7 +110,7 @@ export function Toolbar(p: ToolbarProps) {
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur()
-              if (e.key === 'Escape') setDraftName(null)
+              if (e.key === 'Escape' && !isImeEscape(e.nativeEvent)) setDraftName(null)
               e.stopPropagation()
             }}
             aria-label={t('Design name')}

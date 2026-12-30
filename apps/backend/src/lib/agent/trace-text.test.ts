@@ -9,6 +9,7 @@ const HOMES = [
   String.raw`C:\Users\Ada Lovelace\project\a.ts`,
   String.raw`C:\\Users\\ada\\project\\a.ts`,
   'C:/Users/ada/project/a.ts',
+  String.raw`\\fileserver\Users\ada\project\a.ts`,
 ]
 const EMAIL = 'ada+work@example.co.uk'
 const KEY = ['ghp', 'Zq7rT2mK9wX4pL8vB3nDZq7rT2mK9wX4pL8v'].join('_')

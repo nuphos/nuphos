@@ -224,6 +224,50 @@ struct LiveVoiceTests {
         bridge.close()
     }
 
+    // MARK: - Native audio engine
+
+    // iOS stops the engine and posts this when voice processing or a headset changes
+    // the hardware format, which happens right after a call starts (#8842).
+    @Test @MainActor func audioEngineRestartsAfterAConfigurationChange() async throws {
+        let engine = try manualRenderingEngine()
+        let audio = LiveVoiceAudioEngine(engine: engine)
+        var interruptions = 0
+        try audio.start(onAudio: { _ in }, onPlaybackChange: { _ in }, onInterrupted: { interruptions += 1 })
+        defer { audio.stop() }
+
+        engine.stop()
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(interruptions == 0)
+        #expect(engine.isRunning)
+    }
+
+    @Test @MainActor func audioEngineStillReportsARealInterruption() async throws {
+        let audio = LiveVoiceAudioEngine(engine: try manualRenderingEngine())
+        var interruptions = 0
+        try audio.start(onAudio: { _ in }, onPlaybackChange: { _ in }, onInterrupted: { interruptions += 1 })
+        defer { audio.stop() }
+
+        NotificationCenter.default.post(
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+        )
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(interruptions == 1)
+    }
+
+    // 44.1 kHz matches the simulator input format; the engine does not start at 48 kHz.
+    @MainActor private func manualRenderingEngine() throws -> AVAudioEngine {
+        let engine = AVAudioEngine()
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1))
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
+        #expect(engine.inputNode.setManualRenderingInputPCMFormat(format) { _ in nil })
+        return engine
+    }
+
     // MARK: - Session lifecycle
 
     @Test func sessionSkipsMicPromptWhenNotSubscribed() async {

@@ -130,14 +130,15 @@
     <string name="onboarding_ai_plan_pi">คีย์ API หรือการลงชื่อเข้าใช้ของผู้ให้บริการโมเดล</string>
     <string name="onboarding_ai_plan_cursor">บัญชี Cursor</string>
     <string name="onboarding_ai_plan_codebuddy">บัญชี CodeBuddy</string>
-    <string name="onboarding_ai_plan_minimax">บัญชี MiniMax สากล</string>
+    <string name="onboarding_ai_plan_minimax">บัญชี MiniMax</string>
     <string name="onboarding_ai_plan_copilot">แพ็กเกจ GitHub Copilot</string>
     <string name="onboarding_ai_plan_omp">คีย์ API หรือการลงชื่อเข้าใช้ของผู้ให้บริการโมเดล</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">กำลังเตรียมคอมพิวเตอร์ของคุณ…</string>
     <string name="onboarding_ai_retry">ลองอีกครั้ง</string>
     <string name="onboarding_ai_nosub_title">การสมัครสมาชิก AI</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos ไม่รวมการใช้งาน AI Bot ของคุณใช้การสมัครสมาชิกของคุณเอง เมื่อคุณมีแล้ว ให้กลับมาเชื่อมต่อที่นี่</string>
+    <string name="onboarding_ai_nosub_detail">Bot ของคุณเริ่มต้นด้วย OpenCode บนคอมพิวเตอร์ฟรีของคุณได้ ซึ่งมีการใช้งาน AI ฟรีแบบจำกัด หากต้องการใช้การสมัครสมาชิกของคุณเอง เมื่อคุณมีแล้ว ให้ลงชื่อเข้าใช้จาก “คอมพิวเตอร์และรันไทม์”</string>
+    <string name="onboarding_ai_nosub_free">เริ่มด้วย OpenCode ฟรี</string>
     <string name="onboarding_ai_nosub_back">กลับ</string>
     <string name="onboarding_ai_gpt_title">เปิดการลงชื่อเข้าใช้ด้วยรหัสอุปกรณ์ก่อน</string>
     <string name="onboarding_ai_gpt_detail">การตั้งค่าครั้งเดียวใน ChatGPT ใช้เวลาประมาณ 1 นาที</string>

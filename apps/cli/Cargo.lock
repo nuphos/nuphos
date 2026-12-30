@@ -1866,7 +1866,7 @@ dependencies = [
 
 [[package]]
 name = "nuphos-cli"
-version = "0.43.1"
+version = "0.43.3"
 dependencies = [
  "aes-gcm",
  "anyhow",

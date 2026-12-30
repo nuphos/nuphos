@@ -11,6 +11,7 @@ export type FailedReplyCause =
   | 'model_unavailable'
   | 'agent_cli_unstartable'
   | 'provider_unreachable'
+  | 'codex_account_unchecked'
   | 'usage_limit'
   | 'auth'
   | 'plan_lapsed'
@@ -37,6 +38,8 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
     'provider_unreachable',
     /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)|workspace routing discovery timed out)\b/u,
   ],
+  // Codex could not look up the ChatGPT account, for a reason it does not say.
+  ['codex_account_unchecked', /\bworkspace routing discovery failed\b/u],
   [
     'usage_limit',
     new RegExp(
@@ -73,6 +76,8 @@ export function failedReplyReason(cause: FailedReplyCause): string {
       return t('The runtime couldn’t start')
     case 'provider_unreachable':
       return t('Couldn’t reach the model provider')
+    case 'codex_account_unchecked':
+      return t('Codex couldn’t check the ChatGPT account')
     case 'usage_limit':
       return t('Usage limit reached')
     case 'auth':

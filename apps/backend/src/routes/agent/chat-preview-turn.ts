@@ -36,6 +36,7 @@ import {
   HANDED_OFF_TOOL_ERROR,
   handedOff,
   lostToReattach,
+  stopOnAccessRemoval,
 } from './chat-preview-handoff'
 import { carriedUserMessages, preparePreviewTurn } from './chat-preview-prepare'
 import { createPreviewRunState, createPreviewToolLog, queuedHandOff } from './chat-preview-run'
@@ -134,6 +135,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     runClaudeCodePreviewPrompt({
       teamId,
       conversationId: sessionId,
+      turnKey: requestId,
       userId: actorUserId,
       conversationOwnerUserId: userId,
       locale: args.locale,
@@ -220,7 +222,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       orderedParts: orderedParts.materialize(interruptToolSteps(toolLog.list(), toolError)),
       steered,
     })
-  const prompt = promptOnce()
+  const prompt = stopOnAccessRemoval(promptOnce(), state, sessionId, requestId)
 
   try {
     if ((await Promise.race([prompt, handedOff(state.signal)])) === HANDED_OFF) {

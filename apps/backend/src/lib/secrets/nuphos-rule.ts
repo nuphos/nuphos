@@ -12,7 +12,9 @@
 
 import { shannonEntropy } from './entropy'
 import { namedKeys } from './named-keys'
+import { percentViews } from './percent-view'
 import { PROVIDER_SHAPES } from './provider-shapes'
+import { ASSIGNMENTS } from './secret-assignment'
 import { arriving, atTokenStart, shapeRanges } from './token-start'
 
 import type { NuphosFinding, ShapesInText } from './shapes-in-text'
@@ -173,17 +175,7 @@ const CONTEXTUAL: Shape[] = [
   { kind: 'bearer-token', pattern: atTokenStart(/Bearer\s+([A-Za-z0-9._~+/=-]{12,})/dg), group: 1 },
   // Basic payloads are often ~20 chars, below the entropy sweep's floor.
   { kind: 'basic-auth', pattern: atTokenStart(/Basic\s+([A-Za-z0-9+/=]{8,})/dg), group: 1 },
-  {
-    // KEY=value / key: value / {"key":"value"} whose name smells like a secret,
-    // also in JSON encoded again, where backslashes precede the quotes.
-    // `auth(?!ors?(?![\w-]))` exempts "author"/"authors" only as the WHOLE key
-    // (git and gh output is full of them), so "author-key" still matches.
-    kind: 'secret-assignment',
-    pattern:
-      // eslint-disable-next-line sonarjs/regex-complexity -- every way under the threshold drops key names or value forms this rule must cover, and a missed assignment welds a live credential into WORM storage
-      /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}(?:\\{0,64}["'])?\s*[=:]\s*(?:\\{1,64}")?(?!Bearer\b|Basic\b|\[REDACTED|\\+["'])((?<=\\")[^"]{5,}[^"\\](?=\\*(?:"|$))|"[^"]{6,}"|'[^']{6,}'|(?<!\\")[^\s"']{6,}(?<!\\))/dgi,
-    group: 1,
-  },
+  ...ASSIGNMENTS,
   {
     // --token xxx / --password=xxx. Same whole-placeholder lookahead as above.
     kind: 'secret-flag',
@@ -245,6 +237,9 @@ function entropyRanges(text: string, found: Range[]): Range[] {
   })
 }
 
+const shapeFindings = (text: string, shapes: Shape[]): NuphosFinding[] =>
+  shapes.flatMap((shape) => shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })))
+
 /**
  * Everything the rule reports, in one linear pass. The backend calls this
  * directly on whole inputs: secretlint drops duplicate messages by comparing
@@ -256,11 +251,7 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     ...(options.pemHeaders ? [PEM_HEADER] : []),
     ...(options.contextual ? CONTEXTUAL : []),
   ]
-  const findings =
-    options.shapesIn?.found.get(text) ??
-    shapes.flatMap((shape) =>
-      shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
-    )
+  const findings = options.shapesIn?.found.get(text) ?? shapeFindings(text, shapes)
 
   options.shapesIn?.found.set(text, findings)
   const named = options.unjoined ? [] : namedKeysIn(text)
@@ -272,7 +263,14 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     findings.map((finding) => finding.range),
   ).map((range) => ({ kind: 'high-entropy', range }))
 
-  return [...findings, ...named, ...entropy]
+  const carried = percentViews(text).flatMap((view) =>
+    shapeFindings(view.text, shapes).map(({ kind, range }) => ({
+      kind,
+      range: view.toOriginal(range),
+    })),
+  )
+
+  return [...findings, ...named, ...entropy, ...carried]
 }
 
 export const nuphosSecretRule: SecretLintRuleCreator<NuphosRuleOptions> = {

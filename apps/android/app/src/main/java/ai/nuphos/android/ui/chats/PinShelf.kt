@@ -252,12 +252,15 @@ internal fun PinShelf(
                                     Modifier
                                         .width(PinShelfMetrics.TILE_WIDTH.dp)
                                         .heightIn(min = (PinShelfMetrics.TILE_BODY_HEIGHT + PinShelfMetrics.LANE).dp)
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
                                         .combinedClickable(
                                             onClick = { onOpen(row) },
                                             onLongClick = { menu = true },
                                             onLongClickLabel = stringResource(R.string.chats_more_actions),
                                         )
                                         .padding(top = PinShelfMetrics.LANE.dp)
+                                        // The corners of the rounded press shape would shave a two-line label that ends at the edge.
+                                        .padding(bottom = 10.dp)
                                         .testTag("pinned-bot:${row.sessionId}")
                                         .semantics(mergeDescendants = true) {
                                             contentDescription = listOf(title, label)

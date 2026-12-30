@@ -1,6 +1,6 @@
 ---
-title: "FAQ"
-description: "Quick answers to the questions new teams ask most: roles, offline Bots, private projects, sign-in, macOS permissions, history, and usage limits."
+title: 'FAQ'
+description: 'Quick answers to the questions new teams ask most: roles, offline Bots, private projects, sign-in, macOS permissions, history, and usage limits.'
 ---
 
 This page answers the questions new teams ask most often. Each answer is short and links to a page with the full steps.
@@ -18,11 +18,13 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     - **Viewer:** views shared pages and chats with Bots, but can’t change connections, dashboards or settings, and can’t receive cloud credentials or kubeconfigs (even on a private connection). Viewers can still use non-cloud connections that are private to them alone (GitHub and GitLab only for reading), as well as their own personal accounts.
 
     See [Members and roles](/team/members-and-roles#what-each-role-can-do).
+
   </Accordion>
   <Accordion title="I’m an Admin. Why can’t I use my teammate’s computer?">
     Team roles don’t give access to computers. A computer belongs to the person who connected it: only the owner can share **Use** access with others or take it back.
 
-    In **Settings → Computers**, you see only the computers you own or that are shared with you. An Admin can remove any computer the team rents from Nuphos, whereas laptops and servers can only be removed by their owner, and no team role grants access to run work on someone else’s computer unless it is shared with you. Ask the computer’s owner to share it with you. See [Share a computer](/team/share-a-computer).
+    In **Settings → Computers**, you see the computers you own or that are shared with you. Admins also see **Team computers** there, where they can delete a computer the team rents from Nuphos, or remove a member’s laptop or server from the team. A removed laptop or server stays with its owner. No team role grants access to run work on someone else’s computer unless it is shared with you. Ask the computer’s owner to share it with you. See [Share a computer](/team/share-a-computer).
+
   </Accordion>
   <Accordion title="I want two private projects with different people. Isn’t two Group Chats enough?">
     No. Use **two separate Bots**, one for each project.
@@ -30,6 +32,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     A Bot keeps one conversation for every chat it posts in. If the same Bot is in both Group Chats, what it reads in one can come up in the other.
 
     So create one Bot per project, and add only that Bot to that project’s Group Chat. See [One Bot, two private projects](/team/recipe-one-bot-two-projects) and [Sharing and visibility](/team/sharing-and-visibility).
+
   </Accordion>
 </AccordionGroup>
 
@@ -47,11 +50,13 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     | **Out of usage** | The runtime hit its usage limit; it shows when it comes back |
 
     Let the Bot’s owner know. See [Bot not responding](/troubleshooting/bot-not-responding).
+
   </Accordion>
   <Accordion title="Does my Bot keep working when my laptop sleeps or shuts down?">
     No. A Bot on your laptop stops when the laptop sleeps, shuts down, or loses its connection. It shows **Offline** until the laptop is back.
 
     For work that should keep going around the clock, use a server or a computer from Nuphos, which stays on after you close your laptop. See [Choose where it runs](/get-started/choose-where-it-runs) and [A computer from Nuphos](/runtimes/cloud-computer).
+
   </Accordion>
   <Accordion title="I already signed in to Antigravity (agy) in my terminal. Why does Nuphos ask me to sign in again?">
     It depends on which Antigravity runtime and operating system you use:
@@ -71,6 +76,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     </Steps>
 
     You’ll know it worked when the runtime no longer says **Sign in to use your subscription** and shows **Online**. See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline).
+
   </Accordion>
   <Accordion title="On my Mac, Nuphos can see my screen but can’t click. Or Nuphos isn’t in the permissions list.">
     macOS needs two permissions. **Screen Recording** lets Nuphos see the screen. **Accessibility** lets it click and type.
@@ -96,6 +102,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     On macOS 27.3 and later, turning on Accessibility also opens a macOS window named **System & App Protection Override**. Choose **OK** on every card in it, then choose **Allow System & App Protection Override**. See [When macOS shows a protection override warning](/troubleshooting/macos-permissions#when-macos-shows-a-protection-override-warning).
 
     You’ll know it worked when Nuphos can click and type on your Mac. See [macOS permissions](/troubleshooting/macos-permissions).
+
   </Accordion>
 </AccordionGroup>
 
@@ -106,6 +113,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     Yes. New members can read the whole Group Chat, including older messages. Check the history before you add someone.
 
     If a teammate’s Bot joins your Group Chat, its owner sees only the messages from while their Bot was there.
+
   </Accordion>
   <Accordion title="Who can open the files in a chat?">
     Anyone who can read the chat can open its files. If you share a Task, its files are shared too.
@@ -116,11 +124,13 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     Archiving stops the Task, removes its Triggers, and cleans up its folder on the computer. Its messages stay, so you can bring it back from **Settings** → **Archived** with **Unarchive Task**. File cards stay in place, but the file behind each card expires 24 hours after it was posted, whether the Task is archived or not. If a teammate owns the Task, archiving it only hides it from your own lists.
 
     See [Come back later](/use/tasks#come-back-later) and [Archived Tasks keep their history](/team/history-and-files#archived-tasks-keep-their-history).
+
   </Accordion>
   <Accordion title="Can I see who did what across the team?">
     Yes. Open **Settings** → **Team** → **Audit log**. Every member can open it. Private Tasks you can’t read show as **Private session**, without their content.
 
     The Audit log doesn’t record team changes such as role changes, invitations, or connector changes yet. See [Audit log](/team/audit-log).
+
   </Accordion>
   <Accordion title="A teammate is taking over my work. What should I do?">
     1. Share your Tasks with them. They see the full history and files.
@@ -128,6 +138,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     3. Ask your Bot to write a short handover note in the Task.
 
     You can’t set history access for one Bot on its own. For private work, use a separate Bot. See [History and files](/team/history-and-files) and [Sharing and visibility](/team/sharing-and-visibility).
+
   </Accordion>
   <Accordion title="Does the desktop app send crash reports or usage data?">
     Not unless you turn it on. Open **Settings** → **Privacy** and turn on **Send crash reports and usage data**. The choice is saved on that computer only.
@@ -135,11 +146,13 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     A crash report holds the app version, system details, and a memory snapshot of the app when it crashed. The snapshot can contain the app’s environment variables and fragments of on-screen content. Crash reports are deleted 7 days after they are received. Usage data covers how features are used.
 
     Turning the setting off stops both right away. After you turn it on, crash reports start once Nuphos restarts.
+
   </Accordion>
   <Accordion title="Who can read the comment I add when I rate a reply?">
     The people who run your Nuphos service can read both your comment and your rating. On Nuphos Cloud, that is the Nuphos team, and your teammates can’t read your comment. On a self-hosted server, it is whoever runs the server, which can include your teammates. Ask them who has access.
 
     In the desktop app, selecting **Bad response** under a reply sends your rating and opens **Help us improve**, where you can add a comment. Comments aren’t end-to-end encrypted, even in a team that uses end-to-end encryption, so leave out passwords, keys, and anything confidential. To send only the rating, select **Skip**.
+
   </Accordion>
   <Accordion title="I turned a Task into a Bot, and the new chat is empty. Where did my earlier messages go?">
     Your earlier messages aren’t lost. They stay in the Bot’s underlying session (so the Bot keeps full context), while Nuphos opens a fresh direct chat for talking to the Bot.
@@ -156,6 +169,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     </Steps>
 
     You’ll know it worked when the original Task opens with all of its earlier messages. To move it back to **Tasks**, open the **⋯** (**More actions**) menu from that **Task** view and select **Turn into a Task**. See [Turn a Task into a Bot](/use/tasks#turn-a-task-into-a-bot).
+
   </Accordion>
 </AccordionGroup>
 
@@ -163,11 +177,14 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
 
 <AccordionGroup>
   <Accordion title="My Bot says Out of usage. What now?">
-    The runtime used up its plan’s limit. The Bot shows when the limit resets.
+    The runtime used up its plan’s limit. The Bot shows when the limit resets. A used-up free credit or a key over its
+    total limit never resets: add credits or raise the limit, then send the
+    message again.
 
     To keep working in the meantime, set up a **fallback**: another runtime that takes over until the reset. Go to **Settings** → **Computers**, and under **Fallback** on the runtime’s card pick another runtime (or choose **Set up fallback** directly on a stuck Task). A fallback applies to the whole team. A computer a teammate shared with you is never picked as a fallback.
 
     See [Usage and fallback](/runtimes/usage-and-fallback).
+
   </Accordion>
   <Accordion title="Is Nuphos down, or is it just my computer?">
     Check your own computer first:
@@ -178,11 +195,13 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     4. **Is an update waiting?** On **Nuphos Cloud**, the Desktop app installs updates automatically when it’s idle if **Install updates automatically** is enabled. Self-hosted servers use manual **Check for updates** — check with your server operator first. To apply a ready update now, use **Restart to update** in the Help menu.
 
     If every Bot on every computer stops at once, check your connection and see [Is it Nuphos or my computer?](/troubleshooting/is-it-nuphos-or-my-computer#updates-can-look-like-an-outage).
+
   </Accordion>
   <Accordion title="The desktop app closes as soon as I open it from a script or terminal.">
     Check how it was started. An installed app quits right away when it’s opened with a developer debugging option, such as `--remote-debugging-port`, `--inspect` or `--js-flags`, and prints the option it refused in the terminal. These options are only for working on Nuphos itself.
 
     Remove the option from the shortcut, script or command, and open the app again. To debug the app while changing its code, run it from source as described in the [contributing guide](https://github.com/nuphos/nuphos/blob/main/CONTRIBUTING.md#getting-it-running).
+
   </Accordion>
 </AccordionGroup>
 

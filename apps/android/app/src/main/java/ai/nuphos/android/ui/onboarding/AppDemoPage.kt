@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.onboarding
 
+import ai.nuphos.android.ui.components.NuphosSpinner
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -242,7 +242,7 @@ private fun DemoRowView(row: DemoRow) {
                     }
                 }
                 Spacer(Modifier.width(4.dp))
-                if (row.running) CircularProgressIndicator(Modifier.size(12.dp), color = TourColors.muted, strokeWidth = 1.5.dp)
+                if (row.running) NuphosSpinner(Modifier.size(12.dp), color = TourColors.muted)
                 else Text(row.time, color = TourColors.muted, fontSize = 11.sp, lineHeight = 13.sp)
             }
             Text(stringResource(row.detail), color = TourColors.muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

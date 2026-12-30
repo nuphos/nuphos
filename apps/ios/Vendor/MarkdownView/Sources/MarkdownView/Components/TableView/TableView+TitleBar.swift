@@ -49,6 +49,16 @@ enum TableTitleText {
             comment: "Button that opens a table or a code block in a sheet.",
         )
     }
+
+    /// What VoiceOver reads after the header of the column a table is sorted by.
+    static func sorted(_ direction: TableSort.Direction) -> String {
+        switch direction {
+        case .ascending:
+            String(localized: "Sorted ascending", bundle: .module, comment: "VoiceOver value of the header a table is sorted by, smallest first.")
+        case .descending:
+            String(localized: "Sorted descending", bundle: .module, comment: "VoiceOver value of the header a table is sorted by, largest first.")
+        }
+    }
 }
 
 /// The name at the leading end of a table's title bar.

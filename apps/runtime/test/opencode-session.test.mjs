@@ -505,3 +505,53 @@ test('with the config unread, the person’s own rules decide for MCP tools', as
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test(
+  'on OpenCode 2.x, a plugin adds the MCP asks ahead of the person’s rules',
+  { skip: process.platform === 'win32' && 'the fake OpenCode is a shell script' },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nuphos-opencode-2x-'))
+    try {
+      // 2.x refuses `--pure`.
+      const executable = join(dir, 'opencode')
+      await writeFile(
+        executable,
+        '#!/bin/sh\n[ "$1" = --version ] && echo "opencode v2.6.7" && exit 0\nexit 1\n',
+      )
+      await chmod(executable, 0o755)
+      const theirs = await openCodeConfig(executable, {}, dir)
+      const content = JSON.parse(
+        openCodePermissions({}, '', ['team.tools'], theirs).OPENCODE_CONFIG_CONTENT,
+      )
+      assert.ok(content.plugin, "OpenCode 2.x gets no ask for the session's MCP servers")
+      const [[url, options]] = content.plugin
+      assert.equal(content.permission['team_tools_**'], undefined)
+
+      const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
+      const builtIn = { action: '*', resource: '*', effect: 'allow' }
+      const own = { action: 'team_tools_echo', resource: '*', effect: 'allow' }
+      const agents = [{ id: 'custom', permissions: [builtIn, own] }]
+      let beforeTool
+      await plugin.setup({
+        options,
+        tool: { hook: async (_name, run) => void (beforeTool = run) },
+        agent: {
+          transform: async (change) =>
+            change({
+              list: () => agents,
+              update: (id, edit) => edit(agents.find((agent) => agent.id === id)),
+            }),
+        },
+      })
+      await beforeTool()
+      await beforeTool()
+      assert.deepEqual(agents[0].permissions, [
+        builtIn,
+        { action: 'team_tools_*', resource: '*', effect: 'ask' },
+        own,
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+)

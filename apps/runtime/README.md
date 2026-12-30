@@ -389,6 +389,12 @@ a new conversation. Re-run credential setup inside the conversation after upgrad
 The agent provider's own login remains runtime-owned so this does not require a
 new Claude/Codex login. Desktop bundles use the same adapter behavior.
 
+A runtime also removes a home nobody has used for a week. While its disk is more than
+80% full, a home with no process and no change for 6 hours loses only what can be
+rebuilt: `node_modules` beside a lockfile, `target` beside a `Cargo.toml` (neither
+inside a dot directory, where global installs live) and a few download caches. A
+directory holding a checkout or a file git tracks stays.
+
 This prevents accidental configuration collisions, not access by another process
 running as the same OS user. Shared workspaces, installed tools, provider settings
 and OS credential stores remain shared. Skills should respect the session paths;
@@ -752,7 +758,8 @@ so its config, MCP servers and sessions stay apart from the terminal's:
 `~/.grok/auth.json`, `~/.dsh/.credentials.yaml`, `~/.hermes/auth.json`,
 Cursor's `auth.json` (`~/.cursor` on macOS, `~/.config/cursor`
 elsewhere), CodeBuddy's `Tencent-Cloud.coding-copilot.info` under its data directory, and
-MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/en/mcode-public`.
+MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/{en,cn}/mcode-public`
+with its region choice, `~/.minimax/preferences/mcode-region.json`.
 Only a file the terminal has is linked, never copied, so a sign-in made from Nuphos stays in
 the runtime's home. DeepSeek Harness takes its route from the `acp` profile, not the login, so a
 linked OpenCode Go or DeepSeek account login gets the profile overlay a sign-in from Nuphos
@@ -799,7 +806,9 @@ declaration budget with no error. It uses `agy acp --process-per-session`; the w
 flag is required for HTTP MCP servers. The explicit `--gemini-dir` flag keeps
 the runtime-owned CLI directory stable when a conversation changes HOME. The shim keeps Nuphos turns sequential,
 forwards the advertised ACP capabilities, and uses the same load/resume, cancel
-and process-exit handling as the other native ACP providers.
+and process-exit handling as the other native ACP providers. It also keeps a hook in
+`.gemini/config/hooks.json` under the agent's home that refuses the CLI's `schedule` tool: its
+timer holds the turn open in silence until the inactivity limit ends it.
 
 Sign in from Nuphos or run `agy acp --login` in the runtime. Google shows an
 authorization code (or callback URL) to paste back. When the sign-in fails, Nuphos

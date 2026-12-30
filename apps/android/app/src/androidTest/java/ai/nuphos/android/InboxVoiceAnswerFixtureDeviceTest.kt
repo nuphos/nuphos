@@ -25,6 +25,7 @@ import ai.nuphos.android.voice.VoiceTake
 import ai.nuphos.android.voice.WhisperTransport
 import android.graphics.Bitmap
 import android.view.View
+import android.view.inspector.WindowInspector
 import android.view.WindowInsets
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -41,13 +42,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
@@ -92,7 +97,6 @@ class InboxVoiceAnswerFixtureDeviceTest {
     private var permissionRequests = 0
     private var granted = true
     private lateinit var savedAccess: Any
-    private lateinit var view: View
     private var fixtureStore: AgentStore? = null
     private var fixtureAuth: AuthSession? = null
 
@@ -134,7 +138,7 @@ class InboxVoiceAnswerFixtureDeviceTest {
         accessState().value = savedAccess
     }
 
-    private val dark get() = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true"
+    private var dark by mutableStateOf(InstrumentationRegistry.getArguments().getString("fixtureDark") == "true")
     private val large get() = InstrumentationRegistry.getArguments().getString("fixtureLarge") == "true"
 
     private fun screen(largeText: Boolean = large, content: @Composable () -> Unit) {
@@ -143,7 +147,6 @@ class InboxVoiceAnswerFixtureDeviceTest {
             compose.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         compose.setContent {
-            view = LocalView.current
             val context = LocalContext.current
             val services = remember {
                 VoiceServices(object : VoiceSettings { override var prompt = "" }, transport,
@@ -183,6 +186,7 @@ class InboxVoiceAnswerFixtureDeviceTest {
             override suspend fun pending() = listOf(AgentConversation("bot-release", title = "Release Lead",
                 avatar = "05-rembrandt", isOwner = true, inputRequests = requests.toList()))
             override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) { sent += requestId to answer.toString() }
+            override suspend fun dismiss(sessionId: String, requestId: String, reason: String?) { sent += requestId to "dismissed" }
         })
         screen(largeText) {
             LaunchedEffect(inbox) { inbox.refresh() }
@@ -191,8 +195,8 @@ class InboxVoiceAnswerFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("inbox-question").fetchSemanticsNodes().isNotEmpty() }
     }
     private fun open(request: InputRequest) {
-        compose.onNodeWithText(request.question, substring = true).performClick()
-        compose.onNodeWithTag("inbox-detail").assertExists()
+        compose.onNode(hasTestTag("inbox-question-text") and hasText(request.question, substring = true), useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("decision-sheet").assertExists()
     }
     private fun openOther(request: InputRequest) {
         open(request)
@@ -223,14 +227,14 @@ class InboxVoiceAnswerFixtureDeviceTest {
         record()
         compose.onNodeWithTag("composer-voice-bar").assertIsDisplayed()
         compose.onNodeWithContentDescription("Transcribe and send").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithTag("bot-question-send").assertDoesNotExist()
+        compose.onNodeWithTag("decision-forward").assertIsNotEnabled()
         capture("recording")
         transcribe("until QA signs off")
         answer().assertTextContains("Wait until QA signs off")
         assertTrue("Sent without Send", sent.isEmpty())
         capture("transcribed")
         answer().performTextReplacement("Wait until QA signs off on Friday")
-        compose.onNodeWithTag("bot-question-send").performClick()
+        compose.onNodeWithTag("decision-forward").performClick()
         compose.waitUntil(5_000) { sent.isNotEmpty() }
         assertEquals(listOf("q-rollout"), sent.map { it.first })
         assertTrue(sent.single().second, "Wait until QA signs off on Friday" in sent.single().second)
@@ -252,32 +256,36 @@ class InboxVoiceAnswerFixtureDeviceTest {
         assertTrue(sent.single().second, "Wait until QA signs off" in sent.single().second)
     }
 
-    /** With another question of the form unanswered, the arrow only fills the field. */
+    /** Dictation advances a form like Next. Only the review can send the answers. */
     @Test fun theArrowWaitsForTheRestOfAForm() {
         inbox(plan)
-        open(plan)
-        compose.onAllNodesWithTag("bot-question-other")[0].performScrollTo().performClick()
+        openOther(plan)
         record()
         compose.onNodeWithContentDescription("Transcribe and send").performClick()
         compose.runOnIdle { reply.complete(Transcript("Not Ada", "english")) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question-answer").fetchSemanticsNodes().isNotEmpty() }
-        answer().assertTextContains("Not Ada")
+        compose.waitUntil(5_000) { shown("Blog") }
+        assertTrue(sent.isEmpty())
+        compose.onNodeWithText("Blog").performClick()
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.onNodeWithText("Not Ada").assertExists()
         assertTrue(sent.isEmpty())
     }
 
-    /** With the others answered, it sends the whole form, once. */
-    @Test fun theArrowSendsAFormWhoseOtherQuestionsAreAnswered() {
+    @Test fun theArrowTakesACompleteFormToReviewBeforeSending() {
         inbox(plan)
         open(plan)
-        compose.onNodeWithText("Blog").performScrollTo().performClick()
-        compose.onAllNodesWithTag("bot-question-other")[0].performScrollTo().performClick()
+        compose.onNodeWithText("Ada").performClick()
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.onNodeWithTag("bot-question-other").performClick()
         record()
         compose.onNodeWithContentDescription("Transcribe and send").performClick()
-        compose.runOnIdle { reply.complete(Transcript("Not Ada", "english")) }
+        compose.runOnIdle { reply.complete(Transcript("Forum", "english")) }
+        compose.waitUntil(5_000) { shown("Forum") }
+        assertTrue(sent.isEmpty())
+        compose.onNodeWithTag("decision-forward").performClick()
         compose.waitUntil(5_000) { sent.isNotEmpty() }
-        compose.waitForIdle()
         assertEquals(listOf("q-plan"), sent.map { it.first })
-        assertTrue(sent.single().second, "Not Ada" in sent.single().second && "Blog" in sent.single().second)
+        assertTrue(sent.single().second, "Ada" in sent.single().second && "Forum" in sent.single().second)
     }
 
     /** The arrow, with a transcription that fails, one without words, and one cancelled on its way. */
@@ -376,12 +384,36 @@ class InboxVoiceAnswerFixtureDeviceTest {
         assertMicrophones(1)
     }
 
+    @Test fun correctingAnOpenQuestionStopsItsRecording() {
+        val original = InputRequest("q-time", "preference", "When should we ship?")
+        val corrected = original.copy(question = "Who will handle the release?")
+        val request = androidx.compose.runtime.mutableStateOf(original)
+        val inbox = OpenQuestions(object : OpenQuestions.Source {
+            override suspend fun pending() = listOf(AgentConversation("bot-release", title = "Release Lead",
+                isOwner = true, inputRequests = listOf(request.value)))
+            override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) { sent += requestId to answer.toString() }
+        })
+        screen {
+            LaunchedEffect(request.value) { inbox.refresh() }
+            InboxPage(inbox, rememberNavController(), allowed = { true })
+        }
+        compose.waitUntil(5_000) { shown(original.question) }
+        open(original)
+        record()
+        compose.runOnIdle { request.value = corrected }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("decision-title") and hasText(corrected.question)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("composer-voice-bar").assertDoesNotExist()
+        assertFalse("Still recording the old question", takes.single().recording)
+        answer().assertTextContains("")
+        assertTrue(sent.isEmpty())
+    }
+
     @Test fun leavingTheQuestionStopsRecording() {
         inbox(rollout, region)
         openOther(rollout)
         record()
-        compose.onNodeWithTag("inbox-back").performClick()
-        compose.onNodeWithTag("inbox-detail").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close question").performClick()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
         assertFalse("Still recording", takes.single().recording)
     }
 
@@ -395,6 +427,29 @@ class InboxVoiceAnswerFixtureDeviceTest {
         assertFalse("Still recording", takes.single().recording)
     }
 
+    /** #8843: the dismiss reason takes the text box's place, so the take ends there and its words go nowhere. */
+    @Test fun dismissWhileRecordingCancelsTheTake() {
+        inbox(rollout)
+        openOther(rollout)
+        answer().performTextInput("Wait")
+        additionalOutput("other-open-light")
+        compose.runOnIdle { dark = true }
+        additionalOutput("other-open-dark")
+        record()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
+        compose.onNodeWithTag("composer-voice-bar").assertDoesNotExist()
+        assertFalse("Still recording", takes.single().recording)
+        compose.runOnIdle { reply.complete(Transcript("private late words", "english")) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("bot-question-dismiss-reason")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        assertTrue("Sent by switching: $sent", sent.isEmpty())
+        compose.onNodeWithText("Cancel").performClick()
+        answer().assertTextContains("Wait")
+        compose.onNodeWithText("private late words", substring = true).assertDoesNotExist()
+    }
+
     /** Answered with an option while the words were on their way: the next question opens, and never gets them. */
     @Test fun aLateTranscriptNeverReachesTheNextQuestion() {
         inbox(rollout, region)
@@ -403,6 +458,9 @@ class InboxVoiceAnswerFixtureDeviceTest {
         compose.onNodeWithContentDescription("Transcribe and edit").performClick()
         compose.onNodeWithText("Transcribing…").assertExists()
         compose.onNodeWithText("Today").performClick()
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
+        open(region)
         compose.onNodeWithText("Oregon").assertExists()
         compose.onNodeWithTag("bot-question-other").performClick()
         compose.runOnIdle { reply.complete(Transcript("private late words", "english")) }
@@ -413,55 +471,69 @@ class InboxVoiceAnswerFixtureDeviceTest {
         assertFalse("private late words" in sent.single().second)
     }
 
-    @Test fun eachQuestionOfAFormIsDictatedOnItsOwn() {
+    @Test fun aFormsNextWaitsForTheTake() {
         inbox(plan)
-        open(plan)
-        repeat(2) { compose.onAllNodesWithTag("bot-question-other")[it].performScrollTo().performClick() }
-        assertMicrophones(2)
-        val fields = compose.onAllNodesWithTag("bot-question-answer")
-        fields[0].performTextInput("Not Ada")
-        fields[1].performTextInput("Our")
-        microphones()[1].performScrollTo().performClick()
-        compose.waitUntil(5_000) { takes.lastOrNull()?.recording == true }
-        // One at a time: the other question's microphone waits.
-        assertMicrophones(1)
-        microphones()[0].assertIsNotEnabled()
-        transcribe("forum")
-        fields[0].assertTextContains("Not Ada")
-        fields[1].assertTextContains("Our forum")
-        assertMicrophones(2)
-        microphones()[0].assertIsEnabled()
-        assertEquals(1, takes.size)
+        openOther(plan)
+        answer().performTextInput("Wait")
+        val next = compose.onNodeWithTag("decision-forward")
+        next.assertIsEnabled()
+        record()
+        next.assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Transcribe and edit").performClick()
+        compose.onNodeWithText("Transcribing…").assertExists()
+        next.assertIsNotEnabled()
         assertTrue(sent.isEmpty())
-        capture("form")
+        compose.runOnIdle { reply.complete(Transcript("for QA", "english")) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("composer-voice-bar").fetchSemanticsNodes().isEmpty() }
+        next.assertIsEnabled().performClick()
+        compose.onNodeWithText("Blog").performClick()
+        next.performClick()
+        compose.onNodeWithText("Wait for QA").assertExists()
+        assertTrue(sent.isEmpty())
+        next.performClick()
+        compose.waitUntil(5_000) { sent.isNotEmpty() }
+        assertEquals(listOf("q-plan"), sent.map { it.first })
+        assertTrue(sent.single().second, "Wait for QA" in sent.single().second)
     }
 
-    /** The questions of a form share the view: only a recording keeps the screen on, whichever fields open or close. */
+    @Test fun eachQuestionOfAFormIsDictatedOnItsOwn() {
+        inbox(plan)
+        openOther(plan)
+        record()
+        transcribe("Not Ada")
+        answer().assertTextContains("Not Ada")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.onNodeWithTag("bot-question-other").performClick()
+        answer().performTextInput("Our")
+        compose.runOnIdle { reply = CompletableDeferred() }
+        record()
+        transcribe("forum")
+        answer().assertTextContains("Our forum")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.onNodeWithText("Not Ada").assertExists()
+        compose.onNodeWithText("Our forum").assertExists()
+        assertEquals(2, takes.size)
+        assertTrue(sent.isEmpty())
+    }
+
+    // The sheet owns a separate window from the activity.
+    private fun sheetWindow() = WindowInspector.getGlobalWindowViews().last { it.hasWindowFocus() }
+    private fun keepsScreenOn(view: View): Boolean = view.keepScreenOn ||
+        (view is android.view.ViewGroup && (0 until view.childCount).any { keepsScreenOn(view.getChildAt(it)) })
+
     @Test fun aFormLetsTheScreenTurnOffAfterRecording() {
         inbox(plan)
-        open(plan)
-        fun other(index: Int) = compose.onAllNodesWithTag("bot-question-other")[index].performScrollTo().performClick()
-        fun screenStaysOn() = compose.runOnIdle { view.keepScreenOn }
-        fun cancel() = compose.onNodeWithContentDescription("Cancel voice input").performScrollTo().performClick()
-        other(0)
-        record()
-        assertTrue("The screen may turn off while recording", screenStaysOn())
-        other(1)
-        answer().assertExists()
-        cancel()
-        assertFalse("The screen stays on after recording", screenStaysOn())
-        other(1)
-        assertFalse("The screen stays on after closing the other field", screenStaysOn())
-        // One field after the other.
-        other(1)
-        for (index in 0..1) {
-            assertMicrophones(2)
-            microphones()[index].performScrollTo().performClick()
-            compose.waitUntil(5_000) { takes.last().recording }
-            assertEquals(index + 2, takes.size)
-            assertTrue("The screen may turn off while field $index records", screenStaysOn())
-            cancel()
-            assertFalse("The screen stays on after field $index", screenStaysOn())
+        openOther(plan)
+        repeat(2) { index ->
+            record()
+            assertTrue(compose.runOnIdle { keepsScreenOn(sheetWindow()) })
+            compose.onNodeWithContentDescription("Cancel voice input").performClick()
+            assertFalse(compose.runOnIdle { keepsScreenOn(sheetWindow()) })
+            if (index == 0) {
+                compose.onNodeWithText("Ada").performClick()
+                compose.onNodeWithTag("decision-forward").performClick()
+                compose.onNodeWithTag("bot-question-other").performClick()
+            }
         }
     }
 
@@ -471,15 +543,16 @@ class InboxVoiceAnswerFixtureDeviceTest {
         answer().performClick()
         answer().performTextInput("Wait until everyone in the team has signed off")
         compose.waitUntil(8_000) {
-            compose.activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+            compose.activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true ||
+                WindowInspector.getGlobalWindowViews().any { it.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true }
         }
         capture("large-keyboard")
         assertMicrophones(1)
-        val decor = compose.activity.window.decorView
+        val decor = compose.runOnIdle { sheetWindow() }
         val top = decor.height - decor.rootWindowInsets!!.getInsets(WindowInsets.Type.ime()).bottom
         val microphone = microphones()[0].assertIsDisplayed().assertHasClickAction().fetchSemanticsNode().boundsInRoot
-        val send = compose.onNodeWithTag("bot-question-send").assertIsDisplayed().assertHasClickAction().fetchSemanticsNode().boundsInRoot
-        assertTrue("Microphone $microphone overlaps Send $send", microphone.right <= send.left)
+        val send = compose.onNodeWithTag("decision-forward").assertIsDisplayed().assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertTrue("Microphone $microphone overlaps Send $send", microphone.bottom <= send.top)
         assertTrue("Under the keyboard at $top: $microphone, $send", microphone.bottom <= top && send.bottom <= top)
         with(compose.density) { assertTrue("Microphone $microphone is cut off", microphone.width >= 34.dp.toPx() - 1 && microphone.height >= 34.dp.toPx() - 1) }
         record()
@@ -504,14 +577,25 @@ class InboxVoiceAnswerFixtureDeviceTest {
         inbox(signIn, rollout)
         openOther(signIn)
         assertMicrophones(0)
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithContentDescription("Close question").performClick()
         open(rollout)
-        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
         compose.onNodeWithTag("bot-question-dismiss-reason").assertExists()
         assertMicrophones(0)
     }
 
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    /** Saved to the additional test output, which CI uploads with the device test report. */
+    private fun additionalOutput(name: String) {
+        compose.waitForIdle()
+        Thread.sleep(500)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val directory = File(instrumentation.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
+        val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
+        File(directory, "inbox-voice-8843-$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    }
 
     /** Saved under the app's files, `inbox-voice-8633/`, for the PR's screenshots. */
     private fun capture(name: String) {

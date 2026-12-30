@@ -27,6 +27,7 @@ let auditQueries: {
 let issued: { userId: string; options: { label?: string; expiresInSec?: number } }[]
 let credentials: Set<string>
 let disconnected: string[]
+let stoppedTurns: string[]
 let role: NuphosTeamRole | null
 let revoked: { deviceIds: string[]; actorIds: string[] }[]
 let metricsReads: string[]
@@ -126,6 +127,10 @@ function buildApp(box: BoxDeps | null = null) {
       getAgentDevice: async (userId, deviceId) => devices[key(userId, deviceId)] ?? null,
       listDevices: async (userId) => Object.values(devices).filter((d) => d.userId === userId),
       isOnline: async () => onlineNow,
+      stopDeviceTurns: async (userId, deviceId) => {
+        // Recorded only while the computer is still registered: afterwards it accepts no one.
+        if (devices[key(userId, deviceId)]) stoppedTurns.push(key(userId, deviceId))
+      },
       deleteDevice: async (userId, deviceId) => delete devices[key(userId, deviceId)],
       forgetDeviceShares,
       forgetOwnSignIn: async (userId, deviceId, provider) => {
@@ -200,6 +205,7 @@ beforeEach(() => {
   issued = []
   credentials = new Set()
   disconnected = []
+  stoppedTurns = []
   revoked = []
   metricsReads = []
   onlineNow = false
@@ -292,6 +298,14 @@ describe('agent device routes', () => {
     expect((await forget('b1')).status).toBe(404)
     expect((await forget('theirs')).status).toBe(404)
     expect((await forget('mac', 'opencode')).status).toBe(400)
+  })
+
+  test('DELETE /agent/devices/:id stops the turns on a computer before removing it', async () => {
+    registerDevice('user-1', 'live')
+
+    await buildApp().request('/agent/devices/live?teamId=team-1', { method: 'DELETE' })
+
+    expect(stoppedTurns).toEqual([key('user-1', 'live')])
   })
 
   test('DELETE /agent/devices/:id still removes a computer it could not disconnect', async () => {

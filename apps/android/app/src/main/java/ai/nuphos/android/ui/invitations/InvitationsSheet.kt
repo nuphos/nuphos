@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.invitations
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
@@ -56,7 +60,7 @@ private fun invitationSubtitle(invitation: TeamInvitation): String {
 fun InvitationsBanner(store: InvitationsStore, onOpen: () -> Unit) {
     if (store.state.joining != null) {
         store.state.error?.let { message ->
-            TextButton(onClick = onOpen) { Text("$message · " + stringResource(R.string.invitations_review)) }
+            NuphosTextButton(onClick = onOpen) { Text("$message · " + stringResource(R.string.invitations_review)) }
         }
         return
     }
@@ -81,7 +85,7 @@ fun InvitationsBanner(store: InvitationsStore, onOpen: () -> Unit) {
                 else pluralStringResource(R.plurals.invitations_count, invitations.size, invitations.size),
                 Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            TextButton(onClick = onOpen, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(R.string.invitations_review)) }
+            NuphosTextButton(onClick = onOpen, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(R.string.invitations_review)) }
         }
     }
 }
@@ -96,7 +100,7 @@ fun InvitationRows(store: InvitationsStore, enabled: Boolean = true) {
         listError?.let { message ->
             Row(Modifier.fillMaxWidth().testTag("invitations-error"), verticalAlignment = Alignment.CenterVertically) {
                 Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                TextButton(enabled = enabled && !state.refreshing, onClick = { store.retry(null) }) { Text(stringResource(R.string.invitations_retry)) }
+                NuphosTextButton(enabled = enabled && !state.refreshing, onClick = { store.retry(null) }) { Text(stringResource(R.string.invitations_retry)) }
             }
         }
         if (state.refreshing && !state.loaded) {
@@ -143,15 +147,15 @@ private fun InvitationCard(
                     modifier = Modifier.testTag("invitation-error:${invitation.id}"))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onReject, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp)) {
+                NuphosTextButton(onClick = onReject, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp)) {
                     Text(stringResource(R.string.invitations_reject))
                 }
-                Button(onClick = if (error != null) onRetry else onAccept, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp)) {
+                NuphosFilledButton(onClick = if (error != null) onRetry else onAccept, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp)) {
                     // The label stays in place under the spinner so the button keeps its width while it works.
                     Box(contentAlignment = Alignment.Center) {
                         Text(stringResource(if (error != null) R.string.invitations_retry else R.string.invitations_accept),
                             Modifier.alpha(if (working) 0f else 1f))
-                        if (working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        if (working) NuphosSpinner(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
                     }
                 }
             }
@@ -200,11 +204,14 @@ private fun InvitationsEmpty() {
 @Composable
 fun InvitationsSheet(store: InvitationsStore, onDismiss: () -> Unit) {
     LaunchedEffect(store) { store.refresh() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        NuphosSheetHeader(stringResource(R.string.invitations_title), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { NuphosSheetHeader(stringResource(R.string.invitations_title), onClose = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), closeContentDescription = stringResource(R.string.shell_close)) }) {
+            Column(Modifier.fillMaxWidth()) {
+Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             InvitationRows(store)
             Spacer(Modifier.height(16.dp))
+        }
+            }
         }
     }
 }

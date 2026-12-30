@@ -196,6 +196,12 @@ Bot 不會因為閒置而被封存，除非從來沒有人傳訊息給它。
 
 如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，可以在後端用 `AGENT_AUTO_ARCHIVE_IDLE_DAYS` 設定要閒置幾天才自動封存。預設為 7 天，設為 0 會關閉自動封存，最多為 365 天。使用 Helm 時，把它加到 `backend.extraEnv`。Docker Compose 和 Railway 不會從 `.env` 傳遞這個變數，請把它加到 `docker-compose.yml` 或 `.railway/railway.ts` 的 `backend` 服務。
 
+### 電腦磁碟快滿時
+
+在 Linux 和 macOS 電腦上（包括你自行架設的電腦），當磁碟使用量超過 80%，runtime 會釋放空間。如果任務資料夾有 6 小時沒有任何行程使用、也沒有任何變更，它會移除可以重新下載或建置的內容：lockfile 旁的 `node_modules`、`Cargo.toml` 旁的 Cargo `target`，以及 npm、Bun、Cargo、Yarn、Electron、Puppeteer 和 Node.js 的下載快取。全域安裝的工具和隱藏資料夾裡的其他內容會保留（上述快取除外）。含有 git checkout 或 git 追蹤檔案的目錄會保留，其他檔案和登入資訊也一樣。
+
+你在被移除目錄裡手動做的修改會遺失。要繼續工作，請讓 agent 重新安裝或建置，過程中需要能連到套件 registry。你為任務挑選的資料夾不受影響。
+
 ### 取消封存任務或 Bot
 
 <Steps>
