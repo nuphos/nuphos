@@ -14,6 +14,7 @@ import { useBoxInstaboxAccount } from '@/lib/test/doubles/box-instabox-account'
 import { useBoxInstaboxLimit } from '@/lib/test/doubles/box-instabox-limit'
 import { useInstaboxMachines } from '@/lib/test/doubles/instabox-machines'
 import { useJoinTokens } from '@/lib/test/doubles/join-tokens'
+import { useObservability } from '@/lib/test/doubles/observability'
 
 import { createBox } from './box-instabox'
 import { BOX_INSTALL_COMMAND } from './box-instabox-client'
@@ -26,6 +27,10 @@ const accountId = '65f0000000000000000000a1'
 const raw = 'sandbox limit reached (5 on the free plan) for owner@example.test; run `instabox ls`'
 const deleted: string[] = []
 const killed: string[] = []
+// What instabox answers a kill with, when it refuses.
+let killFailure: Error | undefined
+// Called for each error logged.
+let onError = (_event: string) => {}
 // The time each instabox connection was given.
 const budgets: number[] = []
 // Spies are restored one by one: mock.restore() would also clear other files' doubles.
@@ -46,7 +51,12 @@ useInstaboxMachines({
   killMachine: (_conn: unknown, sandboxId: string) => {
     killed.push(sandboxId)
 
-    return Promise.resolve()
+    return killFailure ? Promise.reject(killFailure) : Promise.resolve()
+  },
+})
+useObservability({
+  logError: (event) => {
+    onError(event)
   },
 })
 const installStore = useAgentDeviceStore({
@@ -67,6 +77,8 @@ const saved = config.agent.publicBackendUrl
 beforeEach(() => {
   deleted.length = 0
   killed.length = 0
+  killFailure = undefined
+  onError = () => {}
   config.agent.publicBackendUrl = 'https://api.example.test'
 })
 
@@ -294,6 +306,97 @@ test('an install that timed out is not run again: the Box is discarded', async (
   })
 
   expect(await setUpWithInstallFailing(timedOut)).toBe(1)
+  expect(deleted).toHaveLength(1)
+})
+
+/** Resolves once the machine of a discarded Box was not killed, or its row was removed anyway. */
+function discarded(): Promise<void> {
+  return new Promise((resolve) => {
+    // A macrotask later, so a row removed after the failed kill is seen too.
+    const settle = () => setImmediate(resolve)
+
+    onError = (event) => {
+      if (event === 'agent.box.kill_failed') settle()
+    }
+    installStore({
+      setAgentDeviceBoxSandbox: () => Promise.resolve(true),
+      deleteAgentDevice: (_userId: string, deviceId: string) => {
+        deleted.push(deviceId)
+        settle()
+
+        return Promise.resolve(true)
+      },
+    })
+  })
+}
+
+test('a machine that cannot be killed keeps its row, so it can still be deleted', async () => {
+  const machine = {
+    sandboxId: 'm_1',
+    setAutoSuspend: () => Promise.resolve(),
+  } as unknown as Sandbox
+  const done = discarded()
+
+  killFailure = new Error('instabox is down')
+  installTokens({ issueDeviceJoinToken: () => Promise.reject(new Error('setup failed')) })
+  spies.push(spyOn(Sandbox, 'create').mockResolvedValue(machine))
+
+  await createBox('u1', teamId, 'Box', { accountId })
+  await done
+
+  expect(killed).toEqual(['m_1'])
+  expect(deleted).toEqual([])
+})
+
+/** Orders a machine that instabox answers with `answer`, then fails the create with `failure`. */
+function orderFailing(answer: () => Promise<Response>, failure: Error) {
+  spies.push(spyOn(globalThis, 'fetch').mockImplementation(answer as unknown as typeof fetch))
+  spies.push(
+    spyOn(Sandbox, 'create').mockImplementation((async (
+      _template: string,
+      options: { fetch: typeof fetch },
+    ) => {
+      await options.fetch('https://instabox.test/v1/machines', { method: 'POST' }).catch(() => {})
+      throw failure
+    }) as unknown as typeof Sandbox.create),
+  )
+}
+
+test('an accepted order that then fails keeps its row while its machine cannot be killed', async () => {
+  const done = discarded()
+
+  killFailure = new Error('instabox is down')
+  orderFailing(
+    () => Promise.resolve(new Response('{}', { status: 202 })),
+    new InstaboxTimeoutError('the create did not finish in time', { code: 'operation_timeout' }),
+  )
+
+  await createBox('u1', teamId, 'Box', { accountId })
+  await done
+
+  expect(deleted).toEqual([])
+})
+
+test('an order whose answer was lost keeps its row while its machine cannot be killed', async () => {
+  killFailure = new Error('instabox is down')
+  orderFailing(
+    () => Promise.reject(new Error('socket closed')),
+    new InstaboxError('POST /v1/machines failed: socket closed', { code: 'network_error' }),
+  )
+
+  await expect(createBox('u1', teamId, 'Box', { accountId })).rejects.toMatchObject({ status: 503 })
+  expect(deleted).toEqual([])
+})
+
+test('a refused order made no machine, so its row goes though instabox refuses the cleanup too', async () => {
+  const rejected = new InstaboxAuthError('key revoked', { status: 401 })
+
+  killFailure = rejected
+  orderFailing(() => Promise.resolve(new Response('{}', { status: 401 })), rejected)
+
+  await expect(createBox('u1', teamId, 'Box', { accountId })).rejects.toMatchObject({
+    code: 'instabox_key_rejected',
+  })
   expect(deleted).toHaveLength(1)
 })
 

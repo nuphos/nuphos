@@ -51,7 +51,8 @@ type Registration = { deviceId: string; label: string; box: AgentDeviceBox }
  * reason, or accepted. Only that answer is awaited, and at most ANSWER_WAIT_MS, so every
  * client and proxy gets a reply before its timeout and never retries into a second Box.
  * Booting, installing and joining run in the background; the row shows `creating` until
- * the host joins. If any step fails, the machine, the row and its token are removed again.
+ * the host joins. If any step fails, the machine, the row and its token are removed again;
+ * the row stays only when its machine may still exist and could not be killed.
  * `shared` is whom it is shared with besides its creator, already limited to the team's members.
  * `openRouterGift` gives the creator's OpenCode on the Box an OpenRouter key; see box-openrouter.
  */
@@ -101,14 +102,19 @@ export async function createBox(
     accept = resolve
   })
   const orderedAt = Date.now()
+  const order = { mayExist: false }
   const ordering = Sandbox.create(BOX_TEMPLATE, {
     ...connection,
     // The order's only POST: a 2xx means instabox accepted it.
     fetch: Object.assign(
       async (...[input, init]: Parameters<typeof fetch>) => {
+        if (init?.method !== 'POST') return fetch(input, init)
+        // Until instabox refuses it: an order whose answer is lost may have made a machine.
+        order.mayExist = true
         const response = await fetch(input, init)
 
-        if (init?.method === 'POST' && response.ok) accept()
+        order.mayExist = response.ok
+        if (response.ok) accept()
 
         return response
       },
@@ -119,7 +125,7 @@ export async function createBox(
     vault: false,
     ...size,
   })
-  const settingUp = setUp(userId, url, registration, ordering, orderedAt, openRouterGift)
+  const settingUp = setUp(userId, url, registration, ordering, order, orderedAt, openRouterGift)
   const refused = await Promise.race([
     accepted,
     ordering,
@@ -130,7 +136,7 @@ export async function createBox(
   )
 
   if (refused) {
-    await settingUp // its cleanup: no row stays behind the error
+    await settingUp // its cleanup: a refused order leaves no row behind the error
     throw orderRefused(refused.error, Boolean(accountId))
   }
 
@@ -142,6 +148,7 @@ async function setUp(
   url: string,
   registration: Registration,
   ordering: Promise<Sandbox>,
+  order: { mayExist: boolean },
   orderedAt: number,
   openRouterGift?: boolean,
 ): Promise<void> {
@@ -221,7 +228,7 @@ async function setUp(
   } catch (error) {
     if (issued) await deleteDeviceJoinTokens(deviceId).catch(() => {})
     if (keyHash) await revokeOpenRouterKey(keyHash)
-    await discard(userId, registration, sandbox?.sandboxId, error)
+    await discard(userId, registration, sandbox?.sandboxId, order.mayExist, error)
   }
 }
 
@@ -236,19 +243,35 @@ async function keepOn(userId: string, deviceId: string, sandbox: Sandbox): Promi
   })
 }
 
-/** Nothing half-made stays: no machine to bill and no row to confuse. */
+/**
+ * Nothing half-made stays: no machine to bill and no row to confuse. A machine that cannot be
+ * killed keeps its row, which is what lets a later delete find it.
+ */
 async function discard(
   userId: string,
   { deviceId, box }: Registration,
   sandboxId: string | undefined,
+  mayExist: boolean,
   error: unknown,
 ): Promise<void> {
   logError('agent.box.provision_failed', error, { user_id: userId, device_id: deviceId })
-  // A create that timed out on our side may still have produced a machine: it is
-  // found by the device id in its metadata.
-  await boxConnection(box, QUICK_TIMEOUT_MS)
-    .then((conn) => killBoxMachine(conn, sandboxId, deviceId))
-    .catch(() => {})
+  try {
+    // A create that timed out on our side may still have produced a machine: it is
+    // found by the device id in its metadata.
+    await killBoxMachine(await boxConnection(box, QUICK_TIMEOUT_MS), sandboxId, deviceId)
+  } catch (killError) {
+    if (sandboxId || mayExist) {
+      logError('agent.box.kill_failed', killError, {
+        user_id: userId,
+        device_id: deviceId,
+        team_id: box.teamId,
+        sandbox_id: sandboxId ?? null,
+        instabox_account_id: box.accountId ?? null,
+      })
+
+      return
+    }
+  }
   await deleteAgentDevice(userId, deviceId).catch(() => {})
   noteBoxUsage(box.teamId)
 }
