@@ -137,7 +137,7 @@
     <string name="onboarding_ai_preparing">コンピュータを準備しています…</string>
     <string name="onboarding_ai_retry">もう一度試す</string>
     <string name="onboarding_ai_nosub_title">AI サブスクリプション</string>
-    <string name="onboarding_ai_nosub_detail">Bot は、無料のコンピュータにある OpenCode ですぐに始められます。無料の AI 利用分には限りがあります。サブスクリプションをお持ちになったら、ここへ戻って接続してください。</string>
+    <string name="onboarding_ai_nosub_detail">Bot は、無料のコンピュータにある OpenCode ですぐに始められます。無料の AI 利用分には限りがあります。自分のサブスクリプションを使うには、サブスクリプションをお持ちになってから、「コンピューターとランタイム」でサインインしてください。</string>
     <string name="onboarding_ai_nosub_free">無料の OpenCode で始める</string>
     <string name="onboarding_ai_nosub_back">戻る</string>
     <string name="onboarding_ai_gpt_title">まずデバイスコードでのサインインをオンにします</string>

@@ -320,7 +320,7 @@ keychain; the CLI script only signs, verifies, and submits the binary for notari
 Both macOS architectures are signed with identifier `ai.nuphos.cli`, Team ID
 `6T873K59LQ`, hardened runtime, and a secure timestamp before packaging and hashing.
 Signing or notarization failure blocks publication. Linux binaries remain unsigned.
-Only macOS builds require the environment's release approval; Linux builds do not.
+Only macOS builds use this environment; Linux builds do not.
 
 The stable designated requirement lets Keychain recognize signed CLI updates.
 An upgrade from an older unsigned CLI can still require a one-time authorization.

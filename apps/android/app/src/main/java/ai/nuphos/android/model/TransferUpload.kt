@@ -1,7 +1,12 @@
 package ai.nuphos.android.model
 
 /** A display projection only. The original parts and wire payload are never rewritten. */
-data class TransferUpload(val groupId: String, val names: List<String>) {
+data class TransferUpload(
+    val groupId: String,
+    val names: List<String>,
+    /** Files of this group already shown by the photos inside the message, so not drawn again. */
+    val inMessage: List<String> = emptyList(),
+) {
     companion object {
         private val id = Regex("[a-fA-F0-9]{24}")
         private val instruction = Regex(
@@ -22,20 +27,18 @@ data class TransferUpload(val groupId: String, val names: List<String>) {
 
         data class Display(val text: String, val uploads: List<TransferUpload>) {
             /**
-             * The photos inside the message that [uploads] does not already show: a phone sends one both
-             * ways. Each upload hides one photo of its name; a photo saved without a file name is taken
-             * for an upload that is an image and has no photo of its own name.
+             * What [uploads] adds to the [photos] inside the message. A phone sends a photo both ways,
+             * and the one in the message is the one that stays: an upload expires after a day.
              */
-            fun inlineImages(parts: List<ChatPart>): List<ChatPart.File> {
-                val images = parts.filterIsInstance<ChatPart.File>().filter { it.mediaType.startsWith("image/") }
-                // A legacy label that could not be split still names every file in it.
-                val names = uploads.flatMap { it.names }
-                    .flatMapTo(mutableListOf<String?>()) { name -> listOf(name.trim()) + name.split(", ").takeIf { it.size > 1 }.orEmpty() }
-                val unmatched = images.filterNot { names.remove(it.filename?.trim()) }
-                return unmatched.filterNot { image ->
-                    val upload = if (refKind(image.filename) == null) names.indexOfFirst { refKind(it) == RefKind.Image } else -1
-                    if (upload >= 0) names.removeAt(upload)
-                    upload >= 0
+            fun uploadsBeside(photos: List<ChatPart.File>): List<TransferUpload> {
+                val unclaimed = photos.mapNotNullTo(mutableListOf()) { it.filename?.trim() }
+                return uploads.mapNotNull { upload ->
+                    // A legacy label that could not be split still names every file in it.
+                    val inMessage = upload.names.flatMap { name -> listOf(name) + name.split(", ").takeIf { it.size > 1 }.orEmpty() }
+                        .map { it.trim() }.filter(unclaimed::remove)
+                    val hidden = inMessage.toMutableList()
+                    val names = upload.names.filterNot { hidden.remove(it.trim()) }
+                    if (names.isEmpty()) null else upload.copy(names = names, inMessage = inMessage)
                 }
             }
         }

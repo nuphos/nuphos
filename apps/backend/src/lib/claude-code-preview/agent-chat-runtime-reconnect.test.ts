@@ -415,6 +415,7 @@ for (const [step, lose] of [
 ] as const) {
   test(`a new session lost while ${step} still gets the history on the resend (#8894)`, async () => {
     stored = null
+    retracted = true
     sessionsByConversation.delete('team:conversation')
     lose()
     expect(agentHostAway(await runFresh().catch((cause: unknown) => cause))).toBe(true)
@@ -422,6 +423,8 @@ for (const [step, lose] of [
     expect(await runFresh()).toEqual({ stopReason: 'end_turn' })
     expect(calls.filter((call) => call === 'create')).toHaveLength(1)
     expect(prompted).toContain('your background work is gone')
+    // The new session never saw the taken-back message (#8971).
+    expect(prompted).not.toContain(RETRACTED_NOTICE)
   })
 }
 
