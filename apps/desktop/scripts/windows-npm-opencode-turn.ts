@@ -8,11 +8,12 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
+
+import type { AddressInfo } from 'node:net'
 
 const [modulePath, shimPath] = process.argv.slice(2)
 
@@ -27,19 +28,21 @@ console.log(`findAgentCli: ${cli}`)
 if (!cli || cli.toLowerCase().endsWith('.cmd')) throw new Error('no spawnable OpenCode found')
 
 // An OpenAI-compatible model that always answers pong.
-const model = createServer((request, response) => {
-  if (!request.url?.endsWith('/chat/completions')) return void response.writeHead(404).end()
-  const chunk = (delta: object, finishReason: string | null) =>
-    `data: ${JSON.stringify({
-      id: 'stub',
-      object: 'chat.completion.chunk',
-      created: 0,
-      model: 'pong',
-      choices: [{ index: 0, delta, finish_reason: finishReason }],
-    })}\n\n`
+function chunk(delta: object, finishReason: string | null): string {
+  const choices = [{ index: 0, delta, finish_reason: finishReason }]
+  const data = { id: 'stub', object: 'chat.completion.chunk', created: 0, model: 'pong', choices }
 
-  response.writeHead(200, { 'content-type': 'text/event-stream' })
-  response.end(
+  return `data: ${JSON.stringify(data)}\n\n`
+}
+
+const model = createServer((incoming, answer) => {
+  if (!incoming.url?.endsWith('/chat/completions')) {
+    answer.writeHead(404).end()
+
+    return
+  }
+  answer.writeHead(200, { 'content-type': 'text/event-stream' })
+  answer.end(
     `${chunk({ role: 'assistant', content: 'pong' }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`,
   )
 })
