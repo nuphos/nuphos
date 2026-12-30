@@ -6,7 +6,7 @@ import { logError } from '@/lib/observability'
 import { postedSince } from './channel-unanswered'
 import { markChannelRead, unmarkChannelRead } from './db/channel-cursor'
 import { newestPost } from './channel-newest-post'
-import { channelNotice, inlinePost, noticeChannelId } from './db/channel-notes'
+import { channelNotice, inlinePost, noticeChannelId, promptBytes } from './db/channel-notes'
 import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
 import {
@@ -131,6 +131,9 @@ async function retrySteer(
   }
 }
 
+/** The posts of one turn's notices share half the 1 MiB a prompt may take; the rest is the turn's. */
+const POSTS_BYTES = 512 * 1024
+
 /** The channel a message is the wake notice of, if it is one. */
 export const channelIdOf = (message: { source?: string; metadata?: MessageMetadata }) =>
   message.source === 'agent.resource' ? noticeChannelId(message.metadata?.sender?.id) : undefined
@@ -147,6 +150,14 @@ export async function withChannelPosts<
   M extends { source?: string; metadata?: MessageMetadata; renderedText: string },
 >(agentSessionId: string, ownerId: string, messages: M[]) {
   const kept: M[] = []
+  let room = POSTS_BYTES
+  const inline = (words: string, index: number) => {
+    const shown = inlinePost(words, index, room)
+
+    room -= promptBytes(shown)
+
+    return shown
+  }
   // Each channel's place before the notice, the place it was shown up to, and its post count then.
   const read: [AgentConversation, number | undefined, number, number][] = []
 
@@ -180,7 +191,7 @@ export async function withChannelPosts<
       // What people see of it: the newest post, as the agent got it.
       ...(channelPost ? { metadata: { ...message.metadata!, channelPost } } : {}),
       // From the bare notice, so a requeued one does not carry its posts twice.
-      renderedText: `${channelNotice(channel)}\n\n${channelPage(page)}`,
+      renderedText: `${channelNotice(channel)}\n\n${channelPage(page, inline)}`,
     })
   }
 
@@ -229,18 +240,23 @@ async function answeredSince(
   }
 }
 
-function channelPage(page: Awaited<ReturnType<typeof readChannelMessages>>): string {
+function channelPage(
+  page: Awaited<ReturnType<typeof readChannelMessages>>,
+  inline: (words: string, index: number) => string,
+): string {
   const files = page.messages.some((message) => message.uploads)
+  // Newest first, so when they do not all fit, the post the agent is asked to answer does.
+  const messages = page.messages.toReversed().map(({ uploads, ...message }) => ({
+    ...message,
+    text: inline(message.text, message.index),
+    ...(message.replyTo ? { replyTo: inline(message.replyTo, message.index) } : {}),
+    ...(uploads ? { files: uploads.length } : {}),
+  }))
 
   return JSON.stringify(
     {
       ...page,
-      messages: page.messages.map(({ uploads, ...message }) => ({
-        ...message,
-        text: inlinePost(message.text, message.index),
-        ...(message.replyTo ? { replyTo: inlinePost(message.replyTo, message.index) } : {}),
-        ...(uploads ? { files: uploads.length } : {}),
-      })),
+      messages: messages.toReversed(),
       note:
         [
           page.note,

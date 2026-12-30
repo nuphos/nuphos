@@ -129,5 +129,22 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
 
       expect(messages[0]?.text).toContain(long)
     })
+
+    test('a wake whose posts do not fit together shows the newest and names the rest', async () => {
+      const first = count
+
+      for (let i = 0; i < 40; i++) await post('長'.repeat(19_000))
+      await post('what do you think?')
+      const shown = await wake()
+
+      // As the runtime counts it, with room left for the rest of the turn.
+      expect(Buffer.byteLength(JSON.stringify(shown))).toBeLessThan(600 * 1024)
+      expect(shown).toContain('what do you think?')
+      expect(shown).toContain('長'.repeat(19_000))
+      for (let index = first; index < count; index++)
+        expect(shown).toContain(`"index": ${String(index)},`)
+      expect(shown).toContain(`call channel_read with before ${String(first + 1)} and limit 1`)
+      expect(await wake()).toBe('')
+    })
   },
 )
