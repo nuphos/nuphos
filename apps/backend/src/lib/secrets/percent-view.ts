@@ -3,9 +3,10 @@
 // original string.
 import type { ScanView } from './scan-view'
 
-const ONCE = /%([0-9a-f]{2})/gi
+// ASCII only: the rest are bytes of UTF-8, and `%A0` read alone is a space that would end a value.
+const ONCE = /%([0-7][0-9a-f])/gi
 // Every level left at once, so no depth is too deep.
-const ALL = /%(?:25)*([0-9a-f]{2})/gi
+const ALL = /%(?:25)*([0-7][0-9a-f])/gi
 // Read one level at a time first: where a URL is read, its password's own `%40` is not yet an `@`.
 const LEVELS = 4
 

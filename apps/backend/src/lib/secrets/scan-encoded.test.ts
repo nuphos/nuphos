@@ -195,3 +195,19 @@ describe.each(Object.entries(SCANS))('%s, names and values written as escapes', 
     expect(await scan(text)).toBe(text)
   })
 })
+
+describe.each(Object.entries(SCANS))('%s, a value with a letter outside ASCII', (_name, scan) => {
+  test.each([1, 2, 3])('masks all of it, encoded %d times over', async (times) => {
+    for (const letter of ['\u00e0', '\u0420']) {
+      const value = `hunter${letter}2Passw0rd`
+
+      for (let text of [`redis://u:${value}@h/0`, `password:${value}`]) {
+        for (let i = 0; i < times; i++) text = encodeURIComponent(text)
+        const masked = await scan(`to ${text} now`)
+
+        expect(masked).not.toContain('Passw0rd')
+        expect(masked).toEndWith(' now')
+      }
+    }
+  })
+})
