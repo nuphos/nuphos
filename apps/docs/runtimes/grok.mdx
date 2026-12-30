@@ -55,7 +55,7 @@ You'll know it worked when Grok Build shows **Online** on the computer's card.
 
 ### Reusing your terminal sign-in
 
-On your own computer, if `grok` is already signed in in your terminal (`~/.grok/auth.json`), Nuphos links that login file automatically so Grok Build starts signed in while keeping its configuration separate. Signing out in Nuphos removes only the link and never touches your terminal login; Nuphos will not link it again until you remove and re-add the runtime.
+On your own computer, if `grok` was already signed in in your terminal (`~/.grok/auth.json`) the first time Nuphos set up the agents on this computer, Nuphos links that login file automatically so Grok Build starts signed in while keeping its configuration separate. A runtime you add later with **+** starts signed out. Signing out in Nuphos removes only the link and never touches your terminal login. To use the terminal sign-in in either case, remove the runtime if it is still on the card, add it with **+** and choose **Use this computer's sign-in**.
 
 ## Models, usage, and limits
 
@@ -71,7 +71,7 @@ On your own computer, if `grok` is already signed in in your terminal (`~/.grok/
     xAI's installer places `grok` in `~/.grok/bin` (`%USERPROFILE%\.grok\bin` on Windows) without always updating `PATH`. Reopen Nuphos, or choose **Locate…** during setup to point directly to `grok`.
   </Accordion>
   <Accordion title="I signed out in Nuphos and want to reuse my terminal login again">
-    Signing out in Nuphos stops linking your terminal login on purpose. Sign in directly through Nuphos, or remove and re-add the Grok Build runtime on that computer.
+    Signing out in Nuphos stops linking your terminal login on purpose. Sign in directly through Nuphos, or remove the Grok Build runtime on that computer, add it with **+** and choose **Use this computer's sign-in**.
   </Accordion>
   <Accordion title="'The Nuphos tools could not start'">
     Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).

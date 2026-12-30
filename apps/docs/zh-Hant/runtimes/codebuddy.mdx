@@ -23,9 +23,9 @@ description: "在 macOS 與 Linux 上安裝、登入與執行預覽中的 CodeBu
 
 - **使用 WorkBuddy？請加入 CodeBuddy。** 兩者共用帳號與點數，Nuphos 沒有另外的 WorkBuddy 選項。
 - **Nuphos 執行的是 CodeBuddy Code 命令列工具**（`codebuddy`），不是 WorkBuddy App；只裝了 App 是不夠的。見[系統需求與安裝](#系統需求與安裝)。
-- **要用 CodeBuddy 中國版的帳號**（`copilot.tencent.com`）。Nuphos 的登入會開啟它的微信登入，不提供國際版的 Google 或 GitHub 登入。
+- **使用 CodeBuddy 帳號**：WeChat（`copilot.tencent.com`）或 Google / GitHub（`codebuddy.ai`）。Nuphos 自己的登入流程會詢問你用哪一種。
 - **要用帳號登入。** 只設定在終端機裡的 API 金鑰或其他設定，不算已登入。
-- **預期要在 Nuphos 裡登入一次。** 唯一不用登入的情況見[沿用終端機登入](#沿用終端機登入)。
+- **預期要在 Nuphos 裡登入一次。** 什麼時候不用登入見[沿用終端機登入](#沿用終端機登入)。
 
 ## 系統需求與安裝
 
@@ -57,7 +57,7 @@ CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencen
 
 ### 沿用終端機登入
 
-只有在 Nuphos 第一次設定這台電腦上的 Agent 時，`codebuddy` 就已經登入，Nuphos 才會沿用終端機的登入。如果你之後才用 **+** 加入 CodeBuddy，或在那之後才在終端機登入 `codebuddy`，請在 Nuphos 裡登入。移除 CodeBuddy 再重新加入，也不會重新沿用終端機的登入。登入檔案在 macOS 位於 `~/Library/Application Support/CodeBuddyExtension/…`，Linux 位於 `~/.local/share/CodeBuddyExtension/…`。其他設定 Nuphos 會分開保存。在 Nuphos 中登出只會移除對這個檔案的連結，終端機仍保持登入。
+只有在 Nuphos 第一次設定這台電腦上的 Agent 時，`codebuddy` 就已經登入，Nuphos 才會自行沿用終端機的登入。之後用 **+** 加入的執行環境一開始是未登入的。要在第一次設定之後沿用終端機的登入（包括移除過 CodeBuddy 或在 Nuphos 中登出之後），如果卡片上還有 CodeBuddy 執行環境就先移除，再用 **+** 加入，然後選擇**使用這台電腦的登入**。登入檔案在 macOS 位於 `~/Library/Application Support/CodeBuddyExtension/…`，Linux 位於 `~/.local/share/CodeBuddyExtension/…`。其他設定 Nuphos 會分開保存。在 Nuphos 中登出只會移除對這個檔案的連結，終端機仍保持登入。
 
 ## 模型、用量與限制
 
@@ -79,7 +79,7 @@ CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencen
     如果你的 shell 啟動超過 10 秒，Nuphos 就不會再等。請簡化啟動設定檔，或改用**尋找…**。
   </Accordion>
   <Accordion title="終端機已經登入，但 Nuphos 仍要求登入">
-    在電腦卡片上選擇**登入**，並在 Nuphos 裡完成登入。如果你是用 **+** 加入 CodeBuddy，或在終端機只用 API 金鑰，出現這個要求是正常的。Google 或 GitHub 登入在這裡無法使用。見[加入前要先確認](#加入前要先確認)。
+    在電腦卡片上選擇**登入**，並在 Nuphos 裡完成登入。如果你是用 **+** 加入 CodeBuddy，或在終端機只用 API 金鑰，出現這個要求是正常的。如果終端機已用帳號登入，也可以移除 CodeBuddy，用 **+** 加回來，然後選擇**使用這台電腦的登入**。
   </Accordion>
   <Accordion title="Windows 電腦上沒有顯示 CodeBuddy 選項">
     Nuphos 目前僅在 macOS 與 Linux 支援將 CodeBuddy 作為本機執行環境。請改在 macOS／Linux 電腦或 Nuphos 提供的電腦上執行 CodeBuddy。
