@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/button'
 import { InputGroup, InputGroupInput } from '../../../components/ui/input-group'
 import { Tooltip } from '../../../components/ui/tooltip'
 import { t } from '../../../i18n'
+import { isImeEnter } from '../../../lib/imeEnter'
 
 import type { DiscoverableTeam, TeamInvitation } from '../../../types'
 import type { RefObject } from 'react'
@@ -78,7 +79,7 @@ export function PanelComposer({
                 value={workspaceName}
                 onChange={(e) => onWorkspaceNameChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && canCreate) {
+                  if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && canCreate) {
                     e.preventDefault()
                     onCreate()
                   }

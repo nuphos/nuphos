@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../../components/ui/toast'
 import { listLokiLabels, listLokiLabelValues, queryLokiLogs } from '../../grafana/client'
 import { t } from '../../i18n/index.ts'
+import { isImeEnter } from '../../lib/imeEnter'
 
 import {
   buildExpr,
@@ -143,13 +144,7 @@ export function useLogExplorer({ target, datasource, onOpenAgentChat }: Params) 
   function onKeywordKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
     const native = e.nativeEvent as globalThis.KeyboardEvent & { keyCode?: number }
 
-    if (
-      e.key === 'Enter' &&
-      !loading &&
-      !composingRef.current &&
-      !native.isComposing &&
-      native.keyCode !== 229
-    ) {
+    if (e.key === 'Enter' && !loading && !composingRef.current && !isImeEnter(native)) {
       e.preventDefault()
       void runQuery()
     }
