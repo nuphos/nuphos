@@ -219,8 +219,14 @@ async function runSync(normalized: string): Promise<SkillSyncResult> {
     toFetch.push({ obj, relPath })
   }
 
+  // Every body first: a request answered from the cache must not find half a new version.
+  const fetched: { relPath: string; body: Buffer }[] = []
+
   await mapPool(toFetch, DOWNLOAD_CONCURRENCY, async ({ obj, relPath }) => {
-    const body = await s3.getObjectBody(obj.key)
+    fetched.push({ relPath, body: await s3.getObjectBody(obj.key) })
+  })
+
+  for (const { relPath, body } of fetched) {
     const dest = safeJoinUnder(scopeDir, relPath)
 
     await fs.mkdir(path.dirname(dest), { recursive: true })
@@ -230,16 +236,13 @@ async function runSync(normalized: string): Promise<SkillSyncResult> {
     await fs.rename(tmp, dest)
     downloaded += 1
     totalBytes += body.byteLength
-  })
+  }
 
   let deleted = 0
-  const remoteRelPaths = new Set(
-    remoteObjects.map((obj) => s3KeyToCacheRelativePath(normalized, obj.key)),
-  )
 
   if (previous) {
     for (const relPath of Object.keys(previous.objects)) {
-      if (remoteRelPaths.has(relPath)) continue
+      if (Object.hasOwn(nextObjects, relPath)) continue
       const stale = safeJoinUnder(scopeDir, relPath)
 
       try {
