@@ -69,19 +69,20 @@ export function writeOwnAgents(
   renameSync(`${file}.tmp`, file)
 }
 
-/** openab keeps a session map from an agent's first session on: the agent was used. */
-export const usedAgent = (dir: string, provider: LocalAgentProvider) =>
-  existsSync(path.join(dir, `openab-home-${provider}`, '.openab', 'thread_map.json'))
+/** openab maps an agent's sessions here, and leaves `{}` when it stops one that never had any. */
+export function usedAgent(dir: string, provider: LocalAgentProvider) {
+  const file = path.join(dir, `openab-home-${provider}`, '.openab', 'thread_map.json')
+
+  return existsSync(file) && readFileSync(file, 'utf8').trim() !== '{}'
+}
 
 /** OpenCode runs signed out on its free models, so on a person's computer only a config Nuphos
  *  wrote, a custom provider's, says someone set it up. A Box's was installed for it. */
 const configuredOpenCode = (dir: string) =>
   existsSync(path.join(dir, agentHomeName('opencode'), '.config', 'opencode', 'opencode.json'))
 
-/**
- * A Box's whole computer is Nuphos's, so its Codex login, which the agent's home links to, is
- * Nuphos's to delete. On a person's computer it is their own CLI login: never touched.
- */
+/** A Box's whole computer is Nuphos's, so its Codex login, which the agent's home links to, is
+ *  Nuphos's to delete. On a person's computer it is their own CLI login: never touched. */
 function deleteOwnerLogin(
   deps: LocalRuntimeControllerDeps,
   provider: LocalAgentProvider,
@@ -122,10 +123,8 @@ export class OwnAgents {
 
   readonly has = (provider: LocalAgentProvider) => this.listed.has(provider)
 
-  /**
-   * Reads the list. The first start that keeps one adopts the agents signed in on this computer.
-   * Every start adopts those `nuphos agent` has a model provider for, unless someone removed them.
-   */
+  /** Reads the list. The first start that keeps one adopts the agents signed in on this computer.
+   *  Every start adopts those `nuphos agent` has a model provider for, unless someone removed them. */
   async load(userId: string | null): Promise<void> {
     this.userId = userId
     if (this.fixed) return

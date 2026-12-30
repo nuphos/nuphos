@@ -131,6 +131,9 @@ function box(
   }
 }
 
+/** openab's session map after a conversation. */
+const SESSIONS = '{"acp:thread":"session"}'
+
 test('a Box removes its own agents for good, also across a restart', async (t) => {
   const joined = {
     apiUrl: 'https://x',
@@ -220,15 +223,17 @@ test('a person’s computer removes its own agents for good and keeps its CLI lo
 
 test('the first start lists the agents signed in here or used before, and OpenCode only if used or set up', async (t) => {
   const { start, listed, root } = box(t, false)
-  const used = (provider: string) => {
+  const used = (provider: string, sessions = SESSIONS) => {
     const map = path.join(root, 'users', 'alice', `openab-home-${provider}`, '.openab')
 
     mkdirSync(map, { recursive: true })
-    writeFileSync(path.join(map, 'thread_map.json'), '{}')
+    writeFileSync(path.join(map, 'thread_map.json'), sessions)
   }
 
-  // Grok Build is signed out but was used: its conversations keep their runtime.
+  // Grok Build is signed out but was used: its conversations keep their runtime. An older host
+  // left an empty session map for Antigravity, which nobody used, when it stopped.
   used('grok')
+  used('antigravity', '{}')
   const controller = await start()
 
   assert.deepEqual(listed(controller), ['claude-code', 'codex', 'grok'])
@@ -244,7 +249,7 @@ test('an OpenCode used before the upgrade stays listed', async (t) => {
   const map = path.join(root, 'users', 'alice', 'openab-home-opencode', '.openab')
 
   mkdirSync(map, { recursive: true })
-  writeFileSync(path.join(map, 'thread_map.json'), '{}')
+  writeFileSync(path.join(map, 'thread_map.json'), SESSIONS)
   assert.deepEqual(listed(await start()), ['claude-code', 'codex', 'opencode'])
 })
 
@@ -328,7 +333,7 @@ test('removing an agent deletes its home, token file included, and its sessions'
   mkdirSync(path.dirname(token), { recursive: true })
   writeFileSync(token, 'token')
   mkdirSync(path.dirname(sessions), { recursive: true })
-  writeFileSync(sessions, '{}')
+  writeFileSync(sessions, SESSIONS)
   const controller = await start()
 
   assert.equal(listed(controller).includes('antigravity'), true) // used before
