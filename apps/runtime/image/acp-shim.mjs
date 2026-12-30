@@ -315,8 +315,14 @@ export const PROVIDERS = {
     name: 'Hermes Agent',
     command: ['hermes', 'acp'],
     // A profile, and so a background daemon, of the session home's own: see hermes-session.mjs.
-    home: (runtimeHome, sessionHome) => ({
-      HERMES_HOME: hermesProfile(runtimeHome, sessionHome ?? runtimeHome),
+    home: (runtimeHome, sessionHome, runtimeEnv) => ({
+      HERMES_HOME: hermesProfile(
+        runtimeHome,
+        sessionHome ?? runtimeHome,
+        process.cwd(),
+        // Only a computer's runtime names its agent home.
+        Boolean(runtimeEnv.NUPHOS_AGENT_HOME),
+      ),
     }),
     // Hermes reads no _meta: the instructions lead the first prompt.
     instruct: null,
