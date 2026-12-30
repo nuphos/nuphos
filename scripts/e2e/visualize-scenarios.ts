@@ -89,7 +89,7 @@ async function verifyMermaidTheme(
 
 export const visualizeScenarios: Scenario[] = [
   {
-    name: 'a visualization runs inline, inserts on a click, and cannot navigate or open a window',
+    name: 'a visualization runs inline, inserts from its button, and cannot navigate or open a window',
     run: async (page) => {
       const { hits, server, port } = await listen()
 
@@ -113,6 +113,8 @@ export const visualizeScenarios: Scenario[] = [
 
         // Pressed from the keyboard, which goes to the focused frame. A mouse click is routed by
         // screen position, and in CI it has missed the frame for a whole minute (#9127).
+        // The trial click still fails if something covers the button.
+        await insert.click({ trial: true })
         await insert.press('Enter')
         await until('Insert fills the composer', filled)
         // Long enough for the refresh, the renamed frame's timer and the click to have run.
