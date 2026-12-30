@@ -741,6 +741,27 @@ export function nuphosToolsProblem(servers, timeoutMs = 15_000) {
   })
 }
 
+/** The innermost cause in the `error` field of an ERROR line of OpenCode's log. */
+function openCodeLoggedCause(line) {
+  const start = line.indexOf(' error="')
+  if (start < 0 || !/^timestamp=\S+ level=ERROR /u.test(line)) return
+  const rest = line.slice(start + ' error="'.length)
+  // The quotes inside are escaped, so the first bare one ends the field.
+  const end = rest.search(/(?<!\\)"(?: |$)/u)
+  if (end < 0) return
+  const field = rest.slice(0, end)
+  // Each wrapping error adds a "(cause: …)". Only a named error on one line that ends the field
+  // is taken, so that nothing else of an unexpected shape comes along.
+  const at = field.lastIndexOf('(cause: ')
+  const tail = field.slice(at + '(cause: '.length)
+  if (at < 0 || tail.length > 1000 || tail.includes('\\n')) return
+
+  return /^(\w*Error: .+?)[)\]]+$/u
+    .exec(tail)?.[1]
+    .slice(0, 300)
+    .replace(/\\(["\\])/gu, '$1')
+}
+
 export function runShim({
   provider,
   input = process.stdin,
@@ -983,11 +1004,12 @@ export function runShim({
   let logged
   const readAgentLog = (stream) =>
     createInterface({ input: stream }).on('line', (line) => {
-      // It prints its whole log for this; only the errors are worth keeping.
-      if (/^timestamp=\S+ level=(?:DEBUG|INFO|WARN) /u.test(line)) return
-      process.stderr.write(`${line}\n`)
-      const cause = /^timestamp=\S+ level=ERROR .*? error="((?:\\.|[^"\\])*)"/u.exec(line)?.[1]
-      if (cause) logged = { cause: cause.split('\\n')[0].slice(0, 300), at: Date.now() }
+      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+      // It prints its whole log for this; only the extracted cause is passed on.
+      const cause = openCodeLoggedCause(line)
+      if (!cause) return
+      log(`OpenCode error: ${cause}`)
+      logged = { cause, at: Date.now() }
     })
   const start = async (env, failedStarts = 0) => {
     const previous = agent
@@ -1145,11 +1167,13 @@ export function runShim({
     if (
       message.error?.message?.endsWith('OpenCode service failure') &&
       Date.now() - logged?.at < 5000
-    )
+    ) {
       message = {
         ...message,
         error: { ...message.error, message: `${message.error.message}: ${logged.cause}` },
       }
+      logged = undefined
+    }
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
     if (sessionId) {
