@@ -8,6 +8,7 @@ import { AppError } from '@/lib/errors'
 import { safeJoinUnder } from './safe-path'
 import { normalizeSkillScope, s3KeyToCacheRelativePath, skillScopeS3Prefix } from './scope'
 import { getSkillsStore, isSkillsS3Configured } from './skills-s3'
+import { watchSync } from './watch'
 
 import type { SkillS3Object } from './skills-s3'
 
@@ -173,26 +174,21 @@ export async function syncScope(scope: string): Promise<SkillSyncResult> {
   let running = syncing.get(normalized)
 
   if (!running) {
-    const started = Date.now()
-
-    running = runSync(normalized).finally(() => {
-      syncing.delete(normalized)
-      const ms = Date.now() - started
-
-      if (ms > SYNC_WAIT_MS) console.warn(`[skills] sync of ${normalized} took ${String(ms)}ms`)
-    })
+    running = watchSync(normalized, SYNC_WAIT_MS, (signal) => runSync(normalized, signal)).finally(
+      () => syncing.delete(normalized),
+    )
     syncing.set(normalized, running)
   }
 
   return running
 }
 
-async function runSync(normalized: string): Promise<SkillSyncResult> {
+async function runSync(normalized: string, signal: AbortSignal): Promise<SkillSyncResult> {
   const scopeDir = getScopeCacheDir(normalized)
   const s3 = getSkillsStore({ scope: normalized })
   const prefix = skillScopeS3Prefix(normalized)
 
-  const remoteObjects = await s3.listUnderPrefix(prefix)
+  const remoteObjects = await s3.listUnderPrefix(prefix, signal)
   const previous = await readManifest(scopeDir, normalized)
 
   let downloaded = 0
@@ -223,7 +219,7 @@ async function runSync(normalized: string): Promise<SkillSyncResult> {
   const fetched: { relPath: string; body: Buffer }[] = []
 
   await mapPool(toFetch, DOWNLOAD_CONCURRENCY, async ({ obj, relPath }) => {
-    fetched.push({ relPath, body: await s3.getObjectBody(obj.key) })
+    fetched.push({ relPath, body: await s3.getObjectBody(obj.key, { signal }) })
   })
 
   for (const { relPath, body } of fetched) {
