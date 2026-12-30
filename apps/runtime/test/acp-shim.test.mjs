@@ -2810,6 +2810,8 @@ rl.on('line', async (line) => {
 
 test('an OpenCode turn reports its model, retries and where its time went, before its first update and its answer', async () => {
   const watchers = []
+  const logged = []
+  const message = 'Rate limited for key sk-made-up-1234'
   await withShim(
     'opencode',
     async ({ call, outputs }) => {
@@ -2830,7 +2832,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
         type: 'session.status',
         properties: {
           sessionID: 's1',
-          status: { type: 'retry', attempt, message: 'Rate limited', next: 0 },
+          status: { type: 'retry', attempt, message, next: 0 },
         },
       })
       onEvent({ type: 'server.connected', properties: {} })
@@ -2874,7 +2876,13 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       assert.equal(first.model, 'provider/model-b')
       assert.equal(first.firstEventKind, 'agent_thought_chunk')
       assert.equal(first.retries, 3)
-      assert.equal(first.retryMessage, 'Rate limited')
+      assert.equal(first.retryMessage, message)
+      const retries = logged.filter((line) => line.startsWith('model request retry: '))
+      assert.equal(retries.length, 3)
+      assert.equal(
+        JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry.message,
+        'Rate limited for key [redacted]',
+      )
       assert.ok(first.promptToFirstEventMs >= 100)
       assert.equal(first.promptToFirstToolCallMs, undefined)
       assert.equal(end.model, 'provider/model-b')
@@ -2889,6 +2897,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
     TIMED_AGENT,
     undefined,
     {
+      log: (line) => logged.push(line),
       watchOpenCodeEvents: (endpoint, directory, onEvent) => {
         watchers.push({ endpoint, directory, onEvent })
         return () => {}

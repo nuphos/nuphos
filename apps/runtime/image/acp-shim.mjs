@@ -934,9 +934,10 @@ export function runShim({
             if (seen.retry.message) timing.retryMessage = seen.retry.message
           }
           if (seen.error) timing.error = seen.error
-          log(
-            `model request ${seen.retry ? 'retry' : 'error'}: ${JSON.stringify({ session, model: timing.model, ...seen })}`,
+          const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
+            typeof value === 'string' ? redactKeys(value) : value,
           )
+          log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
       },
       () => {
