@@ -3061,6 +3061,76 @@ test('an OpenCode subagent’s permission request is asked under the session tha
   ).finally(() => server?.close())
 })
 
+test('an OpenCode subagent’s output is reported as progress of the call that waits for it', async () => {
+  const agent = `
+const say = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return say({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return say({ jsonrpc: '2.0', id: m.id, result: {} })
+  const update = { sessionUpdate: 'tool_call', toolCallId: 'task-1', title: 'task', kind: 'other', status: 'pending' }
+  say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update } })
+})
+`
+  const parents = { child: 's1', grandchild: 'child' }
+  let server
+  let watch
+  const listening = new Promise((resolve) => {
+    watch = (endpoint, directory, onEvent) => {
+      server = createServer((request, response) => {
+        const id = decodeURIComponent(request.url.split('?')[0].split('/')[2] ?? '')
+        response.end(JSON.stringify({ id, parentID: parents[id] }))
+      }).listen(endpoint.port, '127.0.0.1', () => resolve(onEvent))
+      return () => {}
+    }
+  })
+  await withShim(
+    'opencode',
+    async ({ call, input, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] }
+      input.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 'turn', method: 'session/prompt', params: prompt })}\n`,
+      )
+      const onEvent = await listening
+      const until = async (done) => {
+        for (let i = 0; i < 200 && !done(); i++)
+          await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      const reported = () =>
+        outputs.filter((m) => m.params?.update?.sessionUpdate === 'tool_call_update')
+      await until(() => outputs.some((m) => m.params?.update?.toolCallId === 'task-1'))
+
+      // The session's own output is already on ACP, and another session's is not its progress.
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 's1' } })
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 'unrelated' } })
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 'grandchild' } })
+      await until(() => reported().length)
+      // Its further output is not reported again straight away.
+      onEvent({ type: 'message.part.updated', properties: { part: { sessionID: 'grandchild' } } })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+
+      assert.deepEqual(
+        reported().map(({ params }) => params),
+        [
+          {
+            sessionId: 's1',
+            update: {
+              sessionUpdate: 'tool_call_update',
+              toolCallId: 'task-1',
+              status: 'in_progress',
+            },
+          },
+        ],
+      )
+    },
+    agent,
+    undefined,
+    { watchOpenCodeEvents: watch },
+  ).finally(() => server?.close())
+})
+
 test('an OpenCode permission request without the call’s arguments is given them', async () => {
   const agent = `
 const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')

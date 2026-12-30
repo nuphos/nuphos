@@ -655,6 +655,8 @@ function mergeUsage(first, second) {
   return merged
 }
 
+// How often a working subagent is reported, well inside the runtime's inactivity timeout.
+const SUBAGENT_REPORT_MS = 30_000
 // The servers a failed one is never dropped from: without them the session has no Nuphos tools.
 const NUPHOS_MCP_SERVERS = new Set(['nuphos-tools', 'nuphos-credentials'])
 
@@ -920,10 +922,28 @@ export function runShim({
     const input = await openCodeToolInput(endpoint, sessionId, toolCall.toolCallId, directory)
     return input ? { ...rest, rawInput: input } : rest
   }
-  const askForSubagent = async (endpoint, directory, asked) => {
-    let sessionId = asked.sessionID
+  // The ACP session a subagent's session works for, or the session itself if it is one.
+  const rootSession = async (endpoint, directory, sessionId) => {
     while (sessionId && !sessionDirectories.has(sessionId))
       sessionId = await openCodeParent(endpoint, sessionId, directory)
+    return sessionId
+  }
+  // OpenCode's ACP says nothing about a subagent's work, so a long one looks like a hung turn
+  // and the runtime ends it. Its output is reported as progress of the call still open.
+  const subagentReported = new Map()
+  const reportSubagentActivity = async (endpoint, directory, childId) => {
+    if (!childId || sessionDirectories.has(childId)) return
+    if (Date.now() - subagentReported.get(childId) < SUBAGENT_REPORT_MS) return
+    subagentReported.set(childId, Date.now())
+    const sessionId = await rootSession(endpoint, directory, childId)
+    if (!timings.has(sessionId)) return
+    const call = [...tools].findLast(([, tool]) => tool.session === sessionId)
+    if (!call) return
+    heard.set(sessionId, Date.now())
+    write(toolUpdate(sessionId, call[0], 'in_progress'))
+  }
+  const askForSubagent = async (endpoint, directory, asked) => {
+    const sessionId = await rootSession(endpoint, directory, asked.sessionID)
     // OpenCode asks for its ACP sessions itself.
     if (!sessionId || sessionId === asked.sessionID) return
     const id = `nuphos-shim-${String(++nextId)}`
@@ -969,6 +989,12 @@ export function runShim({
       (event) => {
         if (event?.type === 'permission.asked')
           return void askForSubagent(endpoint, directory, event.properties)
+        if (event?.type === 'message.part.delta' || event?.type === 'message.part.updated')
+          void reportSubagentActivity(
+            endpoint,
+            directory,
+            event.properties?.sessionID ?? event.properties?.part?.sessionID,
+          )
         for (const [session, timing] of timings) {
           const seen = openCodeTurnEvent(event, session)
           if (!seen) continue
@@ -1443,7 +1469,11 @@ export function runShim({
       }
     const status = message.params?.update?.status
     if (kind === 'tool_call')
-      tools.set(toolCallId, { kind: message.params.update.kind, started: Date.now() })
+      tools.set(toolCallId, {
+        kind: message.params.update.kind,
+        started: Date.now(),
+        session: sessionId,
+      })
     if ((status === 'completed' || status === 'failed') && tools.has(toolCallId)) {
       const tool = tools.get(toolCallId)
       tools.delete(toolCallId)
