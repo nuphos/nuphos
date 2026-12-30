@@ -38,7 +38,12 @@ mock.module('../../api', () => ({
     }),
   },
 }))
-mock.module('../sidebar/agentSessions', () => ({ useAgentSessions: () => ({ data: [] }) }))
+const sessions = await import('../sidebar/agentSessions')
+
+mock.module('../sidebar/agentSessions', () => ({
+  ...sessions,
+  useAgentSessions: () => ({ data: [] }),
+}))
 
 test('a Bot’s chat shows an artifact it posted under the post only (#9029)', async () => {
   const { useBotChatCards } = await import('./useBotChatCards')

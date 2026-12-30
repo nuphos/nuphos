@@ -51,7 +51,7 @@ final class ChannelArtifactUITests: XCTestCase {
         detail["body"] = body
         responses["GET /agent/conversations/chat-release"] = detail
         // No Bot in a turn: its animated "Thinking…" line keeps the app from ever going idle.
-        responses["GET /agent/conversations/chat-release/agents"] = ["agents": [String]()]
+        responses["GET /agent/conversations/chat-release/agents"] = ["status": 200, "body": ["agents": [String]()]]
         let live = FileManager.default.temporaryDirectory.appending(path: "artifact-\(UUID().uuidString).json")
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         return live
