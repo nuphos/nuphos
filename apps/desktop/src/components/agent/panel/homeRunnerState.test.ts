@@ -27,6 +27,25 @@ test('JSON a panel cannot draw is not handed to it', () => {
   assert.equal(runnerOutput(undefined), null)
 })
 
+test('a malformed table, chart or number is refused, not handed to a renderer', () => {
+  const table = { kind: 'table', title: 't', columns: [{ key: 'a' }], rows: [{ a: 1 }] }
+  const chart = { kind: 'chart', title: 't', series: [{ key: 'a' }], data: [{ a: 1 }] }
+
+  assert.ok(runnerOutput({ output: table }))
+  assert.ok(runnerOutput({ output: chart }))
+  for (const output of [
+    { ...table, rows: [null] },
+    { ...table, rows: [{ a: { toString: 1 } }] },
+    { ...table, columns: [null] },
+    { ...table, columns: [{ key: 'a', label: {} }] },
+    { ...chart, series: [null] },
+    { ...chart, data: [null] },
+    { ...scalar, deltaPct: '4' },
+    { ...scalar, sublabel: {} },
+  ])
+    assert.equal(runnerOutput({ output }), null, JSON.stringify(output))
+})
+
 test('a runner card says why it has nothing to draw', () => {
   assert.deepEqual(read({}), { kind: 'empty', reason: 'never_run' })
   assert.deepEqual(read({}, true), { kind: 'empty', reason: 'running' })

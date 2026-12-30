@@ -14,20 +14,44 @@ export type RunnerRead =
   | { status: 'not_found' }
   | { status: 'error' }
 
+type Fields = Record<string, unknown>
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isOptional = (value: unknown, type: 'string' | 'number') =>
+  value === undefined || typeof value === type
+
+/** A column or a chart series. */
+const isKeyed = (value: unknown) =>
+  isFields(value) && typeof value.key === 'string' && isOptional(value.label, 'string')
+
+/** A table or chart row: nothing in it that React or `String()` could throw on. */
+const isRow = (value: unknown) =>
+  isFields(value) && Object.values(value).every((cell) => cell === null || typeof cell !== 'object')
+
+const every = (value: unknown, check: (entry: unknown) => boolean) =>
+  Array.isArray(value) && value.every(check)
+
 /**
  * The output a runner's item holds, when a panel can draw it. A runner may emit
- * any JSON, for a Board page of its own, so the shape is checked first.
+ * any JSON, for a Board page of its own, and nothing on the server checks it, so
+ * everything the card reads is checked here.
  */
-export function runnerOutput(
-  data: Record<string, unknown> | undefined,
-): DashboardPanelOutput | null {
-  const output = data?.output as Record<string, unknown> | null | undefined
+export function runnerOutput(data: Fields | undefined): DashboardPanelOutput | null {
+  const output = data?.output
 
-  if (!output || typeof output.title !== 'string') return null
+  if (!isFields(output) || typeof output.title !== 'string') return null
   const drawable =
-    (output.kind === 'scalar' && typeof output.value === 'number') ||
-    (output.kind === 'table' && Array.isArray(output.columns) && Array.isArray(output.rows)) ||
-    (output.kind === 'chart' && Array.isArray(output.series) && Array.isArray(output.data))
+    (output.kind === 'scalar' &&
+      typeof output.value === 'number' &&
+      isOptional(output.deltaPct, 'number') &&
+      isOptional(output.sublabel, 'string')) ||
+    (output.kind === 'table' && every(output.columns, isKeyed) && every(output.rows, isRow)) ||
+    (output.kind === 'chart' &&
+      isOptional(output.description, 'string') &&
+      every(output.series, isKeyed) &&
+      every(output.data, isRow))
 
   return drawable ? (output as DashboardPanelOutput) : null
 }
