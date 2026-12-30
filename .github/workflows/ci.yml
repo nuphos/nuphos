@@ -1592,8 +1592,11 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/android
+          # The image's SystemUI can crash while drawing its clipboard overlay, which fails the tests
+          # that use the clipboard (#9215). It shows no overlay on a device that is not set up.
           script: >-
-            bash -c 'adb logcat -b main -b system -b events -b crash -v time < /dev/null 2>&1
+            bash -c 'adb shell settings put secure user_setup_complete 0 || exit 1;
+            adb logcat -b main -b system -b events -b crash -v time < /dev/null 2>&1
             | grep --line-buffered -E "[IWEF]/(TestRunner|ActivityTaskManager|WindowManager *[(]|AndroidRuntime|wm_|am_(crash|anr|wtf|proc_died)|configuration_changed|input_focus|screen_toggled)"'
             > "$RUNNER_TEMP/logcat-lifecycle.txt" &
             logcat_pid=$!; status=0;
