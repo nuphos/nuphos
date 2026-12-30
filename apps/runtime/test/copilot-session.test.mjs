@@ -145,6 +145,41 @@ test('each open of a Copilot session has its own server names, and only those co
   assert.equal(copilotMcpTitles(`${second}-channel_post`).size, 1)
 })
 
+test('an explicit alias map per Copilot session is not clobbered by a later open', () => {
+  const firstAliases = new Map()
+  const secondAliases = new Map()
+  const [first] = copilotMcpServers([{ name: 'nuphos-tools' }], firstAliases).map((s) => s.name)
+  const [second] = copilotMcpServers([{ name: 'nuphos-tools' }], secondAliases).map((s) => s.name)
+
+  assert.notEqual(first, second)
+  assert.equal(
+    copilotMcpTitles(`${first}-channel_post`, firstAliases).get('channel_post'),
+    'mcp__nuphos-tools__channel_post',
+  )
+  assert.equal(copilotMcpTitles(`${first}-channel_post`, secondAliases).size, 0)
+  assert.equal(
+    copilotMcpTitles(`${second}-channel_post`, secondAliases).get('channel_post'),
+    'mcp__nuphos-tools__channel_post',
+  )
+
+  const call = {
+    method: 'session/update',
+    params: {
+      sessionId: 's1',
+      update: {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'scoped_1',
+        title: `${first}-channel_post`,
+        status: 'pending',
+      },
+    },
+  }
+  assert.equal(
+    copilotMcpNames(call, undefined, firstAliases)[0].params.update.title,
+    'mcp__nuphos-tools__channel_post',
+  )
+})
+
 test('Copilot MCP calls are named as Claude Code names them, in updates and permission requests', () => {
   const [tools, homelab] = given('nuphos-tools', 'homelab')
 
