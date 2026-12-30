@@ -10,15 +10,9 @@ export const NUPHOS_SERVER = /^nuphos-/u
 // hooks answer only about it, so nothing else of ours is renamed there.
 export const NUPHOS_TOOLS = /^nuphos-tools$/u
 
-function recordAllOf(recordAll) {
-  return Boolean(recordAll)
-}
-
 // The servers renamed where `matcher` matches, under one new suffix for the
 // open, and the map from each renamed name to the name it had. With
-// `recordAll`, every named server is in the map, renamed or not. Callers keep
-// the map per session; the shim below, the copilot session and the direct
-// tests are the only ones.
+// `recordAll`, every named server is in the map, renamed or not.
 export function assignMcpServerAliases(servers, matcher, recordAll) {
   const suffix = randomBytes(4).toString('hex')
   const aliases = new Map()
@@ -29,7 +23,7 @@ export function assignMcpServerAliases(servers, matcher, recordAll) {
       aliases.set(`${server.name}-${suffix}`, server.name)
       return { ...server, name: `${server.name}-${suffix}` }
     }
-    if (recordAllOf(recordAll)) aliases.set(server.name, server.name)
+    if (recordAll) aliases.set(server.name, server.name)
     return server
   })
   return { renamed, aliases }

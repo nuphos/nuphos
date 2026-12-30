@@ -168,8 +168,9 @@ export function copilotHeldCalls(session) {
   // A prefix of its own, so one session's end cannot release another session's calls.
   const prefix = `${session?.id ?? ''}\u0000`
   const keys = [...heldCalls.keys()].filter((key) => key.startsWith(prefix))
+  const messages = keys.flatMap(takeHeld)
   for (const key of keys) heldCalls.delete(key)
-  return keys.flatMap(takeHeld)
+  return messages
 }
 
 // `mcp__<server>__<tool>` for Copilot's `<server>-<tool>` title, by `<tool>`, for each server
