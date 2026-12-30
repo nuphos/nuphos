@@ -148,6 +148,14 @@ export function isNotFound(e: unknown): boolean {
   return parsed.code === 'not_found' && !isRouteNotFound(parsed)
 }
 
+/** Past its lifetime a file transfer is refused, then deleted: no retry brings it
+ *  back. Only these codes say so; a missing chat is a 404 too. */
+export function isTransferGone(e: unknown): boolean {
+  const { code } = parseAtlasError(e)
+
+  return code === 'transfer_expired' || code === 'transfer_not_found'
+}
+
 /** The backend refused the stored session itself (expired, revoked, or signed
  *  by another deployment); no retry can succeed, only signing in again. */
 export function isSessionRejected(e: unknown): boolean {
