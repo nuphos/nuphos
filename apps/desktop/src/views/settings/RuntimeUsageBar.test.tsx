@@ -19,6 +19,7 @@ for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
 const { RuntimeUsageBar, RuntimeUsageRows } = await import('./RuntimeUsageBar')
+const { RuntimeUsageLine } = await import('./RuntimeUsageLine')
 const { createRoot } = await import('react-dom/client')
 
 const soon = () => new Date(Date.now() + 2 * 3_600_000 + 60_000).toISOString()
@@ -289,4 +290,77 @@ test('Claude keeps its general Weekly line while a model has a tighter one', asy
   } finally {
     await unmount()
   }
+})
+
+/** A picker row's usage as it reads, with what a screen reader hears. */
+async function usageLine(runtimeQuota: RuntimeQuota, unreported?: boolean) {
+  const { container, unmount } = await render(
+    createElement(RuntimeUsageLine, { quota: runtimeQuota, unreported }),
+  )
+
+  try {
+    const cells = [...container.querySelectorAll('span')]
+
+    return {
+      text: container.textContent,
+      gauges: container.querySelectorAll('[role="progressbar"]').length,
+      spoken: container.querySelector('[role="img"]')?.getAttribute('aria-label'),
+      share: cells.find((span) => /^\d+%$/u.test(span.textContent ?? ''))?.className ?? '',
+      classes: cells.map((span) => span.className).join(' '),
+    }
+  } finally {
+    await unmount()
+  }
+}
+
+test("a picker row reads its tightest window's name and share, the share in a column of its own", async () => {
+  const line = await usageLine(claude)
+
+  assert.equal(line.text, 'Week18%')
+  assert.equal(line.gauges, 0)
+  assert.match(line.share, /\bw-\[5ch\]/u)
+  assert.match(line.share, /\btext-right\b/u)
+  assert.match(line.share, /\btext-warning\b/u)
+  assert.match(line.spoken ?? '', /^Weekly: 18% left · /u)
+})
+
+test('a used-up picker row reads only its reset, and never in red', async () => {
+  const line = await usageLine(windows(['primary', '5-hour', 38], ['secondary', 'Weekly', 100]))
+
+  assert.equal(line.text, '2h 1m')
+  assert.match(line.classes, /\btext-tertiary\b/u)
+  assert.doesNotMatch(line.classes, /\btext-error\b/u)
+  assert.match(line.spoken ?? '', /^Weekly: 0% left · /u)
+})
+
+test('a used-up picker row with no known reset still says it has nothing left', async () => {
+  const used = windows(['secondary', 'Weekly', 100])
+  const line = await usageLine({
+    ...used,
+    windows: used.windows.map((window) => ({ ...window, resetsAt: null })),
+  })
+
+  assert.equal(line.text, 'Week0%')
+  assert.doesNotMatch(line.classes, /\btext-error\b/u)
+})
+
+test('a picker row that meters per model names its tightest window without the model', async () => {
+  const session = windows(
+    ['gemini-weekly', 'Gemini · Weekly', 20],
+    ['3p-5h', 'Claude & GPT · 5-hour', 60],
+  )
+  const week = windows(
+    ['gemini-weekly', 'Gemini · Weekly', 70],
+    ['3p-5h', 'Claude & GPT · 5-hour', 60],
+  )
+
+  assert.equal((await usageLine(session)).text, '5h40%')
+  assert.equal((await usageLine(week)).text, 'Week30%')
+})
+
+test('a picker row with no usage says so only when asked to', async () => {
+  const none = { ...windows(), available: false }
+
+  assert.equal((await usageLine(none)).text, '')
+  assert.equal((await usageLine(none, true)).text, 'Usage not reported')
 })

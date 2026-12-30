@@ -3,10 +3,10 @@
 import { openBotChat } from '../channel-quotes.ts'
 import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
 import { artifacts } from '../processes.ts'
-import { newTask, pickInRow, setBotDetails } from '../ui.ts'
+import { newTask, openModelChip, pickAgent, pickInRow, setBotDetails } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 import type { Scenario } from '../ui.ts'
 
 const COMPUTER = 'Studio Mac'
@@ -20,6 +20,28 @@ const light = (page: Page) =>
     document.documentElement.classList.remove('dark')
     document.documentElement.classList.add('light')
   })
+
+/** How a menu's group label is drawn: its colour, size, weight, letter spacing and case. */
+export const labelStyle = (label: Locator) =>
+  label.evaluate((el) => {
+    const { color, fontSize, fontWeight, letterSpacing, textTransform } = getComputedStyle(el)
+
+    return [color, fontSize, fontWeight, letterSpacing, textTransform].join(' ')
+  })
+
+/** The same for the model picker's first group of models, on the fixture agent, which has some. */
+export async function modelLabelStyle(page: Page) {
+  await pickAgent(page, 'E2E fixture agent')
+  await openModelChip(page)
+  const menu = page.getByRole('menu')
+  const group = menu.getByRole('group').filter({ has: page.getByRole('menuitemcheckbox') })
+  const style = await labelStyle(group.first().locator(':scope > :first-child'))
+
+  await page.keyboard.press('Escape')
+  await menu.first().waitFor({ state: 'hidden', timeout: 5_000 })
+
+  return style
+}
 
 const scenario: Scenario = {
   name: 'the chip and Bot details show the 5-hour and weekly usage on a line each',
@@ -75,9 +97,6 @@ const scenario: Scenario = {
       const box = await submenu.boundingBox()
 
       check('the Opus window stays out of the lines', !/12%/u.test(text), text)
-      const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
-
-      check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
       check('the submenu is 368 wide', Math.round(box?.width ?? 0) === 368, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
 

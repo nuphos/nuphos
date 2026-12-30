@@ -28,7 +28,7 @@ const drawnNames = (submenu: Locator) =>
     [...root.querySelectorAll('[role="menuitem"]')].flatMap((row) => {
       const name = row.querySelector('.truncate')
 
-      if (!name || !row.querySelector('[role="progressbar"]')) return []
+      if (!name || !row.querySelector('[role="img"]')) return []
 
       return [
         {

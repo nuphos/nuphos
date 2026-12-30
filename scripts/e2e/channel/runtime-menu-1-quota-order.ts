@@ -5,7 +5,7 @@ import { artifacts } from '../processes.ts'
 import { newTask, pickInRow } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
-import { check } from './runtime-usage-rows.ts'
+import { check, labelStyle, modelLabelStyle } from './runtime-usage-rows.ts'
 
 import type { Scenario } from '../ui.ts'
 import type { Locator, Page } from 'playwright-core'
@@ -62,16 +62,13 @@ const menuRows = (submenu: Locator) =>
 const usedUpGroup = (submenu: Locator) =>
   submenu.evaluate((root) => {
     const group = [...root.querySelectorAll('[role="group"]')].find((el) =>
-      el.textContent?.startsWith('Temporarily out of quota'),
+      el.textContent?.startsWith('Out of quota'),
     )
     const rows = [...(group?.querySelectorAll('[role="menuitem"]') ?? [])]
     const label = group?.firstElementChild
-    const style = label ? getComputedStyle(label) : undefined
 
     return {
       label: label?.textContent ?? '',
-      // As the model picker's group labels draw it: 12px, 400, 0.6px, not upper case.
-      style: style && [style.fontSize, style.fontWeight, style.letterSpacing, style.textTransform],
       rows: rows.map((el) => el.textContent ?? ''),
       // Every reset stays inside the menu.
       inside: rows.every((row) =>
@@ -83,6 +80,9 @@ const usedUpGroup = (submenu: Locator) =>
       ),
     }
   })
+
+/** What a row used up reads after its name: when it resets, and nothing else. */
+const RESET = String.raw`(\d+d( \d+h)?|\d+h( \d+m)?|\d+m)$`
 
 /** Opens the composer's runtime menu on the computer's submenu, once its rows are in. */
 export async function openSubmenu(page: Page, computer = COMPUTER) {
@@ -134,42 +134,60 @@ function checkOrder(rows: Row[]) {
       !/5h|100%/u.test(claudeCode),
     rows,
   )
-  const runtimes = rows.filter((row) => /%/u.test(row.text))
+  const runtimes = rows.filter((row) => /%|^Codex|^Antigravity/u.test(row.text))
 
   check(
     'each runtime takes one line',
-    runtimes.every((row) => row.height < 40),
+    runtimes.length === 5 && runtimes.every((row) => row.height < 40),
     runtimes,
   )
 }
 
+/** The shares end on one line, whatever their digits, and no row draws a gauge. */
+async function checkShares(submenu: Locator) {
+  const drawn = await submenu.evaluate((root) => ({
+    gauges: root.querySelectorAll('[role="menuitem"] [role="progressbar"]').length,
+    right: [...root.querySelectorAll('[role="menuitem"] span')]
+      .filter((el) => el.children.length === 0 && /^\d+%$/u.test(el.textContent ?? ''))
+      .map((el) => Math.round(el.getBoundingClientRect().right)),
+  }))
+
+  check(
+    'the shares line up on the right, with no gauge',
+    drawn.gauges === 0 && drawn.right.length === 3 && new Set(drawn.right).size === 1,
+    drawn,
+  )
+}
+
 /** Codex and Antigravity, used up, end the list in one group with their resets. */
-async function checkUsedUp(submenu: Locator, rows: Row[]) {
+async function checkUsedUp(submenu: Locator, rows: Row[], modelLabel: string) {
   const usedUp = await usedUpGroup(submenu)
   const at = (name: RegExp) => indexOf(rows, name)
   const listedLast = Math.max(at(/Week.*75%/u), at(/^Grok/u), at(/^Claude Code/u))
 
   check(
     'Codex and Antigravity, used up, end the same list in one group',
-    /^Temporarily out of quota \(2\)$/u.test(usedUp.label) &&
+    usedUp.label === 'Out of quota' &&
       usedUp.rows.length === 2 &&
       at(/^Codex/u) > listedLast &&
       at(/^Antigravity/u) > listedLast,
     { usedUp, rows },
   )
   check(
-    'the group holds Codex and Antigravity at 0% with their resets',
-    usedUp.rows.some((text) => /^Codex.*Week.*0%\s*\d+[dh]/u.test(text)) &&
-      usedUp.rows.some((text) => /^Antigravity.*Claude & GPT.*0%\s*\d+[dh]/u.test(text)),
+    'the group holds Codex and Antigravity, each with its reset only',
+    ['Codex', 'Antigravity'].every((name) =>
+      usedUp.rows.some((text) => new RegExp(`^${name}${RESET}`, 'u').test(text)),
+    ),
     usedUp.rows,
   )
   check('no reset overflows the menu', usedUp.inside, usedUp.rows)
-  console.log(`#7289 group label style: ${JSON.stringify(usedUp.style)}`)
-  check(
-    "the group label is drawn like the model picker's",
-    usedUp.style?.join(' ') === '12px 400 0.6px none',
-    usedUp.style,
-  )
+  const label = await labelStyle(submenu.getByText('Out of quota', { exact: true }))
+
+  console.log(`#7289 group label: ${label}; the model picker's: ${modelLabel}`)
+  check("the group label is drawn like the model picker's", label === modelLabel, {
+    label,
+    modelLabel,
+  })
 }
 
 /** Two levels only, side by side: the runtime menu never opens a third over the first. */
@@ -199,7 +217,7 @@ async function shootThemes(page: Page) {
   await theme(page, 'light')
 }
 
-/** Details show in place: a hovered row keeps its height. */
+/** A hovered row keeps its height, and every window's figures open beside it, by key too. */
 async function checkHover(page: Page, submenu: Locator, rows: Row[]) {
   const claudeRow = submenu.getByRole('menuitem', { name: /^Claude Code/ })
 
@@ -216,6 +234,12 @@ async function checkHover(page: Page, submenu: Locator, rows: Row[]) {
     hovered.highlighted && hovered.before === hovered.during,
     hovered,
   )
+  await page.getByText(/^Weekly · Opus: 12% left/u).waitFor({ timeout: 5_000 })
+  await settled(page)
+  await page.screenshot({ path: `${artifacts}/runtime-menu-tooltip-light.png` })
+  await page.keyboard.press('ArrowDown')
+  await page.getByText(/^Weekly: 0% left/u).waitFor({ timeout: 5_000 })
+  await page.getByText(/^Weekly · Opus: 12% left/u).waitFor({ state: 'hidden', timeout: 5_000 })
 }
 
 /** The selected runtime stays first and listed, used up or not; the group keeps the rest. */
@@ -228,8 +252,8 @@ async function checkSelected(page: Page, rows: Row[]) {
 
   check(
     'selected Codex stays first, with its reset, and the group holds one',
-    /Codex.*Week.*0%\s*\d+[dh]/u.test(picked[0]?.text ?? '') &&
-      /^Temporarily out of quota \(1\)$/u.test(rest.label) &&
+    new RegExp(`^Codex${RESET}`, 'u').test(picked[0]?.text ?? '') &&
+      rest.label === 'Out of quota' &&
       rest.rows.length === 1 &&
       /^Antigravity/u.test(rest.rows[0] ?? ''),
     { picked, rest },
@@ -237,10 +261,7 @@ async function checkSelected(page: Page, rows: Row[]) {
   check(
     'selected Codex keeps the height it had in the group',
     picked[0]?.height === grouped?.height,
-    {
-      selected: picked[0],
-      grouped,
-    },
+    [picked[0], grouped],
   )
   await settled(page)
   await page.screenshot({ path: `${artifacts}/runtime-menu-selected-light.png` })
@@ -255,13 +276,15 @@ const scenario: Scenario = {
 
     try {
       await newTask(page)
+      const modelLabel = await modelLabelStyle(page)
       const submenu = await openSubmenu(page)
 
       await page.waitForTimeout(800)
       const rows = await menuRows(submenu)
 
       checkOrder(rows)
-      await checkUsedUp(submenu, rows)
+      await checkShares(submenu)
+      await checkUsedUp(submenu, rows, modelLabel)
       await checkLevels(page, submenu)
       await shootThemes(page)
       await checkHover(page, submenu, rows)

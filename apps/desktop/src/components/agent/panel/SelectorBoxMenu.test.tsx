@@ -29,7 +29,13 @@ mock.module('../../ui/menu', () => ({
     createElement('div', { 'data-trigger': '' }, children),
 }))
 mock.module('../../ui/tooltip', () => ({
-  Tooltip: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+  Tooltip: ({ children, content }: { children?: ReactNode; content?: ReactNode }) =>
+    createElement(
+      'span',
+      { 'data-tooltip': '' },
+      children,
+      createElement('span', { 'data-tooltip-content': '' }, content),
+    ),
 }))
 
 const dom = new Window()
@@ -123,7 +129,7 @@ async function render(
   )
   // The used-up group sits in the computer's own submenu, never one level further.
   const usedUp = [...host.querySelectorAll('[data-submenu] [role="group"]')].find((el) =>
-    el.querySelector('[data-group-label]')?.textContent?.includes('Temporarily out of quota'),
+    el.querySelector('[data-group-label]')?.textContent?.includes('ut of quota'),
   )
   const listed = rows(host).filter((row) => !usedUp || !rows(usedUp).includes(row))
 
@@ -142,10 +148,7 @@ test('runtimes run by what is left in their tightest window, one window each', a
   )
   // Ash's 5-hour window has all of it left; the line shows its week only.
   assert.ok(!listed[2]?.includes('100%'), listed[2])
-  assert.match(
-    usedUp?.querySelector('[data-group-label]')?.textContent ?? '',
-    /^Temporarily out of quota \(2\)$/u,
-  )
+  assert.equal(usedUp?.querySelector('[data-group-label]')?.textContent, 'Out of quota')
   assert.equal(host.querySelectorAll('[data-submenu] [data-submenu]').length, 0)
   // The group ends the list: its rows follow every listed one.
   assert.deepEqual(named(rows(host)), ['Cedar', 'Dune', 'Ash', 'Birch', 'Elm'])
@@ -154,11 +157,25 @@ test('runtimes run by what is left in their tightest window, one window each', a
 })
 
 test('the selected runtime stays first and listed, used up or not', async () => {
-  const { root, usedUp, listed, grouped } = await render('Birch')
+  const { root, listed, grouped } = await render('Birch')
 
   assert.deepEqual(named(listed), ['Birch', 'Cedar', 'Dune', 'Ash'])
-  assert.match(usedUp?.querySelector('[data-group-label]')?.textContent ?? '', /\(1\)$/u)
   assert.deepEqual(named(grouped), ['Elm'])
+  await act(async () => root.unmount())
+})
+
+test("the whole row opens its usage: the row takes the keyboard's focus, not the figures", async () => {
+  const { host, root } = await render()
+  const row = [...host.querySelectorAll('[role="menuitem"]')].find((el) =>
+    el.textContent?.startsWith('Ash'),
+  )
+  const tooltip = row?.parentElement
+
+  assert.ok(tooltip?.hasAttribute('data-tooltip'), 'the tooltip wraps the row')
+  assert.equal(
+    tooltip.querySelector(':scope > [data-tooltip-content]')?.textContent,
+    '5-hour: 100% leftWeekly: 18% left',
+  )
   await act(async () => root.unmount())
 })
 
@@ -167,7 +184,7 @@ test("a runtime's name always carries its full text, with the provider when it d
     runtime('Claude Code'),
     runtime('Ash'),
   ])
-  // The name is a row's first truncating text; the usage window after it has a title of its own.
+  // The name is a row's first truncating text.
   const titles = [...host.querySelectorAll('[role="menuitem"]')].flatMap((row) => {
     const name = row.querySelector('.truncate')
 
