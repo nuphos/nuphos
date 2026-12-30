@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
@@ -21,7 +22,7 @@ import ai.nuphos.android.R
 fun ConsentScreen(user: NuphosUser) {
     val auth = LocalAuthSession.current
     val uri = LocalUriHandler.current
-    var account by remember(auth.generation) { mutableStateOf(false) }
+    var account by rememberSaveable(auth.generation) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(stringResource(R.string.profile_consent_title), style = MaterialTheme.typography.headlineMedium)
@@ -45,7 +46,7 @@ fun ConsentScreen(user: NuphosUser) {
 @Composable
 fun ConsentRecoveryScreen(user: NuphosUser) {
     val auth = LocalAuthSession.current
-    var account by remember(auth.generation) { mutableStateOf(false) }
+    var account by rememberSaveable(auth.generation) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(stringResource(R.string.profile_consent_recovery_title), style = MaterialTheme.typography.headlineMedium)

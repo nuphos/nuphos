@@ -12,6 +12,8 @@ import { errorHandler } from '@/lib/errors'
 import { mintCliToken } from '@/lib/identity/cli-tokens'
 import { teams, users } from '@/lib/identity/shared'
 
+import { answered } from '../../../desktop/electron/vault/turn-seal.ts'
+
 import { agent } from './agent'
 
 const PLAIN = new ObjectId()
@@ -230,6 +232,22 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a transcript upload in an encryp
     ],
   ])('stores only the known fields of %o', async (sent, kept) => {
     expect((await upload(ENCRYPTED, [sent])).parts).toEqual([kept])
+  })
+
+  test('takes a tool answer with a picture as a computer seals it', async () => {
+    const output = answered(
+      [
+        { type: 'text', text: 'fictional words' },
+        { type: 'image', data: 'iVBORw0KGgo', mimeType: 'image/png' },
+      ],
+      () => SEALED,
+    )
+
+    expect(
+      await upload(ENCRYPTED, [
+        { type: 'tool-Bash', toolCallId: 'c', state: 'output-available', input: {}, output },
+      ]),
+    ).toMatchObject({ status: 200, stored: 1 })
   })
 
   test('takes memory labels from the server only', async () => {

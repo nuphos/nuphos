@@ -1,6 +1,6 @@
 import { AppError } from '@/lib/errors'
 
-import { runtimeProductStateMessage } from './openab-acp-errors'
+import { runtimeProductStateMessage, turnFailureCause } from './openab-acp-errors'
 
 export const CONTEXT_TOO_LONG_MESSAGE =
   'This conversation is too long for the model. Start a new Task, or switch to a model with a larger context.'
@@ -119,4 +119,9 @@ export function plainTurnFailure(error: unknown): string | undefined {
   return error instanceof AppError && error.code === 'attachment_failed'
     ? error.message
     : runtimeProductStateMessage(error)
+}
+
+/** The known cause that ended a turn; `cli` is the agent's CLI failing to start. */
+export function interruptedTurnCause(error: unknown) {
+  return userSetupFailure(error) === 'agent_cli_unstartable' ? 'cli' : turnFailureCause(error)
 }

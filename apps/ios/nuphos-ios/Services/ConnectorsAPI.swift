@@ -158,7 +158,7 @@ enum ConnectorsAPI {
             request.httpBody = try JSONEncoder().encode(body)
         }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw NuphosAPI.Failure.invalidResponse }
 
         switch http.statusCode {

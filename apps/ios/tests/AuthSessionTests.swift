@@ -200,6 +200,10 @@ import Foundation
         // The answer after an update that shows a new notice: not agreed to yet, not turned off.
         await session.loadAIConsent()
         precondition(ComposerDrafts.clears == kept.0 + 1, "a notice not agreed to yet keeps the drafts")
+        AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: false, declined: true) }
+        await session.loadAIConsent()
+        precondition((ComposerDrafts.clears, TransferFiles.clears, BotShareSuggestions.forgets) == (kept.0 + 2, kept.1 + 2, kept.2 + 2),
+            "an answer that it was turned off clears local data, whatever was known before")
         AccountAPI.consentReply = nil
         AccountAPI.sentConsent = nil
     }

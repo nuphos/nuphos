@@ -624,7 +624,7 @@ final class DesktopSession {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = 40
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let json = try? JSONDecoder().decode(JSONValue.self, from: data)
         if (200..<300).contains(status), let display = json?["display"]?.numberValue { return Int(display) }
