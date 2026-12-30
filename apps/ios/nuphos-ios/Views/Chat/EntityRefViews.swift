@@ -313,6 +313,15 @@ enum OpeningEntity: Equatable {
     case read(ResolvedEntity)
 }
 
+extension OpeningEntity? {
+    /// Starts opening `ref`, unless an object is already open: one tap on a link can be reported twice, and the
+    /// second would close the sheet the first opened.
+    mutating func follow(_ ref: EntityRef) {
+        if case .read = self { return }
+        self = .link(ref)
+    }
+}
+
 extension View {
     /// Opens the object in `opening` where it lives: a Trigger among its Bot's, a Bot or Task as its chat, and
     /// a to-do or Inbox card in a sheet, as is a linked one the viewer cannot see. `onLink` opens a link in that

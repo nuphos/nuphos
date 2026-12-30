@@ -254,6 +254,7 @@ final class InboxUITests: XCTestCase {
 
         try openObject("trigger/trigger-nightly")
         XCTAssertTrue(app.staticTexts["trigger-instruction"].firstMatch.waitForExistence(timeout: 15), "The linked Trigger did not open")
+        XCTAssertFalse(app.staticTexts["trigger-instruction"].firstMatch.waitForNonExistence(timeout: 3), "The linked Trigger closed by itself")
 
         try openObject("todo/todo-gone")
         XCTAssertTrue(app.descendants(matching: .any)["Item unavailable"].waitForExistence(timeout: 15), "Nothing says it is unavailable")

@@ -217,7 +217,7 @@ struct InboxQuestionView: View {
 
     /// Nuphos pages and objects open in the app, as a conversation's links do; anything else leaves.
     private func open(link url: URL) {
-        if let ref = EntityRef(url: url) { opening = .link(ref) }
+        if let ref = EntityRef(url: url) { opening.follow(ref) }
         else if !PushNotifications.shared.open(url) { openURL(url) }
     }
 

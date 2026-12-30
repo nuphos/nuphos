@@ -25,7 +25,7 @@ struct InboxPage: View {
     @Environment(\.openURL) private var openURL
 
     private func open(_ url: URL) {
-        if let ref = EntityRef(url: url) { opening = .link(ref) }
+        if let ref = EntityRef(url: url) { opening.follow(ref) }
         else if !PushNotifications.shared.open(url) { openURL(url) }
     }
 

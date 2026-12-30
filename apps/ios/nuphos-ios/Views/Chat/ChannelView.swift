@@ -810,7 +810,7 @@ struct ChannelView: View {
 
     /// A question may name an object no post does, so it is read first.
     private func open(questionLink url: URL) {
-        if let ref = EntityRef(url: url) { opening = .link(ref) } else { open(link: url) }
+        if let ref = EntityRef(url: url) { opening.follow(ref) } else { open(link: url) }
     }
 }
 
