@@ -935,7 +935,7 @@ export function runShim({
           }
           if (seen.error) timing.error = seen.error
           const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
-            typeof value === 'string' ? redactKeys(value).slice(0, 300) : value,
+            typeof value === 'string' ? redactKeys(value) : value,
           )
           log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
