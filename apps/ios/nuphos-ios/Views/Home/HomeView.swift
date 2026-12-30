@@ -189,6 +189,8 @@ struct HomeView: View {
                             showNewTask = false
                         }))
                         .readableWidth()
+                        // Its room comes before the welcome's, so a long `@` list scrolls only when the page is full.
+                        .layoutPriority(1)
                     }
                     .background(Theme.chatCanvas)
                     .navigationTitle("New Task")

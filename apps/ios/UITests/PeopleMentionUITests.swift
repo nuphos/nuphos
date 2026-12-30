@@ -90,12 +90,6 @@ final class PeopleMentionUITests: XCTestCase {
     func testTheFirstPersonIsNeverUnderTheHeader() throws {
         let people = (1...6).map { member("p\($0)", "Person \($0)") }
         try openChat(here: [me] + (1...6).map { "p\($0)" }, team: [member(me, "Jordan Lee")] + people)
-        let first = row("Person 1", "p1@example.com")
-        let checkFirst = { (rows: String) in
-            XCTAssertTrue(first.waitForExistence(timeout: 10), "\(rows) rows: `@` does not offer the other people in the chat")
-            XCTAssertGreaterThanOrEqual(first.frame.minY, self.app.navigationBars.firstMatch.frame.maxY, "\(rows) rows: the header covers the first person")
-            XCTAssertTrue(first.isHittable, "\(rows) rows: the first person cannot be tapped")
-        }
         type("@")
         checkFirst("Nine")
         type("p") // Six people, Launch planner and Sign-in helper.
@@ -107,6 +101,55 @@ final class PeopleMentionUITests: XCTestCase {
         shot("people-mention-seven")
         first.tap()
         assertField("@Person 1 ")
+    }
+
+    /// Fewer rows are taller at the largest text size, so there the list scrolls too.
+    func testTheFirstPersonIsNeverUnderTheHeaderAtTheLargestText() throws {
+        let people = (1...4).map { member("p\($0)", "Person \($0)") }
+        try openChat(here: [me] + (1...4).map { "p\($0)" }, team: [member(me, "Jordan Lee")] + people,
+                     arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        type("@p") // Four people, Launch planner and Sign-in helper.
+        checkFirst("Six")
+        shot("people-mention-largest-text")
+        type("erson") // The people only.
+        XCTAssertTrue(helper.waitForNonExistence(timeout: 5), "Typing did not narrow the list")
+        checkFirst("Four")
+        let low = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -40))
+        let high = app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
+        let last = row("Person 4", "p4@example.com")
+        for _ in 0..<8 where !last.isHittable { low.press(forDuration: 0.05, thenDragTo: high) }
+        XCTAssertTrue(last.isHittable, "The last person cannot be reached")
+        for _ in 0..<8 where !first.isHittable { high.withOffset(CGVector(dx: 0, dy: 30)).press(forDuration: 0.05, thenDragTo: low) }
+        first.tap()
+        assertField("@Person 1 ")
+    }
+
+    /// Tapping the field restarts the read of the chat's people. The one it gave up must not count as a chat of only Bots.
+    func testTappingTheFieldWhilePeopleLoadStillListsThem() throws {
+        try openChat(here: [me, "riley"], team: [member(me, "Jordan Lee"), member("riley", "Riley Chen")])
+        // The Bots are known from here on, so only the people are still to come when the chat opens again.
+        type("@")
+        XCTAssertTrue(planner.waitForExistence(timeout: 10), "`@` does not offer the chat's Bot")
+        type(XCUIKeyboardKey.delete.rawValue)
+        app.navigationBars.buttons["BackButton"].tap()
+        let entry = app.staticTexts["Launch review"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 10))
+        try slowPeople()
+        entry.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        type("@")
+        let riley = row("Riley Chen", "riley@example.com")
+        let deadline = Date().addingTimeInterval(20)
+        while !riley.exists, Date() < deadline {
+            // Asked again, so a list that opens between the two questions does not count.
+            if planner.exists, !riley.exists {
+                shot("people-mention-only-bots-while-loading")
+                return XCTFail("`@` lists the Bots as if no one else were in the chat")
+            }
+        }
+        XCTAssertTrue(riley.exists, "The people never came")
+        XCTAssertTrue(planner.exists, "The chat's Bot is not listed with the people")
     }
 
     func testAChatOfOnlyBotsIsUnchanged() throws {
@@ -124,6 +167,8 @@ final class PeopleMentionUITests: XCTestCase {
     // MARK: - Fixture
 
     private var planner: XCUIElement { row("Launch planner", "Claude Code") }
+    private var helper: XCUIElement { row("Sign-in helper", "Claude Code") }
+    private var first: XCUIElement { row("Person 1", "p1@example.com") }
     private var field: XCUIElement { [app.textFields.firstMatch, app.textViews.firstMatch].first { $0.exists } ?? app.textFields.firstMatch }
 
     private func row(_ title: String, _ detail: String) -> XCUIElement {
@@ -138,11 +183,17 @@ final class PeopleMentionUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, expected, message, line: line)
     }
 
+    private func checkFirst(_ rows: String, line: UInt = #line) {
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "\(rows) rows: `@` does not offer the other people in the chat", line: line)
+        XCTAssertGreaterThanOrEqual(first.frame.minY, app.navigationBars.firstMatch.frame.maxY, "\(rows) rows: the header covers the first person", line: line)
+        XCTAssertTrue(first.isHittable, "\(rows) rows: the first person cannot be tapped", line: line)
+    }
+
     private func member(_ id: String, _ name: String, username: String = "") -> [String: Any] {
         ["id": id, "name": name, "email": "\(id)@example.com", "username": username, "avatarURL": "", "role": "MEMBER"]
     }
 
-    private func openChat(here: [String], team members: [[String: Any]]) throws {
+    private func openChat(here: [String], team members: [[String: Any]], arguments: [String] = []) throws {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -169,7 +220,7 @@ final class PeopleMentionUITests: XCTestCase {
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
 
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"] + arguments
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path, "NUPHOS_PREVIEW_REQUESTS": sent.path]
         app.launch()
         let entry = app.staticTexts["Launch review"].firstMatch
@@ -177,6 +228,17 @@ final class PeopleMentionUITests: XCTestCase {
         XCTAssertTrue(app.collectionViews["chat.transcript"].cells.firstMatch.waitForExistence(timeout: 10), "The chat did not load")
         field.tap()
         if app.buttons["Continue"].waitForExistence(timeout: 2) { app.buttons["Continue"].tap() }
+    }
+
+    /// From now on the chat's people take four seconds. The app reads the file at every request.
+    private func slowPeople() throws {
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
+        for key in ["GET /agent/conversations/\(chat)/participants", "GET /teams/\(team)/members"] {
+            var entry = try XCTUnwrap(responses[key] as? [String: Any], key)
+            entry["delayMs"] = 4000
+            responses[key] = entry
+        }
+        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
     }
 
     /// Sends the draft; what the app posted.
