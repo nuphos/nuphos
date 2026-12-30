@@ -90,7 +90,7 @@ test('Grok’s channel calls reach the backend as the tool and its input', async
     CHANNEL_TOOLS.map((tool) => ({
       title: `mcp__nuphos-tools__${tool}`,
       rawInput: { channelId: 'c1' },
-      name: undefined,
+      name: `mcp__nuphos-tools__${tool}`,
     })),
   )
 })
