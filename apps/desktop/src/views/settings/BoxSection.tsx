@@ -10,6 +10,7 @@ import { t } from '../../i18n'
 import { isThisComputer } from '../../lib/agentName'
 
 import { DeskShelf } from './BoxDeskShelf'
+import { hereFirst } from './boxDeskShelfModel'
 import {
   BOX_METRICS_POLL_MS,
   boxAgents,
@@ -96,7 +97,9 @@ export function BoxSection({
   }, [list, teamId])
 
   // Everything ever registered stays listed; only its status follows presence.
-  const owned = list?.devices ?? []
+  const isHere = (device: AgentDevice) =>
+    isThisComputer(thisComputer, { userId: device.ownerUserId, deviceId: device.deviceId })
+  const owned = hereFirst(list?.devices ?? [], isHere)
   // Members cannot create a Box: say who can, where the button would be.
   const admin = useAdminName(teamId, !canCreate && Boolean(list?.boxAvailable))
 
@@ -144,10 +147,7 @@ export function BoxSection({
             <DeskShelf>
               {owned.map((device) => (
                 <BoxRow
-                  thisComputer={isThisComputer(thisComputer, {
-                    userId: device.ownerUserId,
-                    deviceId: device.deviceId,
-                  })}
+                  thisComputer={isHere(device)}
                   // One machine signed in with two accounts is listed once for each.
                   key={`${device.ownerUserId}:${device.deviceId}`}
                   teamId={teamId}
