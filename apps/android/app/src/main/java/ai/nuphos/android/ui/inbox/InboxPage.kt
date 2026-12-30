@@ -6,13 +6,7 @@ import ai.nuphos.android.session.BotQuestions
 import ai.nuphos.android.session.returnTime
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.chat.rememberLinkHandler
-import ai.nuphos.android.ui.chats.DecisionSheet
-import ai.nuphos.android.ui.chats.DecisionPage
-import ai.nuphos.android.ui.chats.summary
-import ai.nuphos.android.ui.chats.kindLabel
-import ai.nuphos.android.ui.theme.LocalAttention
-import ai.nuphos.android.ui.LocalAgentStore
-import androidx.compose.ui.unit.sp
+import ai.nuphos.android.ui.chats.BotQuestionCard
 import ai.nuphos.android.ui.chats.rememberQuestionConnect
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.PageEmptyState
@@ -21,6 +15,7 @@ import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -65,11 +61,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
@@ -78,57 +76,26 @@ import java.time.Instant
 /** Questions grouped by their Bot or Task, with one answer card open at a time. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean) {
+fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean, onDetail: (Boolean) -> Unit = {}) {
+    val scope = rememberCoroutineScope()
     val openLink = rememberLinkHandler(nav)
     val connect = key(inbox?.workspaceId) { rememberQuestionConnect(inbox, allowed) }
-    InboxContent(inbox, allowed, { nav.navigate("conversation/${it.sessionId}") }, openLink, connect,
-        LocalAgentStore.current.channels.mapNotNull { c -> c.botId?.let { it to c.title } }.toMap())
-}
-
-@Composable
-internal fun InboxContent(inbox: OpenQuestions?, allowed: () -> Boolean, onOpen: (BotQuestion) -> Unit,
-    openLink: (String) -> Unit, connect: (BotQuestion) -> Unit, chats: Map<String, String>) {
-    val scope = rememberCoroutineScope()
     val detailsState = key(inbox?.workspaceId) { rememberSaveableStateHolder() }
+    var selectedId by rememberSaveable(inbox?.workspaceId) { mutableStateOf<String?>(null) }
     val listState = key(inbox?.workspaceId) { rememberLazyListState() }
     val questions = inbox?.waiting.orEmpty()
-    // Removing a group's newest card must not move the remaining cards past other groups.
-    var sourceOrder by rememberSaveable(inbox?.workspaceId) { mutableStateOf(arrayListOf<String>()) }
-    val positions = sourceOrder.withIndex().associate { it.value to it.index }
-    val groups = BotQuestions.grouped(questions).sortedBy { positions[it.first().sourceId] ?: Int.MAX_VALUE }
-    var round by rememberSaveable(inbox?.workspaceId) { mutableStateOf(arrayListOf<String>()) }
-    var cursor by rememberSaveable(inbox?.workspaceId) { mutableStateOf(0) }
-    fun review(cards: List<BotQuestion>) {
-        sourceOrder = ArrayList(groups.map { it.first().sourceId })
-        cursor = 0
-        round = ArrayList(cards.map { it.id })
+    val groups = BotQuestions.grouped(questions)
+    val selected = questions.firstOrNull { it.id == selectedId }
+
+    LaunchedEffect(inbox, selectedId, selected) {
+        if (inbox?.loaded == true && selected == null) selectedId = null
     }
-    val byId = questions.associateBy { it.id }
-    // The order is fixed at entry. New arrivals wait for the next lap.
-    val index = (cursor until round.size).firstOrNull { round[it] in byId }
-    val selected = index?.let { byId[round[it]] }
-    fun finish() { round = arrayListOf(); cursor = 0 }
-    LaunchedEffect(inbox, selected, round) {
-        if (inbox?.loaded == true && selected == null && round.isNotEmpty()) finish()
-    }
-    LaunchedEffect(index, selected?.id) {
-        if (index != null && cursor < index) cursor = index
-    }
-    if (inbox != null && selected != null) DecisionSheet(::finish) {
-        detailsState.SaveableStateProvider(selected.id) {
-            fun advance() { cursor = index + 1 }
-            DecisionPage(selected, onClose = ::finish, onOpen = { finish(); onOpen(selected) },
-                onLink = { finish(); openLink(it) },
-                onAnswer = { if (allowed()) { inbox.answer(selected, it, scope, inInbox = true); advance() } },
-                onForm = { if (allowed()) { inbox.answer(selected, it, scope, inInbox = true); advance() } },
-                onConnect = { connect(selected) },
-                onDismiss = { if (allowed()) { inbox.dismiss(selected, it, scope); advance() } },
-                onLater = { if (allowed()) { inbox.snooze(selected, it, scope); advance() } },
-                position = if (round.size > 1) stringResource(R.string.decision_card, index + 1, round.size) else null,
-                onSkip = if (round.size > 1) ::advance else null,
-                failure = inbox.failures[selected.id], askReason = true, inInbox = true)
-        }
-    }
+    BackHandler(enabled = selected != null) { selectedId = null }
+    // The page pushed over the Home bar, as on iOS: Home leaves its own bar to the detail's.
+    val detail = selected != null
+    LaunchedEffect(detail) { onDetail(detail) }
+    DisposableEffect(Unit) { onDispose { onDetail(false) } }
+
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("inbox")) {
         when {
@@ -150,6 +117,39 @@ internal fun InboxContent(inbox: OpenQuestions?, allowed: () -> Boolean, onOpen:
                     }
                 }
             }
+            selected != null -> detailsState.SaveableStateProvider(selected.id) {
+                fun advance() {
+                    val ordered = groups.flatten()
+                    val index = ordered.indexOfFirst { it.id == selected.id }
+                    selectedId = (ordered.getOrNull(index + 1) ?: ordered.firstOrNull())
+                        ?.takeUnless { it.id == selected.id }?.id
+                }
+
+                InboxQuestionDetail(
+                    selected,
+                    failure = inbox.failures[selected.id],
+                    onBack = { selectedId = null },
+                    onOpen = { nav.navigate("conversation/${selected.sessionId}") },
+                    onLink = openLink,
+                    onAnswer = { answer -> if (allowed()) {
+                        advance()
+                        inbox.answer(selected, answer, scope, inInbox = true)
+                    } },
+                    onForm = { body -> if (allowed()) {
+                        advance()
+                        inbox.answer(selected, body, scope, inInbox = true)
+                    } },
+                    onConnect = { connect(selected) },
+                    onDismiss = { reason -> if (allowed()) {
+                        advance()
+                        inbox.dismiss(selected, reason, scope)
+                    } },
+                    onSnooze = { until -> if (allowed()) {
+                        advance()
+                        inbox.snooze(selected, until, scope)
+                    } },
+                )
+            }
             // No pull to refresh, as iOS's Inbox: it reloads quietly whenever Home comes back, 16 under the bar.
             else -> Box(Modifier.fillMaxSize()) {
                 val chrome = LocalNuphosChromeInsets.current
@@ -165,16 +165,11 @@ internal fun InboxContent(inbox: OpenQuestions?, allowed: () -> Boolean, onOpen:
                     groups.forEachIndexed { index, group ->
                         val source = group.first()
                         item(key = "source:${source.sourceId}") {
-                            InboxSource(source, chats[source.sourceId], group.size,
-                                Modifier.padding(top = if (index == 0) 0.dp else InboxMetrics.groupGap)) {
-                                review(group)
-                            }
+                            InboxSource(source, Modifier.padding(top = if (index == 0) 0.dp else InboxMetrics.groupGap))
                         }
                         itemsIndexed(group, key = { _, it -> it.id }) { row, question ->
                             InboxRow(question, first = row == 0, last = row == group.lastIndex,
-                                failure = inbox.failures[question.id]) {
-                                    review(listOf(question))
-                                }
+                                failure = inbox.failures[question.id]) { selectedId = question.id }
                         }
                     }
                     if (inbox.snoozed.isNotEmpty()) item(key = "snoozed") {
@@ -205,7 +200,7 @@ private object InboxMetrics {
 
 /** iOS `InboxSource`: the Bot's face or the Task's runtime mark at 18, and its name in 13 semibold. */
 @Composable
-private fun InboxSource(question: BotQuestion, chat: String?, count: Int, modifier: Modifier = Modifier, onReview: () -> Unit) {
+private fun InboxSource(question: BotQuestion, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth()
             .padding(start = InboxMetrics.margin + 4.dp, end = InboxMetrics.margin, bottom = InboxMetrics.headerGap)
@@ -214,13 +209,8 @@ private fun InboxSource(question: BotQuestion, chat: String?, count: Int, modifi
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AgentAvatar(question.sourceId, question.sourceBot?.agentRuntime ?: question.runtime, size = 18.dp, showBadge = false)
-        Text(listOfNotNull(question.sourceTitle, chat?.takeIf { it.isNotBlank() && it != question.sourceTitle }).joinToString(" · "), style = IosText.footnote.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (count > 1) {
-            Text(pluralStringResource(R.plurals.decision_review_group, count, count), Modifier.heightIn(min = 32.dp).clickable(role = Role.Button, onClick = onReview)
-                .testTag("inbox-review-group").wrapContentHeight(Alignment.CenterVertically),
-                color = LocalAttention.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        }
+        Text(question.sourceTitle, style = IosText.footnote.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -246,16 +236,13 @@ private fun InboxRow(question: BotQuestion, first: Boolean, last: Boolean, failu
         Column(Modifier.fillMaxWidth().heightIn(min = InboxMetrics.rowHeight).padding(horizontal = InboxMetrics.inset),
             verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f).heightIn(min = 64.dp).padding(vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-                    Text(question.request.question, Modifier.testTag("inbox-question-text"), color = heading,
-                        fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val meta = listOfNotNull(question.title.takeIf { question.sessionId != question.sourceId }, question.kindLabel())
-                        .joinToString(" · ").ifBlank { question.summary.orEmpty() }
-                    if (meta.isNotBlank()) Text(meta, color = faint, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val line = buildAnnotatedString {
+                    withStyle(SpanStyle(color = heading)) { append(question.request.question) }
+                    // A Bot's group names the Task that asked after the question, as on Desktop.
+                    if (question.sourceBot != null) withStyle(SpanStyle(color = faint)) { append(" · ${question.title}") }
                 }
-                val count = question.form?.size ?: 1
-                if (count > 1) Text(pluralStringResource(R.plurals.decision_questions, count, count), color = LocalAttention.current, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(line, Modifier.weight(1f).testTag("inbox-question-text"), style = IosText.subheadline,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // `LucideIcon("chevron-right")` keeps its 16pt frame: the `.font` iOS sets does not size an image.
                 Icon(painterResource(R.drawable.chats_lucide_chevron_right), null,
                     Modifier.size(16.dp).testTag("inbox-chevron"), tint = faint)
