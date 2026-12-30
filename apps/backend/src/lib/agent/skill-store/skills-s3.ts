@@ -114,7 +114,7 @@ export class SkillsS3Client {
     return out
   }
 
-  async listUnderPrefix(prefix: string): Promise<SkillS3Object[]> {
+  async listUnderPrefix(prefix: string, signal?: AbortSignal): Promise<SkillS3Object[]> {
     const out: SkillS3Object[] = []
     let continuationToken: string | undefined
 
@@ -125,6 +125,7 @@ export class SkillsS3Client {
           Prefix: prefix,
           ContinuationToken: continuationToken,
         }),
+        { abortSignal: signal },
       )
 
       for (const obj of page.Contents ?? []) {
@@ -140,20 +141,21 @@ export class SkillsS3Client {
 
   async getObjectBody(
     key: string,
-    options?: { ifMatch: string; maxBytes: number },
+    options?: { ifMatch?: string; maxBytes?: number; signal?: AbortSignal },
   ): Promise<Buffer> {
     const out = await this.reader.send(
       new GetObjectCommand({
         Bucket: this.bucket,
         Key: key,
-        IfMatch: options ? `"${options.ifMatch}"` : undefined,
+        IfMatch: options?.ifMatch ? `"${options.ifMatch}"` : undefined,
       }),
+      { abortSignal: options?.signal },
     )
 
     if (!out.Body) {
       throw new AppError(404, 'skill_object_not_found', `S3 object not found: ${key}`)
     }
-    if (!options) return Buffer.from(await out.Body.transformToByteArray())
+    if (!options?.maxBytes) return Buffer.from(await out.Body.transformToByteArray())
     const chunks: Uint8Array[] = []
     let size = 0
 
