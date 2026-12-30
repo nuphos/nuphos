@@ -79,7 +79,7 @@ enum LocalAgentTests {
         if RuntimeInstance.devicesToRead(runtime, runtimes: store.runtimes, error: nil) != nil {
             await store.loadAgentDevices(metrics: false)
         }
-        let ask = ChatRow.failed.signInAsk(error: AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription, runtimeId: runtime,
+        let ask = ChatRow.failed(error: AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription).signInAsk(error: AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription, runtimeId: runtime,
                                            runtimes: store.runtimes, devices: store.agentDevicesLoaded ? store.agentDevices : nil,
                                            isAdministrator: false)
         #expect(ask == nil, "Someone who manages the computer signs it in")
@@ -112,7 +112,7 @@ enum LocalAgentTests {
         let runtimes = [RuntimeInstance(id: runtime, provider: .claudeCode, label: "Claude Code", status: .active, kind: "local",
                                         local: .init(ownerUserId: "u2", deviceId: "dev1", deviceLabel: "Studio Mac", signedIn: false))]
         func ask(_ access: String, error: String? = AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription) -> String? {
-            ChatRow.failed.signInAsk(error: error, runtimeId: runtime, runtimes: runtimes,
+            ChatRow.failed(error: error).signInAsk(error: error, runtimeId: runtime, runtimes: runtimes,
                                      devices: [AgentDevice(deviceId: "dev1", label: "Studio Mac", access: access, box: nil, metricsStatus: nil, metrics: nil)],
                                      isAdministrator: false)
         }

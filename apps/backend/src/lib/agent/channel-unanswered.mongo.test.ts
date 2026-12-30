@@ -46,7 +46,7 @@ async function silentTurnsFrom(
   }
 }
 
-async function say(channelId: string, text: string, index: number) {
+async function say(channelId: string, text: string, index: number, requestId?: string) {
   await agentMessages().insertOne({
     sessionId: channelId,
     userId: owner,
@@ -54,7 +54,7 @@ async function say(channelId: string, text: string, index: number) {
     messageId: `m${String(index)}`,
     role: 'user',
     parts: [{ type: 'text', text }],
-    metadata: { version: 1, sender, source: 'nuphos', sentAt: new Date().toISOString() },
+    metadata: { version: 1, sender, source: 'nuphos', sentAt: new Date().toISOString(), requestId },
   } as never)
   await agentConversations().updateOne(
     { sessionId: channelId },
@@ -140,6 +140,23 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('reminders against a real MongoDB
     const stored = (await agentConversations().findOne({ sessionId: channels[0] }))!
 
     expect(stored.agentReminders?.[bots[0]!]).toEqual({ index: 2, count: MAX_REMINDERS })
+  })
+
+  // channel_read leaves out an answer to a card, so pointing there would show the post before it.
+  test('a long post is named for channel_read; a long answer to a card is carried whole', async () => {
+    const long = 'x'.repeat(30_000)
+    const bot = (await agentConversations().findOne({ sessionId: bots[0] }))!
+
+    started = []
+    await say(channels[0]!, long, 3)
+    await silentTurnsFrom(bot, [await wakeNotice(channels[0]!)])
+    expect(started[0]?.text).toContain('call channel_read with before 4 and limit 1')
+    expect(started[0]?.text).not.toContain(long)
+    started = []
+    await say(channels[0]!, long, 4, 'card')
+    await silentTurnsFrom(bot, [await wakeNotice(channels[0]!)])
+    expect(started[0]?.text).toContain(long)
+    expect(started[0]?.text).not.toContain('call channel_read')
   })
 
   test('lead-less group: every silent Bot is reminded, up to the cap, independently', async () => {

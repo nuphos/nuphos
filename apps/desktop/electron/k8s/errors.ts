@@ -182,8 +182,36 @@ function isDeadlineAbort(err: unknown): boolean {
   return e.name === 'AbortError' || e.name === 'TimeoutError' || e.type === 'aborted'
 }
 
+// Failures that happen before the request is sent, so trying again cannot apply
+// a change twice. Resets and timeouts on an open connection are left out, and so
+// are certificate errors.
+const NOT_SENT_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+])
+
+// Keep in sync with isNetworkError in src/api/errors.ts.
+const UNREACHABLE_MESSAGE =
+  "Can't reach this cluster's API server. Check your network connection or VPN, then try again."
+
+// fetch only says "fetch failed"; the system code is on its cause. A message
+// that already names its failure is left alone for the callers that read it.
+function isUnsentFetch(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { message?: unknown; cause?: { code?: unknown } }
+
+  if (e.message !== 'fetch failed') return false
+  const code = e.cause?.code
+
+  return (typeof code === 'string' && NOT_SENT_CODES.has(code)) || isPreRequestConnError(err)
+}
+
 /**
- * Turn a blown deadline into the actionable error, leaving anything else alone.
+ * Turn a blown deadline or a connection that never opened into the actionable error, leaving anything else alone.
  *
  * Exported because not every failure reaches a caller through `withAuthRetry`:
  * the shared informer's initial LIST rejects inside `ListWatch`, which reports
@@ -195,5 +223,8 @@ function isDeadlineAbort(err: unknown): boolean {
 export function translateK8sError(err: unknown): unknown {
   if (is401(err)) return new K8sUnauthorizedError()
 
-  return isDeadlineAbort(err) ? new K8sTimeoutError(REQUEST_TIMEOUT_MS) : err
+  if (isDeadlineAbort(err)) return new K8sTimeoutError(REQUEST_TIMEOUT_MS)
+
+  // A plain Error, so the screen shows the sentence without a class name.
+  return isUnsentFetch(err) ? new Error(UNREACHABLE_MESSAGE, { cause: err }) : err
 }

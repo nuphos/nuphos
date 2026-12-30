@@ -61,6 +61,15 @@ const layoutSchema = z
           .strict(),
       )
       .max(50),
+    /** Pinned Board runners, apart from `panels` so older desktops keep both. */
+    runners: z
+      .array(
+        z
+          .object({ boardId: z.string().min(1).max(64), itemId: z.string().min(1).max(64) })
+          .strict(),
+      )
+      .max(50)
+      .optional(),
     metrics: z
       .array(
         z

@@ -245,14 +245,14 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       return toolLog.list().length ? 'connection-lost-after-tools' : 'connection-lost'
     }
     await noteOutdated(err, args.endpoint.local)
-    const resent = resentAfter(err, args, { ...acc, tools: toolLog.list().length })
+    const redialing = handOff.waitsOutRedial(err)
+    const resent = redialing || resentAfter(err, args, { ...acc, tools: toolLog.list().length })
     const requeued = resent && (await handOff.requeue(prepared.carried, steered, false, err))
 
     if (!resent) await persistInterrupted(err)
-
     state.unbind()
     await clearActiveTurn()
-    if (!state.handedOff()) await fallBackAfterFailure(sessionId, err, actorUserId)
+    if (!state.handedOff() && !redialing) await fallBackAfterFailure(sessionId, err, actorUserId)
     // Handoff errors belong to the continuation; the original run is closed.
     if (!state.handedOff()) throw queuedRefusal(err, requeued)
     state.finish(queuedRefusal(err, requeued))

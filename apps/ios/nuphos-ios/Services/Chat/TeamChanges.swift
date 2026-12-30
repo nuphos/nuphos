@@ -19,6 +19,7 @@ enum TeamChanges {
             request.setValue("text/event-stream", forHTTPHeaderField: "accept")
             request.setValue("identity", forHTTPHeaderField: "accept-encoding")
             request.setValue(AgentChatAPI.clientVersion, forHTTPHeaderField: "x-atlas-client")
+            request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
             request.timeoutInterval = 60
             let started = ContinuousClock.now
             do {
