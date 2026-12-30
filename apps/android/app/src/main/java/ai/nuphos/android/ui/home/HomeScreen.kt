@@ -66,7 +66,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import ai.nuphos.android.session.OpenQuestions
+import ai.nuphos.android.ui.chats.rememberQuestionConnect
+import ai.nuphos.android.ui.inbox.InboxDecision
+import ai.nuphos.android.ui.inbox.InboxPage
+import ai.nuphos.android.ui.inbox.InboxSelection
+import ai.nuphos.android.ui.inbox.rememberInboxSelection
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -367,6 +375,18 @@ fun HomeRoute(
         val boards = remember(token, agentStore.selectedTeam?.id) {
             agentStore.selectedTeam?.let { TeamBoardsStore(TeamBoardsApi(token, it.id)) }
         }
+        val homePage = rememberHomePage(user.id, startOnChats = true)
+        val inbox = rememberHomeInbox(agentStore)
+        val inboxSelection = rememberInboxSelection(inbox)
+        val onInbox = HomePage.fromRoute(homePage.value) == HomePage.Inbox
+        val canAnswer = rememberInboxAccess()
+        val connectFromInbox = key(inbox?.workspaceId) { rememberQuestionConnect(inbox, canAnswer) }
+        val inboxDetail by rememberUpdatedState<@Composable () -> Unit> {
+            InboxDecision(inbox, inboxSelection, nav, canAnswer, inline = true, connect = connectFromInbox)
+        }
+        LaunchedEffect(onInbox, inboxSelection) {
+            if (!onInbox) inboxSelection.finish()
+        }
         LaunchedEffect(showingDetail) {
             if (!showingDetail && !membershipsLoading) agentStore.refreshOnResume()
         }
@@ -384,13 +404,16 @@ fun HomeRoute(
                             selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer,
                             boards = boards, wide = wide, detailEmpty = !showingDetail,
                             selectedBoardId = entry?.arguments?.getString("boardId"),
+                            homePage = homePage, inbox = inbox, inboxSelection = inboxSelection,
                             assistVoice = assistVoice, onAssistVoiceOpened = { assistVoice = 0 })
                     }
                 },
                 detailPane = {
                     NavHost(nav, startDestination = "home") {
                         composable("home") {
-                            if (wide && !membershipsLoading) Column(Modifier.fillMaxSize().safeDrawingPadding().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp)) {
+                            if (wide && !membershipsLoading && HomePage.fromRoute(homePage.value) == HomePage.Inbox) {
+                                inboxDetail()
+                            } else if (wide && !membershipsLoading) Column(Modifier.fillMaxSize().safeDrawingPadding().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp)) {
                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     Text(stringResource(R.string.shell_start_new_task), style = MaterialTheme.typography.headlineSmall)
                                 }
@@ -453,10 +476,30 @@ fun HomeRoute(
                     }
                 },
             )
+            if (!wide && !showingDetail && !membershipsLoading && onInbox) {
+                InboxDecision(inbox, inboxSelection, nav, canAnswer, inline = false, connect = connectFromInbox)
+            }
             if (openingLink != null || openingNotification != null)
                 NuphosSpinner(Modifier.align(Alignment.Center))
         }
     }
+}
+
+@Composable
+private fun rememberHomePage(userId: String, startOnChats: Boolean): MutableState<String> =
+    rememberSaveable(userId) { mutableStateOf(if (startOnChats) HomePage.launch.route else HomePage.Agent.route) }
+
+@Composable
+private fun rememberHomeInbox(store: AgentStore): OpenQuestions? =
+    remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.openQuestions() }
+
+@Composable
+private fun rememberInboxAccess(): () -> Boolean {
+    val store = LocalAgentStore.current
+    val auth = LocalAuthSession.current
+    val consent = AiAccess.revision
+    val team = store.selectedTeam?.id
+    return { AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -476,10 +519,13 @@ internal fun HomeScreen(
     /** The system assist gesture to answer: open a new task and start voice input. */
     assistVoice: Long = 0,
     onAssistVoiceOpened: () -> Unit = {},
+    homePage: MutableState<String> = rememberHomePage(user.id, startOnChats),
+    inbox: OpenQuestions? = rememberHomeInbox(LocalAgentStore.current),
+    inboxSelection: InboxSelection? = null,
 ) {
     val store = LocalAgentStore.current
     val toolbarFocus = androidx.compose.ui.platform.LocalFocusManager.current
-    var page by rememberSaveable(user.id) { mutableStateOf(if (startOnChats) HomePage.launch.route else HomePage.Agent.route) }
+    var page by homePage
     val shares = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).incomingShares
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)
@@ -570,7 +616,6 @@ internal fun HomeScreen(
 
 
     // The workspace's open questions, polled while in the foreground as Desktop's badge is.
-    val inbox = remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.openQuestions() }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // An invitation can arrive while the app is open, so Home looks again each time it is shown.
     LaunchedEffect(invitations, lifecycle) {
@@ -603,8 +648,10 @@ internal fun HomeScreen(
         // a click handler across recompositions where `current` would be stale.
         if (destination == HomePage.fromRoute(page)) return
         page = destination.route
-        // As iOS, an open Board belongs to its tab.
-        if (nav.currentDestination?.route == BOARD_ROUTE) nav.popBackStack("home", false)
+        // An open Board belongs to its tab. Inbox uses the detail pane for its selected question.
+        if (nav.currentDestination?.route == BOARD_ROUTE || (wide && destination == HomePage.Inbox)) {
+            nav.popBackStack("home", false)
+        }
     }
 
     val readsBoards = current == HomePage.Boards && listVisible
@@ -764,11 +811,11 @@ internal fun HomeScreen(
                             AgentPage(nav = nav, selectedSessionId = selectedSessionId)
                         }
                         HomePage.Inbox -> {
-                            val consent = AiAccess.revision
-                            val team = store.selectedTeam?.id
-                            ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
-                                AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                            })
+                            val canAnswer = rememberInboxAccess()
+                            if (inboxSelection == null) InboxPage(inbox, nav, canAnswer)
+                            else InboxPage(inbox, inboxSelection, canAnswer, inline = wide) {
+                                if (wide) nav.popBackStack("home", false)
+                            }
                         }
                         HomePage.Boards -> TeamBoardsPage(boards, canEdit = store.selectedTeam?.canEdit == true, wide = wide,
                             selectedId = selectedBoardId, detailEmpty = detailEmpty) { id ->

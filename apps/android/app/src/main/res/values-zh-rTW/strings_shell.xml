@@ -177,4 +177,5 @@
     <string name="shell_step_up_title">確認是你本人</string>
     <string name="shell_step_up_body">請輸入驗證器 App 中的驗證碼以繼續。</string>
     <string name="shell_step_up_continue">繼續</string>
+    <string name="inbox_select_question">選擇要回答的問題</string>
 </resources>

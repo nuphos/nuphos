@@ -173,4 +173,5 @@
     <string name="shell_step_up_title">Confirma que eres tú</string>
     <string name="shell_step_up_body">Introduce un código de tu app de autenticación para continuar.</string>
     <string name="shell_step_up_continue">Continuar</string>
+    <string name="inbox_select_question">Selecciona una pregunta para responder</string>
 </resources>

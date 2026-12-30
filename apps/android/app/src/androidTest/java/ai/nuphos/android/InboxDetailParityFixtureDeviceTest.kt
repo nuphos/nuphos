@@ -1,6 +1,7 @@
 package ai.nuphos.android
 
 import ai.nuphos.android.data.Http
+import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.AgentConversationDetail
@@ -10,12 +11,17 @@ import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
+import ai.nuphos.android.ui.home.AdaptiveHomePanes
+import ai.nuphos.android.ui.inbox.InboxDecision
 import ai.nuphos.android.ui.inbox.InboxPage
+import ai.nuphos.android.ui.inbox.rememberInboxSelection
 import ai.nuphos.android.ui.theme.NuphosTheme
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -37,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -68,6 +76,11 @@ class InboxDetailParityFixtureDeviceTest {
         override suspend fun upload(attachments: List<ai.nuphos.android.model.ComposerAttachment>): String = error("Not posting in this fixture")
         override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
         override suspend fun pending() = asked
+
+        val answers = java.util.concurrent.LinkedBlockingQueue<Pair<String, JsonValue>>()
+        override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) {
+            answers.add(requestId to answer)
+        }
     }
 
     private fun yesNo(id: String, text: String, at: String, body: String? = null) =
@@ -131,6 +144,88 @@ class InboxDetailParityFixtureDeviceTest {
         second.assertIsSelected()
         send.assertIsEnabled()
         capture("decision")
+    }
+
+    @Test fun wideInboxSwitchesQuestionsAndKeepsSelectionWhenItBecomesCompact() {
+        org.junit.Assume.assumeTrue(inst.targetContext.resources.configuration.screenWidthDp >= 600)
+        val source = Source(asked)
+        val inbox = OpenQuestions(source)
+        runBlocking { inbox.refresh() }
+        val store = ai.nuphos.android.session.AgentStore("synthetic-no-credentials", inst.targetContext)
+        val wide = mutableStateOf(true)
+        val auth = (inst.targetContext.applicationContext as NuphosApplication).authSession
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
+                    val nav = rememberNavController()
+                    val selection = rememberInboxSelection(inbox)
+                    AdaptiveHomePanes(wide.value, showingDetail = false,
+                        listPane = {
+                            InboxPage(inbox, selection, { true }, inline = wide.value) {
+                                if (wide.value) nav.popBackStack("inbox", false)
+                            }
+                        },
+                        detailPane = {
+                            NavHost(nav, "inbox") {
+                                composable("inbox") {
+                                    if (wide.value) InboxDecision(inbox, selection, nav, { true }, inline = true, connect = {})
+                                }
+                                composable("conversation/{id}") {
+                                    androidx.compose.material3.Text("Opened ${it.arguments?.getString("id")}")
+                                }
+                            }
+                        })
+                    if (!wide.value) InboxDecision(inbox, selection, nav, { true }, inline = false, connect = {})
+                }
+            }
+        }
+        val region = "Which region should the docs site deploy to?"
+        val rotation = "Rotate the staging certificate tonight?"
+        compose.onNodeWithText("Select a question to answer").assertIsDisplayed()
+        capture("inbox-wide-empty")
+        compose.onNodeWithText(region).performClick()
+        compose.onNodeWithTag("decision-title").assertTextEquals(region)
+        val pane = compose.onNodeWithTag("inbox-decision-pane").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("inbox-list").bounds().right <= pane.bounds().left)
+        compose.onNode(hasTestTag("inbox-question") and hasText(rotation)).performClick()
+        compose.onNodeWithTag("decision-title").assertTextEquals(rotation)
+        compose.onNodeWithText("Yes").performClick()
+        compose.runOnIdle { wide.value = false }
+        compose.onNodeWithTag("inbox-decision-pane").assertDoesNotExist()
+        compose.onNodeWithTag("decision-title").assertTextEquals(rotation)
+        compose.onNodeWithText("Yes").assertIsSelected()
+        capture("inbox-compact")
+        compose.runOnIdle { wide.value = true }
+        compose.onNodeWithTag("inbox-decision-pane").assertIsDisplayed()
+        compose.onNodeWithText("Yes").assertIsSelected()
+        capture("inbox-wide")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(5_000) { source.answers.isNotEmpty() }
+        val (requestId, answer) = source.answers.remove()
+        assertEquals("q-cert", requestId)
+        assertEquals(JsonValue.obj("choices" to JsonValue.Arr(listOf(JsonValue.Str("Yes"))),
+            "answeredIn" to JsonValue.Str("inbox")), answer)
+        compose.onNodeWithText(rotation).assertDoesNotExist()
+        compose.onNodeWithText(region).performClick()
+        compose.onNodeWithTag("bot-question-from").performClick()
+        compose.onNodeWithText("Opened docs").assertIsDisplayed()
+        compose.onNodeWithTag("inbox-list").assertIsDisplayed()
+        compose.onNode(hasTestTag("inbox-question") and hasText("Plan the quarterly offsite")).performClick()
+        compose.onNodeWithTag("decision-title").assertTextEquals("Which days work?")
+        compose.onNodeWithTag("bot-question-other").performClick()
+        val answerField = compose.onNode(hasSetTextAction())
+        answerField.performClick().performTextInput("Thursday after lunch")
+        compose.runOnIdle { wide.value = false }
+        answerField.assertTextContains("Thursday after lunch")
+        compose.runOnIdle { wide.value = true }
+        answerField.assertTextContains("Thursday after lunch")
+        androidx.test.espresso.Espresso.pressBack()
+        if (compose.onAllNodesWithTag("decision-title").fetchSemanticsNodes().isNotEmpty()) {
+            // Back first hides the keyboard when it is showing.
+            answerField.assertTextContains("Thursday after lunch")
+            androidx.test.espresso.Espresso.pressBack()
+        }
+        compose.onNodeWithText("Select a question to answer").assertIsDisplayed()
     }
 
     @Test fun closingTheSheetReturnsToTheList() {

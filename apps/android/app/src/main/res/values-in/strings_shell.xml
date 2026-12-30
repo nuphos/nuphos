@@ -173,4 +173,5 @@
     <string name="shell_step_up_title">Konfirmasi bahwa ini Anda</string>
     <string name="shell_step_up_body">Masukkan kode dari aplikasi autentikator untuk melanjutkan.</string>
     <string name="shell_step_up_continue">Lanjutkan</string>
+    <string name="inbox_select_question">Pilih pertanyaan untuk dijawab</string>
 </resources>
