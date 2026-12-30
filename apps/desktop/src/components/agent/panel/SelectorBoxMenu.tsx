@@ -126,6 +126,7 @@ function AgentRow({
   selectDisabled?: boolean
   onSelect?: (runtimeId: string, access?: AgentDevice['access']) => void
 }) {
+  const selected = instance.id === selectedId
   const update = updates.get(instance.id)
   const quota = quotas?.get(instance.id)
   const problem = agentProblem(instance, quota, fixes.viewer)
@@ -143,9 +144,8 @@ function AgentRow({
 
   return (
     // Around the whole row, as ModelRow: the row takes the keyboard focus, not the figures in it.
-    <UsageTooltip quota={quota} side="right" triggerClassName="grid">
+    <UsageTooltip quota={quota} side="right" triggerClassName="grid grid-cols-1">
       <MenuItem
-        selected={instance.id === selectedId}
         disabled={Boolean(selectDisabled) || Boolean(instance.deletion)}
         icon={<AgentProviderIcon provider={instance.provider} className="h-3.5 w-3.5" />}
         // A row that cannot take a turn starts its fix instead.
@@ -163,6 +163,8 @@ function AgentRow({
             >
               {name}
             </span>
+            {/* Beside the name, as the current computer's: at the end it would move the usage. */}
+            {selected && <Check aria-label={t('Selected')} className="h-3 w-3 shrink-0" />}
             {problem
               ? problem.fix && <AgentFixChip fix={problem.fix} fixes={fixes} />
               : update && <AgentUpdateBadge update={update} actionable />}
@@ -204,7 +206,7 @@ export function SelectorBoxMenu({
   const sharedBy = sharedBoxOwner(group, fixes.viewer.members)
   const diskHint = diskMeterHint(group)
   const { listed: runnable, signIn } = signInChoices(group.agents, quotas, selectedId)
-  const { listed, outOfQuota } = quotaChoices(runnable, quotas, selectedId)
+  const { listed, outOfQuota } = quotaChoices(runnable, quotas)
   const rowProps = {
     selectedId,
     access: group.device?.access,

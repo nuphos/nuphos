@@ -1,10 +1,11 @@
 // #7289: the runtime menu runs each runtime on one line by the share left in its tightest window,
-// ends the list with the used-up ones in their own group and keeps the selected one first.
+// ends the list with the used-up ones in their own group. Picking one moves its check and no row.
 import { computerWithUsage } from '../channel-helpers.ts'
 import { artifacts } from '../processes.ts'
 import { newTask, pickInRow } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
+import { checkFit } from './runtime-menu-fit.ts'
 import { check, labelStyle, modelLabelStyle } from './runtime-usage-rows.ts'
 
 import type { Scenario } from '../ui.ts'
@@ -48,13 +49,15 @@ export async function settled(page: Page) {
     console.log(`#7289 settled: 2 s cap hit, still running ${JSON.stringify(left)}`)
 }
 
-/** Each row of the computer's submenu as it reads, top to bottom, with its laid-out height, which
- *  the menu's opening scale does not change. */
+/** Each row of the computer's submenu as it reads, top to bottom, with its check and its laid-out
+ *  height, which the menu's opening scale does not change. */
 const menuRows = (submenu: Locator) =>
   submenu.evaluate((root) =>
     [...root.querySelectorAll('[role="menuitem"]')].map((el) => ({
+      name: el.querySelector('.truncate')?.textContent ?? '',
       text: el.textContent ?? '',
       height: (el as HTMLElement).offsetHeight,
+      checked: el.querySelector('svg.lucide-check') !== null,
     })),
   )
 
@@ -70,14 +73,6 @@ const usedUpGroup = (submenu: Locator) =>
     return {
       label: label?.textContent ?? '',
       rows: rows.map((el) => el.textContent ?? ''),
-      // Every reset stays inside the menu.
-      inside: rows.every((row) =>
-        [...row.querySelectorAll('svg.lucide-rotate-cw')].every(
-          (el) =>
-            (el.parentElement?.getBoundingClientRect().right ?? 0) <=
-            root.getBoundingClientRect().right,
-        ),
-      ),
     }
   })
 
@@ -109,7 +104,7 @@ export async function closeMenus(page: Page) {
   await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 5_000 })
 }
 
-type Row = { text: string; height: number }
+type Row = { name: string; text: string; height: number; checked: boolean }
 
 const indexOf = (rows: Row[], name: RegExp) => rows.findIndex((row) => name.test(row.text))
 const textOf = (rows: Row[], name: RegExp) => rows[indexOf(rows, name)]?.text ?? ''
@@ -160,7 +155,7 @@ async function checkShares(submenu: Locator) {
 }
 
 /** Codex and Antigravity, used up, end the list in one group with their resets. */
-async function checkUsedUp(submenu: Locator, rows: Row[], modelLabel: string) {
+async function checkUsedUp(submenu: Locator, rows: Row[], modelLabel: string, when: string) {
   const usedUp = await usedUpGroup(submenu)
   const at = (name: RegExp) => indexOf(rows, name)
   const listedLast = Math.max(at(/Week.*75%/u), at(/^Grok/u), at(/^Claude Code/u))
@@ -180,7 +175,7 @@ async function checkUsedUp(submenu: Locator, rows: Row[], modelLabel: string) {
     ),
     usedUp.rows,
   )
-  check('no reset overflows the menu', usedUp.inside, usedUp.rows)
+  await checkFit(submenu, when)
   const label = await labelStyle(submenu.getByText('Out of quota', { exact: true }))
 
   console.log(`#7289 group label: ${label}; the model picker's: ${modelLabel}`)
@@ -242,29 +237,28 @@ async function checkHover(page: Page, submenu: Locator, rows: Row[]) {
   await page.getByText(/^Weekly · Opus: 12% left/u).waitFor({ state: 'hidden', timeout: 5_000 })
 }
 
-/** The selected runtime stays first and listed, used up or not; the group keeps the rest. */
-async function checkSelected(page: Page, rows: Row[]) {
-  await pickInRow(page, COMPUTER, /^Codex/)
-  const submenu = await openSubmenu(page)
-  const picked = await menuRows(submenu)
-  const rest = await usedUpGroup(submenu)
-  const grouped = rows[indexOf(rows, /^Codex/u)]
+/** Picking a runtime, used up or with usage left, moves its check and leaves every row in place. */
+async function checkSelected(page: Page, rows: Row[], modelLabel: string) {
+  const placed = (all: Row[]) => JSON.stringify(all.map(({ name, height }) => [name, height]))
 
-  check(
-    'selected Codex stays first, with its reset, and the group holds one',
-    new RegExp(`^Codex${RESET}`, 'u').test(picked[0]?.text ?? '') &&
-      rest.label === 'Out of quota' &&
-      rest.rows.length === 1 &&
-      /^Antigravity/u.test(rest.rows[0] ?? ''),
-    { picked, rest },
-  )
-  check(
-    'selected Codex keeps the height it had in the group',
-    picked[0]?.height === grouped?.height,
-    [picked[0], grouped],
-  )
-  await settled(page)
-  await page.screenshot({ path: `${artifacts}/runtime-menu-selected-light.png` })
+  for (const name of ['Codex', 'Grok Build']) {
+    await pickInRow(page, COMPUTER, new RegExp(`^${name}`))
+    const submenu = await openSubmenu(page)
+
+    await settled(page)
+    const picked = await menuRows(submenu)
+
+    check(`selecting ${name} moves no row`, placed(picked) === placed(rows), { rows, picked })
+    check(
+      `${name} alone is checked`,
+      picked.every((row) => row.checked === (row.name === name)),
+      picked,
+    )
+    await checkShares(submenu)
+    await checkUsedUp(submenu, picked, modelLabel, `${name} selected`)
+    if (name === 'Codex')
+      await page.screenshot({ path: `${artifacts}/runtime-menu-selected-light.png` })
+  }
   await closeMenus(page)
 }
 
@@ -280,15 +274,16 @@ const scenario: Scenario = {
       const submenu = await openSubmenu(page)
 
       await page.waitForTimeout(800)
+      await settled(page)
       const rows = await menuRows(submenu)
 
       checkOrder(rows)
       await checkShares(submenu)
-      await checkUsedUp(submenu, rows, modelLabel)
+      await checkUsedUp(submenu, rows, modelLabel, 'as opened')
       await checkLevels(page, submenu)
       await shootThemes(page)
       await checkHover(page, submenu, rows)
-      await checkSelected(page, rows)
+      await checkSelected(page, rows, modelLabel)
     } finally {
       forget()
     }

@@ -10,6 +10,7 @@ import { newTask, pickInRow } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
 import { closeMenus, openSubmenu, settled, theme } from './runtime-menu-1-quota-order.ts'
+import { checkFit } from './runtime-menu-fit.ts'
 import { check } from './runtime-usage-rows.ts'
 
 import type { Scenario } from '../ui.ts'
@@ -126,9 +127,9 @@ const scenario: Scenario = {
 
       console.log(`#7289 names: ${JSON.stringify(names)}`)
       check(
-        'Codex, used up and selected, comes first with its update badge, as Claude Code has one',
-        names[0]?.name === 'Codex' &&
-          names[0].badge &&
+        'Codex, used up and selected, comes last with its update badge, as Claude Code has one',
+        names.at(-1)?.name === 'Codex' &&
+          names.at(-1)?.badge === true &&
           names.some((row) => row.name === 'Claude Code' && row.badge),
         names,
       )
@@ -142,6 +143,7 @@ const scenario: Scenario = {
         names.every((row) => row.title?.startsWith(row.name)),
         names,
       )
+      await checkFit(submenu, 'with update badges')
       await closeMenus(page)
     } finally {
       for (const undo of uninstall) undo()

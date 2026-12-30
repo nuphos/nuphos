@@ -9,7 +9,7 @@ import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 import type { ReactNode } from 'react'
 
 // #7289: a computer's runtimes, one line each with their tightest window, run by what is left
-// there; the used-up ones end the list in their own group and the selected one stays first.
+// there; the used-up ones end the list in their own group. The check alone says which is selected.
 
 // Base UI's menu does not render in happy-dom; an open menu renders its items, and a submenu
 // renders its trigger and content inside one element.
@@ -21,8 +21,8 @@ mock.module('../../ui/menu', () => ({
     createElement('div', { role: 'group' }, children),
   MenuGroupLabel: ({ children }: { children?: ReactNode }) =>
     createElement('div', { 'data-group-label': '' }, children),
-  MenuItem: ({ children }: { children?: ReactNode }) =>
-    createElement('div', { role: 'menuitem' }, children),
+  MenuItem: ({ children, selected }: { children?: ReactNode; selected?: boolean }) =>
+    createElement('div', { role: 'menuitem', 'data-end-check': selected || undefined }, children),
   MenuSubmenu: ({ children }: { children?: ReactNode }) =>
     createElement('div', { 'data-submenu': '' }, children),
   MenuSubmenuTrigger: ({ children }: { children?: ReactNode }) =>
@@ -108,6 +108,7 @@ async function render(
   selectedId?: string,
   updates: ReadonlyMap<string, AgentUpdate> = new Map(),
   listedAgents = agents,
+  listedQuotas = quotas,
 ) {
   const host = document.createElement('div')
 
@@ -120,7 +121,7 @@ async function render(
         group: { id: 'mac', label: 'Test Mac', agents: listedAgents, unavailable: null },
         selectedId,
         metricsUnavailable: true,
-        quotas,
+        quotas: listedQuotas,
         updates,
         fixes: fixes as never,
         onSelect: () => null,
@@ -137,6 +138,12 @@ async function render(
 }
 
 const named = (texts: string[]) => texts.map((row) => /^[A-Z][a-z]+/u.exec(row)?.[0])
+const checkedRows = (within: Element) =>
+  named(
+    [...within.querySelectorAll('[role="menuitem"]')]
+      .filter((row) => row.querySelector('[aria-label="Selected"]'))
+      .map((row) => row.textContent ?? ''),
+  )
 
 test('runtimes run by what is left in their tightest window, one window each', async () => {
   const { host, root, usedUp, listed, grouped } = await render()
@@ -156,11 +163,41 @@ test('runtimes run by what is left in their tightest window, one window each', a
   await act(async () => root.unmount())
 })
 
-test('the selected runtime stays first and listed, used up or not', async () => {
-  const { root, listed, grouped } = await render('Birch')
+test('picking a runtime moves its check and no row: most left, less left, used up or no usage', async () => {
+  // Fir reports no usage.
+  const all = [...agents, runtime('Fir')]
+  const order = { listed: ['Cedar', 'Dune', 'Ash', 'Fir'], grouped: ['Birch', 'Elm'] }
 
-  assert.deepEqual(named(listed), ['Birch', 'Cedar', 'Dune', 'Ash'])
-  assert.deepEqual(named(grouped), ['Elm'])
+  for (const selected of [undefined, 'Cedar', 'Dune', 'Birch', 'Fir']) {
+    const { host, root, listed, grouped } = await render(selected, undefined, all)
+
+    assert.deepEqual(
+      { listed: named(listed), grouped: named(grouped) },
+      order,
+      `with ${selected ?? 'nothing'} selected`,
+    )
+    assert.deepEqual(checkedRows(host), selected ? [selected] : [])
+    await act(async () => root.unmount())
+  }
+})
+
+test('with every runtime used up, the group holds them all, the selected one checked in it', async () => {
+  const spent = new Map(agents.map(({ id }) => usage(id, 20, 100)))
+  const { root, usedUp, listed, grouped } = await render('Cedar', undefined, undefined, spent)
+
+  assert.deepEqual(listed, [])
+  assert.deepEqual(named(grouped), ['Ash', 'Birch', 'Cedar', 'Dune', 'Elm'])
+  assert.deepEqual(usedUp && checkedRows(usedUp), ['Cedar'])
+  await act(async () => root.unmount())
+})
+
+test("the selected runtime's check sits beside its name, so every share ends its row", async () => {
+  const { host, root } = await render('Dune')
+  const checks = [...host.querySelectorAll('[role="menuitem"] [aria-label="Selected"]')]
+
+  assert.equal(checks.length, 1)
+  assert.equal(checks[0]?.previousElementSibling?.textContent, 'Dune')
+  assert.equal(host.querySelectorAll('[data-end-check]').length, 0)
   await act(async () => root.unmount())
 })
 
