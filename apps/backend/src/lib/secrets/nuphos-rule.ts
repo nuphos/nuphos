@@ -11,16 +11,24 @@
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
 import { shannonEntropy } from './entropy.ts'
+import { namedKeys } from './named-keys.ts'
+import { percentViews } from './percent-view.ts'
 import { PROVIDER_SHAPES } from './provider-shapes.ts'
-import { arriving, atTokenStart } from './token-start.ts'
+import { ASSIGNMENTS } from './secret-assignment.ts'
+import { arriving, atTokenStart, shapeRanges } from './token-start.ts'
 
-import type { Shape, TokenShape } from './token-start.ts'
+import type { NuphosFinding, ShapesInText } from './shapes-in-text.ts'
+import type { Range, Shape, TokenShape } from './token-start.ts'
 
 export type NuphosRuleOptions = {
   /** Also report context-dependent secrets: assignments, headers, flags, entropy. */
   contextual?: boolean
   /** Also report a lone PEM BEGIN line, as key material that was cut off. */
   pemHeaders?: boolean
+  /** Leave out keys joined to a name in front of them. */
+  unjoined?: boolean
+  /** Remembers what was found in a text, for one that is read with and without names. */
+  shapesIn?: ShapesInText
 }
 
 // A capital or a digit tells a key from a class name such as `sk-admin-sidebar-navigation`.
@@ -85,11 +93,19 @@ const TOKEN_SHAPES: TokenShape[] = [
     pattern: /(?<=-)eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
     arriving: arriving(['eyJ'], String.raw`[\w.-]`),
   },
+  // The start of every JWT Nuphos signs, and of a skills token, is long enough to tell one inside
+  // a word too, and one whose last part is short. `eyJ` alone is not:
+  // `keyJsonParser.internal.parse` has it.
+  {
+    kind: 'jwt',
+    pattern: /eyJhbGciOi[A-Za-z0-9_-]{1,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/dg,
+    arriving: { ...arriving(['eyJhbGciOi'], String.raw`[\w.-]`), inWord: true },
+  },
   // What a turn's agent reads its skills with.
   {
     kind: 'nuphos-token',
-    pattern: atTokenStart(/nuphos-runtime-skills-v1\.[\w.-]+/dg),
-    arriving: arriving(['nuphos-runtime-skills-v1.'], String.raw`[\w.-]`),
+    pattern: /nuphos-runtime-skills-v1\.[\w.-]+/dg,
+    arriving: { ...arriving(['nuphos-runtime-skills-v1.'], String.raw`[\w.-]`), inWord: true },
   },
   // Nuphos sign-in sessions (nus_) and CLI tokens (nup_).
   {
@@ -142,6 +158,8 @@ const TOKEN_SHAPES: TokenShape[] = [
   ...PROVIDER_SHAPES,
 ]
 
+const namedKeysIn = namedKeys(TOKEN_SHAPES)
+
 /** How each token shape ends a text it is still arriving in. */
 export const ARRIVING_TOKENS = TOKEN_SHAPES.flatMap((shape) => shape.arriving ?? [])
 
@@ -159,19 +177,10 @@ const CONTEXTUAL: Shape[] = [
     pattern: /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s:@/]+:(?!\[REDACTED:[a-z0-9-]+\]@)([^\s@/]+)@/dgi,
     group: 1,
   },
-  { kind: 'bearer-token', pattern: /\bBearer\s+([A-Za-z0-9._~+/=-]{12,})/dg, group: 1 },
+  { kind: 'bearer-token', pattern: atTokenStart(/Bearer\s+([A-Za-z0-9._~+/=-]{12,})/dg), group: 1 },
   // Basic payloads are often ~20 chars, below the entropy sweep's floor.
-  { kind: 'basic-auth', pattern: /\bBasic\s+([A-Za-z0-9+/=]{8,})/dg, group: 1 },
-  {
-    // KEY=value / key: value / {"key":"value"} whose name smells like a secret.
-    // `auth(?!ors?(?![\w-]))` exempts "author"/"authors" only as the WHOLE key
-    // (git and gh output is full of them), so "author-key" still matches.
-    kind: 'secret-assignment',
-    pattern:
-      // eslint-disable-next-line sonarjs/regex-complexity -- every way under the threshold drops key names or value forms this rule must cover, and a missed assignment welds a live credential into WORM storage
-      /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}["']?\s*[=:]\s*(?!Bearer\b|Basic\b|\[REDACTED)("[^"]{6,}"|'[^']{6,}'|[^\s"']{6,})/dgi,
-    group: 1,
-  },
+  { kind: 'basic-auth', pattern: atTokenStart(/Basic\s+([A-Za-z0-9+/=]{8,})/dg), group: 1 },
+  ...ASSIGNMENTS,
   {
     // --token xxx / --password=xxx. Same whole-placeholder lookahead as above.
     kind: 'secret-flag',
@@ -188,8 +197,9 @@ const CONTEXTUAL: Shape[] = [
     // gap stays on one line. A heuristic: values under 16 characters, or cut by
     // a character outside the set (`@`, `:`, `$`), are not caught.
     kind: 'secret-phrase',
-    pattern:
-      /\b(?:(?:api|access|secret)[ _-]?key|token|password|secret)[ \t]+(?!\[REDACTED)(?=[\w.~+/=-]*\d)(\w[\w.~+/=-]{15,})/dgi,
+    pattern: atTokenStart(
+      /(?:(?:api|access|secret)[ _-]?key|token|password|secret)[ \t]+(?!\[REDACTED)(?=[\w.~+/=-]*\d)(\w[\w.~+/=-]{15,})/dgi,
+    ),
     group: 1,
   },
 ]
@@ -198,16 +208,6 @@ const CONTEXTUAL: Shape[] = [
 // still issues long random tokens. Tuned to skip prose, paths and hex ids.
 const ENTROPY_CANDIDATE = /\b[A-Za-z0-9+/=_-]{32,}\b/g
 const ENTROPY_THRESHOLD_BITS = 4.5
-
-type Range = readonly [number, number]
-
-function shapeRanges(text: string, shape: Shape): Range[] {
-  return [...text.matchAll(shape.pattern)].flatMap((match) => {
-    const range = match.indices?.[shape.group ?? 0]
-
-    return range ? [[range[0], range[1]] as const] : []
-  })
-}
 
 // One pass over sorted ranges, so a dense input stays linear in its length.
 function maskRanges(text: string, ranges: Range[]): string {
@@ -242,7 +242,8 @@ function entropyRanges(text: string, found: Range[]): Range[] {
   })
 }
 
-export type NuphosFinding = { kind: string; range: Range }
+const shapeFindings = (text: string, shapes: Shape[]): NuphosFinding[] =>
+  shapes.flatMap((shape) => shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })))
 
 /**
  * Everything the rule reports, in one linear pass. The backend calls this
@@ -255,15 +256,24 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     ...(options.pemHeaders ? [PEM_HEADER] : []),
     ...(options.contextual ? CONTEXTUAL : []),
   ]
-  const findings = shapes.flatMap((shape) =>
-    shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
-  )
+  const findings = options.shapesIn?.found.get(text) ?? shapeFindings(text, shapes)
 
-  if (!options.contextual) return findings
+  options.shapesIn?.found.set(text, findings)
+  const named = options.unjoined ? [] : namedKeysIn(text)
+
+  if (!options.contextual) return [...findings, ...named]
+  // The sweep still reads a key together with its name: the name can be random too.
   const entropy = entropyRanges(
     text,
     findings.map((finding) => finding.range),
   ).map((range) => ({ kind: 'high-entropy', range }))
 
-  return [...findings, ...entropy]
+  const carried = percentViews(text).flatMap((view) =>
+    shapeFindings(view.text, shapes).map(({ kind, range }) => ({
+      kind,
+      range: view.toOriginal(range),
+    })),
+  )
+
+  return [...findings, ...named, ...entropy, ...carried]
 }

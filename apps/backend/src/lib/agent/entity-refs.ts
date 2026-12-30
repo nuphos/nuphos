@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { nextCronRuns } from '@/lib/cron'
-import { isEnvelope } from '@/lib/identity/encryption'
+import { cutTitle } from '@/lib/identity/encryption'
 
 import { agentConversations, getReadableConversation } from './db'
 import { isBot } from './db/access'
@@ -38,7 +38,7 @@ type Resolved = EntityRef & Record<string, unknown>
 
 const TITLE_MAX = 120
 const title = (text: string) =>
-  text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX - 1)}…` : text
+  cutTitle(text, TITLE_MAX, (long) => `${long.slice(0, TITLE_MAX - 1)}…`)
 
 /**
  * What each ref is now, for this viewer, once each in the order asked. Missing,
@@ -90,8 +90,7 @@ async function resolveTodos(ids: string[], viewer: Viewer): Promise<Resolved[]> 
       kind: 'todo',
       id,
       accessible: true,
-      // The apps show this as it comes, and do not open a sealed one yet.
-      title: isEnvelope(row.title) ? 'Note' : title(row.title),
+      title: title(row.title),
       status: row.doneAt ? 'done' : 'open',
       ...(due ? { dueAt: due.toISOString() } : {}),
       ...(row.doneAt ? { doneAt: row.doneAt.toISOString() } : {}),
