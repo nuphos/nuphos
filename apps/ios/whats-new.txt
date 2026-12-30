@@ -25,3 +25,23 @@ Fix: Creating a runtime now scrolls to the reason when it is refused, so it is n
 Fix: When a computer refuses to show its screen, the app now says why.
 
 Fix: The Antigravity sign-in page now scrolls to an error every time, and its title is no longer cut off.
+
+Fix: Refreshing a Board now updates the numbers its runners write.
+
+Fix: A chat you reopen now shows newer replies right away.
+
+Fix: A message that could not be sent is no longer lost when the chat updates.
+
+Fix: The @ list no longer slides under the header or leaves people out.
+
+Fix: The data sharing setting now stays in step when you change it on another device, and widgets follow it too.
+
+Fix: An agent that is unavailable on a connected computer now says so, with the reason, instead of offline.
+
+Fix: A Bot that is out of usage now has a red dot, as on the desktop.
+
+Fix: A link to a page the app cannot show now tells you to open it on your computer.
+
+Fix: When an action on a task fails, the Account sheet now stays open.
+
+Fix: The button to scroll to the latest message no longer covers the chat title.
