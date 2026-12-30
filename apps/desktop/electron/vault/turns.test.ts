@@ -222,7 +222,7 @@ test('a screenshot a tool answered with leaves without its picture, beside its w
       Object.fromEntries(
         Object.entries(block).map(([name, value]) => [
           name,
-          name === 'type' ? value : openField(() => KEY, place(), value),
+          value === 'text' ? value : openField(() => KEY, place(), value),
         ]),
       ),
     )

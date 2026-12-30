@@ -58,7 +58,6 @@ const SHAPE = new Set([
   'type:text',
   'type:content',
   'type:diff',
-  'type:image',
   'ai.nuphos/toolPresentation:runtime',
 ])
 
