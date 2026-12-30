@@ -8,7 +8,8 @@
 # rather than the full suite's three hours. They run serially, one suite after another
 # on one simulator, on the newest iOS the runner has. A failed test fails the job,
 # except on a pull request, where only a test that passed on main's latest nightly
-# run does. A failed nightly run opens or updates an issue that lists the failed tests.
+# run does. The transcript's scroll script runs after the tests, in about a minute, and any
+# failed case fails the job. A failed nightly run opens or updates an issue that lists the failed tests.
 name: iOS UI tests
 
 on:
@@ -55,7 +56,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           if [ -z "$PR" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          paths='^(apps/ios/nuphos-ios/Views/(Home|Chat)/|apps/ios/nuphos-ios/Services/(AgentStore|ConversationNesting)\.swift$|apps/ios/UITests/|apps/ios/tests/fixtures/|scripts/(compare-ios-ui-results|ios-ui-pr-tests)\.mjs$|\.github/workflows/ios-ui\.yml$)'
+          paths='^(apps/ios/nuphos-ios/Views/(Home|Chat)/|apps/ios/nuphos-ios/Services/(AgentStore|ConversationNesting)\.swift$|apps/ios/UITests/|apps/ios/tests/(fixtures/|scroll-simulator\.sh$)|scripts/(compare-ios-ui-results|ios-ui-pr-tests)\.mjs$|\.github/workflows/ios-ui\.yml$)'
           if gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[].filename' | grep -qE "$paths"; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
@@ -105,6 +106,7 @@ jobs:
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "Ran ${tests//nuphos-iosUITests\//}" >> "$GITHUB_STEP_SUMMARY"
       - name: Run the UI tests
+        id: tests
         working-directory: apps/ios
         env:
           EVENT: ${{ github.event_name }}
@@ -133,6 +135,7 @@ jobs:
           xcodebuild build-for-testing -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
             > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || status=$?
           if [ "$status" != 0 ]; then tail -50 "$RUNNER_TEMP/xcodebuild.log"; exit "$status"; fi
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
           # The simulator boots after the build, not beside it: on this Mac the build alone takes
           # about 8 minutes (ci.yml's iOS job), and beside a booting simulator it took over 30.
           xcrun simctl bootstatus "$udid" -b > /dev/null
@@ -153,6 +156,12 @@ jobs:
           # On a pull request the next step decides, from which failures are new.
           if [ "$EVENT" = pull_request_review ]; then exit 0; fi
           exit "$status"
+      # In the app the tests installed, also when one of them failed.
+      - name: Run the transcript scroll script
+        if: ${{ !cancelled() && steps.tests.outputs.udid }}
+        env:
+          UDID: ${{ steps.tests.outputs.udid }}
+        run: bash apps/ios/tests/scroll-simulator.sh "$UDID"
       - name: Compare with main's latest nightly run
         if: github.event_name == 'pull_request_review'
         env:

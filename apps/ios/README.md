@@ -56,6 +56,8 @@ After installing a Debug simulator build, run:
 bash tests/scroll-simulator.sh booted
 ```
 
+CI runs it too, after the iOS UI tests (`.github/workflows/ios-ui.yml`).
+
 This opens an offline fixture with long Markdown answers and tests initial
 positioning, a new send, streaming growth, unchanged snapshots, and returning
 to the latest message. Initial positioning and sending are sampled each display
