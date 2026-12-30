@@ -1,14 +1,18 @@
-Feature: Questions from your Bots now open in their own sheet, with the choices written in full. In the Inbox, requests from one conversation are grouped, so you can go through them one by one, skip any, and check your answers before sending.
+New: Questions from your Bots now open in their own sheet, with the choices written in full. In the Inbox, requests from one conversation are grouped, so you can go through them one by one, skip any, and check your answers before sending.
 
-Feature: Typing @ in a group chat now lists the people in the chat, not only Bots and Tasks.
+New: Typing @ in a group chat now lists the people in the chat, not only Bots and Tasks.
 
-Feature: Nuphos lets you know when a newer version is on the App Store, with Update and Not now. Each version is offered only once.
+New: You can use a photo as your Bot's avatar.
 
-Feature: Conversation settings open in a scrollable sheet, so every option stays reachable while you type. Tap the title to open the Task summary, and tap the conversation to hide the keyboard.
+New: You can start your first Bot on free OpenCode, without an AI subscription.
 
-Feature: The home screen gives Account, Create and Computers their own buttons, and the sidebar opens as a drawer when it does not fit beside the conversation.
+New: Dictate your answer to a question in the Inbox when none of the choices fits.
 
-Feature: Bots wearing the Winter Grove background now show it, and GitHub Copilot runtimes show with their own name and logo.
+New: Account now has a What's New page.
+
+New: You can set up Oh My Pi (preview) from the list of new runtimes.
+
+Improved: Something waiting for your answer and a usage limit getting close now have different colors, so one no longer looks like the other.
 
 Fix: VoiceOver can now read, sort and open links in an expanded table.
 
@@ -18,6 +22,6 @@ Fix: Send in the Inbox now waits until a dictated answer is in the box, so your 
 
 Fix: Creating a runtime now scrolls to the reason when it is refused, so it is not hidden behind the keyboard.
 
-Fix: Remote Control keeps your control when the connection drops and comes back, and shows "Reconnecting…" instead of giving up.
+Fix: When a computer refuses to show its screen, the app now says why.
 
-Fix: A single ~ in a reply, such as ~/path, no longer strikes the text through, in chat and in the Bot widget.
+Fix: The Antigravity sign-in page now scrolls to an error every time, and its title is no longer cut off.
