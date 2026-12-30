@@ -16,6 +16,7 @@ export {
   listBuiltinSkillNames,
   listSkillScopes,
   parseSkillDescription,
+  botSkillsScope,
   personalSkillsScope,
   skillNameFromObjectKey,
   skillObjectKeyForName,

@@ -8,6 +8,8 @@ let uploads: {
   sessionId: string
   messages: unknown[]
   import: boolean
+  agentRuntime?: string
+  runtimeId?: string
   workspace?: { kind: 'folder'; path: string }
   permissionMode?: 'auto' | 'bypass'
 }[] = []
@@ -19,6 +21,8 @@ let cancel: () => Promise<{ ok: boolean; status: string }> = async () => ({
 })
 let tabs: Tab[] = []
 let errors: string[] = []
+let reasons: (string | undefined)[] = []
+let home: Record<string, unknown> = {}
 let bypassBySession: Record<string, boolean> = {}
 let sourceDetail: Record<string, unknown> = {}
 let sourceBypassFetch: () => Promise<{ enabled: boolean; bypass: boolean }> = async () => ({
@@ -28,6 +32,10 @@ let sourceBypassFetch: () => Promise<{ enabled: boolean; bypass: boolean }> = as
 let bypassFetchCount = 0
 let persist: () => Promise<void> = () => Promise.resolve()
 let link: () => Promise<void> = () => Promise.resolve()
+let opening: { title: string } | null = null
+let hooks: { current: unknown }[] = []
+let hook = 0
+let generation: { current: number }
 let fork: (source: string, edit?: { messageId: string; text: string }) => Promise<void>
 let sourceMessages = [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] }]
 let sequence = 0
@@ -37,8 +45,16 @@ before(async () => {
     namedExports: {
       createContext: () => null,
       useCallback: identity,
-      useEffect: () => null,
-      useRef: (current: unknown) => ({ current }),
+      // Only the effects that run after every render.
+      useEffect: (run: () => void, deps?: unknown[]) => (deps ? null : run()),
+      // Refs outlive a render, so mounting again in a test renders the same hook again.
+      useRef: (current: unknown) => {
+        const slot = hook++
+
+        hooks[slot] ??= { current }
+
+        return hooks[slot]
+      },
     },
   })
   mock.module('../../../api.ts', {
@@ -47,6 +63,7 @@ before(async () => {
         agentGetConversation: async () => ({
           title: 'Source chat',
           messages: sourceMessages,
+          agentRuntime: 'codex',
           runtimeId: 'source-runtime',
           ...sourceDetail,
         }),
@@ -62,6 +79,8 @@ before(async () => {
         },
         agentSyncConversationTranscript: async (args: (typeof uploads)[number]) => {
           calls.push('store')
+          // The backend answers 409 to a new conversation without an agent (upsertConversationShell).
+          if (!args.agentRuntime) throw new Error('runtime_required')
           uploads.push(args)
           await persist()
         },
@@ -80,7 +99,10 @@ before(async () => {
     namedExports: {
       toast: {
         apiError: (title: string) => errors.push(title),
-        error: (title: string) => errors.push(title),
+        error: (title: string, reason?: string) => {
+          errors.push(title)
+          reasons.push(reason)
+        },
       },
     },
   })
@@ -111,18 +133,33 @@ beforeEach(async () => {
   calls = []
   cancel = async () => ({ ok: true, status: 'requested' })
   errors = []
+  reasons = []
+  home = {
+    newConversationRuntime: { id: 'own-runtime', provider: 'claude-code', label: 'My agent' },
+    runtimeInstancesError: null,
+    runtimeInstancesLoading: false,
+  }
   bypassBySession = {}
   sourceDetail = {}
   sourceBypassFetch = async () => ({ enabled: true, bypass: false })
   bypassFetchCount = 0
   sequence = 0
+  opening = null
+  hooks = []
   tabs = [{ id: 'source-tab', sessionId: 'source' } as Tab]
   persist = () => Promise.resolve()
   link = () => Promise.resolve()
   sourceMessages = [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] }]
-  const { useConversationOpen } = await import('./useConversationOpen.ts')
+  await mount()
+})
 
-  fork = useConversationOpen({
+/** The hook as the panel renders it, with the runtimes `home` holds. */
+async function mount() {
+  const { useConversationOpen: render } = await import('./useConversationOpen.ts')
+
+  hook = 0
+  const panel = render({
+    ...home,
     teamId: 'team',
     credentialOptions: null,
     bypassBySession,
@@ -141,11 +178,31 @@ beforeEach(async () => {
       tabs = typeof next === 'function' ? next(tabs) : next
     },
     setActiveId: () => null,
-    setOpeningConversation: () => null,
+    setOpeningConversation: (next: typeof opening | ((prev: typeof opening) => typeof opening)) => {
+      opening = typeof next === 'function' ? next(opening) : next
+    },
     credentialAccessRef: { current: new Map() },
     lastCredentialSyncedRef: { current: new Map() },
-  } as unknown as Parameters<typeof useConversationOpen>[0]).forkConversation
-})
+  } as unknown as Parameters<typeof render>[0])
+
+  fork = panel.forkConversation
+  generation = panel.openGenerationRef
+}
+
+/** A teammate's running task, open before your runtimes have loaded. Returns their loading. */
+async function beforeRuntimesLoad() {
+  const loaded = home
+
+  home = { ...home, newConversationRuntime: null, runtimeInstancesLoading: true }
+  await mount()
+  sourceDetail = { isOwner: false }
+  tabs[0] = { ...tabs[0], foreign: true, streaming: true, messages: [] }
+
+  return async () => {
+    home = loaded
+    await mount()
+  }
+}
 
 test('fork stores history before it is opened, without sending a message', async () => {
   let resolve!: () => void
@@ -277,7 +334,7 @@ test('fork loads source permission mode from the server when not yet cached loca
   assert.equal(bypassBySession[created.sessionId], true)
 })
 
-test('forking a teammate conversation does not inherit their workspace or Full Access', async () => {
+test('forking a teammate conversation runs on your own runtime, without their workspace or Full Access', async () => {
   sourceDetail = {
     isOwner: false,
     workspace: { kind: 'folder', path: '/Users/teammate/project', runtimeId: 'source-runtime' },
@@ -289,10 +346,91 @@ test('forking a teammate conversation does not inherit their workspace or Full A
   const created = uploads[0]
 
   assert.ok(created)
+  assert.equal(created.runtimeId, 'own-runtime')
+  assert.equal(created.agentRuntime, 'claude-code')
+  assert.equal(tabs[0].sessionId, created.sessionId)
+  assert.equal(tabs[0].runtimeLabel, 'My agent')
   assert.equal(created.workspace, undefined)
   assert.equal(created.permissionMode, undefined)
   assert.equal(bypassBySession[created.sessionId], undefined)
   assert.equal(bypassFetchCount, 0)
+})
+
+test('forking a teammate conversation without a runtime of your own creates nothing and says why', async () => {
+  home.newConversationRuntime = null
+  await mount()
+  sourceDetail = { isOwner: false }
+
+  await fork('source')
+  assert.deepEqual(calls, [])
+  assert.deepEqual(links, [])
+  assert.equal(tabs[0].sessionId, 'source')
+  assert.deepEqual(errors, ['Could not fork'])
+  assert.deepEqual(reasons, ['Connect a runtime in Settings → Computers to get started.'])
+})
+
+test('an edit that has no runtime to run on leaves the teammate turn running', async () => {
+  home.newConversationRuntime = null
+  await mount()
+  sourceDetail = { isOwner: false }
+  tabs[0] = { ...tabs[0], foreign: true, streaming: true, messages: [] }
+
+  await fork('source', { messageId: 'u1', text: 'Edited prompt' })
+  assert.deepEqual(calls, [])
+  assert.deepEqual(errors, ['Could not fork'])
+})
+
+test('leaving while an edit waits for your runtimes stops nothing and stores nothing', async () => {
+  const load = await beforeRuntimesLoad()
+  const edit = fork('source', { messageId: 'u1', text: 'Edited prompt' })
+
+  assert.equal(opening?.title, 'Forking…')
+  // Opening another task claims the next generation.
+  generation.current += 1
+  await load()
+  await edit
+  assert.deepEqual(calls, [])
+  assert.equal(tabs[0].sessionId, 'source')
+  assert.deepEqual(errors, [])
+})
+
+test('an edit submitted again while it waits for your runtimes runs once', async () => {
+  const load = await beforeRuntimesLoad()
+  const first = fork('source', { messageId: 'u1', text: 'Edited prompt' })
+  const second = fork('source', { messageId: 'u1', text: 'Edited again' })
+
+  await load()
+  await Promise.all([first, second])
+  assert.deepEqual(calls, ['cancel:source:team', 'store'])
+  assert.equal(uploads.length, 1)
+  assert.equal(tabs[0].sessionId, uploads[0].sessionId)
+})
+
+test('leaving while the stop request is sent stores no fork', async () => {
+  tabs[0] = { ...tabs[0], streaming: true, messages: [] }
+  cancel = async () => {
+    generation.current += 1
+
+    return { ok: true, status: 'requested' }
+  }
+
+  await fork('source', { messageId: 'u1', text: 'Edited prompt' })
+  assert.deepEqual(calls, ['cancel:source:team'])
+  assert.equal(tabs[0].sessionId, 'source')
+})
+
+test('forking your own conversation keeps its runtime, whatever a new task would use', async () => {
+  for (const runtime of [home.newConversationRuntime, null]) {
+    uploads = []
+    home.newConversationRuntime = runtime
+    await mount()
+    sourceDetail = { isOwner: true }
+
+    await fork('source')
+    assert.equal(uploads[0]?.runtimeId, 'source-runtime')
+    assert.equal(uploads[0]?.agentRuntime, 'codex')
+  }
+  assert.deepEqual(errors, [])
 })
 
 test('fork drops workspace bound to a different runtime while keeping permission mode', async () => {

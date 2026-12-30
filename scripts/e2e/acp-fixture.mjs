@@ -201,6 +201,8 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
     return { stopReason: 'cancelled' }
   }
   await new Promise((resolve) => setTimeout(resolve, 1000))
+  // #8643: a turn with no message at all, as Codex's is once its transport warning is dropped.
+  if (text.includes('E2E_SAY_NOTHING')) return { stopReason: 'end_turn' }
   send({
     method: 'session/update',
     params: {

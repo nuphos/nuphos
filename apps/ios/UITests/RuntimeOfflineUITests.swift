@@ -49,20 +49,71 @@ final class RuntimeOfflineUITests: XCTestCase {
         XCTAssertFalse(hint.waitForExistence(timeout: 3), "An online computer is called offline")
     }
 
+    func testARefusedSendToAnOfflineComputerStillSaysOffline() throws {
+        try launch(online: false, refused: true)
+
+        XCTAssertTrue(hint.waitForExistence(timeout: 15))
+        send()
+        XCTAssertTrue(hint.exists, "An offline computer is no longer said to be offline")
+        keep("offline-ios-refused")
+    }
+
+    /// #8830: the computer is connected but the agent is not available on it.
+    func testAnUnavailableAgentSaysWhyBeforeAndAfterARefusedSend() throws {
+        // So a failing run still records the refused send.
+        continueAfterFailure = true
+        try launch(online: false, reason: longReason, refused: true)
+
+        XCTAssertTrue(app.collectionViews["chat.transcript"].cells.firstMatch.waitForExistence(timeout: 15), "The conversation did not load")
+        let why = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", String(longReason.prefix(80)))).firstMatch
+        _ = why.waitForExistence(timeout: 10)
+        keep("unavailable-ios-composer")
+        XCTAssertTrue(why.exists, "The chat did not say why the agent is unavailable")
+        XCTAssertFalse(hint.exists, "A connected computer was called offline")
+        XCTAssertTrue(app.buttons["Switch runtime"].firstMatch.isHittable, "The hint does not offer another runtime")
+
+        send()
+        keep("unavailable-ios-refused")
+        XCTAssertTrue(why.exists, "The refused send does not say why")
+        XCTAssertFalse(hint.exists, "A refused send called a connected computer offline")
+    }
+
     // MARK: - Helpers
+
+    private let longReason = "Codex could not start on this computer: the codex command was not found on the PATH that Nuphos searches. Install the Codex command line tool on Preview Mac, make sure it runs from a new terminal window, then reopen Nuphos there so it can check again. If Codex is already installed, its folder may be missing from the login shell's PATH."
+
+    private func send() {
+        let composer = app.textViews.firstMatch
+        composer.tap()
+        composer.typeText("Restart the crashed pods")
+        app.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(app.collectionViews["chat.transcript"].staticTexts["Not sent"].waitForExistence(timeout: 10), "The send was not refused")
+    }
+
+    private func keep(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 
     /// The hint row, wherever its text sits in the row's label.
     private var hint: XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", offline)).firstMatch
     }
 
-    private func launch(online: Bool) throws {
+    private func launch(online: Bool, reason: String? = nil, refused: Bool = false) throws {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
+        if refused {
+            responses["POST /agent/chat"] = ["status": 409, "body": ["error": ["code": "runtime_offline", "message": "The computer is offline."]]]
+        }
+        var local: [String: Any] = ["ownerUserId": "preview", "deviceId": "preview-mac", "deviceLabel": "Preview Mac", "online": online, "signedIn": true]
+        if let reason { local["probeError"] = reason }
         responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
             ["id": "11111111-1111-4111-8111-111111111111", "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "development"],
             [
                 "id": runtimeId, "provider": "claude-code", "label": "Claude Code in Preview Mac", "status": "active", "kind": "local",
-                "local": ["ownerUserId": "preview", "deviceId": "preview-mac", "deviceLabel": "Preview Mac", "online": online, "signedIn": true],
+                "local": local,
             ],
         ]]]
         try JSONSerialization.data(withJSONObject: responses).write(to: live)

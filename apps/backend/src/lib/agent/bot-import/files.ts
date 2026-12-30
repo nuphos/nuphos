@@ -2,12 +2,15 @@ import { createHash } from 'node:crypto'
 
 import { ObjectId } from 'mongodb'
 
+import { AppError } from '@/lib/errors'
 import { importRuntimeFile } from '@/lib/claude-code-preview/runtime-file'
 import { createTransfer, finalizeTransfer, resolveDownloads } from '@/lib/file-transfer/service'
 
+import { BOT_LIMITS } from './manifest'
+
 import type { BotBundleArchive } from './archive'
 import type { ImportBatch, ImportItem } from './batch'
-import type { ImportedBot } from './manifest'
+import type { BotBundle, ImportedBot } from './manifest'
 
 export function importedFileReferences(
   text: string,
@@ -22,10 +25,30 @@ export function importedFileReferences(
       `imported/${sessionId}/${file.destination}`,
     )
   if (rendered.includes('{{file:'))
-    throw new Error('Instructions reference a file not included in the export')
-  if (rendered.length > 8000) throw new Error('Imported instructions exceed the destination limit')
+    throw new AppError(
+      400,
+      'missing_file_reference',
+      'Instructions or a schedule prompt names a file that is not in the export. Add the file or remove the "{{file:" text, then export again.',
+    )
+  if (rendered.length > BOT_LIMITS.instructionChars)
+    throw new AppError(
+      400,
+      'import_text_too_long',
+      `Instructions or a schedule prompt exceeds ${BOT_LIMITS.instructionChars.toLocaleString('en-US')} characters once file paths are filled in. Shorten it, then export again.`,
+      { length: rendered.length, limit: BOT_LIMITS.instructionChars },
+    )
 
   return rendered
+}
+
+// As long as the session id an import gives a Bot, so the length checked is the final one.
+const ANY_SESSION = '00000000-0000-0000-0000-000000000000'
+
+/** Refuses a bundle whose Bots could not be created, before anything is. */
+export function checkFileReferences(bundle: BotBundle) {
+  for (const bot of bundle.bots)
+    for (const text of [bot.instructions, ...bot.schedules.map((routine) => routine.prompt)])
+      importedFileReferences(text, bot.files, ANY_SESSION)
 }
 
 export async function importBotFiles(
@@ -41,8 +64,11 @@ export async function importBotFiles(
     sessionId: item.sessionId,
   }
 
-  for (const file of source.files) {
-    if (item.deliveredFiles?.includes(file.path)) continue
+  // Sent in order, so a count says which arrived once the cleanup has cleared their names.
+  const delivered = Math.max(item.deliveredCount ?? 0, item.deliveredFiles?.length ?? 0)
+
+  for (const [index, file] of source.files.entries()) {
+    if (index < delivered) continue
     await save(item)
     const bytes = archive.files.get(file.path)
 
@@ -90,6 +116,7 @@ export async function importBotFiles(
       sha256: createHash('sha256').update(bytes).digest('hex'),
     })
     item.deliveredFiles = [...(item.deliveredFiles ?? []), file.path]
+    item.deliveredCount = index + 1
     await save(item)
   }
 }

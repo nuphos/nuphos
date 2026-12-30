@@ -30,6 +30,11 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       '**Internal Error** (code: -32603)\nInternal error: Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly.\n> {"errorName":"APIError","service":"session"}',
       'Couldn’t reach the model provider',
     ],
+    ['Internal error: workspace routing discovery timed out', 'Couldn’t reach the model provider'],
+    [
+      '**Internal Error** (code: -32603)\nInternal error\n> workspace routing discovery failed',
+      'Codex couldn’t check the ChatGPT account',
+    ],
     [
       'litellm.BadRequestError: Invalid model name passed in model=gpt-9 at https://llm.internal/v1',
       'The model isn’t available',
@@ -57,6 +62,14 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'The runtime couldn’t start',
     ],
     ["Internal error: You've hit your 5-hour limit · resets 3pm", 'Usage limit reached'],
+    [
+      'Internal error: API Error: 400 You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+      'Usage limit reached',
+    ],
+    [
+      'Internal error: API Error: 400 You have reached your specified workspace API usage limits.',
+      'Usage limit reached',
+    ],
     // As production relayed them: OpenCode's free tier, Codex's workspace and an OpenRouter balance.
     [
       'Internal error: The model provider refused the request: Free usage exceeded, subscribe to Go',

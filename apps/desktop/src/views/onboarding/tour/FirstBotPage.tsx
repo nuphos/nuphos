@@ -127,7 +127,7 @@ export function FirstBotPage({
         title={t('Name your first Bot')}
         subtitle={t('You can change its face and name anytime.')}
         revealed={revealed}
-        note={error && <p className="max-w-sm text-[12.5px] text-attention">{error}</p>}
+        note={error && <p className="max-w-sm text-[12.5px] text-error">{error}</p>}
         actions={
           <Button type="submit" disabled={creating}>
             {submitLabel}

@@ -5,34 +5,6 @@ import { teamByosBindings } from '@/models'
 import type { ZeaburProviderBinding } from '@/models'
 import type { ObjectId } from 'mongodb'
 
-export async function findZeaburProvider(
-  teamId: ObjectId,
-  providerId: ObjectId,
-): Promise<ZeaburProviderBinding | null> {
-  const doc = await teamByosBindings().findOne(
-    { _id: teamId },
-    { projection: { zeaburProviders: 1 } },
-  )
-
-  return (doc?.zeaburProviders ?? []).find((b) => b.id.equals(providerId)) ?? null
-}
-
-export async function findZeaburProviderByZeaburId(
-  teamId: ObjectId,
-  zeaburId: string,
-): Promise<ZeaburProviderBinding | null> {
-  const doc = await teamByosBindings().findOne(
-    { _id: teamId },
-    { projection: { zeaburProviders: 1 } },
-  )
-
-  return (
-    (doc?.zeaburProviders ?? []).find((binding) =>
-      binding.identities?.some((identity) => identity.zeaburId === zeaburId),
-    ) ?? null
-  )
-}
-
 export async function listZeaburProviderBindings(
   teamId: ObjectId,
 ): Promise<ZeaburProviderBinding[]> {
@@ -71,7 +43,6 @@ export async function syncZeaburProviderBindings(
   if (bindings.length === 0) return []
 
   const now = new Date()
-  let changed = false
   const synced = await Promise.all(
     bindings.map(async (binding) => {
       if (
@@ -89,23 +60,24 @@ export async function syncZeaburProviderBindings(
         if (options.fallbackOnError) return binding
         throw err
       }
-      if (!zeaburIdentitiesEqual(binding.identities ?? [], identities)) {
-        changed = true
-      }
-      if (options.minIntervalMs) {
-        changed = true
+      // Saved one binding at a time, so a sync can't undo a change made to who
+      // may use a connection, or bring a removed one back.
+      if (options.minIntervalMs || !zeaburIdentitiesEqual(binding.identities ?? [], identities)) {
+        await teamByosBindings().updateOne(
+          { _id: teamId, 'zeaburProviders.id': binding.id },
+          {
+            $set: {
+              'zeaburProviders.$.identities': identities,
+              'zeaburProviders.$.lastSyncedAt': now,
+              updatedAt: now,
+            },
+          },
+        )
       }
 
       return { ...binding, identities, lastSyncedAt: now }
     }),
   )
-
-  if (changed) {
-    await teamByosBindings().updateOne(
-      { _id: teamId },
-      { $set: { zeaburProviders: synced, updatedAt: new Date() } },
-    )
-  }
 
   return synced
 }

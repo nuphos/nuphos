@@ -21,7 +21,7 @@ useAgentDb({
     } as AgentConversation),
 })
 useIdentity({ getTeamMembership: () => Promise.resolve({ role: 'EDITOR' } as TeamMembership) })
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
+useAutoModeStore({ turnFullAccess: () => Promise.resolve(false) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 type Listener = (event: { data?: unknown }) => void
@@ -133,6 +133,35 @@ describe('local_cua', () => {
       ],
     })
     expect(device.sockets[0]?.closed).toBe(true)
+  })
+
+  test.each([
+    ['what the driver reports', {}, { delivery: { mode: 'background' } }, 'background'],
+    [
+      'a step that fell back',
+      {},
+      { steps: [{}, { delivery_fallback: 'foreground' }] },
+      'foreground',
+    ],
+    ['the request, for a batch', { delivery_mode: 'foreground' }, { steps: [{}] }, 'foreground'],
+  ])('records the delivery mode from %s', async (_from, args, structuredContent, mode) => {
+    const device = fakeDevice((message, socket) => {
+      if (message.t === 'call')
+        socket.emit('message', { t: 'result', result: { content: [], structuredContent } })
+    })
+    const frames: Record<string, unknown>[] = []
+    const result = await createLocalCuaHandler(
+      ctx,
+      deps({
+        connect: device.connect,
+        publish: async (_ctx, frame) => {
+          frames.push(frame)
+        },
+      }),
+    )({ tool: 'run_steps', arguments: args })
+
+    expect(result.content).toEqual([])
+    expect(frames.at(-1)).toMatchObject({ output: [{ type: 'delivery', mode }] })
   })
 
   test('relays a Cua Driver tool call as the tool and its arguments', async () => {

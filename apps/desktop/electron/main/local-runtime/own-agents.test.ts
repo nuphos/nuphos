@@ -10,6 +10,7 @@ import { withCustomAgentStatus } from './custom-agent.ts'
 import { localProviders } from './custom-provider-local.ts'
 import { ownsMachine } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
+import { readOwnAgents, writeOwnAgents } from './own-agents.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { KeyStore } from './custom-provider.ts'
@@ -153,6 +154,28 @@ test('a Box removes its own agents for good, also across a restart', async (t) =
   assert.equal(existsSync(path.join(owner, 'auth.json')), false)
   await controller.shutdown()
   assert.deepEqual(listed(await start()), [])
+})
+
+test('no status sent while an agent is removed still lists it', async (t) => {
+  const sent: (string[] | undefined)[] = []
+  const { start } = box(t, false, (deps) => ({
+    ...deps,
+    createTunnel: (...args) => ({
+      ...deps.createTunnel(...args),
+      sendStatus: () => {
+        sent.push(args[1]().agentInventory)
+      },
+    }),
+  }))
+  const controller = await start()
+
+  sent.length = 0
+  await controller.instanceRequest({ method: 'remove', provider: 'codex' })
+  assert.ok(sent.length > 0)
+  assert.deepEqual(
+    sent.filter((inventory) => inventory?.includes('codex')),
+    [],
+  )
 })
 
 test('a person’s computer removes its own agents for good and keeps its CLI logins', async (t) => {
@@ -457,3 +480,143 @@ test('a saved custom ACP is listed, and removing it removes its runtime', async 
   await assert.rejects(setAgent({ command: path.join(root, 'missing') }), /can’t run .*missing/u)
   assert.equal(listed(controller).includes('custom'), false)
 })
+
+// nuphos/nuphos#8737: `nuphos agent` set up first, given its model provider afterwards.
+for (const [provider, variables] of [
+  ['codex', { OPENAI_API_KEY: 'k' }],
+  ['claude-code', { ANTHROPIC_API_KEY: 'k' }],
+] as const) {
+  test(`a provider set after the first start lists ${provider}, until it is removed`, async (t) => {
+    const env: NodeJS.ProcessEnv = {}
+    const { start, listed, root, owner, claudeLogin } = box(t, false, (deps) =>
+      withHostProvider(env, deps, () => {}),
+    )
+
+    rmSync(path.join(owner, 'auth.json'))
+    rmSync(claudeLogin)
+    const first = await start()
+
+    assert.deepEqual(listed(first), [])
+    await first.shutdown()
+    Object.assign(env, variables)
+    const second = await start()
+
+    assert.deepEqual(listed(second), [provider])
+    assert.deepEqual(await second.instanceRequest({ method: 'remove', provider }), {})
+    await second.shutdown()
+    const third = await start()
+
+    assert.deepEqual(listed(third), [])
+    // Listed again by choice, it is no longer held as removed.
+    assert.deepEqual(await third.instanceRequest({ method: 'adopt', provider }), {})
+    await third.shutdown()
+    assert.deepEqual(listed(await start()), [provider])
+    assert.deepEqual(readOwnAgents(path.join(root, 'users', 'alice')), {
+      agents: [provider],
+      removed: [],
+    })
+  })
+}
+
+test('a removal is still held after a later start saves the list again', async (t) => {
+  const { start, listed, owner, claudeLogin } = box(t, false, (deps) =>
+    withHostProvider({ OPENAI_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' }, deps, () => {}),
+  )
+
+  rmSync(path.join(owner, 'auth.json'))
+  rmSync(claudeLogin)
+  for (const provider of ['codex', 'claude-code']) {
+    const controller = await start()
+
+    await controller.instanceRequest({ method: 'remove', provider })
+    await controller.shutdown()
+  }
+
+  assert.deepEqual(listed(await start()), [])
+})
+
+for (const method of ['remove', 'adopt'] as const)
+  test(`a ${method} still pending at a user switch leaves the next user's list alone`, async (t) => {
+    let held: Promise<void> | undefined
+    const { start, root } = box(t, false, (deps) => ({
+      ...deps,
+      // Holds the next call only.
+      userEnv: async () => {
+        const wait = held
+
+        held = undefined
+        await wait
+
+        return deps.userEnv()
+      },
+    }))
+    const lists = (user: string) => readOwnAgents(path.join(root, 'users', user))
+
+    writeOwnAgents(path.join(root, 'users', 'alice'), ['codex'])
+    writeOwnAgents(path.join(root, 'users', 'bob'), ['claude-code'])
+    const controller = await start()
+    let release = () => {}
+
+    held = new Promise((resolve) => {
+      release = resolve
+    })
+    const request = controller.instanceRequest({ method, provider: 'codex' })
+    const switched = controller.setUser('bob')
+
+    // Long enough for the switch to finish, if nothing makes it wait for the request.
+    await Promise.race([switched, new Promise((done) => setTimeout(done, 100))])
+    release()
+    await Promise.allSettled([request, switched])
+
+    assert.deepEqual(lists('bob'), { agents: ['claude-code'], removed: [] })
+    assert.deepEqual(
+      lists('alice'),
+      method === 'remove' ? { agents: [], removed: ['codex'] } : { agents: ['codex'], removed: [] },
+    )
+    await controller.instanceRequest({ method: 'reset', provider: 'claude-code' })
+    assert.deepEqual(Object.keys(controller.status().agents), ['claude-code'])
+  })
+
+for (const stuck of ['stop', 'check'] as const)
+  test(`removing an agent added back during a removal's ${stuck} removes it again`, async (t) => {
+    let held: Promise<void> | undefined
+    const { start, root, hold } = box(t, false, (deps) => ({
+      ...deps,
+      // Holds the next check only.
+      probeCli: async (...args) => {
+        const wait = held
+
+        held = undefined
+        await wait
+
+        return deps.probeCli(...args)
+      },
+    }))
+    const dir = path.join(root, 'users', 'alice')
+
+    writeOwnAgents(dir, ['codex'])
+    const controller = await start()
+    const request = (method: 'remove' | 'adopt') =>
+      controller.instanceRequest({ method, provider: 'codex' })
+    const { until, open } = gate()
+
+    if (stuck === 'stop') hold.stop = until
+    else held = until
+    const reached = async (state: () => boolean | undefined) => {
+      while (!state()) await tick()
+    }
+    const first = request('remove')
+
+    if (stuck === 'check') await reached(() => held === undefined)
+    const added = request('adopt')
+
+    await reached(() => controller.state().agents.codex.adopted)
+    const second = request('remove')
+
+    hold.stop = undefined
+    open()
+    await Promise.all([first, added, second])
+
+    assert.deepEqual(readOwnAgents(dir), { agents: [], removed: ['codex'] })
+    assert.deepEqual(Object.keys(controller.status().agents), [])
+  })

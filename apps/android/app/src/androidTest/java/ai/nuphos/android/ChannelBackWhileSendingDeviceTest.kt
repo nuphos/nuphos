@@ -77,7 +77,7 @@ class ChannelBackWhileSendingDeviceTest {
             return "64b5f1c2e4b0a1d2c3e4f5a9"
         }
         override suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit) = upload(attachments)
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) { posts += text }
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) { posts += text }
     }
     private val session = ChannelSession(team.id, "chat-a", "chat-a", transport)
 

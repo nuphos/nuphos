@@ -1,4 +1,4 @@
-import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { hasWaitingMessageFrom } from '@/lib/agent/pending-queue'
 import { logEvent } from '@/lib/observability'
 import { capture } from '@/lib/posthog'
@@ -32,7 +32,7 @@ const PERMISSION_SUPERSEDED_TEXT =
   'Not run: a new message cancelled the pending approval. Ask again if you still want it.'
 
 type PermissionBridgeDeps = {
-  getSessionBypass: (conversationId: string, userId: string) => Promise<boolean>
+  turnFullAccess: typeof turnFullAccess
   registerWait: (args: {
     userId: string
     sessionId: string
@@ -65,7 +65,7 @@ type PermissionBridgeDeps = {
 }
 
 const defaultDeps: PermissionBridgeDeps = {
-  getSessionBypass,
+  turnFullAccess,
   registerWait: registerPreviewWait,
   awaitDecision: awaitPreviewDecision,
   hasPendingMessages: hasWaitingMessageFrom,
@@ -108,9 +108,10 @@ export async function handleOpenAbPermissionRequest(
 
     return cancelled()
   }
-  const bypass = await deps.getSessionBypass(
+  const bypass = await deps.turnFullAccess(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
+    args.userId,
   )
   const nuphosAsks = !bypass && nuphosAsksFirst(request, args.knownTool)
 

@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTapIcon
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -83,12 +84,11 @@ internal fun RuntimeChoiceList(
                                     if (displayName != runtimeProviderName(runtime.provider)) Text(runtimeProviderName(runtime.provider),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     when {
-                                        runtime.local?.online == false -> Text(stringResource(R.string.agent_computer_offline), style = MaterialTheme.typography.bodySmall)
                                         runtime.signedIn == false -> Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall)
                                         else -> RuntimeUsage(quotas[runtime.id], compact = true)
                                     }
                                 }
-                                if (onDetail != null) IconButton(onClick = { onDetail(runtime) }) { Icon(Icons.Outlined.Info, stringResource(R.string.agent_details_for, runtime.label)) }
+                                if (onDetail != null) NuphosTapIcon(onClick = { onDetail(runtime) }) { Icon(Icons.Outlined.Info, stringResource(R.string.agent_details_for, runtime.label)) }
                                 if (runtime.id == selectedId) Icon(Icons.Outlined.Check, stringResource(R.string.agent_selected_runtime))
                             }
                         }
@@ -110,16 +110,16 @@ internal fun resourceMeterPercent(value: Double) = value.coerceIn(0.0, 100.0)
 @Composable
 internal fun RuntimeResourceMeter(title: String, value: Double, modifier: Modifier) {
     val percent = resourceMeterPercent(value)
-    val tint = if (percent >= 95) MaterialTheme.colorScheme.error else if (percent >= 80) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    val tint = usageTint(percent)
     val rounded = kotlin.math.round(percent).toInt()
     val usage = stringResource(R.string.agent_meter_usage, title)
     val used = stringResource(R.string.agent_percent_used, rounded)
     Column(modifier.semantics(mergeDescendants = true) { contentDescription = usage; stateDescription = used }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.agent_percent, rounded), style = MaterialTheme.typography.bodySmall, color = if (percent >= 80) tint else MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.agent_percent, rounded), style = MaterialTheme.typography.bodySmall, color = tint ?: MaterialTheme.colorScheme.onSurface)
         }
-        ContinuousUsageBar(progress = (percent / 100).toFloat(), modifier = Modifier.height(3.dp), color = tint,
+        ContinuousUsageBar(progress = (percent / 100).toFloat(), modifier = Modifier.height(3.dp), color = tint ?: MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.outlineVariant)
     }
 }

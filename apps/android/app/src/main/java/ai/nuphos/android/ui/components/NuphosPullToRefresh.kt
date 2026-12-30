@@ -23,17 +23,29 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun NuphosPullToRefresh(refresh: suspend () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val scope = rememberCoroutineScope()
-    val state = rememberPullToRefreshState()
     var refreshing by remember { mutableStateOf(false) }
-    PullToRefreshBox(
+    NuphosPullBox(
         isRefreshing = refreshing,
         onRefresh = { scope.launch { refreshing = true; try { refresh() } finally { refreshing = false } } },
         modifier = modifier,
+        content = content,
+    )
+}
+
+/** As [NuphosPullToRefresh], for a list whose own state says when it is [isRefreshing]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NuphosPullBox(isRefreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier,
         state = state,
         indicator = {
-            val shown = refreshing || state.distanceFraction > 0f
+            val shown = isRefreshing || state.distanceFraction > 0f
             if (shown) Box(Modifier.align(Alignment.TopCenter).padding(top = LocalNuphosChromeInsets.current.calculateTopPadding()).graphicsLayer {
-                val pulled = state.distanceFraction.coerceIn(0f, 1f)
+                val pulled = if (isRefreshing) 1f else state.distanceFraction.coerceIn(0f, 1f)
                 alpha = pulled
                 translationY = (pulled - 1f) * 20.dp.toPx()
             }) { NuphosSpinner(Modifier.padding(vertical = 10.dp)) }

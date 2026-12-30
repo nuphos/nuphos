@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="decision_computer_turn">컴퓨터에서 조작할 차례입니다</string>
+    <string name="decision_secret_needed">시크릿 필요</string>
+    <string name="decision_connection_needed">연결 필요</string>
+    <string name="decision_computer">컴퓨터</string>
+    <string name="decision_secret">시크릿</string>
+    <string name="decision_connect">계정 연결</string>
+    <string name="decision_review">검토</string>
+    <string name="decision_question">질문</string>
+    <string name="decision_close">질문 닫기</string>
+    <string name="decision_more">더보기</string>
+    <string name="decision_skip_login">로그인을 건너뛰고 Bot에 답장</string>
+    <string name="decision_unsnooze">다시 알림 취소</string>
+    <string name="decision_confirm">이 답변을 보낼까요?</string>
+    <string name="decision_choose_any">여러 개 선택 가능.</string>
+    <string name="decision_background">배경</string>
+    <string name="decision_attachments">첨부 파일</string>
+    <string name="decision_skip">건너뛰기</string>
+    <string name="decision_next">다음</string>
+    <string name="decision_position">%1$d / %2$d</string>
+    <string name="decision_card">카드 %1$d / %2$d</string>
+    <plurals name="decision_send_answers">
+        <item quantity="other">답변 %1$d개 보내기</item>
+    </plurals>
+    <plurals name="decision_selected">
+        <item quantity="other">다음 · %1$d개 선택</item>
+    </plurals>
+    <plurals name="decision_review_group">
+        <item quantity="other">%1$d개 검토</item>
+    </plurals>
+    <plurals name="decision_questions">
+        <item quantity="other">질문 %1$d개</item>
+    </plurals>
+</resources>

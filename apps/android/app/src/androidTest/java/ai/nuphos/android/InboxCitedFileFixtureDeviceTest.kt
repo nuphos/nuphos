@@ -78,7 +78,7 @@ class InboxCitedFileFixtureDeviceTest {
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup = error("Not a channel in this fixture")
         override suspend fun upload(attachments: List<ComposerAttachment>): String = error("Not posting in this fixture")
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("Not posting in this fixture")
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
         override suspend fun pending() = asked
     }
 
@@ -86,9 +86,10 @@ class InboxCitedFileFixtureDeviceTest {
         open(InputRequest("q-header", "preference", "Ship the new header?", listOf("Ship", "Wait"), "2026-12-04T09:00:00Z",
             "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/$group)\n\nIt replaces the old banner."), "inbox-cited-file", opens("header.png"))
         compose.onAllNodesWithText("_reply-images", substring = true).assertCountEquals(0)
-        val card = compose.onNode(opens("header.png")).fetchSemanticsNode().boundsInRoot
-        val before = compose.onNodeWithText("The new header, as built:", substring = true).fetchSemanticsNode().boundsInRoot
-        val after = compose.onNodeWithText("It replaces the old banner.", substring = true).fetchSemanticsNode().boundsInRoot
+        // The last paragraph may be below the sheet viewport on a short screen.
+        val card = compose.onNode(opens("header.png")).getUnclippedBoundsInRoot()
+        val before = compose.onNode(hasText("The new header, as built:", substring = true) and hasAnyAncestor(hasTestTag("bot-question-body"))).getUnclippedBoundsInRoot()
+        val after = compose.onNodeWithText("It replaces the old banner.", substring = true).getUnclippedBoundsInRoot()
         assertTrue("The card sits where the body cites it", before.bottom <= card.top && card.bottom <= after.top)
     }
 
@@ -96,7 +97,7 @@ class InboxCitedFileFixtureDeviceTest {
     @Test fun aQuestionShowsTheFilesAttachedToIt() {
         open(InputRequest("q-header", "preference", "Ship the new header?", listOf("Ship", "Wait"), "2026-12-04T09:00:00Z",
             "The new header, as built. It replaces the old banner.", files = listOf(group, clip)), "inbox-question-files", opens("clip.mp4"))
-        val body = compose.onNodeWithText("The new header, as built.", substring = true).fetchSemanticsNode().boundsInRoot
+        val body = compose.onNode(hasText("The new header, as built.", substring = true) and hasAnyAncestor(hasTestTag("decision-sheet"))).fetchSemanticsNode().boundsInRoot
         for (name in listOf("header.png", "clip.mp4")) {
             val tile = compose.onNode(hasContentDescription(name) and opens(name)).fetchSemanticsNode().boundsInRoot
             assertTrue("$name sits under the body", body.bottom <= tile.top)
@@ -127,6 +128,7 @@ class InboxCitedFileFixtureDeviceTest {
             } }
         }
         compose.onNodeWithText(request.question).performClick()
+        compose.onNodeWithText(if (request.files.isNullOrEmpty()) "Background" else "Attachments").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(ready).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         // Idle is not yet drawn: a slow emulator can still show the previous frame.

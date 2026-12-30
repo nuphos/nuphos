@@ -30,6 +30,8 @@ struct ChannelView: View {
     @State private var memberBot: String?
     @State private var botSession: ChatSession?
     @State private var draft = ""
+    /// Who else is in the chat, for an `@`; nil until read once.
+    @State private var mentionable: [TeamMember]?
     /// The agents typing: those in a turn, as of the last read of this chat. See `inTurn`.
     @State private var typing: [ChannelAgent] = []
     /// Raises the keyboard when a reply is chosen.
@@ -44,6 +46,9 @@ struct ChannelView: View {
     @State private var openCard: ToolCard?
     /// A to-do, Inbox card or Trigger a post named, open over the chat (#6602).
     @State private var shownEntity: ResolvedEntity?
+    /// The question whose sheet is open, by `BotQuestion.id`, and the page a link in it opens once it closes.
+    @State private var round: InboxRound?
+    @State private var linkAfterAnswering: URL?
     @State private var switchError: String?
     /// Live voice availability and active 1:1 Bot voice call (#7392).
     @State private var voiceUsage: LiveVoiceUsage?
@@ -139,7 +144,8 @@ struct ChannelView: View {
         .sheet(isPresented: Binding(get: { editingBot != nil }, set: { if !$0 { editingBot = nil } })) {
             let row = store.bots.first { $0.sessionId == bot.sessionId }
             EditBotSheet(title: title, avatar: row?.avatar ?? agent?.avatar ?? "", background: row?.avatarBackground ?? agent?.avatarBackground,
-                         instructions: row?.instructions, pickableFaces: { await store.pickableFaces() }) { name, face, text in
+                         instructions: row?.instructions, pickableFaces: { await store.pickableFaces() },
+                         uploadPhoto: { try await store.uploadBotPhoto(bot.sessionId, image: $0) }) { name, face, text in
                 try await store.saveBot(bot.sessionId, title: name, face: face, instructions: text)
             }
         }
@@ -166,14 +172,20 @@ struct ChannelView: View {
             posts: partition.visible,
             events: channel.events,
             typing: activeCall ? [] : typing,
-            questions: channel.questions.list,
+            questions: channel.questions.list + Array(channel.questions.answeredCards.values),
             cards: cards,
+            submitted: channel.questions.submitted,
             fallback: activeCall ? nil : fallbackBot
         )
         if partition.deferredCount > 0 {
             items.append((id: "live-voice.transcript-held", item: .voiceTranscriptHeld))
         }
-        return items.map { ChatRow.channel(id: $0.id, item: $0.item) }
+        return items.map { row in
+            if case .question(let q) = row.item, channel.questions.answeredCards[q.request.id] != nil {
+                return ChatRow.channel(id: "resolved." + q.id, item: row.item)
+            }
+            return ChatRow.channel(id: row.id, item: row.item)
+        }
     }
 
     /// Compact fallback indicator when this 1:1 Bot's main Task or a sub-Task runs
@@ -293,13 +305,20 @@ struct ChannelView: View {
                 }
             }
             .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
+            .sheet(item: $round, onDismiss: {
+                guard let url = linkAfterAnswering else { return }
+                linkAfterAnswering = nil
+                open(link: url)
+            }) { lap in
+                InboxRoundSheet(inbox: channel.questions, round: lap, inInbox: false,
+                                botId: channel.questionsBotId) { linkAfterAnswering = $0 }
+            }
             .sheet(isPresented: Binding(get: { shownEntity != nil }, set: { if !$0 { shownEntity = nil } })) {
                 if let entity = shownEntity {
                     if entity.kind == .trigger, let bot = entity.target?.sessionId {
                         ConversationTriggers(teamId: channel.teamId, sessionId: bot, token: store.token, opening: entity.id)
                     } else {
                         EntitySheet(entity: entity, token: store.token, teamId: channel.teamId) { open($0, title: "") }
-                            .presentationDetents([.medium, .large])
                     }
                 }
             }
@@ -387,31 +406,52 @@ struct ChannelView: View {
     /// The chat's face and name on a floating capsule: a Bot's opens its
     /// details, a group chat's lists its Bots.
     private var header: some View {
-        Button(action: openDetails) {
-            HStack(spacing: 8) {
-                ChatIcon(faces: headerFaces, title: channel.title, size: 32, groupPhoto: channel.groupPhoto)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(channel.title)
-                        .font(Theme.Text.label.weight(.semibold))
-                        .foregroundStyle(Theme.heading)
-                        .lineLimit(1)
-                    if let state {
-                        Text(state)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.attention)
+        let waiting = channel.questions.list
+        return HStack(spacing: 0) {
+            Button(action: openDetails) {
+                HStack(spacing: 8) {
+                    ChatIcon(faces: headerFaces, title: channel.title, size: 32, groupPhoto: channel.groupPhoto)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(channel.title)
+                            .font(Theme.Text.label.weight(.semibold))
+                            .foregroundStyle(Theme.heading)
                             .lineLimit(1)
+                        if let state {
+                            Text(state)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.attention)
+                                .lineLimit(1)
+                        }
                     }
                 }
+                .padding(.leading, 6)
+                .padding(.trailing, waiting.isEmpty ? 16 : 10)
+                .frame(height: 44)
+                .contentShape(Capsule())
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 16)
-            .frame(height: 44)
-            .background { Color.clear.glass(interactive: true, in: Capsule()) }
-            .contentShape(Capsule())
+            .buttonStyle(.plain)
+            .disabled(channel.botId == nil && !channel.loaded)
+            .accessibilityIdentifier("bot-details-entry")
+            if !waiting.isEmpty {
+                Divider().frame(height: 22)
+                Button {
+                    round = InboxRound(group: waiting)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image("home-tab-inbox").renderingMode(.template).resizable().frame(width: 18, height: 18)
+                        Text("\(waiting.count)").font(Theme.Text.label.weight(.semibold))
+                    }
+                    .foregroundStyle(Theme.attention)
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Pending cards: \(waiting.count)")
+                .accessibilityIdentifier("chat.pending")
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(channel.botId == nil && !channel.loaded)
-        .accessibilityIdentifier("bot-details-entry")
+        .background { Color.clear.glass(interactive: true, in: Capsule()) }
     }
 
     /// The Bot's Task, where its runtime and model are switched, and its desktop.
@@ -559,14 +599,20 @@ struct ChannelView: View {
             text: $draft,
             canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
             editRequest: $channel.unsent,
-            // `@` offers the chat's own agents, by name, then the viewer's other Bots and tasks, as their links.
+            // `@` offers the chat's other people, then its own agents, both by name, then the viewer's other Bots and tasks, as their links.
             mentions: MentionSource(
                 teamId: channel.teamId,
+                people: mentionable,
                 sessions: SessionMention.offered(channel.agents,
                                                  then: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
                                                  excluding: channel.botId),
                 chatAgentIds: Set(channel.agents.map(\.sessionId)),
-                refresh: { await store.loadMentionableSessions(teamId: channel.teamId) }
+                refresh: {
+                    async let sessions: Void = store.loadMentionableSessions(teamId: channel.teamId)
+                    // A failed read keeps who was listed, and never holds back the Bots.
+                    mentionable = (try? await listMentionable()) ?? mentionable ?? []
+                    await sessions
+                }
             ),
             voiceTeamId: channel.teamId,
             recipient: channel.title,
@@ -581,6 +627,13 @@ struct ChannelView: View {
         )
     }
 
+    /// The chat's other people, for an `@`.
+    private func listMentionable() async throws -> [TeamMember] {
+        async let access = channel.access("GET")
+        async let members = channel.teamMembers()
+        return try await SessionMention.people(members, in: access.participants, excluding: channel.viewerId)
+    }
+
     private func reply(to post: ChannelPost) {
         channel.replying = post.asReply
         replyFocus += 1
@@ -588,7 +641,10 @@ struct ChannelView: View {
 
     /// Scrolls to a quoted post, if it is loaded, and flashes it.
     private func show(_ reply: ChannelReply) {
-        if let id = reply.id { show(post: id) }
+        guard let id = reply.id else { return }
+        if let original = channel.questions.answeredCards[id] {
+            jump = TranscriptJump(rowID: "resolved.\(original.id)")
+        } else { show(post: id) }
     }
 
     /// Opened from a wake-up's line: once the chat has loaded, it goes to the post that
@@ -710,16 +766,40 @@ struct ChannelView: View {
             case .voiceTranscriptHeld:
                 VoiceTranscriptHeldLine()
             case .question(let question):
-                BotQuestionCard(
-                    question: question,
-                    // The Bot's own questions are this chat's; only an agent under it is named.
-                    showsFrom: question.sessionId != channel.questionsBotId,
-                    onOpen: { open(link: question.link(team: channel.teamId)) },
-                    teamId: channel.teamId,
-                    questions: channel.questions,
-                    onAnswer: { channel.answer(question, with: $0) },
-                    onDismiss: { channel.dismiss(question) },
-                    onLink: open(link:))
+                if channel.questions.answeredCards[question.request.id] != nil {
+                    Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
+                        .font(.system(size: 17))
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("chat.answeredQuestion")
+                } else {
+                    Button {
+                        round = InboxRound(only: question)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
+                                .font(.system(size: 17))
+                                .foregroundStyle(Theme.heading)
+                                .multilineTextAlignment(.leading)
+                            Image("home-tab-inbox").renderingMode(.template).resizable().frame(width: 16, height: 16).accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Theme.attention)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Open decision")
+                    .accessibilityIdentifier("chat.decision")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let failure = channel.questions.failures[question.id] {
+                        Text(verbatim: failure).font(.footnote).foregroundStyle(.red)
+                    }
+                }
+            case .submitted(let answer):
+                SubmittedLine(answer: answer)
             }
         }
     }
@@ -968,8 +1048,8 @@ private struct ChannelPostRow: View {
     private func quote(_ reply: ChannelReply) -> some View {
         Button { onQuote(reply) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(reply.authorName).fontWeight(.medium).foregroundStyle(Theme.body)
-                Text(reply.text).foregroundStyle(Theme.muted)
+                Text(reply.authorName).fontWeight(.medium).foregroundStyle(mine && !flashed ? Theme.onSentBubble : Theme.body)
+                Text(reply.text).foregroundStyle(mine && !flashed ? Theme.onSentBubble.opacity(0.85) : Theme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
@@ -977,7 +1057,7 @@ private struct ChannelPostRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .frame(maxWidth: 240, alignment: .leading)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(mine && !flashed ? Theme.onSentBubble.opacity(0.14) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .padding(.horizontal, -4)

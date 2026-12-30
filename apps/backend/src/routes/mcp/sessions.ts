@@ -78,6 +78,7 @@ export async function nuphosUpdateSession(
 
   if (
     conversation?.userId !== ctx.userId ||
+    conversation.external ||
     !conversation.teamId ||
     !(await getTeamMembership(ctx.userId, conversation.teamId))
   ) {

@@ -1,7 +1,15 @@
 package ai.nuphos.android.ui.chat
 
 import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -140,11 +148,13 @@ internal fun TranscriptList(
                 }
             }
     }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val scrollToLatest = stringResource(R.string.chat_scroll_to_latest)
     Box(modifier) {
         LazyColumn(
             state = state,
-            modifier = Modifier.fillMaxSize().testTag("transcript-list"),
+            modifier = Modifier.fillMaxSize().testTag("transcript-list").dismissKeyboardOnTap(focusManager) { keyboard?.hide() },
             // iOS `additionalInsets`: 12 above the first row and 12 under the last (TranscriptList.swift:95).
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp + LocalNuphosChromeInsets.current.calculateTopPadding(), end = 16.dp, bottom = 12.dp + bottomInset),
         ) {
@@ -159,5 +169,23 @@ internal fun TranscriptList(
                 .semantics { contentDescription = scrollToLatest },
             shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface,
         ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.chat_lucide_arrow_down), null, Modifier.size(18.dp)) } }
+    }
+}
+
+/**
+ * A tap on the transcript puts the keyboard away, as on iOS (#7881). It only watches: the pointer is not consumed, so
+ * links, buttons, selection and long presses underneath behave as before. A drag, or a press held long enough to open a menu, is not a tap.
+ */
+private fun Modifier.dismissKeyboardOnTap(focus: FocusManager, hide: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val deadline = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
+        val slop = viewConfiguration.touchSlop
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            if (event.changes.size > 1 || (change.position - down.position).getDistance() > slop || change.uptimeMillis > deadline) return@awaitEachGesture
+            if (change.changedToUp()) { focus.clearFocus(); hide(); return@awaitEachGesture }
+        }
     }
 }

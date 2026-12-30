@@ -11,13 +11,11 @@ import type { SessionThreadResource } from '@/lib/agent/session-thread-resources
 import type { SessionExecutionState } from '@/lib/claude-code-preview/runtime-execution-snapshot'
 import type { SlackAgentThreadSummary } from '@/lib/slack/agent-bot'
 
-import { botPresence, botRuntimes } from '@/lib/agent/bot-presence'
+import { botPresence, botRuntimes, usageHolds } from '@/lib/agent/bot-presence'
 import { explainPresence } from '@/lib/agent/bot-presence-message'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { lastMessage } from '@/lib/agent/last-message'
-import { usageHeld } from '@/lib/agent/pending-message-types'
-import { listPendingUserMessages } from '@/lib/agent/pending-queue'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunsForSessions } from '@/lib/agent/run-store'
 import { sessionThreadResources } from '@/lib/agent/session-thread-resources'
@@ -47,13 +45,17 @@ const RUN_IN_PROGRESS: SessionExecutionState = {
  *
  * A turn runs while its run holds the session, which is also where its channels
  * come from. A push can still say active just after the run ended; read alone,
- * it would be a turn that answers no channel.
+ * it would be a turn that answers no channel. One still holding a request is
+ * not such a leftover: a turn waiting on a desktop tool has ended its run, and
+ * the request is how the app learns it has to answer.
  */
 export function restingRuntimeState(
   stored: SessionExecutionState | null | undefined,
   liveRun: boolean,
 ): SessionExecutionState {
-  if (stored?.state === 'active' && !liveRun) return READY_FOR_NEXT_MESSAGE
+  if (stored?.state === 'active' && !liveRun && !stored.requests?.length) {
+    return READY_FOR_NEXT_MESSAGE
+  }
 
   return stored ?? (liveRun ? RUN_IN_PROGRESS : READY_FOR_NEXT_MESSAGE)
 }
@@ -190,14 +192,8 @@ export async function serializeConversationList<T extends ListedConversation>(
           },
         )
       : undefined,
-    // A usage limit holding a Bot's queue, so its row says Out of usage as its chat does.
-    teamId && bots.length
-      ? Promise.all(
-          bots.map(async (bot) =>
-            usageHeld((await listPendingUserMessages(bot.userId, bot.sessionId))[0]),
-          ),
-        )
-      : [],
+    // A spent usage limit, so a Bot's row says Out of usage as its chat does.
+    teamId ? usageHolds(bots) : [],
   ])
 
   return conversations.map((conversation, index) => {

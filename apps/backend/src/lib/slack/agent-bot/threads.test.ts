@@ -104,4 +104,20 @@ describe('bindSlackAgentThread rootText seed clipping', () => {
     expect(seeded.endsWith('Reply here to investigate.')).toBe(true)
     expect(seeded).toHaveLength(TRANSCRIPT_BOT_MESSAGE_CHARS)
   })
+  test('the seeded root is stored redacted', async () => {
+    const key = `AKIA${'A1B2'.repeat(4)}`
+
+    await bindSlackAgentThread({
+      ...KEY,
+      teamId: 'team',
+      agentUserId: 'agent',
+      sessionId: 'sess',
+      rootText: `Picked up from Nuphos: deploy with ${key}`,
+    })
+
+    const seeded = inserted.at(-1)?.recentMessages?.[0]?.text ?? ''
+
+    expect(seeded).toStartWith('Picked up from Nuphos: deploy with ')
+    expect(seeded).not.toContain(key)
+  })
 })

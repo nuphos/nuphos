@@ -9,6 +9,7 @@ import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { getReadableConversation, setConversationAvatar, updateBotSelf } from '@/lib/agent/db'
 import { leaveChats, setBotPublic } from '@/lib/agent/db/bot-membership'
+import { titleOf } from '@/lib/agent/title-schema'
 import {
   validateRequestedAgentRuntime,
   validateRequestedRuntimeId,
@@ -78,11 +79,11 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
     throw new AppError(400, 'invalid_request', 'Instructions must be at most 8000 characters')
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
   const { instructions } = body.data
+  const saved = await updateBotSelf(sessionId, userId, teamId, { instructions })
 
-  if (!(await updateBotSelf(sessionId, userId, teamId, { instructions })))
-    throw new AppError(404, 'not_found', 'Bot not found')
+  if (!saved) throw new AppError(404, 'not_found', 'Bot not found')
 
-  return c.json({ instructions })
+  return c.json({ instructions: saved.instructions })
 })
 
 const personaBody = z
@@ -174,7 +175,7 @@ const createBotBody = z
     persona: z.enum(BOT_PERSONAS).optional(),
     starter: z.literal('coordinate').optional(),
     locale: z.string().min(2).max(35).optional(),
-    title: z.string().trim().min(1).max(120).optional(),
+    title: titleOf(120).optional(),
     avatar: z.string().regex(FACE_NAME).optional(),
     background: z.enum(BOT_AVATAR_BACKGROUNDS).optional(),
     runtimeId: z.unknown().optional(),
@@ -213,6 +214,7 @@ agent.post('/bots', async (c) => {
   return c.json(
     await createBot(c.get('userId'), teamId, fullAccessFrom(principal), {
       source: { via: 'new_bot' },
+      byAgent: !principal.person,
       onboarding: body.data.onboarding,
       persona: body.data.persona,
       starter: body.data.starter,

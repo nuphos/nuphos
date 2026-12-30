@@ -3,7 +3,7 @@ import { signedPayload } from './mcp-token'
 
 // Every signed token's header starts like this, whatever stands before it. The first part also
 // matches alone, so a long one is read once.
-const HEADER_START = 'eyJhbGciOi'
+export const HEADER_START = 'eyJhbGciOi'
 const SIGNED_TOKEN = /eyJhbGciOi[\w-]*(?:\.[\w-]+\.[\w-]+)?/gu
 const SIGNATURE_LENGTHS = [43, 86] // HS256, ES256
 // Every signed token ends like this, so text without it is not searched for one.
@@ -85,9 +85,9 @@ export function redactLastTokens(original: string): string {
 }
 
 const encoded = (part: string) => /^[\w-]*$/u.test(part)
-// What a skills token names: a team's id, and a member's.
+// What a skills token names: a team's id, then a member's and a conversation's, which may be any text.
 const encodedIds = (part: string) =>
-  encoded(part) && /^[\w:-]*$/u.test(Buffer.from(part, 'base64url').toString('latin1'))
+  encoded(part) && /^[\w-]*(?::|$)/u.test(Buffer.from(part, 'base64url').toString('latin1'))
 
 type TokenKind = {
   start: string

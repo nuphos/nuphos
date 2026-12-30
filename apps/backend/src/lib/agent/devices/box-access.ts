@@ -237,8 +237,3 @@ export async function revokeBoxStreams(
     ),
   )
 }
-
-/** For a person who left the team, was removed, or lost a role: every Box of that team. */
-export async function revokeTeamBoxStreams(teamId: string, actorId: string): Promise<void> {
-  await revokeBoxStreams(await listTeamBoxes(teamId).catch(() => []), [actorId], teamId)
-}

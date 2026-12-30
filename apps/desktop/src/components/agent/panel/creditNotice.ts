@@ -1,4 +1,7 @@
+import { usageTone } from '../../../lib/runtimeQuota.ts'
+
 import type { SessionConfigState } from '../../../api/session-config-types'
+import type { QuotaTone } from '../../../lib/runtimeQuota'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 
 /**
@@ -16,7 +19,6 @@ export const FREE_CREDIT_WINDOW = 'free_credit'
 const USED_UP_USD = 0.01
 /** Twenty cents of the dollar left, the same line as the usage bar's warning at 80% used. */
 const LOW_USD = 0.2
-const LOW_PERCENT = 80
 
 export type FreeCredit = { remainingUsd: number; usedPercent: number; limitUsd?: number }
 
@@ -97,11 +99,12 @@ export function creditBoxes(
     .sort((a, b) => a.box.localeCompare(b.box))
 }
 
-/** The usage bar's tone for the credit: its warning when low, red once used up. */
-export function creditTone(credit: FreeCredit): 'ok' | 'warning' | 'exhausted' {
+/** The usage bar's tone for the credit: its warning when low, red from 95% used. */
+export function creditTone(credit: FreeCredit): QuotaTone {
   if (creditUsedUp(credit)) return 'exhausted'
+  const tone = usageTone(credit.usedPercent)
 
-  return creditRunningLow(credit) ? 'warning' : 'ok'
+  return tone === 'ok' && creditRunningLow(credit) ? 'warning' : tone
 }
 
 export function creditUsedUp(credit: FreeCredit): boolean {
@@ -109,7 +112,7 @@ export function creditUsedUp(credit: FreeCredit): boolean {
 }
 
 export function creditRunningLow(credit: FreeCredit): boolean {
-  return credit.remainingUsd <= LOW_USD || credit.usedPercent >= LOW_PERCENT
+  return credit.remainingUsd <= LOW_USD || usageTone(credit.usedPercent) !== 'ok'
 }
 
 /** "$0.18": two decimals, rounded down so it never says more is left than is. */

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_preferences">การตั้งค่า</string>
+    <string name="account_security_privacy">ความปลอดภัยและความเป็นส่วนตัว</string>
+    <string name="account_data_sharing">การแบ่งปันข้อมูล</string>
+</resources>

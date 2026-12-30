@@ -38,6 +38,7 @@ class ChannelMembersFixtureDeviceTest {
         private fun access() = SessionAccess(GeneralAccess.Invited, people)
         override suspend fun read() = access()
         override suspend fun members() = team
+        override suspend fun directory() = emptyList<ai.nuphos.android.model.TeamDirectoryMember>()
         override suspend fun general(value: GeneralAccess) = error("Not in this fixture")
         override suspend fun invite(userId: String, grantComputerUse: Boolean): SessionAccess {
             call("invite $userId $grantComputerUse")
@@ -144,6 +145,11 @@ class ChannelMembersFixtureDeviceTest {
         waitFor("taylor@acme.example")
         compose.onNodeWithText("Acme Inc.").assertIsDisplayed()
         capture("A5")
+        // The back button leaves Add people; the flow test covers it from Add Bot.
+        compose.onNodeWithTag("members-back").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("person-row").fetchSemanticsNodes().size == 3 }
+        compose.onNodeWithText("Add people").performClick()
+        waitFor("taylor@acme.example")
         compose.onNodeWithContentDescription("Add Taylor Kim").performClick()
         waitFor("Also give use of this computer?")
         compose.onNodeWithText("Continue").performClick()

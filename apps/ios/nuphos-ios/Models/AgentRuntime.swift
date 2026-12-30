@@ -25,6 +25,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let codebuddy = Self(rawValue: "codebuddy")
         static let minimax = Self(rawValue: "minimax")
         static let copilot = Self(rawValue: "copilot")
+        static let omp = Self(rawValue: "omp")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -40,6 +41,10 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         var agentLabel: String? = nil
         /// Whether its computer is connected now; nil from older backends.
         var online: Bool? = nil
+        /// Why its agent cannot run, as the computer or Nuphos says it.
+        var probeError: String? = nil
+        /// Set when the computer is connected but the agent is not available on it, so it is not offline.
+        var unavailableReason: String? { online == false && probeError?.allSatisfy(\.isWhitespace) == false ? probeError : nil }
         /// The owner's own CLI sign-in; nil when their computer cannot tell.
         let signedIn: Bool?
         /// Present when it is a teammate's own computer shared with this person.
@@ -148,6 +153,7 @@ extension RuntimeInstance.Provider {
         case "codebuddy": "CodeBuddy"
         case "minimax": "MiniMax Code"
         case "copilot": "GitHub Copilot"
+        case "omp": "Oh My Pi"
         case "custom": "Custom ACP"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")

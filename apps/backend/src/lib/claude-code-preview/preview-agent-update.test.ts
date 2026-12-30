@@ -30,6 +30,20 @@ describe('prettifyToolTitle', () => {
     expect(update).toMatchObject({ title: '取得 AWS 帳單查詢用的憑證' })
   })
 
+  test('keeps the tool name when the description is sealed', () => {
+    const description = `e2e1.1.${'A'.repeat(80)}`
+    const update = parseToolUpdate('tc-2', {
+      title: 'mcp__nuphos-credentials__get_credential',
+      status: 'pending',
+      rawInput: { description },
+    })
+
+    expect(update).toMatchObject({
+      title: 'nuphos-credentials: get_credential',
+      rawInput: { description },
+    })
+  })
+
   test('never lifts a description from non-MCP tools', () => {
     const update = parseToolUpdate('tc-3', {
       title: 'which aws',

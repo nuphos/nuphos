@@ -5,12 +5,24 @@ import { locateChatTarget } from './chatTarget.ts'
 
 import type { TestContext } from 'node:test'
 
+type Listener = (event: { type: string }) => void
+
+/** What the page and the transcript listen for, by event. */
+const listeners = new Map<string, Listener>()
+
 function browser(t: TestContext) {
   const frames: FrameRequestCallback[] = []
 
+  listeners.clear()
   t.mock.timers.enable({ apis: ['setTimeout'] })
   for (const [key, value] of Object.entries({
-    window: { setTimeout: globalThis.setTimeout },
+    window: {
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      matchMedia: () => ({ matches: false }),
+      addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
+      removeEventListener: (type: string) => listeners.delete(type),
+    },
     CSS: { escape: (id: string) => id },
     getComputedStyle: (node: { overflowY?: string }) => ({
       overflowY: node.overflowY ?? 'visible',
@@ -63,7 +75,10 @@ function transcript(onScroll: (top: number) => void) {
     scrollTop: 1000,
     parentElement: shell,
     getBoundingClientRect: () => ({ top: 100 }),
+    addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
+    removeEventListener: (type: string) => listeners.delete(type),
     scrollTo: ({ top }: { top: number }) => onScroll(top),
+    dispatchEvent: () => true,
   }
 }
 
@@ -196,4 +211,44 @@ test('the card is centered by scrolling its transcript alone', (t) => {
   assert.equal(locateChatTarget(root, { toolCallId: 'tool-1' }), true)
   // 800px below the transcript's top, 1000px already scrolled, centered in 600px around 100px.
   assert.deepEqual(tops, [1000 + 800 - (600 - 100) / 2])
+})
+
+/** A located message that is no longer where it was measured when the scroll gets there. */
+function shifted(t: TestContext) {
+  browser(t)
+  const tops: number[] = []
+  let top = 900
+  const scroller = transcript((next) => tops.push(next))
+  const element = {
+    ...target(
+      disclosure(true, () => {}),
+      [],
+    ),
+    parentElement: scroller,
+    getBoundingClientRect: () => ({ top }),
+  }
+  const root = { isConnected: true, querySelector: () => element } as unknown as HTMLElement
+
+  assert.equal(locateChatTarget(root, { messageId: 'message-1' }), true)
+  // Messages above took their real height on the way: it stopped 300px above the center.
+  scroller.scrollTop = tops[0]!
+  top = 100 + (600 - 100) / 2 - 300
+
+  return tops
+}
+
+test('a message that shifted on the way there is centered once the scroll ends', (t) => {
+  const tops = shifted(t)
+
+  listeners.get('scrollend')?.({ type: 'scrollend' })
+  assert.deepEqual(tops, [1550, 1250])
+  assert.equal(listeners.size, 0)
+})
+
+test('a reader who scrolls on the way there is left where they are', (t) => {
+  const tops = shifted(t)
+
+  listeners.get('wheel')?.({ type: 'wheel' })
+  assert.deepEqual(tops, [1550])
+  assert.equal(listeners.size, 0)
 })

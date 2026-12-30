@@ -58,6 +58,13 @@ export type ConversationPreviewContext = {
   /** Exact active chat turn; MCP requests use it to durably join tool memory
    * activity back to the turn accumulator across backend replicas. */
   activeTurnKey?: string
+  /** Who sent the latest turn; in a shared conversation, not always its owner. Kept after the
+   * turn ends: what it left running is still theirs. */
+  activeTurnUserId?: string
+  /** A cancel for work left by someone who lost the computer was delivered. */
+  revokedStopAt?: Date
+  /** The turn whose sender lost the computer while it was active; it is not sent to the agent. */
+  revokedTurnKey?: string
   /** Origin of that active turn; conversation-principal writes that must come
    * from a live user (e.g. Instructions) require `user`. */
   activeTurnOrigin?: AgentSessionOrigin
@@ -83,6 +90,8 @@ export type AgentConversation = ConversationTaskState & {
   avatarBackground?: string
   /** A Bot any teammate may find and bring into a chat. Absent = private, as Bots made before #5683 are. */
   public?: boolean
+  /** Boards the owner pinned to a Bot's details, in the order pinned. Absent = none. */
+  pinnedBoardIds?: string[]
   botTemplate?: {
     templateId: string
     version: string
@@ -101,9 +110,6 @@ export type AgentConversation = ConversationTaskState & {
   // readable; list endpoints only hide them when asked (archived=exclude).
   archivedAt?: Date
   memberArchivedAt?: Record<string, Date> // By user id: someone else archived a shared Task for them alone.
-  // When it was last un-archived by hand. The idle sweep counts from here as well as from
-  // lastActiveAt, so a restored conversation is not filed away again an hour later.
-  archiveRestoredAt?: Date
   archiveLog?: ArchiveChange[] // Each archive and restore, oldest first: who, and through what.
   // Teammates beside its owner, by speaking or by invite alike: it lists for them and they may
   // read it; reply follows its computer (access.ts). Older rows also carry unread managerIds.
@@ -128,6 +134,8 @@ export type AgentConversation = ConversationTaskState & {
   // Native Mongo parent reference. Legacy vendor fields stay stored but unused.
   conversationTraceParent?: string
   credentialAccess?: AgentCredentialAccess
+  // Keys of the personal accounts it was given (accountKeyOf). Only grows, never sent to clients; absent = not recorded.
+  personalHeld?: { v: 1; accounts: string[] }
   // Execution runtime is chosen once when the conversation is created and is
   // changed only by an explicit move. Team settings are defaults for NEW conversations;
   // they must never migrate an existing conversation between agent engines.
@@ -144,6 +152,8 @@ export type AgentConversation = ConversationTaskState & {
     movedBy: string
   }
   runtimeFallback?: { failed: string[]; at: Date } // Agents a turn failed on, skipped for an hour
+  /** Shadow mode: the agent a reset suggestion named, open until that agent's quota resets. */
+  resetSuggestion?: { runtimeId: string; at: Date; until: Date }
   // Claude Code preview attachment: which OpenAB session carries this
   // conversation, on which runtime endpoint. Durable so any backend replica
   // reattaches to the same inner session instead of forking a new one.

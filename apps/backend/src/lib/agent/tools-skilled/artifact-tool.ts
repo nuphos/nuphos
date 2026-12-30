@@ -1,6 +1,8 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 
+import { artifactBoardId } from '@/lib/agent/board-artifact-source'
+
 import { labelField } from './labeling'
 
 export const ARTIFACT_KINDS = ['html', 'markdown', 'svg', 'code'] as const
@@ -8,7 +10,13 @@ export const ARTIFACT_KINDS = ['html', 'markdown', 'svg', 'code'] as const
 /** Large enough for a full single-page app, small enough to keep a transcript openable. */
 export const ARTIFACT_MAX_CHARS = 250_000
 
-export function createArtifactTool() {
+/** The chat the artifact is shown in. Without it no saved Board is looked up. */
+type ArtifactScope = { teamId: string; sessionId: string }
+
+export function createArtifactTool(
+  scope?: ArtifactScope,
+  findBoard: typeof artifactBoardId = artifactBoardId,
+) {
   return tool({
     description:
       'Show an artifact: a substantial, self-contained piece of content the user will want to view, ' +
@@ -22,7 +30,12 @@ export function createArtifactTool() {
       'each call adds a version. Do not paste the content into your reply as well. After the call, say ' +
       'in one or two sentences what it is or what changed. ' +
       'html: one complete document with inline <style> and <script>. It runs in a sandbox with no ' +
-      "access to Nuphos, the user's session, cookies or storage, so it cannot call Nuphos APIs. " +
+      "access to Nuphos, the user's session, cookies or storage, so it cannot call Nuphos APIs, and " +
+      'it keeps no data between visits: what people type or check is gone when it is reopened. ' +
+      'When the page must keep data or the team will keep using it, such as a tracker, checklist or ' +
+      'form, make it a Board instead (nuphos-boards skill): a Board stores entries the page reads ' +
+      'and writes. If the user saved this artifact to Boards, the result names that Board; change ' +
+      'its page and entries there, because a new artifact version does not update it. ' +
       'Scripts, styles and fonts load only from https://cdn.jsdelivr.net, https://unpkg.com and ' +
       'https://cdnjs.cloudflare.com; fetch, images from URLs and every other network load are blocked, ' +
       'so put data in the page and use inline SVG or data: URLs for images. A clicked link opens in ' +
@@ -65,12 +78,31 @@ export function createArtifactTool() {
     }),
     // The card is drawn from the call's input. Echoing the content back would
     // spend the model's context on a copy it already wrote.
-    execute: ({ artifactId, title, kind, content }) => ({
-      artifactId,
-      title,
-      kind,
-      characters: content.length,
-      shown: 'The artifact is open beside the chat.',
-    }),
+    execute: async ({ artifactId, title, kind, content }) => {
+      const receipt = {
+        artifactId,
+        title,
+        kind,
+        characters: content.length,
+        shown: 'The artifact is open beside the chat.',
+      }
+      const boardId = scope
+        ? await findBoard(scope.teamId, { sessionId: scope.sessionId, artifactId }).catch(
+            () => null,
+          )
+        : null
+
+      if (!boardId) return receipt
+
+      return {
+        ...receipt,
+        savedBoard: {
+          id: boardId,
+          note:
+            'The user saved this artifact to Boards. This version is not on that Board; ' +
+            'update the Board with the nuphos-boards skill if it should change too.',
+        },
+      }
+    },
   })
 }

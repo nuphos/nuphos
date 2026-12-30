@@ -22,6 +22,8 @@ struct AgentSummaryPanel: View {
     @State private var loading = true
     @State private var showTriggers = false
     @State private var selectedQuestion: BotQuestion?
+    @State private var guestChats: [BotGuestChat] = []
+    @State private var guestChat: BotGuestChat?
 
     private var children: [AgentConversation] { store.tasks(under: session.sessionId, team: session.teamId) }
     private var isBotDetails: Bool { lead != nil }
@@ -106,6 +108,10 @@ struct AgentSummaryPanel: View {
                         }
                     }
                 }
+                // A Bot's details only, and only its owner's: the server answers no one else.
+                if isBotDetails && session.ownsChat && !guestChats.isEmpty {
+                    BotGuestChatsCard(chats: guestChats) { guestChat = $0 }
+                }
                 if !session.downloads.isEmpty {
                     SummaryCard("Files") {
                         ForEach(session.downloads, id: \.groupId) { group in
@@ -188,30 +194,15 @@ struct AgentSummaryPanel: View {
                     do { try await Task.sleep(for: .seconds(20)) } catch { return }
                 }
             }
-            // Open while the question is: an answer closes it, and a refused one brings it back with why.
-            .sheet(item: Binding(get: { pending.first { $0.id == selectedQuestion?.id } }, set: { selectedQuestion = $0 })) { question in
-                NavigationStack {
-                    ScrollView {
-                        if let questions {
-                        BotQuestionCard(question: question, showsFrom: question.sessionId != session.sessionId,
-                            onOpen: { selectedQuestion = nil; openQuestion(question) },
-                            teamId: session.teamId, questions: questions,
-                            onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
-                            onDismiss: { Task { await questions.dismiss(question) } },
-                            onLink: open(link:))
-                            .padding()
-                        }
-                    }
-                    .navigationTitle("Question")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar(.visible, for: .navigationBar)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button { selectedQuestion = nil } label: { LucideIcon("x") }
-                                .accessibilityLabel("Close question")
-                        }
-                    }
+            .sheet(item: $selectedQuestion) { question in
+                if let questions {
+                    InboxRoundSheet(inbox: questions, round: InboxRound(only: question), openSource: openQuestion,
+                                    inInbox: false, botId: session.sessionId, open: open(link:))
                 }
+            }
+            .sheet(item: $guestChat) { chat in
+                BotGuestChatView(chat: chat, botId: session.sessionId, teamId: session.teamId, token: store.token,
+                                 close: { guestChat = nil }, openLink: open(link:))
             }
             .sheet(isPresented: $showTriggers) {
                 ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
@@ -248,6 +239,7 @@ struct AgentSummaryPanel: View {
     private func open(link url: URL) {
         guard PushNotifications.shared.open(url) else { openURL(url); return }
         selectedQuestion = nil
+        guestChat = nil
         close()
     }
 
@@ -260,6 +252,14 @@ struct AgentSummaryPanel: View {
         guard !Task.isCancelled else { return }
         await session.refreshResources()
         await session.refreshDownloads()
+        if isBotDetails && session.ownsChat {
+            let listed: BotGuestChats? = try? await WorkspaceAPI.request(
+                "agent/conversations/\(session.sessionId)/guest-chats",
+                query: [URLQueryItem(name: "teamId", value: session.teamId)], token: store.token)
+            guard !Task.isCancelled else { return }
+            // A failed read keeps what was listed; the next poll tries again.
+            if let listed { guestChats = listed.chats }
+        }
         guard showsTriggers else { loading = false; return }
         do {
             let result: [ConversationTrigger] = try await WorkspaceAPI.request("agent/triggers", query: [

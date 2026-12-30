@@ -84,7 +84,7 @@ useSessionExecutionState({
         reason: 'noRunningTurn',
       })
 
-    return 'receipt'
+    return { text: 'receipt' }
   },
 })
 let refuse = false

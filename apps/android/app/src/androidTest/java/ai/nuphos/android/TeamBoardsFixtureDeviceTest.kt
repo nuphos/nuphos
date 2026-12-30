@@ -130,6 +130,7 @@ class TeamBoardsFixtureDeviceTest {
         bitmap.recycle()
     }
 
+    /** The open Board's WebView, found in the resumed activity's views. */
     private fun webView(): WebView = compose.runOnUiThread {
         fun all(view: View): Sequence<View> = sequenceOf(view) +
             ((view as? ViewGroup)?.let { group -> (0 until group.childCount).asSequence().flatMap { all(group.getChildAt(it)) } } ?: emptySequence())
@@ -367,5 +368,30 @@ class TeamBoardsFixtureDeviceTest {
         waitTag("boards.detail.error")
         compose.onNodeWithText(inst.targetContext.getString(R.string.boards_deleted)).assertIsDisplayed()
         assertTrue(!has("boards.detail.retry"))
+    }
+
+    @Test fun tappingTheTitleScrollsALongBoardBackToItsTop() {
+        val sections = (1..60).joinToString("") { "<p style='margin:0;padding:24px 16px'>Section $it</p>" }
+        board = { """{"id":"b1","title":"Q4 Release Readiness","html":"<h1>Ready</h1>$sections"}""" }
+        render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
+        waitTag("boards.webview")
+        val web = webView()
+        fun state() = compose.runOnUiThread {
+            "scrollY=${web.scrollY} height=${web.height} contentHeight=${web.contentHeight} canScrollDown=${web.canScrollVertically(1)}"
+        }
+        // The page is scrolled once it is laid out taller than the view, and asked again only while it has not moved.
+        runCatching { compose.waitUntil(15_000) { compose.runOnUiThread { web.canScrollVertically(1) } } }
+        runCatching {
+            compose.waitUntil(15_000) { compose.runOnUiThread { if (web.scrollY == 0) web.pageDown(true); web.scrollY > web.height } }
+        }
+        assertTrue("The Board scrolled well away from its top (${state()})", compose.runOnUiThread { web.scrollY > web.height })
+        val bottom = compose.runOnUiThread { web.scrollY }
+        val title = compose.onNodeWithText("Q4 Release Readiness")
+        assertEquals("What a screen reader says a tap on the title does", "Scroll back to the top",
+            title.fetchSemanticsNode().config.getOrNull(SemanticsActions.OnClick)?.label)
+        title.performClick()
+        runCatching { compose.waitUntil(5_000) { compose.runOnUiThread { web.scrollY == 0 } } }
+        assertEquals("The Board is back at its top after its title is tapped (it was at ${bottom}px; ${state()})", 0, compose.runOnUiThread { web.scrollY })
+        shot("board-top")
     }
 }

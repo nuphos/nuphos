@@ -12,6 +12,7 @@ import kotlinx.serialization.Transient
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import ai.nuphos.android.vault.TeamText
 import java.time.Instant
 import java.util.UUID
 
@@ -37,6 +38,10 @@ data class ChatMessage(
             fun from(raw: String?) = entries.firstOrNull { it.raw == raw } ?: Assistant
         }
     }
+
+    /** Whether the server holds words of this message that are not here, so writing it back would lose them. */
+    val isIncomplete: Boolean
+        get() = isUnreadable || wireParts.any { TeamText.UNREADABLE in it.json.compact }
 
     val text: String
         get() = parts.mapNotNull { (it as? ChatPart.Text)?.text }.joinToString("")
@@ -358,7 +363,8 @@ sealed class ChatPart {
     }
 
     data class Data(val name: String, val id: String? = null, val data: JsonValue) : ChatPart()
-    data class File(val mediaType: String, val filename: String? = null, val url: String) : ChatPart()
+    /** [stored] is the saved `image` part this came from: a transcript write must send it back unchanged. */
+    data class File(val mediaType: String, val filename: String? = null, val url: String, val stored: JsonValue? = null) : ChatPart()
     data class SourceUrl(val sourceId: String, val url: String, val title: String? = null) : ChatPart()
     data object StepStart : ChatPart()
     data class Other(val value: JsonValue) : ChatPart()
@@ -378,7 +384,7 @@ sealed class ChatPart {
                 providerMetadata?.let { put("providerMetadata", it) }
             })
             StepStart -> JsonValue.obj("type" to JsonValue.Str("step-start"))
-            is File -> JsonValue.Obj(buildMap {
+            is File -> stored ?: JsonValue.Obj(buildMap {
                 put("type", JsonValue.Str("file"))
                 put("mediaType", JsonValue.Str(mediaType))
                 put("url", JsonValue.Str(url))
@@ -442,10 +448,12 @@ sealed class ChatPart {
                     providerMetadata = json["providerMetadata"],
                 )
                 "step-start" -> StepStart
-                "file" -> File(
+                // The backend and Desktop save an attached photo as `image` with a `fileName`.
+                "file", "image" -> File(
                     mediaType = json["mediaType"]?.stringValue.orEmpty(),
-                    filename = json["filename"]?.stringValue,
+                    filename = json["filename"]?.stringValue ?: json["fileName"]?.stringValue,
                     url = json["url"]?.stringValue.orEmpty(),
+                    stored = json.takeIf { type == "image" },
                 )
                 "source-url" -> SourceUrl(
                     sourceId = json["sourceId"]?.stringValue.orEmpty(),
@@ -581,4 +589,9 @@ data class ComposerAttachment(
 data class ComposerSubmission(
     val text: String,
     val attachments: List<ComposerAttachment> = emptyList(),
+    /** The people [text] mentions, once each. */
+    val mentions: List<PersonMention> = emptyList(),
 )
+
+/** Someone picked from the `@` menu: `@[name]` in the text, and the id that notifies them. */
+data class PersonMention(val id: String, val name: String)

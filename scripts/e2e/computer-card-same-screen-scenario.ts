@@ -7,7 +7,7 @@ import { agentLog } from './agent-log.ts'
 import { client, must } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { fixtureBundle, startSecondComputer } from './second-computer.ts'
-import { newTask, openComputers, pickAgent, pickInRow, send } from './ui.ts'
+import { inboxBadge, newTask, openComputers, pickAgent, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
@@ -46,10 +46,15 @@ export const computerCardSameScreenScenario: Scenario = {
       env: { NUPHOS_E2E_MAC_SCREEN_HOST: HOST, NUPHOS_E2E_MAC_SCREEN_LOG: HOST_LOG },
     })
     const owner = client(stack.apiUrl, stack.token)
-    const listed = async () =>
+    // Desktop reads the list with `includeOnboarding`, which leaves the merging to it.
+    const listed = async (query = '') =>
       (
-        (await owner('GET', `/agent/conversations?teamId=${stack.teamId}&pendingDecision=true`))
-          .body as Listed
+        (
+          await owner(
+            'GET',
+            `/agent/conversations?teamId=${stack.teamId}&pendingDecision=true${query}`,
+          )
+        ).body as Listed
       ).conversations.flatMap((row) =>
         (row.inputRequests ?? [])
           .filter((request) => ASKS.some(({ question }) => question === request.question))
@@ -73,6 +78,8 @@ export const computerCardSameScreenScenario: Scenario = {
       await page.getByRole('button', { name: 'Done', exact: true }).click()
       await page.getByText('Back to app', { exact: true }).click()
 
+      const waitingBefore = await inboxBadge(page)
+
       for (const { marker, question } of ASKS) {
         await taskOn(page)
         const call = { label: 'Ask', category: 'computer', question, body: 'Only you can sign in.' }
@@ -87,6 +94,20 @@ export const computerCardSameScreenScenario: Scenario = {
 
       must(cards.length === 1, `one card for the screen, got ${JSON.stringify(cards)}`)
       must(cards[0]!.question === ASKS[0]!.question, 'the oldest card to be the one listed')
+      const both = await listed('&includeOnboarding=true')
+
+      must(both.length === 2, `both cards to be open, got ${JSON.stringify(both)}`)
+      const row = (id: string) => page.locator(`[data-inbox-question="${id}"]`)
+      const newer = both.find((card) => card.id !== cards[0]!.id)!
+
+      await page.getByRole('tab', { name: 'Inbox' }).click()
+      await row(cards[0]!.id).waitFor()
+      must((await row(newer.id).count()) === 0, 'one row in the sidebar Inbox for the screen')
+      await until(
+        'the Inbox count to add one for the screen',
+        async () => (await inboxBadge(page)) === waitingBefore + 1,
+      )
+      await page.screenshot({ path: `${artifacts}/same-screen-inbox-one-row.png` })
 
       const answered = await owner(
         'POST',
@@ -106,7 +127,17 @@ export const computerCardSameScreenScenario: Scenario = {
           agentLog(stack).some((entry) => entry.sessionId === id && entry.answered),
         ),
       )
-      must((await listed()).length === 0, 'no card to be left in the Inbox')
+      must(
+        (await listed('&includeOnboarding=true')).length === 0,
+        'no card to be left in the Inbox',
+      )
+      await row(cards[0]!.id).waitFor({ state: 'detached' })
+      must((await row(newer.id).count()) === 0, 'the newer card not to take its place')
+      await until(
+        'the Inbox count to be what it was',
+        async () => (await inboxBadge(page)) === waitingBefore,
+      )
+      await page.getByRole('tab', { name: /^Tasks/ }).click()
 
       // A new Task starts on the agent picked last. Pick the fixture again before this
       // computer stops, so later scenarios do not start on an offline computer.

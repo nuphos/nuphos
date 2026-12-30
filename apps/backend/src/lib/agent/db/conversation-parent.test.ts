@@ -11,8 +11,12 @@ type Doc = Record<string, unknown>
 class FakeConversations {
   docs: Doc[] = []
   private match(filter: Doc) {
+    // The only operator the writes use besides `$or`: `external: { $exists: false }`.
     return this.docs.find((doc) =>
-      Object.entries(filter).every(([key, value]) => key === '$or' || doc[key] === value),
+      Object.entries(filter).every(
+        ([key, value]) =>
+          key === '$or' || (key === 'external' ? !('external' in doc) : doc[key] === value),
+      ),
     )
   }
   async findOne(filter: Doc) {

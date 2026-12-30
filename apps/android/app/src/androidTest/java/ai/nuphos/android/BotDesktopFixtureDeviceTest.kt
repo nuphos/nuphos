@@ -37,6 +37,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import coil3.asImage
 import java.io.File
 
 /** Synthetic Bot chats only: the header's desktop button follows the Bot's runtime. Never touches a live API. */
@@ -44,7 +45,7 @@ import java.io.File
 class BotDesktopFixtureDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val inst = InstrumentationRegistry.getInstrumentation()
-    private val dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
+    private var dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
     private val token = "synthetic-bot-desktop"
     private val team = Team("aaaaaaaaaaaaaaaaaaaaaaaa", "Fixture A")
     private lateinit var store: AgentStore
@@ -52,6 +53,8 @@ class BotDesktopFixtureDeviceTest {
     private lateinit var tokens: TokenStore
     private lateinit var original: OkHttpClient
     private var savedAccess: Any? = null
+    /** The screen's own settings, kept while a test changes its text size or width. */
+    private var savedConfiguration: android.content.res.Configuration? = null
     private var historicalPosts = false
     @Volatile private var denyBotTask = false
     @Volatile private var composerFixture = false
@@ -60,9 +63,16 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var dispatched = false
     /** A second Task asks too, with options to pick from. */
     @Volatile private var choices = false
+    @Volatile private var failAnswer = false
     /** The waiting Task's question cites a file between two paragraphs, long enough to be cut. */
     @Volatile private var citesFile = false
     private val citedGroup = "bbbbbbbbbbbbbbbbbbbbbbbb"
+    /** Release notes is in chats without its owner; the server lists them to whoever asks, so only the app's check hides them. */
+    @Volatile private var guestChats = false
+    private val guestReads = java.util.concurrent.atomic.AtomicInteger()
+    private fun guestChat(id: String, user: String, group: Boolean = false, title: String? = null, bots: String = "\"Release notes\"", botToBot: Boolean = false) =
+        """{"sessionId":"$id","group":$group,"title":${title?.let { "\"$it\"" }},"user":{"id":"u-$id","name":"$user","email":null,"avatarURL":null},
+            "lastActiveAt":"2026-11-08T09:00:00Z","archived":false,"botToBot":$botToBot,"bots":[$bots],"own":false}"""
     /** chat-plain's Bot name, long enough to fill the header when set. */
     @Volatile private var plainTitle = "Release notes"
     /** A pull request linked to the Bot's own session, which Bot details leaves out (#4790). */
@@ -71,10 +81,22 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var refuseInstructions = false
     /** When non-null, serves a synthetic runtime quota window with this usedPercent for fixture-runtime. */
     @Volatile private var quotaUsedPercent: Double? = null
+    /** When true, fixture-runtime is an Antigravity out of its Claude & GPT pool with its Gemini one hardly used. */
+    @Volatile private var quotaAntigravity = false
+    @Volatile private var quotaResetsAfter = java.time.Duration.ofHours(3)
+    private val fixtureAgent get() = if (quotaAntigravity) "antigravity" else "claude-code"
     /** When true, serves a Sign in required quota state for fixture-runtime. */
     @Volatile private var quotaNeedsSignIn = false
     @Volatile private var sentTitle: String? = null
     @Volatile private var sentAvatar: Pair<String, String>? = null
+    /** Where the backend says the uploaded photo is hosted; the test's image loader answers it, so no network is used. */
+    private val hostedPhoto = "https://lh3.googleusercontent.com/a/synthetic-bot-photo"
+    /** The raw image the Edit Bot photo upload sent, and its content type. */
+    @Volatile private var sentPhoto: ByteArray? = null
+    @Volatile private var sentPhotoType: String? = null
+    /** Holds the photo upload's answer, and makes it a failure. */
+    @Volatile private var holdPhotoUpload: java.util.concurrent.CountDownLatch? = null
+    @Volatile private var failPhotoUpload = false
     @Volatile private var sentInstructions: String? = null
     @Volatile private var sentBypass: Boolean? = null
     private val patchPaths = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -126,7 +148,7 @@ class BotDesktopFixtureDeviceTest {
     }
     private fun bot(bot: Bot): String {
         val desktop = if (bot.desktop) ""","canOpenDesktop":true""" else ""
-        val native = if (composerFixture) ""","agentRuntime":"claude-code","runtimeId":"fixture-runtime","runtimeLabel":"Fixture Box"""" else ""
+        val native = if (composerFixture) ""","agentRuntime":"$fixtureAgent","runtimeId":"fixture-runtime","runtimeLabel":"Fixture Box"""" else ""
         return """{"sessionId":"${bot.id}","title":"${bot.title}","avatar":"${bot.avatar}","isOwner":${!nonOwner},"canManage":${!nonOwner},"readOnly":$nonOwner$native,"messages":[
             {"id":"task-prompt","role":"user","parts":[{"type":"text","text":"Draft the 0.26 release notes."}]},
             {"id":"task-answer","role":"assistant","parts":[{"type":"text","text":"Release notes draft: Shared Bot Tasks keep the conversation and working context together."}]}],
@@ -159,6 +181,8 @@ class BotDesktopFixtureDeviceTest {
             }
             if (request.method == "POST" && path.contains("/decisions/") && path.endsWith("/answer")) {
                 sentAnswers.add(okio.Buffer().also { request.body?.writeTo(it) }.readUtf8())
+                if (failAnswer) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(500).message("fixture").body("""{"error":{"message":"Try again"}}""".toResponseBody(Http.jsonMedia)).build()
             }
             if (request.method == "PATCH" && path.endsWith("/agent/conversations/bot-plain/title")) {
                 patchPaths.add(path)
@@ -167,6 +191,16 @@ class BotDesktopFixtureDeviceTest {
                 sentTitle = next
                 return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                     .body("""{"title":"$next"}""".toResponseBody(Http.jsonMedia)).build()
+            }
+            if (request.method == "PUT" && path.endsWith("/agent/conversations/bot-plain/avatar/image")) {
+                patchPaths.add(path)
+                sentPhotoType = request.body?.contentType()?.toString()
+                sentPhoto = okio.Buffer().also { request.body?.writeTo(it) }.readByteArray()
+                holdPhotoUpload?.await(30, java.util.concurrent.TimeUnit.SECONDS)
+                val url = hostedPhoto
+                return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(if (failPhotoUpload) 500 else 200).message("fixture")
+                    .body("""{"avatar":"$url"}""".toResponseBody(Http.jsonMedia)).build()
             }
             if (request.method == "PATCH" && path.endsWith("/agent/conversations/bot-plain/avatar")) {
                 patchPaths.add(path)
@@ -192,7 +226,19 @@ class BotDesktopFixtureDeviceTest {
                 return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
                     .body("""{"ok":true}""".toResponseBody(Http.jsonMedia)).build()
             }
+            if (path.contains("/guest-chats")) guestReads.incrementAndGet()
             val body = when {
+                guestChats && path.endsWith("/bot-plain/guest-chats") -> """{"chats":[${listOf(
+                    guestChat("guest-bots", "Mei Chen", bots = "\"Release notes\",\"Budget keeper\"", botToBot = true),
+                    guestChat("guest-group", "Mei Chen", group = true, title = "Offsite planning"),
+                    guestChat("guest-leo", "Leo Park"), guestChat("guest-ana", "Ana Silva"),
+                    guestChat("guest-sam", "Sam Okafor"), guestChat("guest-ivy", "Ivy Tanaka"),
+                ).joinToString(",")}]}"""
+                guestChats && path.endsWith("/bot-plain/guest-chats/guest-bots") -> """{"messages":[
+                    {"index":0,"sender":{"type":"agent","id":"bot-budget","name":"Budget keeper"},"sentAt":"2026-11-08T09:00:00.000Z","text":"What is in 0.26?"},
+                    {"index":1,"sender":{"type":"agent","id":"bot-plain","name":"Release notes"},"sentAt":"2026-11-08T09:01:00.000Z","text":"Twelve merged changes, two of them fixes."},
+                    {"index":2,"sender":{"type":"agent","id":"bot-budget","name":"Budget keeper"},"sentAt":"2026-11-08T09:02:00.000Z","text":"Please list them by area, and say which ones change something a person sees, so that I can check the cost of each one before the release notes go out."},
+                    {"index":3,"sender":{"type":"agent","id":"bot-plain","name":"Release notes"},"sentAt":"2026-11-08T09:03:00.000Z","text":"| Area | Changes | Fixes |\n| --- | --- | --- |\n| Chat | 7 | 1 |\n| Desktop | 5 | 1 |"}]}"""
                 dockFallbacks && path.endsWith("/favorites") ->
                     """{"entries":[{"label":"Legacy favorite","key":"legacy.page"}],"revision":1}"""
                 dockSources && path.endsWith("/favorites") ->
@@ -206,6 +252,12 @@ class BotDesktopFixtureDeviceTest {
                     quotaUsedPercent != null -> {
                         val resetsAt = java.time.Instant.now().plus(java.time.Duration.ofHours(3)).toString()
                         """{"quotas":[{"runtimeId":"fixture-runtime","available":true,"windows":[{"id":"five_hour","label":"5-hour","usedPercent":$quotaUsedPercent,"resetsAt":"$resetsAt"}]}]}"""
+                    }
+                    quotaAntigravity -> {
+                        val resetsAt = java.time.Instant.now().plus(quotaResetsAfter).toString()
+                        """{"quotas":[{"runtimeId":"fixture-runtime","provider":"antigravity","available":true,"windows":[
+                            {"id":"gemini-weekly","label":"Gemini · Weekly","usedPercent":4,"resetsAt":"$resetsAt"},
+                            {"id":"3p-weekly","label":"Claude & GPT · Weekly","usedPercent":100,"resetsAt":"$resetsAt"}]}]}"""
                     }
                     quotaNeedsSignIn ->
                         """{"quotas":[{"runtimeId":"fixture-runtime","available":false,"reason":"Sign in required","windows":[]}]}"""
@@ -254,6 +306,7 @@ class BotDesktopFixtureDeviceTest {
                 citesFile && path.endsWith("/teams/${team.id}/file-transfers/$citedGroup/download") ->
                     """{"groupId":"$citedGroup","expiresAt":"2099-01-01T00:00:00Z","createdAt":"2026-11-02T09:00:00Z","files":[
                         {"id":"f1","fileName":"release-notes.pdf","status":"ready","contentType":"application/pdf","downloadUrl":"https://storage.example.test/release-notes.pdf","size":2048}]}"""
+                path.endsWith("/model-config") && quotaAntigravity -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"claude-sonnet-4-6","options":[{"value":"claude-sonnet-4-6","name":"Claude Sonnet 4.6"}]}]}"""
                 path.endsWith("/model-config") && composerFixture -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"sonnet","options":[{"value":"sonnet","name":"Sonnet"},{"value":"opus","name":"Opus"}]}]}"""
                 chatId != null -> chat(chatId, bots.getValue(chatId))
                 ofBot != null -> bot(ofBot)
@@ -264,7 +317,7 @@ class BotDesktopFixtureDeviceTest {
                 path.endsWith("/ai-consent") -> """{"version":"${ai.nuphos.android.data.AccountApi.AI_CONSENT_VERSION}","accepted":true}"""
                 path.endsWith("/auth/me") -> """{"id":"viewer","email":"viewer@example.com","name":"Preview User"}"""
                 path.endsWith("/agent/conversations") && request.url.queryParameter("bots") == "true" -> """{"conversations":[${bots.values.joinToString(",") {
-                    """{"sessionId":"${it.id}","title":"${it.title}","avatar":"${it.avatar}","isOwner":${!nonOwner},"readOnly":$nonOwner,"agentRuntime":"claude-code","runtimeId":"fixture-runtime","runtimeLabel":"Fixture Box","lastActiveAt":"2026-11-08T09:39:00Z",
+                    """{"sessionId":"${it.id}","title":"${it.title}","avatar":"${it.avatar}","isOwner":${!nonOwner},"readOnly":$nonOwner,"agentRuntime":"$fixtureAgent","runtimeId":"fixture-runtime","runtimeLabel":"Fixture Box","lastActiveAt":"2026-11-08T09:39:00Z",
                         "instructions":"Ship the 2.4 release. Ask before tagging."}""" }}],"hasMore":false}"""
                 path.endsWith("/agent/conversations") && request.url.queryParameter("kind") == "channel" -> """{"conversations":[],"hasMore":false}"""
                 path.endsWith("/agent/triggers") -> {
@@ -306,6 +359,7 @@ class BotDesktopFixtureDeviceTest {
 
     @After fun after() {
         inst.runOnMainSync {
+            savedConfiguration?.let(::configure)
             if (::store.isInitialized) store.disposeForConsent()
             if (::auth.isInitialized) auth.signOut()
             access().value = savedAccess
@@ -690,104 +744,156 @@ class BotDesktopFixtureDeviceTest {
         capture("8-bot-header")
     }
 
-    /** The capsule's two tap zones: the name opens Bot details as before, the count opens the Bot's inbox over the chat. */
+    @Test fun theOwnerReadsATeammatesChat() {
+        guestChats = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("bot-details-entry") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-guest-chat").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(5)
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_guest_chats)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_show_more)).performScrollTo()
+        capture("guest-chats-section")
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_show_more)).performClick()
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(6)
+
+        compose.onNodeWithText("Release notes & Budget keeper").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-guest-bubble").fetchSemanticsNodes().isNotEmpty() }
+        // The chat opens at its newest message; a small screen composes the oldest one only after scrolling up.
+        compose.onNodeWithTag("bot-guest-transcript").performScrollToNode(hasText(inst.targetContext.getString(R.string.chat_bot_read_only)))
+        // A short message's bubble is as wide as its words, not the column.
+        val column = compose.onNodeWithTag("bot-guest-transcript").getBoundsInRoot()
+        val short = compose.onNode(hasTestTag("bot-guest-bubble") and hasAnyDescendant(hasText("What is in 0.26?"))).getBoundsInRoot()
+        assertTrue("$short in $column", short.right - short.left < (column.right - column.left) * 0.75f)
+        capture("guest-chat-transcript")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-guest-chat").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun someoneElsesBotListsNoChats() {
+        guestChats = true
+        composerFixture = true
+        nonOwner = true
+        render("chat-plain")
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-entry").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-entry").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sonnet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("bot-guest-chat").assertCountEquals(0)
+        assertEquals(0, guestReads.get())
+    }
+
     @Test fun theCountOpensTheInboxAndAnswersThere() {
         dispatched = true
         render("chat-plain", taskNavigation = true, listBots = true)
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-inbox-entry").fetchSemanticsNodes().isNotEmpty() }
-        // One question and one running Task: the Task that waits is counted by its question.
-        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 2))
+        // Only questions count. The title opens details independently of the count.
+        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 1))
         compose.onNodeWithTag("bot-details-entry").assertHeightIsEqualTo(44.dp).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-done").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bot-inbox").assertDoesNotExist()
-        compose.onNodeWithTag("bot-details-done").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-close").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
+        compose.onNodeWithTag("bot-details-close").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-summary").fetchSemanticsNodes().isEmpty() }
         openInbox()
-        // The chat stays under the panel, out of reach until it closes; one question has nothing to page.
-        compose.onNodeWithTag("bot-details-entry").assertDoesNotExist()
-        compose.onNodeWithTag("bot-inbox-position").assertDoesNotExist()
-        compose.onAllNodesWithTag("bot-task-row").assertCountEquals(4)
-        capture("14-bot-inbox")
-        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
-        // The panel's card is dense: a pill is 36 high, where the chat's is 44.
-        compose.onNode(hasTestTag("bot-question-dismiss") and inPanel).assertHeightIsEqualTo(36.dp)
-        compose.onNode(hasSetTextAction() and inPanel).performTextInput("Friday works")
-        compose.onNode(hasTestTag("bot-question-send") and inPanel).performClick()
+        compose.onNodeWithTag("inbox-skip").assertDoesNotExist()
+        compose.onNodeWithTag("bot-question-answer").performTextInput("Friday works")
+        compose.onNodeWithTag("decision-forward").performClick()
         compose.waitUntil(5_000) { sentAnswers.isNotEmpty() }
         assertEquals("Friday works", org.json.JSONObject(sentAnswers.single()).getString("text"))
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("bot-question") and inPanel).fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_no_questions)).assertIsDisplayed()
-        closeInbox { compose.onNodeWithTag("bot-inbox-close").performClick() }
-        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 1))
-        // A Task opens from its row, and the panel goes with it.
-        openInbox()
-        compose.onAllNodesWithTag("bot-task-row")[1].performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Working on: Collect merged PRs.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bot-inbox").assertDoesNotExist()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
     }
 
-    /** Questions show one at a time, paged by the arrows, and an option's lettered row answers with one tap. */
-    @Test fun theInboxPagesItsQuestionsAndAnswersByOption() {
+    @Test fun snoozingAdvancesThenClosesWithoutRemovingTheBubbles() {
         dispatched = true
         choices = true
         render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("chat.decision").fetchSemanticsNodes().size == 2 }
         openInbox()
-        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
-        compose.onNodeWithTag("bot-inbox-position").assertTextEquals("1/2")
-        compose.onAllNodes(hasTestTag("bot-question") and inPanel).assertCountEquals(1)
-        compose.onNodeWithTag("bot-inbox-previous").assertIsNotEnabled()
-        // The panel's sub-task rows repeat each question's title, so look for it on the card itself.
-        val onCard = hasAnyAncestor(hasTestTag("bot-question")) and inPanel
-        // Whichever question comes first, an answer typed into one survives paging away and back.
-        val typedFirst = compose.onAllNodes(hasText("Ship 0.26 on Friday?") and onCard).fetchSemanticsNodes().isNotEmpty()
-        if (!typedFirst) compose.onNodeWithTag("bot-inbox-next").performClick()
-        compose.onNode(hasSetTextAction() and inPanel).performTextInput("Friday works")
-        compose.onNodeWithTag(if (typedFirst) "bot-inbox-next" else "bot-inbox-previous").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().size == 2 }
-        compose.onNodeWithTag(if (typedFirst) "bot-inbox-previous" else "bot-inbox-next").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and inPanel and hasText("Friday works")).fetchSemanticsNodes().isNotEmpty() }
-        if (typedFirst) compose.onNodeWithTag("bot-inbox-next").performClick()
-        compose.onNodeWithTag("bot-inbox-position").assertTextEquals("2/2")
-        compose.onNodeWithTag("bot-inbox-next").assertIsNotEnabled()
-        // Whichever question came first, the one with options is at most a step back.
-        compose.waitForIdle()
-        if (compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().isEmpty()) compose.onNodeWithTag("bot-inbox-previous").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().size == 2 }
-        compose.onAllNodes(hasText("A") and inPanel, useUnmergedTree = true).assertCountEquals(1)
-        capture("15-bot-inbox-options")
-        compose.onAllNodesWithTag("bot-question-option")[1].performClick()
-        compose.waitUntil(5_000) { sentAnswers.isNotEmpty() }
-        assertEquals("Features", org.json.JSONObject(sentAnswers.single()).getJSONArray("choices").getString(0))
-        // The question left takes its place, and there is nothing to page.
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox-position").fetchSemanticsNodes().isEmpty() }
-        compose.onNode(hasText("Ship 0.26 on Friday?") and onCard).assertIsDisplayed()
-        compose.onNode(hasSetTextAction() and inPanel and hasText("Friday works")).assertIsDisplayed()
+        fun snooze() {
+            compose.onNodeWithContentDescription("More actions").performClick()
+            compose.onNodeWithText("Snooze").performClick()
+            compose.onNodeWithText("1 hour").performClick()
+        }
+        compose.onNodeWithText("Card 1 of 2").assertIsDisplayed()
+        snooze()
+        compose.onNodeWithText("Card 2 of 2").assertIsDisplayed()
+        snooze()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithTag("chat.decision").assertCountEquals(2)
+        assertTrue(sentAnswers.isEmpty())
     }
 
-    /** The panel's dense card shows a file its question cites as the file's card (#6594), whether the body is cut or open. */
+    @Test fun failedAnswersCanBeRetriedFromTheirBubble() {
+        dispatched = true
+        failAnswer = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        openInbox()
+        compose.onNodeWithTag("bot-question-answer").performTextInput("Friday works")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(8_000) { sentAnswers.isNotEmpty() }
+        val channel = compose.runOnIdle { checkNotNull(store.channelSession("chat-plain")) }
+        compose.waitUntil(10_000) { channel.open.failures.isNotEmpty() }
+        compose.onNodeWithTag("channel-transcript").performScrollToNode(hasTestTag("decision-error"))
+        compose.onNodeWithTag("decision-error").assertIsDisplayed()
+        capture("decision-failed")
+        compose.onNodeWithTag("chat.decision").performClick()
+        compose.onNodeWithTag("bot-question-answer").assertTextContains("Friday works")
+        failAnswer = false
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(5_000) { sentAnswers.size == 2 }
+        assertEquals("Friday works", org.json.JSONObject(sentAnswers.last()).getString("text"))
+    }
+
+    @Test fun darkDecisionScreens() {
+        dark = true
+        checkDecisionRound()
+    }
+
+    @Test fun aBubbleOpensOneQuestionAndTheCountReviewsBoth() = checkDecisionRound()
+
+    private fun checkDecisionRound() {
+        dispatched = true
+        choices = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("chat.decision").fetchSemanticsNodes().size == 2 }
+        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 2))
+        capture("decision-chat")
+        compose.onNodeWithText("Which notes lead?").performClick()
+        compose.onNodeWithTag("inbox-skip").assertDoesNotExist()
+        compose.onNodeWithTag("decision-forward").assertIsNotEnabled()
+        compose.onNodeWithText("Features").performClick()
+        closeInbox()
+        openInbox()
+        if (compose.onAllNodesWithText("Features").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("inbox-skip").performClick()
+        }
+        compose.onNodeWithText("Features").assertIsSelected()
+        capture("decision-single")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(5_000) { sentAnswers.isNotEmpty() }
+        assertEquals("Features", org.json.JSONObject(sentAnswers.single()).getJSONArray("choices").getString(0))
+        compose.waitForIdle()
+        if (compose.onAllNodesWithTag("inbox-skip").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("inbox-skip").performClick()
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, sentAnswers.size)
+        compose.onNodeWithText("Ship 0.26 on Friday?").assertExists()
+    }
+
     @Test fun theInboxCardShowsTheFileItsQuestionCites() {
         dispatched = true
         citesFile = true
         render("chat-plain", taskNavigation = true, listBots = true)
         openInbox()
-        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
-        val inBody = hasAnyAncestor(hasTestTag("bot-question-body")) and hasAnyAncestor(hasTestTag("bot-question")) and inPanel
-        // A file that is not an image or video is a channel post's Save chip (#6599), named by its click label.
-        val file = SemanticsMatcher("saves release-notes.pdf") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Save release-notes.pdf" } and inBody
-        reach("No file card for release-notes.pdf in the inbox card's body while it is cut") { compose.onAllNodes(file, useUnmergedTree = true) }
+        val file = SemanticsMatcher("saves release-notes.pdf") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Save release-notes.pdf" }
+        if (compose.onAllNodesWithText("Background").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText("Background").performScrollTo().performClick()
+        }
+        reach("Missing cited file in the decision") { compose.onAllNodes(file, useUnmergedTree = true) }
         compose.onAllNodes(file, useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodes(hasText("_reply-images", substring = true) and inPanel, useUnmergedTree = true).assertCountEquals(0)
-        compose.onNode(hasTestTag("bot-question-more") and inPanel).performClick()
-        compose.waitForIdle()
-        reach("No file card for release-notes.pdf in the inbox card's body after Show more") { compose.onAllNodes(file, useUnmergedTree = true) }
-        val card = compose.onNode(file, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val before = compose.onNode(hasText("The draft, as built:", substring = true) and inBody, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val after = compose.onNode(hasText("It replaces the 0.25 page.", substring = true) and inBody, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("The file card is not between its paragraphs: $before $card $after", before.bottom <= card.top && card.bottom <= after.top)
-        capture("17-bot-inbox-cited-file")
+        compose.onAllNodesWithText("_reply-images", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
 
-    /** A long name gives way on the capsule: the count, the inbox's only way in, keeps its width and opens it. */
     @Test fun aLongBotNameLeavesTheCountOnTheCapsule() {
         dispatched = true
         plainTitle = "Release notes for the spring platform and documentation update"
@@ -800,36 +906,26 @@ class BotDesktopFixtureDeviceTest {
         openInbox()
     }
 
-    /** Back, a swipe up, the close button and a tap outside each shrink the inbox away and leave the chat under it. */
-    @Test fun backSwipeCloseAndOutsideTapCloseTheInbox() {
+    @Test fun closingTheSheetLeavesTheQuestionOpen() {
         dispatched = true
         render("chat-plain", taskNavigation = true, listBots = true)
-        val closes = listOf<() -> Unit>(
-            { androidx.test.espresso.Espresso.pressBack() },
-            { compose.onNodeWithTag("bot-inbox").performTouchInput { swipeUp() } },
-            { compose.onNodeWithTag("bot-inbox-close").performClick() },
-            { compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, bottom - 8f)) } },
-        )
-        closes.forEach { close ->
-            openInbox()
-            closeInbox(close)
-            compose.onNodeWithTag("channel-transcript").assertIsDisplayed()
-        }
+        openInbox()
+        closeInbox()
+        compose.onNodeWithTag("bot-inbox-entry").assertIsDisplayed()
+        assertTrue(sentAnswers.isEmpty())
     }
 
-    private fun closeInbox(close: () -> Unit) {
-        close()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox").fetchSemanticsNodes().isEmpty() }
+    private fun closeInbox() {
+        compose.onNodeWithContentDescription("Close question").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
     }
 
     private fun openInbox() {
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-inbox-entry").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-inbox-entry").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitForIdle()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isNotEmpty() }
     }
 
-    /** As on Desktop (#4080): a pull request linked to the Bot's own session stays off Bot details. A Task's summary keeps it. */
     @Test fun botDetailsLeavesOutChanges() {
         linkedPr = true
         render("chat-plain")
@@ -910,7 +1006,8 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-details-mode").performScrollTo().assertHasNoClickAction()
         compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_triggers)).assertDoesNotExist()
         assertEquals(0, triggerRequests.get())
-        compose.onNodeWithTag("bot-details-title").performScrollTo()
+        // The title now lives in the fixed header (an accessibility heading only), so there is nothing to scroll to.
+        compose.onNodeWithTag("bot-details-title").assertExists()
         captureComposer("bot-details-android-member")
     }
 
@@ -987,7 +1084,7 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithContentDescription(close).assertHasClickAction()
     }
 
-    /** Runtime usage bar renders amber (>=80%) and spent (100% Limit reached) states. */
+    /** Runtime usage bar renders amber (>=80%), red (>=95%) and spent (100% Limit reached) states. */
     @Test fun usageBarShowsAmberState() {
         composerFixture = true
         quotaUsedPercent = 85.0
@@ -997,6 +1094,15 @@ class BotDesktopFixtureDeviceTest {
         captureComposer("bot-details-android-usage-amber")
     }
 
+    @Test fun usageBarShowsRedState() {
+        composerFixture = true
+        quotaUsedPercent = 96.0
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-usage").assertTextContains("4% left", substring = true)
+        captureComposer("bot-details-android-usage-red")
+    }
+
     @Test fun usageBarShowsSpentState() {
         composerFixture = true
         quotaUsedPercent = 100.0
@@ -1004,6 +1110,92 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-details-usage").assertTextContains(inst.targetContext.getString(R.string.agent_limit_reached), substring = true)
         captureComposer("bot-details-android-usage-spent")
+    }
+
+    /** #8195: Antigravity meters each model family on its own, so the line says whose limit was reached. */
+    @Test fun usageBarNamesTheAntigravityModelFamily() {
+        composerFixture = true
+        quotaAntigravity = true
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        captureComposer("bot-details-android-usage-antigravity-${if (dark) "dark" else "light"}")
+        compose.onNodeWithTag("bot-details-usage")
+            .assertTextContains("Claude & GPT · ${inst.targetContext.getString(R.string.agent_limit_reached)} · ", substring = true)
+        compose.onNodeWithTag("bot-details-usage").assertResetTimeOnOneLine()
+    }
+
+    @Test fun antigravityUsageSharesTheTitleRowAtTheDefaultTextSize() = antigravityUsageIsWhole(fontScale = 1f, below = false)
+
+    @Test fun antigravityUsageGoesUnderTheTitleInLargeText() = antigravityUsageIsWhole(fontScale = 2f, below = true)
+
+    @Test fun antigravityUsageIsWholeOnANarrowScreen() = antigravityUsageIsWhole(fontScale = 1f, below = false, widthDp = 320)
+
+    @Test fun antigravityUsageIsWholeOnANarrowScreenInLargeText() = antigravityUsageIsWhole(fontScale = 2f, below = true, widthDp = 320)
+
+    /** The Spanish title leaves too little room beside it for the time, whatever time is left. */
+    @Test fun antigravityUsageGoesUnderALongTitleOnA320dpScreen() = antigravityUsageIsWhole(fontScale = 1f, below = true, widthDp = 320, language = "es")
+
+    @Test fun antigravityUsageGoesUnderALongTitleOnA320dpScreenInLargerText() = antigravityUsageIsWhole(fontScale = 1.3f, below = true, widthDp = 320, language = "es")
+
+    @Test fun antigravityUsageGoesUnderALongTitleOnA360dpScreenInLargerText() = antigravityUsageIsWhole(fontScale = 1.3f, below = true, widthDp = 360, language = "es")
+
+    /** The same title on a wider screen leaves room for the time, so the line stays beside it. */
+    @Test fun antigravityUsageStaysBesideALongTitleWhereTheTimeFits() = antigravityUsageIsWhole(fontScale = 1f, below = false, widthDp = 360, language = "es")
+
+    /** A runtime without model families keeps its one line beside the title, whatever the text size. */
+    @Test fun otherUsageStaysBesideTheTitleInLargeText() {
+        quotaUsedPercent = 38.0
+        openPlainDetailsAt(fontScale = 2f)
+        assertUsagePlace(below = false)
+        assertEquals("One line", 1, compose.onNodeWithTag("bot-details-usage").textLayout().lineCount)
+    }
+
+    private fun antigravityUsageIsWhole(fontScale: Float, below: Boolean, widthDp: Int? = null, language: String? = null) {
+        quotaAntigravity = true
+        if (language != null) quotaResetsAfter = java.time.Duration.ofMinutes(23 * 60 + 59)
+        openPlainDetailsAt(fontScale, widthDp, language)
+        captureComposer("bot-details-android-usage-antigravity-${widthDp?.let { "${it}dp-" }.orEmpty()}${language?.let { "$it-" }.orEmpty()}font$fontScale-${if (dark) "dark" else "light"}")
+        compose.onNodeWithTag("bot-details-usage").assertTextContains("Claude & GPT · ", substring = true)
+        assertUsagePlace(below)
+        compose.onNodeWithTag("bot-details-usage").assertResetTimeOnOneLine()
+        compose.onNodeWithTag("bot-details-usage").assertWordsWhole()
+    }
+
+    /** Opens Bot details, scrolled to its usage, at this text size and, when given, on a screen this wide and in this language. */
+    private fun openPlainDetailsAt(fontScale: Float, widthDp: Int? = null, language: String? = null) {
+        composerFixture = true
+        inst.runOnMainSync {
+            val current = compose.activity.resources.configuration
+            savedConfiguration = android.content.res.Configuration(current)
+            configure(android.content.res.Configuration(current).apply {
+                this.fontScale = fontScale
+                if (language != null) setLocale(java.util.Locale.forLanguageTag(language))
+                if (widthDp != null) {
+                    densityDpi = compose.activity.resources.displayMetrics.widthPixels * 160 / widthDp
+                    screenWidthDp = widthDp
+                }
+            })
+        }
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("bot-details-usage").performScrollTo()
+        val density = compose.onNodeWithTag("bot-details-usage").textLayout().layoutInput.density
+        assertEquals("Text size", fontScale, density.fontScale, 0.01f)
+        if (widthDp != null) assertEquals("Screen width", widthDp.toFloat(), compose.activity.resources.displayMetrics.widthPixels / density.density, 1f)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun configure(configuration: android.content.res.Configuration) =
+        compose.activity.resources.updateConfiguration(configuration, compose.activity.resources.displayMetrics)
+
+    /** Whether the usage is on the card title's row or, from the same left edge, under it. */
+    private fun assertUsagePlace(below: Boolean) {
+        fun bounds(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().run { androidx.compose.ui.geometry.Rect(positionInRoot, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())) }
+        val usage = bounds(compose.onNodeWithTag("bot-details-usage"))
+        val title = bounds(compose.onNode(hasText(compose.activity.getString(R.string.agent_runtime)) and
+            !hasAnyAncestor(hasTestTag("bot-details-runtime")), useUnmergedTree = true))
+        if (below) assertTrue("Under the title: $usage, $title", usage.top >= title.bottom && usage.left == title.left)
+        else assertTrue("Beside the title: $usage, $title", usage.left >= title.right && usage.top < title.bottom && title.top < usage.bottom)
     }
 
     /** Owner switches permission mode from Auto Mode to Full Access in Access card. */
@@ -1044,6 +1236,146 @@ class BotDesktopFixtureDeviceTest {
         assertEquals("02-leonardo" to "sky", sentAvatar)
         assertEquals("Be brief.", sentInstructions)
         assertEquals(3, patchPaths.size)
+    }
+
+    /**
+     * The owner picks a real photo from the system photo picker: it is uploaded as a JPEG, the preview wears it
+     * over the Bot's chosen scene, and the sheet saves nothing else. While an upload is on its way, neither a
+     * character nor Save can be tapped; a failed upload gives the characters back.
+     */
+    @Test fun ownerPicksAPhotoFromTheSystemPickerAndItUploads() {
+        composerFixture = true
+        val resolver = inst.targetContext.contentResolver
+        val seeded = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "nuphos-e2e-photo-${System.nanoTime()}.png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/nuphos-e2e")
+        }.let { resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it) } ?: error("Could not seed a photo")
+        installHostedPhotoLoader()
+        try {
+            resolver.openOutputStream(seeded)!!.use {
+                Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF2F6FDE.toInt()) }
+                    .compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            openPlainDetails()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-edit-entry").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("bot-edit-entry").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-photo").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("edit-bot-bg:winter-grove").performScrollTo().performClick()
+            compose.onNodeWithTag("edit-bot-photo").performScrollTo().performClick()
+
+            // The real system picker opens; tap the first photo in it.
+            fun pickFirstPhoto() {
+                val deadline = System.currentTimeMillis() + 60_000
+                var picked = false
+                while (!picked && System.currentTimeMillis() < deadline) {
+                    picked = tapFirstPhotoInPicker()
+                    if (!picked) Thread.sleep(500)
+                }
+                assertTrue("The system photo picker never showed a photo to pick", picked)
+            }
+            fun characters() = compose.onAllNodes(SemanticsMatcher("a built-in character") {
+                it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("edit-bot-face:") == true
+            })
+            fun assertCharactersEnabled(enabled: Boolean) {
+                val nodes = characters()
+                val count = nodes.fetchSemanticsNodes().size
+                assertTrue("No characters on the sheet", count > 0)
+                repeat(count) { if (enabled) nodes[it].assertIsEnabled() else nodes[it].assertIsNotEnabled() }
+            }
+
+            // A first upload that fails.
+            val failing = java.util.concurrent.CountDownLatch(1)
+            holdPhotoUpload = failing
+            failPhotoUpload = true
+            pickFirstPhoto()
+            compose.waitUntil(30_000) { sentPhoto != null }
+            assertCharactersEnabled(false)
+            compose.onNodeWithTag("edit-bot-save").assertIsNotEnabled()
+            characters()[0].performScrollTo()
+            captureComposer("edit-bot-android-uploading")
+            failing.countDown()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("edit-bot-photo-error").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(inst.targetContext.getString(R.string.chat_ok)).performClick()
+            assertCharactersEnabled(true)
+
+            // The second succeeds.
+            val succeeding = java.util.concurrent.CountDownLatch(1)
+            holdPhotoUpload = succeeding
+            failPhotoUpload = false
+            sentPhoto = null
+            compose.onNodeWithTag("edit-bot-photo").performScrollTo().performClick()
+            pickFirstPhoto()
+            compose.waitUntil(30_000) { sentPhoto != null }
+            assertCharactersEnabled(false)
+            succeeding.countDown()
+            val sent = sentPhoto!!
+            // The upload is a raw body, as on Desktop; the server reads the image format from the bytes.
+            assertEquals("application/octet-stream", sentPhotoType)
+            assertTrue("Not a JPEG", sent.size > 3 && sent[0] == 0xFF.toByte() && sent[1] == 0xD8.toByte())
+            assertTrue("Over the 2 MB limit", sent.size <= 2 * 1024 * 1024)
+            val decoded = android.graphics.BitmapFactory.decodeByteArray(sent, 0, sent.size)
+            assertEquals("A centered square", decoded.width, decoded.height)
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(inst.targetContext.getString(R.string.profile_edit_change_photo)).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertCharactersEnabled(true)
+            compose.onNodeWithTag("edit-bot-photo-preview").performScrollTo().assertIsDisplayed()
+            captureComposer("edit-bot-android-photo-picked")
+            // The photo is already saved; saving the sheet sends nothing more.
+            compose.onNodeWithTag("edit-bot-save").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("edit-bot-sheet").fetchSemanticsNodes().isEmpty() }
+            assertEquals("Only the two photo uploads were sent: $patchPaths", 2, patchPaths.size)
+            assertTrue(patchPaths.all { it.contains("/agent/conversations/bot-plain/avatar/image") })
+        } finally {
+            resolver.delete(seeded, null, null)
+            restoreImageLoader()
+        }
+    }
+
+    /**
+     * Swaps the app's avatar image loader for one that answers [hostedPhoto] with a transparent image holding a
+     * magenta disc, so the Bot's scene shows around the photo and nothing reaches the network.
+     */
+    @OptIn(coil3.annotation.ExperimentalCoilApi::class)
+    private fun installHostedPhotoLoader() {
+        val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also {
+            android.graphics.Canvas(it).drawCircle(32f, 32f, 20f, android.graphics.Paint().apply { color = 0xFFE0457B.toInt() })
+        }
+        val loader = coil3.ImageLoader.Builder(inst.targetContext.applicationContext).components {
+            add(coil3.svg.SvgDecoder.Factory())
+            add(coil3.intercept.Interceptor { chain ->
+                val request = chain.request
+                if (request.data == hostedPhoto) coil3.request.SuccessResult(image.asImage(), request) else chain.proceed()
+            })
+        }.build()
+        agentImagesLoaderField().apply { isAccessible = true }.set(agentImagesInstance(), loader)
+    }
+
+    private fun restoreImageLoader() {
+        agentImagesLoaderField().apply { isAccessible = true }.set(agentImagesInstance(), null)
+    }
+
+    private fun agentImagesClass() = Class.forName("ai.nuphos.android.ui.components.AgentImages")
+    private fun agentImagesLoaderField() = agentImagesClass().getDeclaredField("loader")
+    private fun agentImagesInstance() = agentImagesClass().getDeclaredField("INSTANCE").apply { isAccessible = true }.get(null)
+
+    /** Taps the first thumbnail of the system photo picker, found through the accessibility tree. */
+    private fun tapFirstPhotoInPicker(): Boolean {
+        val root = inst.uiAutomation.rootInActiveWindow ?: return false
+        val queue = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>().apply { add(root) }
+        while (queue.isNotEmpty()) {
+            val node = queue.poll()
+            val id = node.viewIdResourceName.orEmpty()
+            val described = node.contentDescription?.toString().orEmpty().startsWith("Photo")
+            if (id.endsWith(":id/icon_thumbnail") || described && node.packageName?.toString() != inst.targetContext.packageName) {
+                var target: android.view.accessibility.AccessibilityNodeInfo? = node
+                while (target != null && !target.isClickable) target = target.parent
+                if (target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return false
     }
 
     /** Saving Edit Bot without changes sends no PATCH requests. */
@@ -1115,11 +1447,13 @@ class BotDesktopFixtureDeviceTest {
 
     /** Screenshots for review, only with `-e botDesktopShots true`. */
     private fun capture(name: String) {
-        if (InstrumentationRegistry.getArguments().getString("botDesktopShots") != "true") return
+        if (!name.startsWith("decision-") && InstrumentationRegistry.getArguments().getString("botDesktopShots") != "true") return
         compose.waitForIdle()
         Thread.sleep(500)
-        val directory = File(inst.targetContext.getExternalFilesDir(null), "bot-desktop").apply { mkdirs() }
+        val directory = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         val bitmap = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
-        File(directory, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val suffix = if (dark && name.startsWith("decision-")) "-dark" else ""
+        try { File(directory, "$name$suffix.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
+        finally { bitmap.recycle() }
     }
 }

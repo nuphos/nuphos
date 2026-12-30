@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n/index.ts'
 import { queryKeys } from '../../lib/query/keys'
@@ -186,7 +186,8 @@ function conversationsState({
   data,
   error,
 }: Pages<AgentAuditConversationsPage>): ConversationsState {
-  if (!data) return error ? { kind: 'error', message: error.message } : { kind: 'loading' }
+  if (!data)
+    return error ? { kind: 'error', message: parseAtlasError(error).message } : { kind: 'loading' }
 
   return {
     kind: 'ready',
@@ -197,7 +198,8 @@ function conversationsState({
 }
 
 function eventsState({ data, error }: Pages<AgentAuditEventsPage>): EventsState {
-  if (!data) return error ? { kind: 'error', message: error.message } : { kind: 'loading' }
+  if (!data)
+    return error ? { kind: 'error', message: parseAtlasError(error).message } : { kind: 'loading' }
 
   return {
     kind: 'ready',

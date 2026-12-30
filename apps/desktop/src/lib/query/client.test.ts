@@ -26,6 +26,14 @@ test('a rejected session, a switched account or a timeout is not retried', () =>
   assert.equal(retryRead(0, new Error('Connect Timeout Error (timeout: 10000ms)')), false)
 })
 
+test('a wrapped timeout is known by its error name, whatever its text says', () => {
+  const wrapped = (error: string) => new Error(`Error invoking remote method 'atlas:x': ${error}`)
+
+  assert.equal(retryRead(0, wrapped('TimeoutError: The request took too long')), false)
+  assert.equal(retryRead(0, wrapped('AccountChangedError: switched')), false)
+  assert.equal(retryRead(0, wrapped('Error: Not signed in')), false)
+})
+
 test('a write is never retried and a hidden window does not poll', () => {
   const defaults = createQueryClient().getDefaultOptions()
 

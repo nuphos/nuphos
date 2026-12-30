@@ -4,13 +4,11 @@
 import { readRuntimeStates } from '@/lib/claude-code-preview/runtime-state-store'
 import { logError } from '@/lib/observability'
 
-import { botPresence, botRuntimes } from './bot-presence'
+import { botPresence, botRuntimes, usageHolds } from './bot-presence'
 import { explainPresence, presenceLocale } from './bot-presence-message'
 import { channelAgentWork } from './channel-agent-work'
 import { agentConversations, liveAttachment } from './db/shared'
 import { isActiveTeamMember } from './devices/store'
-import { usageHeld } from './pending-message-types'
-import { listPendingUserMessages } from './pending-queue'
 import { getLocalActiveAgentRun, runChannels } from './run-admission'
 import { getActiveAgentRunsForSessions } from './run-store'
 
@@ -74,11 +72,7 @@ async function presences<T extends Listed>(chat: Chat, agents: T[], viewer: Pres
       agents.map((agent) => ({ userId: agent.ownerId, sessionId: agent.sessionId })),
     ),
     Promise.all(owners.map((owner) => isActiveTeamMember(owner, teamId))),
-    Promise.all(
-      agents.map(async (agent) =>
-        usageHeld((await listPendingUserMessages(agent.ownerId, agent.sessionId))[0]),
-      ),
-    ),
+    usageHolds(agents.map((agent) => ({ userId: agent.ownerId, sessionId: agent.sessionId }))),
   ])
   const rowOf = new Map(rows.map((row) => [row.sessionId, row]))
   const removed = new Set(owners.filter((_, i) => !members[i]))

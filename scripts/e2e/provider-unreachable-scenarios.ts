@@ -10,6 +10,8 @@ import type { Scenario } from './ui.ts'
 
 const SENTENCE =
   "This computer couldn't reach the model provider's API. Check its network, proxy or VPN, then resend your message."
+const UNCHECKED =
+  "Codex couldn't check your ChatGPT account. Resend your message. If it keeps failing, check this computer's network, proxy or VPN, and whether Codex works there on its own."
 const REINSTALL =
   "This runtime couldn't start on its computer. Switch this Bot to another runtime, or reinstall it there from its official installer, then resend your message."
 
@@ -51,6 +53,84 @@ export const providerUnreachableScenarios: Scenario[] = [
       await sentence.waitFor()
       await checkNoRaw('after a reload')
       await page.screenshot({ path: `${artifacts}/opencode-unreachable-reloaded.png` })
+    },
+  },
+  {
+    // #8643: Codex gave up on ChatGPT, and the chat said the agent had not answered in time.
+    name: 'Codex timing out on ChatGPT says to check the network, live and after a reload',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /workspace routing discovery timed out/,
+    run: async (page) => {
+      const sentence = page.getByText(SENTENCE).filter({ visible: true }).first()
+      const checkNoRaw = async (when: string) => {
+        const raw = await page
+          .getByText(/workspace routing discovery|did not respond in time/)
+          .count()
+
+        if (raw > 0) throw new Error(`The chat shows the raw or timeout error ${raw} times ${when}`)
+      }
+
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Time out E2E_CODEX_ROUTING_TIMEOUT E2E_DELIVERY:codex-routing-timeout')
+      await sentence.waitFor()
+      await checkNoRaw('live')
+      await page.screenshot({ path: `${artifacts}/codex-routing-timeout.png` })
+      await page.reload()
+      await sentence.waitFor()
+      await checkNoRaw('after a reload')
+      await page.screenshot({ path: `${artifacts}/codex-routing-timeout-reloaded.png` })
+    },
+  },
+  {
+    // Codex drops why the lookup failed: the chat showed its raw -32603 and no next step.
+    name: 'Codex failing to check the ChatGPT account says what to try, live and after a reload',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /workspace routing discovery failed/,
+    run: async (page) => {
+      const sentence = page.getByText(UNCHECKED).filter({ visible: true }).first()
+      const checkNoRaw = async (when: string) => {
+        const raw = await page.getByText(/workspace routing discovery|-32603/).count()
+
+        if (raw > 0) throw new Error(`The chat shows the raw error ${raw} times ${when}`)
+      }
+
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Check it E2E_CODEX_ROUTING_FAILED E2E_DELIVERY:codex-routing-failed')
+      await sentence.waitFor()
+      await checkNoRaw('live')
+      await page.screenshot({ path: `${artifacts}/codex-routing-failed.png` })
+      await page.reload()
+      await sentence.waitFor()
+      await checkNoRaw('after a reload')
+      await page.screenshot({ path: `${artifacts}/codex-routing-failed-reloaded.png` })
+    },
+  },
+  {
+    name: 'a turn that says nothing ends without an error, live and after a reload',
+    run: async (page) => {
+      const stop = page.locator('button[title="Stop"]').filter({ visible: true })
+      const checkQuiet = async (when: string) => {
+        const said = await page
+          .getByText(/did not respond in time|Turn timed out|Something went wrong|^ACK /)
+          .filter({ visible: true })
+          .count()
+
+        if (said > 0) throw new Error(`The silent turn shows a reply or an error ${when}`)
+      }
+
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Stay quiet E2E_SAY_NOTHING E2E_DELIVERY:say-nothing')
+      await stop.first().waitFor()
+      await until('the silent turn to end', async () => (await stop.count()) === 0)
+      await checkQuiet('live')
+      await page.screenshot({ path: `${artifacts}/silent-turn.png` })
+      await page.reload()
+      await page.getByText('Stay quiet').filter({ visible: true }).first().waitFor()
+      await checkQuiet('after a reload')
+      await page.screenshot({ path: `${artifacts}/silent-turn-reloaded.png` })
     },
   },
   {
@@ -111,6 +191,24 @@ export const providerUnreachableScenarios: Scenario[] = [
       } finally {
         rmSync(broken, { force: true })
       }
+    },
+  },
+]
+
+// The Bot's own chat. Like spendLimitScenarios, it needs the Bot created earlier in the chain,
+// and leaves that Bot's last turn failed.
+export const codexAccountBotScenarios: Scenario[] = [
+  {
+    name: 'a Bot chat names Codex failing to check the ChatGPT account',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /workspace routing discovery failed/,
+    run: async (page) => {
+      await page.getByRole('tab', { name: 'Bots' }).click()
+      await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
+      await page.getByText('Message E2E Bot', { exact: true }).waitFor()
+      await send(page, 'Check it E2E_CODEX_ROUTING_FAILED E2E_DELIVERY:codex-routing-bot')
+      await page.getByText('Couldn’t reply: Codex couldn’t check the ChatGPT account').waitFor()
+      await page.screenshot({ path: `${artifacts}/codex-routing-failed-bot-chat.png` })
     },
   },
 ]

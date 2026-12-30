@@ -120,7 +120,7 @@ export function AgentHistoryPage({
   }
 
   // A Trigger's run list is history and keeps every run; only Chats hides
-  // what the owner (or the idle sweep) has archived.
+  // what the owner or an agent has archived.
   useEffect(() => {
     const requestId = ++requestIdRef.current
 

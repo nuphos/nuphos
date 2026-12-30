@@ -33,4 +33,18 @@
     <string name="bypass_permissions">Akses Penuh</string>
     <string name="shell_desktop_trackpad">Seret untuk menggerakkan penunjuk. Ketuk untuk mengeklik, geser dengan dua jari untuk menggulir.</string>
     <string name="nuphos_field_invalid_input">Input tidak valid</string>
+    <string name="whats_new_title">Yang Baru</string>
+    <string name="whats_new_unread">Yang Baru, ada artikel baru</string>
+    <string name="whats_new_item_new">Artikel baru</string>
+    <string name="whats_new_loading">Memuat kabar</string>
+    <string name="whats_new_empty_title">Belum ada kabar</string>
+    <string name="whats_new_empty_message">Kabar tentang Nuphos akan muncul di sini.</string>
+    <string name="whats_new_error_title">Tidak dapat memuat kabar</string>
+    <string name="whats_new_error_message">Periksa koneksi Anda, lalu coba lagi.</string>
+    <string name="whats_new_stale">Tidak dapat menyegarkan. Menampilkan kabar tersimpan.</string>
+    <string name="article_error_title">Tidak dapat memuat halaman ini</string>
+    <string name="article_open_browser">Buka di browser</string>
+    <string name="home_toolbar_account_new">Ada artikel baru</string>
+    <string name="attachment_ref_image">Gambar %1$d</string>
+    <string name="attachment_ref_video">Video %1$d</string>
 </resources>

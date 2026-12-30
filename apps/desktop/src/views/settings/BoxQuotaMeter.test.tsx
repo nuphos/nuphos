@@ -53,3 +53,40 @@ test('a plan with no computers says so in one line, with a way to choose a plan'
     await act(() => root.unmount())
   }
 })
+
+test('a computer that does not fit the plan is shown as over the limit, not as close to it', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const render = (usedVcpus: number) =>
+    act(() =>
+      root.render(
+        createElement(BoxQuotaMeter, {
+          usage: { limitVcpus: 4, subscribed: true, usedVcpus, boxVcpus: 2 },
+          adding: 2,
+          onChoosePlan: () => undefined,
+        }),
+      ),
+    )
+
+  try {
+    await render(3)
+    const label = [...container.querySelectorAll('span')].find(
+      (span) => span.textContent === '1 vCPU over your plan',
+    )
+
+    assert.match(label?.className ?? '', /text-status-danger/)
+    assert.ok(container.querySelector('[role=meter] .bg-status-danger'))
+    assert.equal(container.innerHTML.includes('status-warning'), false)
+
+    // Every cell is in use: the words and the legend say that the new computer is over.
+    await render(4)
+    assert.match(container.innerHTML, /text-status-danger[^>]*>2 vCPU over your plan/)
+
+    await render(2)
+    assert.equal(container.innerHTML.includes('status-danger'), false)
+  } finally {
+    await act(() => root.unmount())
+  }
+})

@@ -43,6 +43,14 @@ Slack, Discord, scheduled triggers and agent threads can run work where the pers
 accountable for that work has computer access. They are not categorically
 blocked by their source.
 
+## Removing a computer
+
+A computer joined with `nuphos agent --join` stops its host when it is removed
+from Nuphos, or, if it was offline then, when it next tries to connect. It prints
+"This computer was disconnected from Nuphos. Join it again with a new token:
+`nuphos agent --join -`." Create a new join token and run that command to add it
+again.
+
 ## Privacy on the host
 
 Session-specific HOME and CLI configuration paths help prevent accidental
@@ -84,6 +92,10 @@ unfinished record has an unknown outcome, not proof of success or failure.
 These records are not a tamper-proof or complete security log.
 
 ## Removing access
+
+When someone loses access, or a computer or team is removed, Nuphos also cancels
+the affected conversations' turns, including a turn still being prepared. This
+is best effort too.
 
 Removing a grant prevents subsequent authorized access and attempts to close
 existing streams. Already dispatched one-shot commands may finish, and stream

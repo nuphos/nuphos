@@ -109,6 +109,47 @@ final class NewGroupChatUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["channel.notice"].exists, "A notice showed though everyone was added")
     }
 
+    /// A teammate's public Bot is offered with its owner and joins as a Bot, not a person; a private one is never listed (#8130).
+    func testAddsATeammatesPublicBot() throws {
+        listTeammatesBots()
+        set("POST /agent/channels", ["sessionId": chat])
+        try listNewChat()
+        try openSheet()
+        let critic = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Design Critic · Riley Chen")).firstMatch
+        XCTAssertTrue(critic.waitForExistence(timeout: 10), "A teammate's public Bot was not offered")
+        XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Diary")).firstMatch.exists, "A teammate's private Bot was offered")
+        shot("teammate-bot")
+        app.textFields["Name (optional)"].tap()
+        app.textFields["Name (optional)"].typeText("Launch review")
+        pick("Design Critic · Riley Chen")
+        app.navigationBars["New Group Chat"].buttons["Create"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat.empty"].waitForExistence(timeout: 10), "The new chat did not open")
+        XCTAssertEqual(try sentBody("POST /agent/conversations/\(chat)/agents")?["sessionId"] as? String, "critic")
+        XCTAssertNil(try sentBody("POST /agent/conversations/\(chat)/participants"), "The Bot was invited as a person")
+    }
+
+    /// The owner of a teammate's Bot can read the chat without being in it, so picking one says so;
+    /// a person or your own Bot brings no such reader (#8208).
+    func testSaysTheOwnerOfATeammatesBotCanViewTheChat() throws {
+        listTeammatesBots()
+        try openSheet()
+        let note = app.staticTexts["The Bot’s owner can view this chat."]
+        pick("Launch planner")
+        pick("Morgan Diaz")
+        XCTAssertTrue(row("Design Critic · Riley Chen").waitForExistence(timeout: 10), "A teammate's public Bot was not offered")
+        XCTAssertFalse(note.exists, "The note showed for a person and your own Bot")
+        pick("Design Critic · Riley Chen")
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "Nothing said the Bot's owner can view the chat")
+        shot("owner-note")
+        row("Design Critic · Riley Chen").tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "The note stayed after the Bot was unpicked")
+        pick("Design Critic · Riley Chen")
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("Morgan")
+        XCTAssertTrue(row("Design Critic · Riley Chen").waitForNonExistence(timeout: 5), "The search did not hide the Bot")
+        XCTAssertTrue(note.exists, "Searching hid the note of a Bot that is still picked")
+    }
+
     /// The chat was made but a Bot could not join: it opens anyway and says so.
     func testAPartlyFailedChatOpensAndSaysWhoWasMissed() throws {
         set("POST /agent/channels", ["sessionId": chat])
@@ -197,6 +238,16 @@ final class NewGroupChatUITests: XCTestCase {
         shot("nobody")
     }
 
+    /// The people could not be read and the viewer has no Bot, but a teammate's public Bot can still be picked (#8208).
+    func testATeammatesBotIsSomebodyToAdd() throws {
+        set("GET /agent/conversations?bots=true", ["hasMore": false, "conversations": []])
+        set("GET /teams/\(team)/members", ["error": ["message": "Synthetic failure"]], status: 500)
+        listTeammatesBots()
+        try openSheet()
+        XCTAssertTrue(row("Design Critic · Riley Chen").waitForExistence(timeout: 10), "The empty state hid a teammate's public Bot")
+        XCTAssertFalse(app.staticTexts["It’s just you for now"].exists)
+    }
+
     // MARK: - Steps
 
     private func launch(page: String) {
@@ -247,6 +298,18 @@ final class NewGroupChatUITests: XCTestCase {
     }
 
     // MARK: - Fixture
+
+    private func listTeammatesBots() {
+        set("GET /agent/team-directory", ["members": [
+            ["id": me, "name": "Jordan Lee", "email": "me@example.com", "avatarURL": "", "bots": [
+                ["sessionId": "scribe", "name": "Launch planner", "avatar": "07-ada", "public": true],
+            ]],
+            ["id": "riley", "name": "Riley Chen", "email": "riley@example.com", "avatarURL": "", "bots": [
+                ["sessionId": "critic", "name": "Design Critic", "avatar": "09-frida", "public": true],
+                ["sessionId": "diary", "name": "Riley’s Diary", "avatar": "04-venus", "public": false],
+            ]],
+        ]])
+    }
 
     private func set(_ key: String, _ body: Any, status: Int = 200, delayMs: Int? = nil) {
         responses[key] = ["status": status, "body": body].merging(delayMs.map { ["delayMs": $0] } ?? [:]) { $1 }

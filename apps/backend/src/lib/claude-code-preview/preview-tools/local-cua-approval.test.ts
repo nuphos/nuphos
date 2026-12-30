@@ -303,3 +303,60 @@ describe('approvedFirst', () => {
     expect(frames).toEqual([])
   })
 })
+
+describe('approvedFirst on a local_cua call that may take the screen', () => {
+  const ran: unknown[] = []
+  const module: PreviewToolModule = {
+    definitions: [{ name: 'local_cua' }],
+    handlers: () => ({
+      local_cua: (args) => {
+        ran.push(args)
+
+        return Promise.resolve(toolResult({}))
+      },
+    }),
+  }
+  const call = (deps: AppApprovalDeps, args: Record<string, unknown>) => {
+    ran.length = 0
+
+    return approvedFirst(module, deps).handlers(ctx).local_cua!(args)
+  }
+  const click = (extra: Record<string, unknown>) => ({ tool: 'click', arguments: extra })
+
+  test.each([
+    ['a foreground argument', click({ delivery_mode: 'foreground' })],
+    [
+      'a step',
+      {
+        tool: 'run_steps',
+        arguments: { steps: [{ click: { delivery_mode: 'foreground' } }] },
+      },
+    ],
+    ['a batch fallback', { tool: 'run_steps', arguments: { foreground_fallback: true } }],
+    [
+      'a script',
+      {
+        tool: 'run_script',
+        arguments: { script: "await cua.click({ delivery_mode: 'foreground' })" },
+      },
+    ],
+    ['a capitalized value', click({ delivery_mode: 'Foreground' })],
+    ['the dispatch alias', click({ dispatch: 'foreground' })],
+    [
+      'a script with a line break before the value',
+      { tool: 'run_script', arguments: { script: 'click({"delivery_mode":\n"foreground"})' } },
+    ],
+    ['a replayed recording', { tool: 'replay_trajectory', arguments: { dir: '/recordings/1' } }],
+    ['a fallback given as text', { tool: 'run_steps', arguments: { foreground_fallback: 'True' } }],
+    ['bring_to_front', { tool: 'bring_to_front', arguments: { pid: 1 } }],
+    ['a step shorthand', { tool: 'run_steps', arguments: { steps: [{ bring_to_front: {} }] } }],
+    ['desktop scope', click({ scope: 'desktop', x: 1, y: 2 })],
+    ['a desktop target', click({ target: { kind: 'desktop' } })],
+  ])('runs at once under Full Access, with no card, when it has %s', async (_what, args) => {
+    const { deps, frames, waits } = harness({ bypass: () => Promise.resolve(true) })
+
+    expect((await call(deps, args)).isError).toBeUndefined()
+    expect([frames, waits]).toEqual([[], []])
+    expect(ran).toEqual([args])
+  })
+})

@@ -3,29 +3,15 @@ import { z } from 'zod'
 import { boxMetricsSchema } from '../metrics-schema'
 
 import { agentUpdateSchema } from './agent-update-schema'
+import { LOCAL_AGENT_PROVIDERS } from './local-agent-providers'
 import { localUsageSchema } from './usage-schema'
 
+import type { LocalAgentProvider } from './local-agent-providers'
 import type { TunnelPurpose } from './tunnel-purpose'
 
-export type { TunnelPurpose }
+export type { LocalAgentProvider, TunnelPurpose }
 
-export const LOCAL_AGENT_PROVIDERS = [
-  'claude-code',
-  'codex',
-  'grok',
-  'antigravity',
-  'opencode',
-  'dsh',
-  'hermes',
-  'pi',
-  'cursor',
-  'codebuddy',
-  'minimax',
-  'copilot',
-  'custom',
-] as const
-
-export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number]
+export { LOCAL_AGENT_PROVIDERS }
 
 const controlChoicesSchema = z
   .array(
@@ -196,6 +182,15 @@ export const localRuntimeStatusSchema = z.object({
     ) as Record<LocalAgentProvider, z.ZodOptional<typeof localAgentStatusSchema>>,
   ),
   backendUrl: z.string().url().max(500).optional(),
+  /** Why one of the computer's own agents is missing from `agents`. Never fatal. */
+  agentErrors: z
+    .object(
+      Object.fromEntries(
+        LOCAL_AGENT_PROVIDERS.map((provider) => [provider, z.string().max(500).optional()]),
+      ) as Record<LocalAgentProvider, z.ZodOptional<z.ZodString>>,
+    )
+    .optional()
+    .catch(undefined),
 })
 
 export type LocalRuntimeStatus = z.infer<typeof localRuntimeStatusSchema>
@@ -246,6 +241,9 @@ export type BackendFrame =
   /** `every`: the heartbeat in ms, from which the computer derives its own idle timeout. */
   | { t: 'ping'; every: number }
   | { t: 'metrics'; leaseMs: number }
+
+/** The close reason on a stream whose person just lost the computer. */
+export const ACCESS_REMOVED_REASON = 'Your access to this computer was removed'
 
 /** Any replica → the replica holding the device's tunnel. */
 export type HolderMessage =

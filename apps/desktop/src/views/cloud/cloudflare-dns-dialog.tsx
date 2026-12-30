@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { parseAtlasError, withRefusedFields } from '../../api/errors'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { fieldClass } from '../../components/ui/input-group'
@@ -107,7 +108,7 @@ export function DnsRecordDialog({
         ...(comment.trim() ? { comment: comment.trim() } : {}),
       })
     } catch (e2) {
-      setError(String(e2 instanceof Error ? e2.message : e2))
+      setError(withRefusedFields(parseAtlasError(e2)))
       setSaving(false)
     }
   }

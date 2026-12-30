@@ -1,8 +1,10 @@
 import { AppError } from '@/lib/errors'
+import { redactSentenceSync } from '@/lib/secrets/sentence'
 
 import {
   OpenAbRpcError,
   runtimeUsageExhaustedMessage,
+  sanitizeUpstreamErrorText,
   isRuntimeAuthRequired,
   RUNTIME_AUTH_REQUIRED_MESSAGE,
   subscriptionRenewMessage,
@@ -12,6 +14,10 @@ import {
 import type { AcpAdapterError } from './acp-refusal-notice'
 
 export * from './acp-refusal-notice'
+
+/** Upstream error text as a person may be shown it, or have it stored: secrets masked. */
+export const shownErrorText = (text: string): string =>
+  redactSentenceSync(sanitizeUpstreamErrorText(text))
 
 /** The runtime transport closed under in-flight calls, with the close reason when one was given. */
 export class OpenAbConnectionLostError extends Error {
@@ -67,6 +73,8 @@ export function runtimeProductStateMessage(error: unknown): string | undefined {
 }
 
 export function isSessionOutputSinkUnavailable(error: unknown): boolean {
+  if (error instanceof OpenAbRpcError && error.kind) return error.kind === 'output_sink_unavailable'
+
   return error instanceof Error && error.message.includes(SESSION_OUTPUT_SINK_UNAVAILABLE)
 }
 
@@ -118,13 +126,20 @@ export async function retrySessionPromptWhenBusy<T>(
   }
 }
 
-export function cancelSession(socket: SessionSocket, sessionId: string): boolean {
+export function cancelSession(
+  socket: SessionSocket,
+  sessionId: string,
+  stopBackground = false,
+): boolean {
   try {
     socket.send(
       JSON.stringify({
         jsonrpc: '2.0',
         method: 'session/cancel',
-        params: { sessionId },
+        params: {
+          sessionId,
+          ...(stopBackground ? { _meta: { 'dev.openab/stopBackground': true } } : {}),
+        },
       }),
     )
 
@@ -164,27 +179,27 @@ export function settlePendingCall(
   if (error && typeof error === 'object') {
     const detail = error as Record<string, unknown>
 
+    const data = detail.data as (Partial<AcpAdapterError> & { kind?: unknown }) | null | undefined
+    const rejection = new OpenAbRpcError(
+      typeof detail.message === 'string' ? detail.message : 'OpenAB ACP error',
+      typeof detail.code === 'number' ? detail.code : undefined,
+      typeof data?.code === 'number' && typeof data.message === 'string'
+        ? { code: data.code, message: data.message }
+        : undefined,
+      typeof data?.kind === 'string' ? data.kind : undefined,
+    )
+
     // Fence late cancellation output before the caller's catch can run.
     // A busy rejection must leave the other live prompt's observer intact.
     if (
       pending.sessionId &&
       pending.onTextDelta &&
-      detail.message !== SESSION_OUTPUT_SINK_UNAVAILABLE &&
+      !isSessionOutputSinkUnavailable(rejection) &&
       detail.code !== -32001
     ) {
       cancelledSessions?.add(pending.sessionId)
     }
-    const data = detail.data as Partial<AcpAdapterError> | null | undefined
-
-    pending.reject(
-      new OpenAbRpcError(
-        typeof detail.message === 'string' ? detail.message : 'OpenAB ACP error',
-        typeof detail.code === 'number' ? detail.code : undefined,
-        typeof data?.code === 'number' && typeof data.message === 'string'
-          ? { code: data.code, message: data.message }
-          : undefined,
-      ),
-    )
+    pending.reject(rejection)
 
     return
   }

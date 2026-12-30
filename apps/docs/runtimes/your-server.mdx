@@ -97,6 +97,11 @@ server has and sets itself up accordingly:
 You don't need to write a service file yourself. If you already wrote one,
 remove it so the two don't run at the same time.
 
+The service keeps the proxy and certificate variables, such as `HTTPS_PROXY` and
+`NODE_EXTRA_CA_CERTS`, from the shell where you last ran `nuphos agent`. To
+change or remove them, run it again. See
+[The Nuphos tools could not start](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+
 On Linux, a user service starts at boot only if lingering is on for its
 account. Nuphos turns it on when the server allows that without a password.
 Otherwise it prints a reminder, and you run:
@@ -113,11 +118,31 @@ You'll know it worked when `systemctl --user status nuphos-agent` shows
 **active (running)**, or on macOS when the server's card under **Settings →
 Computers** shows its runtimes as **Online** after a restart.
 
+## Automatic updates
+
+Where `nuphos agent` runs as a service, it keeps the server current while no
+Task is running: Nuphos itself, and the Claude Code, Codex, OpenCode and Pi CLIs
+that its runtimes use and were installed with npm. A CLI installed another way
+is left to whatever installed it.
+
+Updating a CLI restarts only that runtime and the ones added beside it. If a
+Task starts while the new version installs, the restart waits until it ends.
+An agent session you start yourself on the server, such as over SSH, does not
+count as a Task. A release that fails to install shows its error on the
+computer's card and isn't retried until a newer one is out or Nuphos restarts.
+
+A CLI release installs automatically only once it is 7 days old, which leaves
+time for a bad one to be withdrawn. An urgent fix from the vendor waits too: the
+**Update** button on the computer's card installs the newest release right away.
+
+To turn this off, open the computer's **⋯** menu, choose **Settings…**, then turn
+off **Install updates automatically**. This also stops Nuphos updating itself.
+
 ## Run it in Docker
 
 The `ghcr.io/nuphos/runtime` image joins your team the same way. Each image tag
 carries one coding tool, named at the end of the tag, such as
-`0.1.121-claude-code`. The
+`0.1.130-claude-code`. The
 [Docker Compose guide](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)
 lists the current tag. Inside the container, Nuphos runs in the foreground, and
 Docker's restart policy keeps it running.
@@ -137,7 +162,7 @@ Docker's restart policy keeps it running.
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.121-claude-code
+      ghcr.io/nuphos/runtime:0.1.130-claude-code
     ```
 
     The container saves its own sign-in in the `nuphos-runtime-home` volume, so
@@ -146,9 +171,9 @@ Docker's restart policy keeps it running.
 
   </Step>
   <Step title="Sign in to the coding tool">
-    Once the container appears under **Settings → Computers**, select its
-    runtime tile (such as **Claude Code**) and choose **Sign in** to sign in
-    from Nuphos — or for Claude Code, choose **Use a token from Vault** (see
+    Once the container appears under **Settings → Computers**, open the
+    runtimes list on its card, select the runtime (such as **Claude Code**) and
+    choose **Sign in** to sign in from Nuphos — or for Claude Code, choose **Use a token from Vault** (see
     [Add a runtime](/runtimes/overview#add-a-runtime)). Because the joined
     container stores each runtime's login inside its own isolated directory on
     the `nuphos-runtime-home` volume (`CLAUDE_CONFIG_DIR` for Claude Code), a

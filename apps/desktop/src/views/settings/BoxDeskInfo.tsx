@@ -2,23 +2,15 @@ import clsx from 'clsx'
 
 import { t } from '../../i18n'
 
-import { deskReadings } from './boxMetricsPresentation'
-import { AgentTile, MoreAgentsMenu, NewAgentMenu } from './BoxParts'
+import { clock, deskReadings } from './boxMetricsPresentation'
+import { NewAgentMenu, RuntimesMenu } from './BoxParts'
 
 import './BoxDeskInfo.css'
 
-import type { MetricsStatus } from './boxMetricsPresentation'
 import type { AgentDevice } from '../../api'
 import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
-
-const clock = (iso?: string | null) => {
-  const at = iso ? new Date(iso) : null
-
-  return at && Number.isFinite(at.getTime())
-    ? at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : null
-}
+import type { MetricsStatus } from './boxMetricsPresentation'
 
 /** CPU, memory and disk, on a laptop's screen or in a box's card. A live reading needs no label;
  * only a stale or missing one says so. */
@@ -66,9 +58,6 @@ export function DeskReadings({
   )
 }
 
-/** Two rows of three: what the card's panel holds without rising out of the art. */
-const DESK_SLOTS = 6
-
 /** The machine's agents, or one short line about why there are none yet. Never empty slots. */
 export function DeskAgents({
   device,
@@ -101,19 +90,17 @@ export function DeskAgents({
   if (starting) return <p className="desk-note">{t('Starting runtimes…')}</p>
   if (agents.length === 0 && (dim || !canAdd)) return null
   const plus = !dim && canAdd
-  const room = DESK_SLOTS - (plus ? 1 : 0)
-  // Past two rows, the last tile that fits says how many more there are.
-  const shown = agents.length > room ? agents.slice(0, room - 1) : agents
-  const hidden = agents.slice(shown.length)
 
   return (
     <ul className={clsx('desk-agents', dim && 'opacity-50')}>
-      {shown.map((agent) => (
-        <AgentTile key={agent.id} agent={agent} onSelect={() => onSelect(agent.id)} />
-      ))}
-      {hidden.length > 0 && (
-        <li className="shrink-0">
-          <MoreAgentsMenu agents={hidden} onSelect={onSelect} />
+      {agents.length > 0 && (
+        <li className="min-w-0">
+          <RuntimesMenu
+            agents={agents}
+            computer={device.label}
+            running={!dim}
+            onSelect={onSelect}
+          />
         </li>
       )}
       {plus && (

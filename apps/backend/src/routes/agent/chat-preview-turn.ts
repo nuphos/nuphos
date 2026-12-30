@@ -18,7 +18,7 @@ import {
 import { watchPreviewTurnPauses } from '@/lib/claude-code-preview/preview-turn-pause'
 import { fallBackAfterFailure } from '@/lib/claude-code-preview/runtime-fallback'
 import { noteOutdated, queuedRefusal, resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
-import { steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
+import { recordedReceipt, steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
 import { createTurnDiagnostics } from '@/lib/claude-code-preview/turn-diagnostics'
 import { RunHandoff } from '@/lib/lifecycle'
 import { appendMcpServerNotices } from '@/lib/mcp/declaration-budget'
@@ -36,11 +36,12 @@ import {
   HANDED_OFF_TOOL_ERROR,
   handedOff,
   lostToReattach,
+  stopOnAccessRemoval,
 } from './chat-preview-handoff'
 import { carriedUserMessages, preparePreviewTurn } from './chat-preview-prepare'
 import { createPreviewRunState, createPreviewToolLog, queuedHandOff } from './chat-preview-run'
 import { handlePreviewToolUpdate, trackSteerCutOff } from './chat-preview-tool-update'
-import { appendAgentRunError, appendAgentRunPhase } from './run-frames'
+import { appendAgentRunPhase } from './run-frames'
 import { turnSnapshots } from './turn-snapshots'
 
 import type { PreviewChatTurnArgs, TurnEnd } from './chat-preview-run'
@@ -134,6 +135,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     runClaudeCodePreviewPrompt({
       teamId,
       conversationId: sessionId,
+      turnKey: requestId,
       userId: actorUserId,
       conversationOwnerUserId: userId,
       locale: args.locale,
@@ -172,8 +174,8 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
 
           orderedParts.appendSteering(placed)
           state.personJoined()
-          void takeSteerSender(sessionId, update.id).then((metadata) => {
-            const receipt = { ...placed, ...(metadata ? { metadata } : {}) }
+          void takeSteerSender(sessionId, update.id).then((recorded) => {
+            const receipt = recordedReceipt(placed, recorded)
 
             orderedParts.appendSteering(receipt)
             state.emit({ type: 'data-steering', data: receipt })
@@ -220,7 +222,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       orderedParts: orderedParts.materialize(interruptToolSteps(toolLog.list(), toolError)),
       steered,
     })
-  const prompt = promptOnce()
+  const prompt = stopOnAccessRemoval(promptOnce(), state, sessionId, requestId)
 
   try {
     if ((await Promise.race([prompt, handedOff(state.signal)])) === HANDED_OFF) {
@@ -253,8 +255,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     if (!state.handedOff()) await fallBackAfterFailure(sessionId, err, actorUserId)
     // Handoff errors belong to the continuation; the original run is closed.
     if (!state.handedOff()) throw queuedRefusal(err, requeued)
-    appendAgentRunError(state.current(), queuedRefusal(err, requeued))
-    state.finish()
+    state.finish(queuedRefusal(err, requeued))
 
     return
   }

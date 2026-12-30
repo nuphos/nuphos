@@ -14,7 +14,7 @@ import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
 import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
 import { closeTunnelsForRestart } from '@/lib/agent/devices/local-runtime/holder'
-import { conversationAutoArchive } from '@/lib/agent/conversation-auto-archive'
+import { cleanupSweep } from '@/lib/agent/cleanup-sweep'
 import { assertRegistryInvariants } from '@/lib/agent/memory-slots'
 import {
   initMemoryRetentionRollup,
@@ -23,13 +23,13 @@ import {
 import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
+import { unwatchExternalRecords } from '@/lib/agent/db/external-records'
 import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
 import { startResourceLinkBackfill } from '@/lib/agent/db/resource-links-startup'
 import { flushGuardWrites } from '@/lib/agent/run-store'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
 import { initStuckTurnProbe, shutdownStuckTurnProbe } from '@/lib/agent/stuck-turn-probe'
 import { startReminderSweeper } from '@/lib/agent/reminder-delivery'
-import { flushTraceWrites, setupTraceIndexes } from '@/lib/agent/trace-store/store'
 import { initTriggerScheduler } from '@/lib/agent/trigger-scheduler'
 import { quiesceAgentWorkers, closeAgentWorkerQueues } from '@/lib/agent/worker-shutdown'
 import { validateAwsOidcConfig } from '@/lib/byos/aws-oidc'
@@ -51,6 +51,7 @@ import { initInternalTokens } from '@/lib/internal-token'
 import { initJournalSealer, shutdownJournalSealer } from '@/lib/journal/seal-scheduler'
 import { runLegacyBindingMigrations } from '@/lib/legacy-binding-migrations'
 import { markResourceLinksMoved, markShuttingDown } from '@/lib/lifecycle'
+import { setupMcpConnectionIndexes } from '@/lib/oauth/connections'
 import { setupMcpOAuthIndexes } from '@/lib/oauth/store'
 import { logError, logEvent } from '@/lib/observability'
 import { shutdownPostHog } from '@/lib/posthog'
@@ -76,21 +77,18 @@ watchDevLauncher(config.devLauncherPid, () => {
 validateAwsOidcConfig()
 
 await Promise.all([connectDb(), initInternalTokens()])
-await setupTraceIndexes().catch((error: unknown) => {
-  logError('agent.trace.indexes_failed', error)
-})
 logEvent('info', 'backend.mongodb.connected')
 // Memory provider registry boot gate: a malformed provider bundle or a
 // MEMORY_PROVIDER default naming an unregistered/external provider fails the
 // deploy here, never a turn (SPI spec §a; A1 external-as-default rejection).
 assertRegistryInvariants()
-// Build indexes before listening (groups run in parallel). Several carry UNIQUE indexes
-// (identity, email-otp, invitations, slack/lark, …), and serving before they exist would let
-// duplicate records in on a fresh deploy. Index-spec conflicts (Mongo 85/86) are tolerated per
-// group (see tolerateIndexConflict); anything else fails the boot.
+// Build indexes before listening (groups run in parallel). Several are UNIQUE (identity, email-otp,
+// invitations, slack/lark, …): serving before they exist would let duplicate records in. Spec
+// conflicts (Mongo 85/86) are tolerated per group (tolerateIndexConflict); others fail the boot.
 await setupIndexes()
 await seedBotFaces()
 await tolerateIndexConflict(setupMcpOAuthIndexes, 'mcp-oauth')
+await tolerateIndexConflict(setupMcpConnectionIndexes, 'mcp-connections')
 logEvent('info', 'backend.mongodb.indexes_ready')
 await startupStep('legacy_bindings', runLegacyBindingMigrations)
 // Plans gave way to approval decisions (#2316). Idempotent.
@@ -114,7 +112,7 @@ if (await startupStep('journal_sealer', initJournalSealer)) {
   logEvent('info', 'backend.journal_sealer.ready')
 }
 
-conversationAutoArchive.init()
+cleanupSweep.init()
 // Track A 2.2: hourly retention-score recompute (idempotent full upsert).
 initMemoryRetentionRollup()
 logEvent('info', 'backend.memory_retention_rollup.ready')
@@ -177,6 +175,9 @@ logEvent('info', 'backend.server.listening', {
 // Readiness waits for this (#7217); listening first keeps a large backlog clear of liveness.
 void startResourceLinkBackfill({ run: backfillResourceLinks, onMoved: markResourceLinksMoved })
 startDashboardPanelRecovery()
+void unwatchExternalRecords().catch((error: unknown) => {
+  logError('backend.migration.external_watchers_failed', error)
+})
 
 const devHttpServer = config.server.devHttpPort
   ? Bun.serve({
@@ -219,7 +220,7 @@ async function shutdown(sig: string) {
   shutdownDiscordGateway()
   stopWhatsAppPoller()
   shutdownMemoryRetentionRollup()
-  conversationAutoArchive.shutdown()
+  cleanupSweep.shutdown()
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
   stopCrashReportCleanup()
@@ -264,16 +265,11 @@ async function shutdown(sig: string) {
   )
 
   // 5. Flush busy-guard releases before Redis closes; the owner-lease sweep covers later ones.
-  await Promise.allSettled([
-    flushGuardWrites(shutdownBudget.guardFlushMs).catch((err: unknown) => {
-      logError('backend.shutdown.guard_flush_failed', err, {
-        flush_deadline_ms: shutdownBudget.guardFlushMs,
-      })
-    }),
-    flushTraceWrites(shutdownBudget.guardFlushMs).catch((error: unknown) => {
-      logError('backend.shutdown.trace_flush_failed', error)
-    }),
-  ])
+  await flushGuardWrites(shutdownBudget.guardFlushMs).catch((err: unknown) => {
+    logError('backend.shutdown.guard_flush_failed', err, {
+      flush_deadline_ms: shutdownBudget.guardFlushMs,
+    })
+  })
   await closeAgentWorkerQueues()
 
   // 6. Flush exporters while storage is open, so work detached by server.stop(true) still succeeds.

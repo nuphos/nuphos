@@ -42,7 +42,7 @@ OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.co
     Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and Linux) and find the computer's card.
   </Step>
   <Step title="Add or open Codex">
-    Choose **+** → **Codex** (or **Sign in to Codex** if already added), or select the dimmed Codex tile and choose **Sign in**.
+    Choose **+** → **Codex** (or **Sign in to Codex** if already added), or open the card's runtimes list, select Codex and choose **Sign in**.
   </Step>
   <Step title="Complete sign-in">
     - **ChatGPT account:** Follow the one-time device code prompt at `https://auth.openai.com/codex/device` and approve access in your browser. Device-code login must be enabled in your ChatGPT security settings.
@@ -95,6 +95,8 @@ Inside that image Codex runs with full access: it runs commands without its own 
     The variable works on any computer, not only in a container. Nuphos Desktop on macOS, Windows or Linux reads it from your shell's environment (on Windows, from the environment the app starts with), and Codex there can then change anything your user account can.
   </Accordion>
 </AccordionGroup>
+
+Nuphos adds its own MCP servers to each session under the names `nuphos-tools` and `nuphos-credentials`. If a Codex `config.toml`, including a project's `.codex/config.toml`, defines a server with either name, sessions there do not open. Rename or remove that entry; the error names the file.
 
 ## Next steps
 

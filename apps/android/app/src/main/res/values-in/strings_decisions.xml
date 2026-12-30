@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="decision_computer_turn">Giliran Anda di komputer</string>
+    <string name="decision_secret_needed">Rahasia diperlukan</string>
+    <string name="decision_connection_needed">Koneksi diperlukan</string>
+    <string name="decision_computer">Komputer</string>
+    <string name="decision_secret">Rahasia</string>
+    <string name="decision_connect">Hubungkan akun</string>
+    <string name="decision_review">Tinjau</string>
+    <string name="decision_question">Pertanyaan</string>
+    <string name="decision_close">Tutup pertanyaan</string>
+    <string name="decision_more">Tindakan lainnya</string>
+    <string name="decision_skip_login">Lewati proses masuk dan balas Bot</string>
+    <string name="decision_unsnooze">Batalkan penundaan</string>
+    <string name="decision_confirm">Kirim jawaban ini?</string>
+    <string name="decision_choose_any">Boleh pilih lebih dari satu.</string>
+    <string name="decision_background">Latar belakang</string>
+    <string name="decision_attachments">Lampiran</string>
+    <string name="decision_skip">Lewati</string>
+    <string name="decision_next">Berikutnya</string>
+    <string name="decision_position">%1$d dari %2$d</string>
+    <string name="decision_card">Kartu %1$d dari %2$d</string>
+    <plurals name="decision_send_answers">
+        <item quantity="other">Kirim %1$d jawaban</item>
+    </plurals>
+    <plurals name="decision_selected">
+        <item quantity="other">Berikutnya · %1$d dipilih</item>
+    </plurals>
+    <plurals name="decision_review_group">
+        <item quantity="other">Tinjau %1$d</item>
+    </plurals>
+    <plurals name="decision_questions">
+        <item quantity="other">%1$d pertanyaan</item>
+    </plurals>
+</resources>

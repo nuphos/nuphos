@@ -73,7 +73,7 @@ Nuphos 會先檢查 `PATH` 中的每個資料夾，接著依序檢查以下備�
   </Step>
 </Steps>
 
-當新增執行環境顯示 **已新增 Antigravity 執行環境**與**完成**按鈕，或重新驗證顯示提示 **Antigravity 已登入**，且 Antigravity 圖示恢復彩色並在詳細面板顯示**線上**時，就代表登入成功。
+當新增執行環境顯示 **已新增 Antigravity 執行環境**與**完成**按鈕，或重新驗證顯示提示 **Antigravity 已登入**，且 Antigravity 項目不再呈現灰色並在詳細面板顯示**線上**時，就代表登入成功。
 
 ### 方式二：Google Workspace 與 Gemini Team 方案
 
@@ -101,7 +101,7 @@ Nuphos 會先檢查 `PATH` 中的每個資料夾，接著依序檢查以下備�
   </Step>
 </Steps>
 
-當 Antigravity 圖示恢復彩色並在詳細面板顯示**線上**時，就代表成功。
+當 Antigravity 項目不再呈現灰色並在詳細面板顯示**線上**時，就代表成功。
 
 ### 方式三：Gemini Enterprise
 
@@ -149,13 +149,13 @@ Nuphos 會先檢查 `PATH` 中的每個資料夾，接著依序檢查以下備�
   </Step>
 </Steps>
 
-當新增執行環境顯示 **已新增 Antigravity 執行環境**與**完成**（或重新驗證顯示 **Antigravity 已登入**），且 Antigravity 圖示恢復彩色並顯示**線上**時，就代表登入成功。
+當新增執行環境顯示 **已新增 Antigravity 執行環境**與**完成**（或重新驗證顯示 **Antigravity 已登入**），且 Antigravity 項目不再呈現灰色並顯示**線上**時，就代表登入成功。
 
 ### 方式四：Gemini API 金鑰（或自訂 gateway）
 
 Google AI Studio API 金鑰僅支援 **Gemini 模型**（無法透過 AI Studio API 金鑰使用 Claude 模型）。Antigravity 讀取的環境變數為 `GEMINI_API_KEY`，而非 `GOOGLE_API_KEY`。
 
-- **從任何用戶端（桌面版、iPhone、iPad 或 Android）為任何線上的電腦設定：** 開啟**登入**（或**登入 Antigravity**），選擇 **Gemini API key**，再選擇 **Google Gemini API** 或 **A gateway that serves it**（輸入自訂 **Base URL**）並貼上金鑰。
+- **從任何用戶端（桌面版、iPhone、iPad 或 Android）為任何線上的電腦設定：** 開啟**登入**（或**登入 Antigravity**），選擇 **Gemini API key**，再選擇 **Google Gemini API** 或 **A gateway that serves it**（輸入自訂 **Base URL**）並貼上金鑰。登入時的檢查不會跟隨轉址，請輸入閘道實際回應的網址。
 - **透過桌面版自訂供應商：** 在 **設定** → **電腦** 選取 Antigravity 執行環境，在**自訂供應商**下點擊**設定**（或新增執行環境時在**提供者**欄位選擇），選擇**自訂端點**，輸入 **基礎 URL**（僅允許 `https://`，或限 `localhost` 使用 `http://`；直連 Google 請填 `https://generativelanguage.googleapis.com`）與 API 金鑰，點擊**測試連線** → **儲存**。測試只會在主機與連接埠相同時跟隨重新導向，請填入供應商實際回應的 URL。
 
 <Note>

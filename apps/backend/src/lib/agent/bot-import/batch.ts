@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
+
 import { AppError } from '@/lib/errors'
+
+import { mayEnableSchedules } from './manifest'
 
 import type { BotBundle } from './manifest'
 
@@ -19,7 +22,10 @@ export type ImportItem = {
   error?: string
   members?: string[]
   lead?: string
+  /** Read by older backends; the cleanup clears it, as it names the files. */
   deliveredFiles?: string[]
+  /** How many of the Bot's files arrived: a retry must not write over one edited since. */
+  deliveredCount?: number
 }
 export type ImportBatch = ImportOwner & {
   id: string
@@ -157,7 +163,7 @@ export async function applyImportBatch(
         item.warnings = await operations.bot(
           source,
           item,
-          batch.manifest.source.application !== 'nuphos-template' && selection.enableSchedules,
+          mayEnableSchedules(batch.manifest) && selection.enableSchedules,
         )
       } else {
         const source = batch.manifest.chats.find((chat) => chat.key === item.key)!

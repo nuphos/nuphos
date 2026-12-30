@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -407,6 +408,7 @@ test('the MCP bridge takes the desktop proxy only when the environment has none'
   const system = [
     { name: 'HTTPS_PROXY', value: 'http://127.0.0.1:7890' },
     { name: 'HTTP_PROXY', value: 'http://127.0.0.1:7890' },
+    { name: 'NUPHOS_PROXY_OPTIONAL', value: '1' },
   ]
   assert.deepEqual(bridgeEnv({}), system)
   assert.deepEqual(bridgeEnv({ NO_PROXY: 'localhost' }), [
@@ -444,6 +446,58 @@ test('the MCP bridge reaches the backend through the proxy it is given', async (
   assert.deepEqual(seen, [
     { url: 'http://nuphos-backend.invalid/mcp', authorization: 'Bearer turn-1' },
   ])
+})
+
+test('the MCP bridge goes around a system proxy that cuts its answers', async (t) => {
+  const seen = []
+  const backend = await listen(t, answerMcp(seen))
+  const cut = []
+  // Takes each request and drops the connection partway through the answer.
+  const proxy = await listen(t, (request, response) => {
+    let body = ''
+    request.on('data', (chunk) => (body += chunk))
+    request.on('end', () => {
+      cut.push(JSON.parse(body).method)
+      response.writeHead(200, { 'content-length': 1000 })
+      response.write('{', () => response.destroy())
+    })
+  })
+  const credentials = credentialsDir('turn-1')
+  const file = join(credentials, 'backend-proxy')
+  writeFileSync(file, proxy)
+  const ask = async (env, ...methods) => {
+    const [server] = nuphosBridgeMcpServers(
+      [{ ...http('nuphos-tools', 'Bearer spawn'), url: `${backend}/mcp` }],
+      { OPENAB_CREDENTIALS_DIR: credentials, ...env },
+      process.execPath,
+    )
+    const child = spawn(server.command, [bridgeFile, server.args[1]], {
+      env: Object.fromEntries(server.env.map(({ name, value }) => [name, value])),
+      stdio: ['pipe', 'pipe', 'ignore'],
+    })
+    t.after(() => child.kill())
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+    const outcomes = []
+    for (const method of methods) {
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method })}\n`)
+      const answer = JSON.parse((await lines.next()).value)
+      outcomes.push(answer.error?.message ?? 'answered')
+    }
+    return outcomes
+  }
+  const system = { NUPHOS_BACKEND_PROXY_FILE: file }
+
+  // Once the direct connection has answered, tool calls take it too.
+  assert.deepEqual(await ask(system, 'tools/list', 'tools/call'), ['answered', 'answered'])
+  assert.deepEqual(cut.splice(0), ['tools/list'])
+  assert.equal(seen.splice(0).length, 2)
+
+  // A call the backend may have run is not sent again.
+  assert.match((await ask(system, 'tools/call'))[0], /ECONNRESET/u)
+  // Neither is anything sent around a proxy the person set.
+  assert.match((await ask({ HTTP_PROXY: proxy }, 'tools/list'))[0], /ECONNRESET/u)
+  assert.deepEqual(cut, ['tools/call', 'tools/list'])
+  assert.deepEqual(seen, [])
 })
 
 test('the MCP bridge starts when its path goes through a symlink', async (t) => {

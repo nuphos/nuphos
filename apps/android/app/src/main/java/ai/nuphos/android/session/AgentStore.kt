@@ -31,8 +31,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import ai.nuphos.android.model.CredentialDraft
+import ai.nuphos.android.vault.TeamKeys
 
 class AgentStore(
     private val token: String,
@@ -70,6 +75,7 @@ class AgentStore(
     var hasMore by mutableStateOf(false)
         private set
     private var nextCursor: String? = null
+    private var nextScope = ConversationScope.Mine
     private val historyObservations = mutableMapOf<Pair<String, String>, HistoryStatus.Observation>()
     var historyRevision by mutableStateOf(0)
         private set
@@ -115,7 +121,9 @@ class AgentStore(
 
     private val refreshRequests = HistoryRefresh()
     val isRefreshing get() = refreshRequests.running
-    private var isReloading = false
+    /** A newer [reload] drops what [loadMore] has in flight, so the list has to be able to see both. */
+    var isReloading by mutableStateOf(false)
+        private set
 
     /** Work belongs to the store, rather than to the current composition. */
     fun refresh() {
@@ -325,6 +333,8 @@ class AgentStore(
     /** The Bots the home screen widgets show (#5803): every Bots row with a Bot, no group chat. */
     val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
         get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()
+            // The widget's file outlives the app and shows on the home screen.
+            .map { if (TeamKeys.encrypts(it.teamId)) it.copy(lastMessage = null) else it }
 
     private val botPins = BotPins(
         scope = {
@@ -499,7 +509,7 @@ class AgentStore(
         }
     }
 
-    /** The viewer's own Bots that may join a group chat: only a Bot's owner may add it. */
+    /** The viewer's own Bots that may join a group chat; a teammate's public ones come from the team directory. */
     val addableBots: List<AgentConversation> get() = bots.filter { it.isOwner == true && it.readOnly != true && it.archivedAt == null }
 
     /**
@@ -556,13 +566,15 @@ class AgentStore(
                 chats.flatMap { it.await() } to botPage.await()
             }
             if (!current()) return
+            val kept = keptChats(team, rows)
+            if (!current()) return
             if (botRows != null) bots = botRows.rows.filter { (it.teamId ?: team.id) == team.id }
             // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5751).
             if (botRows != null && !botRows.hasMore)
                 BotShareShortcuts.reconcile(shortcutContext, bots.map { it.sessionId }.toSet())
             // A listing only ever shows chats; an agent row from an older server is left out.
-            channels = rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
-                .distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }.map(::withLocalRead)
+            channels = holdBehind(team, kept, rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
+                .distinctBy { it.sessionId }.map(::withLocalRead)).sortedByDescending { it.lastActiveAt }
             BotFaces.learn(channels)
             channelsLoaded = true
             // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
@@ -575,6 +587,84 @@ class AgentStore(
             // Keep what was shown; the next refresh tries again.
             if (current()) recheckTeams(e)
         }
+    }
+
+    /** A read of a chat the device keeps, made because its row in the list got ahead of it. */
+    private class CatchUp(val chat: ChannelSession) { var overdue = false }
+    private val catchUps = mutableMapOf<String, CatchUp>()
+    private val catchUpPermits = Semaphore(CATCH_UPS_AT_ONCE)
+    /** The newest rows of the chats still being caught up. */
+    private val heldRows = mutableMapOf<String, AgentConversation>()
+
+    /**
+     * A chat the device keeps, which is behind the messages its new row previews, is read first, and the
+     * list shows the row as before until that read ends: tapped at once, the chat has what its preview
+     * shows (#8665, as iOS). A row is compared with what the device holds, not with the last list, so a
+     * read that failed or never ran is made by the next list read. One read at a time per chat; a read
+     * that fails or takes [PREVIEW_HOLD_MS] holds nothing back.
+     */
+    private fun holdBehind(team: Team, kept: LaunchChats.Login?, rows: List<AgentConversation>): List<AgentConversation> {
+        val shown = channels.associateBy { it.sessionId }
+        heldRows.clear()
+        return rows.map { row ->
+            val id = row.sessionId
+            val before = shown[id]
+            val running = catchUps[id]
+            val open = channelSessions[team.id to id]
+            val holds = if (open != null) open.messageCount else kept?.messageCount(id)
+            // On screen it reads itself, and a row without a count says nothing of what it previews.
+            if (open?.onScreen == true || running?.overdue == true ||
+                row.messageCount == 0 || holds == row.messageCount) return@map row
+            val chat = open?.takeIf { it.messageCount != null }
+                ?: running?.chat
+                ?: if (open == null && kept != null && holds != null) keptChat(team, row, kept) else null
+            if (chat == null) return@map row
+            heldRows[id] = row
+            if (running == null) catchUp(row, chat)
+            before ?: row
+        }
+    }
+
+    /**
+     * The team's chats in the device's cache, null when it keeps none: catching up writes the kept copy, and
+     * a team whose chats are not kept, as an encrypted one's, has none to write. The copies not counted yet
+     * are decoded here, off the main thread.
+     */
+    private suspend fun keptChats(team: Team, rows: List<AgentConversation>): LaunchChats.Login? {
+        val closed = rows.map { it.sessionId }.filter { (team.id to it) !in channelSessions }
+        return withContext(Dispatchers.IO) {
+            if (launchChats.keeps(token, team.id)) launchChats.Login(token, team.id).also { closed.forEach { id -> it.messageCount(id) } } else null
+        }
+    }
+
+    /** A chat only the device's cache keeps, to read ahead of opening it. */
+    private fun keptChat(team: Team, row: AgentConversation, kept: LaunchChats.Login) =
+        ChannelSession(team.id, row.sessionId, row.displayTitle, ChannelSession.Api(token, team.id, row.sessionId), kept, openKept = false)
+
+    private fun catchUp(row: AgentConversation, chat: ChannelSession) {
+        val id = row.sessionId
+        val running = CatchUp(chat)
+        catchUps[id] = running
+        storeScope.launch {
+            val limit = launch {
+                delay(PREVIEW_HOLD_MS)
+                if (catchUps[id] !== running) return@launch
+                running.overdue = true
+                heldRows.remove(id)?.let(::show)
+            }
+            val read = catchUpPermits.withPermit { chat.refresh(force = true) }
+            limit.cancel()
+            // The workspace may have changed during the read.
+            if (catchUps[id] !== running) return@launch
+            catchUps.remove(id)
+            // A message that came in during the read waits for the next one.
+            heldRows.remove(id)?.let { latest -> show(if (!read || latest.messageCount == chat.messageCount) latest else row) }
+        }
+    }
+
+    /** Puts a row that was held back into the list. */
+    private fun show(row: AgentConversation) {
+        channels = channels.map { if (it.sessionId == row.sessionId) withLocalRead(row) else it }.sortedByDescending { it.lastActiveAt }
     }
 
     fun channel(sessionId: String): AgentConversation? = channels.firstOrNull { it.sessionId == sessionId }
@@ -653,7 +743,7 @@ class AgentStore(
         if (channelSessions.size >= RETAINED_CHATS) channelSessions.entries.firstOrNull { it.value.idle }?.let { channelSessions.remove(it.key) }
         return channelSessions.getOrPut(key) {
             ChannelSession(team.id, sessionId, title ?: channel(sessionId)?.displayTitle ?: strings.getString(R.string.shell_chat_fallback_title),
-                ChannelSession.Api(token, team.id, sessionId), launchChats.Login(token))
+                ChannelSession.Api(token, team.id, sessionId), launchChats.Login(token, team.id))
                 // The list row's icon shows at once; the chat's own load keeps it current.
                 .also { session ->
                     val row = channel(sessionId)
@@ -697,6 +787,8 @@ class AgentStore(
         creatingBot = false
         forgetNewBot()
         channelSessions.clear()
+        catchUps.clear()
+        heldRows.clear()
         inbox = null
         channelReads.clear()
         agentTurns = emptyMap()
@@ -706,6 +798,7 @@ class AgentStore(
         loadGeneration++
         conversations = emptyList()
         nextCursor = null
+        nextScope = ConversationScope.Mine
         hasMore = false
         isLoadingMore = false
         phase = Phase.Idle
@@ -932,6 +1025,27 @@ class AgentStore(
         loadChannels()
     }
 
+    /**
+     * Gives a Bot a photo for a face. It takes effect at once, without Edit Bot's Save, as on Desktop.
+     * Returns the URL the photo is served from.
+     */
+    suspend fun uploadBotPhoto(botId: String, image: ByteArray): String {
+        val team = selectedTeam?.id ?: throw NuphosApi.Failure.InvalidResponse
+        val workspace = workspaceRevision
+        val avatar = ai.nuphos.android.data.BotActions.uploadPhoto(token, team, botId, image)
+        if (!disposed && selectedTeam?.id == team && workspaceRevision == workspace) {
+            ai.nuphos.android.model.BotFaces.learn(botId, avatar, null)
+            fun updated(rows: List<AgentConversation>) = rows.map {
+                if (it.sessionId == botId && (it.teamId ?: team) == team) it.copy(avatar = avatar, avatarBackground = null) else it
+            }
+            bots = updated(bots)
+            conversations = updated(conversations)
+            reload()
+            loadChannels()
+        }
+        return avatar
+    }
+
     /** The owner's own Bot, listed and not archived. Its chats go with it. */
     fun canArchiveBot(botId: String) = botRow(botId)?.let { bot ->
         selectedTeam != null && bot.isBot && !bot.isArchived && bot.isOwner == true && bot.readOnly != true
@@ -1111,7 +1225,8 @@ class AgentStore(
 
     /** For work that has to finish even when the page that started it is gone. */
     val workScope: CoroutineScope get() = storeScope
-    private var loadGeneration = 0
+    var loadGeneration by mutableStateOf(0)
+        private set
     private data class SessionKey(val teamId: String, val sessionId: String)
     // Insertion-ordered: the last one asked for is last, so the front is the least recently used.
     private val sessions = mutableMapOf<SessionKey, ChatSession>()
@@ -1179,6 +1294,7 @@ class AgentStore(
             if (disposed || !hasAiAccess() || request != membershipRequest) return
             teams = loaded
             teamsPhase = Phase.Loaded
+            settleChats()
             val remembered = prefs.getString(LAST_TEAM_KEY, null)
             val pick = loaded.firstOrNull { it.id == remembered } ?: loaded.firstOrNull()
             if (listsFromCache && pick != null && pick.id == selectedTeam?.id) {
@@ -1230,6 +1346,7 @@ class AgentStore(
         membershipRequest++
         teams = saved
         teamsPhase = Phase.Loaded
+        settleChats()
         selectedTeam?.let { old ->
             val refreshed = saved.firstOrNull { it.id == old.id }
             if (refreshed == null) {
@@ -1333,22 +1450,53 @@ class AgentStore(
         if (!hasLoadedHistory) phase = Phase.Loading
         try {
             val observedAt = RuntimeObservation.now()
-            val page = NuphosApi.conversations(
-                token = token,
-                teamId = team.id,
-                limit = pageSize,
-                // Like iOS: only the user's own, non-archived agents.
-                scope = ConversationScope.Mine,
-            )
+            // Every page of the agents the user owns or was invited to, as iOS reads them: Bots and their
+            // threads are left out of this list, so one page can show a handful of Tasks above a "Load
+            // more" that adds nothing to see.
+            val rows = mutableListOf<AgentConversation>()
+            var failedScope: ConversationScope? = null
+            var failedCursor: String? = null
+            for (scope in taskScopes) {
+                val cursors = mutableSetOf<String>()
+                var cursor: String? = null
+                do {
+                    val page = try {
+                        NuphosApi.conversations(
+                            token = token,
+                            teamId = team.id,
+                            cursor = cursor,
+                            limit = pageSize,
+                            scope = scope,
+                        )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // A page that fails keeps what was read; "Load more" asks for it again. Without
+                        // the very first page the list shown stays as it was.
+                        if (cursor == null && scope == taskScopes.first()) throw e
+                        failedScope = scope
+                        failedCursor = cursor
+                        break
+                    }
+                    if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
+                    rows += page.rows
+                    cursor = page.nextCursor?.takeIf { page.hasMore && cursors.add(it) }
+                } while (cursor != null)
+                if (failedScope != null) break
+            }
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
-            observeHistory(page.rows, team.id, observedAt)
-            conversations = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
+            observeHistory(rows, team.id, observedAt)
+            // A read that stopped part way keeps the rows already shown that it did not reach.
+            val unread = if (failedScope != null) conversations else emptyList()
+            conversations = (mergeHistory(rows, team.id) + unread).distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }
             // The listing is the newer read of these agents' turns than a chat closed since.
-            agentTurns = agentTurns - page.rows.map { it.sessionId }.toSet()
-            agentRunStarts = agentRunStarts - page.rows.map { it.sessionId }.toSet()
+            agentTurns = agentTurns - rows.map { it.sessionId }.toSet()
+            agentRunStarts = agentRunStarts - rows.map { it.sessionId }.toSet()
             BotFaces.learn(conversations)
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
+            // A later page that failed is asked for again.
+            nextScope = failedScope ?: ConversationScope.Mine
+            nextCursor = failedCursor
+            hasMore = failedScope != null
             phase = Phase.Loaded
             phaseError = null
             listsFromCache = false
@@ -1371,35 +1519,49 @@ class AgentStore(
         }
     }
 
-    suspend fun loadMore() = loadMore(allowDuringRefresh = false)
+    private val taskScopes = listOf(ConversationScope.Mine, ConversationScope.Shared)
+
+    /** Runs on [workScope]: a list effect that restarts cancels its call, and that must not drop the page. */
+    suspend fun loadMore() = workScope.launch { loadMore(allowDuringRefresh = false) }.join()
 
     private suspend fun loadMore(allowDuringRefresh: Boolean) {
         val team = selectedTeam
-        val cursor = nextCursor
-        if (disposed || !hasAiAccess() || (!allowDuringRefresh && isRefreshing) || isReloading || phase != Phase.Loaded || !hasMore || isLoadingMore || team == null || cursor == null) return
+        var cursor = nextCursor
+        var scope = nextScope
+        if (disposed || !hasAiAccess() || (!allowDuringRefresh && isRefreshing) || isReloading || phase != Phase.Loaded || !hasMore || isLoadingMore || team == null) return
         isLoadingMore = true
         val generation = loadGeneration
         val workspace = workspaceRevision
         try {
-            val observedAt = RuntimeObservation.now()
-            val page = NuphosApi.conversations(
-                token = token,
-                teamId = team.id,
-                cursor = cursor,
-                limit = pageSize,
-                // Like iOS: only the user's own, non-archived agents.
-                scope = ConversationScope.Mine,
-            )
-            if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
-            observeHistory(page.rows, team.id, observedAt)
-            val merged = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
-            val seen = conversations.map { it.sessionId }.toSet()
-            conversations = conversations.map { current ->
-                merged.firstOrNull { it.sessionId == current.sessionId && (it.teamId ?: team.id) == (current.teamId ?: team.id) } ?: current
-            } + merged.filter { it.sessionId !in seen }
-            BotFaces.learn(merged)
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
+            while (true) {
+                val observedAt = RuntimeObservation.now()
+                val page = NuphosApi.conversations(
+                    token = token,
+                    teamId = team.id,
+                    cursor = cursor,
+                    limit = pageSize,
+                    scope = scope,
+                )
+                if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
+                observeHistory(page.rows, team.id, observedAt)
+                val merged = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
+                val seen = conversations.map { it.sessionId }.toSet()
+                conversations = conversations.map { current ->
+                    merged.firstOrNull { it.sessionId == current.sessionId && (it.teamId ?: team.id) == (current.teamId ?: team.id) } ?: current
+                } + merged.filter { it.sessionId !in seen }
+                conversations = conversations.sortedByDescending { it.lastActiveAt }
+                BotFaces.learn(merged)
+                val next = page.nextCursor?.takeIf { page.hasMore && it != cursor }
+                // The scope still unread follows the one that just ended.
+                val following = if (next == null) taskScopes.getOrNull(taskScopes.indexOf(scope) + 1) else null
+                nextScope = following ?: scope
+                nextCursor = next
+                hasMore = next != null || following != null
+                if (next != null || following == null) break
+                // Read the following scope in the same go, so one tap brings everything that is left.
+                scope = following
+                cursor = null
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1493,12 +1655,25 @@ class AgentStore(
     /** The record last read from or written to the device, so a poll that changed nothing writes nothing. */
     private var savedLists: LaunchLists.Lists? = null
 
+    /** What the device keeps follows the memberships just read, and what a chat has said of its team since. */
+    private fun settleChats() {
+        if (teamsPhase != Phase.Loaded) return
+        teams.forEach { if (it.isEncrypted) TeamKeys.markEncrypted(it.id) }
+        if (!launchChats.settle(token, teams.map { it.id }.filterNot(TeamKeys::encrypts).toSet())) return
+        savedLists = null
+        launchLists.forget(token)
+    }
+
     private fun rememberLists(team: Team, conversations: List<AgentConversation>? = null,
         channels: List<AgentConversation>? = null, bots: List<AgentConversation>? = null, pins: List<String>? = null) {
         if (disposed || !hasAiAccess()) return
+        settleChats()
         val kept = savedLists?.takeIf { it.team.id == team.id }
         val next = LaunchLists.Lists(team, conversations ?: kept?.conversations, channels ?: kept?.channels,
-            bots ?: kept?.bots, pins ?: kept?.pins).bounded()
+            bots ?: kept?.bots, pins ?: kept?.pins).bounded().let {
+            // The rows carry opened titles and last messages, which stay in memory.
+            if (launchChats.keeps(token, team.id)) it else LaunchLists.Lists(team, pins = it.pins)
+        }
         if (next == kept?.copy(savedAt = 0)) return
         savedLists = next
         launchLists.remember(token, next)
@@ -1528,6 +1703,9 @@ class AgentStore(
     companion object {
         /** The chats kept in memory, Tasks and Bot chats each (#3526). */
         private const val RETAINED_CHATS = 20
+        private const val CATCH_UPS_AT_ONCE = 4
+        /** The longest a chat's new preview waits for the chat to be read. */
+        private const val PREVIEW_HOLD_MS = 10_000L
         private const val LAST_TEAM_KEY = "nuphos.workspace.lastTeamId"
         private const val PERMISSION_KEY = "nuphos.agentPermissionMode"
     }

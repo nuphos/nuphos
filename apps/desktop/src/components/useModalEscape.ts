@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { useStableCallback } from '../hooks/useStableCallback'
+import { isImeEscape } from '../lib/imeEscape'
 
 import type { RefObject } from 'react'
 
@@ -21,6 +22,7 @@ export function useModalEscape(
       // Tells listeners further out, such as the Settings page, that a dialog takes this Escape,
       // also while a closing dialog is still on top.
       e.preventDefault()
+      if (isImeEscape(e)) return
       // A modal opened over this one (a bind dialog, a confirm over Connectors) takes Escape for
       // itself; only the topmost layer closes. Toasts are non-modal alert dialogs and don't count.
       const dialogs = document.querySelectorAll(

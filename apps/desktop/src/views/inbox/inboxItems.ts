@@ -77,6 +77,19 @@ export function botAbove(
 export const inboxSource = (row: InboxQuestion): AgentConversation => row.bot ?? row.conversation
 
 /**
+ * One card per screen, as they are answered together: of the `computer` cards for the same
+ * display of a computer, in whichever Tasks asked, only the oldest is a row.
+ */
+function oneCardPerDesktop(rows: InboxQuestion[]): InboxQuestion[] {
+  const screen = ({ request }: InboxQuestion) =>
+    request.desktop && `${request.desktop.deviceId}:${String(request.desktop.display)}`
+  const oldestFirst = rows.toSorted((a, b) => a.request.askedAt.localeCompare(b.request.askedAt))
+  const cards = new Map(oldestFirst.toReversed().map((row) => [screen(row), row]))
+
+  return rows.filter((row) => !row.request.desktop || cards.get(screen(row)) === row)
+}
+
+/**
  * The Inbox's rows: every open question waiting on the viewer as its
  * conversation's owner, once those answered on this device are set aside,
  * grouped by the Bot that asked or whose task did, else by the Task that asked.
@@ -94,18 +107,19 @@ export function inboxQuestions(
     approvals,
   }: { snoozed?: boolean; now?: number; approvals?: ToolApprovals } = {},
 ): InboxQuestion[] {
-  const newest = [
-    ...conversations
-      .filter((conversation) => conversation.isOwner)
-      .flatMap((conversation) => {
-        const bot = botOf?.(conversation)
+  const asked = conversations
+    .filter((conversation) => conversation.isOwner)
+    .flatMap((conversation) => {
+      const bot = botOf?.(conversation)
 
-        return attentionInputRequests(conversation).map((request) => ({
-          conversation,
-          request,
-          bot,
-        }))
-      }),
+      return attentionInputRequests(conversation).map((request) => ({
+        conversation,
+        request,
+        bot,
+      }))
+    })
+  const newest = [
+    ...oneCardPerDesktop(asked),
     // A tool approval cannot be snoozed, so it is among the rows only while they are not.
     ...(approvals && !snoozed ? toolApprovalRows(approvals, botOf) : []),
   ]

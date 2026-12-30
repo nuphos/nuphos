@@ -4,7 +4,6 @@
     <string name="chats_question_choose_credentials">เลือกข้อมูลรับรอง</string>
     <string name="chats_question_desktop_sign_in">ลงชื่อเข้าใช้บน Nuphos Desktop ให้เสร็จ</string>
     <string name="chats_question_other">อื่นๆ…</string>
-    <string name="chats_question_reply">ตอบกลับ…</string>
     <string name="chats_question_send_failed">ส่งข้อความไม่สำเร็จ · %1$s</string>
     <string name="chats_show_less">แสดงน้อยลง</string>
     <string name="chats_show_more">แสดงเพิ่มเติม</string>
@@ -77,6 +76,7 @@
     <string name="chats_members_add_bot">เพิ่มบอท</string>
     <string name="chats_members_your_bots">บอทของคุณ</string>
     <string name="chats_members_add_bot_note">เมื่อเพิ่มบอทของคุณ ทุกคนที่นี่จะคุยกับบอทได้ สิ่งที่ต้องอนุมัติยังคงรอคุณอยู่ในแชทของบอทเอง</string>
+    <string name="chats_bot_owner_note">เจ้าของ Bot ดูแชตนี้ได้</string>
     <string name="chats_members_you">%1$s (คุณ)</string>
     <string name="chats_members_add">เพิ่ม %1$s</string>
     <string name="chats_members_leave">ออกจากแชท</string>

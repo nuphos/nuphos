@@ -4,10 +4,9 @@ import { randomUUID } from 'node:crypto'
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 
-import { archiveIdleConversations } from '@/lib/agent/conversation-auto-archive'
 import { closeDb, connectDb } from '@/lib/db'
 
-import { restoreArchivedConversation, setConversationArchived } from './archive'
+import { setConversationArchived } from './archive'
 import { leaveChats } from './bot-membership'
 import { archiveConversationAs } from './member-archive'
 import { agentConversations } from './shared'
@@ -78,19 +77,6 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the archive log', () => {
     ])
     expect(await log(bot)).toEqual([
       { archived: true, source: 'mcp', userId, agentTokenId: 'tok', via: chat },
-    ])
-  })
-
-  test('the idle sweep, then a turn from another agent bringing it back', async () => {
-    const idle = id()
-
-    await seed(idle, { lastActiveAt: new Date('2020-01-01T00:00:00Z') })
-    await archiveIdleConversations()
-    await restoreArchivedConversation(idle, { source: 'turn', userId, agentSessionId: agent })
-
-    expect(await log(idle)).toEqual([
-      { archived: true, source: 'auto_archive' },
-      { archived: false, source: 'turn', userId, agentSessionId: agent },
     ])
   })
 

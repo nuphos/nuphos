@@ -21,6 +21,7 @@ import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.login.LoginScreen
+import ai.nuphos.android.ui.profile.AccountManagementContent
 import ai.nuphos.android.ui.profile.ProfileContent
 import ai.nuphos.android.ui.profile.SavedAccountsList
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -126,12 +127,9 @@ class SavedAccountsFixtureDeviceTest {
         compose.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.systemBarsPadding()) {
                 Text("SYNTHETIC ACCOUNTS · no network")
-                ProfileContent(
-                    canWithdraw = true, consentBusy = false, consentError = null,
-                    onDevices = {}, onTwoFactor = {}, onPrivacy = {}, onWithdraw = {}, onDeletion = {},
-                    voiceSettings = { Text("Voice input") },
-                    accounts = if (withAccounts) ({ SavedAccountsList(auth, allowAdding = true, onEditProfile = {}) }) else null,
-                )
+                if (withAccounts) AccountManagementContent(
+                    accounts = { SavedAccountsList(auth, allowAdding = true, onEditProfile = {}) }, onDeletion = {})
+                else ProfileContent(onDevices = {}, onTwoFactor = {})
             } }
         } } }
     }

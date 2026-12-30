@@ -9,7 +9,8 @@ import {
   enqueuePendingUserMessage,
   removePendingUserMessage,
 } from '@/lib/agent/pending-messages'
-import { listPendingUserMessages } from '@/lib/agent/pending-queue'
+import { hasWaitingMessageFrom, listPendingUserMessages } from '@/lib/agent/pending-queue'
+import { sentContentHash } from '@/lib/agent/sent-content-hash'
 import { requeueTurnQueue } from '@/lib/agent/session-released'
 import { queuedRefusal, refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError, errorHandler } from '@/lib/errors'
@@ -127,6 +128,27 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await clearPendingUserMessages(OWNER, SESSION)
+})
+
+test.each([
+  ['a person', false, true],
+  ['an agent', true, false],
+])('whether a queued message of %s ends the owner’s wait', async (_, byAgent, ends) => {
+  // The message names the owner as its sender either way.
+  const metadata = {
+    version: 1,
+    sender: { type: 'user', id: OWNER, displayName: 'Owner' },
+    source: 'nuphos',
+    sentAt: new Date().toISOString(),
+  }
+  const done = busy()
+
+  try {
+    await admit('stored', { clientView: [{ ...message('stored'), metadata }], byAgent })
+  } finally {
+    done()
+  }
+  expect(await hasWaitingMessageFrom(OWNER, SESSION, OWNER)).toBe(ends)
 })
 
 test('a continuation keeps the earlier admission', async () => {
@@ -567,6 +589,54 @@ test('a message larger than a stored message can be is refused before it waits',
   expect(await listPendingUserMessages(OWNER, SESSION)).toEqual([])
 })
 
+test('a different message under a waiting id is refused, and the first one stays', async () => {
+  const done = busy()
+  const say = (text: string): UIMessage => ({ ...message('same'), parts: [{ type: 'text', text }] })
+  const send = (text: string) =>
+    admit('same', {
+      clientView: [say(text)],
+      contentHash: sentContentHash(OWNER, say(text).parts),
+    })
+
+  try {
+    expect(await send('first')).toEqual({ mode: 'queued' })
+    expect(await send('first')).toEqual({ mode: 'queued' })
+    await expect(send('second')).rejects.toMatchObject({
+      status: 409,
+      code: 'message_id_conflict',
+    })
+  } finally {
+    done()
+  }
+  expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => m.renderedText)).toEqual([
+    'first',
+  ])
+})
+
+test('a refreshed link is the same send; another attachment is not', async () => {
+  const done = busy()
+  const send = (url: string, filename: string) => {
+    const parts: UIMessage['parts'] = [{ type: 'file', mediaType: 'image/png', filename, url }]
+
+    return admit('link', {
+      clientView: [{ ...message('link'), parts }],
+      contentHash: sentContentHash(OWNER, parts),
+    })
+  }
+
+  try {
+    expect(await send('https://files.test/a.png?sig=1', 'a.png')).toEqual({ mode: 'queued' })
+    expect(await send('https://files.test/a.png?sig=2', 'a.png')).toEqual({ mode: 'queued' })
+    await expect(send('https://files.test/b.png?sig=1', 'b.png')).rejects.toMatchObject({
+      status: 409,
+      code: 'message_id_conflict',
+    })
+  } finally {
+    done()
+  }
+  expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => m.id)).toEqual(['link'])
+})
+
 test('a message id that could match another message is refused', async () => {
   const id = 'x|victim'
 
@@ -626,7 +696,7 @@ test('a requeued turn avoids attempt 1’s finished stream and keeps queue route
 
     await enqueuePendingUserMessage(OWNER, SESSION, firstItem)
     await enqueuePendingUserMessage(OWNER, SESSION, secondItem)
-    await requeueTurnQueue(OWNER, SESSION, [], firstItem, undefined, true)
+    await requeueTurnQueue(OWNER, SESSION, [], firstItem, { waiting: true })
 
     // Queue listing reflects the requeued item's stream id; looking it up on pod 1
     // must NOT hit attempt 1's stale finished `message_queued` run.

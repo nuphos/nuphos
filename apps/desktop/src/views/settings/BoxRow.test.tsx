@@ -22,6 +22,9 @@ mock.module('./LocalAgentShareDialog', () => ({
 mock.module('./BoxAccessDialog', () => ({
   BoxAccessDialog: () => createElement('div', { 'data-share-dialog': 'cloud' }),
 }))
+mock.module('./ComputerDetailDialog', () => ({
+  ComputerDetailDialog: () => createElement('div', { 'data-detail': '' }),
+}))
 mock.module('./useComputerSettings', () => ({
   useComputerSettings: () => ({ menuItem: null, dialog: null }),
 }))
@@ -87,40 +90,47 @@ async function mount(access: AgentDevice['access']) {
   return { container, unmount: () => act(() => root.unmount()) }
 }
 
-const shareButton = (container: { querySelectorAll: (s: string) => Iterable<unknown> }) =>
-  [...(container.querySelectorAll('button') as Iterable<HTMLElement>)].find(
-    (button) => button.textContent === 'Share',
+const manageAccess = (container: { querySelectorAll: (s: string) => Iterable<unknown> }) =>
+  [...(container.querySelectorAll('[role="menuitem"]') as Iterable<HTMLElement>)].find(
+    (item) => item.textContent === 'Manage access…',
   )
 
-test('the owner shares a computer from its row in one click', async () => {
+test('the owner shares a computer from its menu', async () => {
   const { container, unmount } = await mount('owner')
-  const button = shareButton(container)
 
   try {
-    assert.ok(button, 'the row shows Share')
     assert.equal(container.querySelector('[data-share-dialog]'), null)
-    await act(() => button.click())
+    await act(() => manageAccess(container)?.click())
     assert.equal(
       container.querySelector('[data-share-dialog]')?.getAttribute('data-share-dialog'),
       'local',
-    )
-    // The menu keeps its own way in.
-    assert.ok(
-      [...container.querySelectorAll('[role="menuitem"]')].some(
-        (item) => item.textContent === 'Manage access…',
-      ),
     )
   } finally {
     await unmount()
   }
 })
 
+test('the Details button opens the computer detail', async () => {
+  const { container, unmount } = await mount('owner')
+  const button = [...(container.querySelectorAll('button') as Iterable<HTMLElement>)].find(
+    (item) => item.textContent === 'Details',
+  )
+
+  try {
+    assert.equal(container.querySelector('[data-detail]'), null)
+    await act(() => button?.click())
+    assert.ok(container.querySelector('[data-detail]'))
+  } finally {
+    await unmount()
+  }
+})
+
 for (const access of ['manage', 'use'] as const)
-  test(`someone it is shared with, read as '${access}', gets no Share button`, async () => {
+  test(`someone it is shared with, read as '${access}', cannot manage access`, async () => {
     const { container, unmount } = await mount(access)
 
     try {
-      assert.equal(shareButton(container), undefined)
+      assert.equal(manageAccess(container), undefined)
     } finally {
       await unmount()
     }

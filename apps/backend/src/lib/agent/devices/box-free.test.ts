@@ -107,6 +107,7 @@ function deps(over: Partial<FreeSweepDeps> = {}) {
           { teamId: 'free', userId: 'u1', deviceId: 'unjoined' },
           { teamId: 'paid', userId: 'u2', deviceId: 'paid-idle' },
         ]),
+      lastReadRunning: () => Promise.resolve([]),
       subscribed: () => Promise.resolve(new Set(['paid'])),
       monthVcpuHours: () => Promise.resolve(10),
       presence: (_userId: string, deviceId: string) => {

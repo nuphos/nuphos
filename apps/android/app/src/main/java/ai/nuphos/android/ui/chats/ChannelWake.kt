@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.R
 import ai.nuphos.android.data.AgentRuntime
 import ai.nuphos.android.data.RuntimeDevice
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,7 +65,7 @@ internal fun WakeRow(session: ChannelSession, postId: String, scope: CoroutineSc
             Text(stringResource(R.string.chat_retry), style = IosText.caption, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.clickable { session.retryBoxWake(scope) }.testTag("channel-wake-retry"))
         } else {
-            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = muted)
+            NuphosSpinner(Modifier.size(14.dp), color = muted)
             Text(stringResource(R.string.chats_wake_starting), style = IosText.caption, color = muted)
         }
     }

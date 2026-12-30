@@ -10,7 +10,7 @@ export type AgentTier = 'local' | 'remote' | 'cloud'
 type NamedAgent = { id?: string; label: string; local?: LocalRuntimeSummary }
 
 const LOCAL_ID =
-  /^local_([A-Za-z0-9-]+)_([A-Za-z0-9-]+)(?:_(?:codex|grok|antigravity|opencode|dsh|hermes|pi|cursor|codebuddy|minimax|copilot))?$/u
+  /^local_([A-Za-z0-9-]+)_([A-Za-z0-9-]+)(?:_(?:codex|grok|antigravity|opencode|dsh|hermes|pi|cursor|codebuddy|minimax|copilot|omp))?$/u
 
 function localRef(agent: NamedAgent): { userId: string; deviceId: string } | null {
   if (agent.local) return { userId: agent.local.ownerUserId, deviceId: agent.local.deviceId }
@@ -68,9 +68,13 @@ type SelectableAgent = NamedAgent & {
   provider?: string
 }
 
+/** What an agent out of reach is called: one with a reason is on a connected computer. */
+export const awayWord = (local: { probeError?: string } | undefined) =>
+  local?.probeError ? t('Unavailable') : t('Offline')
+
 /** Why an agent cannot take a turn now: listed greyed out with this, never chosen. */
 export function unavailable(agent: NamedAgent): string | null {
-  if (agent.local?.online === false) return t('Offline')
+  if (agent.local?.online === false) return awayWord(agent.local)
   if (agent.local?.signedIn === false) return t('Signed out')
 
   return null

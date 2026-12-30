@@ -5,7 +5,7 @@
 export { setupTeamMemoryIndexes } from './store/indexes'
 export { createProposal, publishProposal } from './store/proposals'
 export { getMemoryRecord, getTeamMemory } from './store/reads'
-export { createMemoryRecord } from './store/records'
+export { createMemoryRecord, eraseMemoryRecords } from './store/records'
 export {
   recordMemoryFetches,
   recordPlaybookFetch,

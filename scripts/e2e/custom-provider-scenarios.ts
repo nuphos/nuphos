@@ -8,7 +8,8 @@ import { dirname, join } from 'node:path'
 
 import { openCodexCard } from './codex-card.ts'
 import { artifacts, home, until } from './processes.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { openRuntime } from './runtime-list.ts'
+import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { AddressInfo } from 'node:net'
@@ -80,7 +81,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         deviceId = await adopt(page, stack.teamId, 'codex')
         // Its custom provider is at the top of the runtime's details.
         await openComputers(page)
-        const card = await openCodexCard(page, 'Open Codex details', 'Set up')
+        const card = await openCodexCard(page, 'Codex', 'Set up')
         const save = async (baseUrl: string) => {
           await card.getByLabel('Base URL').fill(baseUrl)
           await card.getByLabel('API key').fill('sk-e2e-provider')
@@ -110,9 +111,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
           throw new Error(`The provider was asked ${asked.join(', ')}`)
         await card.getByRole('button', { name: 'Remove', exact: true }).click()
         await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
-        // Escape closes the details and leaves Settings.
-        await page.keyboard.press('Escape')
-        await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+        await escapeRuntimeSettings(page)
       } finally {
         provider.close()
         await page
@@ -173,7 +172,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
             .getAttribute('aria-label')) ?? ''
         ).replace('New runtime on ', '')
 
-        await page.getByRole('button', { name: 'Open Antigravity details' }).first().click()
+        await openRuntime(page, 'Antigravity')
         const card = page.getByRole('complementary', { name: /Antigravity/ })
 
         await card.getByRole('button', { name: 'Set up', exact: true }).click()
@@ -222,9 +221,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
 
         if (JSON.stringify(JSON.parse(read())) !== '{"modelProvider":"gemini"}')
           throw new Error(`Antigravity's settings.json: ${read()}`)
-        // Escape closes the details and leaves Settings.
-        await page.keyboard.press('Escape')
-        await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+        await escapeRuntimeSettings(page)
 
         await newTask(page)
         await page.getByRole('button', { name: /^Runtime:/ }).click()
@@ -241,12 +238,11 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
 
         // Removed, Antigravity is back on its Google sign-in.
         await openComputers(page)
-        await page.getByRole('button', { name: 'Open Antigravity details' }).first().click()
+        await openRuntime(page, 'Antigravity')
         await card.getByRole('button', { name: 'Remove', exact: true }).click()
         await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
         await until('the switch to the Gemini API to go', async () => read().trim() === '{}')
-        await page.keyboard.press('Escape')
-        await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+        await escapeRuntimeSettings(page)
       } finally {
         gateway.close()
         await page.evaluate(() => {

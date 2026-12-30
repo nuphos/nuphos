@@ -1,6 +1,6 @@
 // Rows that share a sort time page like any others: none falls between two
-// pages, none repeats. Auto-archive and archiving a tree stamp one archivedAt on
-// many conversations at once.
+// pages, none repeats. Archiving a tree stamps one archivedAt on many
+// conversations at once.
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'

@@ -6,4 +6,8 @@
     <string name="account_integrations">การผสานรวม</string>
     <string name="account_connectors">ตัวเชื่อมต่อ</string>
     <string name="account_signed_in_accounts">บัญชีที่ลงชื่อเข้าใช้</string>
+    <string name="account_theme">ธีม</string>
+    <string name="account_theme_system">ตามระบบ</string>
+    <string name="account_theme_light">สว่าง</string>
+    <string name="account_theme_dark">มืด</string>
 </resources>

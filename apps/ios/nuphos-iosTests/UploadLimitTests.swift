@@ -6,7 +6,7 @@ enum UploadLimitTests {
     /// The limit is 100 MiB (100 × 1024 × 1024 bytes), as the backend and Android
     /// have it, so the message names the same unit.
     @Test static func run() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("upload-limit-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         // A sparse file: its size is past the limit without writing 100 MiB.

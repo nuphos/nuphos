@@ -24,14 +24,9 @@ export async function previewTurnAccess(
     })
   } catch (err) {
     release()
-    await requeueTurnQueue(
-      userId,
-      sessionId,
-      prepared.carried,
-      args.queued,
-      undefined,
-      !args.direct,
-    )
+    await requeueTurnQueue(userId, sessionId, prepared.carried, args.queued, {
+      waiting: !args.direct,
+    })
     await prepared.clearActiveTurn()
     throw err
   }

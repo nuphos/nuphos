@@ -4,7 +4,6 @@
     <string name="chats_question_choose_credentials">Pilih kredensial</string>
     <string name="chats_question_desktop_sign_in">Selesaikan proses masuk di Nuphos Desktop.</string>
     <string name="chats_question_other">Lainnya…</string>
-    <string name="chats_question_reply">Balas…</string>
     <string name="chats_question_send_failed">Tidak dapat mengirim pesan · %1$s</string>
     <string name="chats_show_less">Tampilkan lebih sedikit</string>
     <string name="chats_show_more">Tampilkan lebih banyak</string>
@@ -77,6 +76,7 @@
     <string name="chats_members_add_bot">Tambah Bot</string>
     <string name="chats_members_your_bots">Bot Anda</string>
     <string name="chats_members_add_bot_note">Menambahkan Bot Anda membuat semua orang di sini bisa berbicara dengannya. Apa pun yang perlu persetujuan tetap menunggu Anda di chatnya sendiri.</string>
+    <string name="chats_bot_owner_note">Pemilik Bot dapat melihat obrolan ini.</string>
     <string name="chats_members_you">%1$s (Anda)</string>
     <string name="chats_members_add">Tambahkan %1$s</string>
     <string name="chats_members_leave">Keluar dari chat</string>

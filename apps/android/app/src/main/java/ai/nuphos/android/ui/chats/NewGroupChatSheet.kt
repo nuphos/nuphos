@@ -1,6 +1,7 @@
 package ai.nuphos.android.ui.chats
 
 import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosCloseButton
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
@@ -47,7 +48,7 @@ private val PickGap = 12.dp
  * with the name and picks, when the chat could not be made.
  *
  * Laid out as iOS's NewGroupChatSheet.swift: glass Cancel and Create in the bar, the search pinned
- * under it, and an inset-grouped List of the name, your Bots and the team.
+ * under it, and an inset-grouped List of the name, your Bots, teammates' public Bots and the team.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +60,7 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
     val state = remember(store, team.id, token) {
         NewGroupChat(object : NewGroupChat.Transport {
             override suspend fun members() = NuphosApi.teamMembers(token, team.id, includeRemoved = false)
+            override suspend fun directory() = NuphosApi.teamDirectory(token, team.id)
             override suspend fun create(title: String, people: List<String>, bots: List<String>) = store.createGroupChat(title, people, bots)
         }, auth.user?.id, store.addableBots)
     }
@@ -71,15 +73,17 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
     // A grouped List: the cards on the canvas, as the Share sheet.
     val colors = GroupedColors(sheet = MaterialTheme.colorScheme.background, card = MaterialTheme.colorScheme.surface)
     CompositionLocalProvider(LocalGroupedColors provides colors) {
-        ModalBottomSheet(onDismissRequest = { if (!state.creating) onDismiss() }, sheetState = sheet, containerColor = colors.sheet) {
+        ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = { if (!state.creating) onDismiss() }, sheetState = sheet, containerColor = colors.sheet) {
             Column(Modifier.fillMaxWidth().imePadding().testTag("new-group-sheet")) {
+                ai.nuphos.android.ui.components.NuphosSheetTopBar(modifier = Modifier.weight(1f, fill = false), header = { Column {
                 GroupedSheetBar(stringResource(R.string.chats_new_group_chat), "new-group", state.creating, onCancel = onDismiss) {
                     scope.launch { state.create()?.let(onCreated) }
                 }
-                SearchField(search, stringResource(R.string.chats_new_group_search), "new-group-search", filled = true,
+SearchField(search, stringResource(R.string.chats_new_group_search), "new-group-search", filled = true,
                     enabled = !state.creating) { search = it }
-                LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
-                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
+} }) {
+LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
+                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, top = ai.nuphos.android.ui.components.LocalNuphosSheetTopInset.current, bottom = 24.dp)) {
                     item(key = "name") {
                         Group(null, footer = stringResource(R.string.chats_new_group_name_note), top = Grouped.firstGap) {
                             GroupedNameField(state.name, stringResource(R.string.chats_new_group_name), "new-group-name",
@@ -94,12 +98,19 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
                                 bots.forEachIndexed { i, bot ->
                                     key(bot.sessionId) {
                                         if (i > 0) RowDivider(Grouped.avatar + PickGap)
-                                        Line(Modifier.picks(bot.sessionId, state).testTag("new-group-bot"), gap = PickGap, minHeight = Grouped.controlRowHeight) {
-                                            AgentAvatar(bot.sessionId, bot.agentRuntime, Grouped.avatar)
-                                            Text(bot.displayTitle, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
-                                            PickMark(bot.sessionId in state.picked)
-                                        }
+                                        Bot(bot.sessionId, bot.agentRuntime, bot.displayTitle, state)
+                                    }
+                                }
+                            }
+                        }
+                        // Each says whose it is, so the card needs no header; the note above is about your own.
+                        val teammateBots = state.teammateBots(search)
+                        if (teammateBots.isNotEmpty()) item(key = "teammate-bots") {
+                            Group(null) {
+                                teammateBots.forEachIndexed { i, bot ->
+                                    key(bot.sessionId) {
+                                        if (i > 0) RowDivider(Grouped.avatar + PickGap)
+                                        Bot(bot.sessionId, null, bot.name, state)
                                     }
                                 }
                             }
@@ -119,6 +130,8 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
                         }
                     }
                 }
+}
+                BotOwnerNote(state.teammateBotPicked)
             }
         }
     }
@@ -137,7 +150,7 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
 internal fun GroupedSheetBar(title: String, tag: String, creating: Boolean, canCreate: Boolean = true, onCancel: () -> Unit, onCreate: () -> Unit) {
     NuphosSheetHeader(
         title = title,
-        leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onCancel, Modifier.testTag("$tag-cancel"), enabled = !creating) },
+        leading = { NuphosCloseButton(onClick = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onCancel), contentDescription = stringResource(R.string.cancel), modifier = Modifier.testTag("$tag-cancel"), enabled = !creating) },
         actions = {
             if (creating) Box(Modifier.padding(horizontal = 16.dp).testTag("$tag-creating")) { Spinner() }
             else NuphosSheetTextAction(stringResource(R.string.chats_new_bot_create), onCreate, Modifier.testTag("$tag-create"), enabled = canCreate, emphasized = true)
@@ -158,6 +171,17 @@ internal fun GroupedNameField(value: String, label: String, tag: String, enabled
                 textStyle = IosText.body.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
         }
+    }
+}
+
+/** A Bot to pick: its face and name. */
+@Composable
+private fun Bot(id: String, runtime: String?, name: String, state: NewGroupChat) {
+    Line(Modifier.picks(id, state).testTag("new-group-bot"), gap = PickGap, minHeight = Grouped.controlRowHeight) {
+        AgentAvatar(id, runtime, Grouped.avatar)
+        Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+        PickMark(id in state.picked)
     }
 }
 

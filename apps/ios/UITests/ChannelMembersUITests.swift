@@ -27,6 +27,8 @@ final class ChannelMembersUITests: XCTestCase {
     // MARK: - Adding
 
     func testOwnerAddsABot() throws {
+        // The viewer's own Bots stay addable without the directory.
+        set("GET /agent/team-directory", ["error": ["message": "Synthetic failure"]], status: 500)
         set("POST /agent/conversations/\(chat)/agents", ["agents": [scribe, critic, atlas]])
         try openMembers(people: [person(me, "Jordan Lee", owner: true), riley], header: "channel-members-ios-header")
         shot("channel-members-ios-owner")
@@ -38,6 +40,7 @@ final class ChannelMembersUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 10), "Atlas was not offered")
         XCTAssertTrue(add.label.contains("Offline"), add.label)
         XCTAssertFalse(app.buttons["channel.addBot.scribe"].exists, "A Bot already in the chat was offered")
+        XCTAssertFalse(app.staticTexts["The Bot’s owner can view this chat."].exists, "The note showed for the viewer's own Bot")
         shot("channel-members-ios-add-bot")
         add.tap()
         // The server lists the Bot once it is added, and every refresh reads who is here.
@@ -46,6 +49,36 @@ final class ChannelMembersUITests: XCTestCase {
         XCTAssertEqual(try sentBody("POST /agent/conversations/\(chat)/agents")?["sessionId"] as? String, "atlas")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(element("channel.bot.atlas").waitForExistence(timeout: 10), "Atlas was not listed after it was added")
+    }
+
+    /// A teammate's public Bot can be added, named with its owner; a private one is never listed (#8130).
+    func testAddsATeammatesPublicBot() throws {
+        set("GET /agent/team-directory", ["members": [
+            ["id": me, "name": "Jordan Lee", "email": "me@example.com", "avatarURL": "", "bots": [
+                ["sessionId": "scribe", "name": "Launch planner", "avatar": "07-ada", "public": true],
+            ]],
+            ["id": "riley", "name": "Riley Chen", "email": "riley@example.com", "avatarURL": "", "bots": [
+                ["sessionId": "critic", "name": "Design Critic", "avatar": "09-frida", "public": true],
+                ["sessionId": "coach", "name": "Sales Coach", "avatar": "02-leonardo", "public": true],
+                ["sessionId": "diary", "name": "Riley’s Diary", "avatar": "04-venus", "public": false],
+            ]],
+        ]])
+        let coach: [String: Any] = ["sessionId": "coach", "title": "Sales Coach", "ownerId": "riley", "avatar": "02-leonardo"]
+        set("POST /agent/conversations/\(chat)/agents", ["agents": [scribe, critic, coach]])
+        try openMembers(people: [person(me, "Jordan Lee", owner: true), riley])
+        app.buttons["channel.addBot"].tap()
+        XCTAssertTrue(app.buttons["channel.addBot.atlas"].waitForExistence(timeout: 10), "The viewer's own Bot was not offered")
+        let add = app.buttons["channel.addBot.coach"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "A teammate's public Bot was not offered")
+        XCTAssertTrue(add.label.contains("Sales Coach · Riley Chen"), add.label)
+        XCTAssertFalse(app.buttons["channel.addBot.diary"].exists, "A teammate's private Bot was offered")
+        XCTAssertFalse(app.buttons["channel.addBot.critic"].exists, "A Bot already in the chat was offered")
+        XCTAssertTrue(app.staticTexts["The Bot’s owner can view this chat."].exists, "Nothing said the Bot's owner can view the chat")
+        shot("channel-members-ios-add-teammate-bot")
+        add.tap()
+        set("GET /agent/conversations/\(chat)/agents", ["agents": [scribe, critic, coach]])
+        XCTAssertTrue(waitUntil { !add.exists }, "The Bot stayed offered after it was added")
+        XCTAssertEqual(try sentBody("POST /agent/conversations/\(chat)/agents")?["sessionId"] as? String, "coach")
     }
 
     func testOwnerAddsAPerson() throws {

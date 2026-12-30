@@ -43,6 +43,8 @@ class ChannelSession(
     title: String,
     private val transport: Transport,
     private val kept: LaunchChats.Login? = null,
+    /** False for a read ahead of the chat being opened, which only replaces what the device keeps. */
+    openKept: Boolean = true,
 ) {
     interface Transport : OpenQuestions.Source {
         suspend fun detail(tail: Int): AgentConversationDetail
@@ -52,8 +54,8 @@ class ChannelSession(
         suspend fun upload(attachments: List<ComposerAttachment>): String
         /** [upload], telling [onProgress] how far the files have gone. */
         suspend fun upload(attachments: List<ComposerAttachment>, onProgress: (AttachmentTransfers.Progress) -> Unit): String = upload(attachments)
-        /** `POST …/channel-messages` with `{text, id, upload, replyTo}`; a repeated id is not posted twice. */
-        suspend fun post(text: String, id: String, upload: String?, replyTo: String?)
+        /** `POST …/channel-messages` with `{text, id, upload, replyTo, mentions}`; a repeated id is not posted twice. */
+        suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>)
         /**
          * Follows which of the team's conversations change (#3906) until the stream ends or fails:
          * [opened] once it is up, [changed] with each changed session. False when the backend has
@@ -67,8 +69,6 @@ class ChannelSession(
         suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean = false
         /** `PUT` adds and `DELETE` removes the viewer's [emoji] on a post. */
         suspend fun react(messageId: String, emoji: String, add: Boolean): Unit = throw UnsupportedOperationException()
-        /** What the objects posts name are now, for the viewer, up to 50 at a time. */
-        suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> = throw UnsupportedOperationException()
     }
 
     class Api(private val token: String, private val teamId: String, private val channelId: String) : Transport {
@@ -81,11 +81,12 @@ class ChannelSession(
             val pending = transfers.retain(attachments)
             return transfers.prepare(token, teamId, pending, allowed = { AiAccess.bind(token)() }, onProgress = onProgress).groupId
         }
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) {
             val body = buildList {
                 add("text" to JsonValue.Str(text)); add("id" to JsonValue.Str(id))
                 if (upload != null) add("upload" to JsonValue.Str(upload))
                 if (replyTo != null) add("replyTo" to JsonValue.Str(replyTo))
+                if (mentions.isNotEmpty()) add("mentions" to JsonValue.Arr(mentions.map { JsonValue.Str(it) }))
             }
             AgentChatApi.send("POST", "agent/conversations/${android.net.Uri.encode(channelId)}/channel-messages", token,
                 query = listOf("teamId" to teamId), body = JsonValue.obj(*body.toTypedArray()))
@@ -116,11 +117,7 @@ class ChannelSession(
         }
         override suspend fun react(messageId: String, emoji: String, add: Boolean) =
             AgentChatApi.setReaction(token, teamId, channelId, messageId, emoji, add)
-        override suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> {
-            val body = JsonValue.obj("refs" to JsonValue.Arr(refs.map { JsonValue.obj("kind" to JsonValue.Str(it.kind.name), "id" to JsonValue.Str(it.id)) }))
-            val data = AgentChatApi.send("POST", "teams/${android.net.Uri.encode(teamId)}/entity-refs/resolve", token, body = body, encodedPath = true)
-            return JsonValue.parse(data)?.get("refs")?.arrayValue.orEmpty().mapNotNull(ResolvedEntity::from)
-        }
+        override suspend fun resolve(refs: List<EntityRef>) = questions.resolve(refs)
         private val questions = OpenQuestions.Api(token, teamId)
         override suspend fun pending() = questions.pending()
         override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) =
@@ -179,6 +176,9 @@ class ChannelSession(
     private var markedSeq: Long? = null
         private set
     private var revision: List<Any?>? = null
+    /** How many messages the chat had at the read it shows; null until it shows one. */
+    var messageCount: Int? = null
+        private set
 
     /** Posts shown at once, until the chat returns them under the same id. */
     var sending by mutableStateOf<List<ChannelPost>>(emptyList())
@@ -234,7 +234,7 @@ class ChannelSession(
      * not posted twice, and the chat then reads it back. Throws when the post fails.
      */
     suspend fun postSpokenMessage(id: String, text: String) {
-        transport.post(text, id, null, null)
+        transport.post(text, id, null, null, emptyList())
         refresh(force = true)
     }
 
@@ -329,7 +329,7 @@ class ChannelSession(
                 // Once on its way, the post finishes even if the screen that sent it leaves: cancelling here would drop
                 // a post the server may already have, with no error and no Retry.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                    transport.post(text, id, upload, reply?.id)
+                    transport.post(text, id, upload, reply?.id, submission.mentions.map { it.id })
                     retry = null
                     // Only for the identity that posted: a Direct Share suggestion never outlives a sign-out (#5751).
                     if (allowed()) posted()
@@ -347,7 +347,7 @@ class ChannelSession(
                 val earlier = unsent
                 unsent = if (earlier == null) submission else ComposerSubmission(
                     listOf(earlier.text, submission.text).filter { it.isNotEmpty() }.joinToString("\n\n"),
-                    earlier.attachments + submission.attachments)
+                    earlier.attachments + submission.attachments, (earlier.mentions + submission.mentions).distinct())
                 replying = reply.takeIf { earlier == null || replying?.id == it?.id }
             }
         }
@@ -398,11 +398,15 @@ class ChannelSession(
         }
     }
 
+    private var readsStarted = 0L
+    private var lastApplied = 0L
+
     /**
      * Who is here, then the full read when the chat changed: `force` reads it anyway, and without
      * `probe` only a pushed change does. False if it could not read.
      */
     suspend fun refresh(force: Boolean = false, probe: Boolean = true): Boolean {
+        val ticket = ++readsStarted
         try {
             coroutineScope {
                 // Presence changes without a post: a computer coming back changes only this list.
@@ -418,9 +422,13 @@ class ChannelSession(
                 if (changed) {
                     val detail = transport.detail(TAIL)
                     val present = listed.await()
-                    apply(detail, present)
-                    fromDevice = false
-                    keep(detail, present)
+                    // The chat list reads a chat too: a read older than the one shown is dropped, however late it lands.
+                    if (ticket > lastApplied) {
+                        lastApplied = ticket
+                        apply(detail, present)
+                        fromDevice = false
+                        keep(detail, present)
+                    }
                 }
                 else listed.await().let { if (it != agents) agents = it }
             }
@@ -452,12 +460,9 @@ class ChannelSession(
         }
     }
 
-    /**
-     * True from leaving the screen until this poll's first good read on return. Only that read
-     * counts: one that failed brought nothing, and another caller's may predate what arrived.
-     */
-    var returning by mutableStateOf(false)
-        private set
+    private var polls = 0
+    /** The chat reads itself while it is on screen. */
+    val onScreen get() = polls > 0
 
     /** Why the open chat is read again: the poll's tick, a pushed change, or the change stream coming up or going down. */
     private enum class Wake { TICK, CHANGED, UP, DOWN }
@@ -471,6 +476,7 @@ class ChannelSession(
      * missed some); it polls only while the stream is down. Its questions are polled either way.
      */
     suspend fun poll() {
+        polls++
         try {
             coroutineScope {
                 val wakes = Channel<Wake>(Channel.UNLIMITED)
@@ -479,15 +485,15 @@ class ChannelSession(
                 var pushed = false
                 // One read at a time, so an older read never lands over a newer one.
                 for (wake in wakes) when (wake) {
-                    Wake.UP -> { pushed = true; if (refresh(force = true)) returning = false }
+                    Wake.UP -> { pushed = true; refresh(force = true) }
                     Wake.DOWN -> pushed = false
-                    Wake.CHANGED -> { changePending.set(false); if (refresh(force = true)) returning = false }
+                    Wake.CHANGED -> { changePending.set(false); refresh(force = true) }
                     // A pushed chat's posts are read only when it changes; who is here still is.
-                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions(); resolveEntities() }
+                    Wake.TICK -> { refresh(force = !loaded, probe = !pushed); refreshQuestions(); resolveEntities() }
                 }
             }
         } finally {
-            returning = true
+            polls--
         }
     }
 
@@ -597,6 +603,7 @@ class ChannelSession(
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces
         groupPhoto = detail.groupPhoto
+        messageCount = detail.messageCount
         botId = detail.botId
         questionsBotId = detail.questionsBotId ?: detail.botId
         if (fresh) {
@@ -608,7 +615,7 @@ class ChannelSession(
     }
 
     // Last, once every property above holds its first value.
-    init { openOnKept() }
+    init { if (openKept) openOnKept() }
 
     companion object {
         /** How often a waking computer is asked whether it is up, and how many times: about 90 s, as iOS. Tests shorten them. */

@@ -19,7 +19,10 @@ export type AgentReachability = 'ready' | 'signIn' | 'offline'
  * it keeps the offline banner rather than a promise the send cannot keep.
  */
 export function pausedBoxLabel(local: RuntimeInstance['local']): string | null {
-  return local?.online === false && local.box?.provider === 'instabox' ? local.deviceLabel : null
+  // One with a reason is connected, so there is nothing for a send to resume.
+  if (local?.online !== false || local.probeError) return null
+
+  return local.box?.provider === 'instabox' ? local.deviceLabel : null
 }
 
 /**

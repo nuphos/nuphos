@@ -40,7 +40,7 @@ class BotChatConnectFixtureDeviceTest {
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup = error("No files in this fixture")
         override suspend fun upload(attachments: List<ai.nuphos.android.model.ComposerAttachment>): String = error("Not posting in this fixture")
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("Not posting in this fixture")
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
         override suspend fun pending() = listOf(
             AgentConversation(sessionId = "docs", title = "Docs deploy", isOwner = true, parentSessionId = "bot-1",
                 inputRequests = listOf(InputRequest("q-gcp", "integration", "Select the GCP project to deploy the docs to.", null,
@@ -57,15 +57,23 @@ class BotChatConnectFixtureDeviceTest {
         compose.setContent {
             NuphosTheme {
                 androidx.compose.runtime.CompositionLocalProvider(ai.nuphos.android.ui.LocalAgentStore provides agents) {
+                    val order = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
+                    val allowed = { true }
+                    val connect = ai.nuphos.android.ui.chats.rememberQuestionConnect(session.open, allowed)
                     ChannelTranscript(session, ChannelPost.items(session.posts, session.events, emptyList(), session.questions),
-                        viewerId = "me", onLink = {})
+                        viewerId = "me", onLink = {}, onDecision = { order.value = listOf(it) })
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    if (order.value.isNotEmpty()) ai.nuphos.android.ui.chats.ChatDecisions(
+                        session.open, session.open.waiting, session.questionsBotId, order.value,
+                        scope, allowed, connect, {}, {}) { order.value = emptyList() }
                 }
             }
         }
         compose.onNodeWithText("Select the GCP project to deploy the docs to.").assertIsDisplayed()
         capture("bot-chat-card")
         compose.onNodeWithText("Answer in the task").assertDoesNotExist()
-        compose.onNodeWithTag("bot-question-connect").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("chat.decision").performClick()
+        compose.onNodeWithText("Choose credentials").assertIsDisplayed().performClick()
         // The Inbox's flow: the asking conversation's selection is read, then its picker opens.
         compose.waitUntil(5_000) { transport.read.isNotEmpty() }
         assertEquals(listOf("docs"), transport.read.toList())

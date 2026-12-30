@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 
 import { db } from '@/lib/db'
 import { getTeamMembership } from '@/lib/identity'
+import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
+import { mapStrings, shownTitle } from '@/lib/secrets/shown-text'
 import { queueWebhookEvents } from '@/lib/webhooks/store'
 
 import { getConversationBySessionId } from './db'
@@ -93,12 +95,23 @@ async function recordSessionReport(
   return { report_id: report.reportId, status: report.status, delivery: 'recorded' }
 }
 
+/** Each string on its own, then together with the name of its field, as saved messages are. */
+const shownData = async (data: Record<string, unknown>) =>
+  redactTokenShapesIn((await mapStrings(data, shownTitle)) as Record<string, unknown>, true)
+
 export async function reportTask(
   userId: string,
   teamId: string,
   sessionId: string,
-  report: Pick<TaskReport, 'reportId' | 'status' | 'summary' | 'data'>,
+  sent: Pick<TaskReport, 'reportId' | 'status' | 'summary' | 'data'>,
 ) {
+  // Masked before anything is stored, since every later reader takes the stored copy.
+  // `shownTitle` leaves text an encrypted team sealed as it is.
+  const report = {
+    ...sent,
+    summary: await shownTitle(sent.summary),
+    ...(sent.data && { data: await shownData(sent.data) }),
+  }
   const child = await getConversationBySessionId(sessionId)
   const parent = child?.parentSessionId
     ? await getConversationBySessionId(child.parentSessionId)

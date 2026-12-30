@@ -9,6 +9,11 @@ export class OpenAbRpcError extends Error {
     message: string,
     readonly code?: number,
     readonly adapter?: AcpAdapterError,
+    /**
+     * The gateway's `error.data.kind`, which tells apart refusals that share a code. Runtimes up to
+     * v0.1.123 send none: delete the text matches that back it up once they are unsupported.
+     */
+    readonly kind?: string,
   ) {
     super(message)
     this.name = 'OpenAbRpcError'
@@ -81,13 +86,14 @@ const CLAUDE_USAGE_LIMIT =
 const CLAUDE_AUTH_FAILED =
   /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|(?:turn failed: )?(?:[\w-]+: )?no API key for provider route\b)/u
 /**
- * Credits run out, kept apart to hold each pattern's complexity down: Codex's workspace, OpenCode's
- * newer `Free usage exceeded`, an OpenRouter balance too low for the request (`This request
- * requires more credits, or fewer max_tokens.` or `Prompt tokens limit exceeded`) and DeepSeek's
- * 402 as DeepSeek Harness fails the turn (`turn failed: Insufficient Balance`).
+ * Credits run out, kept apart to hold each pattern's complexity down: Codex's workspace, an
+ * Anthropic API key's own spend limit, OpenCode's newer `Free usage exceeded`, an OpenRouter
+ * balance too low for the request (`This request requires more credits, or fewer max_tokens.` or
+ * `Prompt tokens limit exceeded`) and DeepSeek's 402 as DeepSeek Harness fails the turn
+ * (`turn failed: Insufficient Balance`), and Codex's API account out of quota (`Quota exceeded.`).
  */
 const CREDITS_EXHAUSTED =
-  /^(?:Your workspace is out of credits|(?:turn failed: )?Insufficient Balance|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
+  /^(?:Your workspace is out of credits|(?:API Error: 400 )?You have reached your specified (?:[\w-]+ )?API usage limits|(?:turn failed: )?Insufficient Balance|Quota exceeded\. Check your plan and billing details|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
 /**
  * Claude Code signed in with a Claude subscription it can no longer use (plan ended, payment past
  * due), kept apart like CREDITS_EXHAUSTED. Adapters that send it also add `errorKind` on a `> `
@@ -171,12 +177,21 @@ export function isRuntimeAuthRequired(error: unknown): boolean {
   return code === ACP_AUTH_REQUIRED_CODE && message.includes(ACP_AUTH_REQUIRED_MESSAGE)
 }
 
+/**
+ * No wait ends these: Anthropic holds the account until its holder verifies it, an OpenRouter key
+ * past its total limit has no reset (unlike a daily, weekly or monthly one), and Codex's
+ * `Quota exceeded` is an API account that needs billing.
+ */
+export const NEVER_RESETS =
+  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|Quota exceeded\. Check your plan and billing details\b|(?:The model provider refused the request: )?(?:Key limit exceeded \(total limit\)|(?:This request requires more credits|Prompt tokens limit exceeded)\b.*\badjust the key['’]s total limit\b))/u
+
 export const RUNTIME_USAGE_EXHAUSTED_CODE = 'runtime_usage_exhausted'
 
-function usageExhaustedNotice(reason?: string): string {
+function usageExhaustedNotice(reason?: string, resets = true): string {
   const detail = reason ? ` (${reason})` : ''
+  const remedy = resets ? 'Add credits or wait for its allowance to reset' : 'Add credits'
 
-  return `This agent’s provider account has no usage left${detail}. Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.`
+  return `This agent’s provider account has no usage left${detail}. ${remedy}, or switch to another agent, then resend your message.`
 }
 
 /** The sentence a client shows for a provider that refuses to bill, or undefined. */
@@ -184,7 +199,9 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
   const notice = claudeNotice(error)
 
   if (notice && isUsageLimitNotice(notice)) {
-    return sanitizeUpstreamErrorText(notice) === notice ? notice : usageExhaustedNotice()
+    return sanitizeUpstreamErrorText(notice) === notice
+      ? notice
+      : usageExhaustedNotice(undefined, !NEVER_RESETS.test(notice))
   }
   // A caller may wrap the gateway's refusal, so its causes are read too.
   let match: RegExpExecArray | null = null

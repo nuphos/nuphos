@@ -7,11 +7,16 @@ import type { AgentConversation } from '../../api'
 const restored: string[] = []
 const opened: string[] = []
 const failures: unknown[] = []
+const failedTitles: string[] = []
 let chats: AgentConversation[] = []
+let listError: Error | null = null
 
 mock.module('../../api', () => ({
   api: {
-    agentListConversations: () => Promise.resolve({ conversations: chats, nextCursor: null }),
+    agentListConversations: () =>
+      listError
+        ? Promise.reject(listError)
+        : Promise.resolve({ conversations: chats, nextCursor: null }),
     agentSetConversationArchived: (sessionId: string, archived: boolean) => {
       if (!archived) restored.push(sessionId)
 
@@ -21,14 +26,20 @@ mock.module('../../api', () => ({
   },
 }))
 mock.module('../ui/toast', () => ({
-  toast: { apiError: (_title: string, error: unknown) => failures.push(error) },
+  toast: {
+    apiError: (title: string, error: unknown) => {
+      failedTitles.push(title)
+      failures.push(error)
+    },
+  },
 }))
 mock.module('../../app/workspace/openInApp', () => ({
   openInApp: (href: string) => opened.push(href),
 }))
 
 const { onChatArchived } = await import('../../lib/chatArchiveEvents')
-const { makeBot, openBotChannel } = await import('./botChannel')
+const { makeBot, openBotChannel, openBotSettings } = await import('./botChannel')
+const { isBotDetailsOpen, setBotDetailsOpen } = await import('../../lib/botDetailsPanel')
 
 // The archive announcements travel as window events. Each test file runs in its own process.
 Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() })
@@ -49,7 +60,9 @@ beforeEach(() => {
   restored.length = 0
   opened.length = 0
   failures.length = 0
+  failedTitles.length = 0
   chats = [archivedChat]
+  listError = null
 })
 
 test('#4203: opening a Bot whose chats are all archived leaves it archived and drops its row', async () => {
@@ -64,6 +77,42 @@ test('#4203: opening a Bot whose chats are all archived leaves it archived and d
   assert.deepEqual(restored, [])
   assert.deepEqual(keys, [])
   assert.deepEqual(archived, ['bot'])
+})
+
+// #7949: what failed to open from Bots is the Bot's chat, not a task.
+test("a Bot's chat that cannot be opened says the chat failed to open", async () => {
+  const keys: string[] = []
+
+  listError = new Error('offline')
+  openBotChannel('team', 'unreachable-bot', (key) => keys.push(key))
+  await settle()
+
+  assert.deepEqual(keys, [])
+  assert.deepEqual(failedTitles, ['Failed to open chat'])
+})
+
+test('Edit Bot opens that Bot’s chat, and stays put when the chat is already showing', async () => {
+  chats = [{ ...archivedChat, archivedAt: undefined }]
+  const keys: string[] = []
+
+  setBotDetailsOpen('other', false)
+  await openBotSettings('team', 'bot', (key) => keys.push(key))
+  assert.deepEqual(keys, ['agent-session:chat'])
+  assert.equal(isBotDetailsOpen('bot'), true)
+  keys.length = 0
+  await openBotSettings('team', 'bot', (key) => keys.push(key), true)
+  assert.deepEqual(keys, [])
+  assert.equal(isBotDetailsOpen('bot'), true)
+})
+
+test('Edit Bot leaves the current details alone when that Bot’s chats are all archived', async () => {
+  setBotDetailsOpen('other', true)
+  const keys: string[] = []
+
+  await openBotSettings('team', 'bot', (key) => keys.push(key))
+  assert.deepEqual(keys, [])
+  // Cancelling the edit restores the shared choice: this chat's details stay open.
+  assert.equal(isBotDetailsOpen('other'), true)
 })
 
 test('making it a Bot again brings back the chat it had and opens it', async () => {

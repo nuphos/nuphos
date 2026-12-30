@@ -56,7 +56,7 @@ enum SSEClient {
                     // Every exit closes the connection — a response rejected
                     // below is never read, so nothing else would.
                     defer { body.cancel() }
-                    let response = try await body.start(request)
+                    let response = try await body.start(try await TeamTextTransport.sealed(request))
                     guard let http = response as? HTTPURLResponse else {
                         throw Failure.notEventStream(nil)
                     }
@@ -80,16 +80,15 @@ enum SSEClient {
 
                     // Split on newlines by hand: `AsyncLineSequence` drops the
                     // blank lines that delimit SSE events.
-                    func consume(_ rawLine: [UInt8]) {
+                    // The finished event, at the blank line that ends it.
+                    func consume(_ rawLine: [UInt8]) -> SSEEvent? {
                         var line = String(decoding: rawLine, as: UTF8.self)
                         if line.hasSuffix("\r") { line.removeLast() }
                         if line.isEmpty {
-                            if hasData { frames.touch(); continuation.yield(pending) }
-                            pending = SSEEvent(data: "")
-                            hasData = false
-                            return
+                            defer { pending = SSEEvent(data: ""); hasData = false }
+                            return hasData ? pending : nil
                         }
-                        if line.hasPrefix(":") { return } // heartbeat / comment
+                        if line.hasPrefix(":") { return nil } // heartbeat / comment
 
                         let (field, value) = split(line)
                         switch field {
@@ -100,6 +99,21 @@ enum SSEClient {
                         case "id": pending.id = value
                         default: break
                         }
+                        return nil
+                    }
+
+                    func deliver(_ event: SSEEvent) async throws {
+                        frames.touch()
+                        var event = event
+                        if event.data.contains(TeamText.mark) {
+                            // It may wait for the person to unlock, which is no quiet connection.
+                            activity.pause()
+                            frames.pause()
+                            event.data = String(decoding: try await TeamTextTransport.opened(Data(event.data.utf8), for: request), as: UTF8.self)
+                            activity.touch()
+                            frames.touch()
+                        }
+                        continuation.yield(event)
                     }
 
                     for try await chunk in body.chunks {
@@ -107,15 +121,17 @@ enum SSEClient {
                         var start = chunk.startIndex
                         while let newline = chunk[start...].firstIndex(of: UInt8(ascii: "\n")) {
                             buffer.append(contentsOf: chunk[start..<newline])
-                            consume(buffer)
+                            if let event = consume(buffer) { try await deliver(event) }
                             buffer.removeAll(keepingCapacity: true)
                             start = newline + 1
                         }
                         buffer.append(contentsOf: chunk[start...])
                     }
-                    if !buffer.isEmpty { consume(buffer) }
-                    if hasData { continuation.yield(pending) }
+                    if !buffer.isEmpty, let event = consume(buffer) { try await deliver(event) }
+                    if hasData { try await deliver(pending) }
                     continuation.finish()
+                } catch let refused as TeamTextTransport.Refused {
+                    continuation.finish(throwing: Failure.badStatus(refused.status, body: String(decoding: refused.body, as: UTF8.self)))
                 } catch {
                     continuation.finish(throwing: error)
                 }
@@ -214,6 +230,11 @@ enum SSEClient {
 
         func touch() {
             lock.withLock { last = .now; seen = true }
+        }
+
+        /// Nothing counts as quiet until the next `touch`.
+        func pause() {
+            lock.withLock { seen = false }
         }
 
         func status() -> (seen: Bool, idle: Duration) {
