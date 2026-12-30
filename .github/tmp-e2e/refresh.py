@@ -141,7 +141,7 @@ def reach(label, others=(), seconds=180, relaunch=None):
         found = nodes()
         target = find(found, label)
         if target is not None:
-            return target
+            return [target]  # a childless Element is falsy
         for other in others:
             node = find(found, other)
             if node is not None:
@@ -152,7 +152,7 @@ def reach(label, others=(), seconds=180, relaunch=None):
                 relaunch()
         return None
     try:
-        return wait(label, step, seconds)
+        return wait(label, step, seconds)[0]
     except AssertionError:
         shot('failed')
         print('on screen:', texts(), flush=True)
