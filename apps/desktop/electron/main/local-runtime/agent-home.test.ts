@@ -25,10 +25,9 @@ import {
   prepareCodexHome,
   prepareIsolatedAgentHome,
 } from './agent-home.ts'
-import { homeLogin } from './home-login.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
 import { OWNER_LOGIN_OFF } from './owner-login.ts'
-import { prepareShimHome } from './providers.ts'
+import { homeLogin, prepareShimHome } from './providers.ts'
 
 const CUA_CACHE = path.join('plugins', 'cache', 'openai-bundled', 'unified-computer-use')
 const CUA_CLIENT = path.join(
@@ -429,11 +428,18 @@ test('the computer’s own Hermes takes the terminal’s provider with its login
   assert.equal(config(), 'model:\n  default: gpt-5.5\n  provider: openai-codex\n')
   assert.equal(await homeLogin('hermes', home), true)
 
-  // Neither an empty value nor a file that cannot be read names a provider.
-  for (const text of ['model:\n  provider: null\n', 'model:\n  provider: [\n']) {
+  // Neither an empty value nor another section's `provider` names one.
+  for (const text of ['model:\n  provider: null\n', 'model:\n  extra:\n    provider: zai\n']) {
     writeFileSync(path.join(home, '.hermes', 'config.yaml'), text)
     assert.equal(await homeLogin('hermes', home), false)
   }
+
+  // A terminal provider written inline is taken too.
+  writeFileSync(path.join(f.owner, '.hermes', 'config.yaml'), 'model: {provider: zai}\n')
+  rmSync(path.join(home, '.hermes', 'config.yaml'))
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(config(), 'model:\n  provider: zai\n')
+  assert.equal(await homeLogin('hermes', home), true)
 })
 
 const DSH_PROFILE = '.dsh/profiles/acp/cordis.patch.yml'

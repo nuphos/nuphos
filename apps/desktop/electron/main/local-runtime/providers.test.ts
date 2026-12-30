@@ -5,8 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { homeLogin } from './home-login.ts'
-import { LOGIN_FILE } from './providers.ts'
+import { homeLogin, LOGIN_FILE } from './providers.ts'
 
 for (const region of ['en', 'cn']) {
   test(`MiniMax Code counts as signed in only once mcode stored a ${region} login, not while it waits`, async () => {

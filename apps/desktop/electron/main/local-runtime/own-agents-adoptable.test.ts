@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { LocalRuntimeController } from './controller.ts'
-import { homeLogin } from './home-login.ts'
+import { homeLogin } from './providers.ts'
 import { OWN_SIGN_IN_PROVIDERS, ownerLoginFiles } from './owner-login.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'

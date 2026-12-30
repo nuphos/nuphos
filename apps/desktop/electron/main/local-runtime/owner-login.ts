@@ -7,15 +7,12 @@ import {
   symlinkSync,
   unlinkSync,
   writeFileSync,
-  renameSync,
 } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 import { MINIMAX_LOGIN_FILES } from '../../../../runtime/image/minimax-auth.mjs'
-import { dumpYaml, loadYaml } from '../../../src/lib/yaml.ts'
 
-import { namesHermesProvider } from './home-login.ts'
 import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -68,7 +65,6 @@ export function linkOwnerLogin(
   const ownerHome = env.HOME ?? os.homedir()
 
   if (lstatSync(path.join(home, OWNER_LOGIN_OFF), { throwIfNoEntry: false })) return
-  if (provider === 'hermes') importOwnerHermesModel(home, env)
   for (const file of ownerLoginFiles(provider)) {
     try {
       const link = path.join(home, file)
@@ -103,13 +99,10 @@ const readJson = (file: string): Record<string, unknown> => {
   }
 }
 
-/** The object a file holds, {} when it is missing, undefined when it is anything else. */
-function ownJson(
-  file: string,
-  parse: (text: string) => unknown = JSON.parse,
-): Record<string, unknown> | undefined {
+/** The JSON object a file holds, {} when it is missing, undefined when it is anything else. */
+function ownJson(file: string): Record<string, unknown> | undefined {
   try {
-    const value = parse(readFileSync(file, 'utf8'))
+    const value: unknown = JSON.parse(readFileSync(file, 'utf8'))
 
     return value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, unknown>)
@@ -175,27 +168,6 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
     } catch {
       // Not writable: Pi still runs, asking for a sign-in.
     }
-  }
-}
-
-/**
- * Gives the computer's own Hermes the model and provider chosen in the user's terminal: the linked
- * login does not carry them, and Hermes runs no turn without them. A home that names a provider
- * keeps its own.
- */
-function importOwnerHermesModel(home: string, env: NodeJS.ProcessEnv): void {
-  const file = path.join(home, '.hermes', 'config.yaml')
-  const read = (config: string) => ownJson(config, (text) => loadYaml(text) ?? {})
-  const own = read(file)
-  const model = read(path.join(env.HOME ?? os.homedir(), '.hermes', 'config.yaml'))?.model
-
-  if (!own || namesHermesProvider(own) || !namesHermesProvider({ model })) return
-  try {
-    mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-    writeFileSync(`${file}.tmp`, dumpYaml({ ...own, model }), { mode: 0o600 })
-    renameSync(`${file}.tmp`, file)
-  } catch {
-    // Not writable: Hermes reads as signed out.
   }
 }
 

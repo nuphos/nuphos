@@ -15,8 +15,7 @@ import { OPENCODE_AUTH_LIST, openCodeStatus } from './agent-cli-opencode.ts'
 import { MIN_VERSIONS, olderThan, versionOf } from './agent-cli-version.ts'
 import { claudeKeychainService, claudeSignInEnv } from './claude-keychain.ts'
 import { agentCliEnv } from './config.ts'
-import { homeLogin } from './home-login.ts'
-import { LOCAL_AGENT_NAMES } from './providers.ts'
+import { homeLogin, LOCAL_AGENT_NAMES } from './providers.ts'
 
 import type { LocalAgentProvider } from './providers.ts'
 
