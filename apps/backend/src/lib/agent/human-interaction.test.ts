@@ -7,13 +7,21 @@ import { usePosthog } from '@/lib/test/doubles/posthog'
 const captured: unknown[] = []
 let teamName = 'Example Team'
 let lookupFails = false
+let lookups = 0
+let configured = true
 
-usePosthog({ capture: (_event, options) => captured.push(options?.properties) })
+usePosthog({
+  capture: (_event, options) => captured.push(options?.properties),
+  isPostHogConfigured: () => configured,
+})
 useIdentity({
-  getTeamsByIds: () =>
-    lookupFails
+  getTeamsByIds: () => {
+    lookups += 1
+
+    return lookupFails
       ? Promise.reject(new Error('database unavailable'))
-      : Promise.resolve([{ name: teamName }]),
+      : Promise.resolve([{ name: teamName }])
+  },
 })
 
 const context = {
@@ -42,4 +50,12 @@ test('still counts the action when the team cannot be read', async () => {
 
   expect(events).toHaveLength(1)
   expect(events[0]).not.toHaveProperty('team_name')
+})
+
+test('does not read the team when PostHog is not configured', async () => {
+  configured = false
+  lookups = 0
+  await interact()
+
+  expect(lookups).toBe(0)
 })

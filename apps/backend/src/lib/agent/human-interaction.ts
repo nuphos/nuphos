@@ -1,7 +1,7 @@
 import { noteResetSuggestion } from '@/lib/claude-code-preview/runtime-reset-suggestion'
 import { getTeamsByIds } from '@/lib/identity'
 import { isAgentCredential } from '@/lib/identity/cli-token-access'
-import { capture } from '@/lib/posthog'
+import { capture, isPostHogConfigured } from '@/lib/posthog'
 import { requestClient } from '@/lib/request-origin'
 
 import type { AgentConversation } from '@/lib/agent/db/shared'
@@ -32,7 +32,7 @@ export function captureHumanInteraction(
   }
 
   // Read per action so a renamed team is sent under its new name; a failed read still counts.
-  void getTeamsByIds([teamId])
+  void (isPostHogConfigured() ? getTeamsByIds([teamId]) : Promise.resolve([]))
     .catch(() => [])
     .then(([team]) => {
       capture('user_interaction', {
