@@ -7,14 +7,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import {
-  AGENT_SLICE,
-  OpenabProcess,
-  agentScope,
-  agentScopeOptions,
-  openabCommand,
-  stopStaleOpenab,
-} from './openab-process.ts'
+import { AGENT_SLICE, agentScope, agentScopeOptions, openabCommand } from './agent-scope.ts'
+import { OpenabProcess, stopStaleOpenab } from './openab-process.ts'
 import { TASKKILL_TIMEOUT_MS } from './process-tree.ts'
 
 import type { OpenabProcessOptions } from './openab-process.ts'
@@ -173,7 +167,7 @@ test("openab runs in the memory-capped agents cgroup, keeping openab's own args"
     '/b/openab',
     ['run', '-c', '/l/openab.toml'],
   ])
-  const options = await agentScopeOptions(async () => true)
+  const options = await agentScopeOptions(5_000, async () => undefined)
   const [command, args] = openabCommand('/b/openab', '/l/openab.toml', options)
 
   assert.equal(command, '/usr/bin/systemd-run')
@@ -188,20 +182,24 @@ test("openab runs in the memory-capped agents cgroup, keeping openab's own args"
   assert.ok(args.join(' ').endsWith('openab run -c /l/openab.toml'))
 })
 
+// Fails `systemd-run` with `said`, as a real one does, when the property is passed.
+const systemdRunFails = (said: string) => async (_: string, args: string[]) =>
+  args.includes('--property=OOMPolicy=continue') ? said : undefined
+
 test('a systemd that rejects OOMPolicy on a scope still caps agents, without it', async () => {
-  const before253 = await agentScopeOptions(
-    async (_, args) => !args.includes('--property=OOMPolicy=continue'),
+  const options = await agentScopeOptions(
+    5_000,
+    systemdRunFails('Command failed\nUnknown assignment: OOMPolicy=continue'),
   )
 
-  assert.ok(before253?.includes(`--slice=${AGENT_SLICE}`))
-  assert.ok(!before253?.includes('--property=OOMPolicy=continue'))
+  assert.ok(options?.includes(`--slice=${AGENT_SLICE}`))
+  assert.ok(!options?.includes('--property=OOMPolicy=continue'))
 })
 
-test('agents run uncapped when no scope can be started', async () => {
-  assert.equal(
-    await agentScopeOptions(async (command) => command === '/usr/bin/systemctl'),
-    undefined,
-  )
+test('any other failure never drops OOMPolicy: uncapped, and tried again next start', async () => {
+  const options = await agentScopeOptions(5_000, systemdRunFails('Failed to connect to bus'))
+
+  assert.equal(options, undefined)
 })
 
 // #5019: a stuck process made `ps` take seconds; the host sent no frames meanwhile and the
