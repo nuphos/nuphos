@@ -122,7 +122,7 @@ class InboxQuestionLinksFixtureDeviceTest {
     @Test fun aDecisionLinkOpensThatCardAndReturnsToTheQuestion() {
         openLinkedCards(accessible = true)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bot-question-title").assertExists()
+        compose.onNodeWithTag("bot-question-heading").assertTextEquals("Publish the release notes?")
         shot("inbox-decision-link-sheet")
         dark = true
         shot("inbox-decision-link-sheet-dark")
