@@ -267,11 +267,10 @@ impl ChatAdapter for UnifiedGatewayAdapter {
             .acp_reply_registry
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("ACP permission relay registry is unavailable"))?;
-        openab_gateway::adapters::acp_server::permission_relay_required(
+        Ok(openab_gateway::adapters::acp_server::permission_relay_required(
             registry,
             &channel.channel_id,
-        )
-        .map_err(anyhow::Error::msg)
+        ))
     }
 
     async fn request_agent_permission(

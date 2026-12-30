@@ -1400,22 +1400,13 @@ async fn send_request_with_cancel(
     }
 }
 
-/// Relay an inner agent's ACP permission request to the outer ACP WebSocket
-/// client when that session opted in with
-/// `_meta["dev.openab/permissionPolicy"] = "relay"`.
-///
-/// `Ok(None)` preserves the historical auto-approve policy. `Err` means relay
-/// was requested but no usable client path or decision remained, so callers
-/// must fail closed rather than falling back to approval.
-pub fn permission_relay_required(
-    registry: &AcpReplyRegistry,
-    channel_id: &str,
-) -> Result<bool, String> {
+/// Whether a turn about to start must relay its permission requests to the outer client. With no
+/// sink the connection that sent the prompt has dropped: the admitted turn still runs, and its
+/// requests wait for the client to reattach ([`request_permission`]) instead of being approved.
+pub fn permission_relay_required(registry: &AcpReplyRegistry, channel_id: &str) -> bool {
     let reg = registry.lock().unwrap_or_else(|e| e.into_inner());
-    let sink = reg
-        .get(channel_id)
-        .ok_or_else(|| OUTPUT_SINK_UNAVAILABLE.to_string())?;
-    Ok(sink.permission_relay.is_some())
+    reg.get(channel_id)
+        .is_none_or(|sink| sink.permission_relay.is_some())
 }
 
 /// A client connection that drops (a backend rollout moving the tunnel) leaves the agent's turn
@@ -5589,6 +5580,16 @@ mod acp_requests {
         );
     }
 
+    // The connection drops while the admitted turn still waits for its agent session: the turn
+    // must start anyway, relaying its permission requests to whoever reattaches.
+    #[test]
+    fn a_turn_whose_connection_dropped_before_it_started_still_starts() {
+        assert!(super::permission_relay_required(
+            &new_reply_registry(),
+            "acp_channel"
+        ));
+    }
+
     // The turn's connection dropped and no client holds the session yet: the request waits
     // for the reattached sink instead of cancelling the tool call.
     #[tokio::test]
@@ -5806,8 +5807,7 @@ mod acp_requests {
                 }),
             },
         ));
-        let relay_was_required =
-            super::permission_relay_required(&registry, "acp_channel").unwrap();
+        let relay_was_required = super::permission_relay_required(&registry, "acp_channel");
         super::remove_reply_sink_if_owner(&registry, "acp_channel", "evt_old");
 
         let (replacement_tx, mut replacement_rx) = mpsc::unbounded_channel::<String>();
@@ -9520,7 +9520,7 @@ mod acp_ws_integration {
             .recv()
             .await
             .expect("prompt must dispatch a GatewayEvent");
-        assert!(permission_relay_required(&reply_registry, &channel_id).unwrap());
+        assert!(permission_relay_required(&reply_registry, &channel_id));
 
         let registry = reply_registry.clone();
         let relay_channel = channel_id.clone();
