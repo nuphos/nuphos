@@ -21,7 +21,7 @@ import { IDLE_PAUSE_MS, freeAllowance, monthVcpuHours, teamVcpuHours } from './b
 import { killBox, pauseBox } from './box-instabox'
 import { QUICK_TIMEOUT_MS, connection } from './box-instabox-client'
 import { withStartLease } from './box-instabox-limit'
-import { noteBoxUsage } from './box-usage-history'
+import { noteBoxUsage, teamsLastReadRunning } from './box-usage-history'
 import { isRunning } from './box-vcpu'
 import { runtimePresenceStore } from './local-runtime/presence'
 import { agentDevices } from './store'
@@ -42,6 +42,7 @@ export type RunningBox = { teamId: string; userId: string; deviceId: string }
 export type FreeSweepDeps = {
   /** The deployment account's running Boxes; a team's own account has no allowance. */
   running: () => Promise<RunningBox[]>
+  lastReadRunning: typeof teamsLastReadRunning
   /** Of these teams, the ones whose plan sets their own limit. */
   subscribed: (teamIds: string[]) => Promise<Set<string>>
   monthVcpuHours: typeof monthVcpuHours
@@ -83,6 +84,7 @@ async function subscribedTeams(teamIds: string[]): Promise<Set<string>> {
 
 const defaultDeps: FreeSweepDeps = {
   running: runningBoxes,
+  lastReadRunning: teamsLastReadRunning,
   subscribed: subscribedTeams,
   monthVcpuHours,
   presence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
@@ -96,7 +98,12 @@ export async function sweepFreeBoxes(nowMs = Date.now(), deps = defaultDeps): Pr
 
   if (!allowance || !config.box.instabox) return
   if (!(await claimRun('agent:free-box-sweep', SWEEP_MS - 5_000))) return
-  const byTeam = Map.groupBy(await deps.running(), (box) => box.teamId)
+  // Teams with no running Box left are read too: a pause whose reading was missed would
+  // otherwise count as running for ever. A team's running Boxes replace its empty list.
+  const byTeam = new Map<string, RunningBox[]>([
+    ...(await deps.lastReadRunning()).map((id): [string, RunningBox[]] => [id, []]),
+    ...Map.groupBy(await deps.running(), (box) => box.teamId),
+  ])
   const subscribed = await deps.subscribed([...byTeam.keys()])
 
   for (const [teamId, boxes] of byTeam) {
