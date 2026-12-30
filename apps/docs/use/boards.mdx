@@ -79,6 +79,7 @@ You can do some things yourself, right on the page. For bigger changes, go back 
 - **Use the page.** Check a box, type in a field or press a button. When the page is built to store its entries on the Board, they save for the whole team and appear on teammates' screens while they have the Board open. A page saved from an artifact may not do this yet. See the note in [Save an HTML artifact](#save-an-html-artifact).
 - **Rename it.** Click the Board's title in the top bar, type a new name and confirm.
 - **Reload it.** Choose **Reload** if the page looks out of date.
+- **Refresh its data.** If the Board has [runners](#keep-a-board-up-to-date-with-a-runner) and you're an Editor or Administrator, the same button is called **Refresh data**. It runs all of the Board's runners now, and its icon spins until they finish. New results show up on the page by themselves.
 - **Export it.** Choose **Export** to save a copy of the page with its current entries as one HTML file. The copy opens in any browser without Nuphos or an internet connection. It is read-only and doesn't update when the Board changes. Viewers can export too.
 - **Go back.** Choose **All Boards** to return to the list.
 - **Delete it.** Choose **Delete Board** and confirm. The Board and its entries are removed for everyone on the team.
@@ -98,29 +99,13 @@ Keep the Boards a Bot works on one click away from its chat. Open **Bot details*
 
 Everyone who can open the Bot sees its pinned Boards. Only the Bot's owner can pin or unpin them, and a Bot holds up to 20. A Board that is deleted drops off the list.
 
-## Wake a Bot from a Board
-
-A Board can have buttons that ask its Bot to do something, such as "Draft a reply" for the rows you checked. Waking a Bot works in the desktop app.
-
-To set it up, ask in a chat with the Bot. For example: "Link yourself to the Launch Board, and add a button that asks you to review the checked rows." Only the Bot's owner can link it to a Board.
-
-When you choose such a button:
-
-1. Nuphos asks you to confirm. It shows the Bot's name, the action and the items you selected. Nothing is sent if you choose **Cancel**.
-2. Choose **Wake Bot**. The Bot gets the Board, the action and the items, and starts work in its own conversation, the same way a [Trigger](/agent/triggers) starts it.
-3. A line above the page shows how it went: queued while the Bot is waiting or working, delivered once the Bot's turn has finished, or a message that the Bot could not be woken.
-
-- **Who can wake the Bot.** Only the Bot's owner can wake it from a Board, and they also need to be an Editor or Administrator. This is true for a public Bot too: teammates who can chat with it can't wake it from a Board. Linking a Bot to a Board doesn't give anyone new access to it.
-- **The page can't wake a Bot by itself.** It can only ask after you click in it, and you always confirm.
-- **Limits.** You can wake Bots 10 times in 5 minutes. A Bot can be woken from Boards 60 times an hour.
-
 ## Keep a Board up to date with a runner
 
 A **runner** is a small script that a Bot attaches to a Board. Each time it runs, it reads data, for example from one of your team's connected accounts, and writes the result into one entry on the Board. The Bot also changes the page so that it shows that entry. Runners work like the panels in **Stats** → **Custom boards**.
 
 To add one, ask in a chat. For example: "Add a runner to the Launch Board that counts open incidents every day."
 
-- **When it runs.** Daily, weekly or monthly, or only when someone asks a Bot to run it now. Scheduled runs start at the beginning of the day in UTC. If a run is still going, asking again does nothing until it finishes.
+- **When it runs.** Daily, weekly or monthly, or only when someone runs it: choose **Refresh data** in the desktop app, or ask a Bot to run it now. Scheduled runs start at the beginning of the day in UTC. If a run is still going, asking again does nothing until it finishes.
 - **Where it runs.** On a computer of the person who last saved the runner: one of their own computers or one of the team's computers from Nuphos. If none of them is online, the run fails and the entry says so.
 - **What it can reach.** Only the connected accounts chosen for that runner. The runner runs as the person who last saved it, so it stops working if that person leaves the team or becomes a Viewer.
 - **When a run fails.** The entry keeps the last good result and shows what went wrong, such as an error in the script or a result that is too large.
@@ -157,8 +142,8 @@ Every Board is visible to the whole team. There is no private Board.
 
 | Role | What it can do |
 |---|---|
-| **Viewer** | Open and read Boards and runner results. It can't change entries, wake a Bot, rename, move or delete Boards, create or change folders, see a runner's script, or change or run runners. |
-| **Editor** | Everything a Viewer can, plus change entries, wake a Board's Bot if you are its owner, rename, move and delete Boards, manage folders, add, change, run and delete runners, and pin or unpin Boards on iPhone, iPad and Android. Saving an artifact to Boards also needs this permission. |
+| **Viewer** | Open and read Boards and runner results. It can't change entries, rename, move or delete Boards, create or change folders, see a runner's script, or change or run runners. |
+| **Editor** | Everything a Viewer can, plus change entries, rename, move and delete Boards, manage folders, add, change, run and delete runners, and pin or unpin Boards on iPhone, iPad and Android. Saving an artifact to Boards also needs this permission. |
 | **Administrator** | Everything an Editor can do with Boards. |
 
 See [Members and roles](/team/members-and-roles) for the full list.
@@ -178,8 +163,7 @@ A Board's page runs in an isolated sandbox with no internet access. It can't loa
 - **Pin Boards or set a custom order on desktop.** The desktop list is sorted by name. On iPhone, iPad and Android, Editors and Administrators can pin or unpin Boards, and the list follows the team's shared order.
 - **Save a page larger than 500 KB.**
 - **Load content from the web inside a Board.** The page runs with no network.
-- **Wake a Bot from a Board on iPhone, iPad or Android.** Use the desktop app.
-- **Manage runners in the app.** There's no runner screen yet. Ask a Bot or Task to add, change, run or delete one.
+- **Manage runners in the app.** There's no runner screen yet. **Refresh data** runs all of a Board's runners at once. To add, change or delete one, or to run just one, ask a Bot or Task.
 
 ## Next steps
 

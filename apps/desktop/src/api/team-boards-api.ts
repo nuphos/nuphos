@@ -1,4 +1,4 @@
-import type { TeamBoardChange, TeamBoardWakeInput } from './team-board-types'
+import type { TeamBoardChange } from './team-board-types'
 
 export const teamBoardsApi = {
   teamBoardFolders: (teamId: string) => window.api.teamBoardFolders(teamId),
@@ -28,11 +28,9 @@ export const teamBoardsApi = {
   ) => window.api.teamBoardItemUpdate(teamId, boardId, itemId, version, data),
   teamBoardItemDelete: (teamId: string, boardId: string, itemId: string, version: number) =>
     window.api.teamBoardItemDelete(teamId, boardId, itemId, version),
-  teamBoardWakeTarget: (teamId: string, boardId: string) =>
-    window.api.teamBoardWakeTarget(teamId, boardId),
-  teamBoardWake: (teamId: string, boardId: string, input: TeamBoardWakeInput) =>
-    window.api.teamBoardWake(teamId, boardId, input),
-  teamBoardWakeStatus: (teamId: string, boardId: string, requestId: string) =>
-    window.api.teamBoardWakeStatus(teamId, boardId, requestId),
+  teamBoardRunners: (teamId: string, boardId: string) =>
+    window.api.teamBoardRunners(teamId, boardId),
+  teamBoardRunnerRun: (teamId: string, boardId: string, runnerId: string) =>
+    window.api.teamBoardRunnerRun(teamId, boardId, runnerId),
   onTeamBoardChanges: (cb: (change: TeamBoardChange) => void) => window.api.onTeamBoardChanges(cb),
 }

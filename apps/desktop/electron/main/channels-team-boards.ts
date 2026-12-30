@@ -1,6 +1,6 @@
 import * as atlas from '../atlas'
 
-// Team Boards: the list, a board and its metadata, and its items.
+// Team Boards: the list, a board and its metadata, its items and its runners.
 export const teamBoardChannels = {
   'teamBoards:folders': (_e: unknown, teamId: string) => atlas.teamBoardFolders(teamId),
   'teamBoards:createFolder': (_e: unknown, teamId: string, name: string) =>
@@ -34,10 +34,8 @@ export const teamBoardChannels = {
     itemId: string,
     version: number,
   ) => atlas.teamBoardItemDelete(teamId, boardId, itemId, version),
-  'teamBoards:wakeTarget': (_e: unknown, teamId: string, boardId: string) =>
-    atlas.teamBoardWakeTarget(teamId, boardId),
-  'teamBoards:wake': (_e: unknown, teamId: string, boardId: string, input: unknown) =>
-    atlas.teamBoardWake(teamId, boardId, input),
-  'teamBoards:wakeStatus': (_e: unknown, teamId: string, boardId: string, requestId: string) =>
-    atlas.teamBoardWakeStatus(teamId, boardId, requestId),
+  'teamBoards:runners': (_e: unknown, teamId: string, boardId: string) =>
+    atlas.teamBoardRunners(teamId, boardId),
+  'teamBoards:runRunner': (_e: unknown, teamId: string, boardId: string, runnerId: string) =>
+    atlas.teamBoardRunnerRun(teamId, boardId, runnerId),
 }

@@ -65,18 +65,25 @@ export async function teamBoardItemDelete(
   await call('DELETE', item(teamId, boardId, itemId), { version }, { retry: false })
 }
 
-/** The Bot this Board wakes, for the confirmation shown before waking it. */
-export function teamBoardWakeTarget(teamId: string, boardId: string) {
-  return call('GET', `${board(teamId, boardId)}/wake`)
+/** The board's runner scripts and whether each is running; the app has no use for their code. */
+export async function teamBoardRunners(teamId: string, boardId: string) {
+  const data = await call<{ runners: { id: string; running: boolean }[] }>(
+    'GET',
+    `${board(teamId, boardId)}/runners`,
+  )
+
+  return data.runners.map(({ id, running }) => ({ id, running }))
 }
 
-/** Wakes the Board's Bot once per `requestId`, so a repeat after a lost reply is safe. */
-export function teamBoardWake(teamId: string, boardId: string, input: unknown) {
-  return call('POST', `${board(teamId, boardId)}/wake`, input, { retry: false })
-}
+/** Starts one run. Its result lands in the runner's item; one already in flight is a 409. */
+export async function teamBoardRunnerRun(
+  teamId: string,
+  boardId: string,
+  runnerId: string,
+): Promise<void> {
+  const path = `${board(teamId, boardId)}/runners/${requirePathId(runnerId, 'runnerId')}/run`
 
-export function teamBoardWakeStatus(teamId: string, boardId: string, requestId: string) {
-  return call('GET', `${board(teamId, boardId)}/wake/${requirePathId(requestId, 'requestId')}`)
+  await call('POST', path, undefined, { retry: false })
 }
 
 const folders = (teamId: string) => `/teams/${requirePathId(teamId, 'teamId')}/board-folders`
