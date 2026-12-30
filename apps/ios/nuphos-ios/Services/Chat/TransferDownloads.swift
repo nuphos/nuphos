@@ -43,6 +43,13 @@ struct TransferDownloadGroup: Decodable, Equatable, Sendable {
 
     var readyFiles: [File] { files.filter { $0.status == "ready" } }
 
+    /// Whether a read failed because the group is gone: past its lifetime it is refused, then
+    /// deleted, and no retry brings it back. A missing chat is a 404 too, so the code decides.
+    static func isGone(_ error: Error) -> Bool {
+        guard case AgentChatAPI.Conflict.other(let code, _, _) = error else { return false }
+        return code == "transfer_expired" || code == "transfer_not_found"
+    }
+
     private enum CodingKeys: String, CodingKey { case groupId, createdAt, expiresAt, files }
 
     init(from decoder: Decoder) throws {
