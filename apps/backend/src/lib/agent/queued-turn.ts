@@ -1,7 +1,7 @@
 // Starts a session's next turn from its queue, in arrival order.
 
 import { wakeOfflineBox } from '@/lib/agent/devices/box-wake'
-import { isRuntimeRefusal } from '@/lib/claude-code-preview/runtime-refusal'
+import { movedToFallback } from '@/lib/claude-code-preview/runtime-fallback'
 import { conversationExecutionState } from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
@@ -19,7 +19,7 @@ import {
   waitingOutRefusal,
 } from './session-released'
 import { openSignInRequest, releaseWhenAskLapses } from './sign-in-request'
-import { absentAgentError, withinOfflineGrace } from './turn-offline'
+import { absentAgentError, mayStartLater, passesSoon, withinOfflineGrace } from './turn-offline'
 import { turnRunner } from './turn-runner'
 
 import type { AgentConversation } from './db'
@@ -64,10 +64,15 @@ async function holdForReattach(
   const [first, ...rest] = head
 
   if (!first) return
-  if (withinOfflineGrace(first)) {
+  const near = withinOfflineGrace(first)
+  const actorId = first.actorUserId ?? target.userId
+
+  // Past the grace, a person's send moves to the fallback agent, as a new one would.
+  if (near || (waiting && (await movedToFallback(target, actorId)))) {
     await requeueTurnQueue(target.userId, target.sessionId, rest, first, {
       waiting,
-      offlineSince: first.offlineSince ?? new Date().toISOString(),
+      // Moved, it gets that agent's grace.
+      offlineSince: near ? (first.offlineSince ?? new Date().toISOString()) : undefined,
     })
 
     return
@@ -216,25 +221,6 @@ export async function startQueuedTurn(
   }
 }
 
-// Timed out, too early, rate limited: each passes with time, however long it takes.
-const RETRYABLE_STATUS = new Set([408, 425, 429])
-
-/**
- * A send that failed to start waits for another try when the failure can pass:
- * a busy or rate-limited runtime. Anything else, other 409s included
- * (an agent that is disabled or signed out, a declined computer), never will, so
- * its sender is told instead of the queue being held behind it.
- */
-const mayStartLater = (error: unknown) =>
-  isRuntimeRefusal(error) || (error instanceof AppError && RETRYABLE_STATUS.has(error.status))
-
-/**
- * A server error or an offline computer usually passes within moments. It is retried
- * only for the grace a reconnecting computer gets, as `runTurn` does; then the sender is told.
- */
-const passesSoon = (error: unknown) =>
-  !(error instanceof AppError) || error.status >= 500 || error.code === 'runtime_offline'
-
 /** True once the turn holds the claim; a failure before that puts the message back. */
 async function launchChat(
   target: AgentConversation,
@@ -272,17 +258,19 @@ async function launchChat(
       error: error instanceof Error ? error.message : String(error),
     })
     const failing = passesSoon(error)
+    const near = failing && withinOfflineGrace(item)
 
-    if (failing ? withinOfflineGrace(item) : mayStartLater(error))
+    // Past the grace, it moves to the fallback agent here too.
+    if (failing ? near || (await movedToFallback(target, actorUserId)) : mayStartLater(error))
       await requeueTurnQueue(
         target.userId,
         target.sessionId,
         [],
         item,
-        // Only an unbroken run of such tries counts toward the grace.
+        // Only an unbroken run of such tries counts toward the grace; moved, it gets a new one.
         {
           waiting: true,
-          offlineSince: failing ? (item.offlineSince ?? new Date().toISOString()) : undefined,
+          offlineSince: near ? (item.offlineSince ?? new Date().toISOString()) : undefined,
         },
       )
     else if ((await takePendingUserMessages(target.userId, target.sessionId, [item])).length)
