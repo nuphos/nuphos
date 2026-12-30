@@ -156,6 +156,16 @@ export function subscriptionRenewUrl(error: unknown): string | undefined {
     : undefined
 }
 
+/**
+ * The provider's own words behind an adapter's refusal: codex-acp reports them as a failed turn,
+ * with a lead of its own when compacting, every other agent as the notice after `Internal error: `.
+ * codex-acp also ends some refused turns with `end_turn`, which CodexTurnFailedError carries.
+ */
+export const providerNotice = (error: unknown): string | undefined =>
+  error instanceof Error && error.name === 'CodexTurnFailedError'
+    ? error.message.replace(/^Error running remote compact task: /u, '')
+    : claudeNotice(error)
+
 /** Why the agent stopped and the three ways out, for a Claude plan that has lapsed. */
 function subscriptionRenewSentence(renewUrl: string, consequence = ''): string {
   return `This agent’s Claude plan has ended or has a payment past due${consequence}. Renew it at ${renewUrl}, sign it in with another account, or switch to another runtime`
@@ -199,11 +209,7 @@ function usageExhaustedNotice(reason?: string, resets = true): string {
 
 /** The sentence a client shows for a provider that refuses to bill, or undefined. */
 export function runtimeUsageExhaustedMessage(error: unknown): string | undefined {
-  // codex-acp ends some refused turns with `end_turn`; CodexTurnFailedError carries their words.
-  const notice =
-    error instanceof Error && error.name === 'CodexTurnFailedError'
-      ? error.message
-      : claudeNotice(error)
+  const notice = providerNotice(error)
 
   if (notice && isUsageLimitNotice(notice)) {
     return sanitizeUpstreamErrorText(notice) === notice
