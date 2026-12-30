@@ -622,6 +622,9 @@ jobs:
         run: cargo +1.99.0 clippy --locked --workspace --features unified -- -D warnings
       - name: Test
         run: cargo +1.99.0 test --locked --workspace
+      # The binary's ACP wiring is behind a feature the workspace run leaves off.
+      - name: Test the ACP wiring
+        run: cargo +1.99.0 test --locked --features acp --bin openab
       # A gateway adapter without the root acp feature must still build (#3049).
       - name: Check without acp
         run: cargo +1.99.0 check --locked --features telegram

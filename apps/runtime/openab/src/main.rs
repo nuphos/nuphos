@@ -323,16 +323,23 @@ fn platform_trust_override(
 
 static PROCESS_STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
-/// Answers settings requests. Each runs on its own, so a session whose restore waits on its
-/// agent holds up no other session.
+/// Answers settings requests. One session's requests run in arrival order; different sessions
+/// run in parallel, so a restore that waits on its agent holds up no other session.
 #[cfg(feature = "acp")]
 async fn serve_config_requests(
     pool: Arc<acp::SessionPool>,
     mut requests: tokio::sync::mpsc::Receiver<openab_gateway::AcpPoolConfigRequest>,
 ) {
+    let mut latest = std::collections::HashMap::<String, tokio::task::JoinHandle<()>>::new();
     while let Some(request) = requests.recv().await {
+        latest.retain(|_, task| !task.is_finished());
+        let thread_key = request.thread_key.clone();
+        let previous = latest.remove(&thread_key);
         let pool = pool.clone();
-        tokio::spawn(async move {
+        let task = tokio::spawn(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
+            }
             // A request whose caller disconnected must not silently apply later.
             if request.reply.is_closed() {
                 return;
@@ -358,6 +365,7 @@ async fn serve_config_requests(
                 .await;
             let _ = request.reply.send(result);
         });
+        latest.insert(thread_key, task);
     }
 }
 
@@ -2160,6 +2168,64 @@ done"#;
 
         assert!(answer.unwrap().is_ok());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(all(unix, feature = "acp"))]
+    #[tokio::test]
+    async fn quick_changes_to_one_session_are_applied_in_order() {
+        // Takes a second to confirm a change, so the second one arrives while the first runs.
+        const AGENT: &str = r#"options() {
+  printf '"configOptions":[{"id":"model","name":"Model","type":"select","currentValue":"%s","options":[{"value":"a","name":"A"},{"value":"b","name":"B"},{"value":"c","name":"C"}]}]' "$1"
+}
+while read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"agentCapabilities":{}}}\n' "$id" ;;
+    *'"session/new"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"s",%s}}\n' "$id" "$(options a)" ;;
+    *'"session/set_config_option"'*)
+      sleep 1
+      value=$(printf '%s' "$line" | sed -n 's/.*"value":"\([a-z]*\)".*/\1/p')
+      printf '{"jsonrpc":"2.0","id":%s,"result":{%s}}\n' "$id" "$(options "$value")" ;;
+  esac
+done"#;
+        let pool = Arc::new(acp::SessionPool::new(
+            config::AgentConfig {
+                command: "/bin/sh".into(),
+                args: vec!["-c".into(), AGENT.into()],
+                working_dir: std::env::temp_dir().display().to_string(),
+                ..Default::default()
+            },
+            1,
+            60,
+            Default::default(),
+        ));
+        let session = "acp:config-ordered";
+        pool.get_or_create(session, None, &[], None).await.unwrap();
+
+        let (requests, received) = tokio::sync::mpsc::channel(2);
+        tokio::spawn(serve_config_requests(pool, received));
+        let change = |value: &str| {
+            let (reply, response) = tokio::sync::oneshot::channel();
+            requests
+                .try_send(openab_gateway::AcpPoolConfigRequest {
+                    thread_key: session.into(),
+                    selection: Some(("model".into(), value.into())),
+                    restore: None,
+                    reply,
+                })
+                .ok()
+                .unwrap();
+            response
+        };
+
+        let (first, second) = (change("b"), change("c"));
+        first.await.unwrap().expect("first change");
+        let answer = second.await.unwrap().expect("second change");
+
+        assert!(
+            answer.to_string().contains(r#""currentValue":"c""#),
+            "{answer}"
+        );
     }
 
     #[test]
