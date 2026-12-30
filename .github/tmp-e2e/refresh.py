@@ -64,14 +64,22 @@ def seed():
     token = api('/auth/email/verify-code', {'email': EMAIL, 'code': code})['token']
     join = compose('exec', '-T', 'backend', 'nuphos-admin', 'join-token', '--team', team)
     os.environ['NUPHOS_JOIN_TOKEN'] = re.search(r'nbj_[A-Za-z0-9_-]{20,}', join).group(0)
-    # The Compose runtime image's computer agent predates the job that runs Board runners, so this
-    # runner is the team's computer itself, on the current agent, as `nuphos agent` would be.
+    # The Compose runtime image's computer agent (0.37.2) does not offer the job that runs Board
+    # runners, though it ships the program and its engine supports it. Name the job for this test.
     agent = os.path.abspath(os.path.join(os.environ['E2E_OUT'], '..', 'agent'))
     os.makedirs(agent, exist_ok=True)
-    sh('sh', '-c', f'curl -fsSL https://github.com/nuphos/nuphos/releases/download/cli-v0.43.3/nuphos-agent-linux-x64.tar.gz | tar -xz -C {agent}')
-    env = dict(os.environ, NUPHOS_LOCAL_RUNTIME_DIR=agent, NUPHOS_AGENT_HOME=agent + '-home', NUPHOS_API_URL=BASE)
-    subprocess.Popen(['node', os.path.join(agent, 'host.mjs')], env=env, start_new_session=True,
-                     stdout=open(os.path.join(os.environ['E2E_OUT'], 'agent.log'), 'w'), stderr=subprocess.STDOUT)
+    sh('sh', '-c', f'curl -fsSL https://github.com/nuphos/nuphos/releases/download/cli-v0.37.2/nuphos-agent-linux-x64.tar.gz | tar -xz -C {agent}')
+    os.rename(f'{agent}/openab', f'{agent}/openab.real')
+    with open(f'{agent}/openab', 'w') as f:
+        f.write('#!/bin/sh\n'
+                'export OPENAB_RUNTIME_JOBS="panel=$(command -v node) --max-old-space-size=512 /opt/nuphos-agent/panel-job.mjs"\n'
+                'export OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS=300000\n'
+                'exec /opt/nuphos-agent/openab.real "$@"\n')
+    os.chmod(f'{agent}/openab', 0o755)
+    sh('chmod', '-R', 'a+rX', agent)
+    with open('deploy/compose/docker-compose.override.yml', 'w') as f:
+        f.write(f'services:\n  runtime:\n    volumes:\n      - {agent}:/opt/nuphos-agent:ro\n')
+    compose('up', '-d', 'runtime')
     wait('the runtime to join', lambda: any(r.get('local', {}).get('online') for r in
          api(f'/teams/{team}/agent-runtimes', token=token)['runtimes']), 420)
     board = api(f'/teams/{team}/boards', {'title': 'Sample board', 'html': PAGE}, token)
