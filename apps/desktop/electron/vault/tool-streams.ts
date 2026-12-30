@@ -4,7 +4,7 @@
 
 import { failed, fitFrame } from '../main/local-runtime/cua-result.ts'
 
-import { envelopes, isEnvelope, openRuns, sealField } from './envelope.ts'
+import { envelopes, isEnvelope, newestVersion, openRuns, sealField } from './envelope.ts'
 import { at, eachText, openOne } from './turn-seal.ts'
 
 import type { CuaElicitation, CuaToolResult } from '../main/local-runtime/cua-result.ts'
@@ -25,18 +25,21 @@ function sealedAnswer(answer: Answer, seal: Seal): unknown {
   if (answer.t === 'elicit') {
     const { message, meta, ...asked } = answer
 
-    // The approval card shows the message as its title.
+    // The approval card shows the message as its title, and the apps open its fields by name.
     return { ...asked, message: seal(message, 'title'), meta: eachText(meta, seal) }
   }
-  if (answer.t !== 'result') return eachText(answer, seal)
+  // The agent's computer opens an answer as text, whatever its fields are named (tools.ts).
+  const text: Seal = (value) => seal(value, 'text')
+
+  if (answer.t !== 'result') return eachText(answer, text)
   const { content, ...rest } = answer.result
   const parts = (content as Record<string, unknown>[]).map(({ type, mimeType, ...part }) => ({
     type,
     mimeType,
-    ...(eachText(part, seal) as object),
+    ...(eachText(part, text) as object),
   }))
 
-  return { t: 'result', result: fitFrame({ ...(eachText(rest, seal) as object), content: parts }) }
+  return { t: 'result', result: fitFrame({ ...(eachText(rest, text) as object), content: parts }) }
 }
 
 /** `stream` with its call opened and its answers sealed; a call it cannot open never runs. */
@@ -72,7 +75,9 @@ export function sealedTool(
     )
 
   async function run(data: string) {
-    held ??= await keys(bound.teamId)
+    const version = newestVersion(data)
+
+    if (!held || (version && !held.has(version))) held = await keys(bound.teamId, version)
     if (purpose !== 'exec') return stream.send(JSON.stringify(eachText(JSON.parse(data), open)))
     if (!isEnvelope(data)) throw new Error('The command is not sealed.')
     stream.send(open(data))

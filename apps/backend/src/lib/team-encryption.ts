@@ -78,6 +78,10 @@ export async function encryptedTurn({
   return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
 }
 
+/** What an agent is told of a computer whose Nuphos cannot open a sealed call yet. */
+export const updateNuphos = (deviceId: string) =>
+  `Device ${deviceId} cannot run this for an end-to-end encrypted team: update Nuphos on it.`
+
 /**
  * In an end-to-end encrypted team an agent's messaging tools take only what its computer sealed
  * (nuphos/nuphos#7259), so a computer that cannot seal fails closed instead of leaking it. A

@@ -7,6 +7,7 @@ import { ObjectId } from 'mongodb'
 
 import { agentConversations } from '@/lib/agent/db/shared'
 import { recordDeviceExecAudit } from '@/lib/agent/devices/audit'
+import { UNSUPPORTED_CLOSE_CODE } from '@/lib/agent/devices/local-runtime/socket'
 import { createLocalTerminalTool } from '@/lib/agent/tools-skilled/local-terminal'
 import { createLocalExecTool } from '@/lib/agent/tools-skilled/local-tools'
 import { closeDb, connectDb, db } from '@/lib/db'
@@ -54,8 +55,8 @@ async function conversation(teamId: ObjectId) {
   return { userId, sessionId, teamId: teamId.toHexString() }
 }
 
-/** Runs a call that types `text`, on a computer that answers with it. */
-async function typeIn(teamId: ObjectId, text = TYPED) {
+/** Runs a call that types `text`, on a computer that answers with it, or closes with `code`. */
+async function typeIn(teamId: ObjectId, text = TYPED, code?: number) {
   const { userId, sessionId, ...team } = await conversation(teamId)
   const frames: Record<string, unknown>[] = []
   const opened: unknown[] = []
@@ -79,7 +80,9 @@ async function typeIn(teamId: ObjectId, text = TYPED) {
             ),
           close: () => {},
           connect: async () => {
-            socket.dispatchEvent(new Event('open'))
+            socket.dispatchEvent(
+              code ? Object.assign(new Event('close'), { code }) : new Event('open'),
+            )
           },
         }) as never
       },
@@ -135,6 +138,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('what a call on a computer leaves
       { type: 'nuphos-tool-presentation', owner: 'runtime', toolName: 'local_cua' },
     ])
     expect(activity).toMatchObject([{ deviceId: 'mac', outcome: 'ok', command: '' }])
+  })
+
+  test('an encrypted team’s agent is told which computer needs a newer Nuphos', async () => {
+    const said = async (...call: Parameters<typeof typeIn>) =>
+      (await typeIn(...call)).answer.content[0] as object
+    const update = expect.objectContaining({
+      text: expect.stringContaining('update Nuphos on it'),
+    })
+
+    expect(await said(ENCRYPTED, SEALED, UNSUPPORTED_CLOSE_CODE)).toEqual(update)
+    expect(await said(ENCRYPTED, SEALED, 1006)).not.toEqual(update)
+    expect(await said(ORDINARY, TYPED, UNSUPPORTED_CLOSE_CODE)).not.toEqual(update)
   })
 
   test('an encrypted team’s call in words never reaches the computer', async () => {

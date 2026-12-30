@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
-import { encryptedTurn, plaintextRefused } from '@/lib/team-encryption'
+import { encryptedTurn, plaintextRefused, updateNuphos } from '@/lib/team-encryption'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
 
 import { dispatchLocalExec } from '../devices/dispatch'
@@ -269,7 +269,7 @@ export function createLocalExecTool(
             outcome: 'rejected' as const,
             reason: 'unsupported',
             error: e2e
-              ? `Device ${deviceId} cannot run this for an end-to-end encrypted team: update Nuphos on it.`
+              ? updateNuphos(deviceId)
               : purpose === 'terminal'
                 ? `Device ${deviceId} does not support terminals; use local_exec there instead.`
                 : `Device ${deviceId} does not support local commands.`,

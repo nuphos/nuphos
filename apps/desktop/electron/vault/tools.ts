@@ -12,26 +12,26 @@ import { Readable } from 'node:stream'
 
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
-import { NAME, holdsName, openPost, openRuns, sealField, sealName } from './envelope.ts'
+import {
+  NAME,
+  holdsName,
+  newestVersion,
+  openPost,
+  openRuns,
+  sealField,
+  sealName,
+} from './envelope.ts'
 import { parse } from './turn-frames.ts'
 import { at, eachText, record } from './turn-seal.ts'
 
 import type { Fields } from './turn-seal.ts'
+import type { Bound, Keys } from './turns.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-/** A turn's place and keys, with the conversation above it when the session is a Task's. */
-export type Sealing = {
-  teamId: string
-  conversationId: string
-  version: number
-  key: Buffer
-  keys: Map<number, Buffer>
-  parentId?: unknown
-}
 /** What a call's answer opens: the posts that name `chatId`, or the envelopes that name no place. */
 type Opens = { recordId: string; chatId?: string }
-type Tool = { field: string; at: (args: Fields, turn: Sealing) => unknown; unsealed?: string }
+type Tool = { field: string; at: (args: Fields, turn: Bound) => unknown; unsealed?: string }
 
 const NAMING: Tool = { field: 'name', at: () => NAME }
 /** Each tool's text or name, the conversation it is stored in, and what it cannot carry. */
@@ -66,7 +66,7 @@ const refused = (id: unknown, message: string) => ({
 })
 
 /** A call's arguments with what the computer that runs it opens sealed, exactly as given. */
-function runSealed(args: Fields, told: string[], turn: Sealing): Fields {
+function runSealed(args: Fields, told: string[], turn: Bound): Fields {
   const seal = (text: string, field: string) =>
     sealField(turn.key, turn.version, at(turn, field), text)
   let { data } = args
@@ -85,10 +85,7 @@ function runSealed(args: Fields, told: string[], turn: Sealing): Fields {
  * A tool call's body with its messaging text sealed, anything else as it came, or a refusal.
  * `opens` is what its answer holds sealed for the agent to read.
  */
-function sealed(
-  body: string,
-  turn: Sealing,
-): { body: string; opens?: Opens } | { refusal: string } {
+function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { refusal: string } {
   const call = parse(body)
 
   // The backend reads some bodies JSON.parse does not, such as one with a byte order mark.
@@ -134,10 +131,19 @@ function sealed(
 
 /**
  * A tool's answer with its names and what it `opens` opened; an envelope for any other place stays
- * as it is. The answer carries its page twice, as JSON text and as the object itself.
+ * as it is. The answer carries its page twice, as JSON text and as the object itself. One sealed
+ * with a newer key than the turn began with has `load` look again.
  */
-function openedAnswer(answer: string, opens: Opens | undefined, { keys, teamId }: Sealing) {
+async function openedAnswer(
+  answer: string,
+  opens: Opens | undefined,
+  { keys: began, teamId }: Bound,
+  load: Keys,
+) {
   if (!opens && !holdsName(answer)) return answer
+  const version = newestVersion(answer)
+  const keys =
+    !version || began.has(version) ? began : await load(teamId, version).catch(() => began)
   const message = JSON.parse(answer) as Fields
   const result = record(message.result)
 
@@ -195,10 +201,10 @@ async function read(request: IncomingMessage) {
 }
 
 /** A loopback endpoint, listening from the first encrypted turn, for every session it routes. */
-export function toolsEndpoint() {
+export function toolsEndpoint(keys: Keys) {
   // An agent session's path stays put, so the agent is not respawned.
   const secret = randomBytes(32)
-  const routes = new Map<string, { url: string; turn: Sealing }>()
+  const routes = new Map<string, { url: string; turn: Bound }>()
   let port: Promise<number> | undefined
 
   async function forward(request: IncomingMessage, response: ServerResponse) {
@@ -234,7 +240,7 @@ export function toolsEndpoint() {
 
       if (call && answer.headers.get('content-type')?.startsWith('application/json')) {
         const text = await textOf(answer, () => out().write(' '))
-        const page = openedAnswer(text, call.opens, route.turn)
+        const page = await openedAnswer(text, call.opens, route.turn, keys)
 
         return out().end(page)
       }
@@ -264,7 +270,7 @@ export function toolsEndpoint() {
   }
 
   /** The turn's `_meta` with its nuphos-tools server at this endpoint, sealing for `turn`. */
-  return async function routed(meta: Fields | undefined, sessionId: string, turn: Sealing) {
+  return async function routed(meta: Fields | undefined, sessionId: string, turn: Bound) {
     const servers = meta?.[SERVERS]
 
     if (!Array.isArray(servers)) return meta
