@@ -27,7 +27,7 @@ const (
 	lateWait = 300 * time.Millisecond
 	// Missing packets are asked for this often, until they come.
 	nackEvery = 50 * time.Millisecond
-	// While packets are held, the track is read again this often: Pion hands over a packet sent again
+	// While packets are missing, the track is read again this often: Pion hands over a packet sent again
 	// only when a read starts, and would leave it until the next picture otherwise.
 	readEvery = 5 * time.Millisecond
 	// More packets than this held behind a gap give up on it at once.
@@ -202,20 +202,25 @@ func (v *Viewer) read(track *webrtc.TrackRemote) {
 	v.mu.Unlock()
 	var units assembler
 	for {
+		// A still screen sends nothing more, so neither a gap nor a keyframe can wait for the next packet.
 		var deadline time.Time
-		if len(units.pending) > 0 {
+		if units.gap() {
 			deadline = time.Now().Add(readEvery)
+		} else if units.waitKey {
+			deadline = time.Now().Add(askEvery)
 		}
 		_ = track.SetReadDeadline(deadline)
 		packet, _, err := track.ReadRTP()
 		var timeout net.Error
-		if errors.As(err, &timeout) && timeout.Timeout() {
-			continue
-		}
-		if err != nil {
+		var whole []unit
+		if err == nil {
+			whole = units.push(packet, time.Now())
+		} else if errors.As(err, &timeout) && timeout.Timeout() {
+			whole = units.release(time.Now())
+		} else {
 			return
 		}
-		for _, u := range units.push(packet, time.Now()) {
+		for _, u := range whole {
 			v.l.Frame(u.data, u.key)
 		}
 		if units.waitKey {
@@ -230,8 +235,8 @@ type unit struct {
 }
 
 // assembler puts packets back in order into access units, each ending with the packet whose marker
-// bit is set (RFC 6184 5.1). A gap holds the units after it until its packets come or the packet
-// after it has waited for lateWait; then the unit with the gap is dropped, and so is every unit
+// bit is set (RFC 6184 5.1). A gap holds the units after it until its packets come or it is older
+// than lateWait; then the unit with the gap is dropped, and so is every unit
 // until a keyframe.
 type assembler struct {
 	started bool
@@ -243,7 +248,7 @@ type assembler struct {
 
 type held struct {
 	*rtp.Packet
-	since time.Time
+	since time.Time // when this packet or a later one first came, so the age of a gap right before it
 }
 
 func (a *assembler) push(p *rtp.Packet, now time.Time) []unit {
@@ -255,12 +260,29 @@ func (a *assembler) push(p *rtp.Packet, now time.Time) []unit {
 	if int16(seq-a.next) < 0 || a.pending[seq] != nil {
 		return nil
 	}
-	a.pending[seq] = &held{p, now}
+	h := &held{p, now}
+	for later := seq + 1; int16(a.last-later) >= 0; later++ {
+		if a.pending[later] != nil {
+			h.since = a.pending[later].since
+			break
+		}
+	}
+	a.pending[seq] = h
 	if int16(seq-a.last) > 0 {
 		a.last = seq
 	}
+	return a.release(now)
+}
+
+// gap tells whether a packet before the newest one is missing.
+func (a *assembler) gap() bool {
+	return a.last-a.next+1 != uint16(len(a.pending))
+}
+
+// release gives the whole units that are ready, after giving up on every gap that is too old.
+func (a *assembler) release(now time.Time) []unit {
 	out := a.take(nil)
-	for len(a.pending) > 0 && int(a.last-a.next)+1 != len(a.pending) {
+	for a.gap() {
 		after := a.next
 		for a.pending[after] != nil {
 			after++

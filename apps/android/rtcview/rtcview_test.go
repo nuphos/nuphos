@@ -184,6 +184,24 @@ func TestAssemblerDropsAllOldGapsAtOnce(t *testing.T) {
 	}
 }
 
+func TestAssemblerDoesNotStartTheTimeOfAGapAgain(t *testing.T) {
+	var a assembler
+	now := time.Unix(0, 0)
+	for _, p := range packets(picture(true, 100, 1), 0, 8) {
+		a.push(p, now)
+	}
+	unit := packets(picture(false, 9000, 2), a.next, 9)
+	// All but the first and the last are lost, and come again last first.
+	a.push(unit[0], now)
+	for i := len(unit) - 1; i > 0 && !a.waitKey; i-- {
+		a.push(unit[i], now)
+		now = now.Add(100 * time.Millisecond)
+	}
+	if waited := now.Sub(time.Unix(0, 0)); !a.waitKey || waited > lateWait+200*time.Millisecond {
+		t.Fatalf("after %v, given up: %v", waited, a.waitKey)
+	}
+}
+
 func TestKeyframe(t *testing.T) {
 	if !keyframe(picture(true, 10, 1)) || keyframe(picture(false, 10, 1)) || keyframe(sps) {
 		t.Fatal("wrong")
@@ -194,15 +212,19 @@ func TestKeyframe(t *testing.T) {
 type lossy struct {
 	interceptor.NoOp
 	lose atomic.Bool
+	gone atomic.Bool // what is sent again is lost too
 }
 
 func (l *lossy) NewInterceptor(string) (interceptor.Interceptor, error) { return l, nil }
 
-func (l *lossy) BindLocalStream(_ *interceptor.StreamInfo, w interceptor.RTPWriter) interceptor.RTPWriter {
+func (l *lossy) BindLocalStream(info *interceptor.StreamInfo, w interceptor.RTPWriter) interceptor.RTPWriter {
 	return interceptor.RTPWriterFunc(func(h *rtp.Header, payload []byte, a interceptor.Attributes) (int, error) {
 		// Neither the first nor the last part of a NAL unit sent in parts (FU-A, RFC 6184 5.8).
 		inside := payload[0]&0x1f == 28 && payload[1]&0xc0 == 0
 		if inside && l.lose.CompareAndSwap(true, false) {
+			return len(payload), nil
+		}
+		if l.gone.Load() && h.SSRC != info.SSRC {
 			return len(payload), nil
 		}
 		return w.Write(h, payload, a)
@@ -406,6 +428,37 @@ func TestViewerShowsAFrameOnceItsLostPacketComesAgain(t *testing.T) {
 			if c.link.lose.Load() || !bytes.Equal(got.data, annexB(next)) {
 				t.Fatal("not the frame that lost a packet")
 			}
+			return
+		}
+	}
+}
+
+func TestViewerAsksForAKeyframeWhenALostPacketNeverComes(t *testing.T) {
+	c := connect(t)
+	for len(c.events.frames) == 0 {
+		_ = c.track.WriteSample(media.Sample{Data: picture(true, 3000, 1), Duration: time.Second / 30})
+		time.Sleep(20 * time.Millisecond)
+	}
+	for len(c.pli) > 0 {
+		<-c.pli
+	}
+	c.link.gone.Store(true)
+	c.link.lose.Store(true)
+	if err := c.track.WriteSample(media.Sample{Data: picture(false, 5000, 2), Duration: time.Second / 30}); err != nil {
+		t.Fatal(err)
+	}
+	// No packet follows, as on a screen that no longer changes. The first request may be lost too.
+	wait(t, c.pli)
+	wait(t, c.pli)
+	if err := c.track.WriteSample(media.Sample{Data: picture(true, 3000, 3), Duration: time.Second / 30}); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		got := wait(t, c.events.frames)
+		if !got.key {
+			t.Fatal("the frame that lost a packet was shown")
+		}
+		if bytes.Equal(got.data, annexB(picture(true, 3000, 3))) {
 			return
 		}
 	}
