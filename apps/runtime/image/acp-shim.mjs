@@ -220,6 +220,8 @@ export const PROVIDERS = {
     command: ['opencode', 'acp'],
     home: (providerHome, sessionHome, env, session, opened) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // Its errors name the cause only in its log (runShim's readAgentLog).
+      OPENCODE_PRINT_LOGS: '1',
       // Until the conversation allows the folder's own OpenCode settings.
       ...(opened && !opened.ask ? {} : { OPENCODE_DISABLE_PROJECT_CONFIG: '1' }),
       // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
@@ -786,6 +788,27 @@ export function nuphosToolsProblem(servers, timeoutMs = 15_000) {
   })
 }
 
+/** The innermost cause in the `error` field of an ERROR line of OpenCode's log. */
+function openCodeLoggedCause(line) {
+  const start = line.indexOf(' error="')
+  if (start < 0 || !/^timestamp=\S+ level=ERROR /u.test(line)) return
+  const rest = line.slice(start + ' error="'.length)
+  // The quotes inside are escaped, so the first bare one ends the field.
+  const end = rest.search(/(?<!\\)"(?: |$)/u)
+  if (end < 0) return
+  const field = rest.slice(0, end)
+  // Each wrapping error adds a "(cause: …)". Only a named error on one line that ends the field
+  // is taken, so that nothing else of an unexpected shape comes along.
+  const at = field.lastIndexOf('(cause: ')
+  const tail = field.slice(at + '(cause: '.length)
+  if (at < 0 || tail.length > 1000 || tail.includes('\\n')) return
+
+  return /^(\w*Error: .+?)[)\]]+$/u
+    .exec(tail)?.[1]
+    .slice(0, 300)
+    .replace(/\\(["\\])/gu, '$1')
+}
+
 export function runShim({
   provider,
   input = process.stdin,
@@ -797,7 +820,12 @@ export function runShim({
     return spawn(launch.file, launch.args, {
       cwd,
       env,
-      stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
+      stdio: [
+        'pipe',
+        'pipe',
+        provider === 'opencode' ? 'pipe' : 'inherit',
+        ...(handoff ? ['pipe'] : []),
+      ],
       shell: launch.shell,
       windowsHide: true,
     })
@@ -1021,6 +1049,18 @@ export function runShim({
   let warmSession
   let warming
 
+  // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
+  // "OpenCode service failure", and the cause is in its log.
+  let logged
+  const readAgentLog = (stream) =>
+    createInterface({ input: stream }).on('line', (line) => {
+      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+      // It prints its whole log for this; only the extracted cause is passed on.
+      const cause = openCodeLoggedCause(line)
+      if (!cause) return
+      log(`OpenCode error: ${cause}`)
+      logged = { cause, at: Date.now() }
+    })
   const start = async (env, failedStarts = 0) => {
     const previous = agent
 
@@ -1061,6 +1101,7 @@ export function runShim({
       warm,
       folder,
     )
+    if (child.stderr) readAgentLog(child.stderr)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1173,6 +1214,16 @@ export function runShim({
       pendingInstructions.set(sessionId, givenInstructions.get(sessionId))
   }
   const fromAgent = (message) => {
+    if (
+      message.error?.message?.endsWith('OpenCode service failure') &&
+      Date.now() - logged?.at < 5000
+    ) {
+      message = {
+        ...message,
+        error: { ...message.error, message: `${message.error.message}: ${logged.cause}` },
+      }
+      logged = undefined
+    }
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
     if (sessionId) {

@@ -306,8 +306,7 @@ describe('persisted UIMessage history across ai major versions', () => {
     )
   })
 
-  test('a tool defined with tool() runs through the adapter and streams frames the ai runtime folds into the same message', async () => {
-    const frames: Record<string, unknown>[] = []
+  test('a tool defined with tool() runs through the adapter, and the ai runtime folds its call into the same message', async () => {
     const lookup = tool({
       description: 'Look up a node',
       inputSchema: z.object({ node: z.string(), verbose: z.boolean().default(false) }),
@@ -327,13 +326,7 @@ describe('persisted UIMessage history across ai major versions', () => {
     })
     const module = toolModuleFromAiSdkTools(
       { lookup, failing },
-      {
-        publish: (_ctx, value) => {
-          frames.push(value)
-
-          return Promise.resolve()
-        },
-      },
+      { publish: () => Promise.resolve() },
     )
 
     expect(module.definitions).toEqual([
@@ -367,18 +360,32 @@ describe('persisted UIMessage history across ai major versions', () => {
     expect(bad.isError).toBe(true)
     expect((bad.content[0] as { text: string }).text).toContain('backend unavailable')
 
-    const callIds = frames.map((f) => String(f.toolCallId))
+    // The frames a turn streams for the runtime's own calls to these two tools.
+    const callIds = ['call-1', 'call-2'] as const
+    const output = JSON.parse((ok.content[0] as { text: string }).text) as unknown
+    const errorText = 'backend unavailable'
+    const frames = [
+      {
+        type: 'tool-input-available',
+        toolCallId: callIds[0],
+        toolName: 'lookup',
+        input: { node: 'a' },
+      },
+      { type: 'tool-output-available', toolCallId: callIds[0], output },
+      { type: 'tool-input-available', toolCallId: callIds[1], toolName: 'failing', input: {} },
+      { type: 'tool-output-error', toolCallId: callIds[1], errorText },
+    ]
 
     // Our own live-turn reader, the one read_conversation uses mid-turn.
     expect(liveTurnParts(frames.map(frame))).toEqual([
       {
         type: 'tool',
-        id: callIds[0]!,
+        id: callIds[0],
         name: 'lookup',
         input: { node: 'a' },
         output: expect.objectContaining({ healthy: true }),
       },
-      { type: 'tool', id: callIds[2]!, name: 'failing', input: {}, output: 'backend unavailable' },
+      { type: 'tool', id: callIds[1], name: 'failing', input: {}, output: 'backend unavailable' },
     ])
 
     // The SDK's stream reader over the very same frames, framed as one assistant turn.
@@ -430,7 +437,7 @@ describe('persisted UIMessage history across ai major versions', () => {
       },
       {
         type: 'tool-failing',
-        toolCallId: callIds[2],
+        toolCallId: callIds[1],
         state: 'output-error',
         input: {},
         output: undefined,
@@ -456,7 +463,7 @@ describe('persisted UIMessage history across ai major versions', () => {
       },
       {
         type: 'tool-failing',
-        toolCallId: callIds[2],
+        toolCallId: callIds[1],
         state: 'output-error',
         input: {},
         errorText: 'backend unavailable',

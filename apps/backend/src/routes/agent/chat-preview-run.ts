@@ -13,6 +13,7 @@ import { bindPreviewRunFrameBridge } from '@/lib/claude-code-preview/run-frame-b
 import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 
+import { consumePreviewToolPresentation } from './chat-preview-tool-update'
 import {
   appendAgentRunDone,
   appendAgentRunError,
@@ -23,12 +24,12 @@ import {
 } from './run-frames'
 import { createAgentRun, registerAgentRun } from './run-registry'
 
+import type { createPreviewToolLog } from './chat-preview-tool-log'
 import type { AgentChatBody, AgentRun } from './types'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { PendingUserMessage } from '@/lib/agent/pending-messages'
 import type { PreviewDecision, PreviewWait } from '@/lib/claude-code-preview/decision-waiter'
 import type { TurnUsageReport } from '@/lib/claude-code-preview/preview-agent-update'
-import type { PreviewFrameConsumer } from '@/lib/claude-code-preview/run-frame-bridge'
 import type { TeamRuntimeEndpoint } from '@/lib/claude-code-preview/team-openab-runtime'
 import type { UIMessage } from 'ai'
 
@@ -175,7 +176,6 @@ export type PreviewRunState = {
   onPause: (wait: PreviewWait) => void
   /** Moves the turn onto the decider's stream; true when a new run took over. */
   onResume: (decision: PreviewDecision) => boolean
-  consumeFrames: (consumer: PreviewFrameConsumer) => void
   /** Closes the current run: turn-complete, or `error` in its place, then done. */
   finish: (error?: unknown) => void
   /** Drops the frame-bridge subscription without closing the run. */
@@ -192,17 +192,17 @@ export function createPreviewRunState(args: {
   run: AgentRun
   userId: string
   sessionId: string
+  tools: ReturnType<typeof createPreviewToolLog>
 }): PreviewRunState {
   let current = args.run
   let handedOff = false
   // Every stream the turn has run on. The bridge and the watcher both report each answer, and
   // two answers can come before the watcher looks again: a stream already left is not taken back.
   const streams = new Set([current.streamId])
-  let frameConsumer: PreviewFrameConsumer | undefined
   const bindCurrent = () =>
-    bindPreviewRunFrameBridge(current, args.userId, args.sessionId, (frame) => {
-      return frameConsumer ? frameConsumer(frame) : false
-    })
+    bindPreviewRunFrameBridge(current, args.userId, args.sessionId, (frame) =>
+      consumePreviewToolPresentation(emit, args.tools, frame),
+    )
   let unbind = bindCurrent()
   const turnAbort = new AbortController()
   const follow = (run: AgentRun) => {
@@ -230,9 +230,6 @@ export function createPreviewRunState(args: {
     signal: turnAbort.signal,
     handedOff: () => handedOff,
     emit,
-    consumeFrames: (consumer) => {
-      frameConsumer = consumer
-    },
     onPause: (wait) => {
       if (current.done) return
       // The desktop reads the parked card from the last assistant message once

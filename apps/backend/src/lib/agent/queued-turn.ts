@@ -51,6 +51,15 @@ async function ready(userId: string, sessionId: string, target: AgentConversatio
   return { detached: state.state === 'disconnected' }
 }
 
+/** Someone removed from the conversation or the team since sending no longer speaks in it. */
+async function stillSpeaksIn(target: AgentConversation, actorUserId: string) {
+  const member =
+    actorUserId === target.userId ||
+    (Boolean(target.teamId) && (await getTeamMembership(actorUserId, target.teamId ?? '')) !== null)
+
+  return member && (await canReplyIn(target, actorUserId))
+}
+
 /**
  * The runtime did not answer, so a turn started now would fail. Its head waits for the
  * runtime to reattach, as it does for an offline computer; after the same grace its
@@ -68,7 +77,10 @@ async function holdForReattach(
   const actorId = first.actorUserId ?? target.userId
 
   // Past the grace, a person's send moves to the fallback agent, as a new one would.
-  if (near || (waiting && (await movedToFallback(target, actorId)))) {
+  if (
+    near ||
+    (waiting && (await stillSpeaksIn(target, actorId)) && (await movedToFallback(target, actorId)))
+  ) {
     await requeueTurnQueue(target.userId, target.sessionId, rest, first, {
       waiting,
       // Moved, it gets that agent's grace.
@@ -230,12 +242,7 @@ async function launchChat(
   const actorUserId = item.actorUserId ?? target.userId
   const fields = { user_id: target.userId, session_id: target.sessionId, message_id: item.id }
 
-  // Someone removed from the conversation or the team since sending no longer speaks in it.
-  const member =
-    actorUserId === target.userId ||
-    (Boolean(target.teamId) && (await getTeamMembership(actorUserId, target.teamId ?? '')) !== null)
-
-  if (!member || !(await canReplyIn(target, actorUserId))) {
+  if (!(await stillSpeaksIn(target, actorUserId))) {
     logEvent('warn', 'agent.pending_messages.queued_dropped', { ...fields, reason: 'no_access' })
     if (!(await takePendingUserMessages(target.userId, target.sessionId, [item])).length)
       return false

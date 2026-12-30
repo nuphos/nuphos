@@ -35,7 +35,9 @@ const kept: unknown[] = []
 
 // Agent `a` is out of reach; `b` is its fallback.
 useRedis({ withRedis: async () => null, claimRun: async () => true })
-useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
+useIdentity({
+  getTeamMembership: async (userId) => (userId === 'other' ? null : ({ role: 'MEMBER' } as never)),
+})
 useBoxWake({ wakeOfflineBox: async () => false })
 useSessionExecutionState({
   conversationExecutionState: async (target) =>
@@ -88,8 +90,8 @@ useConversationRuntimeMove({
 })
 
 /** A person's send that has waited on its computer past the grace. */
-const outwaited = () => ({
-  ...buildPendingUserMessage({ renderedText: 'fix it', source: 'app', actorUserId: OWNER }),
+const outwaited = (actorUserId = OWNER) => ({
+  ...buildPendingUserMessage({ renderedText: 'fix it', source: 'app', actorUserId }),
   chat: {
     streamId: 'stream',
     message: {
@@ -157,6 +159,16 @@ test('with no fallback that will take it, the sender is told it was not sent', a
   await enqueuePendingUserMessage(OWNER, SESSION, outwaited())
   await startQueuedTurn(OWNER, SESSION)
 
+  expect(launchedOn).toEqual([])
+  expect(await listPendingUserMessages(OWNER, SESSION)).toEqual([])
+  expect(JSON.stringify(kept)).toContain('was not sent')
+})
+
+test('a waiting send that would not be launched leaves the conversation on its agent', async () => {
+  await enqueuePendingUserMessage(OWNER, SESSION, outwaited('other'))
+  await startQueuedTurn(OWNER, SESSION)
+
+  expect(conversation.runtimeId).toBe('a')
   expect(launchedOn).toEqual([])
   expect(await listPendingUserMessages(OWNER, SESSION)).toEqual([])
   expect(JSON.stringify(kept)).toContain('was not sent')

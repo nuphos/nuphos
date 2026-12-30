@@ -16,7 +16,8 @@ function failureMessage(state: RuntimeExecution): string {
 
 /**
  * Why a Bot's own chat got no reply (#7045): its last turn failed, which the sidebar's alert mark
- * says only in its tooltip. Only the cause is named, never the provider's text. A lost or
+ * says only in its tooltip. Only the cause is named, never the provider's text, except to the owner
+ * of a custom agent: it is their own program, and only its words say what to fix. A lost or
  * outdated connection is the reachability banner's to say. The owner picks another runtime right
  * from the banner; with none to move to, it opens the runtime settings instead.
  */
@@ -28,14 +29,22 @@ export function failedReplyNotice(
   if (!state || state.state === 'disconnected' || state.state === 'unsupported') return undefined
   if (chatRowIndicator(state, false) !== 'error') return undefined
   const cause = failedReplyCause(failureMessage(state))
+  // The backend's `said`: the words of a failure only the owner's own program can explain.
+  const outcome = state.lastOutcome as { error?: { said?: string } | null } | null | undefined
+  const ownWords = owned && runtime?.value?.provider === 'custom' ? outcome?.error?.said : undefined
+  const said = t('Couldn’t reply: {reason}', {
+    reason: ownWords ?? failedReplyReason(cause),
+  })
+  const hint = t(
+    'Each conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.',
+  )
   const notice = {
     kind: 'failed' as const,
-    text: t('Couldn’t reply: {reason}', { reason: failedReplyReason(cause) }),
+    text: ownWords ? `${said}\n${hint}` : said,
     action: null,
   }
 
-  // Too long a conversation is not the runtime's fault: another one would fail it too.
-  if (!owned || !runtime?.onSelect || cause === 'context_too_long') return notice
+  if (!owned || !runtime?.onSelect) return notice
   const elsewhere = runtime.options?.some(
     (instance) => instance.id !== runtime.value?.id && !instance.deletion && usable(instance),
   )
