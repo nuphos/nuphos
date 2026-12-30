@@ -127,8 +127,8 @@ class InboxQuestionLinksFixtureDeviceTest {
         dark = true
         shot("inbox-decision-link-sheet-dark")
         compose.onNodeWithTag("entity.sheet.done").performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("decision-title").assertTextEquals("Which day should it go out?").assertIsDisplayed()
         assertEquals("Nothing is handed to the system", emptyList<String>(), leftTheApp.toList())
     }
 
@@ -140,7 +140,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         assertEquals(1, answered.size)
         assertTrue(answered.single(), answered.single().endsWith("/conversations/notes/decisions/q-links/answer"))
         assertTrue(sentBodies.single(), sentBodies.single().contains("\"answeredIn\":\"inbox\""))
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithContentDescription("Close question").performClick()
         compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
         compose.onAllNodesWithText("Publish the release notes?").assertCountEquals(0)
     }
@@ -150,7 +150,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         openLinkedCards(accessible = true)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Publish").performClick()
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithContentDescription("Close question").performClick()
         val failed = inst.targetContext.getString(R.string.chats_question_send_failed, "").trim()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(failed, substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Publish the release notes?").assertIsDisplayed()
@@ -165,7 +165,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         dark = true
         shot("inbox-decision-link-unavailable-dark")
         compose.onNodeWithTag("entity.sheet.done").performClick()
-        compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
+        compose.onNodeWithTag("decision-title").assertTextEquals("Which day should it go out?").assertIsDisplayed()
     }
 
     /** Opens a question whose body links to the card q-links, listed only when the viewer may see it, and taps the link. */
@@ -193,7 +193,8 @@ class InboxQuestionLinksFixtureDeviceTest {
         compose.onNodeWithText("Which day should it go out?").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("the release notes", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
-        tap("the release notes")
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        tap("the release notes", inSheet = true)
     }
 
     /** What the chat's handler and the system's were each given. */
