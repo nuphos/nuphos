@@ -90,10 +90,10 @@ const CLAUDE_AUTH_FAILED =
  * Anthropic API key's own spend limit, OpenCode's newer `Free usage exceeded`, an OpenRouter
  * balance too low for the request (`This request requires more credits, or fewer max_tokens.` or
  * `Prompt tokens limit exceeded`) and DeepSeek's 402 as DeepSeek Harness fails the turn
- * (`turn failed: Insufficient Balance`).
+ * (`turn failed: Insufficient Balance`), and Codex's API account out of quota (`Quota exceeded.`).
  */
 const CREDITS_EXHAUSTED =
-  /^(?:Your workspace is out of credits|(?:API Error: 400 )?You have reached your specified (?:[\w-]+ )?API usage limits|(?:turn failed: )?Insufficient Balance|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
+  /^(?:Your workspace is out of credits|(?:API Error: 400 )?You have reached your specified (?:[\w-]+ )?API usage limits|(?:turn failed: )?Insufficient Balance|Quota exceeded\. Check your plan and billing details|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits|Prompt tokens limit exceeded))\b/u
 /**
  * Claude Code signed in with a Claude subscription it can no longer use (plan ended, payment past
  * due), kept apart like CREDITS_EXHAUSTED. Adapters that send it also add `errorKind` on a `> `
@@ -178,11 +178,12 @@ export function isRuntimeAuthRequired(error: unknown): boolean {
 }
 
 /**
- * No wait ends these: Anthropic holds the account until its holder verifies it, and an OpenRouter
- * key past its total limit has no reset, unlike a daily, weekly or monthly one.
+ * No wait ends these: Anthropic holds the account until its holder verifies it, an OpenRouter key
+ * past its total limit has no reset (unlike a daily, weekly or monthly one), and Codex's
+ * `Quota exceeded` is an API account that needs billing.
  */
 export const NEVER_RESETS =
-  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|(?:The model provider refused the request: )?(?:Key limit exceeded \(total limit\)|(?:This request requires more credits|Prompt tokens limit exceeded)\b.*\badjust the key['’]s total limit\b))/u
+  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|Quota exceeded\. Check your plan and billing details\b|(?:The model provider refused the request: )?(?:Key limit exceeded \(total limit\)|(?:This request requires more credits|Prompt tokens limit exceeded)\b.*\badjust the key['’]s total limit\b))/u
 
 export const RUNTIME_USAGE_EXHAUSTED_CODE = 'runtime_usage_exhausted'
 
