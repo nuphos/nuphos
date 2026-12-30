@@ -116,6 +116,9 @@ class ChannelArtifactFixtureDeviceTest {
         shot("channel-artifact-card.png")
         compose.onNodeWithTag("artifact-card", useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { shown("artifact-page") }
+        Thread.sleep(1_500) // A page takes longer to draw than a card.
         shot("channel-artifact-open.png")
+        compose.onNodeWithTag("tool-card-close").assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { !shown("tool-card-panel") }
     }
 }
