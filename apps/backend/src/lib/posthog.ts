@@ -51,6 +51,8 @@ function getClient(): PostHog | null {
   return client
 }
 
+export const isPostHogConfigured = (): boolean => Boolean(config.posthog.apiKey)
+
 function contextValue(context: Context | undefined, key: string): string | undefined {
   if (!context) return undefined
   const value = (context as Context & { get(name: string): unknown }).get(key)
