@@ -6,7 +6,11 @@ import { teams } from '@/lib/identity/shared'
 import { dashboardPanels, dashboardPanelSnapshots, nuphosDashboards } from '@/models'
 import { boards, ensureBoardIndexes } from '@/models/boards'
 
-import { convertDashboards } from '../../../scripts/convert-dashboards-to-boards'
+import {
+  convertDashboard,
+  convertDashboards,
+  parseArguments,
+} from '../../../scripts/convert-dashboards-to-boards'
 
 import { headCode, resolveParams } from './exec/params'
 
@@ -113,12 +117,69 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
     const source = await nuphosDashboards().findOne({ _id: shared._id })
 
     expect(source?.convertedAt).toBeInstanceOf(Date)
-    expect(source?.cadence).toBeUndefined()
+    expect(source?.cadence).toBe('daily')
     expect(source?.nextRefreshAt).toBeUndefined()
 
     // A Board deleted since is not brought back.
     await boards().deleteOne({ _id: shared._id })
     expect(await run(true)).toMatchObject({ converted: 0, private: 1, empty: 1 })
     expect(await saved()).toEqual([])
+  })
+
+  test('a Dashboard made private after it was listed is not converted', async () => {
+    const later = dashboard({ cadence: 'daily', nextRefreshAt: now })
+
+    await nuphosDashboards().insertOne(later)
+    await dashboardPanels().insertOne(panel(later))
+    await nuphosDashboards().updateOne({ _id: later._id }, { $set: { visibility: 'personal' } })
+
+    expect(await convertDashboard(later._id, true)).toBeNull()
+    expect(await saved()).toEqual([])
+    expect((await nuphosDashboards().findOne({ _id: later._id }))?.nextRefreshAt).toEqual(now)
+    await nuphosDashboards().deleteOne({ _id: later._id })
+  })
+
+  test('a failed Board write leaves the Dashboard as it was, and a rerun takes its latest', async () => {
+    const retried = dashboard({ cadence: 'daily', nextRefreshAt: now })
+    const source = panel(retried)
+
+    await nuphosDashboards().insertOne(retried)
+    await dashboardPanels().insertOne(source)
+    // Something else already holds the id, so the insert fails.
+    await boards().insertOne({
+      _id: retried._id,
+      teamId: TEAM.toHexString(),
+      title: 'In the way',
+      html: '',
+      botId: null,
+      items: [],
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    expect(await run(true)).toMatchObject({ converted: 0, failed: 1 })
+    const untouched = await nuphosDashboards().findOne({ _id: retried._id })
+
+    expect(untouched?.convertedAt).toBeUndefined()
+    expect(untouched?.nextRefreshAt).toEqual(now)
+
+    await boards().deleteOne({ _id: retried._id })
+    await dashboardPanels().updateOne(
+      { _id: source._id },
+      { $set: { 'versions.0.code': 'emit(2)' } },
+    )
+
+    expect(await run(true)).toMatchObject({ converted: 1, failed: 0 })
+    expect((await saved())[0]!.runners![0]!.code).toContain('emit(2)')
+  })
+
+  test('arguments that could widen the run are refused', () => {
+    const team = TEAM.toHexString()
+
+    expect(parseArguments([])).toEqual({ apply: false })
+    expect(parseArguments(['--apply', `--team=${team}`])).toEqual({ apply: true, teamId: TEAM })
+    expect(parseArguments(['--apply', '--team', team])).toEqual({ apply: true, teamId: TEAM })
+    for (const bad of [['--team'], ['--team='], ['--team', 'acme'], ['--tean', team], [team]])
+      expect(() => parseArguments(['--apply', ...bad])).toThrow()
   })
 })
