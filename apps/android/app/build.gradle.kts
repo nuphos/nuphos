@@ -250,7 +250,7 @@ dependencies {
     baselineProfile(project(":baselineprofile"))
     // Debug builds only: reports leaked activities, fragments and view models as a notification.
     debugImplementation(libs.leakcanary.android)
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-messaging")
     // Firebase Play Services transitively includes an old Fragment; ActivityResult requires >=1.3.
     implementation(libs.androidx.fragment)
