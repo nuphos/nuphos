@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
 import { BACKGROUND_WORK_LOST_NOTICE, BACKGROUND_WORK_UNCERTAIN_NOTICE } from './background-work'
+import { CUSTOM_AGENT_HOME_HINT } from './custom-agent-interruption'
 import { attachmentFailure } from './local-attachments'
 import { OpenAbConnectionLostError, OpenAbRpcError } from './openab-acp-errors'
 import {
@@ -344,6 +345,25 @@ describe('interrupted preview turns', () => {
       })
       expect(classifyPreviewInterruption(new Error(error), true).reason).toBe('cancelled')
     }
+  })
+  test("shows a custom agent's own error, with where its sign-in goes", () => {
+    const error = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nturn failed: Provider is not configured: acme-cloud',
+      -32603,
+    )
+
+    expect(classifyPreviewInterruption(error, false, 'custom')).toEqual({
+      reason: 'error',
+      message: `turn failed: Provider is not configured: acme-cloud\n${CUSTOM_AGENT_HOME_HINT}`,
+    })
+    expect(classifyPreviewInterruption(error, false, 'claude-code').message).toBe(
+      'The agent failed before it could answer.',
+    )
+    // A failure that did not come from the program, or a stop, keeps its own words.
+    expect(classifyPreviewInterruption(new Error('socket closed'), false, 'custom').message).toBe(
+      'The agent failed before it could answer.',
+    )
+    expect(classifyPreviewInterruption(error, true, 'custom').reason).toBe('cancelled')
   })
   test('classifies the cause from the abort flag and error text', () => {
     const cancelled = classifyPreviewInterruption(

@@ -1829,6 +1829,7 @@
   "EKS Clusters": "คลัสเตอร์ EKS",
   "Each Bot or Task that asked is told you won't answer.": "บอทหรืองานที่ถามแต่ละรายการจะได้รับแจ้งว่าคุณจะไม่ตอบ",
   "Each channel has one Bot, which reads every message there and answers in Slack. A team administrator connects channels; a member chooses their own Bot for a channel without a teammate’s.": "แต่ละช่องมี Bot หนึ่งตัว ซึ่งอ่านทุกข้อความในช่องนั้นและตอบใน Slack ผู้ดูแลทีมเป็นผู้เชื่อมต่อช่อง ส่วนสมาชิกเลือก Bot ของตัวเองให้ช่องที่ไม่มี Bot ของเพื่อนร่วมทีมได้",
+  "Each conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.": "แต่ละการสนทนาจะให้โปรแกรม Custom ACP มี HOME ของตัวเอง หากต้องการใช้การลงชื่อเข้าใช้หรือการตั้งค่าเดิม ให้ชี้ไปยังโฟลเดอร์คอนฟิกในสภาพแวดล้อมของรันไทม์",
   "Each item stays shared with at least one computer. Add another before removing this one.": "แต่ละรายการต้องแชร์กับคอมพิวเตอร์อย่างน้อยหนึ่งเครื่อง เพิ่มอีกเครื่องก่อนนำเครื่องนี้ออก",
   "Each panel you check is pinned to the home page as a card of its own.": "แผงที่คุณเลือกแต่ละแผงจะถูกปักหมุดในหน้าแรกเป็นการ์ดของตัวเอง",
   "Each person signs in with their own account.": "แต่ละคนลงชื่อเข้าใช้ด้วยบัญชีของตัวเอง",

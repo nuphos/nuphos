@@ -11,12 +11,16 @@ import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 function failureMessage(state: RuntimeExecution): string {
   const error = (state.lastOutcome as { error?: { message?: unknown } } | null | undefined)?.error
 
-  return typeof error?.message === 'string' ? error.message : ''
+  // Without openab's `**Internal Error** (code: N)` display wrapper.
+  return typeof error?.message === 'string'
+    ? error.message.replace(/^\*\*[^*\n]+\*\* \(code: -?\d+\)\n/u, '')
+    : ''
 }
 
 /**
  * Why a Bot's own chat got no reply (#7045): its last turn failed, which the sidebar's alert mark
- * says only in its tooltip. Only the cause is named, never the provider's text. A lost or
+ * says only in its tooltip. Only the cause is named, never the provider's text, except to the owner
+ * of a custom agent: it is their own program, and only its words say what to fix. A lost or
  * outdated connection is the reachability banner's to say. The owner picks another runtime right
  * from the banner; with none to move to, it opens the runtime settings instead.
  */
@@ -27,10 +31,22 @@ export function failedReplyNotice(
 ): RuntimeControl['offlineAgent'] {
   if (!state || state.state === 'disconnected' || state.state === 'unsupported') return undefined
   if (chatRowIndicator(state, false) !== 'error') return undefined
-  const cause = failedReplyCause(failureMessage(state))
+  const message = failureMessage(state)
+  const cause = failedReplyCause(message)
+  const ownWords =
+    owned &&
+    message !== '' &&
+    runtime?.value?.provider === 'custom' &&
+    (cause === 'other' || cause === 'auth')
+  const said = t('Couldn’t reply: {reason}', {
+    reason: ownWords ? message : failedReplyReason(cause),
+  })
+  const hint = t(
+    'Each conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.',
+  )
   const notice = {
     kind: 'failed' as const,
-    text: t('Couldn’t reply: {reason}', { reason: failedReplyReason(cause) }),
+    text: ownWords ? `${said}\n${hint}` : said,
     action: null,
   }
 

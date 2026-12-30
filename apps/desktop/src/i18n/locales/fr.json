@@ -1829,6 +1829,7 @@
   "EKS Clusters": "Clusters EKS",
   "Each Bot or Task that asked is told you won't answer.": "Chaque Bot ou Tâche ayant posé la question sera informé que vous ne répondrez pas.",
   "Each channel has one Bot, which reads every message there and answers in Slack. A team administrator connects channels; a member chooses their own Bot for a channel without a teammate’s.": "Chaque canal a un Bot, qui lit tous les messages du canal et répond dans Slack. Un administrateur de l’équipe connecte les canaux ; un membre choisit son propre Bot pour un canal qui n’a pas encore celui d’un coéquipier.",
+  "Each conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.": "Chaque conversation donne à un programme Custom ACP son propre HOME. Pour réutiliser sa connexion ou ses réglages, indiquez-lui son dossier de configuration dans l’Environnement du runtime.",
   "Each item stays shared with at least one computer. Add another before removing this one.": "Chaque élément reste partagé avec au moins un ordinateur. Ajoutez-en un autre avant de retirer celui-ci.",
   "Each panel you check is pinned to the home page as a card of its own.": "Chaque panneau coché est épinglé sur la page d’accueil sous forme de carte distincte.",
   "Each person signs in with their own account.": "Chaque personne se connecte avec son propre compte.",
