@@ -34,6 +34,7 @@ import (
 	"github.com/pion/interceptor/pkg/cc"
 	"github.com/pion/interceptor/pkg/gcc"
 	"github.com/pion/rtcp"
+	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
@@ -308,10 +309,38 @@ func api(estimates chan<- cc.BandwidthEstimator) (*webrtc.API, error) {
 	if err := webrtc.ConfigureNack(m, r); err != nil {
 		return nil, err
 	}
+	if err := m.RegisterHeaderExtension(webrtc.RTPHeaderExtensionCapability{URI: playoutDelay}, webrtc.RTPCodecTypeVideo); err != nil {
+		return nil, err
+	}
+	r.Add(&atOnce{})
 	if err := webrtc.ConfigureRTCPReports(r); err != nil {
 		return nil, err
 	}
 	return webrtc.NewAPI(webrtc.WithMediaEngine(m), webrtc.WithInterceptorRegistry(r)), nil
+}
+
+// playoutDelay says how long a viewer may hold a frame before it shows it: a shortest and a longest
+// time, 12 bits each. Unless told, a browser holds each one for a while to play them evenly, which
+// suits a call but makes a desktop feel slow.
+const playoutDelay = "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay"
+
+// atOnce asks for no such delay, on every packet, if the viewer knows the extension.
+type atOnce struct{ interceptor.NoOp }
+
+func (a *atOnce) NewInterceptor(string) (interceptor.Interceptor, error) { return a, nil }
+
+func (*atOnce) BindLocalStream(info *interceptor.StreamInfo, writer interceptor.RTPWriter) interceptor.RTPWriter {
+	for _, e := range info.RTPHeaderExtensions {
+		if e.URI == playoutDelay {
+			return interceptor.RTPWriterFunc(func(h *rtp.Header, payload []byte, a interceptor.Attributes) (int, error) {
+				if err := h.SetExtension(uint8(e.ID), []byte{0, 0, 0}); err != nil {
+					return 0, err
+				}
+				return writer.Write(h, payload, a)
+			})
+		}
+	}
+	return writer
 }
 
 // peer is the one connection to the viewer.

@@ -78,18 +78,36 @@ func TestAViewerGetsTheScreenAndItsInputComesOut(t *testing.T) {
 	frames := make(chan frame, 64)
 	go read(outR, frames)
 
-	viewer, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	// The viewer knows the playout delay extension, as a browser does.
+	media := &webrtc.MediaEngine{}
+	if err := media.RegisterDefaultCodecs(); err != nil {
+		t.Fatal(err)
+	}
+	if err := media.RegisterHeaderExtension(webrtc.RTPHeaderExtensionCapability{
+		URI: "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay",
+	}, webrtc.RTPCodecTypeVideo); err != nil {
+		t.Fatal(err)
+	}
+	viewer, err := webrtc.NewAPI(webrtc.WithMediaEngine(media)).NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer viewer.Close()
-	packets := make(chan struct{}, 16)
-	viewer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+	// Each packet's playout delay, nil if it says none.
+	packets := make(chan []byte, 16)
+	viewer.OnTrack(func(track *webrtc.TrackRemote, receiver *webrtc.RTPReceiver) {
 		for {
-			if _, _, err := track.ReadRTP(); err != nil {
+			packet, _, err := track.ReadRTP()
+			if err != nil {
 				return
 			}
-			packets <- struct{}{}
+			var delay []byte
+			for _, e := range receiver.GetParameters().HeaderExtensions {
+				if e.URI == "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay" {
+					delay = packet.GetExtension(uint8(e.ID))
+				}
+			}
+			packets <- delay
 		}
 	})
 	labels := make(chan string, 2)
@@ -169,6 +187,9 @@ func TestAViewerGetsTheScreenAndItsInputComesOut(t *testing.T) {
 		case <-deadline:
 			t.Fatalf("connected %d, wants %d, input %q, packets %d", connected, wants, input, len(packets))
 		}
+	}
+	if delay := <-packets; !bytes.Equal(delay, []byte{0, 0, 0}) {
+		t.Errorf("playout delay = %v, want none: the viewer should show each frame at once", delay)
 	}
 	if keyframes == 0 {
 		t.Error("no keyframe was asked for once the viewer was there")
