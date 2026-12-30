@@ -165,10 +165,11 @@ def drive():
     def launch():
         # Not through the launcher: the debug build also has a LeakCanary launcher entry.
         sh('adb', 'shell', 'am', 'start', '-n', 'ai.nuphos.android/.MainActivity')
+    # A slow emulator's "Pixel Launcher isn't responding" dialog would cover the app.
+    sh('adb', 'shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
     launch()
     dialogs = ('Allow', "Don't allow", 'Don’t allow', 'Wait')
-    tap(reach('Sign in or create an account', dialogs, 300, launch))
-    tap(reach('Email address', dialogs))
+    tap(reach('Email address', dialogs, 300, launch))
     sh('adb', 'shell', 'input', 'text', EMAIL)
     before_codes = len(dev_code())
     tap(reach('Continue', dialogs))
