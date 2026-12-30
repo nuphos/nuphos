@@ -37,8 +37,6 @@ export function agentConfig() {
     triggers: {
       maxPerTeam: 500,
     },
-    // Conversations idle this many days are archived by an hourly sweep; 0 = off.
-    autoArchiveIdleDays: boundedInt('AGENT_AUTO_ARCHIVE_IDLE_DAYS', 7, { min: 0, max: 365 }),
     // How long a turn waits for its agent host to come back, and the back-off that reattaches
     // the host's sessions. A local stack shortens them (see local-stack-timers.ts).
     turnOfflineGraceMs: fast?.turnOfflineGraceMs ?? TURN_OFFLINE_GRACE_MS,

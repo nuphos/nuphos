@@ -171,7 +171,7 @@ export async function keptForArchived(
   if (!messages.every(own)) return false
   const target = await getConversationBySessionId(data.targetSessionId)
 
-  // One an agent or the idle sweep filed away still wakes, so it hears a hand-off failed.
+  // One an agent filed away still wakes, so it hears a hand-off failed.
   if (!target?.archivedAt || target.archiveLog?.at(-1)?.source !== 'user') return false
   await appendConversationMessages({
     sessionId: data.targetSessionId,

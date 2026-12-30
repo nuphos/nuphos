@@ -35,7 +35,6 @@ export async function startShotsStack(): Promise<ShotsStack> {
       ...slack,
       NUPHOS_PUBLIC_BACKEND_URL: apiUrl,
       COMPUTER_DEFAULT_VCPU_LIMIT: '8',
-      AGENT_AUTO_ARCHIVE_IDLE_DAYS: '0',
       ...socialSignIn(),
     },
   })
