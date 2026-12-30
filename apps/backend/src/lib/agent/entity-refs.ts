@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import { nextCronRuns } from '@/lib/cron'
-import { cutTitle } from '@/lib/identity/encryption'
+import { cutTitle, isEnvelope } from '@/lib/identity/encryption'
 
 import { agentConversations, getReadableConversation } from './db'
 import { isBot } from './db/access'
@@ -90,7 +90,8 @@ async function resolveTodos(ids: string[], viewer: Viewer): Promise<Resolved[]> 
       kind: 'todo',
       id,
       accessible: true,
-      title: title(row.title),
+      // The apps show this as it comes, and do not open a sealed one yet.
+      title: isEnvelope(row.title) ? 'Note' : title(row.title),
       status: row.doneAt ? 'done' : 'open',
       ...(due ? { dueAt: due.toISOString() } : {}),
       ...(row.doneAt ? { doneAt: row.doneAt.toISOString() } : {}),
