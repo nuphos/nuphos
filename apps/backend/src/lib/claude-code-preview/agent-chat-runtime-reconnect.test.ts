@@ -6,6 +6,7 @@ import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-s
 
 import { registry, sessionsByConversation } from './agent-chat-registry'
 import { runClaudeCodePreviewPrompt } from './agent-chat-runtime'
+import { AppError } from '@/lib/errors'
 import { agentHostAway, OpenAbConnectError } from './openab-acp-connect'
 import { OpenAbConnectionLostError, OpenAbRpcError } from './openab-acp-errors'
 import { classifyPreviewInterruption } from './preview-transcript'
@@ -69,9 +70,14 @@ let alive = true
 let restoreFails = false
 
 let revoked = false
+let revocationUnreadable = false
 
 useAgentDb({
-  isTurnRevoked: async () => revoked,
+  isTurnRevoked: async () => {
+    if (revocationUnreadable) throw new Error('mongo read failed')
+
+    return revoked
+  },
   getConversationPreviewAttachment: async () => stored,
   setConversationPreviewAttachment: async (_id: string, _team: string, value) => {
     stored = value
@@ -115,6 +121,7 @@ useSessionExecutionState({
 })
 beforeEach(() => {
   revoked = false
+  revocationUnreadable = false
   stored = attachment
   calls.length = 0
   loaded = false
@@ -438,6 +445,35 @@ for (const [step, lose] of [
     expect(prompted).not.toContain(RETRACTED_NOTICE)
   })
 }
+
+// Removing the computer or leaving the team ends access between two calls to it.
+for (const [step, fail] of [
+  [
+    'checking its state',
+    () => {
+      probeError = new AppError(404, 'runtime_not_found', 'Runtime not found')
+    },
+  ],
+  [
+    'connecting to prompt it',
+    () => acquire.mockRejectedValueOnce(new AppError(409, 'runtime_offline', 'offline')),
+  ],
+] as const) {
+  test(`a turn refused while ${step} after computer access ended is stopped unsent`, async () => {
+    revoked = true
+    fail()
+
+    expect(await run()).toEqual({ stopReason: 'cancelled', unsent: true })
+    expect(calls).not.toContain('prompt')
+  })
+}
+
+test('an unreadable revocation leaves an offline computer as it was, to be sent again', async () => {
+  revocationUnreadable = true
+  acquire.mockRejectedValueOnce(redialed())
+
+  expect(agentHostAway(await run().catch((cause: unknown) => cause))).toBe(true)
+})
 
 test('a connection lost after the prompt is sent is not treated as unsent', async () => {
   promptError = redialed()
