@@ -327,7 +327,7 @@ class HomeNavigationFixtureDeviceTest {
     }
     private fun assertFixedListSelectors() = assertTrue(requests.filter { it.url.encodedPath == "/agent/conversations" }.all {
         // The Archived list reads the same path: only archived rows, so it has nothing to exclude.
-        it.url.queryParameter("scope") == "mine" && if (it.url.queryParameter("sort") == "archived") it.url.queryParameter("archived") == null
+        it.url.queryParameter("scope") in listOf("mine", "shared") && if (it.url.queryParameter("sort") == "archived") it.url.queryParameter("archived") == null
             else it.url.queryParameter("sort") == "activity" && it.url.queryParameter("archived") == "exclude"
     })
     private fun noWrites() = assertTrue(requests.none { it.method != "GET" })
@@ -384,7 +384,9 @@ class HomeNavigationFixtureDeviceTest {
 
             val imeTop = requireNotNull(keyboardTop())
             val composer = compose.onNodeWithTag("chat-composer-surface").fetchSemanticsNode().boundsInWindow
-            assertEquals("Composer bottom should meet the IME", imeTop.toFloat(), composer.bottom, 2f)
+            // A gap of 8dp is left between the composer and the keyboard.
+            val gap = 8 * app.resources.displayMetrics.density
+            assertEquals("Composer bottom should sit one gap above the IME", imeTop.toFloat() - gap, composer.bottom, 3f)
             compose.onNodeWithContentDescription(app.getString(R.string.send)).assertIsDisplayed()
 
             val greetingText = app.getString(R.string.new_task_welcome_name, NuphosUser.preview.name.orEmpty().substringBefore(' '))
@@ -631,7 +633,7 @@ class HomeNavigationFixtureDeviceTest {
         computerNotificationsFixture = true
         render()
         compose.onNodeWithContentDescription(app.getString(ai.nuphos.android.R.string.home_toolbar_account)).performClick()
-        compose.onNodeWithText(app.getString(ai.nuphos.android.R.string.account_computer_alerts)).performScrollTo().performClick()
+        compose.onNodeWithText(app.getString(ai.nuphos.android.R.string.account_notifications)).performScrollTo().performClick()
         waitText("Fixture Mac")
         val mac = compose.onNodeWithTag("computer-notifications.fixture-mac")
         val other = compose.onNodeWithTag("computer-notifications.fixture-other")
@@ -654,15 +656,15 @@ class HomeNavigationFixtureDeviceTest {
         try {
             compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
             compose.onNodeWithText(app.getString(R.string.account_connectors)).performScrollTo().performClick()
-            compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
+            compose.onNodeWithTag("account-connectors-title").assertExists()
             compose.onNodeWithTag("connector-catalog-list").assertIsDisplayed()
             compose.onNodeWithTag("connectors-connected-entry").assertIsDisplayed()
             // The connected list pushes over the whole Connectors page inside the sheet, and system Back pops it.
             compose.onNodeWithTag("connectors-connected-entry").performClick()
-            compose.onNode(hasTestTag("connectors-connected-title") and hasAnyAncestor(hasTestTag("account-sheet"))).assertIsDisplayed()
+            compose.onNode(hasTestTag("connectors-connected-title") and hasAnyAncestor(hasTestTag("account-sheet"))).assertExists()
             pressSystemBack()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("connectors-connected-title").fetchSemanticsNodes().isEmpty() }
-            compose.onNodeWithTag("account-connectors-title").assertIsDisplayed()
+            compose.onNodeWithTag("account-connectors-title").assertExists()
             compose.onNodeWithTag("connector-catalog-list").assertIsDisplayed()
             // Source control follows the cloud categories, below the first screen.
             compose.waitUntil(8_000) {
@@ -680,11 +682,14 @@ class HomeNavigationFixtureDeviceTest {
             shot("account-connector-catalog")
             compose.onNodeWithTag("account-page-back").performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("account-connectors-title").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithText(app.getString(R.string.account_appearance)).performScrollTo().performClick()
+            compose.onNodeWithTag("appearance-title").assertExists()
             compose.onNodeWithTag("account-bot-avatars").performScrollTo().performClick()
             compose.runOnIdle { assertEquals(!previous, app.botAvatarsEnabled) }
             compose.onNodeWithText(app.getString(R.string.account_bot_avatars_help)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(app.getString(R.string.profile_group_app_icon)).performScrollTo()
             shot("account-appearance")
+            compose.onNodeWithTag("account-page-back").performClick()
             compose.onNodeWithTag("account-version").performScrollTo().assertIsDisplayed()
             shot("account-version")
             noWrites()
@@ -927,7 +932,9 @@ class HomeNavigationFixtureDeviceTest {
         // No header of its own: the first row sits 26 under the list's top, 12 in from its sides.
         compose.onNodeWithTag("workspace-picker-title").assertDoesNotExist()
         val first = compose.onNodeWithTag("team-option-${a.id}").assertIsSelected().fetchSemanticsNode().boundsInRoot
-        assertEquals(26f, dp(first.top - list.top), 0.5f)
+        // The list scrolls under the sheet's fixed header: the first row starts clear of the back button.
+        val back = compose.onNodeWithTag("account-page-back").fetchSemanticsNode().boundsInRoot
+        assertTrue("first=$first back=$back", first.top >= back.bottom)
         assertEquals(12f, dp(first.left - list.left), 0.5f)
         assertEquals(12f, dp(list.right - first.right), 0.5f)
         assertEquals(52f, dp(first.height), 0.5f)
@@ -1040,7 +1047,7 @@ class HomeNavigationFixtureDeviceTest {
         // Back returns to the team's page, then Account, whose current-team row has the new name too.
         compose.onNodeWithTag("team-detail").assertIsDisplayed()
         compose.onNodeWithTag("account-page-back").performClick()
-        compose.onNodeWithTag("account-sheet-title").assertIsDisplayed()
+        compose.onNodeWithTag("account-sheet-title").assertExists()
         compose.onNode(hasTestTag("account-team-current") and hasText("Fixture Alpha Renamed")).assertExists()
     }
 

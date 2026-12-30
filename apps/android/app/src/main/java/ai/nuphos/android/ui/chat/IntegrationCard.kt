@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTonalButton
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AnsweredQuestion
 import ai.nuphos.android.model.ChatMessage
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,14 +41,14 @@ internal fun IntegrationCard(part: ChatPart.Tool, session: ChatSession, onOpenCo
             Text(part.input?.get("question")?.stringValue.orEmpty(), style = MaterialTheme.typography.bodyLarge)
             if (providers.isNotEmpty()) {
                 if (session.isOwner) {
-                    OutlinedButton(onClick = { choosing = true }, modifier = Modifier.testTag("integration-choose")) {
+                    NuphosTonalButton(onClick = { choosing = true }, modifier = Modifier.testTag("integration-choose")) {
                         Text(stringResource(R.string.chats_question_choose_credentials))
                     }
                     Hint(R.string.chat_integration_pick_hint)
                 } else Hint(R.string.chat_integration_owner_hint)
             }
             if (onOpenConnectors != null) {
-                OutlinedButton(onClick = onOpenConnectors, modifier = Modifier.testTag("integration-connectors")) {
+                NuphosTonalButton(onClick = onOpenConnectors, modifier = Modifier.testTag("integration-connectors")) {
                     Text(stringResource(R.string.monitoring_open_connectors))
                 }
                 Hint(if (store.selectedTeam?.isAdministrator == true) R.string.chat_integration_connect_hint_admin

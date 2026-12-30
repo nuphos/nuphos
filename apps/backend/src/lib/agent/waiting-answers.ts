@@ -4,7 +4,7 @@
 // deliver-waiting-answers.ts.
 import {
   claudeNotice,
-  sanitizeUpstreamErrorText,
+  shownErrorText,
   subscriptionRenewUrl,
   turnFailureCause,
 } from '@/lib/claude-code-preview/openab-acp-errors'
@@ -120,7 +120,7 @@ export async function keepAnswersThatWait(
 
 /** Why a turn failed, on one line: a plain sentence when the user can act on it, else the agent's words. */
 export const failureLine = (error: unknown) =>
-  sanitizeUpstreamErrorText(
+  shownErrorText(
     plainTurnFailure(error) ??
       claudeNotice(error) ??
       (error instanceof Error ? error.message : String(error)),

@@ -1,6 +1,10 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosFormField
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosCloseButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.border
@@ -61,22 +65,24 @@ internal fun NewBotSheet(
     LaunchedEffect(Unit) { nameFocus.requestFocus() }
     val latestCreating by rememberUpdatedState(creating)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !latestCreating })
-    ModalBottomSheet(onDismissRequest = { if (!creating) onDismiss() }, sheetState = sheet, dragHandle = null, modifier = Modifier.testTag("new-bot-sheet")) {
-        NuphosSheetHeader(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(onDismissRequest = { if (!creating) onDismiss() }, sheetState = sheet, dragHandle = null, modifier = Modifier.testTag("new-bot-sheet")) {
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { NuphosSheetHeader(
             title = stringResource(R.string.chats_new_bot),
-            leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss, enabled = !creating) },
+            leading = { NuphosCloseButton(onClick = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), contentDescription = stringResource(R.string.cancel), enabled = !creating) },
             actions = {
-                if (creating) Box(Modifier.padding(horizontal = 16.dp)) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) }
+                if (creating) Box(Modifier.padding(horizontal = 16.dp)) { NuphosSpinner(Modifier.size(16.dp)) }
                 else NuphosSheetTextAction(stringResource(R.string.chats_new_bot_create), { onCreate(name.trim(), face) },
                     enabled = valid && creationAllowed, emphasized = true)
             },
-        )
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
+        ) }) {
+            Column(Modifier.fillMaxWidth()) {
+Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BotFace("$face.svg", 88.dp)
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(nameFocus).testTag("new-bot-name"), enabled = !botExists && !creating,
+            NuphosFormField(name, { name = it }, Modifier.fillMaxWidth().focusRequester(nameFocus).testTag("new-bot-name"), enabled = !botExists && !creating,
                 label = { Text(stringResource(R.string.chats_new_bot_name)) }, singleLine = true,
                 isError = name.trim().length > 120,
+                errorMessage = stringResource(R.string.chats_new_bot_name_too_long),
                 supportingText = if (name.trim().length > 120) ({ Text(stringResource(R.string.chats_new_bot_name_too_long)) }) else null)
             // Deliberately said here, which iOS doesn't do: this is a lot to give something new.
             Text(stringResource(R.string.chats_new_bot_full_access),
@@ -95,6 +101,8 @@ internal fun NewBotSheet(
                 }
             }
             Spacer(Modifier.height(8.dp))
+        }
+            }
         }
     }
 }

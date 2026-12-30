@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.browser.customtabs.CustomTabsIntent
@@ -12,9 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -245,17 +245,17 @@ internal fun OnboardingConnectorActions(
     ) {
         for (connector in items) {
             if (connector.key in connected) {
-                if (connector.key !in tried) OutlinedButton(onClick = { tryConnector(connector) }, contentPadding = PaddingValues(horizontal = 14.dp)) {
+                if (connector.key !in tried) NuphosTonalButton(onClick = { tryConnector(connector) }, contentPadding = PaddingValues(horizontal = 14.dp)) {
                     Text(stringResource(R.string.onboarding_connector_try, connector.title))
                 }
             } else {
-                OutlinedButton(
+                NuphosTonalButton(
                     onClick = { scope.launch { connect(connector) } },
                     enabled = active == null && connectors.connectingPersonal == null && choosing == null,
                     contentPadding = PaddingValues(horizontal = 14.dp),
                     modifier = Modifier.testTag("onboarding.connect.${connector.key}"),
                 ) {
-                    if (active == connector.key || connectors.connectingPersonal == connector.key) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    if (active == connector.key || connectors.connectingPersonal == connector.key) NuphosSpinner(modifier = Modifier.size(16.dp))
                     else Text(stringResource(R.string.onboarding_connector_connect, connector.title))
                 }
             }

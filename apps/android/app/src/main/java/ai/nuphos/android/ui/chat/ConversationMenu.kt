@@ -107,7 +107,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
         ShareSessionSheet(sharing, ConversationActions.shareUrl(session.teamId, session.sessionId), LocalAuthSession.current.user?.id) { share = false }
     }
     if (rename) NuphosAlertDialog(onDismissRequest = { if (!busy) rename = false }, title = { Text(stringResource(R.string.chat_rename_task_title)) },
-        text = { TextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.chat_rename_title_label)) }, enabled = !busy, singleLine = true) },
+        text = { ai.nuphos.android.ui.components.NuphosFormField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.chat_rename_title_label)) }, enabled = !busy, singleLine = true) },
         confirmButton = { NuphosDialogButton(enabled = !busy && ConversationActions.validTitle(title) != null, onClick = { perform { store.rename(session, title); rename = false } }) { Text(stringResource(R.string.chat_save)) } },
         dismissButton = { NuphosDialogButton(enabled = !busy, onClick = { rename = false }) { Text(stringResource(R.string.cancel)) } })
     if (archive && session.isBot) ai.nuphos.android.ui.agent.ArchiveBotDialog(store, session.sessionId) { archive = false }

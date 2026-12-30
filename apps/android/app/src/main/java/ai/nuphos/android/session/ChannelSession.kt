@@ -447,13 +447,6 @@ class ChannelSession(
         }
     }
 
-    /**
-     * True from leaving the screen until this poll's first good read on return. Only that read
-     * counts: one that failed brought nothing, and another caller's may predate what arrived.
-     */
-    var returning by mutableStateOf(false)
-        private set
-
     /** Why the open chat is read again: the poll's tick, a pushed change, or the change stream coming up or going down. */
     private enum class Wake { TICK, CHANGED, UP, DOWN }
 
@@ -466,23 +459,19 @@ class ChannelSession(
      * missed some); it polls only while the stream is down. Its questions are polled either way.
      */
     suspend fun poll() {
-        try {
-            coroutineScope {
-                val wakes = Channel<Wake>(Channel.UNLIMITED)
-                launch { while (true) { wakes.send(Wake.TICK); delay(POLL_MS) } }
-                launch { followChanges(wakes) }
-                var pushed = false
-                // One read at a time, so an older read never lands over a newer one.
-                for (wake in wakes) when (wake) {
-                    Wake.UP -> { pushed = true; if (refresh(force = true)) returning = false }
-                    Wake.DOWN -> pushed = false
-                    Wake.CHANGED -> { changePending.set(false); if (refresh(force = true)) returning = false }
-                    // A pushed chat's posts are read only when it changes; who is here still is.
-                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions(); resolveEntities() }
-                }
+        coroutineScope {
+            val wakes = Channel<Wake>(Channel.UNLIMITED)
+            launch { while (true) { wakes.send(Wake.TICK); delay(POLL_MS) } }
+            launch { followChanges(wakes) }
+            var pushed = false
+            // One read at a time, so an older read never lands over a newer one.
+            for (wake in wakes) when (wake) {
+                Wake.UP -> { pushed = true; refresh(force = true) }
+                Wake.DOWN -> pushed = false
+                Wake.CHANGED -> { changePending.set(false); refresh(force = true) }
+                // A pushed chat's posts are read only when it changes; who is here still is.
+                Wake.TICK -> { refresh(force = !loaded, probe = !pushed); refreshQuestions(); resolveEntities() }
             }
-        } finally {
-            returning = true
         }
     }
 

@@ -278,6 +278,41 @@ describe('OpenAB permission bridge', () => {
     expect(outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow-once' } })
   })
 
+  // OpenCode 2.x asks before each MCP tool; Full Access must answer without anyone seeing it.
+  test.each([
+    ['a watched turn', undefined],
+    ['a headless turn', { deadlineAt: 1 }],
+    ['an event-started turn', { deadlineAt: 1, trace: { route: 'agent.resource' } }],
+  ])('Full Access asks nobody before an OpenCode MCP tool in %s', async (_name, run) => {
+    const frames: Record<string, unknown>[] = []
+    const unused = () => Promise.reject(new Error('Full Access must not ask'))
+
+    const outcome = await handleOpenAbPermissionRequest(
+      {
+        userId: 'user-1',
+        conversationId: 'conversation-1',
+        request: {
+          sessionId: 'openab-session',
+          toolCall: { toolCallId: 'call-mcp', title: 'acme_echo' },
+          options: [
+            { optionId: 'once', name: 'Allow once', kind: 'allow_once' },
+            { optionId: 'always', name: 'Always allow', kind: 'allow_always' },
+            { optionId: 'reject', name: 'Reject', kind: 'reject_once' },
+          ],
+        },
+        emit: (frame) => frames.push(frame),
+        handleTool: () => undefined,
+        ...(run ? { run } : {}),
+      },
+      { turnFullAccess: async () => true, registerWait: unused, awaitDecision: unused },
+    )
+
+    expect(outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'once' } })
+    expect(frames.map((frame) => [frame.type, frame.decision, frame.layer])).toEqual([
+      ['authorization-decision', 'allow', 'bypass'],
+    ])
+  })
+
   test('bypass fails closed when the provider offers no allow option', async () => {
     const frames: Record<string, unknown>[] = []
     const outcome = await handleOpenAbPermissionRequest(

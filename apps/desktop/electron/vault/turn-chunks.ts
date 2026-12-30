@@ -1,13 +1,26 @@
 // Reply chunks on their way to being sealed (turns.ts). Chunks of one shape are held for
 // COALESCE_MS and go as one text, with any Nuphos token taken out. What may be the start of a
-// token waits for the rest of it, also past other frames, until the reply ends.
+// token waits for the rest of it, also past other frames, until the reply ends. Its first few
+// characters read as part of a word, so they go; they are read again with what follows.
 
-import { cutToken, redactCutShort, redactTokens, unfinishedToken } from './turn-redact.ts'
+import {
+  cutToken,
+  openBeginning,
+  redactCutShort,
+  redactTokens,
+  unfinishedToken,
+} from './turn-redact.ts'
 
 const COALESCE_MS = 100
 
 type Chunk<T> = { session: string; kind: string; shape: string; of: T; text: string }
-type Held<T> = Omit<Chunk<T>, 'kind'>
+/** `sent` counts the characters of `text` that have gone already. */
+type Held<T> = Omit<Chunk<T>, 'kind'> & { sent: number }
+
+/** What of `redacted` follows what has gone; all of it when a token reaches back into that. */
+function unsent(redacted: string, { text, sent }: { text: string; sent: number }) {
+  return redacted.startsWith(text.slice(0, sent)) ? redacted.slice(sent) : redacted
+}
 
 export function heldChunks<T>(send: (of: T, text: string) => void) {
   // One per session and kind, so a thought does not end a message.
@@ -25,11 +38,14 @@ export function heldChunks<T>(send: (of: T, text: string) => void) {
     if (!last) return
     const cut = upTo(last.text)
 
-    if (cut === 0) return
+    if (cut <= last.sent) return
     const text = last.text.slice(0, cut)
+    const open = cut === last.text.length ? openBeginning(text) : ''
+    const out = unsent(redactTokens(text), { text, sent: last.sent })
 
-    last.text = last.text.slice(cut)
-    send(last.of, redactTokens(text))
+    last.text = open + last.text.slice(cut)
+    last.sent = open.length
+    send(last.of, out)
   }
 
   return {
@@ -37,8 +53,10 @@ export function heldChunks<T>(send: (of: T, text: string) => void) {
       if (last && last.shape !== shape) release(cutToken)
       const stream = `${session} ${kind}`
 
+      const held = streams.get(stream)
+
       // What waited goes with this chunk's frame.
-      last = { session, shape, of, text: (streams.get(stream)?.text ?? '') + text }
+      last = { session, shape, of, text: (held?.text ?? '') + text, sent: held?.sent ?? 0 }
       streams.set(stream, last)
       timer ??= setTimeout(() => release(unfinishedToken), COALESCE_MS)
     },
@@ -53,7 +71,7 @@ export function heldChunks<T>(send: (of: T, text: string) => void) {
           last = undefined
         }
         streams.delete(stream)
-        if (one.text) send(one.of, redactCutShort(one.text))
+        if (one.text.length > one.sent) send(one.of, unsent(redactCutShort(one.text), one))
       }
     },
   }

@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import android.content.ClipData
@@ -68,11 +70,11 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
     val colors = GroupedColors(sheet = MaterialTheme.colorScheme.background, card = MaterialTheme.colorScheme.surface)
     LaunchedEffect(state) { state.load() }
     CompositionLocalProvider(LocalGroupedColors provides colors) {
-        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = colors.sheet) {
+        ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = colors.sheet) {
             Column(Modifier.fillMaxWidth().imePadding()) {
-                SheetBar(stringResource(R.string.chat_share_add_people), onDone = onDismiss)
-                LazyColumn(Modifier.fillMaxWidth().testTag("share-sheet"),
-                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
+                ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { SheetBar(stringResource(R.string.chat_share_add_people), onDone = onDismiss) }) {
+LazyColumn(Modifier.fillMaxWidth().testTag("share-sheet"),
+                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, top = ai.nuphos.android.ui.components.LocalNuphosSheetTopInset.current, bottom = 24.dp)) {
                     if (url != null) item(key = "link") {
                         // iOS insets a List's first header-less section a full section gap under the bar.
                         Group(null) {
@@ -99,7 +101,7 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
                     val access = state.access
                     if (access == null || state.loadError != null) item(key = "loading") {
                         if (state.loadError == null) Box(Modifier.fillMaxWidth().padding(top = Grouped.sectionGap), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(24.dp).testTag("share-loading"), strokeWidth = 2.dp, color = LocalMuted.current)
+                            NuphosSpinner(Modifier.size(24.dp).testTag("share-loading"), color = LocalMuted.current)
                         } else Group(null) {
                             Line { Text(state.loadError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
                             RowDivider(0.dp)
@@ -127,7 +129,7 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
                                 Group(null) {
                                     Line(Modifier.testTag("share-added")) {
                                         Text(stringResource(R.string.chat_share_added, added.displayName), Modifier.weight(1f), style = IosText.body, color = LocalMuted.current)
-                                        TextButton(enabled = state.editable, onClick = { scope.launch { state.undo() } }) {
+                                        NuphosTextButton(enabled = state.editable, onClick = { scope.launch { state.undo() } }) {
                                             Text(stringResource(R.string.chat_share_undo_invite), style = IosText.body, color = IosColor.link)
                                         }
                                     }
@@ -141,6 +143,7 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
                         }
                     }
                 }
+}
             }
         }
     }

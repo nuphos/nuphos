@@ -9,7 +9,7 @@ import { outdatedHint } from './host-minimum-version'
 import {
   OpenAbConnectionLostError,
   claudeNotice,
-  sanitizeUpstreamErrorText,
+  shownErrorText,
   turnFailureCause,
 } from './openab-acp-errors'
 import { plainTurnFailure, userSetupFailure } from './plain-failure'
@@ -63,7 +63,7 @@ export function classifyPreviewInterruption(
   aborted: boolean,
 ): PreviewTurnInterruption {
   const raw = interruptionOf(error, aborted)
-  const found = { ...raw, message: sanitizeUpstreamErrorText(raw.message) }
+  const found = { ...raw, message: shownErrorText(raw.message) }
   // The line noteOutdated added to the error is the one part of it the summary keeps.
   const hint = outdatedHint(error)
   const interruption = hint ? { ...found, message: `${found.message} ${hint}` } : found
@@ -140,7 +140,7 @@ export function turnInterruptedPart(id: string, interruption: PreviewTurnInterru
     type: 'turn-interrupted' as const,
     id,
     reason: interruption.reason,
-    message: sanitizeUpstreamErrorText(interruption.message),
+    message: shownErrorText(interruption.message),
     ...(interruption.cause ? { cause: interruption.cause } : {}),
     createdAt: new Date().toISOString(),
   }

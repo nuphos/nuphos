@@ -6,4 +6,8 @@
     <string name="account_integrations">Integrasi</string>
     <string name="account_connectors">Konektor</string>
     <string name="account_signed_in_accounts">Akun yang masuk</string>
+    <string name="account_theme">Tema</string>
+    <string name="account_theme_system">Sistem</string>
+    <string name="account_theme_light">Terang</string>
+    <string name="account_theme_dark">Gelap</string>
 </resources>
