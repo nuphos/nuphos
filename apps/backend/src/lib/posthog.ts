@@ -1,7 +1,7 @@
 import { PostHog } from 'posthog-node'
 
 import { config } from '@/config'
-import { describeUnknown, logError, sanitizeProperties } from '@/lib/observability'
+import { logError, sanitizeProperties } from '@/lib/observability'
 import { redactSecretsSync } from '@/lib/secrets/scan'
 import { redactPath } from '@/otel/url'
 
@@ -41,23 +41,28 @@ function contextValue(context: Context | undefined, key: string): string | undef
 }
 
 const MAX_CAUSE_DEPTH = 5
+const NO_MESSAGE = 'Message not reported'
+const STACK_FRAME = /^\s+at .*(?::\d+:\d+\)?|\((?:native|<anonymous>)\))$/
 
 /**
- * PostHog builds `$exception_list` from the error's own message, stack and
- * cause chain, none of which pass through `sanitizeProperties`. Hand it a copy
- * whose text went through the same redaction as every structured log line, so
- * a credential an upstream tool echoes into an error message stays out of
- * Error Tracking. The copy keeps the name, so issues still group by type.
+ * What Error Tracking gets of a thrown value: its type, its stack frames and
+ * the same for its causes. Messages and values stay in the server logs, since
+ * they quote whatever the server was handling when it failed.
  */
-export function redactedException(error: unknown, depth = 0): Error {
-  if (!(error instanceof Error)) return new Error(redactSecretsSync(describeUnknown(error)))
+export function reportedException(error: unknown, depth = 0): Error {
+  if (!(error instanceof Error)) return new Error('Non-Error value thrown')
 
-  const copy = new Error(redactSecretsSync(error.message))
+  const copy = new Error(NO_MESSAGE)
+  const stack = error.stack ?? ''
+  const messageAt = error.message ? stack.indexOf(error.message) : -1
+  const afterMessage = messageAt === -1 ? stack : stack.slice(messageAt + error.message.length)
 
   copy.name = error.name
-  copy.stack = typeof error.stack === 'string' ? redactSecretsSync(error.stack) : undefined
+  const frames = afterMessage.split('\n').filter((line) => STACK_FRAME.test(line))
+
+  copy.stack = redactSecretsSync([error.name, ...frames].join('\n'))
   if (error.cause != null && depth < MAX_CAUSE_DEPTH) {
-    copy.cause = redactedException(error.cause, depth + 1)
+    copy.cause = reportedException(error.cause, depth + 1)
   }
 
   return copy
@@ -73,7 +78,7 @@ export function captureException(error: unknown, options: CaptureExceptionOption
     const userId = options.distinctId ?? contextValue(options.context, 'userId')
     const teamId = contextValue(options.context, 'teamId')
 
-    posthog.captureException(redactedException(error), userId ?? 'atlas-backend', {
+    posthog.captureException(reportedException(error), userId ?? 'atlas-backend', {
       source: options.source,
       ...(options.context
         ? {

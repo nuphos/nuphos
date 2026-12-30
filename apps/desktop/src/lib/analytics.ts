@@ -7,7 +7,7 @@ import posthog from 'posthog-js'
 import { setFrontendErrorReporter } from './frontendErrorReporter'
 import { skipPersonProcessing } from './personlessEvents'
 import { sanitizeReportText } from './reportRedaction'
-import { redactedException, redactedExceptionProperties } from './secretRedaction'
+import { redactedExceptionProperties, reportedException } from './secretRedaction'
 
 import type { UserInfo } from '../types'
 
@@ -281,10 +281,10 @@ export function trackPageview(location: { pathname: string; href: string }, prop
 export function captureRendererException(error: unknown, props?: Props): string | null {
   if (!sending) return null
 
-  // A redacted copy, as in the main process: `$exception_list` is built from
-  // the error itself, not from props.
+  // As in the main process: `$exception_list` is built from the error itself,
+  // not from props.
   return (
-    posthog.captureException(redactedException(error), withTeam(redactedExceptionProperties(props)))
+    posthog.captureException(reportedException(error), withTeam(redactedExceptionProperties(props)))
       ?.uuid ?? null
   )
 }
