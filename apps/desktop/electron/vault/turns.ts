@@ -7,6 +7,8 @@
 // Sealed text keeps its conversation, not its order: nothing stops reordering within one. What
 // the agent sends with its Nuphos tools is sealed on the way too (tools.ts).
 
+import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
+
 import { SEALED, envelopes, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, frameSealed, parse, stateSealed, terminalAnswers } from './turn-frames.ts'
@@ -229,7 +231,7 @@ function sealedSocket(
     const sent = steers.get(String(update.id))?.get(update.text)
 
     steers.delete(String(update.id))
-    const text = sent ?? sealer(turn)(update.text, 'text')
+    const text = sent ?? sealer(turn)(redactTokenShapesSync(update.text), 'text')
 
     return { ...message, params: { ...message.params, update: { ...update, text } } }
   }

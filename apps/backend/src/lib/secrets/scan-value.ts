@@ -1,6 +1,8 @@
-import { SEALED_TEXT } from '@/lib/identity/encryption'
+// Like scan-sync.ts, this needs no package: the desktop app redacts with it what it seals.
 
-import { redactTokenShapesSync } from './scan'
+import { SEALED_TEXT } from '../identity/encryption.ts'
+
+import { redactTokenShapesSync } from './scan-sync.ts'
 
 // An AWS secret has no shape of its own, so its field is read together with its name, spelled
 // with or without `aws`, underscores or dashes.

@@ -6,7 +6,7 @@
 // stays: the backend tells which tool ran by it.
 // Of any other update only what the server reads leaves.
 
-import { redactTokenShapesSync as redacted } from '../../../backend/src/lib/secrets/scan-sync.ts'
+import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
 
 import { answered, given, record } from './turn-seal.ts'
 
@@ -103,18 +103,24 @@ function only(value: unknown, ...names: string[]): Fields {
   return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
 }
 
+/** Any key an agent printed by mistake redacted; a text that came sealed is kept. */
+const redacted = <T>(value: T): T => redactTokenShapesIn(value as T & object, true)
+
 /** A tool call, or an approval's: its texts sealed, titled as above, what no reader needs left out. */
 function call(value: unknown, seal: Seal): Fields {
-  const { content, rawInput, rawOutput, _meta } = record(value) ?? {}
-  const claudeCode = record(_meta)?.claudeCode
-  const named = {
+  const claudeCode = record(record(value)?._meta)?.claudeCode
+  const ran = only(claudeCode, 'toolName', 'parentToolUseId', 'subagent')
+  // Only what leaves is scanned: a terminal's live output can come whole with each frame.
+  const { content, rawInput, rawOutput, ...named }: Fields = redacted({
     ...only(value, 'sessionUpdate', 'toolCallId', 'title', 'name', 'kind', 'status'),
-    ...(rawInput !== undefined && { rawInput: given(rawInput, seal) }),
-  }
+    ...only(value, 'content', 'rawInput', 'rawOutput'),
+    ...(claudeCode !== undefined && { _meta: { claudeCode: ran } }),
+  })
+  const sealed = { ...named, ...(rawInput !== undefined && { rawInput: given(rawInput, seal) }) }
 
   return {
     // The title is read against the sealed input, so it only keeps a name that stays there too.
-    ...titled(named, record(claudeCode)?.toolName),
+    ...titled(sealed, record(record(named._meta)?.claudeCode)?.toolName),
     ...(Array.isArray(content) && {
       // A terminal block only names its terminal.
       content: content.map((block: unknown) =>
@@ -122,9 +128,6 @@ function call(value: unknown, seal: Seal): Fields {
       ),
     }),
     ...(rawOutput !== undefined && { rawOutput: answered(rawOutput, seal) }),
-    ...(claudeCode !== undefined && {
-      _meta: { claudeCode: only(claudeCode, 'toolName', 'parentToolUseId', 'subagent') },
-    }),
   }
 }
 
@@ -145,7 +148,7 @@ function tool(value: unknown, seal: Seal, terminals: number) {
   if (!fields) return value
   const { description: _description, terminal, ...rest } = fields
   const { command: _command, output, ...shell } = record(terminal) ?? {}
-  const end = typeof output === 'string' && output !== '' ? endOf(redacted(output), terminals) : ''
+  const end = typeof output === 'string' && output !== '' ? endOf(output, terminals) : ''
 
   return terminal
     ? { ...rest, terminal: { ...shell, ...(end && { output: seal(end, '') }) } }
@@ -157,7 +160,7 @@ function tool(value: unknown, seal: Seal, terminals: number) {
  * own, kept here for it from approvals that left sealed, so they go back as they are.
  */
 export function stateSealed(value: unknown, seal: Seal): unknown {
-  const fields = record(value)
+  const fields = record(redacted(value))
 
   if (!fields) return value
   const { tools, asyncTasks, phase, label } = fields
@@ -209,7 +212,7 @@ function updateSealed(update: Update, seal: Seal): Update {
   if (kind === 'runtime_state')
     return { sessionUpdate: kind, snapshot: stateSealed(update.snapshot, seal) }
   if (kind === 'session_info_update')
-    return { sessionUpdate: kind, _meta: news(update._meta, seal) }
+    return { sessionUpdate: kind, _meta: news(redacted(update._meta), seal) }
 
   // A background task goes without its name; anything else, such as a plan, as its kind alone.
   return only(update, 'sessionUpdate', 'asyncTaskId', 'toolCallId', 'state')

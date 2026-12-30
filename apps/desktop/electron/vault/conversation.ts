@@ -3,7 +3,7 @@
 // A conversation's text is bound to its team and session, as computers seal agent replies: it
 // opens in no other team or conversation, though nothing stops reordering within one.
 
-import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
+import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
 import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
@@ -95,18 +95,16 @@ export async function sealMessages(
   if (!sealing) return messages
   const seal: Seal = (text, field) =>
     sealField(sealing.key, sealing.version, place(sealing.teamId, sessionId, field), text)
-  // An agent may print a key by mistake; what a person wrote reaches the agent as they wrote it.
-  const redacted: Seal = (text, field) => seal(redactTokenShapesSync(text), field)
 
   return messages.map((message) => {
-    const { parts, role } = message as { parts?: unknown[]; role?: unknown }
+    const { parts, role } = message as { parts?: object[]; role?: unknown }
 
     if (!Array.isArray(parts)) return message
 
-    return {
-      ...(message as object),
-      parts: parts.map((part) => sealPart(part, role === 'assistant' ? redacted : seal)),
-    }
+    // An agent may print a key by mistake; what a person wrote reaches the agent as they wrote it.
+    const clean = role === 'assistant' ? parts.map((part) => redactTokenShapesIn(part)) : parts
+
+    return { ...(message as object), parts: clean.map((part) => sealPart(part, seal)) }
   })
 }
 
