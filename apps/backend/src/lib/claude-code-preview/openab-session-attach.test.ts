@@ -14,9 +14,13 @@ import { useDb } from '@/lib/test/doubles/db'
 let attachment: ConversationPreviewAttachment | null = null
 let defaults: RuntimeDefaults = {}
 let readsFail = false
+let workLost: string | null = null
 const calls: { method: string; runtime?: OpenAbSessionRuntime }[] = []
 
 useAgentDb({
+  markConversationWorkLost: async (_id, _team, reason) => {
+    workLost = reason
+  },
   getConversationPreviewAttachment: () =>
     readsFail ? Promise.reject(new Error('Database unavailable')) : Promise.resolve(attachment),
   setConversationPreviewAttachment: (_id, _team, value) => {
@@ -80,6 +84,7 @@ beforeEach(() => {
   attachment = null
   defaults = {}
   readsFail = false
+  workLost = null
   calls.length = 0
 })
 
@@ -94,6 +99,7 @@ test('a new session snapshots the conversation’s picks into native session met
     runtimeUrl: endpoint.url,
     runtimeDefaults: defaults,
   })
+  expect(workLost).toBe('session_lost')
 })
 
 test('a later pick never overwrites a started session on resume or session replacement', async () => {

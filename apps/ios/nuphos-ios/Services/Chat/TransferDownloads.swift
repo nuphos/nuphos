@@ -14,6 +14,8 @@ struct TransferDownloadGroup: Decodable, Equatable, Sendable {
         let downloadUrl: String?
         /// The link is presigned for minutes; past this it no longer loads.
         var downloadExpiresAt: String? = nil
+        /// In bytes, when the server says.
+        var size: Int? = nil
 
         /// Whether the link is out, or about to be before a card can load it.
         var linkExpired: Bool {

@@ -16,12 +16,10 @@ import {
 
 import type { PendingUserMessage } from './pending-message-types'
 
-// Not ours to page on: the provider's rate limit clears on its own, and only the runtime's owner
-// can restore a removed or unshared one, or sign it in.
+// Not ours to page on: the provider's rate limit clears on its own, and a removed or unshared
+// runtime is its owner's to restore.
 export const isOwnersOrProvidersToClear = (error: unknown): boolean =>
-  isUpstreamRateLimit(error) ||
-  (error instanceof AppError &&
-    (error.code === 'runtime_not_found' || error.code === 'runtime_login_required'))
+  isUpstreamRateLimit(error) || (error instanceof AppError && error.code === 'runtime_not_found')
 
 type QueuedTurnStarter = (userId: string, sessionId: string, released: boolean) => Promise<void>
 
@@ -133,7 +131,15 @@ export async function requeueTurnQueue(
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
 
   if (!queued) {
-    for (const entry of behind) await enqueuePendingUserMessage(userId, sessionId, entry)
+    for (const entry of behind) {
+      // The one already waiting under this id stays. The log carries no content.
+      if ((await enqueuePendingUserMessage(userId, sessionId, entry)) === 'conflict')
+        logEvent('warn', 'agent.pending_messages.requeue_conflict', {
+          user_id: userId,
+          session_id: sessionId,
+          message_id: entry.id,
+        })
+    }
 
     return
   }

@@ -118,12 +118,21 @@ export function getGrantUser(userId: string, approvedAt: Date) {
   return getNuphosUserForCredential(userId, new Date(approvedAt.getTime() - 1000))
 }
 
+/** The person's codes for one client that were issued by `cutoff`. */
+export const authCodesIssuedBy = (userId: string, clientId: string, cutoff: Date) => ({
+  userId,
+  clientId,
+  expiresAt: { $lte: new Date(cutoff.getTime() + AUTH_CODE_TTL_MS) },
+})
+
 // ─── Refresh tokens (rotated on use) ────────────────────────────────────────
 
 export type McpRefreshToken = {
   _id: string // hashToken(token)
   clientId: string
   userId: string
+  /** The connection's grant (connections.ts); absent on tokens from before it was recorded. */
+  grantId?: string
   scope: string
   resource: string
   approvedAt?: Date
@@ -133,11 +142,12 @@ export type McpRefreshToken = {
 export const mcpRefreshTokens = (): Collection<McpRefreshToken> =>
   db().collection<McpRefreshToken>('mcp_oauth_refresh_tokens')
 
-const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000
+export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 export async function issueRefreshToken(params: {
   clientId: string
   userId: string
+  grantId: string
   scope: string
   resource: string
   approvedAt: Date
@@ -148,6 +158,7 @@ export async function issueRefreshToken(params: {
     _id: hashToken(token),
     clientId: params.clientId,
     userId: params.userId,
+    grantId: params.grantId,
     scope: params.scope,
     resource: params.resource,
     approvedAt: params.approvedAt,
@@ -167,20 +178,20 @@ export async function consumeRefreshToken(token: string): Promise<McpRefreshToke
   return record
 }
 
-export function refreshTokenApprovedAt(record: McpRefreshToken): Date {
-  return record.approvedAt ?? new Date(record.expiresAt.getTime() - REFRESH_TOKEN_TTL_MS)
+export function refreshTokenIssuedAt(record: McpRefreshToken): Date {
+  return new Date(record.expiresAt.getTime() - REFRESH_TOKEN_TTL_MS)
 }
 
-/**
- * Drops every code and refresh token the user holds, for "sign out
- * everywhere". Access tokens are refused by their `auth_time` (routes/mcp.ts).
- */
-export async function revokeAllMcpOAuthGrants(userId: string): Promise<void> {
-  await Promise.all([
-    mcpAuthCodes().deleteMany({ userId }),
-    mcpRefreshTokens().deleteMany({ userId }),
-  ])
+export function refreshTokenApprovedAt(record: McpRefreshToken): Date {
+  return record.approvedAt ?? refreshTokenIssuedAt(record)
 }
+
+/** The person's refresh tokens for one client that were issued by `cutoff`. */
+export const refreshTokensIssuedBy = (userId: string, clientId: string, cutoff: Date) => ({
+  userId,
+  clientId,
+  expiresAt: { $lte: new Date(cutoff.getTime() + REFRESH_TOKEN_TTL_MS) },
+})
 
 // TTL indexes so expired codes/tokens are reaped by Mongo, and a userId
 // index for revoking them all.

@@ -40,7 +40,7 @@ export function patchAdapter(source, helper, runtime) {
   const mcpBridge = readFileSync(
     new URL('../mcp-bridge-config.mjs', import.meta.url),
     'utf8',
-  ).replace('export function', 'function')
+  ).replaceAll('export function', 'function')
   const routeAnchor =
     '.onRequest(GOAL_CONTROL_METHOD, goalControlParamsParser, (ctx) => getAgent().extMethod(GOAL_CONTROL_METHOD, ctx.params))'
   const initializeAnchor = '      authMethods: getCodexAuthMethods(_params.clientCapabilities)'
@@ -158,13 +158,15 @@ export function patchAdapter(source, helper, runtime) {
   // App Server warns in chat once per process when a batch of its own
   // diagnostic logs fails to reach SQLite. The turn is unaffected and the advice
   // (/feedback, codex doctor) does not apply in Nuphos, so keep it out of chat.
+  // It also warns when its WebSocket fails and it carries on over HTTPS. As
+  // message text that line reads as the reply of a turn that says nothing else.
   const warning = '  createWarningEvent(event) {\n'
   if (withDeath.split(warning).length !== 2)
     throw new Error('Expected one Codex warning event handler')
   const quiet = withDeath.replace(
     warning,
     warning +
-      '    if (event.message.startsWith("Codex couldn\'t save diagnostic logs")) return null;\n',
+      "    if (/^(Codex couldn't save diagnostic logs|Falling back from WebSockets )/.test(event.message)) return null;\n",
   )
   // Windows stderr is in the system code page; see stderr-tail.mjs.
   const stderrTail =

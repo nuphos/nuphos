@@ -8,6 +8,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { persistPreviewTurnContext } from './chat-preview-prepare'
+import { defaultDependencies } from './routes-device-runtime'
 import { createAgentDeviceRoutes } from './routes-devices'
 import { createDeviceShareRoutes } from './routes-devices-share'
 
@@ -37,6 +38,7 @@ import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
 
 const TEAM = new ObjectId()
+const OTHER_TEAM = new ObjectId()
 const ADMIN = new ObjectId()
 const OWNER = new ObjectId()
 const MATE = new ObjectId()
@@ -76,10 +78,10 @@ const request = async (actor: string, method: string, path: string, body?: unkno
 }
 
 /** A member's own computer shared with the team, or a cloud computer of theirs. */
-async function computer(userId: string, cloudBy?: string) {
+async function computer(userId: string, cloudBy?: string, deviceId = `mac-${randomUUID()}`) {
   const device: AgentDevice = {
     userId,
-    deviceId: `mac-${randomUUID()}`,
+    deviceId,
     label: 'Fictional computer',
     platform: 'darwin',
     allowLocalExec: true,
@@ -139,6 +141,12 @@ async function turn(userId: string, device: AgentDevice, sender?: string, { ende
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
   const stopped: string[] = []
+  const endedBackground: boolean[] = []
+  let offline = false
+  const connects = ({ userId, deviceId }: AgentDevice) => {
+    offline = false
+    defaultDependencies().holder.connectionChanged?.(userId, deviceId, true)
+  }
   let connect: ReturnType<typeof spyOn>
   const expectStopped = async (...turns: string[]) => {
     await Bun.sleep(500)
@@ -152,12 +160,16 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
     }) => {
       const to = parseLocalRuntimeUrl(endpoint.url)
 
+      if (offline) throw new Error('The computer is offline')
       if (!to || !(await isActiveTeamMember(to.actorId, to.teamId)))
         throw new Error('You are not in this team')
 
       return {
         initialize: () => Promise.resolve(),
-        cancel: (sessionId: string) => stopped.push(sessionId),
+        cancel: (sessionId: string, _delivery: boolean, stopBackground: boolean) => {
+          stopped.push(sessionId)
+          endedBackground.push(stopBackground)
+        },
         getSessionExecutionState: () => Promise.resolve({}),
         close: () => null,
       }
@@ -166,6 +178,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
   beforeEach(async () => {
     stopped.length = 0
+    endedBackground.length = 0
+    offline = false
+    await teams().deleteOne({ _id: OTHER_TEAM })
     await agentConversations().deleteMany({ teamId })
     await agentDevices().deleteMany({ 'access.teamId': teamId })
     await teams().deleteOne({ _id: TEAM })
@@ -193,6 +208,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
   afterAll(async () => {
     connect.mockRestore()
+    await teams().deleteOne({ _id: OTHER_TEAM })
     await agentConversations().deleteMany({ teamId })
     await agentDevices().deleteMany({ 'access.teamId': teamId })
     await teams().deleteOne({ _id: TEAM })
@@ -220,6 +236,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
       ...nobodyBut,
     })
     await expectStopped(theirs)
+  })
+
+  test('unsharing a computer leaves one with a similar id alone', async () => {
+    const other = await computer(owner, undefined, 'desk-1')
+    const unshared = await computer(owner, undefined, 'desk.1')
+
+    await turn(mate, other)
+    await request(owner, 'PUT', `/devices/${unshared.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped()
   })
 
   test('changing who may use a cloud computer', async () => {
@@ -354,6 +382,132 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('losing a computer', () => {
 
     expect(response.status).toBe(204)
     await expectStopped(...theirs)
+  })
+
+  test('a computer that was offline is told again when it connects', async () => {
+    const device = await computer(owner)
+    const theirs = await turn(mate, device, undefined, { ended: true })
+
+    await turn(owner, device)
+    offline = true
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped()
+    connects(device)
+    await expectStopped(theirs)
+    expect(endedBackground).toEqual([true])
+    // Delivery was confirmed: later connects send nothing more.
+    connects(device)
+    await Bun.sleep(500)
+    connects(device)
+    await Bun.sleep(500)
+    expect(stopped).toEqual([theirs])
+  })
+
+  test('connecting leaves a turn begun after the lookup by someone who may use it', async () => {
+    const device = await computer(owner)
+
+    // Eight running turns fill the first batch; the ended one is read again only after it.
+    for (let index = 0; index < 8; index += 1) await turn(mate, device, mate)
+    const later = await turn(mate, device, mate, { ended: true })
+    const { sessionId } = (await agentConversations().findOne({
+      'claudeCodePreview.openabSessionId': later,
+    }))!
+
+    offline = true
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped()
+    const computerEnd = connect.getMockImplementation() as (endpoint: unknown) => Promise<unknown>
+    const gate = Promise.withResolvers<null>()
+
+    connect.mockImplementation((async (endpoint: unknown) => {
+      await gate.promise
+
+      return computerEnd(endpoint)
+    }) as never)
+    connects(device)
+    await Bun.sleep(500)
+    await persistPreviewTurnContext(
+      { sessionId, teamId, userId: mate, actorUserId: owner, origin: 'user' } as never,
+      randomUUID(),
+    )
+    gate.resolve(null)
+    await Bun.sleep(500)
+    connect.mockImplementation(computerEnd as never)
+    expect(stopped).toHaveLength(8)
+    expect(stopped).not.toContain(later)
+  })
+
+  test('connecting cancels nothing at another computer’s address', async () => {
+    const elsewhere = await computer(owner)
+    const device = await computer(owner)
+    const theirs = await turn(mate, elsewhere)
+
+    // Filed under this computer, while the stored address still names the other one.
+    await agentConversations().updateOne(
+      { 'claudeCodePreview.openabSessionId': theirs },
+      { $set: { runtimeId: localRuntimeId({ ...device, provider: 'claude-code' }) } },
+    )
+    await agentDevices().updateOne(
+      { userId: owner, deviceId: device.deviceId },
+      { $set: { access: [{ teamId, everyone: false, userIds: [], managerIds: [] }] } },
+    )
+    connects(device)
+    await expectStopped()
+  })
+
+  test('connecting stops what every agent on the computer has for them', async () => {
+    const device = await computer(owner)
+    const theirs = await turn(mate, device)
+
+    await agentConversations().updateOne(
+      { 'claudeCodePreview.openabSessionId': theirs },
+      { $set: { runtimeId: `${localRuntimeId({ ...device, provider: 'claude-code' })}_codex` } },
+    )
+    offline = true
+    await request(owner, 'PUT', `/devices/${device.deviceId}/share?teamId=${teamId}`, {
+      level: 'full',
+      ...nobodyBut,
+    })
+    await expectStopped()
+    connects(device)
+    await expectStopped(theirs)
+  })
+
+  test('connecting stops nothing of people who may still use the computer', async () => {
+    const shared = await computer(owner)
+    const cloud = await computer(owner, owner)
+
+    for (const device of [shared, cloud]) {
+      await turn(mate, device)
+      await turn(owner, device)
+      connects(device)
+    }
+    await expectStopped()
+  })
+
+  test('a computer offline while its team was deleted is told when it connects', async () => {
+    await teams().insertOne({
+      _id: OTHER_TEAM,
+      name: 'Another test team',
+      ownerID: MATE,
+      members: [{ userId: MATE, role: 'ADMINISTRATOR', joinedAt: new Date() }],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    } as never)
+    const device = await computer(mate)
+    const theirs = await turn(mate, device)
+
+    offline = true
+    await app.request(`/teams/${teamId}`, { method: 'DELETE', headers: { 'x-test-user': admin } })
+    await expectStopped()
+    connects(device)
+    await expectStopped(theirs)
   })
 
   test('deleting the team closes open streams to its computers', async () => {

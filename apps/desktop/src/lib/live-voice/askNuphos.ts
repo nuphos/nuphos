@@ -1,4 +1,6 @@
+import { ipcErrorMessage } from '../../api/errors.ts'
 import { isDecisionToolName } from '../inputRequestRefresh.ts'
+import { redactedException } from '../secretRedaction.ts'
 
 import type { AgentInputRequest } from '../../api/agent-types.ts'
 import type { FunctionCall, FunctionResponse } from './protocol.ts'
@@ -52,6 +54,20 @@ export function spoken(markdown: string, limit = SPOKEN_CHARS): string {
   return `${end > limit / 2 ? cut.slice(0, end + 1) : cut} …`
 }
 
+/** Where the diagnostics start that `formatAgentSseError` and its siblings put after the reason. */
+const DIAGNOSTICS = /(?:^|\n)(?:requestId|upstreamStatus|context)=/
+
+/**
+ * Why a request failed, as the voice model gets it. The model runs at Google and may
+ * say it aloud, so it gets the reason only, redacted as an error report is.
+ */
+export function failure(error: unknown): { error: string } {
+  // Unwrapped before redacting: a failed IPC call carries the backend's error as JSON.
+  const reason = error instanceof Error ? ipcErrorMessage(error, '') : error
+
+  return { error: redactedException(reason).message.split(DIAGNOSTICS)[0] || 'The request failed.' }
+}
+
 /**
  * Hands each `ask_nuphos` call to the conversation's agent as the caller's message
  * and answers the call when the agent's turn ends, with what it last said. A
@@ -99,7 +115,7 @@ export function createAskNuphos(
         result: 'The agent is still busy with earlier work; this request runs after it.',
         details: IN_CHAT,
       })
-    else if (event.type === 'error') finish(streamId, run, { error: String(event.error) })
+    else if (event.type === 'error') finish(streamId, run, failure(event.error))
     else if (event.type === 'aborted')
       finish(streamId, run, { error: 'The request was stopped in the chat.' })
     else if (event.type === 'end')
@@ -138,7 +154,7 @@ export function createAskNuphos(
     } else if (type === 'atlas-turn-paused') {
       run.outcome = { error: `The agent stopped: ${String(data.reason)}.`, details: IN_CHAT }
     } else if (type === 'error') {
-      run.outcome = { error: String(data.errorText) }
+      run.outcome = failure(data.errorText)
     }
   }
 
@@ -173,7 +189,7 @@ export function createAskNuphos(
 
         runs.set(streamId, run)
         link.start(streamId, request).catch((error: unknown) => {
-          finish(streamId, run, { error: error instanceof Error ? error.message : String(error) })
+          finish(streamId, run, failure(error))
         })
       }
     },

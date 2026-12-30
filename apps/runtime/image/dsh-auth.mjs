@@ -33,6 +33,20 @@ export const PROFILE_PATCHES = {
 `,
 }
 
+// How an overlay starts when it takes the terminal DSH's custom provider; the rest of it is JSON,
+// which is YAML too.
+const CUSTOM = "# Written by Nuphos for the terminal's custom provider.\n"
+
+/** The overlay that puts the `acp` profile on a pi-ai `provider` declared by its `profile`. */
+export function customProfilePatch(provider, profile, model) {
+  const rows = [
+    { id: 'llm-pi-ai', config: { providers: { [provider]: profile } } },
+    { id: 'acp', config: { provider, model } },
+  ]
+
+  return `${CUSTOM}${JSON.stringify(rows, null, 2)}\n`
+}
+
 // What each route needs in `.credentials.yaml`, in the order a login with several is routed.
 const NEEDS = {
   'api-key': ({ refs }) => refs.has('DEEPSEEK_API_KEY'),
@@ -98,6 +112,16 @@ export function dshLoginMethod(text) {
  */
 export function dshProfileMethod(patch) {
   if (patch == null) return 'api-key'
+  // The custom overlay is a generated file, known by its header and by parsing as JSON: an edit
+  // that keeps both is replaced on the next start and removed on sign-out.
+  if (patch.startsWith(CUSTOM))
+    try {
+      JSON.parse(patch.slice(CUSTOM.length))
+
+      return 'custom'
+    } catch {
+      return undefined
+    }
 
   return Object.keys(PROFILE_PATCHES).find((method) => PROFILE_PATCHES[method] === patch)
 }
@@ -109,6 +133,12 @@ export function dshProfileMethod(patch) {
 export function dshSignedIn(credentials, patch) {
   const keys = dshCredentialKeys(credentials)
   const method = dshProfileMethod(patch)
+
+  if (method === 'custom') {
+    const [{ config }] = JSON.parse(patch.slice(CUSTOM.length))
+
+    return keys.refs.has(Object.values(config.providers)[0].apiKeyEnv)
+  }
 
   return method ? NEEDS[method](keys) : Object.values(NEEDS).some((needs) => needs(keys))
 }

@@ -41,7 +41,7 @@ import {
 import { carriedUserMessages, preparePreviewTurn } from './chat-preview-prepare'
 import { createPreviewRunState, createPreviewToolLog, queuedHandOff } from './chat-preview-run'
 import { handlePreviewToolUpdate, trackSteerCutOff } from './chat-preview-tool-update'
-import { appendAgentRunError, appendAgentRunPhase } from './run-frames'
+import { appendAgentRunPhase } from './run-frames'
 import { turnSnapshots } from './turn-snapshots'
 
 import type { PreviewChatTurnArgs, TurnEnd } from './chat-preview-run'
@@ -255,8 +255,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     if (!state.handedOff()) await fallBackAfterFailure(sessionId, err, actorUserId)
     // Handoff errors belong to the continuation; the original run is closed.
     if (!state.handedOff()) throw queuedRefusal(err, requeued)
-    appendAgentRunError(state.current(), queuedRefusal(err, requeued))
-    state.finish()
+    state.finish(queuedRefusal(err, requeued))
 
     return
   }

@@ -417,8 +417,14 @@ jobs:
           if [[ "$STATE" != "VALID" ]]; then
             TARGET="$GROUP"
             if [[ "$RUNTIME" == "true" ]]; then TARGET="$INTERNAL_GROUP (internal only, never an external group)"; fi
-            echo "::warning::Build $BUILD_NUMBER is still processing after 30 minutes; attach it to $TARGET by hand."
-            exit 0
+            # Apple can accept the upload and refuse the build while processing it.
+            # Such a build is never listed; only its upload record says why.
+            asc builds uploads list --app "$APP_ID" --cf-bundle-version "$BUILD_NUMBER" --output json \
+              | jq -c '.data[].attributes.state' || true
+            NEXT="run this workflow again with build=$BUILD_NUMBER"
+            if [[ "$RUNTIME" == "true" ]]; then NEXT="attach it by hand"; fi
+            echo "::error::Build $BUILD_NUMBER is not ready after 30 minutes, so it did not reach $TARGET. Its upload state is above. Once it is processed, $NEXT."
+            exit 1
           fi
           if [[ "$RUNTIME" == "true" ]]; then
             INTERNAL="$(asc testflight groups list --app "$APP_ID" --name "$INTERNAL_GROUP" --output json \

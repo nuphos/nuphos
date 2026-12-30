@@ -21,6 +21,7 @@ import { boxRestartEnded } from './boxRestartPresentation'
 import { boxRestarts } from './boxRestartStore'
 import { BoxRow } from './BoxRow'
 import { PanelHeading } from './RuntimePanel'
+import { TeamComputers } from './TeamComputers'
 import { useAdminName } from './useAdminName'
 import { useAgentDevices } from './useAgentDevices'
 
@@ -47,7 +48,8 @@ export function BoxSection({
   canCreate,
 }: {
   teamId: string
-  /** Only the team's administrators add computers, from the page's Add computer; the backend enforces it. */
+  /** Only the team's administrators add computers, from the page's Add computer, and manage
+   *  everyone's; the backend enforces it. */
   canCreate: boolean
   instances: RuntimeInstance[]
   onSelect: (runtimeId: string) => void
@@ -159,6 +161,7 @@ export function BoxSection({
           )}
         </div>
       </div>
+      {canCreate && <TeamComputers teamId={teamId} onChanged={reload} />}
     </section>
   )
 }

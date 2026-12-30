@@ -82,7 +82,7 @@ class ChannelVideoFixtureDeviceTest {
         override suspend fun attachment(groupId: String) =
             TransferDownloadGroup(groupId, "2099-01-01T00:00:00Z", listOf(file("wide", "wide.png", "image/png"), file("clip", "clip.mp4", "video/mp4")))
         override suspend fun upload(attachments: List<ComposerAttachment>): String = error("Not posting in this fixture")
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("Not posting in this fixture")
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
     }
 
     private fun render() {

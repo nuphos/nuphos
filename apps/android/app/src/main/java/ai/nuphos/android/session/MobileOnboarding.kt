@@ -13,34 +13,51 @@ import ai.nuphos.android.model.Team
  * An invited teamless account goes Home, where a banner opens the invitation to accept or decline:
  * there is no screen to answer an invitation during the tour. Invitations that could not be read count as
  * none, so a flaky endpoint never keeps a new user out. Teams that could not be read go Home,
- * unsettled. No Android types, so JVM tests check it as they are.
+ * unsettled. Claiming the free computer makes the team, so an account that stopped between the claim
+ * and its first Bot returns to the claim. No Android types, so JVM tests check it as they are.
  */
 object MobileOnboardingGate {
     sealed interface Decision {
         data object Onboard : Decision
+        /** Back to the free computer: its claim made the team, but the first Bot is still missing. */
+        data object Resume : Decision
         /** [settle]: the account never needs asking again (it already has a workspace). */
         data class Home(val settle: Boolean) : Decision
     }
 
-    /** [teams] and [pendingInvitations] are null when they could not be read. */
-    fun decide(teams: List<Team>?, pendingInvitations: Int?): Decision = when {
+    /**
+     * [teams], [pendingInvitations] and [hasBot] are null when they could not be read. [claiming]:
+     * this device started claiming the account's free computer and never finished the onboarding.
+     */
+    fun decide(teams: List<Team>?, pendingInvitations: Int?, claiming: Boolean = false, hasBot: Boolean? = null): Decision = when {
         teams == null -> Decision.Home(settle = false)
-        teams.isNotEmpty() -> Decision.Home(settle = true)
+        teams.isNotEmpty() -> when {
+            !claiming || claimedTeam(teams) == null -> Decision.Home(settle = true)
+            // Ask again next launch when the Bots could not be read.
+            hasBot == null -> Decision.Home(settle = false)
+            hasBot -> Decision.Home(settle = true)
+            else -> Decision.Resume
+        }
         // An invitation is answered from the Home banner. Ask again next launch, in case it is declined.
         (pendingInvitations ?: 0) != 0 -> Decision.Home(settle = false)
         else -> Decision.Onboard
     }
 
+    /** The team the free computer belongs to: the first one the account owns. */
+    fun claimedTeam(teams: List<Team>): Team? = teams.firstOrNull { it.isOwner == true }
+
     /**
      * Home without a network read, or null when the account has to be checked: the entry is off, the
      * server has no free computer, the account is already settled, or this login's last launch showed
-     * a workspace ([launchCached], as iOS reads `LaunchCache`), which settles it.
+     * a workspace ([launchCached], as iOS reads `LaunchCache`), which settles it. A claim left halfway
+     * ([claiming]) has a workspace, and maybe a cached Home, but no Bot yet, so it is checked.
      */
-    fun known(enabled: Boolean, origin: String, anyServer: Boolean, settled: Boolean, launchCached: Boolean): Decision.Home? = when {
+    fun known(enabled: Boolean, origin: String, anyServer: Boolean, settled: Boolean, claiming: Boolean, launchCached: Boolean): Decision.Home? = when {
         !enabled -> Decision.Home(settle = false)
         // The free computer exists only on Nuphos Cloud, so the onboarding is for that server alone.
         origin != BackendOrigin.DEFAULT && !anyServer -> Decision.Home(settle = false)
         settled -> Decision.Home(settle = false)
+        claiming -> null
         launchCached -> Decision.Home(settle = true)
         else -> null
     }
@@ -48,8 +65,12 @@ object MobileOnboardingGate {
     /** One account on one server. */
     fun account(origin: String, userId: String): String = "$origin|$userId"
 
-    /** The accounts that finished or skipped the onboarding, or were found to have a workspace. */
-    class Settled(private val store: Store) {
+    /**
+     * The accounts that finished or skipped the onboarding, or were found to have a workspace, and in
+     * [claims] those that started claiming their free computer. From the claim on, having a team no
+     * longer means the onboarding is done; [settle] ends it.
+     */
+    class Settled(private val store: Store, private val claims: Store) {
         interface Store {
             fun read(): Set<String>
             fun write(accounts: Set<String>)
@@ -60,22 +81,36 @@ object MobileOnboardingGate {
         fun settle(account: String) {
             val accounts = store.read()
             if (account !in accounts) store.write(accounts + account)
+            val claiming = claims.read()
+            if (account in claiming) claims.write(claiming - account)
+        }
+
+        fun isClaiming(account: String): Boolean = account in claims.read()
+
+        fun beginClaim(account: String) {
+            val claiming = claims.read()
+            if (account !in claiming) claims.write(claiming + account)
         }
 
         companion object {
             const val KEY = "mobileOnboarding.settled"
+            const val CLAIMING_KEY = "mobileOnboarding.claiming"
 
             fun preferences(context: Context): Settled {
-                val prefs = context.getSharedPreferences("nuphos.mobile-onboarding", Context.MODE_PRIVATE)
-                return Settled(object : Store {
+                val prefs = onboardingPreferences(context)
+                fun accounts(key: String) = object : Store {
                     // A copy: the set SharedPreferences returns must not be changed.
-                    override fun read(): Set<String> = prefs.getStringSet(KEY, null)?.toSet().orEmpty()
-                    override fun write(accounts: Set<String>) = prefs.edit { putStringSet(KEY, HashSet(accounts)) }
-                })
+                    override fun read(): Set<String> = prefs.getStringSet(key, null)?.toSet().orEmpty()
+                    override fun write(accounts: Set<String>) = prefs.edit { putStringSet(key, HashSet(accounts)) }
+                }
+                return Settled(accounts(KEY), accounts(CLAIMING_KEY))
             }
         }
     }
 }
+
+private fun onboardingPreferences(context: Context) =
+    context.getSharedPreferences("nuphos.mobile-onboarding", Context.MODE_PRIVATE)
 
 /**
  * Which signed-out screen opens, as iOS `MobileOnboardingGate.signedOutScreen`: on a server that
@@ -164,6 +199,13 @@ object TourToolPicks {
         if (!keys.remove(key)) keys.add(key)
         return keys.joinToString(",")
     }
+
+    private const val KEY = "onboarding.toolPicks"
+
+    /** The picks the free computer was claimed with, for a tour that comes back to the claim. */
+    fun saved(context: Context): String = onboardingPreferences(context).getString(KEY, null).orEmpty()
+
+    fun save(context: Context, picks: String) = onboardingPreferences(context).edit { putString(KEY, picks) }
 }
 
 /**

@@ -1,10 +1,11 @@
 // Runs a first turn on the OpenCode that findAgentCli picks, through the runtime's ACP shim, as
 // Desktop does: the shim spawns the CLI without a shell. It must not pick npm's opencode.cmd, which
 // Node refuses to spawn that way (EINVAL). The turn is a teammate's in Desktop's own directory
-// layout, whose database link is longer than the path Windows allows by default (#8349).
+// layout, whose database link is longer than the path Windows allows by default (#8349), and the
+// conversation last ran on a runtime that was since removed, so its links lead nowhere.
 // Usage: node windows-npm-opencode-turn.ts <agent-cli-find module> <acp-shim.mjs>
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
@@ -27,6 +28,12 @@ const home = mkdtempSync(path.join(os.tmpdir(), 'nuphos-opencode-home-'))
 const openabHome = path.join(home, 'users', '0'.repeat(24), 'openab-home-opencode')
 
 mkdirSync(openabHome, { recursive: true })
+const session = { env: { NUPHOS_SESSION_ID: 'conversation', NUPHOS_SESSION_ACTOR: 'teammate' } }
+const removed = path.join(home, 'removed')
+const { agentEnv } = await import(pathToFileURL(path.resolve(shimPath)).href)
+
+agentEnv('opencode', session, { HOME: openabHome, NUPHOS_AGENT_HOME: removed })
+rmSync(removed, { recursive: true })
 const shim = spawn(process.execPath, [path.resolve(shimPath), 'opencode'], {
   env: {
     ...process.env,
@@ -84,11 +91,7 @@ await request('initialize', { protocolVersion: 1, clientCapabilities: {} })
 const { sessionId } = await request('session/new', {
   cwd: home,
   mcpServers: [],
-  _meta: {
-    'ai.nuphos/session': {
-      env: { NUPHOS_SESSION_ID: 'conversation', NUPHOS_SESSION_ACTOR: 'teammate' },
-    },
-  },
+  _meta: { 'ai.nuphos/session': session },
 })
 const { stopReason } = await request('session/prompt', {
   sessionId,

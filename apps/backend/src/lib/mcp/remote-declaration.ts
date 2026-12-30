@@ -1,6 +1,7 @@
 import { pinnedFetch } from '@/lib/net/safe-outbound'
 
 import { declarationBytes } from './declaration-budget'
+import { mcpAuthError, mcpRequestHeaders, statusReason } from './upstream-request'
 
 import type { McpToolDeclaration } from './declaration-budget'
 
@@ -9,6 +10,7 @@ export type McpHttpResponse = {
   contentType: string
   text: string
   sessionId?: string
+  authError?: string
 }
 
 export type McpPost = (
@@ -23,36 +25,29 @@ const TOO_LARGE = 'the response was larger than 512 KiB'
 const MAX_TOOL_LIST_PAGES = 20
 const ENDLESS = 'its tools/list pages did not end'
 
-/** A failed tool list. `message` says only what went wrong, never a header or body. */
-export class McpListError extends Error {}
-
-function statusReason(status: number): string {
-  if (status === 405) {
-    return (
-      'the server answered HTTP 405 to POST, as a legacy HTTP+SSE endpoint does. Only ' +
-      'Streamable HTTP is supported: use its Streamable HTTP endpoint (often /mcp) instead'
-    )
+/** A failed tool list. `message` says only what went wrong, never header or body text. */
+export class McpListError extends Error {
+  constructor(
+    message: string,
+    /** The HTTP status, when the server refused the request with one. */
+    readonly status?: number,
+  ) {
+    super(message)
   }
-  if (status >= 300 && status < 400) {
-    return `the server redirected (HTTP ${String(status)}), which is not followed`
-  }
+}
 
-  return `the server answered HTTP ${String(status)}`
+/** An aborted request wraps the timeout as its cause. */
+export function isMcpTimeout(err: unknown): boolean {
+  const { name, cause } = (err ?? {}) as { name?: unknown; cause?: { name?: unknown } }
+
+  return name === 'TimeoutError' || cause?.name === 'TimeoutError'
 }
 
 /** Why a tool list could not be read, safe to show and log. */
 export function mcpListFailure(err: unknown): string {
   if (err instanceof McpListError) return err.message
-  const { name, cause, code } = (err ?? {}) as {
-    name?: unknown
-    cause?: { name?: unknown }
-    code?: unknown
-  }
-
-  // An aborted request wraps the timeout as its cause.
-  if (name === 'TimeoutError' || cause?.name === 'TimeoutError') {
-    return 'the server did not answer within 8 seconds'
-  }
+  if (isMcpTimeout(err)) return 'the server did not answer within 8 seconds'
+  const { code } = (err ?? {}) as { code?: unknown }
 
   return typeof code === 'string' && /^[A-Z_]+$/.test(code)
     ? `the connection failed (${code})`
@@ -139,7 +134,9 @@ function nextCursorOf(message: unknown): string | undefined {
 
 function readMessage(response: McpHttpResponse, expectedId?: number | string): unknown {
   if (response.status < 200 || response.status >= 300) {
-    throw new McpListError(statusReason(response.status))
+    const detail = response.authError ? ` (WWW-Authenticate error: ${response.authError})` : ''
+
+    throw new McpListError(statusReason(response.status) + detail, response.status)
   }
   let message: unknown
 
@@ -202,27 +199,36 @@ async function readBoundedText(response: Response, limit: number): Promise<strin
   return Buffer.concat(chunks).toString('utf8')
 }
 
-async function pinnedPost(
+/** Posts one message. `deadline` ends a request in flight and refuses any later one. */
+export async function pinnedPost(
   url: string,
   headers: Record<string, string>,
   body: unknown,
+  deadline?: AbortSignal,
 ): Promise<McpHttpResponse> {
+  deadline?.throwIfAborted()
+  const signal = AbortSignal.any([AbortSignal.timeout(8_000), ...(deadline ? [deadline] : [])])
   const response = await pinnedFetch(url, {
     method: 'POST',
-    headers: {
+    headers: mcpRequestHeaders({
       ...headers,
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
-    },
+    }),
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(8_000),
+    signal,
   })
 
   return {
     status: response.status,
     contentType: response.headers.get('content-type') ?? '',
-    text: await readBoundedText(response, MAX_DECLARATION_RESPONSE_BYTES),
+    // A body cut off by the limit fails as a stream error that does not say it timed out.
+    text: await readBoundedText(response, MAX_DECLARATION_RESPONSE_BYTES).catch((err: unknown) => {
+      signal.throwIfAborted()
+      throw err
+    }),
     sessionId: response.headers.get('mcp-session-id') ?? undefined,
+    authError: mcpAuthError(response.headers.get('www-authenticate')),
   }
 }
 

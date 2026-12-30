@@ -283,12 +283,13 @@ final class AgentStore {
     /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
     var widgetBots: [BotWidgetSnapshot.Bot] {
         guard let team = selectedTeam?.id else { return [] }
+        let keeps = !TeamKeys.shared.encrypts(team)
         return botsList.compactMap { row in
             guard let bot = bot(of: row) else { return nil }
             return BotWidgetSnapshot.Bot(
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
-                lastActiveAt: row.lastActiveAt, lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) },
+                lastActiveAt: row.lastActiveAt, lastMessage: keeps ? row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) } : nil,
                 state: pinState(row))
         }
     }
@@ -737,6 +738,15 @@ final class AgentStore {
         await reload(afterChange: true)
     }
 
+    /// Gives a Bot a photo for a face. It takes effect at once, without Edit Bot's Save, as on Desktop.
+    /// Returns the URL the photo is served from.
+    func uploadBotPhoto(_ botId: String, image: Data) async throws -> String {
+        guard let team = selectedTeam?.id else { throw NuphosAPI.Failure.invalidResponse }
+        let avatar = try await AgentChatAPI.uploadAvatar(token: token, teamId: team, sessionId: botId, image: image)
+        await reload(afterChange: true)
+        return avatar
+    }
+
     func loadNewModelConfig() async {
         guard let team = selectedTeam, let runtime = newConversationRuntime, canConfigureNewModel else {
             newModelConfig = nil
@@ -950,6 +960,7 @@ final class AgentStore {
             let teams = try await NuphosAPI.teams(token: token)
             self.teams = teams
             teamsPhase = .loaded
+            settleChats()
             let remembered = UserDefaults.standard.string(forKey: lastTeamKey)
             let pick = teams.first { $0.id == remembered } ?? teams.first
             if pick != selectedTeam || phase == .idle {
@@ -964,6 +975,13 @@ final class AgentStore {
             teamsPhase = .failed(error.localizedDescription)
             if teams.isEmpty && conversations.isEmpty { phase = .failed(error.localizedDescription) }
         }
+    }
+
+    /// What the device keeps follows the teams just read, and what a chat has said of its team since.
+    private func settleChats() {
+        guard teamsPhase == .loaded else { return }
+        for team in teams where team.encryption != nil { TeamKeys.shared.markEncrypted(team.id) }
+        LaunchCache.settle(Set(teams.map(\.id).filter { !TeamKeys.shared.encrypts($0) }), token: token)
     }
 
     func select(team: Team) {
@@ -1032,10 +1050,12 @@ final class AgentStore {
             guard generation == loadGeneration else { return }
             if conversations != rows { conversations = rows }
             phase = .loaded
+            settleChats()
             if search.isEmpty {
+                let keeps = LaunchCache.keeps(team.id, token: token)
                 LaunchCache.write(LaunchCache.Agents(
-                    team: team, conversations: rows, accountKey: LaunchCache.accountKey(token),
-                    channels: channelsLoaded ? channels : nil, bots: channelsLoaded ? bots : nil,
+                    team: team, conversations: keeps ? rows : [], accountKey: LaunchCache.accountKey(token),
+                    channels: keeps && channelsLoaded ? channels : nil, bots: keeps && channelsLoaded ? bots : nil,
                     pins: favorites.map { $0.entries.compactMap(\.sessionId) } ?? launchPins))
             }
         } catch {

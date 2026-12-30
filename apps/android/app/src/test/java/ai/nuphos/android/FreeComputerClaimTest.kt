@@ -6,6 +6,8 @@ import ai.nuphos.android.data.RuntimeHost
 import ai.nuphos.android.session.FreeComputerClaim
 import ai.nuphos.android.session.FreeComputerClaim.Step
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The claim page's read of the new workspace's computers (#5679), as iOS `FreeComputerClaim`. */
@@ -52,5 +54,17 @@ class FreeComputerClaimTest {
     @Test fun otherBoxesFailOnlyWhenAllAreInError() {
         assertEquals(Step.Wait, FreeComputerClaim.step(listOf(box("a", "A", "error"), box("b", "B", "creating")), emptyList(), 200_000))
         assertEquals(Step.Failed, FreeComputerClaim.step(listOf(box("a", "A", "error"), box("b", "B", "error")), emptyList(), 0))
+    }
+
+    /** A way out: before the claim, and again whenever the computer or the first Bot fails. */
+    @Test fun skipIsOfferedBeforeTheClaimAndAfterAFailure() {
+        assertTrue("The free computer cannot be skipped before it is claimed",
+            FreeComputerClaim.canSkip(claimed = false, claimFailed = false, createFailed = false))
+        assertFalse("Skip stays while the claim or the Bot's creation is under way",
+            FreeComputerClaim.canSkip(claimed = true, claimFailed = false, createFailed = false))
+        assertTrue("A computer that did not start leaves no way out",
+            FreeComputerClaim.canSkip(claimed = true, claimFailed = true, createFailed = false))
+        assertTrue("A first Bot that could not be created leaves no way out",
+            FreeComputerClaim.canSkip(claimed = true, claimFailed = false, createFailed = true))
     }
 }

@@ -243,6 +243,91 @@ test('changing the URL of a browser sign-in server warns that everyone is signed
   await view.unmount()
 })
 
+const headerServer: TeamMcpServer = {
+  id: '0123456789abcdef01234568',
+  name: 'Homelab',
+  url: 'https://mcp.example.com/mcp',
+  authType: 'headers',
+  headers: ['Authorization'],
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+}
+
+async function saveHeaderServer(check: () => Promise<unknown>) {
+  queryClient.clear()
+  const view = await render({
+    atlasGetMcpOAuthCallback: () => Promise.resolve(redirectUrl),
+    atlasCreateMcpServer: () => Promise.resolve(headerServer),
+    atlasTestMcpServer: check,
+  })
+
+  await view.type(headerServer.name)
+  await view.typeUrl(headerServer.url)
+  await view.click('Save')
+
+  return view
+}
+
+test('saving static headers the server rejects says so, and offers to edit them', async () => {
+  const view = await saveHeaderServer(() =>
+    Promise.resolve({ ok: false, reason: 'rejected', status: 401, offersSignIn: true }),
+  )
+
+  assert.equal(view.container.querySelector('h2')?.textContent, 'Homelab')
+  assert.match(view.container.textContent, /The server is saved\./)
+  assert.match(view.container.textContent, /The server rejected these headers \(HTTP 401\)/)
+  assert.match(view.container.textContent, /The server also offers browser sign-in\./)
+  assert.equal(view.closed(), 0)
+
+  await view.click('Edit server')
+  assert.equal(view.container.querySelector('h2')?.textContent, 'Edit MCP server')
+  await view.unmount()
+})
+
+test('a check that timed out names no number of seconds, as more than one limit ends it', async () => {
+  const view = await saveHeaderServer(() => Promise.resolve({ ok: false, reason: 'timeout' }))
+
+  assert.match(view.container.textContent, /It did not answer in time\./)
+  await view.unmount()
+})
+
+for (const [status, text] of [
+  [405, 'Only Streamable HTTP is supported. Its address often ends in /mcp.'],
+  [404, 'Check the URL.'],
+  [503, 'The server returned an error. Try again later.'],
+] as const) {
+  test(`a check answered with HTTP ${String(status)} says what to look at`, async () => {
+    const view = await saveHeaderServer(() =>
+      Promise.resolve({ ok: false, reason: 'http', status }),
+    )
+
+    assert.ok(view.container.textContent.includes(text))
+    assert.equal(view.container.textContent.includes('Check the URL.'), status === 404)
+    await view.unmount()
+  })
+}
+
+test('the dialog can be closed while the connection is still being checked', async () => {
+  const view = await saveHeaderServer(() => Promise.withResolvers<never>().promise)
+
+  assert.match(view.container.textContent, /Checking the connection…/)
+  await view.click('Close')
+  assert.equal(view.closed(), 1)
+  await view.unmount()
+})
+
+for (const [when, check] of [
+  ['passes', () => Promise.resolve({ ok: true })],
+  ['cannot run, as on an older backend', () => Promise.reject(new Error('404'))],
+] as const) {
+  test(`the dialog closes by itself when the check ${when}`, async () => {
+    const view = await saveHeaderServer(check)
+
+    assert.equal(view.closed(), 1)
+    await view.unmount()
+  })
+}
+
 test('a refused claim shows the reason the backend gave', async () => {
   const view = await renderBrowserSignIn(redirectUrl, {
     atlasCreateMcpServer: () => Promise.resolve(signInServer),

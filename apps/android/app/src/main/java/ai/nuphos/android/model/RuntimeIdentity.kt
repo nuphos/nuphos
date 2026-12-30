@@ -15,5 +15,5 @@ object RuntimeIdentity {
     }
     fun detail(provider: String?, instance: String?): String =
         listOf(name(provider), instance?.takeIf { it.isNotBlank() && it != name(provider) }).filterNotNull().joinToString(" · ")
-    fun originalColor(provider: String?) = provider == "claude-code"
+    fun originalColor(provider: String?) = provider == "claude-code" || provider == "omp"
 }

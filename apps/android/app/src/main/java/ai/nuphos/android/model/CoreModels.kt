@@ -46,7 +46,13 @@ data class Team(
     val isOwner: Boolean? = null,
     val role: String? = null,
     val ownerID: String? = null,
+    val encryption: Encryption? = null,
 ) {
+    @Serializable
+    data class Encryption(val state: String = "off")
+
+    val isEncrypted: Boolean get() = encryption != null && encryption.state != "off"
+
     val isAdministrator: Boolean
         get() = role == "ADMINISTRATOR" || isOwner == true
 

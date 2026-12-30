@@ -12,6 +12,10 @@ struct NewRuntimeSheet: View {
     let device: AgentDevice
     /// The runtimes this computer already has: what to sign in, and the default name.
     let existing: [RuntimeInstance]
+    /// Goes straight to this provider's sign-in, with its default name, instead of listing providers (onboarding).
+    var preselected: RuntimeInstance.Provider? = nil
+    /// Called when the sign-in finished, with the runtime that is now signed in.
+    var onConnected: ((RuntimeInstance) -> Void)? = nil
 
     /// What the backend answers with: the runtime is pending until it signs in, and its
     /// instance is what leaving the sign-in removes.
@@ -27,7 +31,9 @@ struct NewRuntimeSheet: View {
     @State private var name = ""
     @State private var created: Created?
     @State private var busy = false
-    @State private var error: String?
+    @State private var error: String? { didSet { if error != nil { errorsShown += 1 } } }
+    /// Counted, as the same error twice in a row is no change to `error`.
+    @State private var errorsShown = 0
 
     private var path: String { "agent/devices/\(device.deviceId)/agents" }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -39,11 +45,21 @@ struct NewRuntimeSheet: View {
                 signIn(pending(created, provider)) { leave(created) }
             } else if let signingIn {
                 signIn(signingIn) { dismiss() }
+            } else if let provider, preselected != nil, error == nil {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas)
             } else if let provider {
                 settings(provider)
+            } else if preselected != nil {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.canvas)
             } else {
                 providers
             }
+        }
+        .task {
+            guard let preselected, provider == nil, signingIn == nil else { return }
+            let action = NewRuntime.action(existing, preselected)
+            choose(preselected, action)
+            if case .create = action { create(preselected) }
         }
         .interactiveDismissDisabled(busy || created != nil)
     }
@@ -106,7 +122,8 @@ struct NewRuntimeSheet: View {
     private func settings(_ candidate: RuntimeInstance.Provider) -> some View {
         let label = RuntimeInstance.Provider.name(candidate.rawValue)
 
-        return Form {
+        return ScrollViewReader { proxy in
+        Form {
             Section {
                 HStack(spacing: 10) {
                     ProviderIcon(provider: candidate, size: 30)
@@ -128,7 +145,7 @@ struct NewRuntimeSheet: View {
                     : "How this runtime appears on the computer and when choosing a runtime for a Bot or task.")
             }
             if let error {
-                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }
+                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }.id("error")
             }
         }
         .navigationTitle("New runtime")
@@ -143,12 +160,15 @@ struct NewRuntimeSheet: View {
                 }
             }
         }
+        // The error is the last row, so the keyboard or large text can leave it out of view.
+        .onChange(of: errorsShown) { withAnimation { proxy.scrollTo("error", anchor: .bottom) } }
+        }
     }
 
     // MARK: - Sign in
 
     private func signIn(_ runtime: RuntimeInstance, onCancel: @escaping () -> Void) -> some View {
-        AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false)
+        AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false, onConnected: onConnected)
             .environment(store)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CancelToolbarButton(action: onCancel) } }
     }

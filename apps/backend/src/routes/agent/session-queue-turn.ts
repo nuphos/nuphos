@@ -14,11 +14,13 @@ import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
+import { assertQueued } from './assert-queued'
 import { launchAcceptedChatTurn } from './chat-post-run'
 import { buildSlackBoundTurnPlan, findSlackBoundThread } from './chat-slack-bound'
 import { assertDecisionUnanswered, decisionReplyOf } from './decision-reply'
 import { claimAgentRunForSession, createAgentRun } from './run-registry'
 import { queuedChatBody } from './session-queue-body'
+import { freshSend } from './session-queue-resend'
 import { getFirstUserMessage } from './transcript'
 import { acceptAgentRun } from './turn-start-frame'
 
@@ -37,6 +39,8 @@ export type QueueableChat = {
   streamId: string
   readOnlyResume: boolean
   clientView: UIMessage[]
+  /** Of what the client sent, before the stored copy replaced a known id's parts. */
+  contentHash?: string
   snapshot: SessionExecutionState | undefined
   context: Omit<QueuedChatTurn, 'streamId' | 'message' | 'credentialAccess'>
   credentialAccess: AgentCredentialAccess | undefined
@@ -81,17 +85,6 @@ const QUEUED_ID = /^[\w-]{1,128}$/
 // at 16 MB. A waiting message (inline photos included) sits in Redis until then.
 const MAX_QUEUED_MESSAGE_CHARS = 12_000_000
 
-/** A new message, not a continuation or a reply. */
-function freshSend({ body, ...args }: QueueableChat): boolean {
-  return (
-    !args.readOnlyResume &&
-    !body.resume &&
-    !body.resumeReason &&
-    !body.continueAfterInterruption &&
-    args.clientView.at(-1)?.role === 'user'
-  )
-}
-
 /**
  * The session claim when the message runs now, 'queued' when it waits. Null
  * leaves the request to the runtime's own admission (continuations, replies).
@@ -134,6 +127,7 @@ export async function admitQueueableChat(
       metadata: parseMessageMetadata(message.metadata),
     }),
     id: message.id,
+    ...(args.contentHash ? { contentHash: args.contentHash } : {}),
     ...(args.byAgent ? { byAgent: true as const } : {}),
     chat: {
       ...args.context,
@@ -153,12 +147,7 @@ export async function admitQueueableChat(
   // Letting go of the claim starts the queue; otherwise nudge it ourselves.
   if (release) release()
   else sessionReleased(owner, sessionId)
-  if (!queued)
-    throw new AppError(
-      503,
-      'message_queue_unavailable',
-      'Could not queue this message. Send it again.',
-    )
+  assertQueued(queued)
   logEvent('info', 'agent.chat.queued', {
     user_id: args.userId,
     session_id: sessionId,

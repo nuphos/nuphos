@@ -1,12 +1,32 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 
+import { config } from '@/config'
+import * as db from '@/lib/agent/db'
 import * as inject from '@/lib/agent/skill-store/inject'
 import * as skillsS3 from '@/lib/agent/skill-store/skills-s3'
 import { mintRuntimeSkillsToken } from '@/lib/claude-code-preview/runtime-skills-token'
 import { errorHandler } from '@/lib/errors'
+import { useDb } from '@/lib/test/doubles/db'
 
 import { claudeCodeRuntimeSkills } from './claude-code-runtime-skills'
+
+import type * as dbActual from '@/lib/db'
+
+const alice = '64f1a2b3c4d5e6f7a8b9c0d2'
+const bob = '64f1a2b3c4d5e6f7a8b9c0d3'
+let conversations: Record<string, unknown>[] = []
+
+useDb({
+  db: (() => ({
+    collection: () => ({
+      findOne: async ({ sessionId, userId, teamId }: Record<string, unknown>) =>
+        conversations.find(
+          (doc) => doc.sessionId === sessionId && doc.userId === userId && doc.teamId === teamId,
+        ) ?? null,
+    }),
+  })) as unknown as typeof dbActual.db,
+})
 
 const app = new Hono()
 
@@ -113,6 +133,129 @@ describe('Claude runtime skills route', () => {
       } finally {
         reads.mockRestore()
       }
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+    }
+  })
+
+  test('confirming a held bundle asks about both scopes at once, on connections it keeps', async () => {
+    // One entry per request the store received: the client port it came from.
+    const ports: (number | undefined)[] = []
+    let open = 0
+    let mostOpen = 0
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request, self) {
+        ports.push(self.requestIP(request)?.port)
+        mostOpen = Math.max(mostOpen, ++open)
+        await Bun.sleep(20)
+        open--
+
+        return new Response(
+          '<?xml version="1.0"?><ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>',
+        )
+      },
+    })
+    const saved = { ...config.skillsStore.s3 }
+
+    Object.assign(config.skillsStore.s3, {
+      bucket: 'skills-bucket',
+      accessKeyId: 'fake',
+      secretAccessKey: 'fake',
+      endpoint: `http://127.0.0.1:${String(server.port ?? 0)}`,
+    })
+    const teamId = `team-conn-${String(Date.now())}`
+    const headers = { Authorization: `Bearer ${mintRuntimeSkillsToken(teamId)}` }
+
+    try {
+      const first = await app.request(`/skills/${teamId}`, { headers })
+      const etag = first.headers.get('ETag') ?? ''
+      const before = ports.length
+
+      for (let prompt = 0; prompt < 3; prompt++) {
+        const held = await app.request(`/skills/${teamId}`, {
+          headers: { ...headers, 'If-None-Match': etag },
+        })
+
+        expect(held.status).toBe(304)
+      }
+      // Every answer still asks the store about both scopes, so a removed skill is seen at once.
+      expect(ports.length - before).toBe(6)
+      expect(mostOpen).toBe(2)
+      expect(new Set(ports.slice(before)).size).toBe(2)
+    } finally {
+      Object.assign(config.skillsStore.s3, saved)
+      await server.stop(true)
+    }
+  })
+
+  test("a Bot's own skills load in its conversation and its own Tasks, and win over a personal one", async () => {
+    const teamId = `team-bot-${String(Date.now())}`
+
+    conversations = [
+      { sessionId: 'bot-1', userId: alice, teamId, avatar: '' },
+      { sessionId: 'task-1', userId: alice, teamId, parentSessionId: 'bot-1' },
+      { sessionId: 'subtask-1', userId: alice, teamId, parentSessionId: 'task-1' },
+      { sessionId: 'plain', userId: alice, teamId },
+    ]
+    const home = (user: string) => `teams/${teamId}/users/${user}/`
+    const keys = [
+      `${home(alice)}skills/own/SKILL.md`,
+      `${home(alice)}skills/notes/SKILL.md`,
+      `${home(alice)}skills/notes/old.md`,
+      `${home(alice)}bots/bot-1/skills/notes/SKILL.md`,
+    ]
+    let open = 0
+    let mostOpen = 0
+    const store = {
+      listUnderPrefix: async (prefix: string) => {
+        mostOpen = Math.max(mostOpen, ++open)
+        await Bun.sleep(5)
+        open--
+
+        return keys
+          .filter((key) => key.startsWith(prefix))
+          .map((key) => ({ key, etag: key, size: 7, lastModified: new Date(0) }))
+      },
+      getObjectBody: (key: string) => Promise.resolve(Buffer.from(key)),
+    } as unknown as skillsS3.SkillsS3Client
+    // Watched, not replaced: the route asks the real lookup.
+    const lookup = spyOn(db, 'botWithSkillsFor')
+    const spies = [
+      spyOn(skillsS3, 'isSkillsS3Configured').mockReturnValue(true),
+      spyOn(skillsS3, 'getSkillsStore').mockReturnValue(store),
+      lookup,
+    ]
+    const filesFor = async (user: string, conversationId?: string, query = '') => {
+      const token = mintRuntimeSkillsToken(teamId, user, undefined, conversationId)
+      const response = await app.request(`/skills/${teamId}?scope=personal${query}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const { files } = (await response.json()) as {
+        files: { path: string; contentBase64: string }[]
+      }
+
+      return files.map((file) => Buffer.from(file.contentBase64, 'base64').toString())
+    }
+    const personal = [keys[1], keys[2], keys[0]] as string[]
+    const withBot = [keys[3], keys[0]] as string[]
+
+    try {
+      expect(await filesFor(alice, 'bot-1')).toEqual(withBot)
+      // The member's scope and the Bot's are listed at once.
+      expect(mostOpen).toBe(2)
+      expect(await filesFor(alice, 'task-1')).toEqual(withBot)
+      expect(await filesFor(alice, 'subtask-1')).toEqual(personal)
+      expect(await filesFor(alice, 'plain')).toEqual(personal)
+      expect(await filesFor(bob, 'bot-1')).toEqual([])
+      // A Bot or conversation named in the request changes nothing.
+      expect(await filesFor(alice, 'plain', '&conversationId=bot-1&botSessionId=bot-1')).toEqual(
+        personal,
+      )
+      // A credential from before conversations were signed in.
+      lookup.mockClear()
+      expect(await filesFor(alice)).toEqual(personal)
+      expect(lookup).not.toHaveBeenCalled()
     } finally {
       for (const spy of spies) spy.mockRestore()
     }

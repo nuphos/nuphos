@@ -4,6 +4,7 @@ import { DatabaseNotConnectedError } from '@/lib/db-errors'
 import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch, resolvePublicTarget } from '@/lib/net/safe-outbound'
 import { logError } from '@/lib/observability'
+import { handOut } from '@/lib/personal-credentials/held'
 import {
   isRobinhoodMcpEnabled,
   personalRobinhoodToken,
@@ -135,11 +136,12 @@ export function createPersonalMcpProxyHandler(deps: PersonalMcpProxyDeps = {}) {
       )
     }
 
+    const { token: signIn } = await handOut(agent.sessionId, auth)
     const headers = passthroughMcpRequestHeaders(c.req.raw)
 
-    headers.set('Authorization', `Bearer ${auth.token}`)
+    headers.set('Authorization', `Bearer ${signIn}`)
 
-    return forwardMcpHttpRequest(c.req.raw, targetUrl, headers, fetchUpstream)
+    return forwardMcpHttpRequest(c.req.raw, targetUrl, headers, fetchUpstream, { provider })
   }
 }
 
