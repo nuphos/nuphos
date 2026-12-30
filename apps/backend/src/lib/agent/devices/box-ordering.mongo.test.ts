@@ -8,7 +8,7 @@ import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 
 import { CREATE_TIMEOUT_MS } from './box-instabox-client'
-import { startWithinLimit, teamBoxUsage } from './box-instabox-limit'
+import { ORDERING_MS, startWithinLimit, teamBoxUsage } from './box-instabox-limit'
 import { agentDevices } from './store'
 
 const fresh = new ObjectId()
@@ -44,7 +44,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Box row without its machine', 
     config.box.defaultVcpuLimit = 2
     config.box.defaultMonthlyHours = undefined
     await teams().insertOne({ _id: abandoned, name: 'Abandoned', members: [] } as never)
-    await agentDevices().insertMany([halfMade(fresh, 0), halfMade(abandoned, CREATE_TIMEOUT_MS)])
+    await agentDevices().insertMany([
+      halfMade(fresh, CREATE_TIMEOUT_MS + 60_000),
+      halfMade(abandoned, ORDERING_MS),
+    ])
   })
 
   afterAll(async () => {
@@ -57,11 +60,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a Box row without its machine', 
     await closeDb()
   })
 
-  test('counts as being ordered while its order can still be answered', async () => {
+  test('still counts just past the create timeout, as its order may still be waiting', async () => {
     expect((await teamBoxUsage(fresh.toHexString())).usedVcpus).toBe(2)
   })
 
-  test('counts nothing and blocks no start once the order has timed out', async () => {
+  test('counts nothing and blocks no start once no order can be waiting', async () => {
     const teamId = abandoned.toHexString()
 
     expect((await teamBoxUsage(teamId)).usedVcpus).toBe(0)

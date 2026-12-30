@@ -83,9 +83,15 @@ export async function boxSize(vcpus?: number, box?: BoxAccountRef): Promise<BoxS
   return size
 }
 
+/**
+ * How long a Box without its machine counts as being ordered. The margin covers the requests
+ * and retries made before the SDK starts its own wait of CREATE_TIMEOUT_MS.
+ */
+export const ORDERING_MS = CREATE_TIMEOUT_MS + 5 * 60_000
+
 /** vCPUs the team's running Boxes use, Boxes still being ordered included. */
 export async function teamBoxUsage(teamId: string) {
-  const orderedSince = new Date(Date.now() - CREATE_TIMEOUT_MS)
+  const orderedSince = new Date(Date.now() - ORDERING_MS)
   const [machines, ordering] = await Promise.all([
     teamMachines(teamId),
     teamOrderingVcpus(teamId, orderedSince),
