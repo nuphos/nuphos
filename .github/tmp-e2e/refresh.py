@@ -64,6 +64,10 @@ def seed():
     token = api('/auth/email/verify-code', {'email': EMAIL, 'code': code})['token']
     join = compose('exec', '-T', 'backend', 'nuphos-admin', 'join-token', '--team', team)
     os.environ['NUPHOS_JOIN_TOKEN'] = re.search(r'nbj_[A-Za-z0-9_-]{20,}', join).group(0)
+    # The image's computer mode ships without the panel job that runs Board runners; add it for this test.
+    with open('deploy/compose/docker-compose.override.yml', 'w') as f:
+        f.write('services:\n  runtime:\n    volumes:\n'
+                '      - ../../apps/runtime/image/panel-job.mjs:/opt/nuphos-agent/panel-job.mjs:ro\n')
     compose('up', '-d', 'runtime')
     wait('the runtime to join', lambda: any(r.get('local', {}).get('online') for r in
          api(f'/teams/{team}/agent-runtimes', token=token)['runtimes']), 420)
