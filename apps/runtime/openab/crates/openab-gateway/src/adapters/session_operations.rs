@@ -10,6 +10,8 @@ struct Operation {
     configuring: usize,
     steering: usize,
     outcome: Option<Value>,
+    /// The last turn accepted here, the only one whose end may set `outcome`.
+    turn: Option<String>,
     cancelling: bool,
     generation: u64,
 }
@@ -106,10 +108,11 @@ impl SessionOperations {
             changed.await;
         }
     }
-    pub fn accepted(&self, channel: &str) {
+    pub fn accepted(&self, channel: &str, turn_id: &str) {
         let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
         let operation = all.entry(channel.into()).or_default();
         operation.outcome = None;
+        operation.turn = Some(turn_id.into());
         operation.cancelling = false;
         operation.generation += 1;
     }
@@ -164,6 +167,17 @@ impl SessionOperations {
             .or_default()
             .outcome = Some(outcome);
     }
+    /// The agent finished `turn_id`. A connection that drops takes its prompt task with it,
+    /// and without an outcome the backend reads the finished turn as lost and sends it again.
+    pub fn turn_ended(&self, channel: &str, turn_id: &str, outcome: Value) {
+        let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(operation) = all
+            .get_mut(channel)
+            .filter(|op| op.turn.as_deref() == Some(turn_id))
+        {
+            operation.outcome.get_or_insert(outcome);
+        }
+    }
     pub fn pending(&self, channel: &str) -> bool {
         self.0
             .lock()
@@ -195,7 +209,7 @@ impl Drop for PromptGuard {
             if self.configuring {
                 operation.configuring -= 1;
             }
-            if operation.pending == 0 && operation.outcome.is_none() {
+            if operation.pending == 0 && operation.outcome.is_none() && operation.turn.is_none() {
                 all.remove(&self.channel);
             }
         }
@@ -238,5 +252,16 @@ mod tests {
             operations.snapshot("s")["lastOutcome"]["stopReason"],
             "cancelled"
         );
+    }
+    #[test]
+    fn only_the_accepted_turns_end_sets_the_outcome() {
+        let operations = Arc::new(SessionOperations::default());
+        let prompt = operations.prompt("s".into());
+        operations.accepted("s", "evt_2");
+        drop(prompt);
+        operations.turn_ended("s", "evt_1", json!("superseded"));
+        assert_eq!(operations.snapshot("s")["lastOutcome"], Value::Null);
+        operations.turn_ended("s", "evt_2", json!("finished"));
+        assert_eq!(operations.snapshot("s")["lastOutcome"], "finished");
     }
 }

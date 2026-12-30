@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Age } from '../../components/Age'
 import { K8sStatus as StatusBadge } from '../../components/K8sHealth'
 import { useReportVisibleError } from '../../components/VisibleErrorReporter'
@@ -47,7 +47,7 @@ export function CronJobOverview({
         setError(null)
         setData(d)
       })
-      .catch((e: unknown) => !cancelled && setError(String(e)))
+      .catch((e: unknown) => !cancelled && setError(parseAtlasError(e).message))
 
     return () => {
       cancelled = true

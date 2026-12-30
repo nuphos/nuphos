@@ -484,8 +484,6 @@ internal fun HomeScreen(
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)
     val unavailablePage = HomePage.unavailableRoute(page)
-    // The Inbox's open question, told by its page, so the Home bar steps aside for the detail's own.
-    var inboxDetail by remember { mutableStateOf(false) }
     // As iOS `HomeView`: a conversation opened from the Inbox (a tapped push, or the detail's arrow) leaves the Inbox
     // for Bots, or Tasks, under it, so Back lands on a list and the question is closed.
     val openedId = nav.currentBackStackEntryAsState().value?.arguments?.getString("id")
@@ -634,8 +632,7 @@ internal fun HomeScreen(
             HomeNavigationBar(current, unreadTasks, inboxCount, backdrop, canvas, ::selectPage)
         },
         topBar = {
-            // The Inbox's question is a page of its own, with its own bar, as iOS pushes it over this one.
-            if (!(current == HomePage.Inbox && inboxDetail)) CenterAlignedTopAppBar(
+            CenterAlignedTopAppBar(
                 // The same fade as a chat's and a sheet's header.
                 modifier = Modifier.drawBehind { drawRect(ai.nuphos.android.ui.components.nuphosSoftTopEdge(canvas)) },
                 // As iOS (HomeView.swift, #7238): Account sits top-left in its own glass circle and Home has no team
@@ -771,7 +768,7 @@ internal fun HomeScreen(
                             val team = store.selectedTeam?.id
                             ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
                                 AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                            }, onDetail = { inboxDetail = it })
+                            })
                         }
                         HomePage.Boards -> TeamBoardsPage(boards, canEdit = store.selectedTeam?.canEdit == true, wide = wide,
                             selectedId = selectedBoardId, detailEmpty = detailEmpty) { id ->

@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -310,10 +311,11 @@ class HomeChromeParityFixtureDeviceTest {
         compose.onNodeWithTag("home-team-title", useUnmergedTree = true).assertDoesNotExist()
         capture("inbox")
 
-        // Opening an Inbox question hides the Home top bar so the detail's own bar takes over.
+        // The sheet opens over the Home chrome.
         compose.onNodeWithText("Ship the release after checks pass?").performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithTag("home-account").assertDoesNotExist()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close question").performClick()
+        compose.onNodeWithTag("home-account").assertIsDisplayed()
     }
 
     @Test fun bottomBarShowsTasksUnreadAndInboxBadgesMatchingIosRules() {

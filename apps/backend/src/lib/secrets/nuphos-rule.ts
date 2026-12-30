@@ -12,6 +12,7 @@
 
 import { shannonEntropy } from './entropy'
 import { namedKeys } from './named-keys'
+import { percentViews } from './percent-view'
 import { PROVIDER_SHAPES } from './provider-shapes'
 import { ASSIGNMENTS } from './secret-assignment'
 import { arriving, atTokenStart, shapeRanges } from './token-start'
@@ -236,6 +237,9 @@ function entropyRanges(text: string, found: Range[]): Range[] {
   })
 }
 
+const shapeFindings = (text: string, shapes: Shape[]): NuphosFinding[] =>
+  shapes.flatMap((shape) => shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })))
+
 /**
  * Everything the rule reports, in one linear pass. The backend calls this
  * directly on whole inputs: secretlint drops duplicate messages by comparing
@@ -247,11 +251,7 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     ...(options.pemHeaders ? [PEM_HEADER] : []),
     ...(options.contextual ? CONTEXTUAL : []),
   ]
-  const findings =
-    options.shapesIn?.found.get(text) ??
-    shapes.flatMap((shape) =>
-      shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
-    )
+  const findings = options.shapesIn?.found.get(text) ?? shapeFindings(text, shapes)
 
   options.shapesIn?.found.set(text, findings)
   const named = options.unjoined ? [] : namedKeysIn(text)
@@ -263,7 +263,14 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     findings.map((finding) => finding.range),
   ).map((range) => ({ kind: 'high-entropy', range }))
 
-  return [...findings, ...named, ...entropy]
+  const carried = percentViews(text).flatMap((view) =>
+    shapeFindings(view.text, shapes).map(({ kind, range }) => ({
+      kind,
+      range: view.toOriginal(range),
+    })),
+  )
+
+  return [...findings, ...named, ...entropy, ...carried]
 }
 
 export const nuphosSecretRule: SecretLintRuleCreator<NuphosRuleOptions> = {

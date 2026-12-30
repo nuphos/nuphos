@@ -280,7 +280,7 @@ enum ChannelPostTests {
             (#"{"state":"busy"}"#, .ready, "Busy"),
             (#"{"state":"offline","reason":"computer_offline"}"#, .down, "Offline"),
             (#"{"state":"offline","reason":"sign_in_required"}"#, .waiting, "Needs sign-in"),
-            (#"{"state":"offline","reason":"usage_limit","resetsAt":"2026-11-23T00:00:00Z"}"#, .waiting, "Out of usage"),
+            (#"{"state":"offline","reason":"usage_limit","resetsAt":"2026-11-23T00:00:00Z"}"#, .down, "Out of usage"),
             (#"{"state":"offline","reason":"runtime_deleted"}"#, .down, "Unavailable"),
         ]
         for (json, tone, word) in cases {

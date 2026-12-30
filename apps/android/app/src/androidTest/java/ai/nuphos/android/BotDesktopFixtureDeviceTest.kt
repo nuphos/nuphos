@@ -45,7 +45,7 @@ import java.io.File
 class BotDesktopFixtureDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val inst = InstrumentationRegistry.getInstrumentation()
-    private val dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
+    private var dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
     private val token = "synthetic-bot-desktop"
     private val team = Team("aaaaaaaaaaaaaaaaaaaaaaaa", "Fixture A")
     private lateinit var store: AgentStore
@@ -63,6 +63,7 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var dispatched = false
     /** A second Task asks too, with options to pick from. */
     @Volatile private var choices = false
+    @Volatile private var failAnswer = false
     /** The waiting Task's question cites a file between two paragraphs, long enough to be cut. */
     @Volatile private var citesFile = false
     private val citedGroup = "bbbbbbbbbbbbbbbbbbbbbbbb"
@@ -180,6 +181,8 @@ class BotDesktopFixtureDeviceTest {
             }
             if (request.method == "POST" && path.contains("/decisions/") && path.endsWith("/answer")) {
                 sentAnswers.add(okio.Buffer().also { request.body?.writeTo(it) }.readUtf8())
+                if (failAnswer) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(500).message("fixture").body("""{"error":{"message":"Try again"}}""".toResponseBody(Http.jsonMedia)).build()
             }
             if (request.method == "PATCH" && path.endsWith("/agent/conversations/bot-plain/title")) {
                 patchPaths.add(path)
@@ -779,104 +782,118 @@ class BotDesktopFixtureDeviceTest {
         assertEquals(0, guestReads.get())
     }
 
-    /** The capsule's two tap zones: the name opens Bot details as before, the count opens the Bot's inbox over the chat. */
     @Test fun theCountOpensTheInboxAndAnswersThere() {
         dispatched = true
         render("chat-plain", taskNavigation = true, listBots = true)
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-inbox-entry").fetchSemanticsNodes().isNotEmpty() }
-        // One question and one running Task: the Task that waits is counted by its question.
-        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 2))
+        // Only questions count. The title opens details independently of the count.
+        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 1))
         compose.onNodeWithTag("bot-details-entry").assertHeightIsEqualTo(44.dp).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-details-close").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bot-inbox").assertDoesNotExist()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
         compose.onNodeWithTag("bot-details-close").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-summary").fetchSemanticsNodes().isEmpty() }
         openInbox()
-        // The chat stays under the panel, out of reach until it closes; one question has nothing to page.
-        compose.onNodeWithTag("bot-details-entry").assertDoesNotExist()
-        compose.onNodeWithTag("bot-inbox-position").assertDoesNotExist()
-        compose.onAllNodesWithTag("bot-task-row").assertCountEquals(4)
-        capture("14-bot-inbox")
-        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
-        // The panel's card is dense: a pill is 36 high, where the chat's is 44.
-        compose.onNode(hasTestTag("bot-question-dismiss") and inPanel).assertHeightIsEqualTo(36.dp)
-        compose.onNode(hasSetTextAction() and inPanel).performTextInput("Friday works")
-        compose.onNode(hasTestTag("bot-question-send") and inPanel).performClick()
+        compose.onNodeWithTag("inbox-skip").assertDoesNotExist()
+        compose.onNodeWithTag("bot-question-answer").performTextInput("Friday works")
+        compose.onNodeWithTag("decision-forward").performClick()
         compose.waitUntil(5_000) { sentAnswers.isNotEmpty() }
         assertEquals("Friday works", org.json.JSONObject(sentAnswers.single()).getString("text"))
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("bot-question") and inPanel).fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_summary_no_questions)).assertIsDisplayed()
-        closeInbox { compose.onNodeWithTag("bot-inbox-close").performClick() }
-        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 1))
-        // A Task opens from its row, and the panel goes with it.
-        openInbox()
-        compose.onAllNodesWithTag("bot-task-row")[1].performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Working on: Collect merged PRs.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bot-inbox").assertDoesNotExist()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
     }
 
-    /** Questions show one at a time, paged by the arrows, and an option's lettered row answers with one tap. */
-    @Test fun theInboxPagesItsQuestionsAndAnswersByOption() {
+    @Test fun snoozingAdvancesThenClosesWithoutRemovingTheBubbles() {
         dispatched = true
         choices = true
         render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("chat.decision").fetchSemanticsNodes().size == 2 }
         openInbox()
-        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
-        compose.onNodeWithTag("bot-inbox-position").assertTextEquals("1/2")
-        compose.onAllNodes(hasTestTag("bot-question") and inPanel).assertCountEquals(1)
-        compose.onNodeWithTag("bot-inbox-previous").assertIsNotEnabled()
-        // The panel's sub-task rows repeat each question's title, so look for it on the card itself.
-        val onCard = hasAnyAncestor(hasTestTag("bot-question")) and inPanel
-        // Whichever question comes first, an answer typed into one survives paging away and back.
-        val typedFirst = compose.onAllNodes(hasText("Ship 0.26 on Friday?") and onCard).fetchSemanticsNodes().isNotEmpty()
-        if (!typedFirst) compose.onNodeWithTag("bot-inbox-next").performClick()
-        compose.onNode(hasSetTextAction() and inPanel).performTextInput("Friday works")
-        compose.onNodeWithTag(if (typedFirst) "bot-inbox-next" else "bot-inbox-previous").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().size == 2 }
-        compose.onNodeWithTag(if (typedFirst) "bot-inbox-previous" else "bot-inbox-next").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and inPanel and hasText("Friday works")).fetchSemanticsNodes().isNotEmpty() }
-        if (typedFirst) compose.onNodeWithTag("bot-inbox-next").performClick()
-        compose.onNodeWithTag("bot-inbox-position").assertTextEquals("2/2")
-        compose.onNodeWithTag("bot-inbox-next").assertIsNotEnabled()
-        // Whichever question came first, the one with options is at most a step back.
-        compose.waitForIdle()
-        if (compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().isEmpty()) compose.onNodeWithTag("bot-inbox-previous").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question-option").fetchSemanticsNodes().size == 2 }
-        compose.onAllNodes(hasText("A") and inPanel, useUnmergedTree = true).assertCountEquals(1)
-        capture("15-bot-inbox-options")
-        compose.onAllNodesWithTag("bot-question-option")[1].performClick()
-        compose.waitUntil(5_000) { sentAnswers.isNotEmpty() }
-        assertEquals("Features", org.json.JSONObject(sentAnswers.single()).getJSONArray("choices").getString(0))
-        // The question left takes its place, and there is nothing to page.
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox-position").fetchSemanticsNodes().isEmpty() }
-        compose.onNode(hasText("Ship 0.26 on Friday?") and onCard).assertIsDisplayed()
-        compose.onNode(hasSetTextAction() and inPanel and hasText("Friday works")).assertIsDisplayed()
+        fun snooze() {
+            compose.onNodeWithContentDescription("More actions").performClick()
+            compose.onNodeWithText("Snooze").performClick()
+            compose.onNodeWithText("1 hour").performClick()
+        }
+        compose.onNodeWithText("Card 1 of 2").assertIsDisplayed()
+        snooze()
+        compose.onNodeWithText("Card 2 of 2").assertIsDisplayed()
+        snooze()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithTag("chat.decision").assertCountEquals(2)
+        assertTrue(sentAnswers.isEmpty())
     }
 
-    /** The panel's dense card shows a file its question cites as the file's card (#6594), whether the body is cut or open. */
+    @Test fun failedAnswersCanBeRetriedFromTheirBubble() {
+        dispatched = true
+        failAnswer = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        openInbox()
+        compose.onNodeWithTag("bot-question-answer").performTextInput("Friday works")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(8_000) { sentAnswers.isNotEmpty() }
+        val channel = compose.runOnIdle { checkNotNull(store.channelSession("chat-plain")) }
+        compose.waitUntil(10_000) { channel.open.failures.isNotEmpty() }
+        compose.onNodeWithTag("channel-transcript").performScrollToNode(hasTestTag("decision-error"))
+        compose.onNodeWithTag("decision-error").assertIsDisplayed()
+        capture("decision-failed")
+        compose.onNodeWithTag("chat.decision").performClick()
+        compose.onNodeWithTag("bot-question-answer").assertTextContains("Friday works")
+        failAnswer = false
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(5_000) { sentAnswers.size == 2 }
+        assertEquals("Friday works", org.json.JSONObject(sentAnswers.last()).getString("text"))
+    }
+
+    @Test fun darkDecisionScreens() {
+        dark = true
+        checkDecisionRound()
+    }
+
+    @Test fun aBubbleOpensOneQuestionAndTheCountReviewsBoth() = checkDecisionRound()
+
+    private fun checkDecisionRound() {
+        dispatched = true
+        choices = true
+        render("chat-plain", taskNavigation = true, listBots = true)
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("chat.decision").fetchSemanticsNodes().size == 2 }
+        compose.onNodeWithTag("bot-inbox-entry").assertContentDescriptionEquals(inst.targetContext.getString(R.string.chats_bot_inbox_entry, 2))
+        capture("decision-chat")
+        compose.onNodeWithText("Which notes lead?").performClick()
+        compose.onNodeWithTag("inbox-skip").assertDoesNotExist()
+        compose.onNodeWithTag("decision-forward").assertIsNotEnabled()
+        compose.onNodeWithText("Features").performClick()
+        closeInbox()
+        openInbox()
+        if (compose.onAllNodesWithText("Features").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("inbox-skip").performClick()
+        }
+        compose.onNodeWithText("Features").assertIsSelected()
+        capture("decision-single")
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(5_000) { sentAnswers.isNotEmpty() }
+        assertEquals("Features", org.json.JSONObject(sentAnswers.single()).getJSONArray("choices").getString(0))
+        compose.waitForIdle()
+        if (compose.onAllNodesWithTag("inbox-skip").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("inbox-skip").performClick()
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, sentAnswers.size)
+        compose.onNodeWithText("Ship 0.26 on Friday?").assertExists()
+    }
+
     @Test fun theInboxCardShowsTheFileItsQuestionCites() {
         dispatched = true
         citesFile = true
         render("chat-plain", taskNavigation = true, listBots = true)
         openInbox()
-        val inPanel = hasAnyAncestor(hasTestTag("bot-inbox"))
-        val inBody = hasAnyAncestor(hasTestTag("bot-question-body")) and hasAnyAncestor(hasTestTag("bot-question")) and inPanel
-        // A file that is not an image or video is a channel post's Save chip (#6599), named by its click label.
-        val file = SemanticsMatcher("saves release-notes.pdf") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Save release-notes.pdf" } and inBody
-        reach("No file card for release-notes.pdf in the inbox card's body while it is cut") { compose.onAllNodes(file, useUnmergedTree = true) }
+        val file = SemanticsMatcher("saves release-notes.pdf") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Save release-notes.pdf" }
+        if (compose.onAllNodesWithText("Background").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText("Background").performScrollTo().performClick()
+        }
+        reach("Missing cited file in the decision") { compose.onAllNodes(file, useUnmergedTree = true) }
         compose.onAllNodes(file, useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodes(hasText("_reply-images", substring = true) and inPanel, useUnmergedTree = true).assertCountEquals(0)
-        compose.onNode(hasTestTag("bot-question-more") and inPanel).performClick()
-        compose.waitForIdle()
-        reach("No file card for release-notes.pdf in the inbox card's body after Show more") { compose.onAllNodes(file, useUnmergedTree = true) }
-        val card = compose.onNode(file, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val before = compose.onNode(hasText("The draft, as built:", substring = true) and inBody, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val after = compose.onNode(hasText("It replaces the 0.25 page.", substring = true) and inBody, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("The file card is not between its paragraphs: $before $card $after", before.bottom <= card.top && card.bottom <= after.top)
-        capture("17-bot-inbox-cited-file")
+        compose.onAllNodesWithText("_reply-images", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
 
-    /** A long name gives way on the capsule: the count, the inbox's only way in, keeps its width and opens it. */
     @Test fun aLongBotNameLeavesTheCountOnTheCapsule() {
         dispatched = true
         plainTitle = "Release notes for the spring platform and documentation update"
@@ -889,36 +906,26 @@ class BotDesktopFixtureDeviceTest {
         openInbox()
     }
 
-    /** Back, a swipe up, the close button and a tap outside each shrink the inbox away and leave the chat under it. */
-    @Test fun backSwipeCloseAndOutsideTapCloseTheInbox() {
+    @Test fun closingTheSheetLeavesTheQuestionOpen() {
         dispatched = true
         render("chat-plain", taskNavigation = true, listBots = true)
-        val closes = listOf<() -> Unit>(
-            { androidx.test.espresso.Espresso.pressBack() },
-            { compose.onNodeWithTag("bot-inbox").performTouchInput { swipeUp() } },
-            { compose.onNodeWithTag("bot-inbox-close").performClick() },
-            { compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, bottom - 8f)) } },
-        )
-        closes.forEach { close ->
-            openInbox()
-            closeInbox(close)
-            compose.onNodeWithTag("channel-transcript").assertIsDisplayed()
-        }
+        openInbox()
+        closeInbox()
+        compose.onNodeWithTag("bot-inbox-entry").assertIsDisplayed()
+        assertTrue(sentAnswers.isEmpty())
     }
 
-    private fun closeInbox(close: () -> Unit) {
-        close()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox").fetchSemanticsNodes().isEmpty() }
+    private fun closeInbox() {
+        compose.onNodeWithContentDescription("Close question").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
     }
 
     private fun openInbox() {
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("bot-inbox-entry").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("bot-inbox-entry").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-inbox").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitForIdle()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isNotEmpty() }
     }
 
-    /** As on Desktop (#4080): a pull request linked to the Bot's own session stays off Bot details. A Task's summary keeps it. */
     @Test fun botDetailsLeavesOutChanges() {
         linkedPr = true
         render("chat-plain")
@@ -1440,11 +1447,13 @@ class BotDesktopFixtureDeviceTest {
 
     /** Screenshots for review, only with `-e botDesktopShots true`. */
     private fun capture(name: String) {
-        if (InstrumentationRegistry.getArguments().getString("botDesktopShots") != "true") return
+        if (!name.startsWith("decision-") && InstrumentationRegistry.getArguments().getString("botDesktopShots") != "true") return
         compose.waitForIdle()
         Thread.sleep(500)
-        val directory = File(inst.targetContext.getExternalFilesDir(null), "bot-desktop").apply { mkdirs() }
+        val directory = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         val bitmap = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
-        File(directory, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val suffix = if (dark && name.startsWith("decision-")) "-dark" else ""
+        try { File(directory, "$name$suffix.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
+        finally { bitmap.recycle() }
     }
 }

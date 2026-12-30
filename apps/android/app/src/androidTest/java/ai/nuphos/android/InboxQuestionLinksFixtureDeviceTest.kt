@@ -122,13 +122,13 @@ class InboxQuestionLinksFixtureDeviceTest {
     @Test fun aDecisionLinkOpensThatCardAndReturnsToTheQuestion() {
         openLinkedCards(accessible = true)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("bot-question-title").assertExists()
+        compose.onNodeWithTag("bot-question-heading").assertTextEquals("Publish the release notes?")
         shot("inbox-decision-link-sheet")
         dark = true
         shot("inbox-decision-link-sheet-dark")
         compose.onNodeWithTag("entity.sheet.done").performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("decision-title").assertTextEquals("Which day should it go out?").assertIsDisplayed()
         assertEquals("Nothing is handed to the system", emptyList<String>(), leftTheApp.toList())
     }
 
@@ -140,7 +140,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         assertEquals(1, answered.size)
         assertTrue(answered.single(), answered.single().endsWith("/conversations/notes/decisions/q-links/answer"))
         assertTrue(sentBodies.single(), sentBodies.single().contains("\"answeredIn\":\"inbox\""))
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithContentDescription("Close question").performClick()
         compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
         compose.onAllNodesWithText("Publish the release notes?").assertCountEquals(0)
     }
@@ -150,7 +150,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         openLinkedCards(accessible = true)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("bot-question").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Publish").performClick()
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithContentDescription("Close question").performClick()
         val failed = inst.targetContext.getString(R.string.chats_question_send_failed, "").trim()
         compose.waitUntil(5_000) { compose.onAllNodesWithText(failed, substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Publish the release notes?").assertIsDisplayed()
@@ -165,7 +165,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         dark = true
         shot("inbox-decision-link-unavailable-dark")
         compose.onNodeWithTag("entity.sheet.done").performClick()
-        compose.onNodeWithText("Which day should it go out?").assertIsDisplayed()
+        compose.onNodeWithTag("decision-title").assertTextEquals("Which day should it go out?").assertIsDisplayed()
     }
 
     /** Opens a question whose body links to the card q-links, listed only when the viewer may see it, and taps the link. */
@@ -193,7 +193,8 @@ class InboxQuestionLinksFixtureDeviceTest {
         compose.onNodeWithText("Which day should it go out?").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("the release notes", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
-        tap("the release notes")
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        tap("the release notes", inSheet = true)
     }
 
     /** What the chat's handler and the system's were each given. */
@@ -203,7 +204,7 @@ class InboxQuestionLinksFixtureDeviceTest {
 
     @Test fun aConversationLinkInTheBodyOpensInTheApp() {
         open(dark = false, shot = "inbox-question-links-light")
-        tap("the docs chat")
+        tap("the docs chat", inSheet = true)
         // Fails with the URL it expected, not a timeout, when the link left the app instead.
         runCatching { compose.waitUntil(5_000) { app.conversationLinks.value.value != null } }
         assertEquals("The conversation opens in the app", link, app.conversationLinks.value.value?.destination?.url)
@@ -214,7 +215,7 @@ class InboxQuestionLinksFixtureDeviceTest {
         val message = inst.targetContext.getString(R.string.chat_link_unopenable)
         // Throws TimeoutException, failing the test, when no Toast with the message is announced.
         inst.uiAutomation.executeAndWaitForEvent(
-            { tap("call the desk") },
+            { tap("call the desk", inSheet = true) },
             { it.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { text -> text.toString() == message } },
             5_000,
         )
@@ -282,8 +283,11 @@ class InboxQuestionLinksFixtureDeviceTest {
     }
 
     /** Taps the first character of [literal] in the question body. */
-    private fun tap(literal: String) {
-        val node = compose.onAllNodesWithText(literal, substring = true, useUnmergedTree = true).onFirst()
+    private fun tap(literal: String, inSheet: Boolean = false) {
+        val match = hasText(literal, substring = true)
+        val node = if (inSheet) {
+            compose.onNode(match and (hasTestTag("bot-question-body") or hasAnyAncestor(hasTestTag("bot-question-body"))), useUnmergedTree = true).performScrollTo()
+        } else compose.onAllNodes(match, useUnmergedTree = true).onFirst()
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
         val text = layouts.single().layoutInput.text.text
@@ -306,6 +310,7 @@ class InboxQuestionLinksFixtureDeviceTest {
             } }
         }
         compose.onNodeWithText(request.question).performClick()
+        compose.onNodeWithText("Background").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("the docs chat", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         this.shot(shot)

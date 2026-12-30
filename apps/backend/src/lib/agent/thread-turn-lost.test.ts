@@ -12,7 +12,8 @@ import { clearPendingUserMessages } from './pending-messages'
 import { listPendingUserMessages } from './pending-queue'
 import { startThreadTurn } from './thread-bridge'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
-import { requeuedAfter } from './undelivered-send'
+import { FAILED_UNSEEN, FINISHED_UNSEEN } from './lost-turn'
+import { noteLostTurn, requeuedAfter } from './undelivered-send'
 
 import type { AgentConversation, AgentCredentialAccess } from './db'
 import type { PendingUserMessage } from './pending-messages'
@@ -52,11 +53,16 @@ useConversationChatRoute({
 // The questions put back on a conversation's open list.
 const reopened: unknown[] = []
 
+// The chat a wake is about, and its newest post, where a test has one.
+let chat: { kind: 'channel'; teamId: string; userId: string; messageCount: number } | undefined
+let newest: unknown
+
 useDb({
   db: (() => ({
     collection: () => ({
       // Every Trigger here is live.
-      findOne: async () => ({ _id: 'trigger' }),
+      findOne: async (filter: { sessionId?: string }) =>
+        filter.sessionId === 'ops' ? chat : { _id: 'trigger' },
       updateOne: async (
         _filter: unknown,
         update: { $push?: { inputRequests?: { $each: [] } } },
@@ -76,7 +82,19 @@ useAgentDb({
     for (const message of messages)
       appended.push({ sessionId, text: JSON.stringify(message.parts) })
   },
-  agentMessages: () => ({ findOne: async () => null, find: () => ({ toArray: async () => [] }) }),
+  agentMessages: () => {
+    const none = {
+      sort: () => none,
+      limit: () => none,
+      toArray: async () => (newest ? [newest] : []),
+    }
+
+    return {
+      findOne: async (filter: { sessionId?: string; index?: number }) =>
+        filter.sessionId === 'ops' && filter.index === 0 ? newest : null,
+      find: () => none,
+    }
+  },
   getConversationBySessionId: async (id) => ({ ...conversation, sessionId: id }),
   getConversationWithMessages: async (id) => ({
     conversation: { ...conversation, sessionId: id },
@@ -104,6 +122,8 @@ beforeEach(() => {
   reopened.length = 0
   appended.length = 0
   released = 0
+  chat = undefined
+  newest = undefined
   finishReasons = ['connection-lost', 'stop']
   installTurnRunner({
     claimAgentRunOrEnqueue: async () => ({
@@ -381,8 +401,74 @@ test('a lost notice is not reported back', async () => {
   expect(runs.map((run) => run.sessionId)).toEqual(['child'])
 })
 
-test('a live runtime that finished the turn while disconnected reports nothing', async () => {
-  attach(true, 'idle', { result: { stopReason: 'end_turn' } })
+const ended = [
+  ['finished', { result: { stopReason: 'end_turn' } }, FINISHED_UNSEEN],
+  ['failed', { error: { code: -32603, message: 'boom' } }, FAILED_UNSEEN],
+] as const
+
+for (const [how, outcome, reason] of ended) {
+  test(`a thread turn that ${how} while disconnected tells its sender and does not run again`, async () => {
+    attach(true, 'idle', outcome)
+    await (
+      await startThreadTurn(data)
+    ).run
+    await settle()
+
+    expect(runs.map((run) => run.sessionId)).toEqual(['child', 'parent'])
+    expect(JSON.stringify(runs[1]?.messages.at(-1))).toContain(reason)
+  })
+
+  test(`a person's turn that ${how} while disconnected is said in the conversation`, async () => {
+    attach(true, 'idle', outcome)
+    await noteLostTurn({ userId: 'owner', teamId: 'team', targetSessionId: 'child' })
+
+    expect(appended).toEqual([
+      { sessionId: 'child', text: expect.stringContaining(`This message ${reason}`) },
+    ])
+  })
+}
+
+const posted = (type: 'user' | 'agent') => ({
+  index: 0,
+  parts: [{ type: 'text', text: 'is it done?' }],
+  metadata: {
+    version: 1,
+    source: 'nuphos',
+    sentAt: new Date().toISOString(),
+    sender: { type, id: type === 'user' ? 'person' : 'child', displayName: 'Ada' },
+    requestId: 'post',
+  },
+})
+
+for (const [sender, turns] of [
+  ['user', 2],
+  ['agent', 1],
+] as const) {
+  test(`a wake that finished while disconnected, the newest post by ${sender}, runs ${turns} turn(s)`, async () => {
+    attach(true, 'idle', { result: { stopReason: 'end_turn' } })
+    chat = { kind: 'channel', teamId: 'team', userId: 'owner', messageCount: 1 }
+    newest = posted(sender)
+    // The reminder turn's own end reports nothing, so it is not reminded again here.
+    finishReasons = ['connection-lost']
+    await (
+      await startConversationTurn(
+        { ...data, messageId: 'wake' },
+        { ...conversation, sessionId: 'child' },
+        'New posts in #ops',
+        'agent.resource',
+        systemSender({ kind: 'channel', channelId: 'ops' }, '#ops'),
+      )
+    ).run
+    await settle()
+
+    expect(runs).toHaveLength(turns)
+    if (turns === 2)
+      expect(JSON.stringify(runs[1]?.messages.at(-1)?.parts)).toContain('is it done?')
+  })
+}
+
+test('a turn someone stopped while disconnected reports nothing', async () => {
+  attach(true, 'idle', { result: { stopReason: 'cancelled' } })
   await (
     await startThreadTurn(data)
   ).run

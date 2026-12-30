@@ -98,9 +98,13 @@ struct HomeView: View {
     @State private var chatReader = UUID()
     @State private var conversationReader = UUID()
 
+    private var sheetUp: Bool {
+        showProfile || showNewBot || showNewTask || showNewGroupChat || workspacePage != nil
+            || PushNotifications.shared.pendingPlan != nil
+    }
+
     private var canOfferUpdate: Bool {
-        firstBotChat == nil && page.isHomeList && openChat == nil && openAfterSheet == nil
-            && !showProfile && !showNewBot && !showNewTask && !showNewGroupChat && workspacePage == nil
+        firstBotChat == nil && page.isHomeList && openChat == nil && openAfterSheet == nil && !sheetUp
     }
 
     var body: some View {
@@ -551,6 +555,7 @@ struct HomeView: View {
         AgentPage(page: .constant(tab),
                   openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
                   insetSelection: hasSideBySideLayout,
+                  holdsAlerts: sheetUp,
                   dismissDrawer: usesConversationDrawer ? { visibleColumns = .detailOnly } : nil)
 
     }

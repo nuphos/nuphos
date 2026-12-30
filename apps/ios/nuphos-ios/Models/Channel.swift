@@ -44,7 +44,7 @@ struct BotPresence: Codable, Hashable, Sendable {
         case ("busy", _): (.ready, String(localized: "Busy"))
         case (_, "computer_offline"): (.down, String(localized: "Offline"))
         case (_, "sign_in_required"): (.waiting, String(localized: "Needs sign-in"))
-        case (_, "usage_limit"): (.waiting, String(localized: "Out of usage"))
+        case (_, "usage_limit"): (.down, String(localized: "Out of usage"))
         default: (.down, String(localized: "Unavailable"))
         }
     }

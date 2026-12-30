@@ -47,7 +47,7 @@ class BotPresenceTest {
         assertEquals(green to "Busy", BotPresence("busy").tag)
         assertEquals(red to "Offline", BotPresence("offline", "computer_offline").tag)
         assertEquals(amber to "Needs sign-in", BotPresence("offline", "sign_in_required").tag)
-        assertEquals(amber to "Out of usage", BotPresence("offline", "usage_limit", "2026-11-18T18:00:00.000Z").tag)
+        assertEquals(red to "Out of usage", BotPresence("offline", "usage_limit", "2026-11-18T18:00:00.000Z").tag)
         for (reason in listOf("runtime_deleted", "runtime_disabled", "owner_removed", "a_reason_this_build_does_not_know")) {
             assertEquals(reason, red to "Unavailable", BotPresence("offline", reason).tag)
         }

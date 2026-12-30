@@ -4,7 +4,6 @@
     <string name="chats_question_choose_credentials">Choose credentials</string>
     <string name="chats_question_desktop_sign_in">Finish signing in on Nuphos Desktop.</string>
     <string name="chats_question_other">Other…</string>
-    <string name="chats_question_reply">Reply…</string>
     <string name="chats_question_send_failed">Couldn\'t send the message · %1$s</string>
     <string name="chats_show_less">Show less</string>
     <string name="chats_show_more">Show more</string>

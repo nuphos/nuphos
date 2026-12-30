@@ -109,7 +109,8 @@ export function Toolbar(p: ToolbarProps) {
               if (next && next !== p.name) p.onRename(next)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur()
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229)
+                e.currentTarget.blur()
               if (e.key === 'Escape' && !isImeEscape(e.nativeEvent)) setDraftName(null)
               e.stopPropagation()
             }}
