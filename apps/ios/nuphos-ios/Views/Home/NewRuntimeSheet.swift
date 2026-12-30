@@ -31,7 +31,9 @@ struct NewRuntimeSheet: View {
     @State private var name = ""
     @State private var created: Created?
     @State private var busy = false
-    @State private var error: String?
+    @State private var error: String? { didSet { if error != nil { errorsShown += 1 } } }
+    /// Counted, as the same error twice in a row is no change to `error`.
+    @State private var errorsShown = 0
 
     private var path: String { "agent/devices/\(device.deviceId)/agents" }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -120,7 +122,8 @@ struct NewRuntimeSheet: View {
     private func settings(_ candidate: RuntimeInstance.Provider) -> some View {
         let label = RuntimeInstance.Provider.name(candidate.rawValue)
 
-        return Form {
+        return ScrollViewReader { proxy in
+        Form {
             Section {
                 HStack(spacing: 10) {
                     ProviderIcon(provider: candidate, size: 30)
@@ -142,7 +145,7 @@ struct NewRuntimeSheet: View {
                     : "How this runtime appears on the computer and when choosing a runtime for a Bot or task.")
             }
             if let error {
-                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }
+                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }.id("error")
             }
         }
         .navigationTitle("New runtime")
@@ -156,6 +159,9 @@ struct NewRuntimeSheet: View {
                     Button("Continue") { create(candidate) }.glassProminentButton().disabled(trimmed.isEmpty)
                 }
             }
+        }
+        // The error is the last row, so the keyboard or large text can leave it out of view.
+        .onChange(of: errorsShown) { withAnimation { proxy.scrollTo("error", anchor: .bottom) } }
         }
     }
 

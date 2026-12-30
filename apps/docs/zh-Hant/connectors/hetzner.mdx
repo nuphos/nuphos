@@ -34,7 +34,7 @@ Nuphos 會先透過 Hetzner API 驗證權杖再儲存；無效或已撤銷的權
 代理會在沙箱中透過 `hcloud` CLI 操作 Hetzner Cloud，包括伺服器、磁碟區、網路、防火牆、負載平衡器、浮動 IP 與映像檔。你可以這樣問它：
 
 - *「Hetzner 專案裡有哪些東西在執行？費用是多少？」*：它會列出伺服器與資源並加以摘要。
-- *「為 staging runner 建立一台新伺服器」*：它會建立伺服器；刪除或替換伺服器則會等待你的[核准](/zh-Hant/use/approvals)。
+- *「為 staging runner 建立一台新伺服器」*：它會建立伺服器；刪除或替換伺服器則會等待你的[核准](/zh-Hant/use/approvals)；在[完整存取](/zh-Hant/security/auto-mode)中不會出現核准卡片。
 - *「在 web 防火牆上開放 443 連接埠」*：請說明預期的規則，並檢查產生的防火牆政策。
 
 ## 權限與授權

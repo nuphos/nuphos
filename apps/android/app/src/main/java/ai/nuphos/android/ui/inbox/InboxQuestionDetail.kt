@@ -157,7 +157,7 @@ internal fun InboxQuestionDetail(
         if (choices) Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
             .padding(start = DetailMetrics.margin, end = DetailMetrics.margin, top = DetailMetrics.barTop)) {
             if (form != null) {
-                QuestionFormFooter(entries, onForm, asides)
+                QuestionFormFooter(entries, onForm, asides, voice = voice)
                 reasonField()
             } else answers()
             // The bottom bar rests on the canvas down to the screen's edge, 16 above it as the scroll's end; a pill's touch

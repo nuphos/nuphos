@@ -84,6 +84,11 @@ export async function attachOpenAbSession(
     sessionRuntime,
   )
 
+  // A new session holds none of the earlier turns. On record until a prompt takes it, so a turn
+  // lost before then is resent with the history. Written first: a session is never attached
+  // without it.
+  await markConversationWorkLost(conversationId, teamId, 'session_lost')
+
   // Placement is part of the conversation's durable identity. Never start a
   // prompt on process-local state if another replica could not recover this
   // exact runtime/session binding.

@@ -305,17 +305,6 @@ final class ChannelSession {
         await questions.refresh { BotQuestions.under(bot: bot, rows: $0) }
     }
 
-    /// Answers a question in this chat: the server wakes the agent that asked, which replies
-    /// where it asked; no message is sent.
-    func answer(_ question: BotQuestion, with answer: DecisionAnswer) {
-        Task { await questions.answer(question, with: answer) }
-    }
-
-    /// Dismisses a question unanswered, as the desktop's Dismiss does: the agent that asked is told.
-    func dismiss(_ question: BotQuestion) {
-        Task { await questions.dismiss(question) }
-    }
-
     // MARK: - Posting
 
     /// Shown at once; files upload first, then the post goes out with their group.
@@ -330,7 +319,7 @@ final class ChannelSession {
 
     private(set) var wakingPostId: String?
     private(set) var wakeFailed = false
-    private var waitingPost: (id: String, text: String, reply: ChannelReply?, box: BoxWake)?
+    private var waitingPost: (id: String, text: String, reply: ChannelReply?, mentions: [ComposerMention], box: BoxWake)?
 
     func send(_ submission: ComposerSubmission, waking box: BoxWake? = nil) {
         guard waitingPost == nil else { return }
@@ -346,10 +335,10 @@ final class ChannelSession {
         sendingUploads[id] = upload
         lastSubmittedRowID = "post.\(id)"
         if let box {
-            waitingPost = (id, text, reply, box)
+            waitingPost = (id, text, reply, submission.mentions, box)
             retryBoxWake()
         } else {
-            submit(id: id, text: text, reply: reply, submission: submission)
+            submit(id: id, text: text, reply: reply, mentions: submission.mentions, submission: submission)
         }
     }
 
@@ -367,7 +356,7 @@ final class ChannelSession {
                         path, query: [URLQueryItem(name: "wake", value: "1")], token: token)
                     if status.online {
                         waitingPost = nil
-                        submit(id: post.id, text: post.text, reply: post.reply, submission: nil)
+                        submit(id: post.id, text: post.text, reply: post.reply, mentions: post.mentions, submission: nil)
                         return
                     }
                 } catch AgentChatAPI.Conflict.runtimeOffline {
@@ -378,7 +367,7 @@ final class ChannelSession {
                     let current: Status? = try? await WorkspaceAPI.request(path, token: token)
                     if current?.online == true {
                         waitingPost = nil
-                        submit(id: post.id, text: post.text, reply: post.reply, submission: nil)
+                        submit(id: post.id, text: post.text, reply: post.reply, mentions: post.mentions, submission: nil)
                         return
                     }
                 }
@@ -412,26 +401,27 @@ final class ChannelSession {
         return id
     }
 
-    private func submit(id: String, text: String, reply: ChannelReply?, submission: ComposerSubmission?) {
+    private func submit(id: String, text: String, reply: ChannelReply?, mentions: [ComposerMention], submission: ComposerSubmission?) {
         let upload = sendingUploads[id]
         Task {
             do {
-                try await deliver(id: id, text: text, reply: reply, upload: upload)
+                try await deliver(id: id, text: text, reply: reply, mentions: mentions, upload: upload)
                 await refresh(force: true)
             } catch {
                 sending.removeAll { $0.id == id }
                 sendingUploads[id] = nil
                 sendError = error.localizedDescription
-                unsent = submission ?? ComposerSubmission(text: text, attachments: upload?.attachments ?? [])
+                unsent = submission ?? ComposerSubmission(text: text, attachments: upload?.attachments ?? [], mentions: mentions)
                 replying = reply
             }
         }
     }
 
-    private func deliver(id: String, text: String, reply: ChannelReply?, upload: SendingUpload?,
+    private func deliver(id: String, text: String, reply: ChannelReply?, mentions: [ComposerMention] = [], upload: SendingUpload?,
                          check: (() throws -> Void)? = nil) async throws {
         var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
         if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
+        if !mentions.isEmpty { body["mentions"] = .array(mentions.map { .string($0.id) }) }
         if let upload {
             let group = try await SubmissionAdmission.prepare(check: check) {
                 try await WorkspaceAPI.upload(

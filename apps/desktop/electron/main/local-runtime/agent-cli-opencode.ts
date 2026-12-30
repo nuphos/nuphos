@@ -1,3 +1,6 @@
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
+
 /** A private server, so the owner's own OpenCode background service is neither used nor started. */
 export const OPENCODE_AUTH_LIST = ['auth', 'list', '--standalone', '--format', 'json']
 
@@ -30,4 +33,61 @@ export function isOpenCodeList(output: string): boolean {
   } catch {
     return false
   }
+}
+
+/**
+ * The logins OpenCode 2.x's database holds in this home. Read from the database itself: the
+ * provider list loads in parts, so a login missing from it may still be stored. Throws when no
+ * database here has a credential table, which confirms nothing.
+ */
+export async function storedCredentials(
+  agentHome: string,
+): Promise<{ id: string; integration?: string }[]> {
+  // Loaded here, not at the top: `nuphos agent` runs on any Node 22, and before 22.13 an import
+  // of node:sqlite would stop the whole computer runtime from starting.
+  const { DatabaseSync } = await import('node:sqlite')
+  const dir = path.join(agentHome, '.local', 'share', 'opencode')
+  let logins: { id: string; integration?: string }[] | undefined
+
+  for (const name of readdirSync(dir).filter((entry) => entry.endsWith('.db'))) {
+    const db = new DatabaseSync(path.join(dir, name), { readOnly: true })
+
+    try {
+      if (db.prepare("select 1 from sqlite_master where name = 'credential'").get())
+        logins = [
+          ...(logins ?? []),
+          ...db
+            // Never the stored key itself.
+            .prepare('select id, integration_id from credential')
+            .all()
+            .map((row) => ({
+              id: String(row.id),
+              integration: row.integration_id == null ? undefined : String(row.integration_id),
+            })),
+        ]
+    } finally {
+      db.close()
+    }
+  }
+  if (!logins) throw new Error('OpenCode keeps no readable logins here')
+
+  return logins
+}
+
+/**
+ * The status of an OpenCode: always signed in, to its free models. 2.x's `auth list` is asked
+ * before its provider catalog has loaded and often names nothing, so the account is the provider
+ * of a stored login when there is one. 1.x prints no JSON, and names none.
+ */
+export async function openCodeStatus(
+  output: string,
+  agentHome: string,
+): Promise<{ loggedIn: true; account?: string }> {
+  const listed = parseOpenCodeAuthList(output)
+
+  if (!isOpenCodeList(output)) return listed
+  const stored = await storedCredentials(agentHome).catch(() => [])
+  const account = stored.find((login) => login.integration)?.integration
+
+  return account ? { loggedIn: true, account } : listed
 }

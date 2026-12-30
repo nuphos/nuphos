@@ -22,7 +22,7 @@ import {
 import { errorForOtel } from '@/lib/agent/tracing/shared'
 import { getTracer, cleanAttrs } from '@/otel/api'
 import { metricsRegistry } from '@/otel/metrics'
-import { tracePath, traceQuery } from '@/otel/url'
+import { redactPath, tracePath, traceQuery } from '@/otel/url'
 
 import type { MiddlewareHandler } from 'hono'
 
@@ -69,7 +69,7 @@ export const otelHono = (): MiddlewareHandler => {
     // We don't know the route pattern until Hono has matched — start with the
     // raw path and rename later. This is the recommended pattern for low-
     // cardinality `http.route` attributes.
-    const path = url ? tracePath(url) : c.req.path
+    const path = url ? tracePath(url) : redactPath(c.req.path)
     const initialName = `${method} ${path}`
     const span = tracer.startSpan(
       initialName,

@@ -61,6 +61,7 @@ function Harness() {
         favoriteMatch: () => ({ key: bot.key, label: bot.label }),
         toggleFavorite: ignore,
         renameChat: ignore,
+        editBot: ignore,
         archiveChat: () => Promise.resolve(),
         confirmArchiveBot: ignore,
         confirmLeaveTask: ignore,

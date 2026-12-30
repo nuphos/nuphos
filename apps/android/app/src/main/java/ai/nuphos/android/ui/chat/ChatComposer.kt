@@ -160,6 +160,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ai.nuphos.android.data.AttachmentTransfers
 import ai.nuphos.android.data.AttachmentRetention
+import ai.nuphos.android.data.PICKED_ATTACHMENTS
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -473,7 +474,7 @@ fun ChatComposer(
                 withContext(Dispatchers.IO) {
                     val work = currentCoroutineContext()
                     val inputs = uris.map { selectionInput(context, it, images) }
-                    loaded = AttachmentRetention(File(context.filesDir, "chat-attachments")).retain(
+                    loaded = AttachmentRetention(File(context.filesDir, PICKED_ATTACHMENTS)).retain(
                         existing, inputs, check = { work.ensureActive() }, prepareImage = ::loadImage,
                     )
                 }

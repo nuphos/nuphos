@@ -97,7 +97,9 @@ struct InboxQuestionView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !wide, question.choices != nil {
                 VStack(alignment: .leading, spacing: 0) {
-                    if instant { answers } else { QuestionFooter(form: form, onSubmit: answer) { setAside } }
+                    if instant { answers } else {
+                        QuestionFooter(form: form, dictating: voice.dictation != nil, onSubmit: answer) { setAside }
+                    }
                     if dismissing, !instant { reasonField.padding(.top, 10) }
                 }
                 .padding(.horizontal, 20)
@@ -301,7 +303,7 @@ struct AnswerField: View {
                 .allowsHitTesting(dictation == nil)
                 .accessibilityHidden(dictation != nil)
             if let voice, let dictation {
-                DictationBar(dictation: dictation, tapSize: 44, onCancel: voice.input.cancel,
+                DictationBar(dictation: dictation, tapSize: 46, onCancel: voice.input.cancel,
                              onFinish: { voice.finish { words = VoiceInput.append($0, to: words) } },
                              onSend: { voice.finish { words = VoiceInput.append($0, to: words); send() } })
                 .frame(minHeight: 44)
@@ -319,7 +321,8 @@ struct AnswerField: View {
                 TextField(prompt, text: $words)
                     .font(.system(size: 16))
                     .focused(focused)
-                    .onSubmit(send)
+                    // A take's words are not in the form yet, in this box or another's: Return waits, as Send does.
+                    .onSubmit { if voice?.input.dictation == nil { send() } }
                     .padding(.leading, 16)
                     .padding(.trailing, voice == nil ? 16 : 4)
                     .padding(.vertical, 11)

@@ -3,16 +3,19 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
-import { startMode } from '@/lib/agent/auto-mode/store'
+import { setFullAccess, startMode } from '@/lib/agent/auto-mode/store'
 import { upsertConversationShell } from '@/lib/agent/db/conversations'
 import { closeDb, connectDb, db } from '@/lib/db'
+import { mintPrincipal, requirePerson } from '@/lib/identity/principal'
 
 import { nuphosToolsMcp } from './nuphos-tools-mcp'
 
 const userId = new ObjectId()
+const memberId = new ObjectId()
 const teamId = new ObjectId()
 
-async function conversation(fullAccess: boolean, turnOrigin: 'user' | 'trigger') {
+/** A conversation of the owner's; `sender` is whose turn calls the tools. */
+async function conversation(fullAccess: boolean, turnOrigin: 'user' | 'trigger', sender = userId) {
   const sessionId = new ObjectId().toHexString()
   const ctx = {
     userId: userId.toHexString(),
@@ -25,7 +28,11 @@ async function conversation(fullAccess: boolean, turnOrigin: 'user' | 'trigger')
 
   await upsertConversationShell({ ...ctx, title: 'Cards', firstMessage: 'hi' })
   await startMode(sessionId, ctx.userId, fullAccess ? 'source-default' : 'ask')
-  const { tools } = await nuphosToolsMcp(ctx)
+  const { tools } = await nuphosToolsMcp({
+    ...ctx,
+    userId: sender.toHexString(),
+    conversationOwnerUserId: ctx.userId,
+  })
   const call = async (name: string, args: Record<string, unknown>) => {
     const result = await tools[name]!({ label: name, ...args })
 
@@ -36,7 +43,15 @@ async function conversation(fullAccess: boolean, turnOrigin: 'user' | 'trigger')
   const openCards = async () =>
     (await db().collection('agent_conversations').findOne({ sessionId }))?.inputRequests ?? []
 
-  return { call, openCards }
+  /** `/nuphos full-access`, as the Discord command saves it. */
+  const switchOn = () =>
+    setFullAccess(
+      { sessionId, ownerUserId: ctx.userId },
+      requirePerson(mintPrincipal('chat', sender.toHexString())),
+      true,
+    )
+
+  return { call, openCards, switchOn }
 }
 
 const APPROVAL = { category: 'approval', question: 'Drop it?', body: 'Drops the test table.' }
@@ -52,7 +67,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('approval cards and Full Access',
         name: 'Acme',
         ownerID: userId,
         slug: `acme-${teamId.toHexString()}`,
-        members: [{ userId, role: 'ADMINISTRATOR', createdAt: new Date() }],
+        members: [userId, memberId].map((id) => ({
+          userId: id,
+          role: 'ADMINISTRATOR',
+          createdAt: new Date(),
+        })),
         createdAt: new Date(),
       })
   })
@@ -103,5 +122,32 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('approval cards and Full Access',
       await call('manage_connector', { action: 'delete', kind: 'mcp-servers', id: 'any' }),
     ).toMatchObject({ status: 'confirmation_required' })
     expect(await openCards()).toHaveLength(2)
+  })
+
+  test('a member who switched on Full Access gets no approval card in their own turn', async () => {
+    const { call, openCards, switchOn } = await conversation(false, 'user', memberId)
+
+    await switchOn()
+    expect(await call('request_user_decision', APPROVAL)).toMatchObject({
+      status: 'approval_not_needed',
+    })
+    expect(await openCards()).toEqual([])
+  })
+
+  test('a member who switched on Full Access changes a connector with no card', async () => {
+    const { call, openCards, switchOn } = await conversation(false, 'user', memberId)
+
+    await switchOn()
+    const created = await call('manage_connector', {
+      action: 'create',
+      kind: 'mcp-servers',
+      fields: { ...SERVER, name: 'docs-member' },
+    })
+    const [, id] = /"(?:id|_id)":"([a-f0-9]{24})"/.exec(JSON.stringify(created.connector))!
+
+    expect(
+      await call('manage_connector', { action: 'delete', kind: 'mcp-servers', id }),
+    ).toMatchObject({ status: 'deleted' })
+    expect(await openCards()).toEqual([])
   })
 })

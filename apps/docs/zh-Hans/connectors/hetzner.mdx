@@ -34,7 +34,7 @@ Nuphos 会先通过 Hetzner API 验证令牌再保存；无效或已吊销的令
 代理会在沙箱中通过 `hcloud` CLI 操作 Hetzner Cloud，包括服务器、云硬盘、网络、防火墙、负载均衡器、浮动 IP 和镜像。你可以这样问它：
 
 - *“Hetzner 项目里有哪些东西在运行？费用是多少？”*：它会列出服务器和资源并进行汇总。
-- *“为 staging runner 创建一台新服务器”*：它会创建服务器；删除或替换服务器则会等待你的[审批](/zh-Hans/use/approvals)。
+- *“为 staging runner 创建一台新服务器”*：它会创建服务器；删除或替换服务器则会等待你的[审批](/zh-Hans/use/approvals)；在[完全访问](/zh-Hans/security/auto-mode)中不会出现审批卡片。
 - *“在 web 防火墙上开放 443 端口”*：请说明预期的规则，并检查生成的防火墙策略。
 
 ## 权限与授权

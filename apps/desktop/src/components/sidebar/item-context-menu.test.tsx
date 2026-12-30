@@ -49,6 +49,7 @@ function menuFor(row: Partial<AgentConversation>): MenuItem[] {
     favoriteMatch: ignore,
     toggleFavorite: ignore,
     renameChat: ignore,
+    editBot: ignore,
     archiveChat: async (sessionId) => {
       calls.push(`archive ${sessionId}`)
     },
@@ -152,4 +153,49 @@ test("only the owner changes a group chat's photo, as in its header, and never a
 
   assert.ok(!bot.includes('Change photo'))
   assert.ok(bot.includes('Change avatar'))
+})
+
+test('Edit Bot asks for that Bot, including from its chat row, and does not rename in place', () => {
+  const edited: string[] = []
+  const renamed: string[] = []
+  const menu = (row: Partial<AgentConversation>) => {
+    const item = chatSidebarItem({
+      conversation: { ...conversation, ...row },
+      teamId: 'team-a',
+      active: false,
+      runtimeState: undefined,
+      unread: false,
+    })
+
+    return (
+      SidebarItemContextMenu({
+        menu: { x: 0, y: 0, item },
+        teamId: 'team-a',
+        onClose: ignore,
+        canFavorite: () => false,
+        favoriteMatch: ignore,
+        toggleFavorite: ignore,
+        renameChat: (sessionId) => renamed.push(sessionId),
+        editBot: (botId) => edited.push(botId),
+        changeGroupPhoto: ignore,
+        archiveChat: async () => {},
+        confirmArchiveBot: ignore,
+        confirmLeaveTask: ignore,
+        unlinkChat: () => Promise.resolve(),
+      }) as ReactElement<{ items: MenuItem[] }>
+    ).props.items
+  }
+
+  menu({ avatar: '05-rembrandt', title: 'Ada' })
+    .find((item) => item.label === 'Edit Bot')
+    ?.onSelect()
+  menu({ kind: 'channel', faces: [{ id: 'bot-a', name: 'Ada', agent: {} }], title: 'Ada' })
+    .find((item) => item.label === 'Edit Bot')
+    ?.onSelect()
+  menu({ title: 'A task' })
+    .find((item) => item.label === 'Rename task')
+    ?.onSelect()
+
+  assert.deepEqual(edited, ['chat-a', 'bot-a'])
+  assert.deepEqual(renamed, ['chat-a'])
 })

@@ -1,6 +1,7 @@
 //! Real Cursor conversations through the pool's warmed agent (#5158): each is served by an
-//! agent started before it, answers a prompt, and runs under its own home, working
-//! directory and credentials. A restored conversation takes a warmed agent too.
+//! agent started before it, answers a prompt, and runs under its own home and
+//! credentials. A restored conversation takes a warmed agent too. Only the pool's working
+//! directory gets one: Cursor trusts the folder it started in.
 //! Runs when `OPENAB_E2E_CURSOR_SHIM` (the shim's index.mjs) and `OPENAB_E2E_CURSOR_HOME`
 //! (a runtime home signed in to Cursor) are set; it uses the account for three short turns.
 //! Set `NUPHOS_MCP_BRIDGE` to the shim's mcp-http-bridge.mjs. CI does not run it. Cursor
@@ -232,7 +233,7 @@ async fn cursor_conversations_take_warmed_agents() {
     let conversation = |name: &str| Conversation {
         key: format!("acp:cursor-e2e-{name}"),
         id: format!("e2e-5158-{stamp}-{name}"),
-        work: tmp.path().join(format!("work-{name}")),
+        work: tmp.path().join("workspace"),
     };
     let (a, b) = (conversation("a"), conversation("b"));
     let (port, requests) = listen().await;

@@ -22,6 +22,7 @@ chat_sources=(
   nuphos-ios/Models/AgentConversation.swift \
   nuphos-ios/Services/ConversationNesting.swift \
   nuphos-ios/Services/Chat/BotQuestions.swift \
+  nuphos-ios/Services/Chat/QuestionReading.swift \
   nuphos-ios/Models/CredentialCatalog.swift \
   nuphos-ios/Models/Connector.swift \
   nuphos-ios/Models/OnboardingConnectors.swift \

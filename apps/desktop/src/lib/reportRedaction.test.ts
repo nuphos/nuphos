@@ -291,7 +291,15 @@ test('secrets and ids after an encoded line break, tab or color code are redacte
   ]
 
   for (const [text, secret] of cases) {
-    for (const lead of ['\\n', '\\t', '\\r\\n', '\u001B[31m', '\u001B[0;1m']) {
+    for (const lead of [
+      '\\n',
+      '\\t',
+      '\\r\\n',
+      '\u001B[31m',
+      '\u001B[0;1m',
+      '\u001B[m',
+      '\u001B[0;m',
+    ]) {
       let encoded = `failed:${lead}${text}`
 
       for (let depth = 0; depth < 3; depth += 1) {

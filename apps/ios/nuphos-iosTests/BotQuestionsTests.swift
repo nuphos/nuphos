@@ -290,10 +290,6 @@ enum BotQuestionsTests {
         #expect(request.body == "**Why:** see [#412](https://example.com/412)")
         let plain = try! decoder.decode(AgentConversation.InputRequest.self, from: Data(#"{"id":"q","question":"Ship?"}"#.utf8))
         #expect(plain.body == nil)
-        // Up to four short lines show whole; more collapses behind "Show more".
-        #expect(!BotQuestion.isLongBody("One finding.\nA second.\nA third.\nA fourth."))
-        #expect(BotQuestion.isLongBody("1\n2\n3\n4\n5"))
-        #expect(BotQuestion.isLongBody(String(repeating: "x", count: 241)))
     }
 
     /// The listing names the secret, so a Bot's chat asks for it as the task does.

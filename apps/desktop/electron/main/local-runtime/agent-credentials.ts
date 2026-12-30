@@ -14,6 +14,7 @@ import { DSH_PROFILE_PATCH, dshProfileMethod } from '../../../../runtime/image/d
 import { logoutOpenCode } from './opencode-sign-out.ts'
 import { dropOwnerCodexProvider } from './owner-codex-provider.ts'
 import { OWNER_LOGIN_OFF, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
+import { MINIMAX_LOGIN_FILES } from '../../../../runtime/image/minimax-auth.mjs'
 import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -33,8 +34,8 @@ const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> =
   ],
   // OpenCode 1.x; 2.x keeps its credentials in a database, which logoutOpenCode empties.
   opencode: ['.local/share/opencode/auth.json'],
-  // The token file beside MiniMax's LOGIN_FILE state.
-  minimax: ['.minimax/auth/prod/en/mcode-public/auth.json'],
+  // MiniMax has no LOGIN_FILE: each region's state and token, and the chosen region.
+  minimax: MINIMAX_LOGIN_FILES,
   // Oh My Pi's database of logins, with the settings, usage and cache it also keeps there. It runs in
   // WAL mode, so a login can still be in the -wal file, and a leftover one would replay into a new store.
   omp: ['.omp/agent/agent.db', '.omp/agent/agent.db-wal', '.omp/agent/agent.db-shm'],
