@@ -4,6 +4,7 @@ import { ArrowLeft, Plus, Search, SearchX, X } from 'lucide-react'
 import { useRef } from 'react'
 
 import { t } from '../../../i18n'
+import { isImeEnter } from '../../../lib/imeEnter'
 import { Button } from '../../ui/button'
 import { InputGroup, InputGroupInput } from '../../ui/input-group'
 
@@ -59,6 +60,7 @@ export function GalleryRail({
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'Enter') return
+            if (e.key === 'Enter' && isImeEnter(e.nativeEvent)) return
             e.preventDefault()
             onSearchDown()
           }}
