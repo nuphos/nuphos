@@ -3,7 +3,12 @@ import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
-import { dashboardPanels, dashboardPanelSnapshots, nuphosDashboards } from '@/models'
+import {
+  dashboardPanels,
+  dashboardPanelSnapshots,
+  nuphosDashboards,
+  teamHomeLayouts,
+} from '@/models'
 import { boards, ensureBoardIndexes } from '@/models/boards'
 
 import {
@@ -82,7 +87,27 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
       expiresAt: new Date(now.getTime() + 60_000),
       createdAt: now,
     })
+    await teamHomeLayouts().insertOne({
+      _id: new ObjectId(),
+      teamId: TEAM,
+      userId: null,
+      layout: {
+        team: true,
+        github: [],
+        panels: [pin(shared, sharedPanel._id), pin(personal, new ObjectId())],
+        grid: [{ i: cell(shared, sharedPanel._id), x: 6, y: 8, w: 6, h: 6 }],
+      },
+      updatedAt: now,
+    })
   })
+
+  const pin = (of: NuphosDashboard, panelId: ObjectId) => ({
+    dashboardId: of._id.toHexString(),
+    panelId: panelId.toHexString(),
+  })
+  const cell = (of: NuphosDashboard, panelId: ObjectId) =>
+    `panel:${of._id.toHexString()}/${panelId.toHexString()}`
+  const home = async () => (await teamHomeLayouts().findOne({ teamId: TEAM }))!.layout
 
   afterAll(async () => {
     await Promise.all(
@@ -91,6 +116,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
       ),
     )
     await boards().deleteMany({ teamId: TEAM.toHexString() })
+    await teamHomeLayouts().deleteMany({ teamId: TEAM })
     await teams().deleteMany({ _id: TEAM })
     await closeDb()
   })
@@ -102,6 +128,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
     expect(await run(false)).toMatchObject({ converted: 1, private: 1, empty: 1, failed: 0 })
     expect(await saved()).toEqual([])
     expect((await nuphosDashboards().findOne({ _id: shared._id }))?.cadence).toBe('daily')
+    expect((await home()).panels).toHaveLength(2)
   })
 
   test('converts a team Dashboard once, with its last result, and leaves the private one', async () => {
@@ -119,6 +146,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
     expect(source?.convertedAt).toBeInstanceOf(Date)
     expect(source?.cadence).toBe('daily')
     expect(source?.nextRefreshAt).toBeUndefined()
+
+    const boardId = shared._id.toHexString()
+    const itemId = board!.items[0]!.id
+    const layout = await home()
+
+    expect(layout.panels).toEqual([pin(personal, new ObjectId(layout.panels[0]!.panelId))])
+    expect(layout.runners).toEqual([{ boardId, itemId }])
+    expect(layout.grid).toEqual([{ i: `runner:${boardId}/${itemId}`, x: 6, y: 8, w: 6, h: 6 }])
 
     // A Board deleted since is not brought back.
     await boards().deleteOne({ _id: shared._id })
