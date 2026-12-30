@@ -58,8 +58,12 @@ internal class TeamBoardsApi(
         send("DELETE", item(boardId, itemId), JsonValue.obj("version" to JsonValue.Number(version.toDouble())))
     }
 
-    suspend fun runners(boardId: String): List<TeamBoardRunner> =
+    /** No runners from a backend older than them. */
+    suspend fun runners(boardId: String): List<TeamBoardRunner> = try {
         read<TeamBoardRunnersEnvelope>("GET", "${board(boardId)}/runners").runners
+    } catch (e: AgentChatApi.Conflict.Other) {
+        if (isMissingRoute(e)) emptyList() else throw e
+    }
 
     suspend fun runRunner(boardId: String, runnerId: String) {
         send("POST", "${board(boardId)}/runners/${segment(runnerId)}/run", null)

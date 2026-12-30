@@ -357,12 +357,14 @@ class TeamBoardsFixtureDeviceTest {
     @Test fun aBoardThatCannotBeReadOffersARetryAndADeletedOneDoesNot() {
         val answer = board
         board = { offline() }
-        render { TeamBoardScreen(store, "b1", wide = false, canEdit = false, onBack = {}) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = true, onBack = {}) }
         waitTag("boards.detail.error")
         shot("board-error")
         board = answer
         compose.onNodeWithTag("boards.detail.retry").performClick()
         waitTag("boards.webview")
+        // "Try again" only reads, also for an editor.
+        assertTrue(calls.none { "/runners" in it })
         board = { refused(404, "board_not_found") }
         compose.onNodeWithTag("boards.reload").performClick()
         waitTag("boards.detail.error")

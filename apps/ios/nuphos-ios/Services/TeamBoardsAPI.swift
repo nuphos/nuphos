@@ -82,7 +82,7 @@ enum TeamBoardsAPI {
         return false
     }
 
-    private static func isMissingRoute(_ error: AgentChatAPI.Conflict) -> Bool {
+    static func isMissingRoute(_ error: AgentChatAPI.Conflict) -> Bool {
         guard case let .other(code, message, status) = error else { return false }
         if code == "route_not_found" { return true }
         return status == 404 && (code == "not_found" || message.hasPrefix("Route GET "))
@@ -100,16 +100,22 @@ struct TeamBoardRunners {
 
     private var path: String { "teams/\(teamId)/boards/\(boardId)/runners" }
 
+    /// No runners from a backend older than them.
     private func list() async throws -> [Runner] {
-        let data = try await AgentChatAPI.send("GET", path, token: token, body: JSONValue?.none, timeout: 20)
-        return try JSONDecoder().decode(Envelope.self, from: data).runners
+        do {
+            let data = try await AgentChatAPI.send("GET", path, token: token, body: JSONValue?.none, timeout: 20)
+            return try JSONDecoder().decode(Envelope.self, from: data).runners
+        } catch let error as AgentChatAPI.Conflict where TeamBoardsAPI.isMissingRoute(error) {
+            return []
+        }
     }
 
-    /// Starts every runner not already running. False when the Board has none to wait for.
-    func startAll() async throws -> Bool {
-        let runners = try await list()
+    func anyRunning() async throws -> Bool { try await list().contains(where: \.running) }
+
+    /// Starts every runner not already running. One that cannot start does not stop the others.
+    func startAll() async throws {
         var failure: Error?
-        for runner in runners where !runner.running {
+        for runner in try await list() where !runner.running {
             do {
                 _ = try await AgentChatAPI.send("POST", "\(path)/\(runner.id)/run", token: token, body: JSONValue?.none, timeout: 20)
             } catch AgentChatAPI.Conflict.other("board_runner_running", _, _) {
@@ -118,13 +124,5 @@ struct TeamBoardRunners {
             }
         }
         if let failure { throw failure }
-        return !runners.isEmpty
-    }
-
-    /// Returns once none is running, or the list cannot be read. A run's lease expires, so this ends.
-    func waitUntilIdle() async {
-        while !Task.isCancelled, (try? await list())?.contains(where: \.running) == true {
-            try? await Task.sleep(for: .seconds(2))
-        }
     }
 }

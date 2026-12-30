@@ -94,19 +94,18 @@ final class TeamBoardsUITests: XCTestCase {
         shot("boards-refresh-failed")
         alert.buttons["OK"].tap()
 
-        // While the runner runs the button is busy; what it wrote then shows without another tap.
+        // While the runner runs, what it writes shows without another tap and Reload stays usable.
         try answer(["GET \(board)/runners": ["status": 200, "body": ["runners": [["id": "runner-1", "running": true]]]]])
         reload.tap()
-        XCTAssertTrue(reload.wait(for: \.isEnabled, toEqual: false, timeout: 5), "Refresh did not wait for the runner")
-        shot("boards-refreshing")
-        try answer([
-            "GET \(board)/items": ["status": 200, "body": ["items": [
-                ["id": "item-1", "version": 2, "data": ["label": "p95 latency 182 ms", "status": "Green", "owner": "Core"]],
-            ]]],
-            "GET \(board)/runners": ["status": 200, "body": ["runners": [["id": "runner-1", "running": false]]]],
-        ])
+        try answer(["GET \(board)/items": ["status": 200, "body": ["items": [
+            ["id": "item-1", "version": 2, "data": ["label": "p95 latency 182 ms", "status": "Green", "owner": "Core"]],
+        ]]]])
         XCTAssertTrue(webView.staticTexts["p95 latency 182 ms"].waitForExistence(timeout: 15), "The runner's numbers did not show")
-        XCTAssertTrue(reload.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Refresh did not finish")
+        XCTAssertTrue(reload.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Reload is locked while a runner runs")
+        shot("boards-refreshing")
+        try answer(["GET \(board)/runners": ["status": 200, "body": ["runners": [["id": "runner-1", "running": false]]]]])
+        // The follow loop looks every two seconds.
+        Thread.sleep(forTimeInterval: 6)
         shot("boards-refreshed")
     }
 

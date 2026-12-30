@@ -19,7 +19,11 @@ struct TeamBoardDetailView: View {
     @State private var failed = false
     @State private var webFailed = false
     @State private var reloadToken = 0
-    @State private var refresh: Task<Void, Never>?
+    @State private var starting = false
+    /// Runs are being waited for. Reload stays usable meanwhile, as on Desktop.
+    @State private var following = false
+    /// Goes up with each refresh that has runs to wait for, to start following them over.
+    @State private var follows = 0
     @State private var refreshFailed = false
 
     private var titleText: String {
@@ -71,24 +75,21 @@ struct TeamBoardDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    refresh = Task {
-                        await refreshData()
-                        refresh = nil
-                    }
+                    Task { await refreshData() }
                 } label: {
-                    if refresh == nil {
-                        LucideIcon("rotate-cw", size: 16)
-                    } else {
+                    if starting || following {
                         ProgressView()
+                    } else {
+                        LucideIcon("rotate-cw", size: 16)
                     }
                 }
-                .disabled(loading || refresh != nil)
+                .disabled(loading || starting)
                 .accessibilityLabel("Reload")
                 .accessibilityIdentifier("boards.reload")
             }
         }
         .alert("Refresh failed", isPresented: $refreshFailed) {}
-        .onDisappear { refresh?.cancel() }
+        .task(id: follows) { await followRunners() }
         .task(id: "\(store.teamId):\(boardId)") {
             await reload(forceWebReload: false)
             // Read again when an agent, a person or a runner writes it. Without the stream, Reload still does.
@@ -126,17 +127,42 @@ struct TeamBoardDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var runners: TeamBoardRunners {
+        TeamBoardRunners(token: store.token, teamId: store.teamId, boardId: boardId)
+    }
+
     /// As Desktop's "Refresh data": an editor's refresh first runs the Board's runners, which write its numbers.
     private func refreshData() async {
-        let runners = canEdit ? TeamBoardRunners(token: store.token, teamId: store.teamId, boardId: boardId) : nil
-        var started = false
-        do { started = try await runners?.startAll() ?? false }
-        catch { refreshFailed = !Task.isCancelled }
+        starting = true
+        defer { starting = false }
+        if canEdit {
+            do { try await runners.startAll() }
+            catch { refreshFailed = true }
+        }
         await reload(forceWebReload: true)
-        guard started else { return }
-        // The change stream may be down, so wait for the runs and read what they wrote.
-        await runners?.waitUntilIdle()
-        if !Task.isCancelled { await reload(forceWebReload: false) }
+        if canEdit {
+            following = true
+            follows += 1
+        }
+    }
+
+    /// The change stream may be down, so reads what the runners write until none is running.
+    /// A run's lease expires, so this ends. Gives up after five failed reads in a row.
+    private func followRunners() async {
+        var failures = 0
+        while following {
+            let running = try? await runners.anyRunning()
+            let loaded = try? await TeamBoardsAPI.items(token: store.token, teamId: store.teamId, boardId: boardId)
+            if Task.isCancelled { return }
+            if let loaded { items = loaded }
+            failures = running == nil ? failures + 1 : 0
+            if running == false || failures == 5 {
+                following = false
+            } else {
+                try? await Task.sleep(for: .seconds(2))
+                if Task.isCancelled { return }
+            }
+        }
     }
 
     private func reload(forceWebReload: Bool) async {

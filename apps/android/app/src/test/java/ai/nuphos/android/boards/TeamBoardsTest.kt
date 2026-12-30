@@ -349,14 +349,58 @@ class TeamBoardsTest {
         val detail = TeamBoardDetail(backend.api, "b1")
         var failed = false
         detail.refresh(canEdit = true) { failed = true }
+        // The button is free again while the runs go on.
+        assertFalse(detail.starting)
+        assertTrue(detail.following)
+        detail.follow()
         val calls = backend.calls.map { "${it.first} ${it.second.removePrefix("teams/team-1/boards/b1")}" }
         assertEquals(listOf("POST /runners/r1/run"), calls.filter { it.startsWith("POST") })
         assertEquals(4, lists)
-        // Read at once, and again when the runners are done.
-        assertEquals(2, calls.count { it == "GET /items" })
-        assertEquals(listOf("GET ", "GET /items"), calls.takeLast(2))
+        // Read at once, and after each look at the runners.
+        assertEquals(4, calls.count { it == "GET /items" })
+        assertEquals(listOf("GET /runners", "GET /items"), calls.takeLast(2))
         assertFalse(failed)
-        assertFalse(detail.refreshing)
+        assertFalse(detail.following)
+    }
+
+    @Test fun aRunnerThatCannotStartDoesNotStopTheOthersOrTheirResults() = runTest {
+        val backend = openBoard()
+        var lists = 0
+        backend.on("GET teams/team-1/boards/b1/runners") {
+            // One failed look on the way is not the end of the runs.
+            when (lists++) {
+                1 -> refused(500, "internal_error")
+                else -> """{"runners":[{"id":"r1","running":false},{"id":"r2","running":${lists == 3}}]}"""
+            }
+        }
+        backend.on("POST teams/team-1/boards/b1/runners/r1/run") { refused(500, "internal_error") }
+        backend.on("POST teams/team-1/boards/b1/runners/r2/run") { """{"started":true}""" }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        var failures = 0
+        detail.refresh(canEdit = true) { failures += 1 }
+        detail.follow()
+        assertEquals(1, failures)
+        assertEquals(2, backend.calls.count { it.first == "POST" })
+        assertEquals(4, lists)
+    }
+
+    @Test fun followingGivesUpWhenTheRunnersCannotBeRead() = runTest {
+        val backend = openBoard()
+        backend.on("GET teams/team-1/boards/b1/runners") { refused(500, "internal_error") }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        detail.refresh(canEdit = true) {}
+        detail.follow()
+        assertEquals(6, backend.calls.count { it.second.endsWith("/runners") })
+        assertFalse(detail.following)
+    }
+
+    @Test fun aBackendWithoutRunnersIsNotAFailedRefresh() = runTest {
+        val backend = openBoard()
+        backend.on("GET teams/team-1/boards/b1/runners") { refused(404, "route_not_found") }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        detail.refresh(canEdit = true) { error("no runners is not a failure") }
+        detail.follow()
+        assertFalse(detail.following)
     }
 
     @Test fun aViewersRefreshOnlyReloads() = runTest {
