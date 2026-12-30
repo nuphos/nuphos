@@ -18,10 +18,10 @@ Every runtime shows its state on its computer's card.
     In Nuphos, open **Settings**.
   </Step>
   <Step title="Open Computers">
-    Choose **Computers**. Each computer has a card with its runtimes on it.
+    Choose **Computers**. Each computer has a card with a button that says how many runtimes it has.
   </Step>
   <Step title="Find the runtime">
-    Find the runtime your Bot uses. A greyed-out icon means the runtime can't work right now. Hover over it to read why.
+    Click that button to list the runtimes by name, and find the one your Bot uses. A greyed-out row means the runtime can't work right now, and says why next to its name.
   </Step>
 </Steps>
 
@@ -30,7 +30,7 @@ Every runtime shows its state on its computer's card.
 | **Online** | The runtime is ready. | Nothing. |
 | **Connecting…** or **Starting…** | Nuphos is still reaching the computer. A new computer from Nuphos can take about a minute. | Wait a minute, then look again. |
 | **Offline** or **Unreachable** | Nuphos can't reach that computer. | Follow [The computer is offline](#the-computer-is-offline). |
-| **Sign in required**, or a greyed-out icon that reads **Sign in** | The runtime is installed, but its sign-in expired or was never done. | Follow [The runtime needs you to sign in](#the-runtime-needs-you-to-sign-in). |
+| **Sign in required**, or a greyed-out row that reads **Sign in** | The runtime is installed, but its sign-in expired or was never done. | Follow [The runtime needs you to sign in](#the-runtime-needs-you-to-sign-in). |
 | **Disabled** | An Admin turned off a hosted or external team runtime (a computer's own runtimes have no disabled state — they are added or removed). | Ask an Admin to choose **Enable runtime**. |
 
 ## The computer is offline
@@ -55,7 +55,7 @@ What to check depends on the kind of computer.
   </Step>
 </Steps>
 
-You'll know it worked when the runtime's icon is no longer greyed out and it reads **Online**.
+You'll know it worked when the runtime's row is no longer greyed out and its details read **Online**.
 
 <Note>
   If the computer belongs to a teammate, only they can bring it back online. Ask them to check it.
@@ -67,7 +67,7 @@ Sign-ins can expire, or the model provider can revoke them. Sign in again from t
 
 <Steps>
   <Step title="Open the runtime">
-    In **Settings** → **Computers**, select the greyed-out runtime icon on the computer's card.
+    In **Settings** → **Computers**, open the runtimes list on the computer's card and select the greyed-out runtime.
   </Step>
   <Step title="Start the sign-in">
     Choose **Sign in**. You can also open the runtime's **⋯** menu and choose **Sign in** there.
@@ -79,7 +79,7 @@ Sign-ins can expire, or the model provider can revoke them. Sign in again from t
 
 {/* shot: runtime-sign-in-again — A runtime's details with the Sign in button and the ⋯ menu open on Sign in */}
 
-You'll know it worked when Nuphos says the runtime **is now signed in** and its icon reads **Online**.
+You'll know it worked when Nuphos says the runtime **is now signed in** and its details read **Online**.
 
 <Note>
   A hosted or external team runtime (not tied to a single computer) can show **Not signed in. Ask a team administrator to sign it in.** Only an Admin can sign in that runtime. Send them a link to this page.

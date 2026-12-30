@@ -6,7 +6,7 @@ const ms = Number(process.env.E2E_SWEEP_MS)
 
 const SHORTENED_SWEEPS = [
   ['setInterval', 'box-free-sweep'],
-  ['setTimeout', 'conversation-auto-archive'],
+  ['setTimeout', 'cleanup-sweep'],
 ] as const
 
 /** Follows the backends started with E2E_SWEEP_MS, all logging to `logFile`. */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
+import { parseAtlasError } from '../api'
 import { useReportLoading } from '../components/useReportLoading'
 import { useRequiredKubeContext } from '../hooks/useKubeContext'
 import { useSilentRefresh } from '../hooks/useSilentRefresh'
@@ -80,7 +81,7 @@ export function ClusterOverview({ refreshKey, onLoading, onNavigate }: Props) {
         if (cachedCore) {
           console.warn('[overview] refresh failed; keeping cached data:', String(e))
         } else {
-          setError(String(e))
+          setError(parseAtlasError(e).message)
         }
         setLoading(false)
       })

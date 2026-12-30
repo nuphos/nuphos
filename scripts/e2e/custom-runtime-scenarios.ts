@@ -5,6 +5,7 @@ import { hostname } from 'node:os'
 import { join } from 'node:path'
 
 import { artifacts, home, until } from './processes.ts'
+import { findRuntime } from './runtime-list.ts'
 import { newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -55,7 +56,8 @@ export const customRuntimeScenarios: Scenario[] = [
       await page.screenshot({ path: join(artifacts, 'custom-runtime-1-form.png') })
       await page.getByRole('button', { name: 'Save', exact: true }).click()
       await page.getByText('Custom ACP saved').first().waitFor()
-      await page.getByRole('button', { name: /^Open Custom ACP/ }).waitFor()
+      await findRuntime(page, /^Custom ACP/)
+      await page.keyboard.press('Escape')
       await page.waitForTimeout(500)
       await page.screenshot({ path: join(artifacts, 'custom-runtime-2-saved.png') })
       await page.getByText('Back to app', { exact: true }).click()

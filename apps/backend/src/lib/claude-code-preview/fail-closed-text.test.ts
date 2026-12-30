@@ -2,13 +2,14 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import * as observability from '@/lib/observability'
 import * as arriving from '@/lib/secrets/arriving'
-import * as scan from '@/lib/secrets/scan'
 import * as merge from '@/lib/secrets/scan-merge'
+import * as scan from '@/lib/secrets/scan-sync'
 import * as view from '@/lib/secrets/scan-view'
 import * as codes from '@/lib/secrets/terminal-codes'
 import { body } from '@/lib/secrets/terminal-codes.fixture'
 
 import { failClosed, UNCHECKED } from './fail-closed-text'
+import { logRedactionFailure } from './redaction-failure'
 import * as signed from './signed-token-redaction'
 import * as shapes from './streamed-key-shapes'
 import { streamedKeyShapes } from './streamed-keys'
@@ -249,6 +250,7 @@ test('a stream that throws in any step is replaced, and what it made before that
         }
       },
       (text) => sent.push(text),
+      logRedactionFailure,
     )
 
     live.push('held')
@@ -322,6 +324,7 @@ test('no text follows a failure when a new stream cannot be made either', () => 
           }
     },
     (text) => sent.push(text),
+    logRedactionFailure,
   )
   const turn = (...texts: string[]) => {
     for (const text of texts) live.push(text)
@@ -351,7 +354,7 @@ test('one piece with 330,000 keys and a code is replaced whole', () => {
   const marks = '[REDACTED:aws-access-key-id] '.repeat(count)
 
   for (const read of [
-    (emit: (text: string) => void) => streamedKeyShapes(emit),
+    (emit: (text: string) => void) => streamedKeyShapes(emit, logRedactionFailure),
     (emit: (text: string) => void) => {
       const live = redactStreamedUpdates((update) => {
         if (update.kind === 'text') emit(update.text)

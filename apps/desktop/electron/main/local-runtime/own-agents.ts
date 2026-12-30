@@ -107,10 +107,8 @@ export class OwnAgents {
   private readonly host: OwnAgentHost
   private readonly fixed: boolean
   private userId: string | null = null
-  /**
-   * A provider that is not listed is only read, so the app can offer the computer's own sign-in.
-   * `fixed`: an added agent's controller, which lists its one provider.
-   */
+  /** A provider that is not listed is only read, so the app can offer the computer's own sign-in.
+   *  `fixed`: an added agent's controller, which lists its one provider. */
   constructor(
     deps: LocalRuntimeControllerDeps,
     host: OwnAgentHost,
@@ -203,9 +201,8 @@ export class OwnAgents {
     writeOwnAgents(userDir(this.deps.dataDir(), userId), this.listed, this.removed)
   }
 
-  /** Runs `work` with the agent stopped, then reads the computer's own CLI again, so the app can
-   *  offer its sign-in. After a failure this also starts the agent again, and the failure of `work`
-   *  is the one reported. */
+  /** Runs `work` with the agent stopped, then reads the computer's own CLI again, for the app to
+   *  offer its sign-in. A failure also starts the agent again, and that of `work` is reported. */
   private async stoppedThenRefresh<T>(provider: LocalAgentProvider, work: () => Promise<T>) {
     const refresh = () => this.host.refresh(false, [provider])
     const result = await this.host.whileStopped(provider, work).catch(async (error: unknown) => {
@@ -218,14 +215,17 @@ export class OwnAgents {
     return result
   }
 
-  /** A removal asked for while one of the same agent is running joins it: a second one of its own
-   *  would see the agent half removed. */
+  /** A removal joins a running one of the same person and agent, as its own would see the agent
+   *  half removed. Not once the agent was added back: that one needs a removal of its own. */
   private removeOnce(provider: LocalAgentProvider, userId: string) {
-    // Per person: one can still be refreshing after someone else has signed in.
     const key = `${userId}/${provider}`
-    const running =
-      this.removals.get(key) ??
-      this.remove(provider, userId).finally(() => this.removals.delete(key))
+    const pending = this.listed.has(provider) ? undefined : this.removals.get(key)
+
+    if (pending) return pending
+    const latest = (): boolean => this.removals.get(key) === running
+    const running: Promise<void> = this.remove(provider, userId, latest).finally(
+      () => latest() && this.removals.delete(key),
+    )
 
     this.removals.set(key, running)
 
@@ -233,20 +233,19 @@ export class OwnAgents {
   }
 
   /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
-  private async remove(provider: LocalAgentProvider, userId: string) {
+  private async remove(provider: LocalAgentProvider, userId: string, latest: () => boolean) {
     const dir = userDir(this.deps.dataDir(), userId)
 
-    // Unlisted before the stop, as the status it sends must already leave the agent out: the backend
-    // does not save a later one that differs only in its inventory. Nothing is awaited up to the
-    // stop, so a user switch waits for this removal.
+    // Unlisted before the stop: the backend does not save a later status that differs only in its
+    // inventory. Nothing is awaited up to the stop, so a user switch waits for this removal.
     const wasListed = this.listed.delete(provider)
 
     await this.stoppedThenRefresh(provider, async () => {
-      // First, and it can fail: then the agent is listed again, with all its files.
+      // First, and it can fail: then the agent keeps its files, listed unless removed again since.
       try {
         await deleteOwnKeychainEntry(provider, path.join(dir, agentHomeName(provider)))
       } catch (error) {
-        if (wasListed) this.listed.add(provider)
+        if (wasListed && latest()) this.listed.add(provider)
         // A removal of another agent may have saved the list without this one.
         this.save(userId)
         throw error

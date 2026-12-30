@@ -110,9 +110,6 @@ export type AgentConversation = ConversationTaskState & {
   // readable; list endpoints only hide them when asked (archived=exclude).
   archivedAt?: Date
   memberArchivedAt?: Record<string, Date> // By user id: someone else archived a shared Task for them alone.
-  // When it was last un-archived by hand. The idle sweep counts from here as well as from
-  // lastActiveAt, so a restored conversation is not filed away again an hour later.
-  archiveRestoredAt?: Date
   archiveLog?: ArchiveChange[] // Each archive and restore, oldest first: who, and through what.
   // Teammates beside its owner, by speaking or by invite alike: it lists for them and they may
   // read it; reply follows its computer (access.ts). Older rows also carry unread managerIds.

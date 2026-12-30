@@ -1,8 +1,8 @@
 // Keys joined by an underscore to a name in front of them: `KEY_ghp_...`.
 
-import { afterName, shapeRanges } from './token-start'
+import { afterName, shapeRanges } from './token-start.ts'
 
-import type { Range, Shape } from './token-start'
+import type { Range, Shape } from './token-start.ts'
 
 // The header is capped as after a hyphen. A GitHub token that ends in a JWT is one key.
 const NAMED_JWT: Shape = {

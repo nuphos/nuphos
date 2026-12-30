@@ -3,11 +3,11 @@ import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
-import { NEVER_RESETS } from './acp-refusal-notice'
-import { CodexTurnFailedError, withoutFailureNotice } from './codex-turn-failure'
+import { NEVER_RESETS, providerNotice } from './acp-refusal-notice'
+import { withoutFailureNotice } from './codex-turn-failure'
 import { hostUpdateHint } from './host-minimum-version'
 import { agentHostAway } from './openab-acp-connect'
-import { claudeNotice, runtimeUsageExhaustedMessage, turnFailureCause } from './openab-acp-errors'
+import { runtimeUsageExhaustedMessage, turnFailureCause } from './openab-acp-errors'
 
 import type { LocalAgentRef } from '@/lib/agent/devices/local-runtime/address'
 import type { AgentDevice } from '@/lib/agent/devices/store'
@@ -24,14 +24,7 @@ export const isRuntimeRefusal = (error: unknown) =>
 
 /** Out of usage that the allowance resetting ends. */
 export const outOfUsageUntilReset = (error: unknown) =>
-  Boolean(runtimeUsageExhaustedMessage(error)) && !NEVER_RESETS.test(claudeNotice(error) ?? '')
-
-/**
- * The provider's own words behind an adapter's refusal: Codex reports them as a failed
- * turn, every other agent as the notice after `Internal error: `.
- */
-const providerNotice = (error: unknown) =>
-  error instanceof CodexTurnFailedError ? error.notice : claudeNotice(error)
+  Boolean(runtimeUsageExhaustedMessage(error)) && !NEVER_RESETS.test(providerNotice(error) ?? '')
 
 /**
  * The provider's own 429, in the form each adapter reports it: Claude Code's `API Error: <status>`

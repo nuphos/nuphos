@@ -15,6 +15,9 @@ enum SessionLink {
         return URL(string: "\(webBase)/teams/\(segment(teamId))/agent/\(segment(sessionId))")
     }
 
+    /// Pages under `/agent/` that are not sessions.
+    static let agentPages: Set = ["memories", "skills", "archived"]
+
     /// The team and session a `url(teamId:sessionId:)` link points at, so a
     /// tap in chat opens it in-app. Like desktop's `parseAtlasLink`, the pages
     /// under `/agent/` are not sessions, and the team must be an ObjectId.
@@ -22,7 +25,7 @@ enum SessionLink {
         guard let parts = appPath(of: url), parts.count == 4, parts[0] == "teams", parts[2] == "agent",
               parts[1].wholeMatch(of: #/[0-9a-fA-F]{24}/#) != nil,
               parts[3].wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil,
-              !["memories", "skills", "archived"].contains(parts[3]) else { return nil }
+              !agentPages.contains(parts[3]) else { return nil }
         return (parts[1], parts[3])
     }
 

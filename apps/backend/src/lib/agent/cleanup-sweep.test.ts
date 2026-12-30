@@ -3,21 +3,10 @@ import { describe, expect, test } from 'bun:test'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRedis } from '@/lib/test/doubles/redis'
 
-import {
-  idleConversationFilter,
-  nextSweepDelay,
-  sweepOnOneReplica,
-} from './conversation-auto-archive'
-
-let archives = 0
+import { nextSweepDelay, sweepOnOneReplica } from './cleanup-sweep'
 
 useAgentDb({
   agentConversations: (() => ({
-    updateMany: async () => {
-      archives += 1
-
-      return { modifiedCount: 0 }
-    },
     find: () => ({ toArray: async () => [] }),
   })) as never,
 })
@@ -39,36 +28,16 @@ useRedis({
     } as never) as never,
 })
 
-describe('idleConversationFilter', () => {
-  const now = new Date('2026-09-11T12:00:00.000Z')
-
-  test('targets unarchived Tasks, and Bots nobody wrote to, idle past the cutoff, honouring a manual restore', () => {
-    const cutoff = new Date('2026-09-04T12:00:00.000Z')
-
-    expect(idleConversationFilter(now, 7)).toEqual({
-      archivedAt: { $exists: false },
-      external: { $exists: false },
-      lastActiveAt: { $lt: cutoff },
-      $and: [
-        { $or: [{ avatar: { $exists: false } }, { messageCount: 0 }] },
-        {
-          $or: [{ archiveRestoredAt: { $exists: false } }, { archiveRestoredAt: { $lt: cutoff } }],
-        },
-      ],
-    })
-  })
-})
-
 describe('sweepOnOneReplica', () => {
   test('two replicas ticking together sweep once', async () => {
-    archives = 0
     claims.clear()
-    await Promise.all([sweepOnOneReplica(), sweepOnOneReplica()])
-    expect(archives).toBe(1)
+    expect((await Promise.all([sweepOnOneReplica(), sweepOnOneReplica()])).sort()).toEqual([
+      false,
+      true,
+    ])
     // The next hour, once the claim has expired, sweeps again.
     claims.clear()
-    await sweepOnOneReplica()
-    expect(archives).toBe(2)
+    expect(await sweepOnOneReplica()).toBe(true)
   })
 
   // A deploy starts replicas while the claim of one that is gone still holds; ticking again

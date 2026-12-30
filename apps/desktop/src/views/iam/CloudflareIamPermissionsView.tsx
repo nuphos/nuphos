@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 
+import { parseAtlasError } from '../../api'
 import { SectionHeader } from '../../components/SectionHeader'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
@@ -28,7 +29,7 @@ export function CloudflareIamPermissionsView({
     refetchInterval: useTabPollMs(),
   })
   const data = query.data ?? null
-  const error = query.error?.message ?? null
+  const error = query.error ? parseAtlasError(query.error).message : null
   const loading = query.isPending
 
   useRefreshKey(query, refreshKey, onLoading)
