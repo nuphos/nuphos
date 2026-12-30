@@ -92,8 +92,13 @@ struct BotWidgetSnapshot: Codable, Equatable {
 
     /// Signing out, or no longer sharing data, leaves nothing behind for the widget.
     static func clear() {
-        coordinate(.forDeleting) { try? FileManager.default.removeItem(at: $0) }
+        remove()
         reload()
+    }
+
+    /// `clear` without a reload, for a widget that is reloading already.
+    static func remove() {
+        coordinate(.forDeleting) { try? FileManager.default.removeItem(at: $0) }
     }
 
     /// A chat's newest message as the Bot's bubble shows it: the viewer's own is not the Bot speaking.

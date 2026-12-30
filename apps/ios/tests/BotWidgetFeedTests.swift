@@ -51,7 +51,7 @@ enum BotWidgetFeedTests {
                                            avatarBackground: nil, runtime: nil, lastActiveAt: .distantPast, lastMessage: nil, state: .read)]
         precondition(stale[0].state == .read)
         var seen: [String] = []
-        let fresh = await BotWidgetFeed.fetch(session: session) { request in
+        let fresh = try! await BotWidgetFeed.fetch(session: session) { request in
             let query = request.url!.query!
             precondition(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok" && query.contains("teamId=t"))
             seen.append(query)
@@ -61,7 +61,7 @@ enum BotWidgetFeedTests {
         }
         precondition(seen.count == 4, "\(seen)")
         precondition(fresh?.first?.name == "Ada" && fresh?.first?.state == .unread, "\(String(describing: fresh))")
-        let broken = await BotWidgetFeed.fetch(session: session) { request in
+        let broken = try! await BotWidgetFeed.fetch(session: session) { request in
             request.url!.query!.contains("pendingDecision=true") ? nil : Data(#"{"conversations":[]}"#.utf8)
         }
         precondition(broken == nil)
@@ -78,11 +78,25 @@ enum BotWidgetFeedTests {
         let signedOut = await BotWidgetFeed.snapshot(session: { nil }, get: { _ in nil }, file: { nil })
         precondition(signedOut == nil)
 
-        // Data sharing is off: the server refuses a request that names the notice, and the app cleared the file.
-        let withdrawn = await BotWidgetFeed.snapshot(session: { session }, get: { request in
-            request.value(forHTTPHeaderField: "x-nuphos-ai-consent-version") == SharedShareSession.aiConsentVersion ? nil : server(request)
-        }, file: { nil })
-        precondition(withdrawn == nil, "the widget lists what the app may list: \(String(describing: withdrawn?.bots.map(\.name)))")
+        // Data sharing is off: the server refuses a request that names the notice. Nothing is shown and
+        // the file goes, while a list that fails in any other way keeps it.
+        let refusal = Data(#"{"error":{"code":"ai_consent_required","message":"Review the notice"}}"#.utf8)
+        for (body, status, sharing) in [(refusal, 403, false), (Data(#"{"error":{"code":"forbidden"}}"#.utf8), 403, true), (Data(), 503, true)] {
+            var kept: BotWidgetSnapshot? = staleFile
+            let withdrawn = await BotWidgetFeed.snapshot(session: { session }, get: { request in
+                guard request.value(forHTTPHeaderField: "x-nuphos-ai-consent-version") == SharedShareSession.aiConsentVersion else { return server(request) }
+                return try BotWidgetFeed.answer(body, status: status)
+            }, file: { kept }, remove: { kept = nil })
+            precondition(withdrawn == (sharing ? staleFile : nil), "\(status): the widget lists \(String(describing: withdrawn?.bots.map(\.name)))")
+            precondition(kept == withdrawn, "\(status): the file the Bot picker reads")
+        }
+        // Another account signed in while the refusal was on its way: its file stays.
+        var signedIn = session
+        let switched = await BotWidgetFeed.snapshot(session: { signedIn }, get: { _ in
+            signedIn.loginID = UUID(); signedIn.accountID = "b"
+            throw BotWidgetFeed.NotSharing()
+        }, file: { staleFile }, remove: { preconditionFailure("removed another sign-in's file") })
+        precondition(switched == staleFile)
 
         // Signed out, or switched to another account, while the lists were loading: the previous
         // sign-in's Bots are not shown, only the file the app cleared or rewrote.
