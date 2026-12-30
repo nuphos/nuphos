@@ -38,6 +38,8 @@ Fix: The data sharing setting now stays in step when you change it on another de
 
 Fix: An agent that is unavailable on a connected computer now says so, with the reason, instead of offline.
 
+Fix: When a message cannot be sent because its runtime is unavailable, you can now switch runtime right beside it.
+
 Fix: A Bot that is out of usage now has a red dot, as on the desktop.
 
 Fix: A link to a page the app cannot show now tells you to open it on your computer.
