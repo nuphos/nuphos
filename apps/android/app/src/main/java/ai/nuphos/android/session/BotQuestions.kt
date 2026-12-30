@@ -197,6 +197,10 @@ object BotQuestions {
             .sortedWith(compareBy({ it.request.askedAt.orEmpty() }, { it.id }))
     }
 
+    /** One card per computer screen, as Desktop's Inbox: the first of [questions], the oldest, whose answer answers the rest. */
+    fun onePerScreen(questions: List<BotQuestion>): List<BotQuestion> =
+        questions.distinctBy { question -> question.request.desktop?.let { it.deviceId to it.display } ?: question.id }
+
     /** Newest groups first, oldest question first within each group. */
     fun grouped(questions: List<BotQuestion>): List<List<BotQuestion>> =
         questions.groupBy { it.sourceId }.values.sortedWith(
