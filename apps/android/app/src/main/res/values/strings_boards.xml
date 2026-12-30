@@ -11,4 +11,5 @@
     <string name="boards_deleted">This Board was deleted.</string>
     <string name="boards_reload">Reload</string>
     <string name="boards_scroll_to_top">Scroll back to the top</string>
+    <string name="boards_refresh_failed">Refresh failed</string>
 </resources>

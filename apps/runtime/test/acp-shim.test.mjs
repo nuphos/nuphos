@@ -74,7 +74,12 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
       const child = spawn(process.execPath, ['-e', agentScript], {
         cwd,
         env: { ...env, FAKE_STATUS_PORT: command.includes('--port') ? command.at(-1) : '' },
-        stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
+        stdio: [
+          'pipe',
+          'pipe',
+          provider === 'opencode' ? 'pipe' : 'inherit',
+          ...(handoff ? ['pipe'] : []),
+        ],
       })
       children.push({ command, child })
       return child
@@ -170,6 +175,71 @@ test('a session whose Nuphos tools cannot start fails to open, saying why', asyn
     FAKE_AGENT,
     undefined,
     { runtimeEnv: { OPENAB_CREDENTIALS_DIR: '/credentials' } },
+  )
+})
+
+test('a failed OpenCode session call says what OpenCode logged', async (t) => {
+  // As `opencode acp` 1.19.6 logs a write its database refused, shortened; the second line
+  // names no cause, the third one names a URL.
+  const failed = String.raw`timestamp=2026-01-01T00:00:00.000Z level=ERROR run=1 message=failed ref=err_1 error="EffectDrizzleQueryError: Failed query: insert into \"session\" (\"id\") values (?)\nparams: made-up value`
+  const logged = [
+    `timestamp=2026-01-01T00:00:00.000Z level=INFO run=1 message=opening\n${failed}${String.raw` (cause: Cause([Fail(effect/sql/SqlError: Failed to execute statement (cause: effect/sql/SqlError/ConstraintError: Failed to execute statement (cause: SQLiteError: no \"session\" today)))]))" cause="EffectDrizzleQueryError: Failed query\n    at x"`}`,
+    `${failed}" cause="EffectDrizzleQueryError"`,
+    `${failed} (cause: APIError: refused https://person:made-up-pass@x.test/v1?key=made-up-key)" cause="APIError"`,
+  ]
+  // As it answers then.
+  const agent = `
+    const logged = ${JSON.stringify(logged)}
+    require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+      const { id, method } = JSON.parse(line)
+      const reply = (body) => console.log(JSON.stringify({ jsonrpc: '2.0', id, ...body }))
+      if (method !== 'session/new') return reply({ result: {} })
+      console.error(logged.shift())
+      setTimeout(() => reply({ error: {
+        code: -32603,
+        message: 'Internal error: OpenCode service failure',
+        data: { service: 'session' },
+      } }), 200)
+    })
+  `
+  const written = []
+  const write = process.stderr.write.bind(process.stderr)
+  t.mock.method(process.stderr, 'write', (chunk, ...rest) => {
+    written.push(String(chunk))
+    return write('', ...rest)
+  })
+
+  await withShim(
+    'opencode',
+    async ({ call, home }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const open = () => call('session/new', { cwd: home, mcpServers: [] })
+      const named = await open()
+      const unnamed = await open()
+      const withUrl = await open()
+      const masked = 'APIError: refused https://[redacted]@x.test/v1?key=[redacted]'
+
+      assert.equal(
+        named.error.message,
+        'Internal error: OpenCode service failure: SQLiteError: no "session" today',
+      )
+      assert.deepEqual(named.error.data, { service: 'session' })
+      assert.equal(unnamed.error.message, 'Internal error: OpenCode service failure')
+      assert.equal(withUrl.error.message, `Internal error: OpenCode service failure: ${masked}`)
+      assert.deepEqual(
+        written.filter((chunk) => /OpenCode|timestamp=|made-up/u.test(chunk)),
+        [
+          'acp-shim: OpenCode error: SQLiteError: no "session" today\n',
+          `acp-shim: OpenCode error: ${masked}\n`,
+        ],
+      )
+    },
+    agent,
+    undefined,
+    {
+      readOpenCodeConfig: async () => undefined,
+      log: (line) => process.stderr.write(`acp-shim: ${line}\n`),
+    },
   )
 })
 
@@ -2815,6 +2885,8 @@ rl.on('line', async (line) => {
 
 test('an OpenCode turn reports its model, retries and where its time went, before its first update and its answer', async () => {
   const watchers = []
+  const logged = []
+  const message = 'Rate limited for key sk-made-up-1234'
   await withShim(
     'opencode',
     async ({ call, outputs }) => {
@@ -2835,7 +2907,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
         type: 'session.status',
         properties: {
           sessionID: 's1',
-          status: { type: 'retry', attempt, message: 'Rate limited', next: 0 },
+          status: { type: 'retry', attempt, message, next: 0 },
         },
       })
       onEvent({ type: 'server.connected', properties: {} })
@@ -2879,7 +2951,13 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       assert.equal(first.model, 'provider/model-b')
       assert.equal(first.firstEventKind, 'agent_thought_chunk')
       assert.equal(first.retries, 3)
-      assert.equal(first.retryMessage, 'Rate limited')
+      assert.equal(first.retryMessage, message)
+      const retries = logged.filter((line) => line.startsWith('model request retry: '))
+      assert.equal(retries.length, 3)
+      assert.equal(
+        JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry.message,
+        'Rate limited for key [redacted]',
+      )
       assert.ok(first.promptToFirstEventMs >= 100)
       assert.equal(first.promptToFirstToolCallMs, undefined)
       assert.equal(end.model, 'provider/model-b')
@@ -2894,6 +2972,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
     TIMED_AGENT,
     undefined,
     {
+      log: (line) => logged.push(line),
       watchOpenCodeEvents: (endpoint, directory, onEvent) => {
         watchers.push({ endpoint, directory, onEvent })
         return () => {}
@@ -2993,6 +3072,76 @@ test('an OpenCode subagent’s permission request is asked under the session tha
       )
     },
     TIMED_AGENT,
+    undefined,
+    { watchOpenCodeEvents: watch },
+  ).finally(() => server?.close())
+})
+
+test('an OpenCode subagent’s output is reported as progress of the call that waits for it', async () => {
+  const agent = `
+const say = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return say({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return say({ jsonrpc: '2.0', id: m.id, result: {} })
+  const update = { sessionUpdate: 'tool_call', toolCallId: 'task-1', title: 'task', kind: 'other', status: 'pending' }
+  say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update } })
+})
+`
+  const parents = { child: 's1', grandchild: 'child' }
+  let server
+  let watch
+  const listening = new Promise((resolve) => {
+    watch = (endpoint, directory, onEvent) => {
+      server = createServer((request, response) => {
+        const id = decodeURIComponent(request.url.split('?')[0].split('/')[2] ?? '')
+        response.end(JSON.stringify({ id, parentID: parents[id] }))
+      }).listen(endpoint.port, '127.0.0.1', () => resolve(onEvent))
+      return () => {}
+    }
+  })
+  await withShim(
+    'opencode',
+    async ({ call, input, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] }
+      input.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 'turn', method: 'session/prompt', params: prompt })}\n`,
+      )
+      const onEvent = await listening
+      const until = async (done) => {
+        for (let i = 0; i < 200 && !done(); i++)
+          await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      const reported = () =>
+        outputs.filter((m) => m.params?.update?.sessionUpdate === 'tool_call_update')
+      await until(() => outputs.some((m) => m.params?.update?.toolCallId === 'task-1'))
+
+      // The session's own output is already on ACP, and another session's is not its progress.
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 's1' } })
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 'unrelated' } })
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 'grandchild' } })
+      await until(() => reported().length)
+      // Its further output is not reported again straight away.
+      onEvent({ type: 'message.part.updated', properties: { part: { sessionID: 'grandchild' } } })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+
+      assert.deepEqual(
+        reported().map(({ params }) => params),
+        [
+          {
+            sessionId: 's1',
+            update: {
+              sessionUpdate: 'tool_call_update',
+              toolCallId: 'task-1',
+              status: 'in_progress',
+            },
+          },
+        ],
+      )
+    },
+    agent,
     undefined,
     { watchOpenCodeEvents: watch },
   ).finally(() => server?.close())
@@ -3585,4 +3734,55 @@ test('uses host HOME for session homes while pinning provider config to NUPHOS_A
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+// Hermes 0.23.1 streams why a turn failed as reply text, after any partial answer, then fails it with
+// no reason. The prompt stands for that last chunk.
+const FAILING_HERMES = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
+const say = (text) => write({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } })
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method !== 'session/prompt')
+    return write({ id: m.id, result: m.method === 'session/new' ? { sessionId: 's1' } : {} })
+  say('Half an answer.')
+  say(m.params.prompt.at(-1).text)
+  write({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'admitted_turn_failed' } } })
+})
+`
+
+test('a failed Hermes turn names the provider status, without quoting the reply', async () => {
+  await withShim(
+    'hermes',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      for (const [said, at] of [
+        [
+          '\n\nThe request timed out.\n\nProvider said: HTTP 429: cancelled\n\nResend it.',
+          ' (HTTP 429)',
+        ],
+        ['Something went wrong.', ''],
+      ]) {
+        const answer = await call('session/prompt', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: said }],
+        })
+
+        assert.deepEqual(answer.error, {
+          code: -32603,
+          message: 'Internal error',
+          data: { details: `Hermes could not finish this turn${at}. Its reply says why.` },
+        })
+      }
+      const recorded = outputs.flatMap(
+        (message) => message.params?.update?._meta?.['ai.nuphos/turnTiming']?.error ?? [],
+      )
+
+      assert.deepEqual(recorded, [{ message: 'Internal error' }, { message: 'Internal error' }])
+    },
+    FAILING_HERMES,
+  )
 })

@@ -56,7 +56,7 @@ extension ChatRow {
         if session.sending != nil {
             rows.append(.sending)
         } else if session.failedSubmission != nil {
-            rows.append(.failed)
+            rows.append(.failed(error: session.error))
         } else if session.isNativeRuntime {
             if let status = session.runtimeStatus, session.isStreaming || failure == nil {
                 rows.append(.activity(text: status, live: session.isStreaming))

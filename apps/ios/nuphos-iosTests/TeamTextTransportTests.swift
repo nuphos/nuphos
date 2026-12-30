@@ -14,6 +14,7 @@ struct TeamTextTransportTests {
         nonisolated(unsafe) static var state = "{}"
         nonisolated(unsafe) static var stateCode = 200
         nonisolated(unsafe) static var reply = "{}"
+        nonisolated(unsafe) static var replyCode = 200
         nonisolated(unsafe) static var type = "application/json"
 
         override class func canInit(with request: URLRequest) -> Bool {
@@ -31,7 +32,7 @@ struct TeamTextTransportTests {
             Self.sent.append((request.httpMethod ?? "", url.path, String(decoding: body, as: UTF8.self)))
             let about = url.path == "/api/teams/team-text-transport"
             client?.urlProtocol(self, didReceive: HTTPURLResponse(
-                url: url, statusCode: about ? Self.stateCode : 200, httpVersion: "HTTP/1.1",
+                url: url, statusCode: about ? Self.stateCode : Self.replyCode, httpVersion: "HTTP/1.1",
                 headerFields: ["Content-Type": about ? "application/json" : Self.type]
             )!, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data((about ? Self.state : Self.reply).utf8))
@@ -51,7 +52,7 @@ struct TeamTextTransportTests {
 
     private func signedIn(_ test: () async throws -> Void) async throws {
         URLProtocol.registerClass(Backend.self)
-        (Backend.sent, Backend.stateCode, Backend.reply, Backend.type) = ([], 200, "{}", "application/json")
+        (Backend.sent, Backend.stateCode, Backend.reply, Backend.replyCode, Backend.type) = ([], 200, "{}", 200, "application/json")
         Backend.state = #"{"encryption":{"state":"on"}}"#
         let keys = TeamKeys.shared
         let host = host
@@ -315,6 +316,39 @@ struct TeamTextTransportTests {
             let answer = try await call("GET", "conversations/s-1")
             #expect(answer.code == 503 && !answer.text.contains("e2e1."))
             #expect(host.opens == 0 && !TeamKeys.shared.encrypts(Self.team))
+        }
+    }
+
+    @Test func onlyAnAnswerThatNamesTheNoticeAsksForItsSetting() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        try await signedIn {
+            Backend.state = #"{"encryption":{"state":"off"}}"#
+            for (code, error, expected) in [
+                (200, "ai_consent_required", 0), (403, "forbidden", 0), (403, "ai_consent_required", 1),
+            ] {
+                (Backend.replyCode, Backend.reply, asked) = (code, #"{"error":{"code":"\#(error)"}}"#, 0)
+                let answer = try await call("GET", "conversations/s-1")
+                #expect(answer.code == code && answer.text == Backend.reply && asked == expected)
+            }
+        }
+    }
+
+    @Test func aRefusedTeamLookupAsksForTheSettingOnce() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        try await signedIn {
+            Backend.stateCode = 403
+            Backend.state = #"{"error":{"code":"ai_consent_required"}}"#
+            let code = try await call("POST", "conversations/s-1/steer", #"{"messageId":"m","text":"plain"}"#).code
+            #expect(code == 403 && asked == 1 && onlyAsked)
+            asked = 0
+            await #expect(throws: SSEClient.Failure.self) {
+                for try await _ in events(#"{"id":"s-1","teamId":"\#(Self.team)","messages":[]}"#) {}
+            }
+            #expect(asked == 1 && onlyAsked)
         }
     }
 

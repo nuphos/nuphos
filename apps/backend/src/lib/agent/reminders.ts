@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
+import { plaintextRefused } from '@/lib/team-encryption'
 
 import { getConversationBySessionId } from './db'
 import { isTimeZone, parseDueAt } from './reminder-time'
@@ -155,6 +156,13 @@ export async function createReminder(
   const conversation = await ownConversation(input.userId, sessionId, input.teamId)
 
   if (!conversation) throw new AppError(404, 'not_found', 'Conversation not found')
+  // An alarm's words are the server's own.
+  if (input.kind !== 'alarm' && (await plaintextRefused(conversation.teamId, text)))
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      'This team is end-to-end encrypted, so it stores no reminder in words. An agent can add a note with a dueAt through its todos tool instead.',
+    )
   const reminder: Reminder = {
     _id: new ObjectId(),
     userId: input.userId,

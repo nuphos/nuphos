@@ -169,10 +169,10 @@ export const HOME_CARD_CATALOG: HomeCardEntry[] = [
   {
     kind: 'panel',
     category: 'dashboards',
-    title: t('Dashboard panel'),
+    title: t('Pinned panel'),
     icon: LayoutDashboard,
-    description: t('Pin any panel from your Nuphos dashboards.'),
-    keywords: ['chart', 'graph', 'dashboards', 'pin'],
+    description: t('Pin a panel from your boards or dashboards.'),
+    keywords: ['chart', 'graph', 'boards', 'dashboards', 'pin'],
     size: { w: HALF, h: 6 },
     add: 'pick',
   },
@@ -207,7 +207,7 @@ export function catalogEntry(kind: HomeCardKind): HomeCardEntry {
  */
 export function cardKind(key: string, layout?: HomeLayout): HomeCardKind | null {
   if (key === 'team') return 'team'
-  if (key.startsWith('panel:')) return 'panel'
+  if (key.startsWith('panel:') || key.startsWith('runner:')) return 'panel'
   if (key.startsWith('metric:')) {
     const kind = key.split(':')[1] ?? ''
 
@@ -225,7 +225,7 @@ export function cardKind(key: string, layout?: HomeLayout): HomeCardKind | null 
 /** How many cards of `kind` the home page shows. */
 export function cardsOnHome(layout: HomeLayout, kind: HomeCardKind): number {
   if (kind === 'team') return layout.team ? 1 : 0
-  if (kind === 'panel') return layout.panels.length
+  if (kind === 'panel') return layout.panels.length + (layout.runners?.length ?? 0)
   if (kind === 'pulls' || kind === 'ci') return layout.github.filter((c) => c.kind === kind).length
 
   return (layout.metrics ?? []).filter((c) => c.kind === kind).length

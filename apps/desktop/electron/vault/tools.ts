@@ -44,9 +44,10 @@ const TEXT = new Map<string, Tool>([
   ['update_self', NAMING],
   ['create_bot', NAMING],
   ['channel_create', NAMING],
+  ['todos', { field: 'title', at: (_, turn) => turn.conversationId }],
 ])
-/** The tools the desktop app runs. It hands their answers back sealed for the turn's conversation. */
-const APP_RUN = new Set(['port_forward_start', 'port_forward_stop', 'port_forward_list'])
+/** Tools answered with text sealed for the turn's conversation: its notes, and what the app ran. */
+const OWN = new Set(['todos', 'port_forward_start', 'port_forward_stop', 'port_forward_list'])
 const SERVERS = 'dev.openab/mcpServers'
 const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length'])
 
@@ -74,8 +75,9 @@ function sealed(
 
   if (params?.name === 'channel_read' && typeof args?.channelId === 'string')
     return { body, opens: { recordId: args.channelId, chatId: args.channelId } }
-  if (APP_RUN.has(String(params?.name))) return { body, opens: { recordId: turn.conversationId } }
-  if (call.method !== 'tools/call' || !tool || !args) return { body }
+  const opens = OWN.has(String(params?.name)) ? { recordId: turn.conversationId } : undefined
+
+  if (call.method !== 'tools/call' || !tool || !args) return { body, opens }
   const { field, at, unsealed } = tool
   const text = args[field]
   const recordId = at(args, turn)
@@ -83,7 +85,7 @@ function sealed(
   if (unsealed && args[unsealed] !== undefined)
     return refused(call.id, `\`${unsealed}\` cannot be sealed: leave it out in an encrypted team.`)
   // The backend refuses a blank one, which it could not tell once sealed.
-  if (text === undefined || (typeof text === 'string' && !text.trim())) return { body }
+  if (text === undefined || (typeof text === 'string' && !text.trim())) return { body, opens }
   if (typeof text !== 'string' || typeof recordId !== 'string')
     return refused(call.id, `\`${field}\` could not be sealed here, so nothing was sent.`)
   const { teamId, version, key } = turn
@@ -94,7 +96,7 @@ function sealed(
       : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, said)
   const sent = { ...call, params: { ...params, arguments: { ...args, [field]: value } } }
 
-  return { body: JSON.stringify(sent) }
+  return { body: JSON.stringify(sent), opens }
 }
 
 /**

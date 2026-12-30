@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 
-import { beforeEach, expect, test } from 'bun:test'
+import { afterAll, beforeEach, expect, setSystemTime, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
@@ -183,7 +183,12 @@ const setRateLimit = useDownloadHandoffRateLimit({
   },
 })
 
+// The password attempt counter is keyed by 15-minute window, so a test that
+// signs in twice must not cross one.
+afterAll(() => setSystemTime())
+
 beforeEach(() => {
+  setSystemTime(new Date())
   collections.clear()
   calls.length = 0
   otpValid = true
@@ -431,6 +436,12 @@ test('GET ai-consent answers for the notice the client shows', async () => {
   await saveAIConsent(String(USER), { version: '2026-11-23', accepted: true })
   expect(await read('2026-11-23')).toEqual({ version: '2026-11-23', accepted: true })
   expect(await read()).toEqual({ version: '2026-09-28', accepted: true })
+  await saveAIConsent(String(USER), { version: '2026-09-28', accepted: false })
+  expect(await read('2026-11-23')).toEqual({
+    version: '2026-11-23',
+    accepted: false,
+    declined: true,
+  })
 })
 
 test('the account routes read or write their own record', async () => {

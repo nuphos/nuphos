@@ -1,6 +1,7 @@
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
 import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
+import { withProgramWords } from './custom-agent-interruption'
 import { shownErrorText } from './openab-acp-errors'
 import { UnreadableRuntimeData } from './redaction-failure'
 import { CUT_MARGIN, withinLimit } from './runtime-snapshot-limit'
@@ -162,7 +163,8 @@ function sanitizeOutcomeValue(value: unknown): unknown {
 }
 
 function sanitizeLastOutcome(value: Record<string, unknown>): void {
-  if (value.lastOutcome !== undefined) value.lastOutcome = sanitizeOutcomeValue(value.lastOutcome)
+  if (value.lastOutcome === undefined) return
+  value.lastOutcome = withProgramWords(sanitizeOutcomeValue(value.lastOutcome))
 }
 
 export function parseSessionExecutionState(value: Record<string, unknown>): SessionExecutionState {

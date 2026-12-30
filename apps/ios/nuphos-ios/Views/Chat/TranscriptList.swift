@@ -566,7 +566,10 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     /// A reader who left the end by any distance is reading, not following.
     private var atEnd: Bool { distanceToEnd < 1 }
 
-    private func updateLatestButton() { latestButton.isHidden = nearBottom }
+    private func updateLatestButton() {
+        // A composer grown up to the header leaves the button no room above it.
+        latestButton.isHidden = nearBottom || latestButton.frame.minY < view.safeAreaInsets.top
+    }
 
     /// How far a swipe must pull a row for it to act, as in Messages.
     private static let swipePull: CGFloat = 60

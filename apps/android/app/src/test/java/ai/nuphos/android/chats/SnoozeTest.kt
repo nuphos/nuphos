@@ -2,7 +2,9 @@ package ai.nuphos.android.chats
 
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.AgentConversation
+import ai.nuphos.android.model.ComputerDesktop
 import ai.nuphos.android.model.InputRequest
+import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.ConversationNesting
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.session.SnoozePreset
@@ -60,6 +62,43 @@ class SnoozeTest {
         inbox.refresh()
         assertEquals(listOf("a", "b", "c"), inbox.waiting.map { it.request.id })
         assertTrue(inbox.snoozed.isEmpty())
+    }
+
+    private fun screenAsk(task: String, hour: Int, device: String = "mac", display: Int = 1, owner: Boolean = true) =
+        AgentConversation(sessionId = task, title = task, isOwner = owner, inputRequests = listOf(InputRequest("q-$task", "computer",
+            "Sign in to $task", askedAt = "2026-11-17T0$hour:00:00Z",
+            desktop = ComputerDesktop(device, display, "Screen of $task"))))
+    private fun List<BotQuestion>.ids() = map { it.request.id }
+
+    @Test fun theInboxListsTheOldestCardOfAComputerScreenAndNoOtherTakesItsPlace() = runTest {
+        val source = Source(listOf(screenAsk("calendar", 2), screenAsk("mail", 1), screenAsk("display", 3, display = 2),
+            screenAsk("device", 4, device = "box"), row("a" to null, "b" to null)))
+        val inbox = OpenQuestions(source) { Instant.parse("2026-11-17T08:00:00Z") }
+        inbox.refresh()
+        assertEquals(listOf("a", "b", "q-mail", "q-display", "q-device").sorted(), inbox.waiting.ids().sorted())
+        assertTrue(inbox.snoozed.isEmpty())
+        // Snoozed, the card holds its screen's place in Snoozed only.
+        inbox.snooze(inbox.waiting.first { it.sessionId == "mail" }, Instant.parse("2026-11-18T01:00:00Z"), this)
+        assertEquals(listOf("a", "b", "q-display", "q-device"), inbox.waiting.ids())
+        assertEquals(listOf("q-mail"), inbox.snoozed.ids())
+        inbox.snooze(inbox.snoozed.single(), null, this)
+        // Answered here, before the next listing: the newer card stays out.
+        inbox.answer(inbox.waiting.first { it.sessionId == "mail" }, "Done.", this, inInbox = true)
+        assertEquals(listOf("a", "b", "q-display", "q-device"), inbox.waiting.ids())
+        assertTrue(inbox.snoozed.isEmpty())
+    }
+
+    @Test fun aTeammatesOlderCardHidesNoneOfTheViewers() = runTest {
+        val inbox = OpenQuestions(Source(listOf(screenAsk("theirs", 1, owner = false), screenAsk("calendar", 2), screenAsk("mail", 3))))
+        inbox.refresh()
+        assertEquals(listOf("q-calendar"), inbox.waiting.ids())
+    }
+
+    @Test fun aChatKeepsItsOwnCardForASharedScreen() = runTest {
+        val inbox = OpenQuestions(Source(listOf(screenAsk("mail", 1), screenAsk("calendar", 2))))
+        inbox.refresh()
+        assertEquals(listOf("q-mail"), inbox.waiting.ids())
+        assertEquals(listOf("q-mail", "q-calendar"), inbox.list.ids())
     }
 
     @Test fun snoozingAndUnsnoozingMoveTheQuestionAtOnceAndTellTheServer() = runTest {

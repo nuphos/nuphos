@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { WizardCopyableBlock, WizardStepList } from '../../components/ConnectorWizard'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 
 import { persistentCredentialCommand } from './persistentCredential'
 
@@ -41,7 +42,7 @@ export function NameStep({
           value={label}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') onSubmit()
+            if (event.key === 'Enter' && !isImeEnter(event.nativeEvent)) onSubmit()
           }}
           placeholder="acme-dc1"
           autoFocus

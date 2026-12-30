@@ -78,6 +78,7 @@ Someone with `use` sees only the records, in the team they ask from, that they
 started or that ran in their own conversations. Records include the
 requesting participant, conversation owner and title, session, source, command
 summary, timestamps and outcome. They do not grant access to the full transcript.
+In an end-to-end encrypted team a record has no command summary.
 
 Device-operation records have a 90-day retention policy, enforced by a backend
 TTL index; expired records can remain until its next cleanup. Command summaries

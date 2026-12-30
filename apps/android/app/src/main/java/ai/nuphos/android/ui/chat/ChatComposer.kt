@@ -416,8 +416,9 @@ fun ChatComposer(
     LaunchedEffect(rejectedSubmission, effectiveDraftingEnabled, savingSend) {
         val rejected = rejectedSubmission ?: return@LaunchedEffect
         if (savingSend || !effectiveDraftingEnabled) return@LaunchedEffect
-        // The unsent message goes above anything already typed, as on iOS.
-        val merged = listOf(rejected.text, text).filter { it.isNotEmpty() }.joinToString("\n\n")
+        // The unsent message goes above anything already typed, as on iOS. Read the field here, not the `text` of
+        // the composition that launched this: a send can finish and clear the field before this runs (#9135).
+        val merged = listOf(rejected.text, fieldState.text.toString()).filter { it.isNotEmpty() }.joinToString("\n\n")
         updateText(merged)
         // A draft that could not be saved keeps the message where it is.
         if (fieldState.text.toString() != merged) return@LaunchedEffect
@@ -429,7 +430,7 @@ fun ChatComposer(
     LaunchedEffect(sharedSubmission, effectiveDraftingEnabled, savingSend) {
         val shared = sharedSubmission ?: return@LaunchedEffect
         if (savingSend || !effectiveDraftingEnabled) return@LaunchedEffect
-        val merged = listOf(shared.text, text).filter { it.isNotEmpty() }.joinToString("\n\n")
+        val merged = listOf(shared.text, fieldState.text.toString()).filter { it.isNotEmpty() }.joinToString("\n\n")
         updateText(merged)
         // A draft that could not be saved keeps the share where it is.
         if (fieldState.text.toString() != merged) return@LaunchedEffect

@@ -44,6 +44,8 @@ class AgentStore(
     context: Context,
     private val launchLists: LaunchLists = LaunchLists.preferences(context),
     private val launchChats: LaunchChats = LaunchChats.cache(context),
+    /** Whose permission pick this reads and keeps. */
+    accountId: String = "",
 ) {
     enum class Phase { Idle, Loading, Loaded, Failed }
 
@@ -52,6 +54,7 @@ class AgentStore(
     /** Where Bot share shortcuts live (#5751). */
     private val shortcutContext: Context = context.applicationContext ?: context
     private val prefs = context.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE)
+    private val permissionPick = PermissionPick(prefs, accountId)
 
     var teams: List<Team> by mutableStateOf(emptyList())
         private set
@@ -645,7 +648,8 @@ class AgentStore(
         val id = row.sessionId
         val running = CatchUp(chat)
         catchUps[id] = running
-        storeScope.launch {
+        // Not Main.immediate: a read that ends without suspending must not show its row before [channels] is set.
+        storeScope.launch(Dispatchers.Main) {
             val limit = launch {
                 delay(PREVIEW_HOLD_MS)
                 if (catchUps[id] !== running) return@launch
@@ -1215,9 +1219,7 @@ class AgentStore(
     val credentialCatalogError: String? get() = credentials.error
     val credentialsReady: Boolean get() = !disposed && hasAiAccess() && credentials.isReady
     val credentialSelection: CredentialSelection get() = credentials.selection
-    var permissionMode by mutableStateOf(
-        PermissionMode.from(prefs.getString(PERMISSION_KEY, null)),
-    )
+    var permissionMode by mutableStateOf(PermissionMode.from(permissionPick.read()))
         private set
     var pendingPrompt: ai.nuphos.android.model.ComposerSubmission? = null
 
@@ -1258,7 +1260,7 @@ class AgentStore(
 
     fun updatePermissionMode(mode: PermissionMode) {
         permissionMode = mode
-        prefs.edit().putString(PERMISSION_KEY, mode.raw).apply()
+        permissionPick.write(mode)
     }
 
     fun updateCredentialSelection(selection: CredentialSelection) {
@@ -1707,6 +1709,5 @@ class AgentStore(
         /** The longest a chat's new preview waits for the chat to be read. */
         private const val PREVIEW_HOLD_MS = 10_000L
         private const val LAST_TEAM_KEY = "nuphos.workspace.lastTeamId"
-        private const val PERMISSION_KEY = "nuphos.agentPermissionMode"
     }
 }
