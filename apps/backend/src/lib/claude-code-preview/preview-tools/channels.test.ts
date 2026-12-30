@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import * as channelChat from '@/lib/agent/channel-chat'
@@ -10,6 +12,7 @@ import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { AppError } from '@/lib/errors'
 import * as transfers from '@/lib/file-transfer/service'
 import * as observability from '@/lib/observability'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -1328,6 +1331,17 @@ async function seedTurn(sessionId: string, userId: string, index: number, parts:
   } as never)
 }
 
+/** The id another conversation's artifact, or one in a shared chat, is posted under. */
+const apart = (artifactId: string, source: string) =>
+  `${artifactId}-${createHash('sha256').update(source).digest('hex').slice(0, 8)}`
+
+const postedIds = () =>
+  appended.map((entry) =>
+    entry.messages[0]?.parts
+      .slice(1)
+      .map((part) => (part as { input: { artifactId: string } }).input.artifactId),
+  )
+
 /** The same call as a saved turn stores it. */
 const saved = (toolCallId: string, artifactId: string, content: string) => ({
   ...rendered(toolCallId, artifactId, content),
@@ -1350,7 +1364,7 @@ test('a post carries the newest version of an artifact a Task of the owner rende
     }),
   ).toMatchObject({ structuredContent: { posted: true } })
   expect(appended[0]?.messages[0]?.parts.slice(1)).toEqual([
-    rendered('call-2', 'report', '<h1>v2</h1>'),
+    rendered('call-2', apart('report', 'task-report'), '<h1>v2</h1>'),
   ])
 })
 
@@ -1390,20 +1404,99 @@ test('a post carries an artifact from the turn still running', async () => {
   }
 })
 
-test('a post cannot carry a missing artifact, another owner’s, or any to Slack', async () => {
+test('two Bots’ artifacts of one name stay apart in the chat they share', async () => {
+  await seedTurn('agent-a', 'owner', 0, [rendered('call-a', 'report', 'a')])
+  await seedTurn('agent-b', 'owner', 0, [rendered('call-b', 'report', 'b')])
+
+  for (const bot of ['agent-a', 'agent-b'])
+    await tools(bot).channel_post?.({
+      label: 'x',
+      channelId: CHANNEL,
+      text: 'Mine.',
+      artifacts: [{ artifactId: 'report' }],
+    })
+  expect(postedIds()).toEqual([[apart('report', 'agent-a')], [apart('report', 'agent-b')]])
+})
+
+test('an artifact named twice is sent once, and a failed call is not sent', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seedTurn('agent-a', 'owner', 0, [rendered('call-1', 'report', 'good')])
+  const frame = (event: object) => `data: ${JSON.stringify(event)}\n\n`
+  const { input } = rendered('call-bad', 'report', 'bad')
+
+  agentRuns.set('live', {
+    userId: 'owner',
+    sessionId: 'agent-a',
+    done: false,
+    createdAt: Date.now(),
+    lastFrameAt: Date.now(),
+    frames: [
+      frame({
+        type: 'tool-input-available',
+        toolCallId: 'call-bad',
+        toolName: 'render_artifact',
+        input,
+      }),
+      frame({ type: 'tool-output-error', toolCallId: 'call-bad', errorText: 'No.' }),
+    ],
+  } as never)
+  try {
+    await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'Here.',
+      artifacts: [{ artifactId: 'report' }, { artifactId: 'report' }],
+    })
+    expect(appended[0]?.messages[0]?.parts.slice(1)).toEqual([rendered('call-1', 'report', 'good')])
+  } finally {
+    agentRuns.delete('live')
+  }
+})
+
+const refusal = async (channelId: string, artifacts: object[]) => {
+  const result = await tools('agent-a').channel_post?.({
+    label: 'x',
+    channelId,
+    text: 'No.',
+    artifacts,
+  })
+
+  expect(result).toMatchObject({ isError: true })
+
+  return JSON.stringify(result)
+}
+
+test('a post cannot carry a missing artifact, one from outside the owner’s team, or any to Slack', async () => {
   await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
   await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
   await seed('alice-task', { userId: 'alice' })
+  await seed('other-team-task', { teamId: 'other-team' })
   await seedTurn('alice-task', 'alice', 0, [rendered('call-1', 'report', 'secret')])
-  await seedTurn('agent-a', 'owner', 0, [rendered('call-2', 'mine', 'mine')])
+  await seedTurn('other-team-task', 'owner', 0, [rendered('call-2', 'report', 'secret')])
+  await seedTurn('agent-a', 'owner', 0, [rendered('call-3', 'mine', 'mine')])
 
-  for (const [channelId, artifacts] of [
-    [OWNER_CHAT, [{ artifactId: 'report' }]],
-    [OWNER_CHAT, [{ artifactId: 'report', threadId: 'alice-task' }]],
-    [CHANNEL_SLACK, [{ artifactId: 'mine' }]],
-  ] as const)
-    expect(
-      await tools('agent-a').channel_post?.({ label: 'x', channelId, text: 'No.', artifacts }),
-    ).toMatchObject({ isError: true })
+  expect(await refusal(OWNER_CHAT, [{ artifactId: 'report' }])).toContain('No artifact')
+  for (const threadId of ['alice-task', 'other-team-task'])
+    expect(await refusal(OWNER_CHAT, [{ artifactId: 'report', threadId }])).toContain(
+      'not one of your owner’s',
+    )
+  expect(await refusal(CHANNEL_SLACK, [{ artifactId: 'mine' }])).toContain(
+    'This chat shows no artifacts',
+  )
   expect(appended).toHaveLength(0)
+})
+
+test('a post cannot carry an artifact in an end-to-end encrypted team', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seedTurn('agent-a', 'owner', 0, [rendered('call-1', 'mine', 'mine')])
+  const capabilities = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue({
+    plaintextTurns: false,
+  } as never)
+
+  try {
+    expect(await refusal(OWNER_CHAT, [{ artifactId: 'mine' }])).toContain('end-to-end encrypted')
+    expect(appended).toHaveLength(0)
+  } finally {
+    capabilities.mockRestore()
+  }
 })

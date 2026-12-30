@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { z } from 'zod'
 
 import { agentMessages, getConversationBySessionId } from '@/lib/agent/db'
@@ -49,6 +51,19 @@ const artifactPart = (toolCallId: string, input: unknown): ArtifactPart => ({
 const isFor = (input: unknown, artifactId: string) =>
   (input as { artifactId?: unknown } | undefined)?.artifactId === artifactId
 
+/**
+ * Versions group by artifactId alone, so another conversation's gets its own. The
+ * chat's only Bot keeps the id its turn cards show.
+ */
+function keptApart(part: ArtifactPart, source: string, self: string, channel: AgentConversation) {
+  if (source === self && channel.agentSessionIds?.join() === self) return part
+  const input = part.input as { artifactId: string }
+  const tag = createHash('sha256').update(source).digest('hex').slice(0, 8)
+
+  // 64 characters at most, which is what a client accepts.
+  return { ...part, input: { ...input, artifactId: `${input.artifactId.slice(0, 55)}-${tag}` } }
+}
+
 /** The newest version the conversation rendered: in its running turn, else stored. */
 async function latestArtifact(source: AgentConversation, artifactId: string) {
   const live = await getLiveTurn(source.userId, source.sessionId)
@@ -56,8 +71,9 @@ async function latestArtifact(source: AgentConversation, artifactId: string) {
     (part) =>
       part.type === 'tool' &&
       part.name === 'render_artifact' &&
-      // A call that failed has its error text here, one still running nothing.
-      typeof part.output === 'object' &&
+      // One still running has no output yet.
+      part.output !== undefined &&
+      !part.failed &&
       isFor(part.input, artifactId),
   )
 
@@ -99,7 +115,7 @@ export async function agentArtifactParts(
   if (await plaintextRefused(teamId, refs))
     throw new Error('A chat cannot carry an artifact in an end-to-end encrypted team yet.')
 
-  return await Promise.all(
+  const parts = await Promise.all(
     refs.map(async ({ artifactId, threadId }) => {
       const source = threadId ? await getConversationBySessionId(threadId) : self
 
@@ -113,7 +129,10 @@ export async function agentArtifactParts(
             'Pass the threadId of the one that rendered it.',
         )
 
-      return part
+      return keptApart(part, source.sessionId, self.sessionId, channel)
     }),
   )
+
+  // Naming one twice sends one card.
+  return [...new Map(parts.map((part) => [part.toolCallId, part])).values()]
 }
