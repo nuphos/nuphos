@@ -3,59 +3,81 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { requeueUnsent } from '@/routes/agent/chat-preview-run'
 
 import { buildPendingUserMessage } from './pending-messages'
 import { requeueTurnQueue } from './session-released'
 
-const message = () => buildPendingUserMessage({ renderedText: 'hi', source: 'app' })
+const message = (text: string) => ({
+  ...buildPendingUserMessage({ renderedText: text, source: 'app' }),
+  chat: {
+    streamId: text,
+    message: { id: `${text}-stored`, role: 'user' as const, parts: [{ type: 'text', text }] },
+  } as never,
+})
 const turn = { userId: 'owner', teamId: 'team', sessionId: 'lost-write', endpoint: {} as never }
 const { enabled } = config.redis
-// What the write itself answers, and what a look at the list answers after it.
-let found: number | null = null
+let stored: string[] = []
+let withdrawn: string[] = []
 
+useAgentDb({
+  getConversationBySessionId: async () => ({ teamId: 'team' }) as never,
+  appendConversationMessages: (async (args: { messages: { id: string }[] }) => {
+    stored.push(args.messages[0]!.id)
+  }) as never,
+})
+// Writes get no reply; reads and removals do.
 useRedis({
   redisEnabled: () => true,
   withRedis: (async (op: (client: unknown) => Promise<unknown>) =>
-    op({ eval: async () => null, lpos: async () => found }).catch(() => null)) as never,
+    op({
+      eval: async () => null,
+      lrange: async () => [],
+      lrem: async (_key: string, _count: number, raw: string) => {
+        withdrawn.push((JSON.parse(raw) as { renderedText: string }).renderedText)
+
+        return 0
+      },
+    }).catch(() => null)) as never,
 })
 
 beforeEach(() => {
   config.redis.enabled = true
-  found = null
+  stored = []
+  withdrawn = []
 })
 afterEach(() => {
   config.redis.enabled = enabled
 })
 
 describe('a failed write while putting messages back', () => {
-  test('a refused head is not reported as put back', async () => {
-    await expect(requeueTurnQueue('owner', 'lost-write', [], message())).rejects.toThrow(
-      'could not be kept',
-    )
+  test('a refused head is not reported as put back, and is withdrawn', async () => {
+    await expect(
+      requeueTurnQueue('owner', 'lost-write', [message('b')], message('a')),
+    ).rejects.toThrow('could not be kept')
+    expect(withdrawn).toEqual(['a', 'b'])
   })
 
   test('messages behind no head are not reported as put back', async () => {
-    await expect(requeueTurnQueue('owner', 'lost-write', [message()])).rejects.toThrow(
+    await expect(requeueTurnQueue('owner', 'lost-write', [message('a')])).rejects.toThrow(
       'could not be kept',
     )
   })
 
-  test('a late reply whose write landed is put back', async () => {
-    found = 0
-    await requeueTurnQueue('owner', 'lost-write', [], message())
+  test('a direct send gets its refusal, and what it carried is reported', async () => {
+    const queued = message('a')
+
+    expect(await requeueUnsent({ ...turn, queued, direct: true }, [message('b')], [])).toBe(false)
+    expect(stored).toEqual(['b-stored'])
   })
 
-  test('a direct send is told its refusal, not that it waits', async () => {
-    const queued = message()
+  test('a send that never left the queue still waits there, and the rest is reported', async () => {
+    const queued = message('a')
 
-    expect(await requeueUnsent({ ...turn, queued, direct: true }, [], [])).toBe(false)
-  })
-
-  test('a send that never left the queue still waits there', async () => {
-    const queued = message()
-
-    expect(await requeueUnsent({ ...turn, queued }, [message()], [])).toBe(true)
+    expect(await requeueUnsent({ ...turn, queued }, [message('b')], [])).toBe(true)
+    expect(stored).toEqual(['b-stored'])
+    expect(withdrawn).toEqual(['b'])
   })
 })

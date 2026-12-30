@@ -9,11 +9,7 @@ import { newestPost } from './channel-newest-post'
 import { channelNotice, inlinePost, noticeChannelId } from './db/channel-notes'
 import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
-import {
-  listPendingUserMessages,
-  requeuePendingAtHead,
-  takePendingUserMessages,
-} from './pending-queue'
+import { listPendingUserMessages, takePendingUserMessages } from './pending-queue'
 
 export { remindUnanswered } from './channel-unanswered'
 
@@ -127,7 +123,10 @@ async function retrySteer(
 
     if (!notice) return
     if (await steerRunningTurn(agent, channel, metadata)) return
-    await requeuePendingAtHead(userId, sessionId, [notice])
+    // Imported late: that module imports this one.
+    const { requeueOrReport } = await import('./requeue-report')
+
+    await requeueOrReport(userId, sessionId, [notice])
   }
 }
 

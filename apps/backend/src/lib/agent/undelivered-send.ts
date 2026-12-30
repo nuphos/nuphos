@@ -88,7 +88,7 @@ export async function noteLostTurn(data: {
 }
 
 /** The line a conversation shows when its turn's reply was lost; failing to write it stops nothing else. */
-async function sayTurnCutOff(
+export async function sayTurnCutOff(
   data: { userId: string; teamId?: string; targetSessionId: string },
   text: string,
 ): Promise<void> {

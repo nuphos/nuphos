@@ -103,7 +103,7 @@ export async function hasWaitingMessageFrom(
  * Put messages a refused turn took back at the front, in their order. With
  * `waiting`, the first one never left the queue: it is replaced where it waits,
  * and not put back if it was taken back meanwhile. Throws when the messages
- * that left the queue cannot be confirmed back on it.
+ * that left the queue cannot be confirmed back on it; none of them is then left there.
  */
 export async function requeuePendingAtHead(
   userId: string,
@@ -155,15 +155,18 @@ export async function requeuePendingAtHead(
   )
 
   if (stored !== null) return
-  // No reply is not "not stored": Redis answers this after the push. A waiting head never left.
-  const last = raws.slice(waiting ? 1 : 0).at(-1)
+  const left = raws.slice(waiting ? 1 : 0)
 
-  if (!last || (await tryRedis((c) => c.lpos(key, last))) !== null) return
+  // A waiting head never left.
+  if (left.length === 0) return
+  // No reply is not "not stored": the push may still land. Redis runs the withdraw after it, so
+  // a message reported as lost does not run too.
+  await tryRedis((c) => Promise.all(left.map((raw) => c.lrem(key, 1, raw))))
   throw notRequeued(userId, sessionId)
 }
 
 /** A message a turn took could not go back: whoever took it must say it will not run. */
-export function notRequeued(userId: string, sessionId: string): Error {
+function notRequeued(userId: string, sessionId: string): Error {
   logEvent('error', 'agent.pending_messages.requeue_failed', {
     user_id: userId,
     session_id: sessionId,

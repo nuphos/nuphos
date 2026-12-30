@@ -7,10 +7,9 @@ import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
 
 import { getConversationBySessionId } from './db'
-import { enqueuePendingUserMessage } from './pending-messages'
 import {
   hasQueuedTranscriptMessage,
-  notRequeued,
+  listPendingUserMessages,
   requeuePendingAtHead,
   scanQueuedSessions,
 } from './pending-queue'
@@ -132,23 +131,11 @@ export async function requeueTurnQueue(
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
 
   if (!queued) {
-    let lost = false
+    // The one already waiting under an id stays.
+    const ids = new Set((await listPendingUserMessages(userId, sessionId)).map((entry) => entry.id))
+    const back = behind.filter((entry) => !ids.has(entry.id))
 
-    for (const entry of behind) {
-      const stored = await enqueuePendingUserMessage(userId, sessionId, entry)
-
-      lost ||= !stored
-      // The one already waiting under this id stays. The log carries no content.
-      if (stored === 'conflict')
-        logEvent('warn', 'agent.pending_messages.requeue_conflict', {
-          user_id: userId,
-          session_id: sessionId,
-          message_id: entry.id,
-        })
-    }
-    if (lost) throw notRequeued(userId, sessionId)
-
-    return
+    return await requeuePendingAtHead(userId, sessionId, back)
   }
   // A try that found the computer away is no refusal: the count starts over.
   const attempts = offlineSince ? 1 : (queued.attempts ?? 0) + 1
