@@ -35,6 +35,7 @@ enum ChatRowTests {
         repeatsNoFailureTheTranscriptShows()
         offersRetryOnlyForTheViewersLatestFailure()
         showsTheReasonOnlyOnTheFailedBubble()
+        saysWhyAnAgentIsUnavailable()
         keepsAnIntegrationQuestionAsItsOwnRow()
         print("Chat row grouping, reasoning text, run following and tool timing passed")
     }
@@ -452,6 +453,18 @@ enum ChatRowTests {
         let shown = ChatRow.rows(for: session)
         #expect(!shown.contains(.failed))
         #expect(shown.contains(.hint(id: "error", text: "The network connection was lost.", isError: true)))
+    }
+
+    /// #8830: a connected computer without the agent says why, before a send and instead of a refusal's "offline".
+    @MainActor private static func saysWhyAnAgentIsUnavailable() {
+        let reason = "Codex is not installed on this computer."
+        let local = try! JSONDecoder().decode(RuntimeInstance.Local.self, from: Data(#"{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false,"probeError":"Codex is not installed on this computer."}"#.utf8))
+        let presence = ComputerPresence.of(local, devices: [])
+        let session = ChatSession(token: "token", teamId: "team", sessionId: "gone")
+        let why = ChatRow.hint(id: "runtime-offline", text: reason, isError: true)
+        #expect(ChatRow.rows(for: session, presence: presence).contains(why))
+        session.seedErrorForTesting(AgentChatAPI.Conflict.runtimeOffline.localizedDescription)
+        #expect(ChatRow.rows(for: session, presence: presence).contains(why))
     }
 
     @MainActor private static func keepsAnIntegrationQuestionAsItsOwnRow() {

@@ -319,11 +319,16 @@ struct SelectorAgentRow: View {
     }
 
     private var compactBody: some View {
-        HStack(spacing: 10) {
-            BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 16).frame(width: 28).foregroundStyle(Theme.heading)
-            Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
-            Spacer(minLength: 6)
-            compactTrailing
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 16).frame(width: 28).foregroundStyle(Theme.heading)
+                Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
+                Spacer(minLength: 6)
+                compactTrailing
+            }
+            if !updating, runtime.status == .active, let reason = runtime.local?.unavailableReason {
+                Text(reason).font(.system(size: 12)).foregroundStyle(Theme.muted).padding(.leading, 38)
+            }
         }
         .frame(minHeight: 32).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -334,6 +339,8 @@ struct SelectorAgentRow: View {
             Text("Updating…").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.status != .active {
             Text("Disabled").font(.system(size: 12)).foregroundStyle(Theme.muted)
+        } else if runtime.local?.unavailableReason != nil {
+            Text("Unavailable").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
@@ -367,6 +374,8 @@ struct SelectorAgentRow: View {
             Text("Updating…").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.status != .active {
             Text("Disabled").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
+        } else if let reason = runtime.local?.unavailableReason {
+            Text(verbatim: "\(String(localized: "Unavailable")) · \(reason)").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline · open Nuphos on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
