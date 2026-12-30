@@ -830,6 +830,14 @@ describe("a Bot's token", () => {
     ])
   })
 
+  test('a script posts no more at once than its Bot can', async () => {
+    const path = `/conversations/${await botInChannel()}/channel-messages`
+
+    expect((await send('POST', path, { text: 'x'.repeat(20_000) })).status).toBe(201)
+    expect((await send('POST', path, { text: 'x'.repeat(20_001) })).status).toBe(400)
+    expect(appended).toHaveLength(1)
+  })
+
   test('wakes no one when its Bot left the channel mid-post', async () => {
     const channelId = await botInChannel()
 

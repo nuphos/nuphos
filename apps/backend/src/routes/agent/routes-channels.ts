@@ -29,7 +29,7 @@ import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
-import { assertMessageFits } from '@/lib/agent/message-size'
+import { assertMessageFits, MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
 import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
 import { isSealedTitle } from '@/lib/identity/encryption'
@@ -250,6 +250,9 @@ channelRoutes.handle('agent.conversations.channelMessages.create', async (c) => 
   // A Bot token posts as its Bot, the way the Bot's own channel_post does.
   if (token?.botSessionId) {
     const text = postWords(body)
+
+    if (text.length > MAX_BOT_POST_CHARS)
+      throw new AppError(400, 'invalid_request', 'A Bot can post up to 20,000 characters at a time')
     const replyTo = typeof body.replyTo === 'number' ? body.replyTo : undefined
 
     return c.json(await postAsBot(c, token.botSessionId, text, replyTo), 201)
