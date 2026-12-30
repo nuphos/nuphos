@@ -9,6 +9,8 @@ struct AgentPage: View {
     @Binding var openChat: OpenChat?
     @Binding var showNewBot: Bool
     var insetSelection = false
+    /// Whether a sheet is up: an alert presented under it would close it.
+    var holdsAlerts = false
     var dismissDrawer: (() -> Void)?
 
     /// Whether the keyboard on screen is this page's composer's.
@@ -86,7 +88,7 @@ struct AgentPage: View {
             }
             .alert(
                 LocalizedStringKey(store.rowActionFailure?.title ?? ""),
-                isPresented: Binding(get: { store.rowActionFailure != nil && !refreshing }, set: { if !$0 { store.rowActionFailure = nil } }),
+                isPresented: Binding(get: { store.rowActionFailure != nil && !refreshing && !holdsAlerts }, set: { if !$0 { store.rowActionFailure = nil } }),
                 presenting: store.rowActionFailure
             ) { failure in
                 Button("OK", role: .cancel) {}
