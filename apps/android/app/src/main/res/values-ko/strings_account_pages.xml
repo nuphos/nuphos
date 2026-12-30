@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_preferences">환경설정</string>
+    <string name="account_security_privacy">보안 및 개인정보</string>
+    <string name="account_data_sharing">데이터 공유</string>
+</resources>

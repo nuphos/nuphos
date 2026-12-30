@@ -336,6 +336,42 @@ test('tokens are redacted with other frames between their chunks', async () => {
     }
 })
 
+test('a token whose first characters went before another frame does not follow them', async () => {
+  // So few characters read as the end of a word, so they go out before the frame.
+  const cuts = [
+    ...[1, 2].map((at) => [JWT, at] as const),
+    ...[1, 3, 6].map((at) => [SKILLS, at] as const),
+  ]
+
+  for (const [token, at] of cuts)
+    for (const last of [ending, state('idle'), 'close' as const]) {
+      const { out, reply, ask, socket } = setup()
+
+      await ask(prompt(seal('go')))
+      reply(chunk(`token ${token.slice(0, at)}`))
+      reply(toolCall)
+      reply(chunk(token.slice(at, at + 20)))
+      reply(toolCall)
+      reply(chunk(`${token.slice(at + 20)} done`))
+      if (last === 'close') socket.close()
+      else reply(last)
+      assert.equal(said(out), `token ${token.slice(0, at)}[redacted] done`)
+    }
+})
+
+test('a first character sent before another frame is not sent again', async () => {
+  const { out, reply, ask } = setup()
+  const pieces = ['take one', ' e', 'y', 'e on n', 'uphos-', 'free']
+
+  await ask(prompt(seal('go')))
+  for (const piece of pieces) {
+    reply(chunk(piece))
+    reply(toolCall)
+  }
+  reply(ending)
+  assert.equal(said(out), pieces.join(''))
+})
+
 test('tokens are redacted where a connection or a reply ends', async () => {
   for (const last of [ending, state('idle'), state('interrupted'), 'close' as const]) {
     const { out, reply, ask, socket } = setup()

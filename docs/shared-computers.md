@@ -93,6 +93,10 @@ These records are not a tamper-proof or complete security log.
 
 ## Removing access
 
+When someone loses access, or a computer or team is removed, Nuphos also cancels
+the affected conversations' turns, including a turn still being prepared. This
+is best effort too.
+
 Removing a grant prevents subsequent authorized access and attempts to close
 existing streams. Already dispatched one-shot commands may finish, and stream
 closure is best effort. Revocation cannot undo completed work or recover data

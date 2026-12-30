@@ -26,6 +26,7 @@ import type { WorkspaceTeamResourcesResult } from './useWorkspaceTeamResources'
 import type { WorkspaceTeamsResult } from './useWorkspaceTeams'
 import type { WorkspaceProps } from './workspaceProps'
 import type { WorkspaceTabState } from '../../app/workspaceTabState'
+import type { JournalChatTarget } from '../../lib/journalEvent'
 import type { AwsEc2Instance, AwsLightsailInstance, GcpComputeInstance } from '../../types'
 
 type Args = WorkspaceProps &
@@ -56,6 +57,7 @@ export function useWorkspaceSidebarNav(a: Args) {
     updateTab,
     updateActiveTab,
     openSettingsSection,
+    setAuditChatLocate,
   } = a
 
   // The sidebar's navigation as a pure tab transform, so the same key can be
@@ -176,10 +178,12 @@ export function useWorkspaceSidebarNav(a: Args) {
   )
 
   const openConversationHere = useCallback(
-    (sessionId: string) => {
-      if (sessionId) workspaceActions.selectSession(sessionId)
+    (sessionId: string, locate?: JournalChatTarget) => {
+      if (!sessionId) return
+      workspaceActions.selectSession(sessionId)
+      setAuditChatLocate(locate ? { sessionId, target: locate } : null)
     },
-    [workspaceActions],
+    [setAuditChatLocate, workspaceActions],
   )
 
   const sshTabContext = useMemo(

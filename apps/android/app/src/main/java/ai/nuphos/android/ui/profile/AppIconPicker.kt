@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.nuphosSheetContentPadding
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -94,7 +95,7 @@ internal fun AppIconPicker() {
     LazyVerticalGrid(
         GridCells.Adaptive(64.dp),
         Modifier.fillMaxWidth().testTag("app-icon-grid"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = nuphosSheetContentPadding(16.dp, 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

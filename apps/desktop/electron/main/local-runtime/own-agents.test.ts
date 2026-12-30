@@ -156,6 +156,28 @@ test('a Box removes its own agents for good, also across a restart', async (t) =
   assert.deepEqual(listed(await start()), [])
 })
 
+test('no status sent while an agent is removed still lists it', async (t) => {
+  const sent: (string[] | undefined)[] = []
+  const { start } = box(t, false, (deps) => ({
+    ...deps,
+    createTunnel: (...args) => ({
+      ...deps.createTunnel(...args),
+      sendStatus: () => {
+        sent.push(args[1]().agentInventory)
+      },
+    }),
+  }))
+  const controller = await start()
+
+  sent.length = 0
+  await controller.instanceRequest({ method: 'remove', provider: 'codex' })
+  assert.ok(sent.length > 0)
+  assert.deepEqual(
+    sent.filter((inventory) => inventory?.includes('codex')),
+    [],
+  )
+})
+
 test('a person’s computer removes its own agents for good and keeps its CLI logins', async (t) => {
   // Joined with a token of its own, it holds a credential, but the backend never said Box.
   const joined = {

@@ -34,6 +34,7 @@ const neverResponds = () =>
 const triggerQueries: unknown[][] = []
 const bypassQueries: unknown[] = []
 const renames: unknown[][] = []
+const reads: unknown[][] = []
 // Conversations a test lets load; every other one stays pending.
 const conversations = new Map<string, unknown>()
 // Model settings a test lets load, by conversation; every other one stays pending.
@@ -55,6 +56,11 @@ const pending = new Proxy(
           renames.push(args)
 
           return Promise.resolve({ title: args[1] })
+        }
+        if (key === 'agentMarkConversationRead') {
+          reads.push(args)
+
+          return Promise.resolve({ activitySeq: args[1], readSeq: args[1], unread: false })
         }
         if (key === 'agentGetConversation' && conversations.has(args[0] as string))
           return Promise.resolve(conversations.get(args[0] as string))
@@ -90,6 +96,8 @@ for (const [key, value] of Object.entries(browser))
 
 const { queryClient } = await import('../../lib/query/client')
 const { queryKeys } = await import('../../lib/query/keys')
+const { api } = await import('../../api')
+const { openChannelAtPost } = await import('./postJump')
 const { ChannelPane } = await import('./ChannelPane')
 const { isBotDetailsOpen, setBotDetailsOpen } = await import('../../lib/botDetailsPanel')
 const { RuntimeSelector } = await import('../agent/panel/RuntimeSelector')
@@ -935,4 +943,104 @@ test("#6996: a Task just made a Bot leads its empty chat back to the Task's mess
   assert.deepEqual(opened, ['helper'], "the link opens the Bot's own Task")
   await act(() => root.unmount())
   container.remove()
+})
+
+// #8810 review: opening a mention marked everything below it read.
+test('a group chat opened at an older post is marked read once its newest post is reached', async () => {
+  const post = (id: string) => ({
+    id,
+    role: 'user',
+    parts: [{ type: 'text', text: 'Hello' }],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    metadata: {
+      version: 1,
+      sender: { type: 'user', id: 'jo', displayName: 'Jo' },
+      source: 'nuphos',
+      sentAt: '2026-01-01T00:00:00.000Z',
+    },
+  })
+  const detail = {
+    sessionId: 'unread-group',
+    teamId: 'team',
+    kind: 'channel',
+    group: true,
+    title: 'Launch room',
+    isOwner: true,
+    faces: [],
+    messages: [post('older-mention'), post('newest-post')],
+    // What the backend counts: a turn the viewer has not read.
+    activitySeq: 2,
+    readSeq: 1,
+  }
+
+  conversations.set('unread-group', detail)
+  queryClient.setQueryData(queryKeys.channel('team', 'unread-group'), {
+    // Read as the app reads it, which is what records the turns a view of it can show.
+    detail: await api.agentGetConversation('unread-group', 'team'),
+    agents: [],
+    revision: '1',
+  })
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const draw = (visible: boolean) =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(ChannelPane, {
+          teamId: 'team',
+          channelId: 'unread-group',
+          user: { id: 'me', name: 'Me' } as UserInfo,
+          dockOpen: false,
+          visible,
+          onOpenSession: () => {},
+        }),
+      ),
+    )
+  // The chat's read, the jump's frame and React's draws after them.
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 50))
+  const mine = () => reads.filter(([id]) => id === 'unread-group')
+
+  // As the main pane keeps a chat: there already, behind the Inbox the mention is opened from.
+  await act(async () => {
+    draw(false)
+    await settled()
+  })
+  const mention = container.querySelector('[data-post-id="older-mention"]')
+  const scroller = mention?.closest('.overflow-y-auto')
+
+  assert.ok(mention && scroller, 'the mention is drawn in the chat')
+  assert.ok(scroller.querySelector('[data-post-id="newest-post"]'), 'the newest post is drawn too')
+  // 10,000px of posts in a 1,000px view, at its bottom as a chat opens, the mention near its top.
+  Object.defineProperties(scroller, {
+    scrollHeight: { value: 10_000 },
+    clientHeight: { value: 1_000 },
+  })
+  const scrollTo = (top: number) => {
+    scroller.scrollTop = top
+    scroller.dispatchEvent(new dom.Event('scroll'))
+  }
+
+  scrollTo(9_000)
+  mention.scrollIntoView = () => scrollTo(100)
+  assert.deepEqual(mine(), [], 'nothing is read behind another page')
+  await act(async () => {
+    openChannelAtPost('unread-group', 'older-mention')
+    draw(true)
+    await settled()
+  })
+  assert.equal(scroller.scrollTop, 100, 'the chat is at the mention')
+  assert.equal(document.visibilityState, 'visible')
+  assert.ok(document.hasFocus(), 'in the window the viewer is using')
+  assert.deepEqual(mine(), [], 'the posts below the mention have not been on screen')
+  await act(async () => {
+    scrollTo(9_000)
+    await settled()
+  })
+  assert.deepEqual(mine(), [['unread-group', 2, 'team']], 'read once, up to the newest turn')
+  await act(() => root.unmount())
+  container.remove()
+  conversations.delete('unread-group')
 })

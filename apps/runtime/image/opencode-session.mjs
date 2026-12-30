@@ -50,7 +50,12 @@ import { cmdShell } from './cmd-shell.mjs'
 // built-in `explore` and `plan` agents deny some tools in rules read before the person's, so
 // they are told those denials again. Where the config cannot be read, the shell, edits, web
 // fetches and Nuphos tools still ask, and no rules are added for the servers, so the person's
-// own rules decide.
+// own rules decide. 2.x never shows its config that way, so there a plugin adds the servers'
+// asks ahead of the person's rules.
+
+// A directory beside this module: 2.x loads no plugin given as a file.
+const MCP_ASK_PLUGIN = new URL('opencode-mcp-ask', import.meta.url).href
+
 const RULES = {
   bash: 'ask',
   shell: 'ask',
@@ -84,9 +89,11 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  const prefixes = (theirs ? mcpServers : [])
+  const external = mcpServers
     .map((name) => `${name.replace(/[^\w-]/g, '_')}_`)
     .filter((prefix) => !(`${prefix}*` in RULES))
+  const byPlugin = theirs?.asksByPlugin
+  const prefixes = theirs && !byPlugin ? external : []
   const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
   for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
@@ -101,8 +108,15 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     }
     permission.skill = skill
   }
-  const content = theirs ? afterServerAsks(config, permission, prefixes, theirs) : undefined
-  return { OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, permission }) }
+  const content =
+    theirs && !byPlugin ? afterServerAsks(config, permission, prefixes, theirs) : undefined
+  const plugin =
+    byPlugin && external.length
+      ? { plugin: [...(config.plugin ?? []), [MCP_ASK_PLUGIN, { prefixes: external }]] }
+      : {}
+  return {
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, ...plugin, permission }),
+  }
 }
 
 // A rule with every `allow` turned into `ask`. A `deny` stays.
@@ -236,10 +250,10 @@ const expanded = (pattern, home) => pattern.replace(/^(~(?=$|\/)|\$HOME)/, () =>
 export async function openCodeConfig(executable, env, cwd) {
   // The command can exit while OpenCode is still installing plugin packages and leave the locks
   // in its state folder, which the session would then wait for. Each read gets its own folder.
-  const read = async (...args) => {
+  const run = async (args) => {
     const state = await mkdtemp(join(tmpdir(), 'nuphos-opencode-state-'))
     try {
-      const launch = cmdShell(executable, ['debug', ...args, '--pure'])
+      const launch = cmdShell(executable, args)
       const { stdout } = await promisify(execFile)(launch.file, launch.args, {
         cwd,
         env: { ...env, XDG_STATE_HOME: state },
@@ -249,11 +263,12 @@ export async function openCodeConfig(executable, env, cwd) {
         maxBuffer: 16 * 1024 * 1024,
         windowsHide: true,
       })
-      return JSON.parse(stdout)
+      return stdout
     } finally {
       await rm(state, { recursive: true, force: true }).catch(() => {})
     }
   }
+  const read = async (...args) => JSON.parse(await run(['debug', ...args, '--pure']))
   try {
     const config = await read('config')
     let rules
@@ -293,7 +308,9 @@ export async function openCodeConfig(executable, env, cwd) {
       agent: { explore: await agent('explore'), plan: await agent('plan') },
     }
   } catch {
-    return undefined
+    // 2.x has no `--pure`.
+    const version = await run(['--version']).catch(() => '')
+    return /(?:^|\s)v?2\.\d/.test(version) ? { asksByPlugin: true } : undefined
   }
 }
 

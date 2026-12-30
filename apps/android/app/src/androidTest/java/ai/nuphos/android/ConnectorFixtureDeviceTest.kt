@@ -315,7 +315,7 @@ class ConnectorFixtureDeviceTest {
         awaitOwn()
         // ada-fixture on GitHub, this team's Gmail account, and four team connections.
         compose.onNodeWithTag("connectors-connected-entry").assertTextEquals("6 connected").performClick()
-        compose.onNodeWithTag("connectors-connected-title").assertTextEquals("6 connected")
+        compose.onNodeWithTag("connectors-connected-title").assertContentDescriptionEquals("6 connected")
         compose.onNode(hasText("My connections") and connectedPage()).assertIsDisplayed()
         compose.onAllNodes(hasText("Connected") and connectedPage() and isHeading()).onFirst().assertIsDisplayed()
         // Reconnect leads the connected services.
@@ -387,7 +387,7 @@ class ConnectorFixtureDeviceTest {
         mainList().performScrollToNode(hasTestTag("personal-github"))
         compose.onNodeWithTag("personal-github-status", useUnmergedTree = true).assertTextEquals("Connected")
         compose.onNodeWithTag("personal-github").performClick()
-        compose.onNodeWithTag("connector-detail-title").assertTextEquals("GitHub")
+        compose.onNodeWithTag("connector-detail-title").assertContentDescriptionEquals("GitHub")
         compose.onNode(hasText("ada-fixture") and detailPage()).assertIsDisplayed()
         compose.onNodeWithTag("personal-connect-another-github").assertExists()
         compose.onNodeWithTag("personal-disconnect-own-github").performClick()

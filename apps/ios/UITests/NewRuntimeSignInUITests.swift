@@ -71,6 +71,8 @@ final class NewRuntimeSignInUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 30), "The computer offers no New runtime")
         add.tap()
         let provider = app.buttons["provider-claude-code"]
+        // A tap that lands while the menu is still opening can be dropped, leaving the menu up.
+        if !provider.waitForExistence(timeout: 5), add.exists { add.tap() }
         XCTAssertTrue(provider.waitForExistence(timeout: 30))
         provider.tap()
         let next = app.buttons["Continue"]
