@@ -97,19 +97,21 @@ test('a turn that finished while the connection was down says its reply may be m
   }
 })
 
-test('a Trigger fire that failed unseen is said in the conversation, and a finished one is not', async () => {
+test('a Trigger fire that ended unseen is said in the conversation', async () => {
   const fire = {
     source: 'agent.resource',
     metadata: { sender: { id: 'trigger:0123456789abcdef01234567' } },
   } as PendingUserMessage
   const settle = (reason: string) => settleLostTurn(target, [fire], { reason, ranTools: false })
 
+  // A finished fire is said but not reported undelivered, so its Trigger records no failure.
   expect(await settle(FINISHED_UNSEEN)).toEqual([])
-  expect(appended).toEqual([])
   expect(await settle(FAILED_UNSEEN)).toEqual([fire])
-  expect(appended[0]?.messages[0]?.parts).toEqual([
-    { type: 'text', text: `The turn a Trigger started ${FAILED_UNSEEN}` },
-  ])
+  expect(appended.map((entry) => entry.messages[0]?.parts)).toEqual(
+    [FINISHED_UNSEEN, FAILED_UNSEEN].map((reason) => [
+      { type: 'text', text: `The turn a Trigger started ${reason}` },
+    ]),
+  )
 })
 
 test('a turn the runtime kept running or someone stopped, or a session that did not come back, says nothing', async () => {

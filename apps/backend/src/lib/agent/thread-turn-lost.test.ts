@@ -53,11 +53,16 @@ useConversationChatRoute({
 // The questions put back on a conversation's open list.
 const reopened: unknown[] = []
 
+// The chat a wake is about, and its newest post, where a test has one.
+let chat: { kind: 'channel'; teamId: string; userId: string; messageCount: number } | undefined
+let newest: unknown
+
 useDb({
   db: (() => ({
     collection: () => ({
       // Every Trigger here is live.
-      findOne: async () => ({ _id: 'trigger' }),
+      findOne: async (filter: { sessionId?: string }) =>
+        filter.sessionId === 'ops' ? chat : { _id: 'trigger' },
       updateOne: async (
         _filter: unknown,
         update: { $push?: { inputRequests?: { $each: [] } } },
@@ -77,7 +82,19 @@ useAgentDb({
     for (const message of messages)
       appended.push({ sessionId, text: JSON.stringify(message.parts) })
   },
-  agentMessages: () => ({ findOne: async () => null, find: () => ({ toArray: async () => [] }) }),
+  agentMessages: () => {
+    const none = {
+      sort: () => none,
+      limit: () => none,
+      toArray: async () => (newest ? [newest] : []),
+    }
+
+    return {
+      findOne: async (filter: { sessionId?: string; index?: number }) =>
+        filter.sessionId === 'ops' && filter.index === 0 ? newest : null,
+      find: () => none,
+    }
+  },
   getConversationBySessionId: async (id) => ({ ...conversation, sessionId: id }),
   getConversationWithMessages: async (id) => ({
     conversation: { ...conversation, sessionId: id },
@@ -105,6 +122,8 @@ beforeEach(() => {
   reopened.length = 0
   appended.length = 0
   released = 0
+  chat = undefined
+  newest = undefined
   finishReasons = ['connection-lost', 'stop']
   installTurnRunner({
     claimAgentRunOrEnqueue: async () => ({
@@ -406,6 +425,45 @@ for (const [how, outcome, reason] of ended) {
     expect(appended).toEqual([
       { sessionId: 'child', text: expect.stringContaining(`This message ${reason}`) },
     ])
+  })
+}
+
+const posted = (type: 'user' | 'agent') => ({
+  index: 0,
+  parts: [{ type: 'text', text: 'is it done?' }],
+  metadata: {
+    version: 1,
+    source: 'nuphos',
+    sentAt: new Date().toISOString(),
+    sender: { type, id: type === 'user' ? 'person' : 'child', displayName: 'Ada' },
+    requestId: 'post',
+  },
+})
+
+for (const [sender, turns] of [
+  ['user', 2],
+  ['agent', 1],
+] as const) {
+  test(`a wake that finished while disconnected, the newest post by ${sender}, runs ${turns} turn(s)`, async () => {
+    attach(true, 'idle', { result: { stopReason: 'end_turn' } })
+    chat = { kind: 'channel', teamId: 'team', userId: 'owner', messageCount: 1 }
+    newest = posted(sender)
+    // The reminder turn's own end reports nothing, so it is not reminded again here.
+    finishReasons = ['connection-lost']
+    await (
+      await startConversationTurn(
+        { ...data, messageId: 'wake' },
+        { ...conversation, sessionId: 'child' },
+        'New posts in #ops',
+        'agent.resource',
+        systemSender({ kind: 'channel', channelId: 'ops' }, '#ops'),
+      )
+    ).run
+    await settle()
+
+    expect(runs).toHaveLength(turns)
+    if (turns === 2)
+      expect(JSON.stringify(runs[1]?.messages.at(-1)?.parts)).toContain('is it done?')
   })
 }
 

@@ -19,7 +19,7 @@ import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
-import { lostTurn } from './lost-turn'
+import { lostTurn, remindAfterLoss } from './lost-turn'
 import { keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
@@ -192,7 +192,7 @@ export async function runTurn(
     await recordFiresRan(fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
     if (outcome.finishReason?.startsWith('connection-lost'))
-      void reportIfRestarted(data, fresh, unmarkRead, outcome.finishReason !== 'connection-lost')
+      void reportIfRestarted(target, data, fresh, unmarkRead, outcome.finishReason)
 
     return outcome.finishReason
   } catch (error) {
@@ -208,18 +208,21 @@ export async function runTurn(
 }
 
 async function reportIfRestarted(
+  target: AgentConversation,
   data: DeliveredTo,
   messages: PendingUserMessage[],
   unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined,
-  ranTools: boolean,
+  finishReason: string,
 ): Promise<void> {
   try {
     const reason = await lostTurn(data)
 
     if (!reason) return
+    const ranTools = finishReason !== 'connection-lost'
     const told = await settleLostTurn(data, messages, { reason, ranTools, unmarkRead })
 
     await reportUndelivered(data, told, reason)
+    await remindAfterLoss(reason, target, messages, startConversationTurn)
   } catch (error) {
     logError('agent.thread.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }

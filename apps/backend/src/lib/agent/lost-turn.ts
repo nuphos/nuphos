@@ -4,6 +4,12 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { logEvent } from '@/lib/observability'
 
+import { remindUnanswered } from './channel-unanswered'
+
+import type { AgentConversation } from './db'
+import type { PendingUserMessage } from './pending-messages'
+import type { StartTurn } from './thread-unreported'
+
 export const LOST_TURN =
   'was cut off: the runtime restarted or could not be reached again during that turn, which may have stopped partway or finished just before.'
 export const FINISHED_UNSEEN =
@@ -60,4 +66,20 @@ export async function lostTurn(data: {
   if (error) return FAILED_UNSEEN
   // Someone stopped it, so there is nothing to tell them.
   if (result?.stopReason !== 'cancelled') return FINISHED_UNSEEN
+}
+
+/**
+ * A chat is answered only by a post, so a finished turn whose reply never arrived
+ * gets the usual unanswered check. A thread's sender is told instead.
+ */
+export async function remindAfterLoss(
+  reason: string,
+  agent: AgentConversation,
+  messages: readonly PendingUserMessage[],
+  start: StartTurn,
+): Promise<void> {
+  if (reason !== FINISHED_UNSEEN) return
+  const woke = messages.filter((m) => m.source !== 'agent.thread')
+
+  await remindUnanswered(agent, woke, 'stop', start)
 }

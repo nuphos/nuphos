@@ -202,7 +202,8 @@ export async function requeuedAfter(
 
 /**
  * The conversation says once what became of a turn that no person's send speaks for: one an
- * answer started, which was read and stays answered (#5109), or a Trigger's fire that failed.
+ * answer started, which was read and stays answered (#5109), or a Trigger's fire whose reply
+ * or failure never arrived.
  */
 async function noteUnsentTurn(
   data: { userId: string; teamId?: string; targetSessionId: string },
@@ -212,7 +213,7 @@ async function noteUnsentTurn(
   if (messages.some((m) => m.chat)) return
   const started = messages.some((m) => m.answers)
     ? 'your answer'
-    : reason === FAILED_UNSEEN && messages.some(triggerIdOf) && 'a Trigger'
+    : reason !== LOST_TURN && messages.some(triggerIdOf) && 'a Trigger'
 
   if (started) await sayTurnCutOff(data, `The turn ${started} started ${reason}`)
 }
@@ -220,7 +221,7 @@ async function noteUnsentTurn(
 /**
  * Settles the messages of a turn whose reply never arrived, and returns those to report as
  * undelivered. A turn the runtime lost sends some again (see requeuedAfter). One with an
- * outcome ran, so nothing in it is, and a finished wake or fire had nobody waiting.
+ * outcome ran, so nothing in it is; a finished wake or fire has no sender to tell.
  */
 export async function settleLostTurn(
   data: { userId: string; teamId?: string; targetSessionId: string },
@@ -232,14 +233,11 @@ export async function settleLostTurn(
   },
 ): Promise<PendingUserMessage[]> {
   if (turn.reason !== LOST_TURN) {
-    const told =
-      turn.reason === FINISHED_UNSEEN
-        ? messages.filter((m) => !channelIdOf(m) && !triggerIdOf(m))
-        : messages
+    await noteUnsentTurn(data, messages, turn.reason)
 
-    await noteUnsentTurn(data, told, turn.reason)
-
-    return told
+    return turn.reason === FINISHED_UNSEEN
+      ? messages.filter((m) => !channelIdOf(m) && !triggerIdOf(m))
+      : messages
   }
   const again = await requeuedAfter(data, messages, turn.ranTools)
   const [head, ...rest] = ((await turn.unmarkRead?.(messages)) ?? messages).filter(again)
