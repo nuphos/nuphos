@@ -61,8 +61,10 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          ram-size: 4096M
+          cores: 4
           script: |
-            adb reverse tcp:3000 tcp:3000 && adb install -g "$RUNNER_TEMP/app.apk" && python3 "$RUNNER_TEMP/refresh.py" drive
+            adb reverse tcp:3000 tcp:3000 && adb install -g "$RUNNER_TEMP/app.apk" && python3 "$RUNNER_TEMP/refresh.py" drive; rc=$?; adb logcat -d -b main,system,crash,events | grep -E "ANR in|FATAL EXCEPTION|AndroidRuntime|am_(crash|anr|kill|proc_died|finish_activity)|wm_(finish|destroy)_activity|ActivityManager: .*(nuphos|Killing)|ActivityTaskManager.*nuphos|setComponentEnabled|PackageManager.*nuphos" | tail -120; exit $rc
       - name: Logs
         if: always()
         run: |
