@@ -7,8 +7,8 @@ export type BoardPageCard = { id: string; title: string }
 const PAGE = `<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{margin:16px;font:13px system-ui,sans-serif;color:#1f2328;background:#fff}
-[data-theme=dark] body{color:#e6e6e6;background:#141414}
+body{margin:16px;font:13px system-ui,sans-serif;color:#1f2328;background:#fff;--s0:#2f4f7f;--s1:#2f4f7f99;--s2:#2f4f7f59;--s3:#5c5852;--s4:#69645d}
+[data-theme=dark] body{color:#e6e6e6;background:#141414;--s0:#7c9ccb;--s1:#7c9ccb99;--s2:#7c9ccb59;--s3:#b8b4ad;--s4:#a09c95}
 #root{columns:2 420px;column-gap:12px}
 .card{break-inside:avoid;margin:0 0 12px;padding:12px;border:1px solid #8884;border-radius:12px}
 h2{margin:0 0 8px;font-size:13px}
@@ -20,11 +20,11 @@ th{position:sticky;top:0;background:#fff}[data-theme=dark] th{background:#141414
 .num{text-align:right;font-variant-numeric:tabular-nums}
 svg{display:block;width:100%;height:auto}svg text{fill:currentColor;opacity:.6;font-size:11px}
 .key{display:inline-block;width:8px;height:8px;margin:0 4px 0 10px;border-radius:2px}
+.legend{font-size:12px}
 </style>
 <div id="root">Loading…</div>
 <script>
 const CARDS = __CARDS__
-const COLORS = ['#4c8dd9','#e0883a','#4aa86b','#c9579e','#8b6fd6','#d1b13d','#3fb0b5','#d9605a','#7a8a99','#9bbf4a','#a9745a','#5f6fd1']
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const num = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })
 
@@ -66,7 +66,8 @@ function chart(o) {
   const up = rows.map(() => 0), down = rows.map(() => 0)
   let marks = ''
   o.series.forEach((s, j) => {
-    const color = COLORS[j % COLORS.length]
+    // The Dashboard's series colours: one data hue fading, then the text tones.
+    const color = 'var(--s' + (j % 5) + ')'
     const points = []
     rows.forEach((r, i) => {
       const v = r[s.key]
@@ -78,10 +79,10 @@ function chart(o) {
       if (o.type === 'bar') {
         const width = (slot * 0.8) / (stacked ? 1 : o.series.length)
         const left = L + slot * i + slot * 0.1 + (stacked ? 0 : width * j)
-        marks += '<rect x="' + left + '" y="' + Math.min(y(from), y(from + v)) + '" width="' + width + '" height="' + Math.abs(y(from) - y(from + v)) + '" fill="' + color + '">' + tip + '</rect>'
+        marks += '<rect x="' + left + '" y="' + Math.min(y(from), y(from + v)) + '" width="' + width + '" height="' + Math.abs(y(from) - y(from + v)) + '" style="fill:' + color + '">' + tip + '</rect>'
       } else {
         points.push({ x: x(i), y: y(from + v), base: y(from) })
-        marks += '<circle cx="' + x(i) + '" cy="' + y(from + v) + '" r="' + (rows.length > 60 ? 1 : 2.5) + '" fill="' + color + '">' + tip + '</circle>'
+        marks += '<circle cx="' + x(i) + '" cy="' + y(from + v) + '" r="' + (rows.length > 60 ? 1 : 2.5) + '" style="fill:' + color + '">' + tip + '</circle>'
       }
     })
     if (o.type === 'bar') return
@@ -90,8 +91,8 @@ function chart(o) {
     for (const p of points) p ? runs[runs.length - 1].push(p) : runs.push([])
     for (const run of runs.filter((r) => r.length > 1)) {
       const line = run.map((p) => p.x + ',' + p.y).join(' ')
-      if (o.type === 'area') marks += '<polygon points="' + line + ' ' + run.slice().reverse().map((p) => p.x + ',' + p.base).join(' ') + '" fill="' + color + '" opacity=".25"/>'
-      marks += '<polyline points="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.5"/>'
+      if (o.type === 'area') marks += '<polygon points="' + line + ' ' + run.slice().reverse().map((p) => p.x + ',' + p.base).join(' ') + '" style="fill:' + color + '" opacity=".25"/>'
+      marks += '<polyline points="' + line + '" fill="none" style="stroke:' + color + '" stroke-width="1.5"/>'
     }
   })
   const label = (v) => Number(v).toLocaleString(undefined, { notation: 'compact' })
@@ -99,9 +100,9 @@ function chart(o) {
     '<line x1="' + L + '" x2="' + W + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="currentColor" opacity=".2"/>' +
     '<text x="' + L + '" y="' + (H - 4) + '">' + esc(rows[0][o.xKey]) + '</text>' +
     (rows.length > 1 ? '<text x="' + W + '" y="' + (H - 4) + '" text-anchor="end">' + esc(rows[rows.length - 1][o.xKey]) + '</text>' : '')
-  const legend = o.series.map((s, j) => '<span class="key" style="background:' + COLORS[j % COLORS.length] + '"></span>' + esc(s.label ?? s.key)).join('')
+  const legend = o.series.map((s, j) => '<span class="key" style="background:var(--s' + (j % 5) + ')"></span><span class="muted">' + esc(s.label ?? s.key) + '</span>').join('')
   return (o.description ? '<div class="muted">' + esc(o.description) + '</div>' : '') +
-    '<svg viewBox="0 0 ' + W + ' ' + H + '">' + axis + marks + '</svg><div class="muted">' + legend + '</div>'
+    '<svg viewBox="0 0 ' + W + ' ' + H + '">' + axis + marks + '</svg><div class="legend">' + legend + '</div>'
 }
 
 function body(data) {
