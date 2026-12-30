@@ -2827,6 +2827,55 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
   )
 })
 
+test('a long OpenCode error reaches the turn timing whole, and the log stays short', async () => {
+  const failed = 'Provider said no. '.repeat(40).trim()
+  const retried = 'Rate limited. '.repeat(40).trim()
+  const reported = 'Bad gateway. '.repeat(40).trim()
+  const agent = TIMED_AGENT.replace(
+    "result: { stopReason: 'end_turn' }",
+    `error: { code: -32000, message: '${failed}' }`,
+  )
+  const watchers = []
+  const lines = []
+  await withShim(
+    'opencode',
+    async ({ call, outputs }) => {
+      const prompt = () =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const ends = () =>
+        outputs
+          .map((message) => message.params?.update?._meta?.['ai.nuphos/turnTiming'])
+          .filter((timing) => timing?.phase === 'end')
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const first = prompt()
+      while (!watchers.length) await new Promise((resolve) => setTimeout(resolve, 5))
+      const event = (type, properties) =>
+        watchers[0]({ type, properties: { sessionID: 's1', ...properties } })
+      event('session.status', { status: { type: 'retry', attempt: 1, message: retried } })
+      event('session.error', { error: { name: 'APIError', data: { message: reported } } })
+      await first
+      await prompt()
+
+      assert.equal(ends()[0].retryMessage, retried)
+      assert.equal(ends()[0].error.message, reported)
+      assert.equal(ends()[1].error.message, failed)
+      const logged = lines.filter((line) => line.startsWith('model request'))
+      assert.equal(logged.length, 2)
+      for (const line of logged) assert.ok(line.length < 450, line)
+    },
+    agent,
+    undefined,
+    {
+      log: (line) => lines.push(line),
+      watchOpenCodeEvents: (endpoint, directory, onEvent) => {
+        watchers.push(onEvent)
+        return () => {}
+      },
+    },
+  )
+})
+
 test('an OpenCode subagent’s permission request is asked under the session that started it, and answered', async () => {
   const replies = []
   const parents = { child: 's1', grandchild: 'child' }

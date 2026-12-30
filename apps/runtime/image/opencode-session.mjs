@@ -531,8 +531,8 @@ export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since
   }
 }
 
-const clip = (text, length = 300) =>
-  typeof text === 'string' && text.trim() ? text.trim().slice(0, length) : undefined
+// Uncut: the backend masks a turn timing's text before it cuts it.
+const trimmed = (text) => (typeof text === 'string' && text.trim()) || undefined
 
 /**
  * What one OpenCode bus event says about a session's model requests: a retry it is waiting
@@ -547,7 +547,9 @@ export function openCodeTurnEvent(event, sessionId) {
     return {
       retry: {
         attempt: Number.isInteger(properties.status.attempt) ? properties.status.attempt : 1,
-        ...(clip(properties.status.message) ? { message: clip(properties.status.message) } : {}),
+        ...(trimmed(properties.status.message)
+          ? { message: trimmed(properties.status.message) }
+          : {}),
       },
     }
   if (event.type === 'session.error' && properties.error) {
@@ -555,7 +557,7 @@ export function openCodeTurnEvent(event, sessionId) {
     return {
       error: {
         ...(typeof name === 'string' ? { name } : {}),
-        ...(clip(data?.message) ? { message: clip(data.message) } : {}),
+        ...(trimmed(data?.message) ? { message: trimmed(data.message) } : {}),
         ...(Number.isInteger(data?.statusCode) ? { statusCode: data.statusCode } : {}),
       },
     }
