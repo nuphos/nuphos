@@ -120,7 +120,7 @@ export function nuphosProxyFetch(url, options) {
       // As fetch, settle at the headers: a server may keep an event stream open.
       (response) => {
         const status = response.statusCode
-        const empty = status === 204 || status === 304
+        const empty = [204, 205, 304].includes(status)
         if (empty) response.resume()
         resolve(new Response(empty ? null : Readable.toWeb(response), { status }))
       },

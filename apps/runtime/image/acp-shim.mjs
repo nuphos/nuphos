@@ -710,12 +710,13 @@ async function silentMcpServers(servers, timeoutMs) {
         accept: 'application/json, text/event-stream',
       }
       try {
-        // The headers are the answer: nothing of the body is read.
+        // The server's own first response is the answer: no redirect is followed, no body read.
         const response = await nuphosProxyFetch(server.url, {
           method: 'POST',
           headers,
           body,
           signal,
+          redirect: 'manual',
         })
         await response.body?.cancel()
       } catch {

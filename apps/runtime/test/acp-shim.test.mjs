@@ -1062,6 +1062,7 @@ for (const proxy of [undefined, 'http://127.0.0.1:9'])
       authorizations.add(request.headers.authorization)
       if (request.url === '/silent') return
       if (request.url === '/expired') return response.writeHead(401).end('{}')
+      if (request.url === '/moved') return response.writeHead(307, { location: '/silent' }).end()
       // A Streamable HTTP server may answer on an event stream it keeps open.
       response.writeHead(200, { 'content-type': 'text/event-stream' })
       response.write('event: message\ndata: {}\n\n')
@@ -1081,18 +1082,19 @@ for (const proxy of [undefined, 'http://127.0.0.1:9'])
       'opencode',
       async ({ call }) => {
         await call('initialize', { protocolVersion: 1 })
-        // An error answer is an answer, and so is a refused connection: OpenCode is done with
-        // both at once.
+        // An error or a redirect is an answer, and so is a refused connection: none of them is a
+        // server that stays silent.
         const reply = await call('session/new', {
           ...session('Be Nuphos.'),
           mcpServers: [
             at('Magnolia', 'silent'),
             at('Linear', 'ok'),
             at('Expired', 'expired'),
+            at('Moved', 'moved'),
             { type: 'http', name: 'Refused', url: 'http://127.0.0.1:9/mcp', headers: [] },
           ],
         })
-        assert.deepEqual(reply.result.opens, [['Linear', 'Expired', 'Refused']])
+        assert.deepEqual(reply.result.opens, [['Linear', 'Expired', 'Moved', 'Refused']])
         assert.deepEqual([...authorizations], ['Bearer token'])
         const first = await call('session/prompt', {
           sessionId: reply.result.sessionId,
