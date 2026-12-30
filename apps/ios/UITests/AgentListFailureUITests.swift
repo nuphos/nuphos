@@ -60,14 +60,15 @@ final class AgentListFailureUITests: XCTestCase {
         shot("2-alert-after-account")
     }
 
-    // Archived is one of the sheets the task list presents itself.
+    // Archived is one of the sheets the task list presents itself. Starting on Bots builds its
+    // list too, which shows the same failure and does not know about this sheet.
     func testAFailureWaitsForArchivedToClose() throws {
         responses[watch] = ["status": 500, "body": ["error": ["message": "Synthetic write failure"]], "delayMs": 8000]
         responses["GET /agent/conversations?sort=archived"] = ["status": 200, "body": [
             "conversations": [["sessionId": "agent-old", "title": "Old task", "lastMessageAt": "2026-11-04T08:00:00Z", "archivedAt": "2026-11-04T08:00:00Z"]],
             "hasMore": false,
         ]]
-        launch()
+        launch(from: "chats")
         try unwatch()
         let archived = app.buttons["Archived"].firstMatch
         if !archived.isHittable { app.swipeUp() }
@@ -203,12 +204,17 @@ final class AgentListFailureUITests: XCTestCase {
         sleep(1)
     }
 
-    private func launch(page: Bool = true) {
+    private func launch(page: Bool = true, from start: String = "agent") {
         try? write()
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent"]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", start]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
+        if start == "chats" {
+            let tasks = app.tabBars.buttons["Tasks"]
+            XCTAssertTrue(tasks.waitForExistence(timeout: 15), "No Tasks tab")
+            tasks.tap()
+        }
         guard page else { return }
         XCTAssertTrue(row("Release ops").waitForExistence(timeout: 10), "The list did not load")
     }
