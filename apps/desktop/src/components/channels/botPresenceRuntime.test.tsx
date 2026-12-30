@@ -122,7 +122,7 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
   assert.equal(failedReplyNotice(failed('x'), false)?.kind, 'failed')
 })
 
-test("the Bot's owner can switch its runtime from the notice, also when the chat is too long", () => {
+test("the Bot's owner can switch its runtime from the notice, unless the chat is too long", () => {
   let opened = 0
   const notice = failedReplyNotice(failed('Authentication required'), true, () => opened++)
 
@@ -130,10 +130,7 @@ test("the Bot's owner can switch its runtime from the notice, also when the chat
   notice?.action?.run()
   assert.equal(opened, 1)
   assert.equal(failedReplyNotice(failed('Authentication required'), false, noop)?.action, null)
-  assert.equal(
-    failedReplyNotice(failed('prompt is too long'), true, noop)?.action?.label,
-    'Switch runtime',
-  )
+  assert.equal(failedReplyNotice(failed('prompt is too long'), true, noop)?.action, null)
 })
 
 test('a resting, working or unreachable Bot gets no failure notice', () => {
