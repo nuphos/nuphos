@@ -117,7 +117,7 @@
     </plurals>
     <string name="account_delete_account">ลบบัญชี</string>
     <string name="profile_usage_data">ส่งข้อมูลการใช้งาน</string>
-    <string name="profile_usage_data_help">การตั้งค่านี้บันทึกไว้ในอุปกรณ์เครื่องนี้ Nuphos สำหรับ Android ยังไม่ส่งข้อมูลการใช้งาน</string>
+    <string name="profile_usage_data_help">การตั้งค่านี้บันทึกไว้ในอุปกรณ์เครื่องนี้ Nuphos สำหรับ Android ยังไม่ส่งข้อมูลการใช้งาน เมื่อปิด เซิร์ฟเวอร์ของ Nuphos จะหยุดวิเคราะห์การใช้งานของบัญชีคุณด้วย</string>
     <string name="profile_two_factor_status">สถานะ</string>
     <string name="profile_two_factor_recovery_codes_label">รหัสกู้คืนที่เหลือ</string>
     <string name="profile_edit_photo_footer">หากไม่มีรูปภาพ จะแสดงอักษรย่อชื่อของคุณ</string>

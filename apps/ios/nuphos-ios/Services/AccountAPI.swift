@@ -148,4 +148,9 @@ enum AccountAPI {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         _ = try? await URLSession.shared.data(for: request)
     }
+
+    /// Best effort: the backend's own usage analytics follows this installation's choice.
+    static func setUsageData(_ send: Bool, deviceID: String, token: String) async {
+        let _: [String: Bool]? = try? await request("usage-data", method: "PUT", token: token, body: ["deviceId": deviceID, "send": send])
+    }
 }

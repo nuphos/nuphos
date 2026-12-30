@@ -18,6 +18,15 @@ final class Analytics {
 
     var sendUsageData: Bool { Self.defaults.object(forKey: Self.sendUsageDataKey) as? Bool ?? true }
 
+    /// This installation and its choice, for the backend; nil while the person never touched it.
+    var usageDataChoice: (send: Bool, deviceID: String)? {
+        guard let send = Self.defaults.object(forKey: Self.sendUsageDataKey) as? Bool else { return nil }
+        let key = "nuphos.usageDataDeviceID"
+        let deviceID = Self.defaults.string(forKey: key) ?? UUID().uuidString
+        Self.defaults.set(deviceID, forKey: key)
+        return (send, deviceID)
+    }
+
     private var enabled: Bool {
         guard sendUsageData else { return false }
         #if DEBUG
