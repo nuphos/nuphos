@@ -20,7 +20,7 @@ use tracing::{debug, error, info, info_span, warn};
 use crate::acp::connection::AcpRequestError;
 use crate::acp::pool::SessionStartError;
 use crate::acp::ContentBlock;
-use crate::adapter::{AdapterRouter, ChannelRef, ChatAdapter, MessageRef};
+use crate::adapter::{keep_alive_while, AdapterRouter, ChannelRef, ChatAdapter, MessageRef};
 use crate::config::ReactionsConfig;
 use crate::error_display::{format_coded_error, format_user_error};
 use crate::reactions::StatusReactionController;
@@ -759,15 +759,13 @@ async fn dispatch_batch(
 
     // Ensure session exists. The create_gate mutex inside get_or_create serializes
     // concurrent callers — only the winner gets created_now == true.
-    let created_now = match target
-        .ensure_session(
-            &session_key,
-            workspace_override.as_deref(),
-            &mcp_servers,
-            session_meta.as_ref(),
-        )
-        .await
-    {
+    let start = target.ensure_session(
+        &session_key,
+        workspace_override.as_deref(),
+        &mcp_servers,
+        session_meta.as_ref(),
+    );
+    let created_now = match keep_alive_while(adapter.as_ref(), &dispatch_channel, start).await {
         Ok(created) => created,
         Err(e) => {
             error!("pool error in dispatch_batch: {e}");
@@ -1460,6 +1458,8 @@ mod tests {
     struct MockDispatchTarget {
         reactions: ReactionsConfig,
         calls: Mutex<Vec<RecordedDispatch>>,
+        /// How long `ensure_session` takes to answer.
+        start_takes: Duration,
         /// If set, `ensure_session` returns this error once.
         ensure_err: Mutex<Option<SessionStartError>>,
         /// If set, `stream_prompt_blocks` returns this error once.
@@ -1473,6 +1473,7 @@ mod tests {
             Self {
                 reactions: ReactionsConfig::default(),
                 calls: Mutex::new(Vec::new()),
+                start_takes: Duration::ZERO,
                 ensure_err: Mutex::new(None),
                 stream_err: Mutex::new(None),
                 stopped: std::sync::atomic::AtomicBool::new(false),
@@ -1505,6 +1506,7 @@ mod tests {
             _mcp_servers: &[serde_json::Value],
             _session_meta: Option<&serde_json::Value>,
         ) -> Result<bool, SessionStartError> {
+            tokio::time::sleep(self.start_takes).await;
             if let Some(err) = self.ensure_err.lock().unwrap().take() {
                 return Err(err);
             }
@@ -1587,6 +1589,8 @@ mod tests {
         failed: Mutex<Vec<(String, Option<serde_json::Value>)>>,
         /// Each turn ended without an error, as its text and stop reason.
         ended: Mutex<Vec<(String, Option<String>)>>,
+        /// When each agent update was forwarded to the client.
+        updates: Mutex<Vec<tokio::time::Instant>>,
     }
 
     #[async_trait]
@@ -1646,6 +1650,17 @@ mod tests {
         fn use_streaming(&self, _other_bot_present: bool) -> bool {
             false
         }
+        async fn forward_agent_update(
+            &self,
+            _channel: &ChannelRef,
+            _update: serde_json::Value,
+        ) -> Result<()> {
+            self.updates
+                .lock()
+                .unwrap()
+                .push(tokio::time::Instant::now());
+            Ok(())
+        }
     }
 
     /// Runs one message through a consumer and returns what the adapter was told.
@@ -1675,6 +1690,32 @@ mod tests {
         )
         .await;
         recorder
+    }
+
+    /// The gateway fails a prompt after 180s of silence; a start may take longer.
+    #[tokio::test(start_paused = true)]
+    async fn acp_slow_session_start_is_not_silent_and_fails_naming_the_step() {
+        let mock = Arc::new(MockDispatchTarget {
+            start_takes: Duration::from_secs(200),
+            ..MockDispatchTarget::new()
+        });
+        *mock.ensure_err.lock().unwrap() = Some(
+            AcpRequestError::Timeout {
+                method: "session/new".into(),
+            }
+            .into(),
+        );
+        let sent_at = tokio::time::Instant::now();
+
+        let recorder = run_one_message("acp", mock).await;
+
+        let mut heard = sent_at;
+        for at in recorder.updates.lock().unwrap().iter() {
+            assert!(*at - heard < Duration::from_secs(180));
+            heard = *at;
+        }
+        assert!(heard.elapsed() < Duration::from_secs(180), "silent start");
+        assert!(recorder.failed.lock().unwrap()[0].0.contains("session/new"));
     }
 
     #[tokio::test]
