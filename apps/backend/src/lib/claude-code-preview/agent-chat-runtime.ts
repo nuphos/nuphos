@@ -11,7 +11,7 @@ import { backgroundWorkPrompt, markBackgroundWorkLost } from './background-work'
 import { e2eTurn } from './e2e-turn'
 import { openConversationSession } from './open-conversation-session'
 import { pendingTurnDefaults } from './own-session-config'
-import { promptFailure } from './prompt-failure'
+import { promptFailure, resendIfAccountUnchecked } from './prompt-failure'
 import { redactedPromptUpdates } from './redacted-prompt-updates'
 import { retractedPrompt } from './retracted-notice'
 import { materializeRuntimeAttachments } from './runtime-attachments'
@@ -244,8 +244,8 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
     // A refusal or transport failure does not grant authority to cancel or
     // replace the runtime session. Its snapshot remains the lifecycle source.
     args.onPromptSend()
-    const result = await client
-      .prompt(
+    const send = () =>
+      client.prompt(
         session.openabSessionId,
         args.text,
         text.onTextDelta,
@@ -263,6 +263,11 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
         attachments,
         lead,
       )
+    const mayResend = async () =>
+      !text.acted() &&
+      !activeTurn.cancelled &&
+      !(await isTurnRevoked(args.conversationId, args.turnKey))
+    const result = await resendIfAccountUnchecked(send, mayResend, session)
       .catch(async (error: unknown) => {
         throw await promptFailure(error, session, nextContext.runtime.defaults, putBack)
       })
