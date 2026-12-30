@@ -111,12 +111,10 @@ export const visualizeScenarios: Scenario[] = [
             ),
           )
 
-        // The reply ends scrolled to its foot, so the click first scrolls the chart back into
-        // view, and a click before its frame is painted there reaches the window instead (#6556).
-        await until('Insert fills the composer', async () => {
-          if (await filled()) return true
-          await insert.click()
-        })
+        // Pressed from the keyboard, which goes to the focused frame. A mouse click is routed by
+        // screen position, and in CI it has missed the frame for a whole minute (#9127).
+        await insert.press('Enter')
+        await until('Insert fills the composer', filled)
         // Long enough for the refresh, the renamed frame's timer and the click to have run.
         await page.waitForTimeout(3000)
         await page.screenshot({ path: `${artifacts}/visualize.png` })
