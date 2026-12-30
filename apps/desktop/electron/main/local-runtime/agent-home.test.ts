@@ -391,6 +391,57 @@ for (const [provider, files] of Object.entries(OWNER_LOGINS)) {
   })
 }
 
+test('the computer’s own Hermes takes the terminal’s provider with its login, and is signed in only with one', async (t) => {
+  const f = ownerLogins(t, ['.hermes/auth.json'])
+  const dir = path.join(f.dir, 'own')
+  const home = path.join(dir, 'hermes-home')
+  const config = () => readFileSync(path.join(home, '.hermes', 'config.yaml'), 'utf8')
+
+  // A terminal login with no provider chosen: Hermes would fail its first turn.
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(await homeLogin('hermes', home), false)
+
+  writeFileSync(
+    path.join(f.owner, '.hermes', 'config.yaml'),
+    'model:\r\n  provider: openai-codex\r\n  default: gpt-5.5\r\nterminal:\r\n  backend: local\r\n',
+  )
+  writeFileSync(path.join(home, '.hermes', 'config.yaml'), 'model:\n  default: old\nmemory: {}\n')
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(config(), 'model:\n  provider: openai-codex\n  default: gpt-5.5\nmemory: {}\n')
+  assert.equal(await homeLogin('hermes', home), true)
+
+  // A provider this home already has is its own, past an empty line or a comment too.
+  const kept = 'model:\n  default: claude\n\n# chosen here\n  provider: anthropic\n'
+
+  writeFileSync(path.join(home, '.hermes', 'config.yaml'), kept)
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(config(), kept)
+  assert.equal(await homeLogin('hermes', home), true)
+
+  // The installer's example config, after Hermes saved a provider into it.
+  writeFileSync(
+    path.join(f.owner, '.hermes', 'config.yaml'),
+    'model:\n  # Default model\n  default: "gpt-5.5"\n\n  # Inference provider selection:\n  provider: "openai-codex"\n',
+  )
+  rmSync(path.join(home, '.hermes', 'config.yaml'))
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(config(), 'model:\n  default: gpt-5.5\n  provider: openai-codex\n')
+  assert.equal(await homeLogin('hermes', home), true)
+
+  // Neither an empty value nor another section's `provider` names one.
+  for (const text of ['model:\n  provider: null\n', 'model:\n  extra:\n    provider: zai\n']) {
+    writeFileSync(path.join(home, '.hermes', 'config.yaml'), text)
+    assert.equal(await homeLogin('hermes', home), false)
+  }
+
+  // A terminal provider written inline is taken too.
+  writeFileSync(path.join(f.owner, '.hermes', 'config.yaml'), 'model: {provider: zai}\n')
+  rmSync(path.join(home, '.hermes', 'config.yaml'))
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(config(), 'model:\n  provider: zai\n')
+  assert.equal(await homeLogin('hermes', home), true)
+})
+
 const DSH_PROFILE = '.dsh/profiles/acp/cordis.patch.yml'
 const DSH_TERMINAL_LOGINS = {
   'api-key': 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-test\n',
