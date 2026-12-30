@@ -88,6 +88,28 @@ test('a terminal gets the keys the agent pressed, with the Enter the backend add
   })
 })
 
+test('what names a call and its place is passed on as it is, and Enter too', async () => {
+  const { got, ask } = computer('browser')
+  const place = { teamId: 't', sessionId: 's', terminalId: 't-1' }
+  const enter = { ...place, action: 'write', data: '\r' }
+  const named = {
+    t: 'call',
+    session: 's',
+    turn: 'n',
+    action: 'read',
+    team: 't',
+    tab: 'b',
+    dock: 'c',
+  }
+
+  await ask(JSON.stringify(named))
+  await ask(JSON.stringify(enter))
+  assert.deepEqual(
+    got.map((raw) => JSON.parse(raw)),
+    [named, enter],
+  )
+})
+
 test('what a tool asks and shows is sealed, and what the backend reads of it is not', async () => {
   const { got, left, ask, answer } = computer('cua')
 
@@ -143,6 +165,12 @@ test('a call this computer cannot open never runs, and its agent is told why', a
   const none = async () => new Map<number, Buffer>()
   const cases = [
     ['exec', 'rm -r notes', undefined, /not sealed/],
+    ['exec', `${seal('ls')}; rm -r notes`, undefined, /./],
+    ['terminal', JSON.stringify({ action: 'write', data: 'ls\r' }), undefined, /not sealed/],
+    ['terminal', JSON.stringify({ action: 'open', cwd: '/srv' }), undefined, /not sealed/],
+    ['browser', JSON.stringify({ action: 'open', url: 'https://a.b' }), undefined, /not sealed/],
+    ['cua', JSON.stringify({ t: 'call', code: 'open("Notes")' }), undefined, /not sealed/],
+    ['cua', JSON.stringify({ tool: 'click', arguments: { tool: 'x' } }), undefined, /not sealed/],
     ['exec', seal('ls', 'chat-2'), undefined, /./],
     ['exec', seal('ls'), none, /does not hold that version/],
     ['terminal', JSON.stringify({ data: seal('ls', 'chat-2') }), undefined, /./],

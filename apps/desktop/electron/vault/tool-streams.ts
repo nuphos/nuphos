@@ -4,8 +4,8 @@
 
 import { failed, fitFrame } from '../main/local-runtime/cua-result.ts'
 
-import { envelopes, isEnvelope, newestVersion, openRuns, sealField } from './envelope.ts'
-import { at, eachText, openOne } from './turn-seal.ts'
+import { isEnvelope, newestVersion, sealField } from './envelope.ts'
+import { at, eachText, openOne, record } from './turn-seal.ts'
 
 import type { CuaElicitation, CuaToolResult } from '../main/local-runtime/cua-result.ts'
 import type { StreamPurpose } from '../main/local-runtime/tunnel-protocol.ts'
@@ -19,6 +19,22 @@ type Answer =
   | { t: 'result'; result: CuaToolResult }
   | ({ t: 'elicit'; id: string } & CuaElicitation)
   | { t?: undefined; stdout: string; stderr: string; exitCode: number }
+
+/** The fields of a call's frame that name the call and its place, as the backend wrote them. */
+const NAMES = new Set([
+  't',
+  'id',
+  'session',
+  'turn',
+  'sessionId',
+  'team',
+  'teamId',
+  'dock',
+  'action',
+  'tool',
+  'tab',
+  'terminalId',
+])
 
 /** What a tool answered with each text in it sealed; the names and kinds the server reads stay. */
 function sealedAnswer(answer: Answer, seal: Seal): unknown {
@@ -67,20 +83,26 @@ export function sealedTool(
   const tell = (answer: unknown) => {
     for (const listener of listeners) listener({ data: JSON.stringify(answer) })
   }
-  const open = (text: string) =>
-    openRuns(text, (run) =>
-      envelopes(run)
-        .map((one) => openOne(key, bound, one))
-        .join(''),
-    )
+  /** A text of the call opened. Around an envelope only white space may stand, such as Enter. */
+  const open = (text: string) => {
+    const said = text.trimEnd()
+
+    if (said && !isEnvelope(said)) throw new Error('The call is not sealed.')
+
+    return (said && openOne(key, bound, said)) + text.slice(said.length)
+  }
 
   async function run(data: string) {
     const version = newestVersion(data)
 
     if (!held || (version && !held.has(version))) held = await keys(bound.teamId, version)
-    if (purpose !== 'exec') return stream.send(JSON.stringify(eachText(JSON.parse(data), open)))
-    if (!isEnvelope(data)) throw new Error('The command is not sealed.')
-    stream.send(open(data))
+    if (purpose === 'exec') return stream.send(open(data))
+    const call = Object.entries(record(JSON.parse(data)) ?? {}).map(([name, value]) => [
+      name,
+      NAMES.has(name) ? value : eachText(value, open),
+    ])
+
+    stream.send(JSON.stringify(Object.fromEntries(call)))
   }
 
   function refuse(error: unknown) {

@@ -505,14 +505,14 @@ async function run(agent: Keys, computer: Keys, args: object, result: object) {
       stream.addEventListener('message', ({ data }) => {
         resolve(JSON.stringify({ jsonrpc: '2.0', id: 7, result: JSON.parse(String(data)).result }))
       })
-      stream.send(JSON.stringify({ t: 'call', args: params.arguments }))
+      stream.send(JSON.stringify({ t: 'call', ...params.arguments }))
     })
   const endpoint: string = meta!['dev.openab/mcpServers'][1].url
   const [, body] = await call(endpoint, 'local_cua', args).finally(() => {
     answering = '{"result":"done"}'
   })
 
-  return { got: got.map((raw) => JSON.parse(raw).args), answer: JSON.parse(body).result }
+  return { got: got.map((raw) => JSON.parse(raw)), answer: JSON.parse(body).result }
 }
 
 const WINDOWS = {
@@ -525,7 +525,7 @@ test('a call and its result come through both computers as they were, titles too
   const args = { tool: 'click', title: 'Send it', arguments: { note: { title: 'Plan' } } }
   const { got, answer } = await run(kept([1]), kept([1]), args, WINDOWS)
 
-  assert.deepEqual(got, [args])
+  assert.deepEqual(got, [{ t: 'call', ...args }])
   assert.deepEqual(answer.structuredContent, WINDOWS.structuredContent)
   assert.deepEqual(answer.content, WINDOWS.content)
 })
@@ -542,7 +542,7 @@ test('after a key change, the computer that kept the older keys looks again', as
       WINDOWS,
     )
 
-    assert.deepEqual(got, [{ code: 'windows()' }], `the agent holds ${agent.join()}`)
+    assert.deepEqual(got, [{ t: 'call', code: 'windows()' }], `the agent holds ${agent.join()}`)
     assert.deepEqual(answer.structuredContent, WINDOWS.structuredContent)
   }
 })
