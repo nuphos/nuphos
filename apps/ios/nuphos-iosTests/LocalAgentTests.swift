@@ -9,6 +9,7 @@ enum LocalAgentTests {
         readsDevicesFromTheCatalog()
         groupsOwnComputersApartFromCloud()
         listsAnOfflineComputerLastAsOneRow()
+        saysAnAbsentAgentIsUnavailableNotOffline()
         describesAComputersAgent()
         saysWhereToSignInBeyondTheComputer()
         detectsALocalAgentWhileItsComputerIsOffline()
@@ -316,6 +317,15 @@ enum LocalAgentTests {
         #expect(boxes.map(\.id) == ["device:mac", "runtime:rt_1", "device:studio"])
         #expect(boxes.map(\.offline) == [false, false, true])
         #expect(boxes[2].agents.count == 2)
+    }
+
+    /// #8830: the computer is connected, so neither the chat, the picker nor removal calls it offline.
+    private static func saysAnAbsentAgentIsUnavailableNotOffline() {
+        let gone = agent(#"{"id":"local_u1_studio_grok","provider":"grok","label":"Studio Mac · Grok","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false,"probeError":"Grok Build is not installed on this computer."}}"#)
+        let presence = ComputerPresence.of(gone.local, devices: [])
+        #expect(presence != .offline && presence != .online)
+        #expect(SelectorBox.picker([gone], devices: []).map(\.offline) == [false])
+        #expect(RuntimeRemoval.description(for: gone)?.contains("is offline") == false)
     }
 
     private static func detectsALocalAgentWhileItsComputerIsOffline() {

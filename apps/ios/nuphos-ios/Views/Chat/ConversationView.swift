@@ -677,14 +677,14 @@ struct ConversationView: View {
             }
         case .failed:
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed,
+                FailedBubble(submission: submission, reason: ComputerPresence.of(conversationRuntime?.local, devices: nil).reword(session.error), onRetry: session.retryFailed, onEdit: session.editFailed,
                              ask: signInAskRow(for: row))
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
             HintRow(
                 text: text, isError: isError,
-                onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(text) ? { showRuntimes = true } : nil,
+                onSwitchRuntime: session.canManage && (id == "runtime-offline" || AgentChatAPI.switchRuntimeErrors.contains(text)) ? { showRuntimes = true } : nil,
                 ask: signInAskRow(for: row),
                 onRetry: session.failedTurn?.rowId == id ? { session.retryFailedTurn() } : nil,
                 copyText: isError ? ChatRow.failureReport(rowId: id, in: session.messages) : nil

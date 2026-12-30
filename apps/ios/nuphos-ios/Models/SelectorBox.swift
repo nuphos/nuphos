@@ -55,6 +55,8 @@ struct AgentDevice: Decodable, Sendable {
 /// How the conversation's computer stands right now, as its chat tells it.
 enum ComputerPresence: Equatable {
     case online, offline
+    /// The computer is connected, but the agent is not available on it.
+    case unavailable(String)
     /// A paused Box, by its label: sending a message resumes it.
     case paused(label: String)
 
@@ -62,11 +64,18 @@ enum ComputerPresence: Equatable {
     /// loaded (`devices` nil) nothing is said, so a paused Box never shows offline first.
     static func of(_ local: RuntimeInstance.Local?, devices: [AgentDevice]?) -> ComputerPresence {
         guard let local, local.online == false else { return .online }
+        if let reason = local.unavailableReason { return .unavailable(reason) }
         guard let devices else { return .online }
         if let device = devices.first(where: { $0.deviceId == local.deviceId }), device.box?.state == "paused" {
             return .paused(label: device.label)
         }
         return .offline
+    }
+
+    /// A refusal calls the computer offline whichever it is: say why the agent is not there instead.
+    func reword(_ error: String?) -> String? {
+        if case .unavailable(let reason) = self, error == AgentChatAPI.Conflict.runtimeOffline.errorDescription { return reason }
+        return error
     }
 }
 
@@ -76,8 +85,8 @@ struct SelectorBox: Identifiable {
     let device: AgentDevice?
     var agents: [RuntimeInstance]
     var isComputer: Bool { device.map { $0.box == nil } ?? (agents.first?.local != nil) }
-    /// Desktop's `unavailable`: every agent on it is offline, so the picker shows it as one row.
-    var offline: Bool { !agents.isEmpty && agents.allSatisfy { $0.local?.online == false } }
+    /// Desktop's `unavailable`: its computer is offline, so the picker shows it as one row.
+    var offline: Bool { !agents.isEmpty && agents.allSatisfy { $0.local?.online == false && $0.local?.probeError == nil } }
 
     /// Desktop's `selectorBoxes`: the picker's boxes, with offline computers last.
     static func picker(_ agents: [RuntimeInstance], devices: [AgentDevice]) -> [SelectorBox] {

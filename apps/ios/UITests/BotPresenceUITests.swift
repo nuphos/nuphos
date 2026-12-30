@@ -69,6 +69,17 @@ final class BotPresenceUITests: XCTestCase {
         shot("bot-presence-ios-bot-back-online")
     }
 
+    /// #8830: the computer is connected but the agent is not available on it, so the strip says why.
+    func testBotChatSaysWhyItsAgentIsUnavailable() throws {
+        let reason = "Codex is not installed on this computer."
+        let app = try launch(botChat(["state": "offline", "reason": "agent_unavailable", "message": reason]), open: "Release notes")
+        let note = app.staticTexts[reason].firstMatch
+        _ = note.waitForExistence(timeout: 15)
+        shot("unavailable-ios-bot-chat")
+        XCTAssertTrue(note.exists, "The Bot's chat did not say why its agent is unavailable")
+        XCTAssertFalse(offlineStrip(in: app).exists, "A connected computer was called offline")
+    }
+
     /// A group chat with Riley's Bot whose computer is away, the viewer's own Bot that is signed
     /// out, a Bot whose owner is not in the chat and whose runtime was deleted, and a Bot that is online.
     private func groupChat(_ responses: inout [String: Any]) throws {
