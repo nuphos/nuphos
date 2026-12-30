@@ -712,6 +712,9 @@ class AccountParityFixtureDeviceTest {
         assertEquals("Failed consent read initialized teams", 0, count("GET", "/teams"))
         tap("Manage my account")
         awaitText("Signed-in devices")
+        // A system overlay change can relaunch the activity at any moment, and the sheet must stay open.
+        compose.activityRule.scenario.recreate()
+        awaitText("Signed-in devices")
         assertNotNull("Consent error removed authenticated account access", app.authSession.user)
         closeAccount()
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Signed-in devices").fetchSemanticsNodes().isEmpty() }
