@@ -433,7 +433,7 @@ describe('approval lifecycle with one runtime card', () => {
           handleTool: (update) => handlePreviewToolUpdate(h.emit, h.log, update),
         },
         {
-          getSessionBypass: async () => mode === 'full-access',
+          turnFullAccess: async () => mode === 'full-access',
           registerWait: async (args) => {
             waits++
 
@@ -530,7 +530,7 @@ describe('Full Access permission requests', () => {
         handleTool: (update) => handlePreviewToolUpdate(h.emit, h.log, update),
       },
       {
-        getSessionBypass: async () => true,
+        turnFullAccess: async () => true,
         registerWait: () => Promise.reject(new Error('Full Access never waits')),
         awaitDecision: () => Promise.reject(new Error('Full Access never waits')),
       },

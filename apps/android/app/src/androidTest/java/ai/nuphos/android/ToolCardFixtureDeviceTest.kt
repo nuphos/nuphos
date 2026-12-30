@@ -1,8 +1,15 @@
 package ai.nuphos.android
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
@@ -41,6 +48,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * What render_artifact and render_chart made shows as cards that open over the chat, in a Task
@@ -190,6 +198,63 @@ class ToolCardFixtureDeviceTest {
         compose.onNodeWithTag("artifact-page").assertIsDisplayed()
     }
 
+    /** A design linked from an artifact's page says where it opens instead of leaving for the browser. */
+    @Test fun aDesignLinkedFromAnArtifactSaysToOpenItOnAComputer() {
+        // The link fills the screen in px: Compose places the WebView with a wrap-content height, for which WebView makes vh 0.
+        itinerary = "<!doctype html><html><body style='margin:0'><a href='https://nuphos.ai/teams/507f1f77bcf86cd799439011/designs/board-1' " +
+            "onclick='window.tapped=true' style='display:block;height:4000px;padding:24px'>Launch poster</a></body></html>"
+        render(task = true)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("artifact-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("artifact-card").performClick()
+        val page = loadedPage()
+        val message = inst.targetContext.getString(R.string.chat_link_open_on_computer)
+        // Counts the browser instead of opening it, so the page stays in front whatever the app does.
+        val browser = inst.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https") },
+            Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true)
+        try {
+            val said = try {
+                inst.uiAutomation.executeAndWaitForEvent({ tap(page) }, {
+                    it.eventType == android.view.accessibility.AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { text -> text.toString() == message }
+                }, 5_000)
+                true
+            } catch (_: TimeoutException) { false }
+            val sizes = ask(page, "document.links[0].getBoundingClientRect().height+' of '+visualViewport.height")
+            assertEquals("The tap did not reach the link, whose height is $sizes CSS px", "true", ask(page, "window.tapped===true"))
+            assertEquals("The design went to the browser", 0, browser.hits)
+            assertTrue("Nothing said where the design opens", said)
+        } finally { inst.removeMonitor(browser) }
+        compose.onNodeWithTag("artifact-page").assertIsDisplayed()
+    }
+
+    /** A finger's tap on the middle of [page], once what it shows is drawn: nobody can aim at a page before that. */
+    private fun tap(page: WebView) {
+        val drawn = CountDownLatch(1)
+        compose.runOnUiThread {
+            page.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) = drawn.countDown()
+            })
+        }
+        assertTrue("The page was not drawn", drawn.await(10, TimeUnit.SECONDS))
+        val corner = IntArray(2)
+        compose.runOnIdle { page.getLocationOnScreen(corner) }
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, corner[0] + page.width / 2f, corner[1] + page.height / 2f, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue("The tap was not delivered", inst.uiAutomation.injectInputEvent(event, true))
+            event.recycle()
+        }
+    }
+
+    /** What [page] answers to [script], as JSON. */
+    private fun ask(page: WebView, script: String): String {
+        var answer = ""
+        val done = CountDownLatch(1)
+        compose.runOnUiThread { page.evaluateJavascript(script) { answer = it; done.countDown() } }
+        assertTrue("No answer to: $script", done.await(10, TimeUnit.SECONDS))
+        return answer
+    }
+
     /** The open page's WebView, once it has drawn its document. */
     private fun loadedPage(): WebView {
         fun find(view: View): WebView? = view as? WebView
@@ -213,13 +278,7 @@ class ToolCardFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("artifact-card").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("artifact-card").performClick()
         val page = loadedPage()
-        fun number(script: String): Double {
-            var answer = ""
-            val done = CountDownLatch(1)
-            compose.runOnUiThread { page.evaluateJavascript(script) { answer = it; done.countDown() } }
-            assertTrue("No answer to: $script", done.await(10, TimeUnit.SECONDS))
-            return answer.toDouble()
-        }
+        fun number(script: String) = ask(page, script).toDouble()
         // As in the Board's test: pageDown needs a measured page, and a second call would restart the scroll.
         compose.waitUntil(8_000) { compose.runOnUiThread { page.canScrollVertically(1) } }
         compose.runOnUiThread { page.pageDown(true) }

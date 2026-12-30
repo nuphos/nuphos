@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +35,6 @@ internal fun ChatLoadFailed(title: String, detail: String, modifier: Modifier = 
         Text(title, style = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
         Text(detail, style = IosText.subheadline, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
-        if (onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+        if (onRetry != null) NuphosTextButton(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
     }
 }

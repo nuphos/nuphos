@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_preferences">Preferensi</string>
+    <string name="account_security_privacy">Keamanan &amp; privasi</string>
+    <string name="account_data_sharing">Berbagi data</string>
+</resources>

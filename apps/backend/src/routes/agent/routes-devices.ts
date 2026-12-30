@@ -30,7 +30,7 @@ import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { forgetDeviceShares } from '@/lib/agent/devices/local-share-revoke'
 import { isDevicePresent } from '@/lib/agent/devices/presence'
-import { revokeComputerUse } from '@/lib/agent/devices/revoked-turns'
+import { revokeComputerUse, stopDeviceTurns } from '@/lib/agent/devices/revoked-turns'
 import {
   deleteAgentDevice,
   getAgentDevice,
@@ -86,6 +86,8 @@ const auditQuerySchema = z.object({
 })
 
 export type AgentDeviceRouteDependencies = {
+  /** Ends the running turns on a computer that is about to be removed. */
+  stopDeviceTurns: typeof stopDeviceTurns
   access: DeviceAccessDeps
   setTeamUse: typeof setTeamUse
   teamMembers: (teamId: string) => Promise<{ id: string; role: string }[]>
@@ -118,6 +120,7 @@ const defaultDependencies: AgentDeviceRouteDependencies = {
   setTeamUse,
   teamMembers: (teamId) => getTeamMembers(teamId),
   revokeStreams: revokeComputerUse,
+  stopDeviceTurns,
   readMetrics: (userId, deviceId, demand) => readBoxMetrics(userId, deviceId, demand),
   upsertAgentDevice,
   getAgentDevice,

@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -132,7 +133,7 @@ internal fun TransferCard(
             files.forEach { file ->
                 if (!compact) Text(file.fileName, style = MaterialTheme.typography.bodySmall)
                 val saveLabel = stringResource(R.string.composer_save_file, file.fileName)
-                TextButton(modifier = Modifier.semantics { contentDescription = saveLabel },
+                NuphosTextButton(modifier = Modifier.semantics { contentDescription = saveLabel },
                     enabled = busy == null && pendingSave == null, onClick = {
                     busy = file.id
                     failed = false
@@ -158,7 +159,7 @@ internal fun TransferCard(
             }
             if (unavailable) Text(stringResource(R.string.composer_attachments_expired), style = MaterialTheme.typography.bodySmall)
             if (failed) Text(stringResource(R.string.composer_save_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (unavailable || failed) TextButton(enabled = !loading && busy == null, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.composer_retry_attachments)) }
+            if (unavailable || failed) NuphosTextButton(enabled = !loading && busy == null, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.composer_retry_attachments)) }
         }
     }
 }

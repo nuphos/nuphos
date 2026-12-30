@@ -41,6 +41,7 @@ export function CatalogConnector({
 }) {
   const connected = installed.length > 0 || connectedSummary !== null
   const reason = connectedSummary?.attention ? connectedSummary.reason : undefined
+  const says = sharingSummary ?? connectedSummary?.text ?? ''
   const open = () => {
     if (onActivate) onActivate()
     else if (connected) onOpen(installed)
@@ -99,7 +100,10 @@ export function CatalogConnector({
               <span className="sr-only">
                 {connectedSummary.attention ? t('Needs attention:') : t('Connected:')}{' '}
               </span>
-              <OverflowMarquee text={sharingSummary ?? connectedSummary.text} className="min-w-0" />
+              <OverflowMarquee
+                text={reason && !says.includes(reason) ? `${reason} · ${says}` : says}
+                className="min-w-0"
+              />
             </span>
           ) : (
             <OverflowMarquee

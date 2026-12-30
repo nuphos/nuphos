@@ -26,6 +26,7 @@ export function installSessionModules(target) {
     'session-home.mjs',
     'reply-images.mjs',
     'reply-image-stream.mjs',
+    'mcp-bridge-config.mjs',
   ])
     copyFileSync(new URL(file, import.meta.url), join(dir, file))
   return './nuphos-session/runtime-defaults.mjs'

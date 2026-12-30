@@ -205,7 +205,7 @@ describe('handlePreviewToolUpdate', () => {
               handleTool,
             },
             {
-              getSessionBypass: async () => true,
+              turnFullAccess: async () => true,
               registerWait: () => Promise.reject(new Error('unused')),
               awaitDecision: () => Promise.reject(new Error('unused')),
             },

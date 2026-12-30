@@ -4,7 +4,6 @@
     <string name="chats_question_choose_credentials">認証情報を選択</string>
     <string name="chats_question_desktop_sign_in">Nuphos Desktop でサインインを完了してください。</string>
     <string name="chats_question_other">その他…</string>
-    <string name="chats_question_reply">返信…</string>
     <string name="chats_question_send_failed">メッセージを送信できませんでした · %1$s</string>
     <string name="chats_show_less">表示を減らす</string>
     <string name="chats_show_more">もっと見る</string>

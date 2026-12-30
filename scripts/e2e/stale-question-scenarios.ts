@@ -41,7 +41,7 @@ export const staleQuestionScenarios: Scenario[] = [
     run: async (page) => {
       const ask = {
         label: 'Ask',
-        category: 'approval',
+        category: 'preference',
         question: WITHDRAWN,
         body: 'The demo disk has 31 GB free, 87% used. The old runtime takes 8 GB.',
         options: ['Remove it when needed', 'Keep it', 'Keep it, I will name a backup'],
@@ -186,7 +186,7 @@ export const staleQuestionScenarios: Scenario[] = [
       must(Boolean(kidId), 'create_thread to return the kid threadId')
       const ask = {
         label: 'Ask',
-        category: 'approval',
+        category: 'preference',
         question: PLAN_QUESTION,
         body: 'The kid thread runs the plan.',
         options: ['Approve', 'Reject'],

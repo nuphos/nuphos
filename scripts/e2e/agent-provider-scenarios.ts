@@ -16,6 +16,7 @@ import { basename, dirname, join } from 'node:path'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
 import { artifacts, home, until } from './processes.ts'
+import { openRuntime } from './runtime-list.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
@@ -71,7 +72,7 @@ async function turn(page: Page, computer: string, label: string, reply: string) 
 /** An added runtime's provider in its details, opened for editing and never saved. */
 async function details(page: Page, label: string, name: string) {
   await openComputers(page)
-  await page.getByRole('button', { name: `Open ${label} details` }).click()
+  await openRuntime(page, label)
   const card = page.getByRole('complementary', { name: new RegExp(label) })
 
   await card.getByRole('button', { name: 'Edit', exact: true }).click()

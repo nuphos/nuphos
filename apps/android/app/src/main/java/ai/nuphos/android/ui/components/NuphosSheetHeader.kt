@@ -19,7 +19,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -85,6 +92,7 @@ fun NuphosSheetHeader(
     modifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null,
     closeContentDescription: String = "",
+    closeModifier: Modifier = Modifier,
     titleModifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
@@ -99,7 +107,7 @@ fun NuphosSheetHeader(
             Box(Modifier.layoutId(SheetStartSlot)) {
                 when {
                     leading != null -> leading()
-                    onClose != null -> NuphosIconButton(onClick = onClose, contentDescription = closeContentDescription) { tint ->
+                    onClose != null -> NuphosIconButton(onClick = onClose, contentDescription = closeContentDescription, modifier = closeModifier) { tint ->
                         Image(painterResource(R.drawable.dock_lucide_x), contentDescription = null, colorFilter = ColorFilter.tint(tint))
                     }
                 }
@@ -182,9 +190,68 @@ fun Modifier.outsetHorizontally(inset: Dp): Modifier = layout { measurable, cons
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
+/** The fade a floating header draws behind itself: dense at the top, clear at its lower edge. */
+internal fun nuphosSoftTopEdge(canvas: Color): Brush = Brush.verticalGradient(
+    0f to canvas,
+    0.55f to canvas.copy(alpha = 0.95f),
+    1f to canvas.copy(alpha = 0f),
+)
+
 private const val SheetStartSlot = "start"
 private const val SheetTitleSlot = "title"
 private const val SheetEndSlot = "end"
+
+/**
+ * A sheet's [header] floating over its [content], as iOS 26 draws a sheet's navigation bar: the content runs behind
+ * the bar, which is clear of any hard edge. What scrolls under it fades into [canvas] over the bar's own height,
+ * dense at the top (where the buttons sit) and clear at the bottom, so nothing is cut off by a band.
+ *
+ * [content] is laid out the full height and reads the bar's height from [LocalNuphosSheetTopInset]; its scroller
+ * adds that as top padding ([nuphosSheetTopInset] for a `verticalScroll`, `contentPadding` for a lazy list), so at rest the
+ * first row sits right under the bar exactly where a plain `Column { header; content }` put it.
+ */
+@Composable
+fun NuphosSheetTopBar(
+    header: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    // The sheet's own colour, so the bar is no band over a sheet that is not on the background colour.
+    canvas: Color = LocalNuphosSheetContainer.current.takeOrElse { MaterialTheme.colorScheme.background },
+    content: @Composable () -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val loose = constraints.copy(minWidth = constraints.maxWidth, minHeight = 0)
+        val headerPlaceable = subcompose("header") {
+            Box(
+                Modifier.drawBehind {
+                    drawRect(nuphosSoftTopEdge(canvas))
+                },
+            ) { header() }
+        }.first().measure(loose)
+        val insetDp = headerPlaceable.height.toDp()
+        val contentPlaceable = subcompose("content") {
+            CompositionLocalProvider(LocalNuphosSheetTopInset provides insetDp) { content() }
+        }.first().measure(constraints)
+        layout(contentPlaceable.width, contentPlaceable.height) {
+            contentPlaceable.place(0, 0)
+            headerPlaceable.place(0, 0)
+        }
+    }
+}
+
+/** Top padding for a sheet's scroll content, the height of the [NuphosSheetTopBar] over it; apply after `verticalScroll`. */
+@Composable
+fun Modifier.nuphosSheetTopInset(): Modifier = padding(top = LocalNuphosSheetTopInset.current)
+
+/** A lazy list's `contentPadding` under a [NuphosSheetTopBar]: [vertical] at the end, and the bar's height added at the top. */
+@Composable
+fun nuphosSheetContentPadding(horizontal: Dp = 0.dp, vertical: Dp = 0.dp): androidx.compose.foundation.layout.PaddingValues =
+    androidx.compose.foundation.layout.PaddingValues(start = horizontal, end = horizontal, top = vertical + LocalNuphosSheetTopInset.current, bottom = vertical)
+
+/** The container colour of the [NuphosModalBottomSheet] around this content; unspecified outside one. */
+val LocalNuphosSheetContainer = androidx.compose.runtime.compositionLocalOf { Color.Unspecified }
+
+/** The height of the [NuphosSheetTopBar] over this content; zero where the content has no bar floating over it. */
+val LocalNuphosSheetTopInset = androidx.compose.runtime.compositionLocalOf { 0.dp }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF5F4F2)
 @Composable

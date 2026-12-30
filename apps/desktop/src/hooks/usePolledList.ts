@@ -1,5 +1,6 @@
 import { useEffect, useInsertionEffect, useRef, useState } from 'react'
 
+import { parseAtlasError } from '../api'
 import { reportFrontendError } from '../lib/frontendErrorReporter'
 
 import { readSwrCache, writeSwrCache } from '../lib/swrCache'
@@ -165,7 +166,7 @@ export function usePolledList<T>({
           },
           e,
         )
-        setError(String(e instanceof Error ? e.message : e))
+        setError(parseAtlasError(e).message)
       }
     } finally {
       inFlightRef.current = false

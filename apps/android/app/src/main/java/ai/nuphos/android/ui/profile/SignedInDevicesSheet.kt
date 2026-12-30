@@ -1,5 +1,11 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.InsetActionRow
+import ai.nuphos.android.ui.components.InsetDivider
+import ai.nuphos.android.ui.components.InsetSection
+import ai.nuphos.android.ui.components.InsetSectionDefaults
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.NuphosSpinner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -107,10 +113,9 @@ fun SignedInDevicesSheet(onDismiss: () -> Unit) {
 }
 
 // SignedInDevicesView.swift's inset-grouped List, its points as dp.
-private val Margin = 16.dp
-private val Inset = 20.dp
-private val CardShape = RoundedCornerShape(26.dp)
-private val RowMinHeight = 51.5.dp
+private val Margin = InsetSectionDefaults.Margin
+private val Inset = InsetSectionDefaults.Inset
+private val RowMinHeight = InsetSectionDefaults.RowMinHeight
 private val NameStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
 private val BadgeStyle = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp)
 private val DetailStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp)
@@ -129,39 +134,39 @@ internal fun SignedInDevicesContent(
     var confirming by remember { mutableStateOf<Confirming?>(null) }
     val description = stringResource(R.string.profile_devices_intro)
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Margin, end = Margin, top = 20.dp, bottom = 24.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(start = Margin, end = Margin, top = 20.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(25.dp),
     ) {
         when (load) {
-            DevicesLoad.Loading -> Section(footer = description) {
+            DevicesLoad.Loading -> InsetSection(footer = description) {
                 Box(Modifier.fillMaxWidth().heightIn(min = RowMinHeight), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    NuphosSpinner(Modifier.size(20.dp))
                 }
             }
-            DevicesLoad.SignInAgain -> Section(footer = description) {
+            DevicesLoad.SignInAgain -> InsetSection(footer = description) {
                 Column(Modifier.padding(horizontal = Inset, vertical = 15.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.profile_devices_sign_in_again_title), style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
                     Text(stringResource(R.string.profile_devices_sign_in_again_body), style = IosText.footnote, color = LocalMuted.current)
                 }
-                RowDivider()
-                ActionRow(stringResource(R.string.profile_sign_out_and_sign_in_again), IosColor.link, onClick = onSignInAgain)
+                InsetDivider()
+                InsetActionRow(stringResource(R.string.profile_sign_out_and_sign_in_again), IosColor.link, onClick = onSignInAgain)
             }
-            DevicesLoad.Failed -> Section {
+            DevicesLoad.Failed -> InsetSection {
                 Text(stringResource(R.string.profile_devices_load_failed), Modifier.padding(horizontal = Inset, vertical = 15.dp),
                     style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
-                RowDivider()
-                ActionRow(stringResource(R.string.profile_retry), IosColor.link, onClick = onRetry)
+                InsetDivider()
+                InsetActionRow(stringResource(R.string.profile_retry), IosColor.link, onClick = onRetry)
             }
             is DevicesLoad.Ready -> {
-                Section(footer = description) {
+                InsetSection(footer = description) {
                     load.sessions.forEachIndexed { index, session ->
-                        if (index > 0) RowDivider()
+                        if (index > 0) InsetDivider()
                         DeviceRow(session, now, enabled = !busy, onSignOut = { confirming = Confirming(session) })
                     }
                 }
                 if (load.sessions.any { it.current != true }) {
-                    Section(footer = notice, footerTag = "devices-notice") {
-                        ActionRow(stringResource(R.string.profile_devices_sign_out_all), IosColor.destructive, enabled = !busy) {
+                    InsetSection(footer = notice, footerTag = "devices-notice") {
+                        InsetActionRow(stringResource(R.string.profile_devices_sign_out_all), IosColor.destructive, enabled = !busy) {
                             confirming = Confirming(null)
                         }
                     }
@@ -191,51 +196,14 @@ private data class Confirming(val session: SignInSession?)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConfirmSheet(title: String, message: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag("devices-confirm")) {
             Text(title, Modifier.padding(horizontal = 24.dp), style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
             Text(message, Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp, bottom = 12.dp), style = IosText.subheadline, color = LocalMuted.current)
-            ActionRow(stringResource(R.string.sign_out), IosColor.destructive, Modifier.testTag("devices-confirm-sign-out"), inset = 24.dp, onClick = onConfirm)
-            ActionRow(stringResource(R.string.cancel), MaterialTheme.colorScheme.onSurface, Modifier.testTag("devices-confirm-cancel"), inset = 24.dp, onClick = onDismiss)
+            InsetActionRow(stringResource(R.string.sign_out), IosColor.destructive, Modifier.testTag("devices-confirm-sign-out"), inset = 24.dp, onClick = onConfirm)
+            InsetActionRow(stringResource(R.string.cancel), MaterialTheme.colorScheme.onSurface, Modifier.testTag("devices-confirm-cancel"), inset = 24.dp, onClick = onDismiss)
         }
     }
-}
-
-@Composable
-private fun Section(footer: String? = null, footerTag: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column {
-        Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxWidth(), content = content)
-        }
-        if (footer != null) Text(
-            footer,
-            Modifier.padding(start = Inset, end = Inset, top = 10.dp).then(if (footerTag != null) Modifier.testTag(footerTag) else Modifier),
-            style = IosText.footnote,
-            color = LocalMuted.current,
-        )
-    }
-}
-
-@Composable
-private fun RowDivider() = HorizontalDivider(Modifier.padding(horizontal = Inset), thickness = 0.5.dp, color = IosColor.separator)
-
-/** A whole-row button, as a `Button` row in an iOS List. */
-@Composable
-private fun ActionRow(
-    label: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    inset: Dp = Inset,
-    onClick: () -> Unit,
-) {
-    Text(
-        label,
-        modifier.fillMaxWidth().heightIn(min = RowMinHeight).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .wrapContentHeight().padding(horizontal = inset).alpha(if (enabled) 1f else 0.4f),
-        style = IosText.body,
-        color = color,
-    )
 }
 
 @Composable

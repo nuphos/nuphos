@@ -77,7 +77,7 @@ struct HomeView: View {
     }
     /// Collapsed, an open chat, question or board is on top even before a list is on screen to select it.
     private var compactColumn: Binding<NavigationSplitViewColumn> {
-        Binding(get: { openChat != nil || inbox?.selected != nil || boards?.selectedId != nil ? .detail : .sidebar }) { column in
+        Binding(get: { openChat != nil || (sizeClass == .regular && inbox?.selected != nil) || boards?.selectedId != nil ? .detail : .sidebar }) { column in
             // Back from a Bot's Task also reports the sidebar; it returns to the Bot chat.
             guard column == .sidebar, !showBotTask else { return }
             openChat = nil
@@ -98,9 +98,13 @@ struct HomeView: View {
     @State private var chatReader = UUID()
     @State private var conversationReader = UUID()
 
+    private var sheetUp: Bool {
+        showProfile || showNewBot || showNewTask || showNewGroupChat || workspacePage != nil
+            || PushNotifications.shared.pendingPlan != nil
+    }
+
     private var canOfferUpdate: Bool {
-        firstBotChat == nil && page.isHomeList && openChat == nil && openAfterSheet == nil
-            && !showProfile && !showNewBot && !showNewTask && !showNewGroupChat && workspacePage == nil
+        firstBotChat == nil && page.isHomeList && openChat == nil && openAfterSheet == nil && !sheetUp
     }
 
     var body: some View {
@@ -551,6 +555,7 @@ struct HomeView: View {
         AgentPage(page: .constant(tab),
                   openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
                   insetSelection: hasSideBySideLayout,
+                  holdsAlerts: sheetUp,
                   dismissDrawer: usesConversationDrawer ? { visibleColumns = .detailOnly } : nil)
 
     }

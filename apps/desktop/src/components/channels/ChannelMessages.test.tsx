@@ -114,6 +114,27 @@ test('a link to an earlier post opens the chat with it drawn', () => {
   chat.close()
 })
 
+test('a link that starts a reply waits for its post to load, then quotes it once', () => {
+  const replies: AgentMessageReply[] = []
+
+  openChannelAtPost('reply-1', 'm3', { reply: true })
+  const chat = open('reply-1', posts.slice(50), (reply) => replies.push(reply))
+
+  assert.deepEqual(replies, [])
+  chat.render('reply-1', posts)
+  chat.render('reply-1', [...posts])
+  assert.deepEqual(replies, [{ id: 'm3', authorName: 'Mei', text: 'Post 3' }])
+  chat.close()
+})
+
+test('a link that only opens a post starts no reply', () => {
+  const replies: AgentMessageReply[] = []
+
+  openChannelAtPost('reply-2', 'm3')
+  open('reply-2', posts, (reply) => replies.push(reply)).close()
+  assert.deepEqual(replies, [])
+})
+
 test('posts that arrive after the chat opens are drawn from the latest', () => {
   const chat = open('c3', [])
 

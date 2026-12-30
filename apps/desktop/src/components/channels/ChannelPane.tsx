@@ -10,6 +10,7 @@ import { ChatColumn } from '../agent/panel/ChatColumn'
 import { Composer } from '../agent/panel/Composer'
 import { composerDraftKey } from '../agent/panel/composerDrafts'
 import { FileDropZone } from '../agent/panel/FileDropZone'
+import { JumpToLatestButton } from '../agent/panel/JumpToLatestButton'
 import { useConversationRead } from '../agent/panel/useConversationRead'
 import {
   VisualizePromptContext,
@@ -28,6 +29,7 @@ import { consumeChannelSeed, useChannelSeed } from './channelSeed'
 import { ChannelTitlebar } from './ChannelTitlebar'
 import { GroupBotDetails } from './GroupBotDetails'
 import { OnboardingConnectorActions } from './OnboardingConnectorActions'
+import { useCaughtUp } from './postJump'
 import { sendingPost, stillSending } from './sendingPosts'
 import { toolApprovalRows } from './toolApprovalRows'
 import { useBotChatCards } from './useBotChatCards'
@@ -74,9 +76,7 @@ export function ChannelPane({
   /** Opens the settings where the team's computers and their agents are kept. */
   onOpenAgentSettings?: () => void
 }) {
-  const { detail, chat, agents, refresh } = useChannel(teamId, channelId)
-
-  useConversationRead(channelId, visible)
+  const { detail, chat, agents, refresh } = useChannel(teamId, channelId, visible)
   const [restore, setRestore] = useState<AgentPromptSeed | null>(null)
   const unsent = useRef<{ key: string; id: string } | null>(null)
   const [sending, setSending] = useState<AgentPersistedMessage[]>([])
@@ -102,6 +102,7 @@ export function ChannelPane({
   )
   const { canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned)
 
+  useConversationRead(channelId, visible, useCaughtUp(channelId, scrollRef))
   useBotDesktops(teamId, channelId, bot, botState, botOwned)
   const stored = detail?.messages ?? []
   const pending = stillSending(stored, sending)
@@ -110,7 +111,7 @@ export function ChannelPane({
   const allMessages = [...stored, ...pending]
   const liveVoice = useLiveVoiceTranscript(channelId, allMessages, Boolean(detail))
   const messages = liveVoice.visible
-  const stickToBottom = useStickToBottom(scrollRef, composer)
+  const { stickToBottom, jump } = useStickToBottom(scrollRef, composer, messages)
   const questions = useBotChatQuestions(
     teamId,
     bot,
@@ -188,49 +189,53 @@ export function ChannelPane({
       />
       <HeaderEdge className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div
-            ref={scrollRef}
-            className="min-h-0 flex-1 overflow-y-auto scrollbar-thin pt-8 selectable"
-          >
-            <ChatColumn>
-              {/* A Bot already writing its first message needs no introduction. */}
-              {detail &&
-                messages.length === 0 &&
-                !liveVoice.deferredCount &&
-                !preparingFirstReply &&
-                !fallbackBot && (
-                  <ChannelEmptyState
-                    faces={detail.faces}
-                    title={title}
-                    bot={Boolean(bot)}
-                    banner={questions.banner}
-                    onOpenEarlier={
-                      earlier && bot ? () => (onOpenTask ?? onOpenSession)(bot) : undefined
-                    }
-                  />
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div
+              ref={scrollRef}
+              className="min-h-0 flex-1 overflow-y-auto scrollbar-thin pt-8 selectable"
+            >
+              <ChatColumn>
+                {/* A Bot already writing its first message needs no introduction. */}
+                {detail &&
+                  messages.length === 0 &&
+                  !liveVoice.deferredCount &&
+                  !preparingFirstReply &&
+                  !fallbackBot && (
+                    <ChannelEmptyState
+                      faces={detail.faces}
+                      title={title}
+                      bot={Boolean(bot)}
+                      banner={questions.banner}
+                      onOpenEarlier={
+                        earlier && bot ? () => (onOpenTask ?? onOpenSession)(bot) : undefined
+                      }
+                    />
+                  )}
+                {detail && (
+                  <VisualizePromptContext.Provider value={prompt.actions}>
+                    <ChannelMessages
+                      {...{ messages, agents, teamId, channelId, onOpenNuphosLink, fallbackBot }}
+                      events={detail.timelineEvents ?? []}
+                      viewerId={user.id}
+                      onOpenBot={openBot}
+                      extraRows={[...questions.rows, ...approvals, ...cards]}
+                      hideTyping={liveVoice.callActive}
+                      voiceTranscriptHeld={liveVoice.deferredCount > 0}
+                      scrolledUp={jump !== null}
+                      onReply={
+                        detail.readOnly
+                          ? undefined
+                          : (reply) => {
+                              setReplying(reply)
+                              focusComposer()
+                            }
+                      }
+                    />
+                  </VisualizePromptContext.Provider>
                 )}
-              {detail && (
-                <VisualizePromptContext.Provider value={prompt.actions}>
-                  <ChannelMessages
-                    {...{ messages, agents, teamId, channelId, onOpenNuphosLink, fallbackBot }}
-                    events={detail.timelineEvents ?? []}
-                    viewerId={user.id}
-                    onOpenBot={openBot}
-                    extraRows={[...questions.rows, ...approvals, ...cards]}
-                    hideTyping={liveVoice.callActive}
-                    voiceTranscriptHeld={liveVoice.deferredCount > 0}
-                    onReply={
-                      detail.readOnly
-                        ? undefined
-                        : (reply) => {
-                            setReplying(reply)
-                            focusComposer()
-                          }
-                    }
-                  />
-                </VisualizePromptContext.Provider>
-              )}
-            </ChatColumn>
+              </ChatColumn>
+            </div>
+            {jump && <JumpToLatestButton {...jump} />}
           </div>
           <ChatColumn>
             {/* Inset the composer past the faces on both sides. */}

@@ -1,9 +1,8 @@
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { deleteTeamBoxes } from '@/lib/agent/devices/box-delete'
+import { deleteTeamWithBoxes } from '@/lib/agent/devices/box-delete'
 import { stopTeamTurns } from '@/lib/agent/devices/revoked-turns'
-import { listTeamBoxes } from '@/lib/agent/devices/store'
 import { revokeDepartedMember } from '@/lib/byos/departing-member'
 import { OPENAB_PROVIDERS } from '@/lib/claude-code-preview/runtime-provider'
 import { extractEmailDomain, hasPublicEmailDomain, isPublicEmailDomain } from '@/lib/email-domains'
@@ -168,7 +167,7 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
     requireTeamRole('ADMINISTRATOR'),
     zv('json', updateTeamMemberRoleSchema),
     async (c) => {
-      const memberId = c.req.param('memberId')
+      const memberId = c.req.param('memberId').toLowerCase()
 
       if (!ObjectId.isValid(memberId)) {
         throw new AppError(400, 'invalid_id', `Invalid memberId: ${memberId}`)
@@ -197,7 +196,7 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
   )
 
   router.handle('teams.members.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
-    const memberId = c.req.param('memberId')
+    const memberId = c.req.param('memberId').toLowerCase()
 
     if (!ObjectId.isValid(memberId)) {
       throw new AppError(400, 'invalid_id', `Invalid memberId: ${memberId}`)
@@ -231,14 +230,12 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
   // Disband the whole team. Owner-only (enforced inside deleteTeam); the
   // ADMINISTRATOR gate just rejects non-admins early with a clean 403.
   router.handle('teams.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
-    const boxes = await listTeamBoxes(c.get('teamId'))
-    const result = await deleteTeam(c.get('teamId'), c.get('userId'), stopTeamTurns)
+    const teamId = c.get('teamId')
+    const result = await deleteTeamWithBoxes(teamId, () =>
+      deleteTeam(teamId, c.get('userId'), stopTeamTurns),
+    )
 
-    if (result === 'deleted') {
-      await deleteTeamBoxes(c.get('teamId'), boxes)
-
-      return c.body(null, 204)
-    }
+    if (result === 'deleted') return c.body(null, 204)
     if (result === 'team_not_found') {
       throw new AppError(404, 'team_not_found', 'Team not found')
     }

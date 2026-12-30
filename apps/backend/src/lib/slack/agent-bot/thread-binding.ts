@@ -1,4 +1,5 @@
 import { clipTranscriptText } from '@/lib/agent/thread-transcript'
+import { shownText } from '@/lib/secrets/shown-text'
 import {
   LEGACY_SELF_BINDING,
   LIVE_SLACK_THREAD,
@@ -27,9 +28,6 @@ export async function bindSlackAgentThread(data: {
   // addressing judge can tell a reply to the alert from teammates discussing
   // it — without this, a notification thread's first reply has no history.
   rootText?: string
-  // Untruncated text handed to the thread's own first turn. Set only when
-  // sessionId is a fresh fork that has no transcript to read from.
-  notificationContext?: string
 }): Promise<SlackAgentThread> {
   const rootKey = {
     slackWorkspaceId: data.slackWorkspaceId,
@@ -74,14 +72,11 @@ export async function bindSlackAgentThread(data: {
             {
               ts: data.slackThreadTs,
               authorName: 'Nuphos',
-              text: clipTranscriptText(data.rootText, { fromBot: true }),
+              text: clipTranscriptText(await shownText(data.rootText), { fromBot: true }),
               fromBot: true,
             },
           ],
         }
-      : {}),
-    ...(data.notificationContext?.trim()
-      ? { notificationContext: data.notificationContext.trim() }
       : {}),
     createdAt: now,
     lastActiveAt: now,

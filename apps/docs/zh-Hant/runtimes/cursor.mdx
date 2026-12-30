@@ -38,7 +38,7 @@ curl https://cursor.com/install -fsS | bash
     開啟**設定** → **電腦**（**⌘⇧E**，Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
   </Step>
   <Step title="開始登入">
-    選擇 **+** → **Cursor**（或**登入 Cursor**），或選取呈現灰色的 Cursor 圖示並選擇**登入**。
+    選擇 **+** → **Cursor**（或**登入 Cursor**），或打開卡片上的執行環境清單，選取 Cursor 並選擇**登入**。
   </Step>
   <Step title="在 cursor.com 核准存取">
     開啟 Nuphos 顯示的 Cursor 登入連結並在瀏覽器核准存取，Nuphos 會自動偵測完成狀態。
@@ -49,7 +49,7 @@ curl https://cursor.com/install -fsS | bash
 
 ### 沿用終端機登入
 
-Nuphos 會以檔案儲存模式執行 Cursor（macOS 為 `~/.cursor/auth.json`，Linux 為 `~/.config/cursor/auth.json`）。若終端機中的 Cursor CLI 已將登入保存在該檔案中，Nuphos 會自動連結，同時保持設定隔離；若你的終端機 CLI 是將登入存放在作業系統鑰匙圈而非檔案中，請在 Nuphos 內登入一次。在 Nuphos 登出只會移除連結，不會影響你的終端機登入。
+Nuphos 會以檔案儲存模式執行 Cursor（macOS 為 `~/.cursor/auth.json`，Linux 為 `~/.config/cursor/auth.json`）。若在 Nuphos 第一次設定這台電腦上的 Agent 時，終端機中的 Cursor CLI 就已將登入保存在該檔案中，Nuphos 會自動連結，同時保持設定隔離；若你的終端機 CLI 是將登入存放在作業系統鑰匙圈而非檔案中，請在 Nuphos 內登入一次。之後用 **+** 加入的執行環境一開始是未登入的。在 Nuphos 登出只會移除連結，不會影響你的終端機登入。這兩種情況要沿用存在檔案中的終端機登入時，如果卡片上還有該執行環境就先移除，再用 **+** 加入，然後選擇**使用這台電腦的登入**。
 
 ## 模型、用量與限制
 
@@ -65,7 +65,7 @@ Nuphos 會以檔案儲存模式執行 Cursor（macOS 為 `~/.cursor/auth.json`�
     Nuphos 目前僅在 macOS 與 Linux 支援將 Cursor 作為本機執行環境。請改在 macOS／Linux 電腦或 Nuphos 提供的電腦上執行 Cursor。
   </Accordion>
   <Accordion title="Nuphos 沒有偵測到我終端機裡的 Cursor 登入">
-    Nuphos 只會連結以檔案儲存的終端機憑證（macOS 為 `~/.cursor/auth.json`，Linux 為 `~/.config/cursor/auth.json`）。若終端機登入存放在作業系統鑰匙圈中，請直接在 Nuphos 登入一次。
+    Nuphos 只會連結以檔案儲存的終端機憑證（macOS 為 `~/.cursor/auth.json`，Linux 為 `~/.config/cursor/auth.json`），而且只有在第一次設定這台電腦上的 Agent 時憑證就已存在，才會自行連結。在那之後，如果卡片上還有 Cursor 執行環境就先移除，再用 **+** 加入，然後選擇**使用這台電腦的登入**。若終端機登入存放在作業系統鑰匙圈中，請直接在 Nuphos 登入一次。
   </Accordion>
   <Accordion title="出現「The Nuphos tools could not start」">
     請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。

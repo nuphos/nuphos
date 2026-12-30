@@ -7,6 +7,7 @@ import path from 'node:path'
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { codexOwnerHome } from './agent-home.ts'
+import { deleteOwnKeychainEntry } from './claude-keychain.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
@@ -101,14 +102,13 @@ export class OwnAgents {
   private readonly listed: Set<LocalAgentProvider>
   /** Removed by someone, so a provider in the environment does not list them again. */
   private removed = new Set<LocalAgentProvider>()
+  private readonly removals = new Map<string, Promise<void>>()
   private readonly deps: LocalRuntimeControllerDeps
   private readonly host: OwnAgentHost
   private readonly fixed: boolean
   private userId: string | null = null
-  /**
-   * A provider that is not listed is only read, so the app can offer the computer's own sign-in.
-   * `fixed`: an added agent's controller, which lists its one provider.
-   */
+  /** A provider that is not listed is only read, so the app can offer the computer's own sign-in.
+   *  `fixed`: an added agent's controller, which lists its one provider. */
   constructor(
     deps: LocalRuntimeControllerDeps,
     host: OwnAgentHost,
@@ -188,7 +188,7 @@ export class OwnAgents {
   async request(method: OwnAgentMethod, provider: unknown, userId: string): Promise<unknown> {
     const agent = ownProvider(provider)
 
-    if (method === 'remove') await this.remove(agent, userId)
+    if (method === 'remove') await this.removeOnce(agent, userId)
     else if (method === 'reset') await this.reset(agent, userId)
     else if (method === 'adopt') await this.adopt(agent, userId)
     // A sign-in from Nuphos finished: listed signed in now rather than at the next check.
@@ -201,24 +201,64 @@ export class OwnAgents {
     writeOwnAgents(userDir(this.deps.dataDir(), userId), this.listed, this.removed)
   }
 
-  /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
-  private async remove(provider: LocalAgentProvider, userId: string) {
-    const dir = userDir(this.deps.dataDir(), userId)
-    const env = await this.deps.userEnv()
+  /** Runs `work` with the agent stopped, then reads the computer's own CLI again, for the app to
+   *  offer its sign-in. A failure also starts the agent again, and that of `work` is reported. */
+  private async stoppedThenRefresh<T>(provider: LocalAgentProvider, work: () => Promise<T>) {
+    const refresh = () => this.host.refresh(false, [provider])
+    const result = await this.host.whileStopped(provider, work).catch(async (error: unknown) => {
+      await refresh().catch(() => null)
+      throw error
+    })
 
-    this.listed.delete(provider)
-    this.removed.add(provider)
-    this.save(userId)
-    await this.host.whileStopped(provider, async () => {
+    await refresh()
+
+    return result
+  }
+
+  /** A removal joins a running one of the same person and agent, as its own would see the agent
+   *  half removed. Not once the agent was added back: that one needs a removal of its own. */
+  private removeOnce(provider: LocalAgentProvider, userId: string) {
+    const key = `${userId}/${provider}`
+    const pending = this.listed.has(provider) ? undefined : this.removals.get(key)
+
+    if (pending) return pending
+    const latest = (): boolean => this.removals.get(key) === running
+    const running: Promise<void> = this.remove(provider, userId, latest).finally(
+      () => latest() && this.removals.delete(key),
+    )
+
+    this.removals.set(key, running)
+
+    return running
+  }
+
+  /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
+  private async remove(provider: LocalAgentProvider, userId: string, latest: () => boolean) {
+    const dir = userDir(this.deps.dataDir(), userId)
+
+    // Unlisted before the stop: the backend does not save a later status that differs only in its
+    // inventory. Nothing is awaited up to the stop, so a user switch waits for this removal.
+    const wasListed = this.listed.delete(provider)
+
+    await this.stoppedThenRefresh(provider, async () => {
+      // First, and it can fail: then the agent keeps its files, listed unless removed again since.
+      try {
+        await deleteOwnKeychainEntry(provider, path.join(dir, agentHomeName(provider)))
+      } catch (error) {
+        if (wasListed && latest()) this.listed.add(provider)
+        // A removal of another agent may have saved the list without this one.
+        this.save(userId)
+        throw error
+      }
+      this.removed.add(provider)
+      this.save(userId)
       // Async: a home can hold many files, and a sync delete would stall the tunnel.
       await rm(path.join(dir, agentHomeName(provider)), { recursive: true, force: true })
       await rm(path.join(dir, `openab-home-${provider}`), { recursive: true, force: true })
       if (provider === 'claude-code') writeVaultRef(dir, null)
       if (isAgent(provider)) await this.deps.providerKeys?.delete(providerAccount(dir, provider))
-      deleteOwnerLogin(this.deps, provider, env)
+      deleteOwnerLogin(this.deps, provider, await this.deps.userEnv())
     })
-    // Read the computer's own CLI again, so the app can offer its sign-in.
-    await this.host.refresh(false, [provider])
   }
 
   /** Signs the agent out but keeps it: its settings, sessions and workspace stay. */
@@ -227,20 +267,22 @@ export class OwnAgents {
     const home =
       prepareHomeFor(this.deps, provider, userId, env) ??
       userDir(this.deps.dataDir(), userId, agentHomeName(provider))
-    const left = await this.host.whileStopped(provider, () => {
+    const left = await this.stoppedThenRefresh(provider, async () => {
+      // First, and it can fail: then nothing is signed out.
+      await deleteOwnKeychainEntry(provider, home)
       deleteAgentCredentials(provider, home)
       deleteOwnerLogin(this.deps, provider, env)
 
       return credentialsLeft(provider, home, this.deps)
     })
 
-    await this.host.refresh(false, [provider])
     if (left) throw left
   }
 
   /** Lists the agent again with the sign-in the computer's own CLI has. */
   private async adopt(provider: LocalAgentProvider, userId: string) {
     if (!(await this.signedIn(provider, false))) throw new Error('The runtime is not signed in yet')
+    if (userId !== this.userId) throw new Error('The signed-in user changed')
     this.listed.add(provider)
     this.removed.delete(provider)
     this.save(userId)

@@ -13,7 +13,7 @@ import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { drainAgentProducers } from '@/lib/agent/producer-drain'
-import { runtimeRestarted } from '@/lib/agent/undelivered-send'
+import { LOST_TURN, lostTurn } from '@/lib/agent/lost-turn'
 import * as lifecycle from '@/lib/lifecycle'
 import { replicaId } from '@/lib/redis'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -441,7 +441,7 @@ test('a turn whose reattach gives up counts as cut off', async () => {
   session.reattached = reattachAfterTransportLoss(session, session.client, [0, 0], instant)
 
   try {
-    expect(await runtimeRestarted({ teamId: 'team', targetSessionId: 'conv' })).toBe(true)
+    expect(await lostTurn({ teamId: 'team', targetSessionId: 'conv' })).toBe(LOST_TURN)
   } finally {
     warn.mockRestore()
   }
@@ -452,7 +452,7 @@ test('a turn whose session another holder took is not counted as cut off', async
   attachment = { openabSessionId: 'sess-2', runtimeUrl: endpoint.url }
   session.reattached = reattachAfterTransportLoss(session, session.client, [0], instant)
 
-  expect(await runtimeRestarted({ teamId: 'team', targetSessionId: 'conv' })).toBe(false)
+  expect(await lostTurn({ teamId: 'team', targetSessionId: 'conv' })).toBeUndefined()
 })
 
 test('a blip the next attempt recovers from reports nothing', async () => {

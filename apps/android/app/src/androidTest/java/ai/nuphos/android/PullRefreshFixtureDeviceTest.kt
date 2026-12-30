@@ -227,6 +227,8 @@ class PullRefreshFixtureDeviceTest {
 
     // The history list only: chats, Bots, open questions and the Archived list are read from the same path.
     private fun isHistory(request: okhttp3.Request) = request.url.encodedPath == "/agent/conversations" &&
+        // One read of the list is one `mine` read; `shared` follows it.
+        request.url.queryParameter("scope") == "mine" &&
         request.url.queryParameterNames.none { it in setOf("kind", "bots", "pendingDecision") } &&
         request.url.queryParameter("sort") != "archived"
     private fun historyReads() = requests.count(::isHistory)
@@ -471,7 +473,11 @@ class PullRefreshFixtureDeviceTest {
         assertTrue(reads.isNotEmpty())
         assertTrue(reads.all { it.url.queryParameter("sort") == "activity" && it.url.queryParameter("scope") == "mine" && it.url.queryParameter("archived") == "exclude" })
         shot("activity-order-light")
-        compose.runOnIdle { state(store, "hasMore").value = true }
+        compose.runOnIdle {
+            state(store, "hasMore").value = true
+            // A page that failed leaves its cursor to ask for again.
+            ai.nuphos.android.session.AgentStore::class.java.getDeclaredField("nextCursor").also { it.isAccessible = true }.set(store, "activity-cursor")
+        }
         runBlocking(Dispatchers.Main) { store.loadMore() }
         val page = requests.last(::isHistory)
         assertEquals("activity-cursor", page.url.queryParameter("cursor"))

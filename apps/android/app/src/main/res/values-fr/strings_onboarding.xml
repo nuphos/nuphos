@@ -130,14 +130,15 @@
     <string name="onboarding_ai_plan_pi">Clé d’API ou connexion d’un fournisseur de modèles</string>
     <string name="onboarding_ai_plan_cursor">Compte Cursor</string>
     <string name="onboarding_ai_plan_codebuddy">Compte CodeBuddy</string>
-    <string name="onboarding_ai_plan_minimax">Compte MiniMax global</string>
+    <string name="onboarding_ai_plan_minimax">Compte MiniMax</string>
     <string name="onboarding_ai_plan_copilot">Abonnement GitHub Copilot</string>
     <string name="onboarding_ai_plan_omp">Clé d’API ou connexion d’un fournisseur de modèles</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">Préparation de votre ordinateur…</string>
     <string name="onboarding_ai_retry">Réessayer</string>
     <string name="onboarding_ai_nosub_title">Abonnements IA</string>
-    <string name="onboarding_ai_nosub_detail">Nuphos n’inclut pas d’utilisation d’IA. Vos Bots utilisent votre propre abonnement. Une fois que vous en avez un, revenez ici pour le connecter.</string>
+    <string name="onboarding_ai_nosub_detail">Vos Bots peuvent démarrer avec OpenCode sur votre ordinateur gratuit, qui inclut une utilisation d’IA gratuite limitée. Pour utiliser votre propre abonnement, connectez-vous depuis Ordinateurs et runtimes une fois que vous en avez un.</string>
+    <string name="onboarding_ai_nosub_free">Commencer avec OpenCode gratuit</string>
     <string name="onboarding_ai_nosub_back">Retour</string>
     <string name="onboarding_ai_gpt_title">Activez d’abord la connexion par code d’appareil</string>
     <string name="onboarding_ai_gpt_detail">Un réglage à faire une seule fois dans ChatGPT. Environ une minute.</string>

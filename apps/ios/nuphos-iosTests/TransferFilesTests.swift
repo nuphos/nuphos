@@ -1,5 +1,6 @@
-import Foundation
 import Testing
+import UIKit
+@testable import MarkdownView
 @testable import nuphos_ios
 
 /// A file opened once opens again from disk: no re-signed link, no download,
@@ -9,17 +10,23 @@ enum TransferFilesTests {
         await reopensFromDiskWithoutTheNetwork()
         await fetchesOnlyWhatIsMissing()
         await opensACopyOffline()
+        await clearingDropsADownloadUnderWay()
         keepsTheCopiesBounded()
+        await clearsAnExportedFile()
+        clearsTheTemporaryFolder()
         print("Transfer file cache passed")
     }
 
     /// Counts every request and answers it with the file's id.
     final class Store: URLProtocol {
         nonisolated(unsafe) static var requests: [String] = []
+        /// Runs while a download is under way, before its answer.
+        nonisolated(unsafe) static var beforeAnswer: (() -> Void)?
         override class func canInit(with request: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
         override func startLoading() {
             Store.requests.append(request.url!.path)
+            Store.beforeAnswer?()
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(request.url!.path.utf8))
@@ -83,7 +90,7 @@ enum TransferFilesTests {
         _ = await open([pdf], pdf, links, root)
         #expect(links.reads == 2 && Store.requests.count == 3, "a second PDF open makes no request")
 
-        TransferFiles.clear(root)
+        TransferFiles.clear([root])
         _ = await open([pdf], pdf, links, root)
         #expect(links.reads == 3 && Store.requests.count == 4, "after sign-out clears the copies, a file is fetched again")
     }
@@ -114,6 +121,18 @@ enum TransferFilesTests {
         } catch { Issue.record("unexpected \(error)") }
     }
 
+    private static func clearingDropsADownloadUnderWay() async {
+        let root = root()
+        let a = file("img-a", "a.png")
+        let links = Links([a])
+        Store.beforeAnswer = { TransferFiles.clear([root]) }
+        let late = try? await TransferFiles.localCopies(of: [a], tapped: a, links: { try links.read() }, root: root, session: session)
+        Store.beforeAnswer = nil
+        #expect(late == nil && !FileManager.default.fileExists(atPath: root.path), "a download that ends after the copies were cleared leaves none")
+        let locals = await open([a], a, links, root)
+        #expect(locals.count == 1, "the file downloads again after that")
+    }
+
     private static func keepsTheCopiesBounded() {
         let root = root()
         for (i, id) in ["old", "mid", "new"].enumerated() {
@@ -126,5 +145,36 @@ enum TransferFilesTests {
         TransferFiles.trim(root, keeping: ["old"], limit: 10_000)
         let left = (try? FileManager.default.contentsOfDirectory(atPath: root.path).sorted()) ?? []
         #expect(left == ["new", "old"], "the oldest copies go, except ones being shown: \(left)")
+    }
+    @MainActor private static func clearsAnExportedFile() {
+        let name = "\(UUID().uuidString).csv"
+        let screen = UIViewController()
+        FileExporter.export(Data("a,b".utf8), fileName: name, from: screen.view)
+        #expect(inTemporaryFolder(name), "an export writes a file for the picker")
+        TransferFiles.clear()
+        #expect(!inTemporaryFolder(name), "an exported file is cleared with the other copies")
+    }
+
+    /// Copies kept directly in the temporary folder go too; any other file there stays.
+    private static func clearsTheTemporaryFolder() {
+        let id = UUID().uuidString
+        let dropped = ["\(id).pdf", id, "sent-photos/\(id).jpg", "MarkdownViewExport/\(id).csv"]
+        let kept = "other-\(id).txt"
+        for path in dropped + [kept] {
+            let url = FileManager.default.temporaryDirectory.appending(path: path)
+            try! FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try! Data("a".utf8).write(to: url)
+        }
+        defer { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appending(path: kept)) }
+        TransferFiles.clear()
+        let left = (dropped + [kept]).filter {
+            FileManager.default.fileExists(atPath: FileManager.default.temporaryDirectory.appending(path: $0).path)
+        }
+        #expect(left == [kept], "left in the temporary folder: \(left)")
+    }
+
+    private static func inTemporaryFolder(_ name: String) -> Bool {
+        let paths = FileManager.default.enumerator(atPath: FileManager.default.temporaryDirectory.path)
+        return paths?.contains { ($0 as? String)?.hasSuffix(name) == true } == true
     }
 }

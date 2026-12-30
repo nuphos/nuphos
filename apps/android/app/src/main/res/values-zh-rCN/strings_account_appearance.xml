@@ -6,4 +6,8 @@
     <string name="account_integrations">集成服务</string>
     <string name="account_connectors">连接器</string>
     <string name="account_signed_in_accounts">已登录的账号</string>
+    <string name="account_theme">主题</string>
+    <string name="account_theme_system">跟随系统</string>
+    <string name="account_theme_light">浅色</string>
+    <string name="account_theme_dark">深色</string>
 </resources>

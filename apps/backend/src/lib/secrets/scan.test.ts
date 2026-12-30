@@ -457,6 +457,8 @@ describe('scanner regressions', () => {
     ['a dashed run', 'x-y'],
     ['JWT prefixes', 'eyJ-'],
     ['JWT prefixes before a dot', 'eyJaaaa-'],
+    ['JWT headers', 'eyJhbGciOi'],
+    ['skills token prefixes', 'nuphos-runtime-skills-v1'],
     ['unclosed PEM headers', '-----BEGIN RSA PRIVATE KEY-----\n'],
   ])(
     '1 MB of %s scans in linear time',

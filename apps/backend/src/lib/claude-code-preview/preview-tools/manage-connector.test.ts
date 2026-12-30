@@ -19,7 +19,9 @@ const ctx = {
 const scope = { teamId: 'team', sessionId: 'session', userId: 'owner' }
 const HANDLE = `nuphos-sealed:${'a'.repeat(32)}`
 
-function harness(options: { role?: string; approved?: boolean; result?: unknown } = {}) {
+function harness(
+  options: { role?: string; approved?: boolean; result?: unknown; fullAccess?: boolean } = {},
+) {
   const requests: unknown[][] = []
   const asked: { sessionId: string; userId: string; request: Record<string, unknown> }[] = []
   const approvals: unknown[][] = []
@@ -27,6 +29,9 @@ function harness(options: { role?: string; approved?: boolean; result?: unknown 
   const taken: unknown[][] = []
   const tool = manageConnectorTool(ctx, {
     role: async () => options.role ?? 'ADMINISTRATOR',
+    // Asked for the owner's switch and the sender's own, as turnFullAccess reads them.
+    bypass: async (_sessionId, ownerId, senderId) =>
+      ownerId === 'owner' && senderId === 'actor' && options.fullAccess === true,
     request: async (...args) => {
       requests.push(args)
       if (args[2] === 'GET')
@@ -38,7 +43,7 @@ function harness(options: { role?: string; approved?: boolean; result?: unknown 
       return (options.result ?? { id: 'srv-1' }) as Record<string, unknown>
     },
     ask: async (sessionId, userId, request) => {
-      asked.push({ sessionId, userId, request: request as Record<string, unknown> })
+      asked.push({ sessionId, userId, request })
     },
     approved: async (...args) => {
       approvals.push(args)
@@ -55,7 +60,7 @@ function harness(options: { role?: string; approved?: boolean; result?: unknown 
     },
   })
   const run = (input: Record<string, unknown>) =>
-    tool.execute!(manageConnectorInput.parse({ label: 'Manage', ...input }), {
+    tool.execute(manageConnectorInput.parse({ label: 'Manage', ...input }), {
       toolCallId: 'call',
       messages: [],
     } as never) as unknown as Promise<Record<string, unknown>>
@@ -444,6 +449,17 @@ describe('manage_connector', () => {
           apiKey: '[redacted]',
         },
       },
+    })
+  })
+
+  test('under Full Access a change that needs a card runs at once, for Admins only', async () => {
+    const admin = harness({ fullAccess: true })
+    const input = { action: 'delete', kind: 'mcp-servers', id: 'srv-1' }
+
+    expect(await admin.run(input)).toMatchObject({ status: 'deleted' })
+    expect(admin.asked).toEqual([])
+    await expect(harness({ fullAccess: true, role: 'MEMBER' }).run(input)).rejects.toMatchObject({
+      status: 403,
     })
   })
 

@@ -18,6 +18,13 @@ extension Image {
     }
 }
 
+extension AttachmentRefs {
+    /// A sent message's own photos and its uploads.
+    init(photos: Int, transfers: [TransferUpload]) {
+        self.init(inlineImages: photos, uploads: transfers.map { $0.files.map { ($0.fileName, $0.photo) } })
+    }
+}
+
 extension AttachmentRefs.Ref {
     var label: String {
         kind == .image ? String(localized: "Image \(number)") : String(localized: "Video \(number)")

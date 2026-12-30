@@ -22,6 +22,7 @@ export function AnswerField({
   onText,
   onSend,
   onClose,
+  onTakes,
   label = t('Your answer'),
   action = t('Send'),
   optional = false,
@@ -31,8 +32,11 @@ export function AnswerField({
 }: {
   text: string
   onText: (text: string) => void
-  onSend: (text: string) => void
+  /** `dictated` when a take's ↑ sends it, while that take still counts in `onTakes`. */
+  onSend: (text: string, dictated?: boolean) => void
   onClose: () => void
+  /** Counts a take in while it records or is transcribed, and out when it ends or the field closes. */
+  onTakes?: (count: (takes: number) => number) => void
   /** The field's name, shown while it is empty. */
   label?: string
   /** What the button does; null for none, where Return alone sends. */
@@ -53,11 +57,18 @@ export function AnswerField({
       const next = text + dictationInsert(spoken, text)
 
       onText(next)
-      if (send && next.trim()) onSend(next.trim())
+      if (send && next.trim()) onSend(next.trim(), true)
     },
   })
 
   const idle = voice.phase.kind === 'idle'
+
+  useEffect(() => {
+    if (idle || !onTakes) return
+    onTakes((takes) => takes + 1)
+
+    return () => onTakes((takes) => takes - 1)
+  }, [idle, onTakes])
 
   // On opening, and when a take ends: the field is back, with any transcript in it.
   const focusNext = useRef(autoFocus)

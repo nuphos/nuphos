@@ -43,3 +43,12 @@ test("Codex's sign-in refusals ask the user to sign the agent in again, live and
 test('another Codex failure is not taken for a sign-in problem', () => {
   expect(isRuntimeAuthRequired(codexFailure('workspace routing discovery failed'))).toBe(false)
 })
+
+test('Codex failing to check the ChatGPT account says what to try, live and stored alike', () => {
+  const error = codexFailure('workspace routing discovery failed')
+  const sentence =
+    "Codex couldn't check your ChatGPT account. Resend your message. If it keeps failing, check this computer's network, proxy or VPN, and whether Codex works there on its own."
+
+  expect(formatAgentStreamError(error)).toBe(sentence)
+  expect(classifyPreviewInterruption(error, false)).toEqual({ reason: 'error', message: sentence })
+})

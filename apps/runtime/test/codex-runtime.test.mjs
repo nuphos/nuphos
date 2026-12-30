@@ -96,6 +96,16 @@ test('Codex keeps an existing plugin default and still disables the Browser plug
   })
 })
 
+test('a Nuphos session has no sleep tool, and keeps the other Codex features', () => {
+  const { features } = nuphosCodexSessionConfig(
+    { features: { sample: true, sleep_tool: true } },
+    { 'ai.nuphos/codex': {} },
+    runtimeEnv,
+  )
+
+  assert.deepEqual(features, { sample: true, sleep_tool: false })
+})
+
 test('a Nuphos session gives the skills catalog the whole budget Codex allows', () => {
   const result = nuphosCodexSessionConfig(
     { skills: { include_instructions: false } },

@@ -69,6 +69,18 @@ final class BotPresenceUITests: XCTestCase {
         shot("bot-presence-ios-bot-back-online")
     }
 
+    /// #8830: the computer is connected but the agent is not available on it, so the strip says why.
+    func testBotChatSaysWhyItsAgentIsUnavailable() throws {
+        let reason = "Codex could not start on this computer: the codex command was not found on the PATH that Nuphos searches. Install the Codex command line tool on Studio Mac, make sure it runs from a new terminal window, then reopen Nuphos there so it can check again."
+        let app = try launch(botChat(["state": "offline", "reason": "agent_unavailable", "message": reason]), open: "Release notes")
+        // A label past 128 characters cannot be matched by identifier.
+        let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", String(reason.prefix(80)))).firstMatch
+        _ = note.waitForExistence(timeout: 15)
+        shot("unavailable-ios-bot-chat")
+        XCTAssertTrue(note.exists, "The Bot's chat did not say why its agent is unavailable")
+        XCTAssertFalse(offlineStrip(in: app).exists, "A connected computer was called offline")
+    }
+
     /// A group chat with Riley's Bot whose computer is away, the viewer's own Bot that is signed
     /// out, a Bot whose owner is not in the chat and whose runtime was deleted, and a Bot that is online.
     private func groupChat(_ responses: inout [String: Any]) throws {

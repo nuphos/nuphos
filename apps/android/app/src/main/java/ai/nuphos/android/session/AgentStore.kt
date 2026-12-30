@@ -31,7 +31,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import ai.nuphos.android.model.CredentialDraft
 import ai.nuphos.android.vault.TeamKeys
 
@@ -71,6 +75,7 @@ class AgentStore(
     var hasMore by mutableStateOf(false)
         private set
     private var nextCursor: String? = null
+    private var nextScope = ConversationScope.Mine
     private val historyObservations = mutableMapOf<Pair<String, String>, HistoryStatus.Observation>()
     var historyRevision by mutableStateOf(0)
         private set
@@ -561,13 +566,15 @@ class AgentStore(
                 chats.flatMap { it.await() } to botPage.await()
             }
             if (!current()) return
+            val kept = keptChats(team, rows)
+            if (!current()) return
             if (botRows != null) bots = botRows.rows.filter { (it.teamId ?: team.id) == team.id }
             // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5751).
             if (botRows != null && !botRows.hasMore)
                 BotShareShortcuts.reconcile(shortcutContext, bots.map { it.sessionId }.toSet())
             // A listing only ever shows chats; an agent row from an older server is left out.
-            channels = rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
-                .distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }.map(::withLocalRead)
+            channels = holdBehind(team, kept, rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
+                .distinctBy { it.sessionId }.map(::withLocalRead)).sortedByDescending { it.lastActiveAt }
             BotFaces.learn(channels)
             channelsLoaded = true
             // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
@@ -580,6 +587,84 @@ class AgentStore(
             // Keep what was shown; the next refresh tries again.
             if (current()) recheckTeams(e)
         }
+    }
+
+    /** A read of a chat the device keeps, made because its row in the list got ahead of it. */
+    private class CatchUp(val chat: ChannelSession) { var overdue = false }
+    private val catchUps = mutableMapOf<String, CatchUp>()
+    private val catchUpPermits = Semaphore(CATCH_UPS_AT_ONCE)
+    /** The newest rows of the chats still being caught up. */
+    private val heldRows = mutableMapOf<String, AgentConversation>()
+
+    /**
+     * A chat the device keeps, which is behind the messages its new row previews, is read first, and the
+     * list shows the row as before until that read ends: tapped at once, the chat has what its preview
+     * shows (#8665, as iOS). A row is compared with what the device holds, not with the last list, so a
+     * read that failed or never ran is made by the next list read. One read at a time per chat; a read
+     * that fails or takes [PREVIEW_HOLD_MS] holds nothing back.
+     */
+    private fun holdBehind(team: Team, kept: LaunchChats.Login?, rows: List<AgentConversation>): List<AgentConversation> {
+        val shown = channels.associateBy { it.sessionId }
+        heldRows.clear()
+        return rows.map { row ->
+            val id = row.sessionId
+            val before = shown[id]
+            val running = catchUps[id]
+            val open = channelSessions[team.id to id]
+            val holds = if (open != null) open.messageCount else kept?.messageCount(id)
+            // On screen it reads itself, and a row without a count says nothing of what it previews.
+            if (open?.onScreen == true || running?.overdue == true ||
+                row.messageCount == 0 || holds == row.messageCount) return@map row
+            val chat = open?.takeIf { it.messageCount != null }
+                ?: running?.chat
+                ?: if (open == null && kept != null && holds != null) keptChat(team, row, kept) else null
+            if (chat == null) return@map row
+            heldRows[id] = row
+            if (running == null) catchUp(row, chat)
+            before ?: row
+        }
+    }
+
+    /**
+     * The team's chats in the device's cache, null when it keeps none: catching up writes the kept copy, and
+     * a team whose chats are not kept, as an encrypted one's, has none to write. The copies not counted yet
+     * are decoded here, off the main thread.
+     */
+    private suspend fun keptChats(team: Team, rows: List<AgentConversation>): LaunchChats.Login? {
+        val closed = rows.map { it.sessionId }.filter { (team.id to it) !in channelSessions }
+        return withContext(Dispatchers.IO) {
+            if (launchChats.keeps(token, team.id)) launchChats.Login(token, team.id).also { closed.forEach { id -> it.messageCount(id) } } else null
+        }
+    }
+
+    /** A chat only the device's cache keeps, to read ahead of opening it. */
+    private fun keptChat(team: Team, row: AgentConversation, kept: LaunchChats.Login) =
+        ChannelSession(team.id, row.sessionId, row.displayTitle, ChannelSession.Api(token, team.id, row.sessionId), kept, openKept = false)
+
+    private fun catchUp(row: AgentConversation, chat: ChannelSession) {
+        val id = row.sessionId
+        val running = CatchUp(chat)
+        catchUps[id] = running
+        storeScope.launch {
+            val limit = launch {
+                delay(PREVIEW_HOLD_MS)
+                if (catchUps[id] !== running) return@launch
+                running.overdue = true
+                heldRows.remove(id)?.let(::show)
+            }
+            val read = catchUpPermits.withPermit { chat.refresh(force = true) }
+            limit.cancel()
+            // The workspace may have changed during the read.
+            if (catchUps[id] !== running) return@launch
+            catchUps.remove(id)
+            // A message that came in during the read waits for the next one.
+            heldRows.remove(id)?.let { latest -> show(if (!read || latest.messageCount == chat.messageCount) latest else row) }
+        }
+    }
+
+    /** Puts a row that was held back into the list. */
+    private fun show(row: AgentConversation) {
+        channels = channels.map { if (it.sessionId == row.sessionId) withLocalRead(row) else it }.sortedByDescending { it.lastActiveAt }
     }
 
     fun channel(sessionId: String): AgentConversation? = channels.firstOrNull { it.sessionId == sessionId }
@@ -702,6 +787,8 @@ class AgentStore(
         creatingBot = false
         forgetNewBot()
         channelSessions.clear()
+        catchUps.clear()
+        heldRows.clear()
         inbox = null
         channelReads.clear()
         agentTurns = emptyMap()
@@ -711,6 +798,7 @@ class AgentStore(
         loadGeneration++
         conversations = emptyList()
         nextCursor = null
+        nextScope = ConversationScope.Mine
         hasMore = false
         isLoadingMore = false
         phase = Phase.Idle
@@ -1362,22 +1450,53 @@ class AgentStore(
         if (!hasLoadedHistory) phase = Phase.Loading
         try {
             val observedAt = RuntimeObservation.now()
-            val page = NuphosApi.conversations(
-                token = token,
-                teamId = team.id,
-                limit = pageSize,
-                // Like iOS: only the user's own, non-archived agents.
-                scope = ConversationScope.Mine,
-            )
+            // Every page of the agents the user owns or was invited to, as iOS reads them: Bots and their
+            // threads are left out of this list, so one page can show a handful of Tasks above a "Load
+            // more" that adds nothing to see.
+            val rows = mutableListOf<AgentConversation>()
+            var failedScope: ConversationScope? = null
+            var failedCursor: String? = null
+            for (scope in taskScopes) {
+                val cursors = mutableSetOf<String>()
+                var cursor: String? = null
+                do {
+                    val page = try {
+                        NuphosApi.conversations(
+                            token = token,
+                            teamId = team.id,
+                            cursor = cursor,
+                            limit = pageSize,
+                            scope = scope,
+                        )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // A page that fails keeps what was read; "Load more" asks for it again. Without
+                        // the very first page the list shown stays as it was.
+                        if (cursor == null && scope == taskScopes.first()) throw e
+                        failedScope = scope
+                        failedCursor = cursor
+                        break
+                    }
+                    if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
+                    rows += page.rows
+                    cursor = page.nextCursor?.takeIf { page.hasMore && cursors.add(it) }
+                } while (cursor != null)
+                if (failedScope != null) break
+            }
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
-            observeHistory(page.rows, team.id, observedAt)
-            conversations = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
+            observeHistory(rows, team.id, observedAt)
+            // A read that stopped part way keeps the rows already shown that it did not reach.
+            val unread = if (failedScope != null) conversations else emptyList()
+            conversations = (mergeHistory(rows, team.id) + unread).distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }
             // The listing is the newer read of these agents' turns than a chat closed since.
-            agentTurns = agentTurns - page.rows.map { it.sessionId }.toSet()
-            agentRunStarts = agentRunStarts - page.rows.map { it.sessionId }.toSet()
+            agentTurns = agentTurns - rows.map { it.sessionId }.toSet()
+            agentRunStarts = agentRunStarts - rows.map { it.sessionId }.toSet()
             BotFaces.learn(conversations)
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
+            // A later page that failed is asked for again.
+            nextScope = failedScope ?: ConversationScope.Mine
+            nextCursor = failedCursor
+            hasMore = failedScope != null
             phase = Phase.Loaded
             phaseError = null
             listsFromCache = false
@@ -1400,36 +1519,49 @@ class AgentStore(
         }
     }
 
+    private val taskScopes = listOf(ConversationScope.Mine, ConversationScope.Shared)
+
     /** Runs on [workScope]: a list effect that restarts cancels its call, and that must not drop the page. */
     suspend fun loadMore() = workScope.launch { loadMore(allowDuringRefresh = false) }.join()
 
     private suspend fun loadMore(allowDuringRefresh: Boolean) {
         val team = selectedTeam
-        val cursor = nextCursor
-        if (disposed || !hasAiAccess() || (!allowDuringRefresh && isRefreshing) || isReloading || phase != Phase.Loaded || !hasMore || isLoadingMore || team == null || cursor == null) return
+        var cursor = nextCursor
+        var scope = nextScope
+        if (disposed || !hasAiAccess() || (!allowDuringRefresh && isRefreshing) || isReloading || phase != Phase.Loaded || !hasMore || isLoadingMore || team == null) return
         isLoadingMore = true
         val generation = loadGeneration
         val workspace = workspaceRevision
         try {
-            val observedAt = RuntimeObservation.now()
-            val page = NuphosApi.conversations(
-                token = token,
-                teamId = team.id,
-                cursor = cursor,
-                limit = pageSize,
-                // Like iOS: only the user's own, non-archived agents.
-                scope = ConversationScope.Mine,
-            )
-            if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
-            observeHistory(page.rows, team.id, observedAt)
-            val merged = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
-            val seen = conversations.map { it.sessionId }.toSet()
-            conversations = conversations.map { current ->
-                merged.firstOrNull { it.sessionId == current.sessionId && (it.teamId ?: team.id) == (current.teamId ?: team.id) } ?: current
-            } + merged.filter { it.sessionId !in seen }
-            BotFaces.learn(merged)
-            nextCursor = page.nextCursor
-            hasMore = page.hasMore
+            while (true) {
+                val observedAt = RuntimeObservation.now()
+                val page = NuphosApi.conversations(
+                    token = token,
+                    teamId = team.id,
+                    cursor = cursor,
+                    limit = pageSize,
+                    scope = scope,
+                )
+                if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
+                observeHistory(page.rows, team.id, observedAt)
+                val merged = mergeHistory(page.rows, team.id).distinctBy { it.sessionId }
+                val seen = conversations.map { it.sessionId }.toSet()
+                conversations = conversations.map { current ->
+                    merged.firstOrNull { it.sessionId == current.sessionId && (it.teamId ?: team.id) == (current.teamId ?: team.id) } ?: current
+                } + merged.filter { it.sessionId !in seen }
+                conversations = conversations.sortedByDescending { it.lastActiveAt }
+                BotFaces.learn(merged)
+                val next = page.nextCursor?.takeIf { page.hasMore && it != cursor }
+                // The scope still unread follows the one that just ended.
+                val following = if (next == null) taskScopes.getOrNull(taskScopes.indexOf(scope) + 1) else null
+                nextScope = following ?: scope
+                nextCursor = next
+                hasMore = next != null || following != null
+                if (next != null || following == null) break
+                // Read the following scope in the same go, so one tap brings everything that is left.
+                scope = following
+                cursor = null
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1571,6 +1703,9 @@ class AgentStore(
     companion object {
         /** The chats kept in memory, Tasks and Bot chats each (#3526). */
         private const val RETAINED_CHATS = 20
+        private const val CATCH_UPS_AT_ONCE = 4
+        /** The longest a chat's new preview waits for the chat to be read. */
+        private const val PREVIEW_HOLD_MS = 10_000L
         private const val LAST_TEAM_KEY = "nuphos.workspace.lastTeamId"
         private const val PERMISSION_KEY = "nuphos.agentPermissionMode"
     }
