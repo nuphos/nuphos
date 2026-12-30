@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import clsx from 'clsx'
-import { useContext, useState } from 'react'
+import { useCallback, useContext, useRef, useState } from 'react'
 
 import { historyShortcut } from '../../../lib/historyShortcut'
 import { isMac } from '../../../lib/platform'
@@ -145,6 +145,15 @@ export function ImageLightbox({
   const { shown, visit } = useViewerVisit(index)
   const [details, setDetails] = useState(false)
   const setToastTarget = useContext(ToastPortalTarget)
+  // Focus rests on the dialog, so no ring frames the image however the viewer opened.
+  const popup = useRef<HTMLDivElement | null>(null)
+  const attachPopup = useCallback(
+    (element: HTMLDivElement | null) => {
+      popup.current = element
+      setToastTarget?.(element)
+    },
+    [setToastTarget],
+  )
   const count = images.length
   const i = Math.min(shown, count - 1)
   const image = images.at(i)
@@ -192,7 +201,8 @@ export function ImageLightbox({
         <ViewerBackdrop growing={growing} />
         <Dialog.Popup
           aria-label={image?.fileName}
-          ref={index === null ? undefined : setToastTarget}
+          ref={index === null ? undefined : attachPopup}
+          initialFocus={popup}
           onKeyDown={(event) => {
             // Menus portal out of the popup, but React still bubbles their keys here.
             if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node))
@@ -214,9 +224,8 @@ export function ImageLightbox({
             dismissOnEmpty(event)
           }}
           // The fade-out eases in and lasts as long as the shrink, so a closing image
-          // lands in its thumbnail before the viewer unmounts. `group/viewer` lets the
-          // image area drop its focus ring for that time.
-          className="group/viewer titlebar-no-drag fixed inset-0 z-lightbox flex flex-col outline-none transition-opacity duration-[50ms] ease-[cubic-bezier(0.25,1,0.5,1)] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:duration-[220ms] data-[ending-style]:ease-in motion-reduce:transition-none"
+          // lands in its thumbnail before the viewer unmounts.
+          className="titlebar-no-drag fixed inset-0 z-lightbox flex flex-col outline-none transition-opacity duration-[50ms] ease-[cubic-bezier(0.25,1,0.5,1)] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:duration-[220ms] data-[ending-style]:ease-in motion-reduce:transition-none"
         >
           {image && (
             <>
