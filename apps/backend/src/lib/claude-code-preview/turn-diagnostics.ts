@@ -1,5 +1,6 @@
 import { turnDiagnosticsSchema } from '@/lib/agent/turn-diagnostics-schema'
 import { AppError } from '@/lib/errors'
+import { RunHandoff } from '@/lib/lifecycle'
 import { logEvent } from '@/lib/observability'
 import { errorMessage } from '@/lib/observability-sanitize'
 import { redactSecrets } from '@/lib/secrets/scan'
@@ -186,3 +187,7 @@ export function createTurnDiagnostics(
     },
   }
 }
+
+/** A handoff lets go of the stream only; the runtime keeps running the turn. */
+export const cancels = (signal: AbortSignal) =>
+  signal.aborted && !(signal.reason instanceof RunHandoff)
