@@ -1257,9 +1257,9 @@ export function runShim({
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
       if (timing) {
-        if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
+        if (failure && !timing.error) timing.error = { message: String(failure) }
         else if (message.error && !timing.error)
-          timing.error = { message: String(message.error.message ?? '').slice(0, 300) }
+          timing.error = { message: String(message.error.message ?? '') }
         write(turnTiming(promptSession, 'end', timing))
       }
       const next = queued.get(promptSession)?.shift()
