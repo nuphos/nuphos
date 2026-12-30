@@ -187,11 +187,35 @@ async function run(claimed: Claimed): Promise<void> {
   try {
     await writeItem(claimed, dataJson)
   } catch (err) {
-    // Items share the Board's document, which MongoDB caps at 16 MB (BSONObjectTooLarge).
-    if (!(err instanceof MongoServerError && err.code === 10334)) throw err
-    const full = new PanelExecError('oversize', 'The Board has no room for this result')
+    if (!isDocumentTooLarge(err)) throw err
+    await reportNoRoom(claimed, previous)
+  }
+}
 
+// Items share the Board's document, which MongoDB caps at 16 MB. It answers
+// 17419 just over the cap and 10334 further over.
+function isDocumentTooLarge(err: unknown): boolean {
+  return err instanceof MongoServerError && (err.code === 10334 || err.code === 17419)
+}
+
+async function reportNoRoom(claimed: Claimed, previous: BoardItem | undefined): Promise<void> {
+  const { boardId, teamId, runner, lease } = claimed
+  const full = new PanelExecError('oversize', 'The Board has no room for this result')
+
+  logError('board.runner.exec_failed', full, {
+    board_id: boardId.toHexString(),
+    runner_id: runner.id,
+    kind: full.kind,
+  })
+  try {
     await writeItem(claimed, failureData(previous, full))
+  } catch (err) {
+    if (!isDocumentTooLarge(err)) throw err
+    // No room even for the error: leave the item as it is and free the runner.
+    await boards().updateOne(
+      { _id: boardId, teamId, runners: { $elemMatch: { id: runner.id, runningUntil: lease } } },
+      { $unset: { 'runners.$.runningUntil': '' } },
+    )
   }
 }
 

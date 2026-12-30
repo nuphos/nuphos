@@ -254,30 +254,66 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
     })
   })
 
-  test('a result the Board has no room for is reported, and the runner is free again', async () => {
+  /** A Board with one stored result and `spare` bytes left under MongoDB's 16 MB cap. */
+  async function nearlyFullBoard(spare: number) {
     const board = await createBoard()
     const { id } = await createRunner(board)
 
     await run(board, id)
     const _id = new ObjectId(board.split('/').at(-1))
-    // Just under MongoDB's 16 MB document limit.
-    const filler = JSON.stringify({ text: 'x'.repeat(16_700_000) })
+    const fill = (length: number) =>
+      boards().updateOne(
+        { _id, 'items.id': 'filler' },
+        { $set: { 'items.$.dataJson': 'x'.repeat(length) } },
+      )
 
     await boards().updateOne(
       { _id },
-      { $push: { items: { id: 'filler', version: 1, dataJson: filler } } },
+      { $push: { items: { id: 'filler', version: 1, dataJson: '' } } },
     )
+    const [size] = await boards()
+      .aggregate<{ bytes: number }>([
+        { $match: { _id } },
+        { $project: { bytes: { $bsonSize: '$$ROOT' } } },
+      ])
+      .toArray()
+
+    await fill(16 * 1024 * 1024 - size!.bytes - spare)
+
+    return { board, id }
+  }
+
+  // Just over the cap and far over it are different server errors.
+  for (const [name, spare, length] of [
+    ['a few hundred bytes', 9_600, 10_000],
+    ['far', 9_600, 200_000],
+  ] as const) {
+    test(`a result ${name} over the Board's room is reported, and the runner is free`, async () => {
+      const { board, id } = await nearlyFullBoard(spare)
+
+      script = (job) => ({
+        output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ text: 'y'.repeat(length) })}\n`),
+        durationMs: 5,
+      })
+      await run(board, id)
+
+      expect((await item(board, id)).data).toMatchObject({
+        output: { value: 42 },
+        error: { kind: 'oversize' },
+      })
+    })
+  }
+
+  test('a Board with no room even for the error keeps its item and frees the runner', async () => {
+    const { board, id } = await nearlyFullBoard(40)
+
     script = (job) => ({
-      output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ text: 'y'.repeat(200_000) })}\n`),
+      output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ text: 'y'.repeat(500) })}\n`),
       durationMs: 5,
     })
     await run(board, id)
 
-    expect((await item(board, id)).data).toMatchObject({
-      output: { value: 42 },
-      error: { kind: 'oversize' },
-    })
-    await run(board, id)
+    expect(await item(board, id)).toMatchObject({ version: 2, data: { output: { value: 42 } } })
   })
 
   test('a failed run keeps the last output and records error.kind on the same item', async () => {
