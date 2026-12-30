@@ -168,19 +168,3 @@ test('a Codex usage-limit notice is split off the streamed answer too', () => {
     ),
   ).toBe('Checking now. ')
 })
-
-test('a failed Hermes turn says its reason once: in the reply, not in the interruption', () => {
-  // The shim carries the reason in the error's details, which the gateway quotes under it.
-  const reason = 'The provider rate-limited every attempt.\n\nProvider said: HTTP 429: slow down'
-  const error = new OpenAbRpcError(
-    `**Internal Error** (code: -32603)\nInternal error\n> ${reason}`,
-    -32603,
-    { code: -32603, message: 'Internal error' },
-  )
-  const parts = [{ type: 'text', text: reason }] as UIMessage['parts']
-
-  expect(partsWithoutFailureNotice(parts, error)).toEqual(parts)
-  expect(classifyPreviewInterruption(error, false).message).toBe(
-    'The agent failed before it could answer.',
-  )
-})

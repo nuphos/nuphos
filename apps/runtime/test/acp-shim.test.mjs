@@ -3513,7 +3513,7 @@ test('uses host HOME for session homes while pinning provider config to NUPHOS_A
 })
 
 // Hermes 0.23.1 streams why a turn failed as reply text, after any partial answer, then fails it with
-// no reason. The prompt stands for a partial answer resent in the same chunk as the reason.
+// no reason. The prompt stands for that last chunk.
 const FAILING_HERMES = `
 const rl = require('node:readline').createInterface({ input: process.stdin })
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
@@ -3523,33 +3523,41 @@ rl.on('line', (line) => {
   if (m.id === undefined) return
   if (m.method !== 'session/prompt')
     return write({ id: m.id, result: m.method === 'session/new' ? { sessionId: 's1' } : {} })
-  say('Half an ')
-  say('answer.')
-  say(m.params.prompt.at(-1).text + '\\n\\nThe provider rate-limited every attempt.\\n\\nProvider said: HTTP 429: slow down')
+  say('Half an answer.')
+  say(m.params.prompt.at(-1).text)
   write({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'admitted_turn_failed' } } })
 })
 `
 
-test('a failed Hermes turn carries the reason Hermes gave, capped, in its details', async () => {
-  const reason = 'The provider rate-limited every attempt.\n\nProvider said: HTTP 429: slow down'
-
+test('a failed Hermes turn names the provider status, without quoting the reply', async () => {
   await withShim(
     'hermes',
-    async ({ call }) => {
+    async ({ call, outputs }) => {
       await call('initialize', { protocolVersion: 1 })
       await call('session/new', session(''))
-      for (const partial of ['.', 'x'.repeat(2000)]) {
+      for (const [said, at] of [
+        [
+          '\n\nThe request timed out.\n\nProvider said: HTTP 429: cancelled\n\nResend it.',
+          ' (HTTP 429)',
+        ],
+        ['Something went wrong.', ''],
+      ]) {
         const answer = await call('session/prompt', {
           sessionId: 's1',
-          prompt: [{ type: 'text', text: partial }],
+          prompt: [{ type: 'text', text: said }],
         })
 
         assert.deepEqual(answer.error, {
           code: -32603,
           message: 'Internal error',
-          data: { details: `${partial}\n\n${reason}`.slice(-1000) },
+          data: { details: `Hermes could not finish this turn${at}. Its reply says why.` },
         })
       }
+      const recorded = outputs.flatMap(
+        (message) => message.params?.update?._meta?.['ai.nuphos/turnTiming']?.error ?? [],
+      )
+
+      assert.deepEqual(recorded, [{ message: 'Internal error' }, { message: 'Internal error' }])
     },
     FAILING_HERMES,
   )

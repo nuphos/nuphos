@@ -1257,13 +1257,13 @@ export function runShim({
       refused.delete(message.id)
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
-      // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent.
-      // It goes in `details`, so the message does not repeat the reply under it.
-      const why =
-        message.error?.data?.details === 'admitted_turn_failed' && timing?.said?.trim().slice(-1000)
-      if (why) {
-        message.error = { ...message.error, data: { details: why } }
-        timing.error ??= { message: why.slice(0, 300) }
+      // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent. Only
+      // the provider's status goes in the error: the rest is reply text, which may hold the answer.
+      if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said) {
+        const status = /^Provider said: (HTTP \d{3})\b/mu.exec(timing.said)?.[1]
+        const at = status ? ` (${status})` : ''
+        const details = `Hermes could not finish this turn${at}. Its reply says why.`
+        message.error = { ...message.error, data: { details } }
       }
       if (timing) {
         if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
