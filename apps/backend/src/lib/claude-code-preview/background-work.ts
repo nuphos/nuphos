@@ -66,7 +66,7 @@ export async function consumeBackgroundWorkLost(
 
 /**
  * What Nuphos prompts with ahead of the user's own words, given what became of
- * the conversation's earlier inner session. The mark is consumed here; the
+ * the conversation's earlier inner session, returned with that loss. The mark is consumed here; the
  * runtime can still refuse the prompt, so `putBack` collects how to restore it
  * for the resend.
  */
@@ -74,12 +74,12 @@ export async function backgroundWorkPrompt(
   session: TeamSession,
   args: { message: string; freshSessionMessage?: (uncertain?: boolean) => string },
   putBack: (() => Promise<unknown>)[] = [],
-): Promise<string> {
+): Promise<{ lost: BackgroundWorkLoss | null; message: string }> {
   const lost = await consumeBackgroundWorkLost(session)
 
   if (lost) putBack.push(() => markBackgroundWorkLost(session, lost))
 
-  if (!args.freshSessionMessage || !lost) return args.message
+  if (!args.freshSessionMessage || !lost) return { lost, message: args.message }
 
-  return args.freshSessionMessage(lost === 'unreachable')
+  return { lost, message: args.freshSessionMessage(lost === 'unreachable') }
 }

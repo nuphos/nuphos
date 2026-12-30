@@ -281,3 +281,22 @@ test('a value whose name is before the cut is still redacted', () => {
   expect(output.slice(-70_000).startsWith(value)).toBe(true)
   expect(shown).not.toContain(value)
 })
+
+const lastFailure = (message: string) =>
+  (
+    parseSessionExecutionState({
+      state: 'idle',
+      epoch: 'e',
+      revision: 1,
+      lastOutcome: { error: { message, data: { message } } },
+    }).lastOutcome as { error: { message: string; data: { message: string } } }
+  ).error
+
+test('a last failure message is masked like the other failure sentences', () => {
+  const shown = lastFailure('refused: client_secret=Zq7rT2mK9wX4pL8v')
+
+  expect(JSON.stringify(shown)).not.toContain('Zq7rT2mK9wX4pL8v')
+  expect(lastFailure('401 Unauthorized: Incorrect API key provided.').message).toBe(
+    '401 Unauthorized: Incorrect API key provided.',
+  )
+})

@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTapIcon
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
@@ -130,7 +131,7 @@ internal fun ConversationRowActions(
         if (active) Row(Modifier.align(Alignment.CenterEnd).width(width).heightIn(min = 48.dp)
             .testTag("row-rail:$id").horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.End) {
             shown.forEach { action ->
-                IconButton(enabled = action.enabled, onClick = {
+                NuphosTapIcon(enabled = action.enabled, onClick = {
                     val current = latestActions.firstOrNull { it.id == action.id && it.enabled }
                     interactions.dismiss()
                     current?.invoke?.invoke()

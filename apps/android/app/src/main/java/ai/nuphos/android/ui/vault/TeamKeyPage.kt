@@ -19,6 +19,7 @@ import ai.nuphos.android.ui.components.NuphosButton
 import ai.nuphos.android.ui.components.NuphosCheckbox
 import ai.nuphos.android.ui.components.NuphosSecondaryButton
 import ai.nuphos.android.ui.components.NuphosSpinner
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
 import ai.nuphos.android.ui.profile.PushedPage
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -138,7 +139,7 @@ fun TeamKeyPage(
 
     PushedPage(stringResource(R.string.team_key_title), onDismiss, titleTag = "team-key-title") {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp).testTag("team-key-page"),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(vertical = 16.dp).testTag("team-key-page"),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
             notice?.let { Problem(it, Modifier.testTag("team-key-notice")) }

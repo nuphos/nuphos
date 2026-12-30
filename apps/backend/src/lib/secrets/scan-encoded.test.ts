@@ -80,3 +80,27 @@ test('a long encoded value is replaced whole, in linear time', () => {
     redactSecretsSync(piece.repeat(50_000))
   expect(performance.now() - start).toBeLessThan(3_000)
 })
+
+/** A log line whose URL carries another, percent-encoded `times` over, with KEY in its query. */
+const carried = (name: string, times: number): string => {
+  let url = `https://b.example.test/hook?${name}=${KEY}`
+
+  for (let i = 0; i < times; i++) url = encodeURIComponent(url)
+
+  return `request to https://a.example.test/go?next=${url} failed`
+}
+
+describe.each(Object.entries(SCANS))('%s, a URL carried inside another', (_name, scan) => {
+  test.each([1, 2, 3])('masks its secret query value, encoded %d times over', async (times) => {
+    for (const name of ['token', 'client_secret', 'api_key', 'X-Amz-Credential']) {
+      expect(await scan(carried(name, times))).not.toContain(KEY)
+      expect(await scan(carried(name, times).replace(/%3D/g, '%3d'))).not.toContain(KEY)
+    }
+  })
+
+  test('keeps a carried URL with nothing secret in it', async () => {
+    const text = `to https://a.example.test/go?next=${encodeURIComponent('https://b.example.test/x?page=123456789&q=token')} now`
+
+    expect(await scan(text)).toBe(text)
+  })
+})

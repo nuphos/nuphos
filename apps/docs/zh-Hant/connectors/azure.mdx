@@ -42,19 +42,19 @@ Nuphos 透過 **OIDC 工作負載身分識別聯合**連上 Azure。你在 Entra
 - **應用程式**：綁定在這個訂用帳戶下的應用程式，以及每個應用程式的 RBAC 角色指派，也就是「它實際上能做什麼」的一覽。
 - **叢集**：在訂用帳戶中找到的 AKS 叢集，會和 EKS、GKE 等其他叢集一起出現在共用的 [叢集瀏覽器](/zh-Hant/infrastructure/clusters)中。
 
-## 代理能為你做什麼
+## agent 能為你做什麼
 
-代理會在你指派的角色範圍內，透過 Azure Resource Manager 操作訂用帳戶：檢查資源、將資源與你其他[已連接的帳號](/zh-Hant/connectors/overview)交叉比對，並在進行高風險變更之前請求你的[核准](/zh-Hant/use/approvals)（完整存取除外）。
+agent 會在你指派的角色範圍內，透過 Azure Resource Manager 操作訂用帳戶：檢查資源、將資源與你其他[已連接的帳號](/zh-Hant/connectors/overview)交叉比對，並在進行高風險變更之前請求你的[核准](/zh-Hant/use/approvals)（完整存取除外）。
 
 ## 缺少雲端權限
 
-先前的[權限管理流程](/zh-Hant/troubleshooting/permission-errors#舊的權限管理連線)已停用。如果 Azure 回傳 AuthorizationFailed 錯誤，請確認訂用帳戶與應用程式身分，再請有權限的管理員套用範圍最小的缺少 RBAC 指派。代理可以透過所選電腦上已授權的本機 CLI 協助處理。請見[雲端權限錯誤](/zh-Hant/troubleshooting/permission-errors#雲端權限錯誤)。
+先前的[權限管理流程](/zh-Hant/troubleshooting/permission-errors#舊的權限管理連線)已停用。如果 Azure 回傳 AuthorizationFailed 錯誤，請確認訂用帳戶與應用程式身分，再請有權限的管理員套用範圍最小的缺少 RBAC 指派。agent 可以透過所選電腦上已授權的本機 CLI 協助處理。請見[雲端權限錯誤](/zh-Hant/troubleshooting/permission-errors#雲端權限錯誤)。
 
 ## 權限與授權
 
-- **你指派的 RBAC 角色**是最外層的上限。如果只想讓代理查看，就指派 Reader。
+- **你指派的 RBAC 角色**是最外層的上限。如果只想讓 agent 查看，就指派 Reader。
 - **硬性邊界：誰可以使用。** 只有團隊**管理員**可以綁定訂用帳戶。它一開始是連接它的成員的個人連接器，該成員可以用**切換為共用連接器**分享它（請見[存取控制](/zh-Hant/security/access-control)）。共用之後，任何管理員都可以移除訂用帳戶。
-- **軟性邊界：代理可以用它做什麼。** 指派的 RBAC 角色會限制存取範圍。在完整存取之外，具破壞性或高風險的雲端變更會等待你的核准，個別動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)處理。請見[核准](/zh-Hant/use/approvals)。
+- **軟性邊界：agent 可以用它做什麼。** 指派的 RBAC 角色會限制存取範圍。在完整存取之外，具破壞性或高風險的雲端變更會等待你的核准，個別動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)處理。請見[核准](/zh-Hant/use/approvals)。
 
 ## 小提醒
 

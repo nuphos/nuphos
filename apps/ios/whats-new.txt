@@ -1,15 +1,27 @@
-New: In a group chat, you can now add a teammate's public Bot from New Group Chat and from the members page.
+New: Questions from your Bots now open in their own sheet, with the choices written in full. In the Inbox, requests from one conversation are grouped, so you can go through them one by one, skip any, and check your answers before sending.
 
-New: A Bot's details now show Teammates' chats: the chats your Bot is in without you, to read.
+New: Typing @ in a group chat now lists the people in the chat, not only Bots and Tasks.
+
+New: You can use a photo as your Bot's avatar.
+
+New: You can start your first Bot on free OpenCode, without an AI subscription.
+
+New: Dictate your answer to a question in the Inbox when none of the choices fits.
+
+New: Account now has a What's New page.
 
 New: You can set up Oh My Pi (preview) from the list of new runtimes.
 
 Improved: Something waiting for your answer and a usage limit getting close now have different colors, so one no longer looks like the other.
 
+Fix: VoiceOver can now read, sort and open links in an expanded table.
+
+Fix: Emphasized words in a reply are now italic instead of underlined, so they no longer look like links.
+
+Fix: Send in the Inbox now waits until a dictated answer is in the box, so your spoken words are not left out.
+
+Fix: Creating a runtime now scrolls to the reason when it is refused, so it is not hidden behind the keyboard.
+
 Fix: When a computer refuses to show its screen, the app now says why.
 
-Fix: Renaming a Bot no longer puts back older instructions when they were changed somewhere else in the meantime.
-
-Fix: The Antigravity sign-in page now scrolls to an error every time, so it is no longer hidden behind the keyboard, and its title is no longer cut off.
-
-Fix: When a command line tool on a computer can't be updated, the app shows which version it is still on.
+Fix: The Antigravity sign-in page now scrolls to an error every time, and its title is no longer cut off.

@@ -38,8 +38,6 @@ jobs:
             --key-id "$KEY_ID" --issuer-id "$ISSUER" --private-key "$KEY_PATH" >/dev/null
           "$RUNNER_TEMP/asc" builds list --app "$APP_ID" --platform IOS --sort=-uploadedDate --limit 20 \
             --include preReleaseVersion,buildBetaDetail,betaAppReviewSubmission --output json > "$RUNNER_TEMP/builds.json"
-          "$RUNNER_TEMP/asc" builds uploads list --app "$APP_ID" --platform IOS --sort=-uploadedDate --limit 5 \
-            --output json > "$RUNNER_TEMP/uploads.json"
           {
             echo "Checked at $(date -u +%Y-%m-%dT%H:%M:%SZ). The 20 newest iOS builds:"
             echo
@@ -63,9 +61,10 @@ jobs:
             echo
             echo '| Version | Build | Uploaded | State |'
             echo '| --- | --- | --- | --- |'
-            jq -r '
+            "$RUNNER_TEMP/asc" builds uploads list --app "$APP_ID" --platform IOS --sort=-uploadedDate --limit 5 \
+              --output json | jq -r '
               .data[].attributes
               | "| \(.cfBundleShortVersionString) | \(.cfBundleVersion) | \(.uploadedDate // .createdDate) | \(.state | tojson) |"
-            ' "$RUNNER_TEMP/uploads.json"
+            '
           } | tee -a "$GITHUB_STEP_SUMMARY"
           rm -f "$KEY_PATH"

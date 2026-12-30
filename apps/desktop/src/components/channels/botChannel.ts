@@ -18,16 +18,16 @@ import type { ChannelAgent } from '../../api'
 export { botOfChannel } from './botChats'
 
 /** Whether the viewer owns a chat's Bot: by the chat's agents, or by the sidebar's row
- *  of the Bot until the chat loads. */
+ *  of the Bot when the chat lists no such agent: not loaded yet, or the Bot was removed. */
 export function ownsBot(
   teamId: string,
   botId: string | undefined,
   viewerId: string,
   agents: ChannelAgent[] | null,
 ): boolean {
-  return agents
-    ? agents.some((agent) => agent.sessionId === botId && agent.ownerId === viewerId)
-    : listedConversation(teamId, botId)?.isOwner === true
+  const agent = agents?.find((each) => each.sessionId === botId)
+
+  return agent ? agent.ownerId === viewerId : listedConversation(teamId, botId)?.isOwner === true
 }
 
 const making = new Map<string, Promise<string>>()

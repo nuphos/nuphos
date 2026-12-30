@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTonalButton
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.foundation.layout.*
@@ -52,7 +53,7 @@ fun NewTaskLauncher(nav: NavHostController) {
     LaunchedEffect(shared?.id, shared?.destination) {
         if (shared?.destination?.destination == ai.nuphos.android.session.ComposerDrafts.Destination.NewChat) launch()
     }
-    FilledTonalButton(onClick = ::launch, modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("new-task-open")) {
+    NuphosTonalButton(onClick = ::launch, modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("new-task-open")) {
         Text(stringResource(R.string.new_task_title))
     }
     if (openLocal && request == null) NewTaskSheet(nav) { openLocal = false }
@@ -111,12 +112,12 @@ internal fun NewTaskSheet(nav: NavHostController, voiceRequest: Long = 0, onDism
     }
     // HomeView.swift's New Task: a NavigationStack sheet at the large detent on Theme.chatCanvas, an inline "New Task"
     // title between a Cancel capsule and, for a share, the Bots menu. A single detent hides the grabber.
-    ModalBottomSheet(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(
         onDismissRequest = onDismiss,
         // The Account sheet's container (AccountPage.kt `AccountSheet`): it always stops 8dp under the status bar, with
         // 38dp top corners and no grabber, so the screen behind shows above it even while the keyboard is up; the
         // keyboard shortens the sheet rather than pushing it over the status bar.
-        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp)
+        modifier = Modifier
             .imePadding().fillMaxHeight().testTag("new-task-sheet"),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp),
@@ -125,7 +126,9 @@ internal fun NewTaskSheet(nav: NavHostController, voiceRequest: Long = 0, onDism
     ) {
         NuphosSheetHeader(
             title = stringResource(R.string.new_task_title),
-            leading = { NuphosSheetTextAction(stringResource(R.string.new_task_cancel), onDismiss, Modifier.testTag("new-task-cancel")) },
+            onClose = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss),
+            closeContentDescription = stringResource(R.string.new_task_cancel),
+            closeModifier = Modifier.testTag("new-task-cancel"),
             actions = {
                 if (share != null && bots.isNotEmpty()) Box {
                     var menu by remember { mutableStateOf(false) }
@@ -172,6 +175,6 @@ internal fun NewTaskSheet(nav: NavHostController, voiceRequest: Long = 0, onDism
                 else stringResource(R.string.new_task_welcome_name, firstName), style = IosText.title2Bold.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                 color = ai.nuphos.android.ui.theme.NuphosTheme.colors.textPrimary)
         }
-        NewTaskComposer(nav, bottomPadding = if (WindowInsets.isImeVisible) 0.dp else 8.dp, onSubmitted = onDismiss, sendRequest = sendRequest, voiceRequest = voiceRequest)
+        NewTaskComposer(nav, bottomPadding = 8.dp, onSubmitted = onDismiss, sendRequest = sendRequest, voiceRequest = voiceRequest)
     }
 }

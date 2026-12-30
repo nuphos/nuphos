@@ -30,6 +30,8 @@ export type PromptTurnArgs = {
   onTextDelta: (text: string, metadata?: PreviewTextMetadata) => void
   onAgentUpdate?: (update: ShownAgentUpdate) => void
   onPermissionRequest?: OpenAbPermissionHandler
+  /** Names this turn in the conversation's stored context. */
+  turnKey?: string
   /** Mints this turn's runtime env again; the running session gets it every 10 minutes. */
   renewRuntimeEnv?: Parameters<typeof renewTurnCredentials>[0]['mint']
   /** Called just before the prompt goes to the runtime: from then on it may be running. */

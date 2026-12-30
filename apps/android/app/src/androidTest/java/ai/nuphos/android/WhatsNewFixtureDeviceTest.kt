@@ -3,6 +3,7 @@ package ai.nuphos.android
 import ai.nuphos.android.data.ChangelogEntry
 import ai.nuphos.android.session.WhatsNew
 import ai.nuphos.android.ui.theme.NuphosTheme
+import ai.nuphos.android.ui.whatsnew.ChangelogArticlePage
 import ai.nuphos.android.ui.whatsnew.WhatsNewPage
 import android.content.Context
 import android.graphics.Bitmap
@@ -13,8 +14,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -60,6 +63,7 @@ class WhatsNewFixtureDeviceTest {
         compose.waitUntil(5_000) { store.entries != null && !store.unread }
         compose.onAllNodesWithTag("whats-new-row").assertCountEquals(3)
         compose.onAllNodesWithTag("article-unread", useUnmergedTree = true).assertCountEquals(2)
+        assertBelowHeader(compose.onAllNodesWithTag("whats-new-row")[0])
         for (theme in listOf(false, true)) {
             dark = theme
             compose.waitForIdle()
@@ -84,6 +88,20 @@ class WhatsNewFixtureDeviceTest {
         compose.waitUntil(5_000) { store.entries != null }
         compose.onAllNodesWithTag("whats-new-row").assertCountEquals(1)
         assertTrue(!store.failed)
+    }
+
+    @Test fun anArticleStartsUnderTheHeader() {
+        compose.setContent {
+            NuphosTheme { Surface(Modifier.fillMaxSize()) { ChangelogArticlePage("https://nuphos.ai/changelog/a", onBack = {}) } }
+        }
+        assertBelowHeader(compose.onNodeWithTag("article-webview"))
+    }
+
+    /** The header floats over the page, so what comes first has to start under its back button. */
+    private fun assertBelowHeader(first: SemanticsNodeInteraction) {
+        val header = compose.onNodeWithTag("account-page-back").getUnclippedBoundsInRoot()
+        val top = first.getUnclippedBoundsInRoot().top
+        assertTrue("starts at $top, the header ends at ${header.bottom}", top >= header.bottom)
     }
 
     /** For review: also in the additional test output CI uploads with the report. */

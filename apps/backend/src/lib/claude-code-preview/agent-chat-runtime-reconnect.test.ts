@@ -68,7 +68,10 @@ let retracted = false
 let alive = true
 let restoreFails = false
 
+let revoked = false
+
 useAgentDb({
+  isTurnRevoked: async () => revoked,
   getConversationPreviewAttachment: async () => stored,
   setConversationPreviewAttachment: async (_id: string, _team: string, value) => {
     stored = value
@@ -111,6 +114,7 @@ useSessionExecutionState({
   },
 })
 beforeEach(() => {
+  revoked = false
   stored = attachment
   calls.length = 0
   loaded = false
@@ -149,6 +153,7 @@ const run = (
   runClaudeCodePreviewPrompt({
     teamId: 'team',
     conversationId: 'conversation',
+    turnKey: 'turn-1',
     userId: 'user',
     locale: 'en-US',
     message: '',
@@ -170,6 +175,12 @@ const runFresh = () =>
 test('observes through control before attaching a replacement prompt socket', async () => {
   expect(await run()).toEqual({ stopReason: 'end_turn' })
   expect(calls).toEqual(['observe-control', 'load', 'prompt'])
+})
+
+test('a turn cancelled for lost computer access while being prepared is never sent', async () => {
+  revoked = true
+  expect(await run()).toEqual({ stopReason: 'cancelled', unsent: true })
+  expect(prompted).toBeUndefined()
 })
 
 test('a busy runtime is rejected without loading or prompting a replacement socket', async () => {
@@ -415,6 +426,7 @@ for (const [step, lose] of [
 ] as const) {
   test(`a new session lost while ${step} still gets the history on the resend (#8894)`, async () => {
     stored = null
+    retracted = true
     sessionsByConversation.delete('team:conversation')
     lose()
     expect(agentHostAway(await runFresh().catch((cause: unknown) => cause))).toBe(true)
@@ -422,6 +434,8 @@ for (const [step, lose] of [
     expect(await runFresh()).toEqual({ stopReason: 'end_turn' })
     expect(calls.filter((call) => call === 'create')).toHaveLength(1)
     expect(prompted).toContain('your background work is gone')
+    // The new session never saw the taken-back message (#8971).
+    expect(prompted).not.toContain(RETRACTED_NOTICE)
   })
 }
 

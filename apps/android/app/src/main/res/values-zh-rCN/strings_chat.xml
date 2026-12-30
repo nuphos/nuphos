@@ -222,6 +222,7 @@
     <string name="chat_bot_edit_instructions_placeholder">告诉这个 Bot 该如何工作…</string>
     <string name="chat_bot_edit_save_failed">无法保存 Bot</string>
     <string name="chat_link_unopenable">无法打开链接</string>
+    <string name="chat_link_open_on_computer">请在电脑上的 Nuphos 中打开</string>
     <string name="chat_guest_chats">队友的对话</string>
     <string name="chat_guest_unknown_sender">未知</string>
     <string name="chat_bot_edit_photo">照片</string>

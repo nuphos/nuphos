@@ -9,6 +9,7 @@ import {
   RUNTIME_USAGE_EXHAUSTED_CODE,
   runtimeUsageExhaustedMessage,
   sanitizeUpstreamErrorText,
+  shownErrorText,
   subscriptionRenewUrl,
 } from '@/lib/claude-code-preview/openab-acp-errors'
 import { plainTurnFailure } from '@/lib/claude-code-preview/plain-failure'
@@ -116,7 +117,7 @@ function rawAgentStreamError(error: unknown): string {
 }
 
 export function formatAgentStreamError(error: unknown): string {
-  return sanitizeUpstreamErrorText(rawAgentStreamError(error))
+  return shownErrorText(rawAgentStreamError(error))
 }
 
 export function formatAgentStreamErrorForRequest(

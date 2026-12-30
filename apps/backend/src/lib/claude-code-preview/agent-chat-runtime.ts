@@ -1,7 +1,6 @@
-import { getConversationPreviewAttachment } from '@/lib/agent/db'
+import { getConversationPreviewAttachment, isTurnRevoked } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { instructionsUpdate } from '@/lib/instructions/prompt'
-import { RunHandoff } from '@/lib/lifecycle'
 
 import { registry } from './agent-chat-registry'
 import {
@@ -34,7 +33,7 @@ import {
   RUNTIME_CWD,
 } from './team-openab-runtime'
 import { renewTurnCredentials } from './turn-credential-renewal'
-import { lostBeforePrompt, probeFailure } from './turn-diagnostics'
+import { cancels, lostBeforePrompt, probeFailure } from './turn-diagnostics'
 
 import type { PromptTurnArgs } from './prompt-turn-args'
 import type { TeamSession } from './team-openab-runtime'
@@ -53,9 +52,6 @@ export type {
 } from './autonomous-session-observer'
 export { resolveConversationChatRuntime } from './conversation-chat-route'
 export type { ConversationChatRuntime } from './conversation-chat-route'
-
-// A handoff lets go of the stream only; the runtime keeps running the turn.
-const cancels = (signal: AbortSignal) => signal.aborted && !(signal.reason instanceof RunHandoff)
 
 export {
   SESSION_CONTEXT_REFRESH_MS,
@@ -210,17 +206,19 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
       args.attachments ?? [],
     )
 
-    if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
+    if (activeTurn.cancelled || (await isTurnRevoked(args.conversationId, args.turnKey)))
+      return { stopReason: 'cancelled', unsent: true }
     const update = await instructionsUpdate(args.teamId, args.userId, args.conversationId, fresh)
     const putBack: (() => Promise<unknown>)[] = []
+    const work = await backgroundWorkPrompt(session, args, putBack)
     // The lead ends with the current message's header, nearest its words.
     const lead = [
       attachments.length
         ? 'Attached files are already on this runtime. Use your native image/file reading tools to inspect them before answering.'
         : '',
-      await retractedPrompt(session, fresh, putBack),
+      await retractedPrompt(session, work.lost === 'session_lost', putBack),
       session.endpoint.provider === 'codex' ? '' : update.text,
-      await backgroundWorkPrompt(session, args, putBack),
+      work.message,
     ]
       .filter(Boolean)
       .join('\n\n')
