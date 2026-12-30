@@ -56,6 +56,7 @@ final class RuntimeOfflineUITests: XCTestCase {
         send()
         XCTAssertTrue(hint.exists, "An offline computer is no longer said to be offline")
         keep("offline-ios-refused")
+        assertSwitchRuntimeOpensThePicker()
     }
 
     /// #8830: the computer is connected but the agent is not available on it.
@@ -76,6 +77,7 @@ final class RuntimeOfflineUITests: XCTestCase {
         keep("unavailable-ios-refused")
         XCTAssertTrue(why.exists, "The refused send does not say why")
         XCTAssertFalse(hint.exists, "A refused send called a connected computer offline")
+        assertSwitchRuntimeOpensThePicker()
     }
 
     // MARK: - Helpers
@@ -88,6 +90,13 @@ final class RuntimeOfflineUITests: XCTestCase {
         composer.typeText("Restart the crashed pods")
         app.buttons["Send"].firstMatch.tap()
         XCTAssertTrue(app.collectionViews["chat.transcript"].staticTexts["Not sent"].waitForExistence(timeout: 10), "The send was not refused")
+    }
+
+    private func assertSwitchRuntimeOpensThePicker() {
+        let switchRuntime = app.buttons["Switch runtime"].firstMatch
+        XCTAssertTrue(switchRuntime.waitForExistence(timeout: 5), "A refused send does not offer another runtime")
+        switchRuntime.tap()
+        XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 5), "Switch runtime did not open the runtimes")
     }
 
     private func keep(_ name: String) {
