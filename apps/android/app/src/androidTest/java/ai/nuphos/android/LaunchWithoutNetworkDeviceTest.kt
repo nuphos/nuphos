@@ -282,9 +282,9 @@ class LaunchWithoutNetworkDeviceTest {
         assertEquals(AuthSession.State.Restoring, auth.state)
         assertFalse(auth.aiAllowed)
         meRelease!!.countDown()
-        compose.waitUntil(10_000) { auth.aiAllowed }
+        // Access opens just before the answer is saved, so wait for the saved answer itself.
+        compose.waitUntil(10_000) { auth.aiAllowed && consent.accepted(token, ada.id) }
         assertEquals("synthetic-ada", auth.user?.id)
-        assertTrue("The server's answer is kept for the next launch", consent.accepted(token, ada.id))
     }
 
     @Test fun withdrawnConsentReturnsToTheNotice() {
