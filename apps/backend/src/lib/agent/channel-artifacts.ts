@@ -58,7 +58,8 @@ const isFor = (input: unknown, artifactId: string) =>
 function keptApart(part: ArtifactPart, source: string, self: string, channel: AgentConversation) {
   if (source === self && channel.agentSessionIds?.join() === self) return part
   const input = part.input as { artifactId: string }
-  const tag = createHash('sha256').update(source).digest('hex').slice(0, 8)
+  // Hashed with the whole id, so two long ids cut to one prefix stay apart too.
+  const tag = createHash('sha256').update(`${source}/${input.artifactId}`).digest('hex').slice(0, 8)
 
   // 64 characters at most, which is what a client accepts.
   return { ...part, input: { ...input, artifactId: `${input.artifactId.slice(0, 55)}-${tag}` } }

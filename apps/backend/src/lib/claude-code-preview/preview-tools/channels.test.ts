@@ -1333,7 +1333,7 @@ async function seedTurn(sessionId: string, userId: string, index: number, parts:
 
 /** The id another conversation's artifact, or one in a shared chat, is posted under. */
 const apart = (artifactId: string, source: string) =>
-  `${artifactId}-${createHash('sha256').update(source).digest('hex').slice(0, 8)}`
+  `${artifactId}-${createHash('sha256').update(`${source}/${artifactId}`).digest('hex').slice(0, 8)}`
 
 const postedIds = () =>
   appended.map((entry) =>
@@ -1453,11 +1453,11 @@ test('an artifact named twice is sent once, and a failed call is not sent', asyn
   }
 })
 
-const refusal = async (channelId: string, artifacts: object[]) => {
+const refusal = async (channelId: string, artifacts: object[], text = 'No.') => {
   const result = await tools('agent-a').channel_post?.({
     label: 'x',
     channelId,
-    text: 'No.',
+    text,
     artifacts,
   })
 
@@ -1494,7 +1494,10 @@ test('a post cannot carry an artifact in an end-to-end encrypted team', async ()
   } as never)
 
   try {
-    expect(await refusal(OWNER_CHAT, [{ artifactId: 'mine' }])).toContain('end-to-end encrypted')
+    // Sealed words, so only the artifact is left to refuse.
+    expect(
+      await refusal(OWNER_CHAT, [{ artifactId: 'mine' }], `e2e1.1.${'A'.repeat(60)}`),
+    ).toContain('A chat cannot carry an artifact')
     expect(appended).toHaveLength(0)
   } finally {
     capabilities.mockRestore()
