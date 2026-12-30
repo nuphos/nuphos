@@ -7,7 +7,7 @@ import { zodToJsonSchema } from 'zod-to-json-schema'
 
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
-import { TOOL_PRESENTATION } from '../preview-tool-presentation'
+import { TOOL_PRESENTATION, TOOL_PRESENTATION_FRAME } from '../preview-tool-presentation'
 import { publishPreviewFrame } from '../run-frame-bridge'
 
 import type {
@@ -103,7 +103,7 @@ function adaptExecute(
   publish: PublishPreviewFrame,
 ): ToolHandler {
   return (args) =>
-    presentedByRuntime(publish, ctx, name, args, async (toolCallId) => {
+    presentedByRuntime(publish, ctx, name, async (toolCallId) => {
       // Unlike the AI SDK loop, the MCP protocol dispatcher does not parse
       // arguments against the advertised schema. Do that here so required
       // fields, refinements, and defaults have identical semantics in the
@@ -126,32 +126,20 @@ export async function presentedByRuntime(
   publish: PublishPreviewFrame,
   ctx: PreviewToolContext,
   name: string,
-  args: unknown,
   run: (toolCallId: string) => unknown,
 ) {
   const toolCallId = `nuphos-${randomUUID()}`
-  const emit = (frame: Record<string, unknown>) =>
-    publish(ctx, frame).catch(() => {
-      // Frames are best-effort UI; the tool result itself still reaches the agent.
-    })
-  // New hosting turns consume these marked frames and present only the ACP id.
-  // Old replicas still receive the standard pair during a rolling upgrade.
-  const presentation = { [TOOL_PRESENTATION]: 'runtime', toolName: name }
   const _meta = { [TOOL_PRESENTATION]: 'runtime' }
 
-  // The work starts only once the input frame is out, so its result never arrives first.
-  await emit({ type: 'tool-input-available', toolCallId, input: args, ...presentation })
+  // The work starts only once this is out, so the call's result never arrives first.
+  await publish(ctx, { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: name }).catch(
+    () => {
+      // Frames are best-effort UI; the tool result itself still reaches the agent.
+    },
+  )
   try {
-    const output = (await run(toolCallId)) ?? null
-
-    await emit({ type: 'tool-output-available', toolCallId, output, ...presentation })
-
-    return { ...toolResult(output), _meta }
+    return { ...toolResult((await run(toolCallId)) ?? null), _meta }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-
-    await emit({ type: 'tool-output-error', toolCallId, errorText: message, ...presentation })
-
-    return { ...toolError(message), _meta }
+    return { ...toolError(err instanceof Error ? err.message : String(err)), _meta }
   }
 }

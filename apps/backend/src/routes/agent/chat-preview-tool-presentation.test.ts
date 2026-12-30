@@ -197,39 +197,6 @@ describe('runtime-owned MCP presentation', () => {
     })
   })
 
-  test('a legacy hosting replica still receives a usable standard card pair', async () => {
-    const legacyFrames: Record<string, unknown>[] = []
-    let calls = 0
-    const module = toolModuleFromAiSdkTools(
-      {
-        local_exec: {
-          execute: () => {
-            calls++
-
-            return Promise.resolve('legacy-compatible')
-          },
-        },
-      },
-      {
-        publish: (_ctx, frame) => {
-          legacyFrames.push(frame)
-
-          return Promise.resolve()
-        },
-      },
-    )
-    const result = await module.handlers(context).local_exec!(input)
-
-    expect(calls).toBe(1)
-    expect(legacyFrames.map((f) => f.type)).toEqual([
-      'tool-input-available',
-      'tool-output-available',
-    ])
-    expect(visibleIds(legacyFrames)).toHaveLength(1)
-    expect(legacyFrames.at(-1)?.output).toBe('legacy-compatible')
-    expect(result.structuredContent).toBe('legacy-compatible')
-  })
-
   test.each(Object.entries(wrappedCalls))(
     'artifact content stays on the canonical input while the model gets a short receipt, from %s',
     async (_runtime, call) => {

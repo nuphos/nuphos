@@ -2,7 +2,7 @@ import { tool } from 'ai'
 import { describe, expect, test } from 'bun:test'
 import { z } from 'zod'
 
-import { TOOL_PRESENTATION } from '../preview-tool-presentation'
+import { TOOL_PRESENTATION, TOOL_PRESENTATION_FRAME } from '../preview-tool-presentation'
 
 import { toolInputJsonSchema, toolModuleFromAiSdkTools } from './ai-sdk-adapter'
 
@@ -73,19 +73,9 @@ describe('toolModuleFromAiSdkTools', () => {
     })
 
     expect(result.structuredContent).toEqual({ panelId: 'p1', title: 'EKS spend' })
-    expect(frames).toHaveLength(2)
-    expect(frames[0]).toMatchObject({
-      type: 'tool-input-available',
-      toolName: 'cost_panel_create',
-      input: { label: '建立成本面板', title: 'EKS spend' },
-      [TOOL_PRESENTATION]: 'runtime',
-    })
-    expect(frames[1]).toMatchObject({
-      type: 'tool-output-available',
-      output: { panelId: 'p1', title: 'EKS spend' },
-      [TOOL_PRESENTATION]: 'runtime',
-    })
-    expect(frames[0]?.toolCallId).toBe(frames[1]?.toolCallId)
+    expect(frames).toEqual([
+      { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: 'cost_panel_create' },
+    ])
     expect(result._meta).toEqual({ [TOOL_PRESENTATION]: 'runtime' })
   })
 
@@ -108,16 +98,14 @@ describe('toolModuleFromAiSdkTools', () => {
 
     expect(result.isError).toBe(true)
     expect(result.content[0]).toMatchObject({ text: 'diagram is locked' })
-    expect(frames.at(-1)).toMatchObject({
-      type: 'tool-output-error',
-      errorText: 'diagram is locked',
-      [TOOL_PRESENTATION]: 'runtime',
-    })
+    expect(frames).toEqual([
+      { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: 'arch_add_node' },
+    ])
     expect(result._meta).toEqual({ [TOOL_PRESENTATION]: 'runtime' })
   })
 
   test('validates MCP arguments with the AI SDK tool schema before execute', async () => {
-    const { frames, publish } = capture()
+    const { publish } = capture()
     let executed = false
     const module = toolModuleFromAiSdkTools(
       {
@@ -137,7 +125,6 @@ describe('toolModuleFromAiSdkTools', () => {
 
     expect(result.isError).toBe(true)
     expect(executed).toBe(false)
-    expect(frames.at(-1)?.type).toBe('tool-output-error')
     expect(result._meta).toEqual({ [TOOL_PRESENTATION]: 'runtime' })
   })
 
