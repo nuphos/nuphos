@@ -5,7 +5,10 @@ import { fetchRuntimeQuota } from '@/lib/claude-code-preview/runtime-quota'
 import { usedUp } from '@/lib/claude-code-preview/runtime-quota-shape'
 import { storedPick } from '@/lib/claude-code-preview/session-config-options'
 
+import { spentAgents } from './db/participants'
 import { liveAttachment } from './db/shared'
+import { usageHeld } from './pending-message-types'
+import { listPendingUserMessages } from './pending-queue'
 
 import type { AgentConversation } from './db/shared'
 import type { RuntimeInstance } from '@/lib/claude-code-preview/runtime-instances'
@@ -35,7 +38,7 @@ export function botPresence(signals: {
   runtime: BotRuntime | null
   /** A turn of the Bot's is running. */
   busy: boolean
-  /** The usage limit holding its queue, if any (`usageHeld`). */
+  /** The spent usage limit keeping it from replying, if any (`usageHolds`). */
   usageHold?: { until?: string }
 }): BotPresence {
   const offline = (reason: BotOfflineReason, resetsAt?: string): BotPresence => ({
@@ -59,6 +62,22 @@ export function botPresence(signals: {
   if (signals.usageHold) return offline('usage_limit', signals.usageHold.until)
 
   return { state: signals.busy ? 'busy' : 'online' }
+}
+
+/**
+ * The spent usage limit keeping each Bot from replying: the one its queue waits out, or one
+ * that no reset ends, which leaves nothing in the queue (#8995).
+ */
+export async function usageHolds(bots: { userId: string; sessionId: string }[]) {
+  const spent = await spentAgents(bots.map((bot) => bot.sessionId))
+
+  return Promise.all(
+    bots.map(
+      async ({ userId, sessionId }) =>
+        usageHeld((await listPendingUserMessages(userId, sessionId))[0]) ??
+        (spent.has(sessionId) ? {} : undefined),
+    ),
+  )
 }
 
 /** Each Bot's runtime, its owner's list read once per owner. */

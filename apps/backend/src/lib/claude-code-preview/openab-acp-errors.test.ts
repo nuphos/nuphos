@@ -314,6 +314,8 @@ describe('turnFailureCause', () => {
     expect(shown).toContain('no usage left')
     expect(shown).not.toContain('example-workspace')
     expect(shown).not.toContain('0123456789abcdef')
+    // A total limit never resets, so nobody is told to wait for it (#8995).
+    expect(shown).not.toContain('reset')
   })
 
   test('a DeepSeek balance run out, as DeepSeek Harness fails the turn, is the agent out of usage', () => {

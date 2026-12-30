@@ -3,6 +3,7 @@ import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
+import { NEVER_RESETS } from './acp-refusal-notice'
 import { CodexTurnFailedError, withoutFailureNotice } from './codex-turn-failure'
 import { hostUpdateHint } from './host-minimum-version'
 import { agentHostAway } from './openab-acp-connect'
@@ -20,13 +21,6 @@ export const refusal = (label: string) => new AppError(409, 'runtime_not_accepti
 
 export const isRuntimeRefusal = (error: unknown) =>
   error instanceof AppError && error.code === 'runtime_not_accepting_message'
-
-/**
- * No wait ends these: Anthropic holds the account until its holder verifies it, and an OpenRouter
- * key past its total limit has no reset, unlike a daily, weekly or monthly one.
- */
-const NEVER_RESETS =
-  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|(?:The model provider refused the request: )?(?:Key limit exceeded \(total limit\)|(?:This request requires more credits|Prompt tokens limit exceeded)\b.*\badjust the key['’]s total limit\b))/u
 
 /** Out of usage that the allowance resetting ends. */
 export const outOfUsageUntilReset = (error: unknown) =>
