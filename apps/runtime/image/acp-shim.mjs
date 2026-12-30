@@ -125,6 +125,20 @@ function grokChannelCall(message) {
   return message
 }
 
+// CodeBuddy runs an MCP tool through its own `DeferExecuteTool` and asks with that name alone, so
+// a channel tool is named here and its input put in the shape the backend reads.
+function codebuddyChannelCall(message) {
+  const call = message.method === 'session/request_permission' && message.params.toolCall
+  if (
+    call?._meta?.['codebuddy.ai/toolName'] === 'DeferExecuteTool' &&
+    CHANNEL_TOOLS.some((tool) => call.rawInput?.toolName === `mcp__nuphos-tools__${tool}`)
+  ) {
+    call.name = call.title = call.rawInput.toolName
+    call.rawInput = call.rawInput.params
+  }
+  return message
+}
+
 // Oh My Pi announces an MCP call as `mcp__<server>_<tool>`, dashes as underscores, and asks about
 // it by its id alone; one its shell runs it asks about as `<server>/<tool>`, under an `omp-side:`
 // id of its own. The channel tools are named here as the backend reads them.
@@ -352,6 +366,7 @@ export const PROVIDERS = {
     ],
     instruct: null,
     serialPrompts: true,
+    offers: (message) => [codebuddyChannelCall(message)],
   },
   minimax: {
     name: 'MiniMax Code',
