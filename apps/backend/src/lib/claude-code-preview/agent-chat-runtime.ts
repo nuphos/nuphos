@@ -263,10 +263,12 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
         attachments,
         lead,
       )
-    const mayResend = async () =>
-      !text.acted() &&
-      !activeTurn.cancelled &&
-      !(await isTurnRevoked(args.conversationId, args.turnKey))
+    const mayResend = async () => {
+      // A Stop can land during this lookup, so its flag is read after it.
+      const revoked = await isTurnRevoked(args.conversationId, args.turnKey)
+
+      return !revoked && !activeTurn.cancelled && !text.acted()
+    }
     const result = await resendIfAccountUnchecked(send, mayResend, session)
       .catch(async (error: unknown) => {
         throw await promptFailure(error, session, nextContext.runtime.defaults, putBack)

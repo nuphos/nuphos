@@ -36,7 +36,11 @@ function timingFields(timing: TurnTiming | undefined) {
 }
 
 /** Updates that report on the runtime, not something the turn said or ran. */
-const BOOKKEEPING = new Set(['runtime-state', 'turn-timing', 'turn-usage', 'usage'])
+const BOOKKEEPING = new Set<PreviewAgentUpdate['kind']>([
+  'runtime-state',
+  'turn-timing',
+  'turn-usage',
+])
 
 /** Keep the prompt's text metadata attached after streaming token redaction. */
 export function redactedPromptUpdates(
