@@ -10,9 +10,12 @@
 // Deploy first: a Board runner that can store a result as large as a panel's
 // (#9039). Without it, a runner's first failure drops a copied result over 16 KiB.
 //
-// To undo: delete the Boards whose id is a converted Dashboard's, then for each
-// of those Dashboards remove `convertedAt` and, where it has a `cadence`, set
-// `nextRefreshAt` to any past time so the scheduler picks it up again.
+// A Dashboard made private after its transaction started stays a team Board:
+// delete that Board. To undo a run, delete the converted Boards' documents from
+// the database (deleting in the app keeps an empty document under the same id,
+// and converting again then fails), then on each of those Dashboards remove
+// `convertedAt` and, where it has a `cadence`, set `nextRefreshAt` to a past
+// time. --apply needs a replica set.
 
 import { parseArgs } from 'node:util'
 
