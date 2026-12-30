@@ -588,6 +588,60 @@ test('a token whose first characters two other frames split does not show', asyn
   }
 })
 
+test('an update people do not see changes nothing in the reply around it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const quiet = [
+    { sessionUpdate: 'runtime_state', snapshot: { state: 'active' } },
+    { sessionUpdate: 'usage_update', used: 5, size: 9 },
+    {
+      sessionUpdate: 'session_info_update',
+      _meta: { codex: { threadStatus: { type: 'active' } } },
+    },
+  ]
+  const replyWith = async (cut: number, between: (reply: (message: object) => void) => void) => {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk(`token a${JWT.slice(0, cut)}`))
+    between(reply)
+    reply(chunk(`${JWT.slice(cut)} done`))
+    reply(ending)
+
+    return said(out)
+  }
+
+  for (let cut = 1; cut < JWT.length; cut++) {
+    const paused = await replyWith(cut, () => t.mock.timers.tick(100))
+
+    assert.match(paused, /\[REDACTED:jwt\] done$/)
+    for (const update of quiet)
+      assert.equal(
+        await replyWith(cut, (reply) =>
+          reply({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update } }),
+        ),
+        paused,
+        `${update.sessionUpdate} after ${cut} characters`,
+      )
+  }
+})
+
+test('an update that ends a reply comes after the last of its text', async () => {
+  const ends = [
+    { sessionUpdate: 'openab_session_interrupted' },
+    { sessionUpdate: 'usage_update', _meta: { '_claude/origin': { kind: 'task-notification' } } },
+    { sessionUpdate: 'session_info_update', _meta: { codex: { threadStatus: { type: 'idle' } } } },
+  ]
+
+  for (const last of ends) {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk('all done, ghp_unfinished'))
+    reply({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update: last } })
+    assert.equal(said(out.slice(0, -1)), 'all done, ghp_unfinished', last.sessionUpdate)
+  }
+})
+
 test('a first character sent before another frame is not sent again', async () => {
   const { out, reply, ask } = setup()
   const pieces = ['take one', ' e', 'y', 'e on n', 'uphos-', 'free']
