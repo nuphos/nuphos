@@ -69,6 +69,34 @@ func read(r io.Reader, frames chan<- frame) {
 	}
 }
 
+// A viewer takes no candidate before the offer, and the Desktop one gives up on WebRTC then.
+func TestTheOfferComesBeforeAnyCandidate(t *testing.T) {
+	// Which came first was up to chance, a few times in a hundred.
+	for i := 0; i < 200; i++ {
+		inR, inW := io.Pipe()
+		outR, outW := io.Pipe()
+		done := make(chan error, 1)
+		go func() { done <- run(inR, outW, func() {}, "") }()
+		frames := make(chan frame, 64)
+		go read(outR, frames)
+		write(t, inW, 'c', []byte(`[]`))
+		for f := range frames {
+			if bytes.Contains(f.payload, []byte(`"kind":"candidate"`)) {
+				t.Fatalf("a candidate came before the offer, in connection %d", i+1)
+			}
+			if bytes.Contains(f.payload, []byte(`"kind":"offer"`)) {
+				break
+			}
+		}
+		go func() {
+			for range frames {
+			}
+		}()
+		_ = inW.Close()
+		<-done
+	}
+}
+
 // A viewer made with Pion as a browser would: it answers the offer, plays the track, and clicks.
 func TestAViewerGetsTheScreenAndItsInputComesOut(t *testing.T) {
 	inR, inW := io.Pipe()
@@ -144,11 +172,12 @@ func TestAViewerGetsTheScreenAndItsInputComesOut(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
+					// Before setting it starts gathering: rtc-host takes no candidate before the answer.
+					data, _ := json.Marshal(map[string]string{"kind": "answer", "sdp": answer.SDP})
+					write(t, inW, 's', data)
 					if err := viewer.SetLocalDescription(answer); err != nil {
 						t.Fatal(err)
 					}
-					data, _ := json.Marshal(map[string]string{"kind": "answer", "sdp": answer.SDP})
-					write(t, inW, 's', data)
 				case text.RTC.Kind == "candidate":
 					if err := viewer.AddICECandidate(*text.RTC.Candidate); err != nil {
 						t.Fatal(err)
