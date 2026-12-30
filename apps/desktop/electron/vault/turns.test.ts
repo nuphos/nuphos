@@ -192,6 +192,50 @@ test('what a tool answered leaves sealed for the conversation, in the shape it c
   assert.equal(left._meta['ai.nuphos/toolPresentation'], 'runtime')
 })
 
+test('a screenshot a tool answered with leaves without its picture, beside its words', async () => {
+  const { out, reply, ask } = setup()
+  const picture = 'iVBORw0KGgo'.repeat(100_000)
+  const images = [
+    { type: 'image', data: picture, mimeType: 'image/png' },
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: picture } },
+  ]
+  const answer = [{ type: 'text', text: 'Tab 1: the plan for Friday' }, ...images]
+
+  await ask(prompt(seal('go')))
+  reply({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId: 's1',
+      update: {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 't',
+        status: 'completed',
+        content: answer.map((content) => ({ type: 'content', content })),
+        rawOutput: answer,
+      },
+    },
+  })
+  const { content, rawOutput } = update(out[0]) as any
+  const opened = (blocks: object[]) =>
+    blocks.map((block) =>
+      Object.fromEntries(
+        Object.entries(block).map(([name, value]) => [
+          name,
+          name === 'type' ? value : openField(() => KEY, place(), value),
+        ]),
+      ),
+    )
+
+  assert.ok(JSON.stringify(out).length < 5_000)
+  for (const blocks of [rawOutput, content.map((block: any) => block.content)])
+    assert.deepEqual(opened(blocks), [
+      answer[0],
+      { type: 'image', mimeType: 'image/png' },
+      { type: 'image' },
+    ])
+})
+
 test('a turn is refused unopened when its envelopes are not for the conversation it names', async () => {
   const refusals = [
     prompt(seal('other conversation', 'conv-2')),

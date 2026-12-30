@@ -58,20 +58,28 @@ const SHAPE = new Set([
   'type:text',
   'type:content',
   'type:diff',
+  'type:image',
   'ai.nuphos/toolPresentation:runtime',
 ])
 
 /** A field's name. Anything else as a key is text, such as a question an answer is kept under. */
 const NAME = /^(ai\.nuphos\/)?[\w$-]{1,64}$/
 
+/** An image without its picture: that is for the model, no app shows it, and it can be megabytes. */
+function unpictured({ data: _data, source: _source, ...rest }: Fields): Fields {
+  return rest
+}
+
 /** What a tool answered with every text in it sealed; its shape, numbers and flags stay. */
 export function answered(value: unknown, seal: Seal, key = ''): unknown {
   if (typeof value === 'string')
     return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
   if (Array.isArray(value)) return value.map((item) => answered(item, seal))
-  const fields = record(value)
+  const whole = record(value)
 
-  if (!fields) return value
+  if (!whole) return value
+  const fields = whole.type === 'image' ? unpictured(whole) : whole
+
   if (!Object.keys(fields).every((name) => NAME.test(name)))
     return seal(JSON.stringify(fields), key)
 

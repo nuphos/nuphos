@@ -92,7 +92,10 @@ function ActivityRow({
           </Collapsible.Panel>
         </Collapsible.Root>
       ) : (
-        <div className="mt-1 truncate font-mono text-[12px] text-main">{preview.text}</div>
+        // An end-to-end encrypted team's entries have no command.
+        preview.text && (
+          <div className="mt-1 truncate font-mono text-[12px] text-main">{preview.text}</div>
+        )
       )}
     </div>
   )
