@@ -1,6 +1,6 @@
 // The computer's own agents this host lists: one per provider, named by its provider, kept in
 // agents.json until someone removes it. Added agents (instances.json) are named by an instance id.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -11,6 +11,7 @@ import { deleteOwnKeychainEntry } from './claude-keychain.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
+import { configuredOpenCode, usedAgent } from './used-agent.ts'
 import { writeVaultRef } from './vault-token.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -68,15 +69,6 @@ export function writeOwnAgents(
   writeFileSync(`${file}.tmp`, JSON.stringify(inventory), { mode: 0o600 })
   renameSync(`${file}.tmp`, file)
 }
-
-/** openab keeps a session map from an agent's first session on: the agent was used. */
-export const usedAgent = (dir: string, provider: LocalAgentProvider) =>
-  existsSync(path.join(dir, `openab-home-${provider}`, '.openab', 'thread_map.json'))
-
-/** OpenCode runs signed out on its free models, so on a person's computer only a config Nuphos
- *  wrote, a custom provider's, says someone set it up. A Box's was installed for it. */
-const configuredOpenCode = (dir: string) =>
-  existsSync(path.join(dir, agentHomeName('opencode'), '.config', 'opencode', 'opencode.json'))
 
 /**
  * A Box's whole computer is Nuphos's, so its Codex login, which the agent's home links to, is
