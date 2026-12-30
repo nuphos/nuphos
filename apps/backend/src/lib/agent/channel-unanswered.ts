@@ -116,7 +116,9 @@ async function remindOne(agent: AgentConversation, channelId: string, start: Sta
 
   if (claimed.modifiedCount === 0) return
   const words = `${metadata.sender.displayName}: ${postText(newest.parts)}`
-  const post = inlinePost(fenceUntrusted('channel-message', words, '').trimEnd(), newest.index)
+  const fenced = fenceUntrusted('channel-message', words, '').trimEnd()
+  // channel_read returns no answer to a card, so that one is carried whole.
+  const post = metadata.requestId ? fenced : inlinePost(fenced, newest.index)
   // Queued behind the turn that just ended.
   const { run } = await start(
     {
