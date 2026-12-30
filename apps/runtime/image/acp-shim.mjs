@@ -979,7 +979,7 @@ export function runShim({
           }
           if (seen.error) timing.error = seen.error
           const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
-            typeof value === 'string' ? redactKeys(value) : value,
+            typeof value === 'string' ? redactKeys(value).slice(0, 300) : value,
           )
           log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
@@ -1361,9 +1361,9 @@ export function runShim({
         message.error = { ...message.error, data: { details } }
       }
       if (timing) {
-        if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
+        if (failure && !timing.error) timing.error = { message: String(failure) }
         else if (message.error && !timing.error)
-          timing.error = { message: String(message.error.message ?? '').slice(0, 300) }
+          timing.error = { message: String(message.error.message ?? '') }
         write(turnTiming(promptSession, 'end', timing))
       }
       const next = queued.get(promptSession)?.shift()

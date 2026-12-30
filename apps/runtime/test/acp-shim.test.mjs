@@ -2983,7 +2983,9 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
 
 test('a long OpenCode error reaches the turn timing whole, and the log stays short', async () => {
   const failed = 'Provider said no. '.repeat(40).trim()
-  const retried = 'Rate limited. '.repeat(40).trim()
+  // A made-up key that starts before the 300th character of the message and ends after it.
+  const madeUp = `sk-${'Zq'.repeat(20)}`
+  const retried = `${'Rate limited. '.repeat(20)}${madeUp} ${'Rate limited. '.repeat(20)}`.trim()
   const reported = 'Bad gateway. '.repeat(40).trim()
   const agent = TIMED_AGENT.replace(
     "result: { stopReason: 'end_turn' }",
@@ -3017,6 +3019,8 @@ test('a long OpenCode error reaches the turn timing whole, and the log stays sho
       const logged = lines.filter((line) => line.startsWith('model request'))
       assert.equal(logged.length, 2)
       for (const line of logged) assert.ok(line.length < 450, line)
+      assert.match(logged[0], /Rate limited\. \[redacted\] Rate/)
+      for (const line of logged) assert.doesNotMatch(line, /sk-|Zq/)
     },
     agent,
     undefined,
