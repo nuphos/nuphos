@@ -27,6 +27,25 @@ test('the sign-in model is the only part of the root config a profile copies', (
   assert.equal(modelBlock('agent:\n  max_turns: 9\n'), '')
 })
 
+test("a profile keeps the whole model block of an installer's config", () => {
+  const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    mkdirSync(join(home, '.hermes'))
+    writeFileSync(
+      join(home, '.hermes', 'config.yaml'),
+      'model:\n  default: gpt-5.5\n\n# Inference provider\n  provider: openai-codex\n\nagent:\n  max_turns: 9\n',
+    )
+    const config = readFileSync(join(hermesProfile(home, home), 'config.yaml'), 'utf8')
+    assert.ok(
+      config.startsWith(
+        'model:\n  default: gpt-5.5\n\n# Inference provider\n  provider: openai-codex\ngateway:\n',
+      ),
+    )
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('each conversation and each teammate in it runs Hermes from a profile of its own', () => {
   const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
   try {

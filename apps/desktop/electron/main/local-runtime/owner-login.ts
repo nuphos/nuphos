@@ -7,12 +7,13 @@ import {
   symlinkSync,
   unlinkSync,
   writeFileSync,
+  renameSync,
 } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { modelBlock } from '../../../../runtime/image/hermes-session.mjs'
 import { MINIMAX_LOGIN_FILES } from '../../../../runtime/image/minimax-auth.mjs'
+import { dumpYaml, loadYaml } from '../../../src/lib/yaml.ts'
 
 import { LOGIN_FILE, namesHermesProvider } from './providers.ts'
 
@@ -101,10 +102,13 @@ const readJson = (file: string): Record<string, unknown> => {
   }
 }
 
-/** The JSON object a file holds, {} when it is missing, undefined when it is anything else. */
-function ownJson(file: string): Record<string, unknown> | undefined {
+/** The object a file holds, {} when it is missing, undefined when it is anything else. */
+function ownJson(
+  file: string,
+  parse: (text: string) => unknown = JSON.parse,
+): Record<string, unknown> | undefined {
   try {
-    const value: unknown = JSON.parse(readFileSync(file, 'utf8'))
+    const value = parse(readFileSync(file, 'utf8'))
 
     return value && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, unknown>)
@@ -179,22 +183,16 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
  * keeps its own.
  */
 function importOwnerHermesModel(home: string, env: NodeJS.ProcessEnv): void {
-  const read = (dir: string) => {
-    try {
-      return readFileSync(path.join(dir, '.hermes', 'config.yaml'), 'utf8').replace(/\r\n/g, '\n')
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? '' : undefined
-    }
-  }
-  const own = read(home)
-  const model = modelBlock(read(env.HOME ?? os.homedir()) ?? '')
+  const file = path.join(home, '.hermes', 'config.yaml')
+  const read = (config: string) => ownJson(config, (text) => loadYaml(text) ?? {})
+  const own = read(file)
+  const model = read(path.join(env.HOME ?? os.homedir(), '.hermes', 'config.yaml'))?.model
 
-  if (own === undefined || namesHermesProvider(own) || !namesHermesProvider(model)) return
+  if (!own || namesHermesProvider(own) || !namesHermesProvider({ model })) return
   try {
-    mkdirSync(path.join(home, '.hermes'), { recursive: true, mode: 0o700 })
-    const rest = own.replace(modelBlock(own), () => '').replace(/^\n+/, '')
-
-    writeFileSync(path.join(home, '.hermes', 'config.yaml'), `${model}\n${rest}`, { mode: 0o600 })
+    mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+    writeFileSync(`${file}.tmp`, dumpYaml({ ...own, model }), { mode: 0o600 })
+    renameSync(`${file}.tmp`, file)
   } catch {
     // Not writable: Hermes reads as signed out.
   }

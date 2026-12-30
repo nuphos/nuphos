@@ -410,10 +410,29 @@ test('the computer’s own Hermes takes the terminal’s provider with its login
   assert.equal(config(), 'model:\n  provider: openai-codex\n  default: gpt-5.5\nmemory: {}\n')
   assert.equal(await homeLogin('hermes', home), true)
 
-  // A provider this home already has is its own.
-  writeFileSync(path.join(home, '.hermes', 'config.yaml'), 'model:\n  provider: anthropic\n')
+  // A provider this home already has is its own, past an empty line or a comment too.
+  const kept = 'model:\n  default: claude\n\n# chosen here\n  provider: anthropic\n'
+
+  writeFileSync(path.join(home, '.hermes', 'config.yaml'), kept)
   prepareAgentHome('hermes', dir, f.dir, f.env)
-  assert.equal(config(), 'model:\n  provider: anthropic\n')
+  assert.equal(config(), kept)
+  assert.equal(await homeLogin('hermes', home), true)
+
+  // The installer's example config, after Hermes saved a provider into it.
+  writeFileSync(
+    path.join(f.owner, '.hermes', 'config.yaml'),
+    'model:\n  # Default model\n  default: "gpt-5.5"\n\n  # Inference provider selection:\n  provider: "openai-codex"\n',
+  )
+  rmSync(path.join(home, '.hermes', 'config.yaml'))
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(config(), 'model:\n  default: gpt-5.5\n  provider: openai-codex\n')
+  assert.equal(await homeLogin('hermes', home), true)
+
+  // Neither an empty value nor a file that cannot be read names a provider.
+  for (const text of ['model:\n  provider: null\n', 'model:\n  provider: [\n']) {
+    writeFileSync(path.join(home, '.hermes', 'config.yaml'), text)
+    assert.equal(await homeLogin('hermes', home), false)
+  }
 })
 
 const DSH_PROFILE = '.dsh/profiles/acp/cordis.patch.yml'

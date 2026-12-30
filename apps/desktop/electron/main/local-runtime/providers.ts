@@ -4,8 +4,8 @@ import path from 'node:path'
 
 import { copilotSignedIn } from '../../../../runtime/image/copilot-auth.mjs'
 import { DSH_PROFILE_PATCH, dshSignedIn } from '../../../../runtime/image/dsh-auth.mjs'
-import { modelBlock } from '../../../../runtime/image/hermes-session.mjs'
 import { minimaxRegion } from '../../../../runtime/image/minimax-auth.mjs'
+import { loadYaml } from '../../../src/lib/yaml.ts'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
 
@@ -90,12 +90,12 @@ export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
   copilot: '.copilot/config.json',
 }
 
-/** Whether a Hermes config's model block names a provider; `auto` names none. */
-export const namesHermesProvider = (config: string) => {
-  const line = /^[ \t]+provider:(.*)$/mu.exec(modelBlock(config))?.[1] ?? ''
-  const value = line.replace(/#.*|["']/gu, '').trim()
+/** Whether a parsed Hermes config names a provider; `auto` names none. */
+export function namesHermesProvider(config: unknown): boolean {
+  const provider = (config as { model?: { provider?: unknown } } | null | undefined)?.model
+    ?.provider
 
-  return value !== '' && value !== 'auto'
+  return typeof provider === 'string' && provider !== '' && provider !== 'auto'
 }
 
 /** Hermes keeps the chosen provider in its config, not with the login: without one, only an
@@ -106,8 +106,8 @@ async function hermesSignedIn(agentHome: string): Promise<boolean> {
   const auth = await read('auth.json')
 
   if (auth.length <= 2) return false
-  if (namesHermesProvider(await read('config.yaml'))) return true
   try {
+    if (namesHermesProvider(loadYaml(await read('config.yaml')))) return true
     const { credential_pool: pool } = JSON.parse(auth) as {
       credential_pool?: { openrouter?: unknown[] }
     }
