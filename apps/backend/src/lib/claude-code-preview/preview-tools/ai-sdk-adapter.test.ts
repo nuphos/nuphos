@@ -73,9 +73,9 @@ describe('toolModuleFromAiSdkTools', () => {
     })
 
     expect(result.structuredContent).toEqual({ panelId: 'p1', title: 'EKS spend' })
-    expect(frames).toEqual([
-      { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: 'cost_panel_create' },
-    ])
+    const frame = { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: 'cost_panel_create' }
+
+    expect(frames).toEqual([frame, frame])
     expect(result._meta).toEqual({ [TOOL_PRESENTATION]: 'runtime' })
   })
 
@@ -98,9 +98,9 @@ describe('toolModuleFromAiSdkTools', () => {
 
     expect(result.isError).toBe(true)
     expect(result.content[0]).toMatchObject({ text: 'diagram is locked' })
-    expect(frames).toEqual([
-      { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: 'arch_add_node' },
-    ])
+    const frame = { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: 'arch_add_node' }
+
+    expect(frames).toEqual([frame, frame])
     expect(result._meta).toEqual({ [TOOL_PRESENTATION]: 'runtime' })
   })
 

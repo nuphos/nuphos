@@ -215,10 +215,14 @@ describe('decision tool module', () => {
       status: 'awaiting_user_decision',
       question: '要部署到哪個 region？',
     })
-    // The card is the agent's own call, the step the transcript stores: the frame only says so.
-    expect(frames).toEqual([
-      { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: 'request_user_decision' },
-    ])
+    // The card is the agent's own call, the step the transcript stores: the frames only say so.
+    const frame = {
+      type: TOOL_PRESENTATION_FRAME,
+      owner: 'runtime',
+      toolName: 'request_user_decision',
+    }
+
+    expect(frames).toEqual([frame, frame])
     expect(result._meta).toEqual({ [TOOL_PRESENTATION]: 'runtime' })
     // Kept on the conversation for the Inbox, under the request id the call's result names.
     const { requestId } = result.structuredContent as { requestId: string }

@@ -130,16 +130,19 @@ export async function presentedByRuntime(
 ) {
   const toolCallId = `nuphos-${randomUUID()}`
   const _meta = { [TOOL_PRESENTATION]: 'runtime' }
+  const tellOwner = () =>
+    publish(ctx, { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: name }).catch(() => {
+      // Frames are best-effort UI; the tool result itself still reaches the agent.
+    })
 
   // The work starts only once this is out, so the call's result never arrives first.
-  await publish(ctx, { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: name }).catch(
-    () => {
-      // Frames are best-effort UI; the tool result itself still reaches the agent.
-    },
-  )
+  await tellOwner()
   try {
     return { ...toolResult((await run(toolCallId)) ?? null), _meta }
   } catch (err) {
     return { ...toolError(err instanceof Error ? err.message : String(err)), _meta }
+  } finally {
+    // Again for a replica that took the turn over while the work ran.
+    await tellOwner()
   }
 }

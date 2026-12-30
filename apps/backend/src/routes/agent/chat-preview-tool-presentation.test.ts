@@ -163,6 +163,29 @@ describe('runtime-owned MCP presentation', () => {
     }
   })
 
+  test('a replica that takes the turn over while the work runs shows the call too', async () => {
+    const h = harness()
+    let hosting = false
+    const module = toolModuleFromAiSdkTools(
+      {
+        local_exec: {
+          execute: async () => {
+            hosting = true
+
+            return 'ok'
+          },
+        },
+      },
+      { publish: async (_, frame) => (hosting ? h.publish(_, frame) : undefined) },
+    )
+
+    h.start('acp-1')
+    await module.handlers(context).local_exec!(input)
+    // A runtime that passes on the answer without its `_meta`.
+    h.update('acp-1', { status: 'completed', rawOutput: 'ok' })
+    expect(visibleIds(h.frames)).toEqual(['acp-1'])
+  })
+
   test('an approval keeps the original card tool type and structured output', async () => {
     const h = harness()
 
