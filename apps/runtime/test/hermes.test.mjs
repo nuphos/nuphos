@@ -59,6 +59,19 @@ test('each conversation and each teammate in it runs Hermes from a profile of it
   }
 })
 
+test("a computer's profile lets Hermes install what its provider needs", () => {
+  const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    const computer = { HOME: home, NUPHOS_AGENT_HOME: home, PATH: '/bin' }
+    const { HERMES_HOME } = agentEnv('hermes', { env: {} }, computer)
+    const config = readFileSync(join(HERMES_HOME, 'config.yaml'), 'utf8')
+    assert.match(config, /^ {2}adopt_external_logins: false\nupdates:$/mu)
+    assert.doesNotMatch(config, /allow_lazy_installs/u)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('a profile still starts before anyone has signed in', () => {
   const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
   try {
