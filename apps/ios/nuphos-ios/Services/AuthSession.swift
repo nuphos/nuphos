@@ -398,7 +398,7 @@ final class AuthSession {
             aiConsentVersion = result.version
             aiConsentAccepted = result.accepted
             // Turned off on another device. A notice not agreed to yet, as after an update, keeps the drafts.
-            if before, !result.accepted { clearLocalData() }
+            if !result.accepted, before || result.declined == true { clearLocalData() }
         } catch { if generation == expected, !Task.isCancelled { aiConsentError = error.localizedDescription } }
     }
 

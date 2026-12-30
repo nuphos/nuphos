@@ -46,18 +46,19 @@ nonisolated enum TeamTextTransport {
     /// Posted on the main actor when the backend refuses a request until the account accepts the AI data notice.
     static let noticeRequired = Notification.Name("ai.nuphos.notice-required")
 
+    /// Posts `noticeRequired` when an answer names the notice.
+    @MainActor static func checkNotice(_ status: Int?, _ data: Data) {
+        guard status == 403, NuphosAPI.errorCode(data).code == "ai_consent_required" else { return }
+        NotificationCenter.default.post(name: noticeRequired, object: nil)
+    }
+
     /// `send` for a request that may carry a conversation's text.
     static func data(
         for request: URLRequest, send: @escaping Send = { try await URLSession.shared.data(for: $0) }
     ) async throws -> (Data, URLResponse) {
         do {
             let (data, response) = try await send(sealed(request, send: send))
-            if (response as? HTTPURLResponse)?.statusCode == 403 {
-                await MainActor.run {
-                    guard NuphosAPI.errorCode(data).code == "ai_consent_required" else { return }
-                    NotificationCenter.default.post(name: noticeRequired, object: nil)
-                }
-            }
+            await checkNotice((response as? HTTPURLResponse)?.statusCode, data)
             return (try await opened(data, for: request, send: send), response)
         } catch let refused as Refused {
             let response = HTTPURLResponse(
