@@ -131,7 +131,7 @@ async function retrySteer(
   }
 }
 
-/** The posts of one turn's notices share half the 1 MiB a prompt may take; the rest is the turn's. */
+/** The chats in one turn split half the 1 MiB a prompt may take evenly; the rest is the turn's. */
 const POSTS_BYTES = 512 * 1024
 
 /** The channel a message is the wake notice of, if it is one. */
@@ -150,14 +150,7 @@ export async function withChannelPosts<
   M extends { source?: string; metadata?: MessageMetadata; renderedText: string },
 >(agentSessionId: string, ownerId: string, messages: M[]) {
   const kept: M[] = []
-  let room = POSTS_BYTES
-  const inline = (words: string, index: number) => {
-    const shown = inlinePost(words, index, room)
-
-    room -= promptBytes(shown)
-
-    return shown
-  }
+  const room = POSTS_BYTES / messages.filter(channelIdOf).length
   // Each channel's place before the notice, the place it was shown up to, and its post count then.
   const read: [AgentConversation, number | undefined, number, number][] = []
 
@@ -191,7 +184,7 @@ export async function withChannelPosts<
       // What people see of it: the newest post, as the agent got it.
       ...(channelPost ? { metadata: { ...message.metadata!, channelPost } } : {}),
       // From the bare notice, so a requeued one does not carry its posts twice.
-      renderedText: `${channelNotice(channel)}\n\n${channelPage(page, inline)}`,
+      renderedText: `${channelNotice(channel)}\n\n${channelPage(page, room)}`,
     })
   }
 
@@ -240,10 +233,15 @@ async function answeredSince(
   }
 }
 
-function channelPage(
-  page: Awaited<ReturnType<typeof readChannelMessages>>,
-  inline: (words: string, index: number) => string,
-): string {
+function channelPage(page: Awaited<ReturnType<typeof readChannelMessages>>, room: number): string {
+  let left = room
+  const inline = (words: string, index: number) => {
+    const shown = inlinePost(words, index, left)
+
+    left -= promptBytes(shown)
+
+    return shown
+  }
   const files = page.messages.some((message) => message.uploads)
   // Newest first, so when they do not all fit, the post the agent is asked to answer does.
   const messages = page.messages.toReversed().map(({ uploads, ...message }) => ({

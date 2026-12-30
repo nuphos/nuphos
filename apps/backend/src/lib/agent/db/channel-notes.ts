@@ -33,10 +33,13 @@ export const promptBytes = (words: string) =>
  * wake leaves its posts unread, so one long post, or many that together pass `room` bytes, would
  * fail every later wake too: the agent reads them with channel_read instead.
  */
-export const inlinePost = (words: string, index: number, room = Infinity) =>
-  words.length > 20_000 || promptBytes(words) > room
-    ? `Too long to show here: call channel_read with before ${String(index + 1)} and limit 1 to read it whole.`
-    : words
+export function inlinePost(words: string, index: number, room = Infinity): string {
+  const pointer = `Too long to show here: call channel_read with before ${String(index + 1)} and limit 1 to read it whole.`
+  // Words no longer than the pointer to them are always shown.
+  const fits = promptBytes(words) <= Math.max(room, promptBytes(pointer))
+
+  return words.length <= 20_000 && fits ? words : pointer
+}
 
 /** The chat whose wake notice a sender id is, if it is one. */
 export function noticeChannelId(senderId: string | undefined): string | undefined {
