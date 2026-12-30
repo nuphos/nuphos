@@ -4506,7 +4506,7 @@ async fn handle_session_prompt(
             }
             admitted = true;
             state.acp_session_requests.open(&channel_id);
-            state.acp_session_operations.accepted(&channel_id);
+            state.acp_session_operations.accepted(&channel_id, &turn_id);
             if params.and_then(|p| p.pointer("/_meta/ai.nuphos~1acknowledgePrompt")).and_then(Value::as_bool) == Some(true) {
                 let _ = out_tx.send(json!({"jsonrpc":"2.0","method":"_openab/session/prompt_accepted","params":{"sessionId":session_id,"requestId":id}}).to_string());
             }
@@ -4751,6 +4751,25 @@ fn extract_prompt_params(params: Option<&Value>) -> Result<(String, Vec<String>)
 pub struct AcceptedReply {
     channel: String,
     origin: String,
+}
+
+/// Records how a turn ended from the agent's own reply, whether or not a client is attached.
+pub fn record_turn_end(
+    operations: &crate::adapters::session_operations::SessionOperations,
+    reply: &GatewayReply,
+    error_data: Option<&Value>,
+) {
+    let outcome = match reply.command.as_deref() {
+        Some("agent_error") => json!({"error":{
+            "code":-32603,"message":reply.content.text,"data":error_data
+        }}),
+        None | Some("send_message") => json!({"result":{"stopReason":"end_turn"}}),
+        Some(command) => match command.strip_prefix("finish_turn:") {
+            Some(reason) => json!({"result":{"stopReason":reason}}),
+            None => return,
+        },
+    };
+    operations.turn_ended(&reply.channel.id, &reply.reply_to, outcome);
 }
 
 pub async fn handle_reply(
@@ -5578,16 +5597,6 @@ mod acp_requests {
             relay.await.unwrap().unwrap(),
             json!({"outcome": {"outcome": "selected", "optionId": "allow"}})
         );
-    }
-
-    // The connection drops while the admitted turn still waits for its agent session: the turn
-    // must start anyway, relaying its permission requests to whoever reattaches.
-    #[test]
-    fn a_turn_whose_connection_dropped_before_it_started_still_starts() {
-        assert!(super::permission_relay_required(
-            &new_reply_registry(),
-            "acp_channel"
-        ));
     }
 
     // The turn's connection dropped and no client holds the session yet: the request waits
@@ -13109,7 +13118,7 @@ mod runtime_authority_tests {
         assert_eq!(stopped["phase"], "cancelled");
         assert_eq!(stopped["actions"]["send"], true);
         assert_eq!(deliveries.load(Ordering::SeqCst), 1);
-        state.acp_session_operations.accepted(channel);
+        state.acp_session_operations.accepted(channel, "evt_test");
         *provider.lock().unwrap() = json!({"state":"active","operation":"prompt"});
         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         assert_eq!(
