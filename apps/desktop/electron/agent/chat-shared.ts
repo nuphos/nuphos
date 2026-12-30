@@ -206,7 +206,8 @@ function redactedErrorText(text: string): string {
  * server-side turn — reserved for transitions that mean something is wrong,
  * because each one is its own HTTP request.
  *
- * `error` is free text, so it is redacted here, once for both destinations.
+ * `error` is the thrown value. Its message is free text: the backend gets it
+ * redacted, and PostHog gets only the error's type.
  */
 export function traceStream(
   event: string,
@@ -214,16 +215,15 @@ export function traceStream(
   properties?: Record<string, unknown>,
   beacon?: 'info' | 'warn',
 ): void {
-  const sent =
-    typeof properties?.error === 'string'
-      ? { ...properties, error: redactedErrorText(properties.error) }
-      : properties
+  const { error, ...rest } = properties ?? {}
+  const failed = error !== undefined
 
   captureMain('agent_stream_lifecycle', {
     phase: event,
     stream_id: ctx.streamId,
     session_id: ctx.sessionId,
-    ...sent,
+    ...rest,
+    ...(failed ? { error_type: error instanceof Error ? error.name : typeof error } : {}),
     // Debugging telemetry: skip PostHog person processing, billed per event.
     $process_person_profile: false,
   })
@@ -233,7 +233,14 @@ export function traceStream(
       phase: event,
       level: beacon,
       message: `agent stream: ${event}`,
-      detail: sent ?? null,
+      detail: failed
+        ? {
+            ...properties,
+            error: redactedErrorText(
+              error instanceof Error ? error.message : String(error as number | string),
+            ),
+          }
+        : (properties ?? null),
     })
   }
 }
