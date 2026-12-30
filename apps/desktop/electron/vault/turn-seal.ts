@@ -64,10 +64,7 @@ const SHAPE = new Set([
 /** A field's name. Anything else as a key is text, such as a question an answer is kept under. */
 const NAME = /^(ai\.nuphos\/)?[\w$-]{1,64}$/
 
-/**
- * What a tool answered with every text in it sealed; its shape, numbers and flags stay, and so
- * do its fields' names, any key in them redacted.
- */
+/** What a tool answered with every text in it sealed; its shape, numbers and flags stay. */
 export function answered(value: unknown, seal: Seal, key = ''): unknown {
   if (typeof value === 'string')
     return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
@@ -78,9 +75,7 @@ export function answered(value: unknown, seal: Seal, key = ''): unknown {
   if (!Object.keys(fields).every((name) => NAME.test(name)))
     return seal(JSON.stringify(fields), key)
 
-  return Object.fromEntries(
-    Object.entries(fields).map(([k, one]) => [redacted(k), answered(one, seal, k)]),
-  )
+  return Object.fromEntries(Object.entries(fields).map(([k, one]) => [k, answered(one, seal, k)]))
 }
 
 /** The chat or Task a call is about, which the server checks the call against. */
@@ -96,10 +91,7 @@ export function given(value: unknown, seal: Seal): unknown {
   const fields = record(value)
   const [wrapped, ...names] = WRAPPED.find(([args = '']) => fields && args in fields) ?? []
   const stays = (name: string, one: unknown) =>
-    (TARGETS.has(name) || names.includes(name)) &&
-    typeof one === 'string' &&
-    NAME.test(one) &&
-    redacted(one) === one
+    (TARGETS.has(name) || names.includes(name)) && typeof one === 'string' && NAME.test(one)
   const sealed = answered(value, seal)
 
   if (!fields || !record(sealed)) return sealed

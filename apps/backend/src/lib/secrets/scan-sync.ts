@@ -64,7 +64,7 @@ export function findTokenShapesSync(
 }
 
 /** Reads `text` as it is and also without its terminal codes, like findSecrets. */
-function findWithoutCodesSync(text: string, profile: ScanProfile): SecretFinding[] {
+export function findWithoutCodesSync(text: string, profile: ScanProfile): SecretFinding[] {
   const codeless = codelessView(text)
   const found = findSecretsSync(text, profile)
 

@@ -92,7 +92,7 @@ async function decide(toolCall: Call, announced?: Call) {
           run: { deadlineAt: 1, channelIds: ['woke-1'], trace: { route: 'agent.resource' } },
         },
         {
-          getSessionBypass: async () => false,
+          turnFullAccess: async () => false,
           registerWait: () => Promise.reject(new Error('nobody is asked')),
           awaitDecision: () => Promise.reject(new Error('nobody is asked')),
           inOwnerBotChat: async () => false,
