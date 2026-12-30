@@ -111,6 +111,8 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
     var reactions: [MessageReaction] = []
     /// The Nuphos objects it names, shown under it as live cards (#6602).
     var refs: [EntityRef] = []
+    /// The artifacts an agent passed to the post, each shown under it as a card that opens (#9029).
+    var artifacts: [ToolCard] = []
 
     init(id: String, senderId: String, isAgent: Bool, name: String, avatar: URL? = nil, runtime: String? = nil,
          text: String, uploads: [TransferUpload] = [], downloads: [String] = [], sentAt: Date?,
@@ -152,7 +154,12 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
             guard case .other(let json) = part else { return nil }
             return EntityRef(part: json)
         }
-        guard !text.isEmpty || !uploads.isEmpty || !downloads.isEmpty || !refs.isEmpty else { return nil }
+        // Only an agent's post carries artifacts, as on the desktop.
+        let artifacts = type == "agent" ? message.parts.compactMap { part -> ToolCard? in
+            guard case .tool(let tool) = part, tool.toolName == "render_artifact" else { return nil }
+            return ToolCard(tool)
+        } : []
+        guard !text.isEmpty || !uploads.isEmpty || !downloads.isEmpty || !refs.isEmpty || !artifacts.isEmpty else { return nil }
         let sentAt = metadata?["sentAt"]?.stringValue.flatMap(NuphosAPI.parseDate) ?? message.createdAt
         let reply = metadata?["replyTo"]
         let replyTo = reply?["authorName"]?.stringValue.flatMap { name in
@@ -168,6 +175,7 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
         chatRequest = inInbox || replyTo == nil ? nil : request
         reactions = message.reactions
         self.refs = refs
+        self.artifacts = artifacts
     }
 
     /// The senders of the records Nuphos leaves in a chat: an answer to a
@@ -252,7 +260,9 @@ extension ChannelPost {
             let at = question.request.askedAt.flatMap(NuphosAPI.parseDate) ?? .distantPast
             rows.append((at: at, id: "question.\(question.id)", item: ChannelItem.question(question)))
         }
-        for (at, card) in cards { rows.append((at: at, id: "card.\(card.id)", item: ChannelItem.card(card))) }
+        // A post that carries a call shows it once, under its own words.
+        let carried = Set(posts.flatMap { $0.artifacts.map(\.id) })
+        for (at, card) in cards where !carried.contains(card.id) { rows.append((at: at, id: "card.\(card.id)", item: ChannelItem.card(card))) }
         // Stable: posts keep their order where their times tie.
         var sorted: [(id: String, item: ChannelItem)] = rows.enumerated().sorted { a, b in
             a.element.at == b.element.at ? a.offset < b.offset : a.element.at < b.element.at

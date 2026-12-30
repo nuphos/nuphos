@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
-import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as channelChat from '@/lib/agent/channel-chat'
-import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
-import * as entityRefs from '@/lib/agent/entity-refs'
 import * as externalChat from '@/lib/agent/channel-external-post'
-import * as transfers from '@/lib/file-transfer/service'
-import * as observability from '@/lib/observability'
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
+import { agentConversations, agentMessages } from '@/lib/agent/db'
+import * as entityRefs from '@/lib/agent/entity-refs'
+import { agentRuns } from '@/lib/agent/run-admission'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { AppError } from '@/lib/errors'
+import * as transfers from '@/lib/file-transfer/service'
+import * as observability from '@/lib/observability'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -34,11 +35,11 @@ const CHANNEL_SLACK = '00000000-0000-4000-8000-000000000099'
 let memory = portabilityDb()
 let appended: Parameters<typeof agentDb.appendConversationMessages>[0][] = []
 
-useDb({ db: (() => memory) as unknown as typeof dbActual.db })
+useDb({ db: () => memory })
 let ownerOnTeam = true
 
 useIdentity({
-  getTeamMembership: async () => (ownerOnTeam ? ({ role: 'MEMBER' } as never) : null),
+  getTeamMembership: async () => (ownerOnTeam ? { role: 'MEMBER' } : null),
   getTeamMembers: async () =>
     [
       { id: 'owner', name: 'Owner', email: 'owner@example.com' },
@@ -330,7 +331,7 @@ test('files posted with a message are placed on the reader’s runtime, under th
       teamId: team,
       sessionId: 'agent-c',
       locale: 'en',
-    } as PreviewToolContext).channel_read
+    }).channel_read
     const text = JSON.stringify(await read?.({ label: 'x', channelId: chat }))
 
     expect(text).toContain('/work/attachments/shot.png')
@@ -366,7 +367,7 @@ test('a member posts a follow-up into its channel, with only its own finished fi
     teamId: team,
     sessionId: 'agent-p',
     locale: 'en',
-  } as PreviewToolContext).channel_post
+  }).channel_post
 
   try {
     expect(
@@ -447,7 +448,7 @@ test('a member answers one post by its index, and the reply quotes it', async ()
     teamId: team,
     sessionId: 'agent-r',
     locale: 'en',
-  } as PreviewToolContext).channel_post
+  }).channel_post
 
   expect(
     await post?.({ label: 'x', channelId: chat, text: 'Only us-east.', replyTo: 4 }),
@@ -1028,7 +1029,7 @@ test('a post can carry its question as a card, opened in the same call', async (
     locale: 'en',
   }
   const result = (await channelToolModule()
-    .handlers(ctx as PreviewToolContext)
+    .handlers(ctx)
     .channel_post?.({
       // Longer than request_user_decision's label takes; the card goes by its question.
       label: 'x'.repeat(200),
@@ -1078,7 +1079,7 @@ test('a card opened with a post shows the post’s files', async () => {
         teamId: team,
         sessionId: 'agent-p',
         locale: 'en',
-      } as PreviewToolContext)
+      })
       .channel_post?.({
         label: 'x',
         channelId: chat,
@@ -1307,4 +1308,102 @@ test('a refusal logs who called, for which channel, and which check failed', asy
   } finally {
     warn.mockRestore()
   }
+})
+
+const rendered = (toolCallId: string, artifactId: string, content: string) => ({
+  type: 'tool-render_artifact',
+  toolCallId,
+  state: 'output-available',
+  input: { artifactId, title: 'Report', kind: 'html', content },
+})
+
+async function seedTurn(sessionId: string, userId: string, index: number, parts: unknown[]) {
+  await agentMessages().insertOne({
+    sessionId,
+    userId,
+    index,
+    messageId: `${sessionId}-${String(index)}`,
+    role: 'assistant',
+    parts,
+  } as never)
+}
+
+/** The same call as a saved turn stores it. */
+const saved = (toolCallId: string, artifactId: string, content: string) => ({
+  ...rendered(toolCallId, artifactId, content),
+  type: 'tool',
+  toolName: 'render_artifact',
+})
+
+test('a post carries the newest version of an artifact a Task of the owner rendered (#9029)', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seed('task-report')
+  await seedTurn('task-report', 'owner', 0, [rendered('call-1', 'report', '<h1>v1</h1>')])
+  await seedTurn('task-report', 'owner', 1, [saved('call-2', 'report', '<h1>v2</h1>')])
+
+  expect(
+    await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'The report is ready.',
+      artifacts: [{ artifactId: 'report', threadId: 'task-report' }],
+    }),
+  ).toMatchObject({ structuredContent: { posted: true } })
+  expect(appended[0]?.messages[0]?.parts.slice(1)).toEqual([
+    rendered('call-2', 'report', '<h1>v2</h1>'),
+  ])
+})
+
+test('a post carries an artifact from the turn still running', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  const { input } = rendered('call-live', 'report', '<h1>now</h1>')
+  const frame = (event: object) => `data: ${JSON.stringify(event)}\n\n`
+
+  agentRuns.set('live', {
+    userId: 'owner',
+    sessionId: 'agent-a',
+    done: false,
+    createdAt: Date.now(),
+    lastFrameAt: Date.now(),
+    frames: [
+      frame({
+        type: 'tool-input-available',
+        toolCallId: 'call-live',
+        toolName: 'render_artifact',
+        input,
+      }),
+      frame({ type: 'tool-output-available', toolCallId: 'call-live', output: {} }),
+    ],
+  } as never)
+  try {
+    await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'Here.',
+      artifacts: [{ artifactId: 'report' }],
+    })
+    expect(appended[0]?.messages[0]?.parts.slice(1)).toEqual([
+      rendered('call-live', 'report', '<h1>now</h1>'),
+    ])
+  } finally {
+    agentRuns.delete('live')
+  }
+})
+
+test('a post cannot carry a missing artifact, another owner’s, or any to Slack', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
+  await seed('alice-task', { userId: 'alice' })
+  await seedTurn('alice-task', 'alice', 0, [rendered('call-1', 'report', 'secret')])
+  await seedTurn('agent-a', 'owner', 0, [rendered('call-2', 'mine', 'mine')])
+
+  for (const [channelId, artifacts] of [
+    [OWNER_CHAT, [{ artifactId: 'report' }]],
+    [OWNER_CHAT, [{ artifactId: 'report', threadId: 'alice-task' }]],
+    [CHANNEL_SLACK, [{ artifactId: 'mine' }]],
+  ] as const)
+    expect(
+      await tools('agent-a').channel_post?.({ label: 'x', channelId, text: 'No.', artifacts }),
+    ).toMatchObject({ isError: true })
+  expect(appended).toHaveLength(0)
 })

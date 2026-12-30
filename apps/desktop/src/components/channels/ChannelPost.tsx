@@ -15,6 +15,7 @@ import { AddReactionButton, ReactionChips } from '../reactions/MessageReactions'
 import { useReactionTarget } from '../reactions/useReactionTarget'
 
 import { AgentBubbles } from './AgentBubbles'
+import { postArtifacts } from './artifactsOfPost'
 import { ChannelFiles } from './ChannelFiles'
 import { textOf } from './channelReply'
 import { isChannelRecord, speaksInChannel } from './channelSpeakers'
@@ -23,8 +24,10 @@ import { CreatedTriggersLine } from './CreatedTriggersLine'
 import { DecisionRecord } from './DecisionRecord'
 import { entityRefsOf, linkEntityRefs } from './entityRefParts'
 import { EntityTray } from './EntityRefs'
+import { PostArtifacts } from './PostArtifacts'
 import { channelFiles } from './postFiles'
 import { ReplyButton } from './ReplyButton'
+import { selectedIn } from './selectedIn'
 import { usePostRefs } from './usePostRefs'
 
 import type { AgentMessageMention, AgentPersistedMessage } from '../../api'
@@ -103,7 +106,8 @@ export function ChannelMessage({
   const tabled = segments.some((segment) => segment.table)
   // A live visualization takes the column's full width, as wide as the longest
   // text bubble, instead of shrinking the bubble to its words.
-  const wide = tabled || (Boolean(agentId) && hasVisualizeFence(text))
+  const artifacts = agentId ? postArtifacts(message) : []
+  const wide = tabled || artifacts.length > 0 || (Boolean(agentId) && hasVisualizeFence(text))
   const render = (markdown: string) => (
     <MessageResponse
       teamId={teamId}
@@ -269,6 +273,7 @@ export function ChannelMessage({
             </div>
           )}
           {shown({ ...posted, uploads: [] })}
+          <PostArtifacts parts={artifacts} teamId={teamId} onOpen={links.onLinkClick} />
           {links.onOpenEntity && refs.length > 0 && (
             <EntityTray teamId={teamId} refs={refs} onOpen={links.onOpenEntity} />
           )}
@@ -280,21 +285,4 @@ export function ChannelMessage({
       {triggers}
     </>,
   )
-}
-
-/** The selected text, when part of the selection is inside `post`; one that only touches it is not. */
-function selectedIn(post: Element): string {
-  const selection = window.getSelection()
-
-  if (!selection || selection.isCollapsed) return ''
-  const selected = selection.getRangeAt(0)
-  const inPost = document.createRange()
-
-  inPost.selectNodeContents(post)
-  if (selected.compareBoundaryPoints(Range.START_TO_START, inPost) > 0)
-    inPost.setStart(selected.startContainer, selected.startOffset)
-  if (selected.compareBoundaryPoints(Range.END_TO_END, inPost) < 0)
-    inPost.setEnd(selected.endContainer, selected.endOffset)
-
-  return inPost.toString().trim() ? selection.toString() : ''
 }

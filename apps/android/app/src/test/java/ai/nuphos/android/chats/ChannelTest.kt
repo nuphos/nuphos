@@ -18,6 +18,7 @@ import ai.nuphos.android.model.ConversationScope
 import ai.nuphos.android.model.HomePage
 import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.model.PersonMention
+import ai.nuphos.android.model.ToolCard
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.ChannelSession
 import kotlinx.coroutines.launch
@@ -71,6 +72,17 @@ class ChannelTest {
     @Test fun aPostATaskWroteInItsBotsNameIsTheBots() {
         val post = ChannelPost.from(message(agent.replace(""""sourceSessionId":"agent-ops"""", """"sourceSessionId":"task-under-ops"""")))!!
         assertEquals("agent-ops", post.senderId)
+    }
+
+    @Test fun aPostCarriesItsArtifactAndTheChatShowsItOnce() {
+        val report = """{"type":"tool-render_artifact","toolCallId":"call-1","state":"output-available","input":{"artifactId":"report","title":"Latency report","kind":"html","content":"<h1>Latency</h1>"}}"""
+        val post = ChannelPost.from(message(agent.replace("""{"type":"text","text":"Screenshots:"}""", report)))!!
+        assertEquals(listOf(ToolCard.Artifact("call-1", "Latency report", "html", "<h1>Latency</h1>")), post.artifacts)
+        // A person's message cannot bring one.
+        assertNull(ChannelPost.from(message(person.replace("""{"type":"text","text":"Morning!"}""", report))))
+        // The Bot's own turn made the same call: the post's card is the only one.
+        val items = ChannelPost.items(listOf(post), emptyList(), emptyList(), cards = listOf(Instant.now() to post.artifacts[0]))
+        assertTrue(items.none { it is ChannelItem.Card })
     }
 
     @Test fun aReplyReadsTheQuoteTheServerStored() {

@@ -1196,7 +1196,7 @@ internal fun bubblesMeet(row: ChannelItem?, newer: ChannelItem?, around: AroundP
     if (!sameRun(row, newer)) return false
     val above = (row as ChannelItem.Post).post
     val below = (newer as ChannelItem.Post).post
-    return above.bubbled && below.bubbled && above.downloads.isEmpty() && above.refs.isEmpty() && around.reactions(above).isEmpty() &&
+    return above.bubbled && below.bubbled && above.downloads.isEmpty() && above.refs.isEmpty() && above.artifacts.isEmpty() && around.reactions(above).isEmpty() &&
         below.uploads.isEmpty() && !around.sendingFiles(above) && !around.sendingFiles(below) && !around.wakeLine(below)
 }
 
@@ -1358,6 +1358,7 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             }
             // An agent's files show below its words, every group in one grid.
             if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
+            post.artifacts.forEach { ai.nuphos.android.ui.chat.ToolCardView(it, onLink) }
             // The objects it names, under its words (#6602).
             if (post.refs.isNotEmpty()) EntityTray(post.refs, session.entities) { onLink(it.ref.url) }
             // Under the bubble on its side, as on Desktop; the add button joins the chips once there are some.
