@@ -117,10 +117,14 @@ export function keyShapeReader(
     interrupted = true
     const text = sent + held
 
-    if (readsAsWords(text, held) && redacted(text) === text) {
+    // A new word after words that were sent goes too. A key may still go on after all of them.
+    if (
+      (readsAsWords(text, held) && redacted(text) === text) ||
+      (early && NEW_WORD.test(held) && !endsKey(held))
+    ) {
       showHeld()
       early = true
-    } else if (early && NEW_WORD.test(held) && !endsKey(held)) flush()
+    }
   }
   /** Whether `next`, after words that were sent early, is too short to tell a key from a word. */
   const undecided = (next: string): boolean => {

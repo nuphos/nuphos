@@ -559,6 +559,35 @@ test('a token whose first characters went before another frame does not follow t
     }
 })
 
+test('a token whose first characters two other frames split does not show', async () => {
+  const cases = [
+    ['', 2, 4],
+    ['', 2, 5],
+    ['', 2, 8],
+    ['a', 1, 2],
+    ['7', 1, 2],
+  ] as const
+
+  for (const [before, first, second] of cases) {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    for (const text of [
+      `token ${before}${JWT.slice(0, first)}`,
+      JWT.slice(first, second),
+      `${JWT.slice(second)} done`,
+    ]) {
+      reply(chunk(text))
+      reply(toolCall)
+    }
+    reply(ending)
+    const [, shown = '?'] = /^token (.*)\[REDACTED:jwt\] done$/.exec(said(out)) ?? []
+
+    // No more than the beginning of its header.
+    assert.ok(`${before}${JWT.slice(0, second)}`.startsWith(shown), said(out))
+  }
+})
+
 test('a first character sent before another frame is not sent again', async () => {
   const { out, reply, ask } = setup()
   const pieces = ['take one', ' e', 'y', 'e on n', 'uphos-', 'free']

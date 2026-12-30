@@ -65,6 +65,37 @@ describe.each(TOKENS)('a %s %s', (kind, token) => {
   })
 })
 
+// Every way to end pieces within the first characters of the text.
+const OPENING_CHARS = 10
+const cutsWithin = (text: string) =>
+  Array.from({ length: 2 ** OPENING_CHARS }, (_, set) => {
+    const ends = Array.from({ length: OPENING_CHARS }, (_, at) => at + 1).filter(
+      (at) => set & (1 << (at - 1)),
+    )
+
+    return [...ends, text.length].map((end, piece) => text.slice(ends[piece - 1] ?? 0, end))
+  })
+
+test.each([
+  ...TOKENS.flatMap(([kind, token]) =>
+    ['', 'a', '7', '_'].map((before) => [kind, before, token] as const),
+  ),
+  // It does not begin inside a word.
+  ...['', '_'].map((before) => ['api-key', before, `sk-Abcd${'Ef7'.repeat(12)}`] as const),
+])('a %s after %j is replaced wherever other updates split its opening', (kind, before, token) => {
+  const mark = `[REDACTED:${kind}] done`
+
+  for (const pieces of cutsWithin(`${before}${token} done`)) {
+    const shown = streamed(['see ', ...pieces], true)
+
+    expect(shown).toEndWith(mark)
+    // No more than what was cut off there.
+    expect(`see ${before}${token.slice(0, OPENING_CHARS)}`).toStartWith(
+      shown.slice(0, -mark.length),
+    )
+  }
+})
+
 describe.each(TOKENS)('a %s %s that is cut short', (kind, token) => {
   // What stands before its first dot is no secret.
   const known = token.indexOf('.') + 2

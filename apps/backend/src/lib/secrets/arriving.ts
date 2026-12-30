@@ -72,6 +72,9 @@ const IN_WORD_ENDINGS = ARRIVING_TOKENS.filter((token) => token.inWord).map(
     back: OPENING_CHARS,
   }),
 )
+const IN_WORD_OPENINGS = ARRIVING_TOKENS.flatMap(({ inWord, openings = [] }) =>
+  inWord ? openings : [],
+)
 // The same tokens joined by an underscore to a name in front of them.
 const NAMED_ENDINGS = TOKEN_ENDINGS.flatMap((ending) => {
   const pattern = afterName(ending.pattern)
@@ -198,6 +201,17 @@ function escapeGoesOn(before: string, text: string): boolean {
   )
 }
 
+/** Whether an opening that may stand inside a word begins in `before` and goes on in `text`. */
+function openingGoesOn(before: string, text: string): boolean {
+  return IN_WORD_OPENINGS.some((opening) =>
+    Array.from(opening.slice(1), (_, at) => at + 1).some((at) => {
+      const rest = opening.slice(at)
+
+      return before.endsWith(opening.slice(0, at)) && rest.startsWith(text.slice(0, rest.length))
+    }),
+  )
+}
+
 /** Whether a key in `before`, or the value it names, may go on in `text`. */
 export function shapeGoesOn(
   before: string,
@@ -208,7 +222,7 @@ export function shapeGoesOn(
   const all = before + text
   const { text: shown, pending } = redactArrivingShapes(all, joined, shapesIn)
   const goesOn = (from: string, to: string) =>
-    nameGoesOn(from, to) || pemGoesOn(from, to) || escapeGoesOn(from, to)
+    nameGoesOn(from, to) || pemGoesOn(from, to) || escapeGoesOn(from, to) || openingGoesOn(from, to)
 
   return (
     pending < before.length ||
