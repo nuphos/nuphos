@@ -1,4 +1,7 @@
-import type { PreviewTextMetadata } from './preview-agent-update'
+export type PreviewTextMetadata = {
+  messageId?: string
+  phase?: 'commentary' | 'final_answer'
+}
 
 export type EmitText = (text: string, metadata?: PreviewTextMetadata) => void
 

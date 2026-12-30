@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test'
 
 import { findNuphosSecrets } from '@/lib/secrets/nuphos-rule'
-import { findTokenShapesSync } from '@/lib/secrets/scan'
+import { findTokenShapesSync } from '@/lib/secrets/scan-sync'
 
+import { logRedactionFailure } from './redaction-failure'
 import { streamedKeyShapes } from './streamed-keys'
 
 import type { NuphosFinding, ShapesInText } from '@/lib/secrets/shapes-in-text'
@@ -73,9 +74,13 @@ function inPieces(text: string, random: Random): (string | null)[] {
 
 function streamed(pieces: (string | null)[], readings?: boolean[]): string {
   let shown = ''
-  const live = streamedKeyShapes((text) => {
-    shown += text
-  }, readings)
+  const live = streamedKeyShapes(
+    (text) => {
+      shown += text
+    },
+    logRedactionFailure,
+    readings,
+  )
 
   for (const piece of pieces) {
     if (piece === null) live.boundary()
