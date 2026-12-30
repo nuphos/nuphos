@@ -808,6 +808,8 @@ final class ChatSession {
         runtimeId = moved.runtimeId
         runtimeLabel = moved.runtimeLabel
         agentRuntime = moved.agentRuntime
+        // The runtime it left is no longer why anything failed.
+        if AgentChatAPI.switchRuntimeErrors.contains(error ?? "") { error = nil }
         // Model settings belonged to the agent it left.
         sessionConfigRequest = UUID()
         sessionConfig = nil

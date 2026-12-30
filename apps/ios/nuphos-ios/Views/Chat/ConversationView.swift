@@ -675,11 +675,11 @@ struct ConversationView: View {
             if let sending = session.sending {
                 SendingBubble(submission: sending.submission, progress: sending.progress, onCancel: session.cancelSending)
             }
-        case .failed:
+        case .failed(let error):
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, reason: ComputerPresence.of(conversationRuntime?.local, devices: nil).reword(session.error), onRetry: session.retryFailed, onEdit: session.editFailed,
+                FailedBubble(submission: submission, reason: ComputerPresence.of(conversationRuntime?.local, devices: nil).reword(error), onRetry: session.retryFailed, onEdit: session.editFailed,
                              ask: signInAskRow(for: row),
-                             onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(session.error ?? "") ? { showRuntimes = true } : nil)
+                             onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(error ?? "") ? { showRuntimes = true } : nil)
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
