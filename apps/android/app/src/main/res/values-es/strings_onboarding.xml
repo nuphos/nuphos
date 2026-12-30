@@ -130,14 +130,14 @@
     <string name="onboarding_ai_plan_pi">Clave de API o inicio de sesión de un proveedor de modelos</string>
     <string name="onboarding_ai_plan_cursor">Cuenta de Cursor</string>
     <string name="onboarding_ai_plan_codebuddy">Cuenta de CodeBuddy</string>
-    <string name="onboarding_ai_plan_minimax">Cuenta global de MiniMax</string>
+    <string name="onboarding_ai_plan_minimax">Cuenta de MiniMax</string>
     <string name="onboarding_ai_plan_copilot">Plan de GitHub Copilot</string>
     <string name="onboarding_ai_plan_omp">Clave de API o inicio de sesión de un proveedor de modelos</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">Preparando tu ordenador…</string>
     <string name="onboarding_ai_retry">Reintentar</string>
     <string name="onboarding_ai_nosub_title">Suscripciones de IA</string>
-    <string name="onboarding_ai_nosub_detail">Tus Bots pueden empezar con OpenCode en tu ordenador gratuito, que incluye un uso de IA gratuito limitado. Cuando tengas una suscripción, vuelve aquí para conectarla.</string>
+    <string name="onboarding_ai_nosub_detail">Tus Bots pueden empezar con OpenCode en tu ordenador gratuito, que incluye un uso de IA gratuito limitado. Para usar tu propia suscripción, inicia sesión desde Equipos y entornos de ejecución cuando tengas una.</string>
     <string name="onboarding_ai_nosub_free">Empezar gratis con OpenCode</string>
     <string name="onboarding_ai_nosub_back">Atrás</string>
     <string name="onboarding_ai_gpt_title">Activa primero el inicio de sesión con código de dispositivo</string>

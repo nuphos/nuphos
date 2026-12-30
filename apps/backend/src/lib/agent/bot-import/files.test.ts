@@ -1,6 +1,7 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, expect, spyOn, test } from 'bun:test'
 import { strToU8, zipSync } from 'fflate'
 
+import * as runtimeFile from '@/lib/claude-code-preview/runtime-file'
 import { useFileTransferService } from '@/lib/test/doubles/file-transfer-service'
 
 import { readBotBundle } from './archive'
@@ -60,4 +61,55 @@ test('a stored ZIP entry uploads only its own bytes', async () => {
     ),
   ).rejects.toThrow('Could not stage import file')
   expect(uploaded).toEqual([data.length])
+})
+
+test('a retry sends only the files that did not arrive, also once the cleanup cleared their names', async () => {
+  const files = ['a', 'b', 'c'].map((name) => ({ path: `files/${name}`, destination: name }))
+  const manifest = {
+    format: 'nuphos-bot-bundle',
+    version: 1,
+    source: { application: 'grok-bot', exportedAt: '2026-11-11T00:00:00Z' },
+    bots: [{ key: 'research', name: 'Research', instructions: 'Write cited briefs.', files }],
+  }
+  // Empty files need no upload, only the write on the computer.
+  const archive = await readBotBundle(
+    zipSync({
+      'manifest.json': strToU8(JSON.stringify(manifest)),
+      ...Object.fromEntries(files.map((file) => [file.path, new Uint8Array()])),
+    }),
+  )
+  const sent: string[] = []
+  let offline = true
+  const write = spyOn(runtimeFile, 'importRuntimeFile').mockImplementation((async (file: {
+    destination: string
+  }) => {
+    if (offline && file.destination === 'c') throw new Error('offline')
+    sent.push(file.destination)
+  }) as never)
+  const run = (item: ImportItem) =>
+    importBotFiles(
+      { userId: 'user', teamId: '6b10e7127e98aca579aba265', runtimeId: 'runtime' } as ImportBatch,
+      item,
+      archive.manifest.bots[0]!,
+      archive,
+      () => Promise.resolve(),
+    )
+
+  try {
+    const item = { sessionId: 'session' } as ImportItem
+
+    await expect(run(item)).rejects.toThrow('offline')
+    expect(sent).toEqual(['a', 'b'])
+    offline = false
+    // A row from before the count was kept has only the names.
+    const older = { sessionId: 'session', deliveredFiles: ['files/a'] } as ImportItem
+
+    delete item.deliveredFiles
+    await run(item)
+    expect(sent).toEqual(['a', 'b', 'c'])
+    await run(older)
+    expect(sent).toEqual(['a', 'b', 'c', 'b', 'c'])
+  } finally {
+    write.mockRestore()
+  }
 })

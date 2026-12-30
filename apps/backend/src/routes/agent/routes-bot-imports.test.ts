@@ -284,7 +284,15 @@ test('the export instructions download as a skill file', async () => {
 })
 
 test('a staged import is read without a change, and discarded on its own path', async () => {
-  stored = { id: 'b1', teamId, userId: caller, runtimeId: 'fixture', agentRuntime: 'codex' }
+  stored = {
+    id: 'b1',
+    teamId,
+    userId: caller,
+    runtimeId: 'fixture',
+    agentRuntime: 'codex',
+    manifest: { bots: [], chats: [] },
+    items: [],
+  }
   const call = (path: string, method: string) =>
     app.request(`/agent/bot-imports/${path}${query}`, {
       method,

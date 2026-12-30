@@ -90,6 +90,14 @@ struct ComposerAttachment: Identifiable, Equatable, Sendable {
 struct ComposerSubmission: Sendable {
     var text: String
     var attachments: [ComposerAttachment]
+    /// The people it mentions, whose `@Name`s are in `text`.
+    var mentions: [ComposerMention] = []
+}
+
+/// A person picked from the `@` list, by the name they read as after the `@`.
+struct ComposerMention: Sendable, Equatable {
+    let id: String
+    let name: String
 }
 
 /// A photo's thumbnail, or a file's extension on a plain card.

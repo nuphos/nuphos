@@ -40,8 +40,12 @@ enum TransferFiles {
         return locals
     }
 
+    /// How many times the copies were dropped: a copy asked for before the last drop must not land after it.
+    private(set) static var clears = 0
+
     /// Drops every copy, so files do not outlive the account that could read them.
     static func clear(_ root: URL = defaultRoot) {
+        clears += 1
         try? FileManager.default.removeItem(at: root)
     }
 

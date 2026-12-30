@@ -130,14 +130,14 @@
     <string name="onboarding_ai_plan_pi">模型提供商的 API 密钥或登录</string>
     <string name="onboarding_ai_plan_cursor">Cursor 账号</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy 账号</string>
-    <string name="onboarding_ai_plan_minimax">MiniMax 国际版账号</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax 账号</string>
     <string name="onboarding_ai_plan_copilot">GitHub Copilot 订阅方案</string>
     <string name="onboarding_ai_plan_omp">模型提供商的 API 密钥或登录</string>
     <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
     <string name="onboarding_ai_preparing">正在准备你的电脑…</string>
     <string name="onboarding_ai_retry">重试</string>
     <string name="onboarding_ai_nosub_title">AI 订阅</string>
-    <string name="onboarding_ai_nosub_detail">你的 Bot 可以先用免费电脑上的 OpenCode 开始，其中包含有限的免费 AI 用量。有了订阅后，回到这里连接。</string>
+    <string name="onboarding_ai_nosub_detail">你的 Bot 可以先用免费电脑上的 OpenCode 开始，其中包含有限的免费 AI 用量。要使用自己的订阅，有了订阅后到“计算机与运行时”登录。</string>
     <string name="onboarding_ai_nosub_free">用免费的 OpenCode 开始</string>
     <string name="onboarding_ai_nosub_back">返回</string>
     <string name="onboarding_ai_gpt_title">先开启设备代码登录</string>

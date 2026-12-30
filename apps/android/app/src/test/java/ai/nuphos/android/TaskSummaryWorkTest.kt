@@ -1,6 +1,7 @@
 package ai.nuphos.android
 
 import ai.nuphos.android.data.JsonValue
+import ai.nuphos.android.session.LiveToolOutput
 import ai.nuphos.android.ui.chat.TaskSummaryWork
 import ai.nuphos.android.ui.chat.taskSummaryBackground
 import ai.nuphos.android.ui.chat.pollTaskSummary
@@ -50,6 +51,21 @@ class TaskSummaryWorkTest {
         val tail = "x".repeat(5_999)
         assertEquals(TaskSummaryWork("terminal", null, tail), work(tail))
         assertEquals(TaskSummaryWork("terminal", null, tail, outputTruncated = true), work("prefix😀" + tail))
+    }
+
+    @Test fun liveOutputComesBeforeTheStoredOutputAndIsCutTheSameWay() {
+        val snapshot = JsonValue.parse("""
+            {"tools":[
+              {"id":"live","terminal":{"status":"running","output":"Stored"}},
+              {"id":"quiet","terminal":{"status":"running","output":"Stored"}}
+            ]}
+        """.trimIndent())
+        fun shown(printed: String) = taskSummaryBackground(snapshot, LiveToolOutput(mapOf("live" to LiveToolOutput.Streams(stdout = printed))))
+        val quiet = TaskSummaryWork("quiet", null, "Stored")
+
+        assertEquals(listOf(TaskSummaryWork("live", null, "Printed"), quiet), shown("Printed"))
+        val tail = "x".repeat(6_000)
+        assertEquals(listOf(TaskSummaryWork("live", null, tail, outputTruncated = true), quiet), shown("prefix" + tail))
     }
 
     @Test fun revokingConsentDuringAReadStopsTheRemainingRequests() = runTest {

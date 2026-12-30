@@ -130,14 +130,14 @@
     <string name="onboarding_ai_plan_pi">Kunci API atau akun penyedia model</string>
     <string name="onboarding_ai_plan_cursor">Akun Cursor</string>
     <string name="onboarding_ai_plan_codebuddy">Akun CodeBuddy</string>
-    <string name="onboarding_ai_plan_minimax">Akun global MiniMax</string>
+    <string name="onboarding_ai_plan_minimax">Akun MiniMax</string>
     <string name="onboarding_ai_plan_copilot">Paket GitHub Copilot</string>
     <string name="onboarding_ai_plan_omp">Kunci API atau akun penyedia model</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">Menyiapkan komputer Anda…</string>
     <string name="onboarding_ai_retry">Coba lagi</string>
     <string name="onboarding_ai_nosub_title">Langganan AI</string>
-    <string name="onboarding_ai_nosub_detail">Bot Anda bisa mulai dengan OpenCode di komputer gratis Anda, yang menyertakan penggunaan AI gratis dalam jumlah terbatas. Setelah Anda memiliki langganan, kembali ke sini untuk menghubungkannya.</string>
+    <string name="onboarding_ai_nosub_detail">Bot Anda bisa mulai dengan OpenCode di komputer gratis Anda, yang menyertakan penggunaan AI gratis dalam jumlah terbatas. Untuk memakai langganan sendiri, masuk dari Komputer &amp; runtime setelah Anda memilikinya.</string>
     <string name="onboarding_ai_nosub_free">Mulai dengan OpenCode gratis</string>
     <string name="onboarding_ai_nosub_back">Kembali</string>
     <string name="onboarding_ai_gpt_title">Aktifkan dulu masuk dengan kode perangkat</string>

@@ -256,14 +256,11 @@ async function removeOtherTrees(teamId: string | null | undefined, keep: string)
 
 export async function resolveSkillsDirectory(teamId?: string | null): Promise<string> {
   if (isSkillsStoreConfigured()) {
-    try {
-      await syncScope('global')
-      if (teamId) {
-        await syncScope(`teams/${teamId}`)
-      }
-    } catch {
-      // Fall through to last-cached revision or builtin skills when sync is transiently unavailable.
-    }
+    // Side by side: each asks the store, and a turn waits for this answer. A scope that fails
+    // keeps its last-cached revision, or leaves the builtin skills.
+    await Promise.allSettled(
+      ['global', ...(teamId ? [`teams/${teamId}`] : [])].map((scope) => syncScope(scope)),
+    )
   }
 
   const globalRevision = await getScopeSyncRevision('global')

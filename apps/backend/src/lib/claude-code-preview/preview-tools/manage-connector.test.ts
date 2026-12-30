@@ -29,8 +29,9 @@ function harness(
   const taken: unknown[][] = []
   const tool = manageConnectorTool(ctx, {
     role: async () => options.role ?? 'ADMINISTRATOR',
-    // Full Access is the conversation owner's setting, never the sender's.
-    bypass: async (_sessionId, userId) => userId === 'owner' && options.fullAccess === true,
+    // Asked for the owner's switch and the sender's own, as turnFullAccess reads them.
+    bypass: async (_sessionId, ownerId, senderId) =>
+      ownerId === 'owner' && senderId === 'actor' && options.fullAccess === true,
     request: async (...args) => {
       requests.push(args)
       if (args[2] === 'GET')

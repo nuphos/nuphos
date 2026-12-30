@@ -17,6 +17,11 @@ private final class WakeBackend: URLProtocol, @unchecked Sendable {
         get { lock.withLock { _status } }
         set { lock.withLock { _status = newValue } }
     }
+    nonisolated(unsafe) private static var _failsPosts = false
+    static var failsPosts: Bool {
+        get { lock.withLock { _failsPosts } }
+        set { lock.withLock { _failsPosts = newValue } }
+    }
     static var seen: [Seen] { lock.withLock { _seen } }
     static func reset(_ status: Status) { lock.withLock { _status = status; _seen = [] } }
 
@@ -52,6 +57,8 @@ private final class WakeBackend: URLProtocol, @unchecked Sendable {
             case .runtimeOffline: code = 409; reply = #"{"error":{"code":"runtime_offline","message":"offline"}}"#
             case .broken: code = 500; reply = #"{"error":{"code":"internal","message":"Wake failed"}}"#
             }
+        } else if path.hasSuffix("/channel-messages"), Self.failsPosts {
+            code = 500; reply = #"{"error":{"code":"internal","message":"Not sent"}}"#
         } else if path.hasSuffix("/agents") {
             reply = #"{"agents":[]}"#
         } else if path.hasSuffix("/conversations/chat") {
@@ -108,6 +115,7 @@ enum ChannelWakeTests {
         await aFailedWakeStopsAtOnceAndRetryRecovers()
         await retryDoesNothingWhileWakingOrWithNothingWaiting()
         await anOrdinaryPostDoesNotWake()
+        await aPostCarriesThePeopleItMentions()
         print("Channel wake passed")
     }
 
@@ -236,5 +244,30 @@ enum ChannelWakeTests {
         check(chat.wakingPostId == nil, "An ordinary post says a computer is starting")
         await eventually("An ordinary post never went out") { WakeBackend.posts.count == 1 }
         check(WakeBackend.statusReads.isEmpty, "An ordinary post woke a computer")
+    }
+
+    /// The people picked with `@` go as their ids, straight away or after a wake, and come back with a
+    /// post that was not sent (#8656). A post that mentions no one says nothing of it.
+    @MainActor
+    static func aPostCarriesThePeopleItMentions() async {
+        let riley = ComposerMention(id: "riley", name: "Riley Chen")
+        for wake in [nil, box] {
+            WakeBackend.reset(.online)
+            newChat().send(ComposerSubmission(text: "@Riley Chen hi", attachments: [], mentions: [riley]), waking: wake)
+            await eventually("The post never went out") { WakeBackend.posts.count == 1 }
+            check(WakeBackend.posts[0].body["mentions"] as? [String] == ["riley"], "The post went out as \(WakeBackend.posts[0].body)")
+        }
+        WakeBackend.reset(.online)
+        newChat().send(ComposerSubmission(text: "hi", attachments: []))
+        await eventually("The post never went out") { WakeBackend.posts.count == 1 }
+        check(WakeBackend.posts[0].body["mentions"] == nil, "A post that mentions no one went out as \(WakeBackend.posts[0].body)")
+
+        WakeBackend.reset(.online)
+        WakeBackend.failsPosts = true
+        let chat = newChat()
+        chat.send(ComposerSubmission(text: "@Riley Chen hi", attachments: [], mentions: [riley]))
+        await eventually("A failed post did not come back") { chat.unsent != nil }
+        check(chat.unsent?.mentions == [riley], "A failed post came back without who it mentions")
+        WakeBackend.failsPosts = false
     }
 }

@@ -57,6 +57,8 @@ fn overrides() -> Vec<String> {
         "features.computer_use=false",
         "features.multi_agent=false",
         "features.prevent_idle_sleep=false",
+        // clock.sleep would hold a turn open for up to 12 hours.
+        "features.sleep_tool=false",
     ]
     .iter()
     .map(|s| s.to_string())
