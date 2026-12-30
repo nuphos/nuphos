@@ -66,7 +66,12 @@ final class ChatSession {
     var runtime: RuntimeInstance?
     /// Existing conversation: `nuphos` | `claude-code` | `codex` | `grok` | `antigravity` | `opencode` | `dsh`.
     private(set) var agentRuntime: String?
-    private(set) var runtimeId: String?
+    private(set) var runtimeId: String? {
+        didSet {
+            // The runtime it left is no longer why anything failed, whoever moved it.
+            if let oldValue, oldValue != runtimeId, AgentChatAPI.switchRuntimeErrors.contains(error ?? "") { error = nil }
+        }
+    }
     private(set) var runtimeLabel: String?
     /// Counts sends the server queued.
     private(set) var queuedSends = 0
@@ -808,8 +813,6 @@ final class ChatSession {
         runtimeId = moved.runtimeId
         runtimeLabel = moved.runtimeLabel
         agentRuntime = moved.agentRuntime
-        // The runtime it left is no longer why anything failed.
-        if AgentChatAPI.switchRuntimeErrors.contains(error ?? "") { error = nil }
         // Model settings belonged to the agent it left.
         sessionConfigRequest = UUID()
         sessionConfig = nil
