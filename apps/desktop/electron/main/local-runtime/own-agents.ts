@@ -1,6 +1,6 @@
 // The computer's own agents this host lists: one per provider, named by its provider, kept in
 // agents.json until someone removes it. Added agents (instances.json) are named by an instance id.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -11,6 +11,7 @@ import { deleteOwnKeychainEntry } from './claude-keychain.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
+import { configuredOpenCode, usedAgent } from './used-agent.ts'
 import { writeVaultRef } from './vault-token.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -69,20 +70,10 @@ export function writeOwnAgents(
   renameSync(`${file}.tmp`, file)
 }
 
-/** openab maps an agent's sessions here, and leaves `{}` when it stops one that never had any. */
-export function usedAgent(dir: string, provider: LocalAgentProvider) {
-  const file = path.join(dir, `openab-home-${provider}`, '.openab', 'thread_map.json')
-
-  return existsSync(file) && readFileSync(file, 'utf8').trim() !== '{}'
-}
-
-/** OpenCode runs signed out on its free models, so on a person's computer only a config Nuphos
- *  wrote, a custom provider's, says someone set it up. A Box's was installed for it. */
-const configuredOpenCode = (dir: string) =>
-  existsSync(path.join(dir, agentHomeName('opencode'), '.config', 'opencode', 'opencode.json'))
-
-/** A Box's whole computer is Nuphos's, so its Codex login, which the agent's home links to, is
- *  Nuphos's to delete. On a person's computer it is their own CLI login: never touched. */
+/**
+ * A Box's whole computer is Nuphos's, so its Codex login, which the agent's home links to, is
+ * Nuphos's to delete. On a person's computer it is their own CLI login: never touched.
+ */
 function deleteOwnerLogin(
   deps: LocalRuntimeControllerDeps,
   provider: LocalAgentProvider,
@@ -123,8 +114,10 @@ export class OwnAgents {
 
   readonly has = (provider: LocalAgentProvider) => this.listed.has(provider)
 
-  /** Reads the list. The first start that keeps one adopts the agents signed in on this computer.
-   *  Every start adopts those `nuphos agent` has a model provider for, unless someone removed them. */
+  /**
+   * Reads the list. The first start that keeps one adopts the agents signed in on this computer.
+   * Every start adopts those `nuphos agent` has a model provider for, unless someone removed them.
+   */
   async load(userId: string | null): Promise<void> {
     this.userId = userId
     if (this.fixed) return
