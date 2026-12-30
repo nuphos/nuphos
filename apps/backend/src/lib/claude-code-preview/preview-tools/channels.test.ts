@@ -1332,8 +1332,11 @@ async function seedTurn(sessionId: string, userId: string, index: number, parts:
 }
 
 /** The id another conversation's artifact, or one in a shared chat, is posted under. */
-const apart = (artifactId: string, source: string) =>
-  `${artifactId}-${createHash('sha256').update(`${source}/${artifactId}`).digest('hex').slice(0, 8)}`
+const apart = (artifactId: string, source: string) => {
+  const whole = `${source}/${artifactId}`
+
+  return `${artifactId}-${createHash('sha256').update(whole).digest('hex').slice(0, 8)}`
+}
 
 const postedIds = () =>
   appended.map((entry) =>
