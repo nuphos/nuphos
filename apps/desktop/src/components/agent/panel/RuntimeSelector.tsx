@@ -9,13 +9,12 @@ import { agentName } from '../../../lib/agentName'
 import { agentProvider } from '../../../types/runtime'
 import { RuntimeUsageBar } from '../../../views/settings/RuntimeUsageBar'
 import { useAgentDevices } from '../../../views/settings/useAgentDevices'
-import { ConfirmDialog } from '../../ConfirmDialog'
-import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
 import { fieldClass } from '../../ui/input-group'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../ui/menu'
 import { SummaryMenuNote, SummaryMenuRow } from '../summary/ChatSummaryRows'
 
 import { AgentProviderIcon } from './icons'
+import { RuntimeMoveConfirm } from './RuntimeMoveConfirm'
 import { selectedAgentReachability } from './runtimeControlSignOut'
 import { selectorBoxes } from './selectorBoxes'
 import { SelectorBoxMenu } from './SelectorBoxMenu'
@@ -130,8 +129,6 @@ export function RuntimeSelector({
   const owner = useThisComputer()
   const selected = value?.id ? options.find((instance) => instance.id === value.id) : undefined
   const [internalOpen, setInternalOpen] = useState(false)
-  // Selectors can share one control: only the one that was picked from asks to confirm.
-  const [pickedHere, setPickedHere] = useState(false)
   const open = menuOpen ?? internalOpen
   const setOpen = (next: boolean) => {
     setInternalOpen(next)
@@ -196,20 +193,7 @@ export function RuntimeSelector({
   return (
     <>
       {dialogs}
-      {confirm && pickedHere && (
-        <ConfirmDialog
-          open
-          title={confirm.title}
-          description={
-            <>
-              {confirm.description} {confirm.sharedComputerDocs && <SharedComputerLearnMore />}
-            </>
-          }
-          confirmLabel={confirm.confirmLabel}
-          onConfirm={confirm.onConfirm}
-          onClose={confirm.onCancel}
-        />
-      )}
+      <RuntimeMoveConfirm confirm={confirm} />
       <Menu open={open} onOpenChange={setOpen}>
         {trigger ? (
           <MenuTrigger data-keep="" render={trigger} />
@@ -269,13 +253,7 @@ export function RuntimeSelector({
                 updates={updates}
                 fixes={fixes}
                 selectDisabled={selectDisabled}
-                onSelect={
-                  onSelect &&
-                  ((...picked) => {
-                    setPickedHere(true)
-                    onSelect(...picked)
-                  })
-                }
+                onSelect={onSelect}
               />
             ))}
           </div>

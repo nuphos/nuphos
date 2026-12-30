@@ -147,6 +147,16 @@ test("the Bot's owner picks another runtime from the notice, unless the chat is 
   assert.equal(alone?.action?.label, 'Manage computers and runtimes')
   alone?.action?.run()
   assert.equal(opened, 1)
+  // A runtime that is enabled but offline or signed out is nothing to move to either.
+  for (const local of [{ online: false }, { signedIn: false }]) {
+    const other = { id: 'b', status: 'active', local } as never
+
+    assert.equal(
+      notice('Authentication required', true, { ...runtime, options: [instance('a'), other] })
+        ?.pickRuntime,
+      undefined,
+    )
+  }
 })
 
 test('a resting, working or unreachable Bot gets no failure notice', () => {

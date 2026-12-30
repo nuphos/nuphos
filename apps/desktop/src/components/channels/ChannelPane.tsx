@@ -11,6 +11,7 @@ import { Composer } from '../agent/panel/Composer'
 import { composerDraftKey } from '../agent/panel/composerDrafts'
 import { FileDropZone } from '../agent/panel/FileDropZone'
 import { JumpToLatestButton } from '../agent/panel/JumpToLatestButton'
+import { RuntimeMoveConfirm } from '../agent/panel/RuntimeMoveConfirm'
 import { useConversationRead } from '../agent/panel/useConversationRead'
 import {
   VisualizePromptContext,
@@ -286,6 +287,7 @@ export function ChannelPane({
             runtime={controls.runtime}
           />
         )}
+        <RuntimeMoveConfirm confirm={controls.moveConfirm} />
         {!bot && (
           <GroupBotDetails
             {...{ teamId, user, agents, refresh, named, onOpenSession, onOpenTask }}

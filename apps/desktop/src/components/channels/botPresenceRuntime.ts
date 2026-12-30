@@ -1,4 +1,5 @@
 import { t } from '../../i18n'
+import { usable } from '../../lib/agentName'
 import { chatRowIndicator } from '../../lib/runtimeExecution'
 
 import { failedReplyCause, failedReplyReason } from './failedReplyReason'
@@ -36,7 +37,7 @@ export function failedReplyNotice(
   // Too long a conversation is not the runtime's fault: another one would fail it too.
   if (!owned || !runtime?.onSelect || cause === 'context_too_long') return notice
   const elsewhere = runtime.options?.some(
-    (instance) => instance.id !== runtime.value?.id && instance.status === 'active',
+    (instance) => instance.id !== runtime.value?.id && !instance.deletion && usable(instance),
   )
 
   if (elsewhere) return { ...notice, pickRuntime: true }

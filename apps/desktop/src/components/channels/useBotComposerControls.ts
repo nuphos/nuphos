@@ -18,7 +18,9 @@ import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
  */
 export function useBotComposerControls(args: Parameters<typeof useBotRuntimeControl>) {
   const [teamId, bot, owned, , , chat] = args
-  const runtime = useBotRuntimeControl(...args)
+  const shared = useBotRuntimeControl(...args)
+  // The banner and the Bot's details share this control, so the chat asks to confirm a move once.
+  const runtime = shared && { ...shared, confirm: undefined }
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   // A Bot's own chat says why its last reply failed.
   const offlineAgent = bot ? failedReplyNotice(botState, owned, runtime) : undefined
@@ -49,7 +51,7 @@ export function useBotComposerControls(args: Parameters<typeof useBotRuntimeCont
         })
       : undefined
 
-  return { runtime, runtimeControl, callTarget }
+  return { runtime, runtimeControl, callTarget, moveConfirm: shared?.confirm }
 }
 
 /**
