@@ -4,23 +4,25 @@ import '@/routes/agent'
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useClaimOrEnqueue } from '@/lib/test/doubles/claim-or-enqueue'
 import { useConversationComputer } from '@/lib/test/doubles/conversation-computer'
 import { useDb } from '@/lib/test/doubles/db'
 import { useDecisionAnswer } from '@/lib/test/doubles/decision-answer'
 import { useIdentity } from '@/lib/test/doubles/identity'
-import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
-import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useMessageAttribution } from '@/lib/test/doubles/message-attribution'
+import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
-import { useSessionReleased } from '@/lib/test/doubles/session-released'
 import { useFakeRuntimeRequests } from '@/lib/test/doubles/runtime-request-store'
+import { useSessionReleased } from '@/lib/test/doubles/session-released'
 import { useTriggerRunExecute } from '@/lib/test/doubles/trigger-run-execute'
 import { signIn } from '@/lib/test/sign-in'
+
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
@@ -50,6 +52,9 @@ let lastQuery: Record<string, unknown> | undefined
 let refuseRun: AppError | undefined
 // What the claim took from the queue for this turn.
 let carried: PendingUserMessage[]
+// The queue's write fails, and what the conversation then keeps.
+let queueDown = false
+let kept: { id: string; role: string; parts: { type: string; text?: string }[] }[] = []
 let requeued: { carried: PendingUserMessage[]; queued?: PendingUserMessage }[]
 
 // Only a real-looking team id is looked up; 't1' never is.
@@ -58,7 +63,7 @@ useDb({
     collection: () => ({ findOne: async () => ({ encryption: { state: 'on' } }) }),
   }),
 })
-useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
+useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useMessageAttribution({
   createMessageMetadata: async (userId, _source, _device, cliToken) =>
     ({
@@ -66,7 +71,7 @@ useMessageAttribution({
       sender: cliToken
         ? { type: 'agent', id: cliToken.id, displayName: cliToken.name }
         : { type: 'user', id: userId, displayName: 'Ada' },
-    }) as never,
+    }),
 })
 // The caller's runtimes: r1 is theirs to use; any other is gone.
 useRuntimeCatalog({
@@ -74,7 +79,7 @@ useRuntimeCatalog({
     if (id !== 'r1')
       throw new AppError(404, 'runtime_not_found', 'This agent is no longer available to you.')
 
-    return { id, status: 'active' } as never
+    return { id, status: 'active' }
   },
 })
 // What agent r1 offers.
@@ -107,14 +112,14 @@ let queuedBehind: Partial<PendingUserMessage>[] | undefined
 
 useAgentRunStore({ getActiveAgentRunForSession: async () => (running ? {} : null) })
 usePendingQueue({
-  listPendingUserMessages: async () => (queuedBehind ?? []) as PendingUserMessage[],
+  listPendingUserMessages: async () => (queuedBehind ?? []),
 })
 useClaimOrEnqueue({
   claimAgentRunOrEnqueue: async ({ userId, message }) => {
     claims.push({ userId, actorUserId: message.actorUserId })
     if (queuedBehind) return { mode: 'queued' }
 
-    return { mode: 'run', release: () => undefined, carried }
+    return { mode: 'run', release: () => {}, carried }
   },
 })
 useAutoModeStore({
@@ -130,6 +135,7 @@ const runtimeRequests = useFakeRuntimeRequests()
 
 useSessionReleased({
   requeueTurnQueue: async (_userId, _sessionId, rest, queued) => {
+    if (queueDown) throw new Error('The message could not be kept in the queue. Send it again.')
     requeued.push({ carried: rest, queued })
   },
 })
@@ -137,13 +143,13 @@ useSessionReleased({
 useTriggerRunExecute({
   executeAgentForTrigger: async (params) => {
     steps.push(`run ${params.sessionId}`)
-    runs.push(params as unknown as Record<string, unknown>)
+    runs.push(params)
     if (refuseRun) throw refuseRun
     await new Promise<void>((resolve) => {
       finishRun = resolve
     })
 
-    return { status: 'completed', finishReason: 'stop' } as never
+    return { status: 'completed', finishReason: 'stop' }
   },
 })
 useAgentDb({
@@ -153,7 +159,7 @@ useAgentDb({
 
       return last
     },
-  })) as never,
+  })),
   getConversationBySessionId: async (id) => bots[id] ?? stored,
   // Its owner reads it too, as the real lookup lets them.
   getReadableConversation: async (_session, viewer) =>
@@ -167,11 +173,20 @@ useAgentDb({
       messages: [{ role: 'assistant', parts: [{ type: 'text', text: 'Old.' }] }] as never,
     },
   // The answer is the newest assistant message alone, not a scan of the transcript.
-  getLatestAssistantMessage: async () =>
-    ({ role: 'assistant', parts: [{ type: 'text', text: 'Done.' }] }) as never,
+  getLatestAssistantMessage: async () => {
+    const newest = kept.findLast((message) => message.role === 'assistant')
+
+    return (newest ?? { role: 'assistant', parts: [{ type: 'text', text: 'Done.' }] })
+  },
+  appendConversationMessages: (async (args: { messages: typeof kept }) => {
+    kept.push(...args.messages)
+
+    return true
+  }) as never,
 })
 
 const { nuphosAsk } = await import('./ask')
+const { nuphosCheck } = await import('./check')
 const { toolsForContext } = await import('./tools')
 const ME = 'a'.repeat(24)
 const ctx = { userId: ME, principal: signIn(ME) }
@@ -194,10 +209,12 @@ beforeEach(() => {
   bots = {}
   last = null
   lastQuery = undefined
-  finishRun = () => undefined
+  finishRun = () => {}
   refuseRun = undefined
   requeued = []
   carried = []
+  queueDown = false
+  kept = []
 })
 
 describe('nuphos_ask request_id', () => {
@@ -222,7 +239,7 @@ describe('nuphos_ask request_id', () => {
     const principal = { id: 'bot-1', kind: 'agent', userId: ME, teamId: 't1', name: 'Deploy Bot' }
 
     await nuphosAsk(answer, ctx)
-    await nuphosAsk(answer, { userId: ME, principal: signIn(ME, principal as never) })
+    await nuphosAsk(answer, { userId: ME, principal: signIn(ME, principal) })
 
     expect(answeredByAgent).toEqual([false, true])
   })
@@ -304,7 +321,7 @@ describe('nuphos_ask on a teammate’s session', () => {
   })
 
   test('a session in another team is not found', async () => {
-    stored = { ...session('owner'), teamId: 't2' } as AgentConversation
+    stored = { ...session('owner'), teamId: 't2' }
     participant = true
 
     expect((await nuphosAsk(answer, ctx)).isError).toBe(true)
@@ -720,7 +737,7 @@ describe('nuphos_ask from a token bound to a Bot', () => {
   const fixed = 'A Bot token starts Tasks on its Bot’s own agent and mode, with no webhook.'
 
   beforeEach(() => {
-    bots = { 'bot-1': { ...session(), sessionId: 'bot-1', avatar: 'cat' } as AgentConversation }
+    bots = { 'bot-1': { ...session(), sessionId: 'bot-1', avatar: 'cat' } }
   })
 
   test('full_access, true or false, is refused before anything starts', async () => {
@@ -745,7 +762,7 @@ describe('nuphos_ask from a token bound to a Bot', () => {
   })
 
   test('a message to one of the Bot’s Tasks leaves its mode alone', async () => {
-    stored = { ...session(), parentSessionId: 'bot-1' } as AgentConversation
+    stored = { ...session(), parentSessionId: 'bot-1' }
     const refused = await ask(
       { prompt: 'Go.', team_id: 't1', session_id: 's1', full_access: true },
       botToken,
@@ -934,6 +951,25 @@ describe('nuphos_ask the runtime refuses for now', () => {
 
     expect(result).toMatchObject({ status: 'running', session_id: 's1' })
     expect(requeued).toHaveLength(1)
+  })
+
+  test('one that cannot be queued again fails the next check, and nothing is lost unsaid', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+    queueDown = true
+    carried = [buildPendingUserMessage({ renderedText: 'Earlier.', source: 'mcp' })]
+
+    await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1', wait: false }, ctx)
+    await Bun.sleep(20)
+    const check = body(await nuphosCheck({ session_id: 's1' }, ctx))
+
+    expect(check).toMatchObject({ status: 'failed', error: { code: 'turn_interrupted' } })
+    expect(check.error.message).toContain('could not be kept waiting')
+    expect(kept.flatMap((message) => message.parts.map((part) => part.text))).toEqual([
+      'Earlier.',
+      'The message above was not sent: it could not be kept waiting.',
+      'Next.',
+      undefined,
+    ])
   })
 
   test('another failure is not requeued', async () => {

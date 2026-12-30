@@ -5,7 +5,7 @@ import { config } from '@/config'
 import { logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
 
-import { TRANSCRIPT_SOURCES } from './pending-message-types'
+import { differentSend, TRANSCRIPT_SOURCES, wakeUpKey } from './pending-message-types'
 import {
   listPendingUserMessages,
   parsePending,
@@ -15,12 +15,13 @@ import {
   queuedSession,
   takePendingUserMessages,
 } from './pending-messages'
-
-export { listPendingUserMessages, takePendingUserMessages }
+import { REQUEUE_SCRIPT } from './pending-requeue-script'
 import { runsAlone } from './teammate-answerer'
 
 import type { PendingUserMessage } from './pending-message-types'
 import type { Redis } from 'ioredis'
+
+export { listPendingUserMessages, takePendingUserMessages }
 
 async function tryRedis<T>(op: (client: Redis) => Promise<T>): Promise<T | null> {
   try {
@@ -53,7 +54,7 @@ const isTranscriptMessage = (message: PendingUserMessage) =>
   (TRANSCRIPT_SOURCES as readonly string[]).includes(message.source)
 
 // An agent or a resource event speaks for no person: it never joins a person's turn.
-const AGENT_SOURCES: readonly string[] = ['agent.thread', 'agent.resource']
+const AGENT_SOURCES: ReadonlySet<string> = new Set(['agent.thread', 'agent.resource'])
 
 /**
  * The messages the next turn answers: every waiting transcript message up to the
@@ -102,14 +103,16 @@ export async function hasWaitingMessageFrom(
 /**
  * Put messages a refused turn took back at the front, in their order. With
  * `waiting`, the first one never left the queue: it is replaced where it waits,
- * and not put back if it was taken back meanwhile. Throws when the messages
- * that left the queue cannot be confirmed back on it; none of them is then left there.
+ * and not put back if it was taken back meanwhile. With `unlessWaiting`, what
+ * already waits (same id or resource event) stays as it is. Throws when the messages
+ * that left the queue cannot be confirmed back on it; the ones a removal reaches are
+ * then not left there.
  */
 export async function requeuePendingAtHead(
   userId: string,
   sessionId: string,
   messages: readonly PendingUserMessage[],
-  waiting = false,
+  { waiting = false, unlessWaiting = false } = {},
 ): Promise<void> {
   if (messages.length === 0) return
   const key = pendingKey(userId, sessionId)
@@ -118,43 +121,33 @@ export async function requeuePendingAtHead(
   if (!config.redis.enabled) {
     const queue = localQueues.get(key) ?? []
     const rest = queue.filter((message) => message.id !== waitingId)
-    const back = waitingId && rest.length === queue.length ? messages.slice(1) : messages
+    const taken = waitingId && rest.length === queue.length ? messages.slice(1) : messages
+    const back = unlessWaiting ? notWaiting(userId, sessionId, rest, taken) : taken
 
     if (back.length + rest.length > 0) localQueues.set(key, [...back, ...rest])
 
     return
   }
   const raws = messages.map((message) => JSON.stringify(message))
-
-  const stored = await tryRedis((c) =>
+  const conflicts = await tryRedis((c) =>
     c.eval(
-      `
-        local first = 3
-        if ARGV[2] ~= '' then
-          first = 4
-          for _, raw in ipairs(redis.call('LRANGE', KEYS[1], 0, -1)) do
-            local ok, item = pcall(cjson.decode, raw)
-            if ok and type(item) == 'table' and item.id == ARGV[2] then
-              redis.call('LREM', KEYS[1], 1, raw)
-              first = 3
-              break
-            end
-          end
-        end
-        for i = #ARGV, first, -1 do redis.call('LPUSH', KEYS[1], ARGV[i]) end
-        if #ARGV >= first then redis.call('SADD', KEYS[2], ARGV[1]) end
-        return 1
-      `,
+      REQUEUE_SCRIPT,
       2,
       key,
       QUEUED_SESSIONS_KEY,
       queuedSession(userId, sessionId),
       waitingId,
+      unlessWaiting ? '1' : '',
       ...raws,
     ),
   )
 
-  if (stored !== null) return
+  if (conflicts !== null) {
+    for (const id of Array.isArray(conflicts) ? (conflicts as string[]) : [])
+      logConflict(userId, sessionId, id)
+
+    return
+  }
   const left = raws.slice(waiting ? 1 : 0)
 
   // A waiting head never left.
@@ -163,6 +156,32 @@ export async function requeuePendingAtHead(
   // a message reported as lost does not run too.
   await tryRedis((c) => Promise.all(left.map((raw) => c.lrem(key, 1, raw))))
   throw notRequeued(userId, sessionId)
+}
+
+/** The log carries no content. */
+const logConflict = (userId: string, sessionId: string, messageId: string) => {
+  logEvent('warn', 'agent.pending_messages.requeue_conflict', {
+    user_id: userId,
+    session_id: sessionId,
+    message_id: messageId,
+  })
+}
+
+function notWaiting(
+  userId: string,
+  sessionId: string,
+  queue: readonly PendingUserMessage[],
+  messages: readonly PendingUserMessage[],
+) {
+  const events = new Set(queue.map(wakeUpKey).filter(Boolean))
+
+  return messages.filter((message) => {
+    const same = queue.find((parked) => parked.id === message.id)
+
+    if (same && differentSend(same, message)) logConflict(userId, sessionId, message.id)
+
+    return !same && !events.has(wakeUpKey(message))
+  })
 }
 
 /** A message a turn took could not go back: whoever took it must say it will not run. */
@@ -208,7 +227,7 @@ export async function takeTurnQueue(
   const queue = await listPendingUserMessages(userId, sessionId)
   const own = queue.filter(
     (message) =>
-      !AGENT_SOURCES.includes(message.source) &&
+      !AGENT_SOURCES.has(message.source) &&
       (message.actorUserId ?? userId) === actorUserId &&
       !message.chat &&
       (channelTurn || isTranscriptMessage(message)),

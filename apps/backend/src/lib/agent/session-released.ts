@@ -9,7 +9,6 @@ import { claimRun } from '@/lib/redis'
 import { getConversationBySessionId } from './db'
 import {
   hasQueuedTranscriptMessage,
-  listPendingUserMessages,
   requeuePendingAtHead,
   scanQueuedSessions,
 } from './pending-queue'
@@ -131,11 +130,9 @@ export async function requeueTurnQueue(
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
 
   if (!queued) {
-    // The one already waiting under an id stays.
-    const ids = new Set((await listPendingUserMessages(userId, sessionId)).map((entry) => entry.id))
-    const back = behind.filter((entry) => !ids.has(entry.id))
+    await requeuePendingAtHead(userId, sessionId, behind, { unlessWaiting: true });
 
-    return await requeuePendingAtHead(userId, sessionId, back)
+ return;
   }
   // A try that found the computer away is no refusal: the count starts over.
   const attempts = offlineSince ? 1 : (queued.attempts ?? 0) + 1
@@ -174,7 +171,7 @@ export async function requeueTurnQueue(
       },
       ...behind.map((entry) => ({ ...entry, attempts: (entry.attempts ?? 0) + 1 })),
     ],
-    waiting,
+    { waiting },
   )
 }
 

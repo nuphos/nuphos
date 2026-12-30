@@ -5,11 +5,11 @@ import { randomUUID } from 'node:crypto'
 import { logError, logEvent } from '@/lib/observability'
 
 import { channelIdOf } from './channel-wake'
-import { FAILED_UNSEEN, FINISHED_UNSEEN, LOST_TURN, lostTurn } from './lost-turn'
-import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages, getConversationBySessionId } from './db'
 import { reopenInputRequest } from './db/pending-decision'
+import { FAILED_UNSEEN, FINISHED_UNSEEN, LOST_TURN, lostTurn } from './lost-turn'
 import { systemSender } from './message-metadata'
+import { noteReplyFailed } from './reply-failed'
 import { requeueTurnQueue } from './session-released'
 import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
 
@@ -136,16 +136,19 @@ export async function keptForArchived(
     sessionId: data.targetSessionId,
     userId: data.userId,
     teamId: data.teamId,
-    messages: messages.map((message) => ({
-      id: message.id,
-      role: 'user',
-      parts: [{ type: 'text', text: message.renderedText }],
-      metadata: message.metadata,
-    })),
+    messages: messages.map(transcriptLine),
   })
 
   return true
 }
+
+/** A queued message as its conversation keeps it, when no turn will. */
+export const transcriptLine = (message: PendingUserMessage) => ({
+  id: message.id,
+  role: 'user' as const,
+  parts: [{ type: 'text' as const, text: message.renderedText }],
+  metadata: message.metadata,
+})
 
 /**
  * Keeps a message that will not run: a channel's wake notice as that channel's

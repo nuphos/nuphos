@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { logError } from '@/lib/observability'
 
+import { newestPost } from './channel-newest-post'
 import { postedSince } from './channel-unanswered'
 import { markChannelRead, unmarkChannelRead } from './db/channel-cursor'
-import { newestPost } from './channel-newest-post'
 import { channelNotice, inlinePost, noticeChannelId } from './db/channel-notes'
 import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
+import { systemSender } from './message-metadata'
 import {
   listPendingUserMessages,
   requeuePendingAtHead,
@@ -16,12 +17,10 @@ import {
 } from './pending-queue'
 import { noteReplyFailed } from './reply-failed'
 
-export { remindUnanswered } from './channel-unanswered'
-
 import type { AgentConversation } from './db'
-import { systemSender } from './message-metadata'
-
 import type { MessageMetadata } from './message-metadata'
+
+export { remindUnanswered } from './channel-unanswered'
 
 /** Who a channel's wake notice is from: the channel, never a person. */
 export const channelNoticeSender = (
@@ -101,7 +100,7 @@ export function steerQueuedNotice(
   metadata: MessageMetadata,
   noticeId: string,
 ) {
-  // The notice stays queued, so a failure here only leaves it to the turn's end.
+  // A notice not taken stays queued for the turn's end; one that cannot go back is a failed reply.
   retrySteer(agent, channel, metadata, noticeId).catch((error: unknown) => {
     logError('agent.channel.steer_failed', error, {
       channel_id: channel.sessionId,
