@@ -3,6 +3,7 @@ package rtcview
 import (
 	"bytes"
 	"encoding/json"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,10 +120,93 @@ func TestAssemblerWaitsForAKeyframeAfterALoss(t *testing.T) {
 	}
 }
 
+// Packets keep getting lost while others come again: a gap waits from when it was found, not from
+// when the first of an unbroken run of gaps was.
+func TestAssemblerGivesEachGapItsOwnTime(t *testing.T) {
+	var a assembler
+	start := time.Unix(0, 0)
+	seq := uint16(0)
+	for _, p := range packets(picture(true, 100, 1), seq, 9) {
+		a.push(p, start)
+		seq++
+	}
+	units := make([][]*rtp.Packet, 4)
+	for i := range units {
+		units[i] = packets(picture(false, 3000, byte(i)), seq, uint32(i))
+		seq += uint16(len(units[i]))
+	}
+	// Each unit loses its second packet, which comes again after 200 ms, when the next has lost one too.
+	const apart = 150 * time.Millisecond
+	shown := 0
+	for i := 0; i <= len(units); i++ {
+		now := start.Add(time.Duration(i) * apart)
+		if i < len(units) {
+			for j, p := range units[i] {
+				if j != 1 {
+					shown += len(a.push(p, now))
+				}
+			}
+		}
+		if i > 0 {
+			shown += len(a.push(units[i-1][1], now.Add(50*time.Millisecond)))
+		}
+	}
+	if shown != len(units) || a.waitKey {
+		t.Fatalf("%d of %d frames shown, waiting for a keyframe: %v", shown, len(units), a.waitKey)
+	}
+}
+
+// A link that loses much leaves many gaps: the ones too old go together, so that the picture does
+// not fall further and further behind.
+func TestAssemblerDropsAllOldGapsAtOnce(t *testing.T) {
+	var a assembler
+	now := time.Unix(0, 0)
+	seq := uint16(0)
+	for _, p := range packets(picture(true, 100, 1), seq, 8) {
+		a.push(p, now)
+		seq++
+	}
+	for i := 0; i < 5; i++ {
+		for j, p := range packets(picture(false, 3000, 2), seq, uint32(i)) {
+			if j != 1 {
+				a.push(p, now)
+			}
+			seq++
+		}
+	}
+	now = now.Add(lateWait + time.Millisecond)
+	var got []unit
+	for _, p := range packets(picture(true, 100, 3), seq, 9) {
+		got = append(got, a.push(p, now)...)
+	}
+	if len(got) != 1 || !got[0].key || len(a.pending) != 0 {
+		t.Fatalf("%d frames came out and %d packets are still held", len(got), len(a.pending))
+	}
+}
+
 func TestKeyframe(t *testing.T) {
 	if !keyframe(picture(true, 10, 1)) || keyframe(picture(false, 10, 1)) || keyframe(sps) {
 		t.Fatal("wrong")
 	}
+}
+
+// lossy loses one packet from inside a frame when told to.
+type lossy struct {
+	interceptor.NoOp
+	lose atomic.Bool
+}
+
+func (l *lossy) NewInterceptor(string) (interceptor.Interceptor, error) { return l, nil }
+
+func (l *lossy) BindLocalStream(_ *interceptor.StreamInfo, w interceptor.RTPWriter) interceptor.RTPWriter {
+	return interceptor.RTPWriterFunc(func(h *rtp.Header, payload []byte, a interceptor.Attributes) (int, error) {
+		// Neither the first nor the last part of a NAL unit sent in parts (FU-A, RFC 6184 5.8).
+		inside := payload[0]&0x1f == 28 && payload[1]&0xc0 == 0
+		if inside && l.lose.CompareAndSwap(true, false) {
+			return len(payload), nil
+		}
+		return w.Write(h, payload, a)
+	})
 }
 
 type events struct {
@@ -148,6 +232,7 @@ type computer struct {
 	input  chan string
 	hover  chan string
 	pli    chan struct{}
+	link   *lossy
 	viewer *Viewer
 	events *events
 }
@@ -159,6 +244,8 @@ func connect(t *testing.T) *computer {
 		t.Fatal(err)
 	}
 	registry := &interceptor.Registry{}
+	link := &lossy{}
+	registry.Add(link)
 	if err := webrtc.RegisterDefaultInterceptors(media, registry); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +253,7 @@ func connect(t *testing.T) *computer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &computer{pc: pc, input: make(chan string, 16), hover: make(chan string, 16), pli: make(chan struct{}, 16), events: newEvents()}
+	c := &computer{pc: pc, link: link, input: make(chan string, 16), hover: make(chan string, 16), pli: make(chan struct{}, 16), events: newEvents()}
 	t.Cleanup(func() { _ = pc.Close() })
 	c.track, err = webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: 90000}, "screen", "screen")
 	if err != nil {
@@ -261,13 +348,17 @@ func wait[T any](t *testing.T, ch chan T) T {
 func TestViewerShowsTheScreenAndSendsInput(t *testing.T) {
 	c := connect(t)
 	// Until a keyframe comes, P frames are dropped, and the computer is asked for one.
+	sent := make(chan struct{})
 	go func() {
+		defer close(sent)
 		for i := 0; i < 20; i++ {
 			_ = c.track.WriteSample(media.Sample{Data: picture(false, 100, 9), Duration: time.Second / 30})
 			time.Sleep(10 * time.Millisecond)
 		}
 	}()
 	wait(t, c.pli)
+	// Two frames written at once would mix their packets.
+	<-sent
 	key, next := picture(true, 20000, 1), picture(false, 2000, 2)
 	if err := c.track.WriteSample(media.Sample{Data: key, Duration: time.Second / 30}); err != nil {
 		t.Fatal(err)
@@ -295,6 +386,29 @@ func TestViewerShowsTheScreenAndSendsInput(t *testing.T) {
 	}
 	c.viewer.Keyframe()
 	wait(t, c.pli)
+}
+
+func TestViewerShowsAFrameOnceItsLostPacketComesAgain(t *testing.T) {
+	c := connect(t)
+	// The track may start after the first frames, and shows nothing before a keyframe.
+	for len(c.events.frames) == 0 {
+		_ = c.track.WriteSample(media.Sample{Data: picture(true, 3000, 1), Duration: time.Second / 30})
+		time.Sleep(20 * time.Millisecond)
+	}
+	next := picture(false, 5000, 2)
+	c.link.lose.Store(true)
+	if err := c.track.WriteSample(media.Sample{Data: next, Duration: time.Second / 30}); err != nil {
+		t.Fatal(err)
+	}
+	// No packet follows the frame, as on a screen that no longer changes.
+	for {
+		if got := wait(t, c.events.frames); !got.key {
+			if c.link.lose.Load() || !bytes.Equal(got.data, annexB(next)) {
+				t.Fatal("not the frame that lost a packet")
+			}
+			return
+		}
+	}
 }
 
 func TestViewerIsLostWhenTheComputerSaysBye(t *testing.T) {

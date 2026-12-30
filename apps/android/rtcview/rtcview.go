@@ -10,10 +10,12 @@ package rtcview
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"sync"
 	"time"
 
 	"github.com/pion/interceptor"
+	"github.com/pion/interceptor/pkg/nack"
 	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
 	"github.com/pion/rtp/codecs"
@@ -23,6 +25,11 @@ import (
 const (
 	// A missing packet is waited for this long, so that a NACK can bring it back.
 	lateWait = 300 * time.Millisecond
+	// Missing packets are asked for this often, until they come.
+	nackEvery = 50 * time.Millisecond
+	// While packets are held, the track is read again this often: Pion hands over a packet sent again
+	// only when a read starts, and would leave it until the next picture otherwise.
+	readEvery = 5 * time.Millisecond
 	// More packets than this held behind a gap give up on it at once.
 	maxPending = 4096
 	// While the picture waits for a keyframe, one is asked for at most this often.
@@ -67,7 +74,8 @@ func NewViewer(iceServers string, l Listener) (*Viewer, error) {
 	}
 	// NACK, RTCP reports, and the transport-wide feedback the computer's estimate is made from.
 	registry := &interceptor.Registry{}
-	if err := webrtc.RegisterDefaultInterceptors(media, registry); err != nil {
+	if err := webrtc.RegisterDefaultInterceptorsWithOptions(media, registry,
+		webrtc.WithNackGeneratorOptions(nack.GeneratorInterval(nackEvery))); err != nil {
 		return nil, err
 	}
 	api := webrtc.NewAPI(webrtc.WithMediaEngine(media), webrtc.WithInterceptorRegistry(registry))
@@ -194,7 +202,16 @@ func (v *Viewer) read(track *webrtc.TrackRemote) {
 	v.mu.Unlock()
 	var units assembler
 	for {
+		var deadline time.Time
+		if len(units.pending) > 0 {
+			deadline = time.Now().Add(readEvery)
+		}
+		_ = track.SetReadDeadline(deadline)
 		packet, _, err := track.ReadRTP()
+		var timeout net.Error
+		if errors.As(err, &timeout) && timeout.Timeout() {
+			continue
+		}
 		if err != nil {
 			return
 		}
@@ -213,45 +230,52 @@ type unit struct {
 }
 
 // assembler puts packets back in order into access units, each ending with the packet whose marker
-// bit is set (RFC 6184 5.1). A gap holds the units after it until its packet comes or lateWait
-// passes; then the unit with the gap is dropped, and so is every unit until a keyframe.
+// bit is set (RFC 6184 5.1). A gap holds the units after it until its packets come or the packet
+// after it has waited for lateWait; then the unit with the gap is dropped, and so is every unit
+// until a keyframe.
 type assembler struct {
-	started  bool
-	next     uint16 // the first packet of the next unit
-	last     uint16 // the newest packet held
-	pending  map[uint16]*rtp.Packet
-	gapSince time.Time
-	waitKey  bool
+	started bool
+	next    uint16 // the first packet of the next unit
+	last    uint16 // the newest packet held
+	pending map[uint16]*held
+	waitKey bool
+}
+
+type held struct {
+	*rtp.Packet
+	since time.Time
 }
 
 func (a *assembler) push(p *rtp.Packet, now time.Time) []unit {
 	seq := p.SequenceNumber
 	if !a.started {
-		a.started, a.next, a.last, a.waitKey, a.pending = true, seq, seq, true, map[uint16]*rtp.Packet{}
+		a.started, a.next, a.last, a.waitKey, a.pending = true, seq, seq, true, map[uint16]*held{}
 	}
-	// Already used, or given up on.
-	if int16(seq-a.next) < 0 {
+	// Already used, given up on, or here.
+	if int16(seq-a.next) < 0 || a.pending[seq] != nil {
 		return nil
 	}
-	a.pending[seq] = p
+	a.pending[seq] = &held{p, now}
 	if int16(seq-a.last) > 0 {
 		a.last = seq
 	}
 	out := a.take(nil)
-	switch {
-	case len(a.pending) == 0 || int(a.last-a.next)+1 == len(a.pending):
-		a.gapSince = time.Time{}
-	case a.gapSince.IsZero():
-		a.gapSince = now
-	}
-	if !a.gapSince.IsZero() && (now.Sub(a.gapSince) > lateWait || len(a.pending) > maxPending) {
-		// The unit with the gap goes: the next starts after the missing packet.
-		for a.pending[a.next] != nil {
-			delete(a.pending, a.next)
-			a.next++
+	for len(a.pending) > 0 && int(a.last-a.next)+1 != len(a.pending) {
+		after := a.next
+		for a.pending[after] != nil {
+			after++
 		}
-		a.next++
-		a.waitKey, a.gapSince = true, time.Time{}
+		for a.pending[after] == nil {
+			after++
+		}
+		if now.Sub(a.pending[after].since) <= lateWait && len(a.pending) <= maxPending {
+			break
+		}
+		// The unit with the gap goes: the next starts after the missing packets.
+		for ; a.next != after; a.next++ {
+			delete(a.pending, a.next)
+		}
+		a.waitKey = true
 		out = a.take(out)
 	}
 	return out
