@@ -5,6 +5,9 @@ import type {
   TeamBoardFolder,
   TeamBoardRunner,
   TeamBoardSummary,
+  TeamBoardWakeInput,
+  TeamBoardWakeReceipt,
+  TeamBoardWakeTarget,
 } from './team-board-types'
 
 export type WindowTeamBoardsApi = {
@@ -35,6 +38,17 @@ export type WindowTeamBoardsApi = {
     itemId: string,
     version: number,
   ): Promise<void>
+  teamBoardWakeTarget(teamId: string, boardId: string): Promise<TeamBoardWakeTarget>
+  teamBoardWake(
+    teamId: string,
+    boardId: string,
+    input: TeamBoardWakeInput,
+  ): Promise<TeamBoardWakeReceipt>
+  teamBoardWakeStatus(
+    teamId: string,
+    boardId: string,
+    requestId: string,
+  ): Promise<TeamBoardWakeReceipt>
   teamBoardRunners(teamId: string, boardId: string): Promise<TeamBoardRunner[]>
   teamBoardRunnerRun(teamId: string, boardId: string, runnerId: string): Promise<void>
   onTeamBoardChanges(cb: (change: TeamBoardChange) => void): () => void
