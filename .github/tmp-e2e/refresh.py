@@ -135,7 +135,7 @@ def texts():
     return [n.get('text') or n.get('content-desc') for n in nodes() if n.get('text') or n.get('content-desc')]
 
 
-def reach(label, others=(), seconds=180):
+def reach(label, others=(), seconds=180, relaunch=None):
     """Waits for `label`, tapping whatever known interstitial shows up first."""
     def step():
         found = nodes()
@@ -147,6 +147,9 @@ def reach(label, others=(), seconds=180):
             if node is not None:
                 tap(node)
                 break
+        else:
+            if relaunch:
+                relaunch()
         return None
     try:
         return wait(label, step, seconds)
@@ -159,9 +162,12 @@ def reach(label, others=(), seconds=180):
 def drive():
     with open(STATE) as f:
         state = json.load(f)
-    sh('adb', 'shell', 'monkey', '-p', 'ai.nuphos.android', '-c', 'android.intent.category.LAUNCHER', '1')
+    def launch():
+        # Not through the launcher: the debug build also has a LeakCanary launcher entry.
+        sh('adb', 'shell', 'am', 'start', '-n', 'ai.nuphos.android/.MainActivity')
+    launch()
     dialogs = ('Allow', "Don't allow", 'Don’t allow', 'Wait')
-    tap(reach('Sign in or create an account', dialogs))
+    tap(reach('Sign in or create an account', dialogs, 300, launch))
     tap(reach('Email address', dialogs))
     sh('adb', 'shell', 'input', 'text', EMAIL)
     before_codes = len(dev_code())
