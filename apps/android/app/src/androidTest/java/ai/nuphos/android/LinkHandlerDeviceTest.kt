@@ -2,11 +2,15 @@ package ai.nuphos.android
 
 import android.view.accessibility.AccessibilityEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.ui.chat.rememberLinkHandler
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,5 +44,31 @@ class LinkHandlerDeviceTest {
             { it.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { text -> text.toString() == message } },
             5_000,
         )
+    }
+
+    /** A design has no screen here, and the website would only hand it back, so it never reaches the browser. */
+    @Test fun aPageForAComputerSaysSoAndLeavesOtherLinksToTheBrowser() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        lateinit var open: (String) -> Unit
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) { open = rememberLinkHandler(rememberNavController()) }
+        }
+        compose.waitForIdle()
+        val site = "https://nuphos.ai/teams/507f1f77bcf86cd799439011"
+        val message = compose.activity.getString(R.string.chat_link_open_on_computer)
+        val said = runCatching {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeAndWaitForEvent(
+                { compose.runOnUiThread { open("$site/designs/board-1?page=2") } },
+                { it.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED && it.text.any { text -> text.toString() == message } },
+                5_000,
+            )
+        }.isSuccess
+        assertEquals("The design went to the browser", emptyList<String>(), opened)
+        assertEquals("Nothing said where the design opens", true, said)
+
+        val outside = listOf("https://nuphos.ai/privacy", "https://nuphos.ai/terms", "$site/agent/chat-1?message=1", "https://example.com/docs")
+        compose.runOnUiThread { outside.forEach(open) }
+        assertEquals(outside, opened)
     }
 }
