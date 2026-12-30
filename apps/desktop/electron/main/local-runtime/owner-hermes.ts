@@ -7,7 +7,7 @@ import { dumpYaml, loadYaml } from '../../../src/lib/yaml.ts'
 import { OWNER_LOGIN_OFF } from './owner-login.ts'
 import { namesHermesProvider } from './providers.ts'
 
-type Config = { model?: unknown }
+type Config = { model?: { api_key?: unknown; api?: unknown } }
 
 /** A Hermes config's settings: none when there is no file, undefined when it cannot be read. */
 function readConfig(home: string): Config | undefined {
@@ -26,14 +26,15 @@ const named = (config: Config) => namesHermesProvider(dumpYaml(config))
 /**
  * Gives the computer's own Hermes the model and provider chosen in the user's terminal: the linked
  * login does not carry them, and Hermes runs no turn without them. A home that names a provider
- * keeps its own, and a home signed out from Nuphos takes nothing.
+ * keeps its own, and a home signed out from Nuphos takes nothing. A `model` section with a key of
+ * its own stays in the terminal: only a choice of provider and model is taken.
  */
 export function importOwnerHermesModel(home: string, env: NodeJS.ProcessEnv): void {
   if (lstatSync(path.join(home, OWNER_LOGIN_OFF), { throwIfNoEntry: false })) return
   const own = readConfig(home)
   const model = readConfig(env.HOME ?? os.homedir())?.model
 
-  if (!own || named(own) || !named({ model: model ?? null })) return
+  if (!own || named(own) || !model || !named({ model }) || model.api_key || model.api) return
   const file = path.join(home, '.hermes', 'config.yaml')
 
   try {

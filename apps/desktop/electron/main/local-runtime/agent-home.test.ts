@@ -440,6 +440,20 @@ test('the computer’s own Hermes takes the terminal’s provider with its login
   prepareAgentHome('hermes', dir, f.dir, f.env)
   assert.equal(config(), 'model:\n  provider: zai\n')
   assert.equal(await homeLogin('hermes', home), true)
+
+  // A key entered in the terminal's `model` section is not copied: this home signs in itself.
+  for (const key of ['api_key', 'api']) {
+    writeFileSync(
+      path.join(f.owner, '.hermes', 'config.yaml'),
+      `model:\n  provider: custom\n  ${key}: made-up\n`,
+    )
+    rmSync(path.join(home, '.hermes', 'config.yaml'), { force: true })
+    prepareAgentHome('hermes', dir, f.dir, f.env)
+    const file = path.join(home, '.hermes', 'config.yaml')
+
+    assert.doesNotMatch(existsSync(file) ? config() : '', /made-up|provider/)
+    assert.equal(await homeLogin('hermes', home), false)
+  }
 })
 
 const DSH_PROFILE = '.dsh/profiles/acp/cordis.patch.yml'
