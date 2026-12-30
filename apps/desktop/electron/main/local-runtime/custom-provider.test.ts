@@ -62,6 +62,28 @@ test('a base URL is HTTPS, or HTTP to this computer, and never carries credentia
   assert.throws(() => parseCustomProvider({ ...gateway, models: ['two words'] }))
 })
 
+test('a pasted endpoint URL is read as its base URL, also when already saved', (t) => {
+  const dir = tempDir(t)
+
+  for (const endpoint of ['/responses', '/chat/completions', '/responses/'])
+    assert.equal(
+      parseCustomProvider({ baseUrl: `https://gw.example.com/v1${endpoint}` }).baseUrl,
+      'https://gw.example.com/v1',
+    )
+  assert.equal(
+    parseCustomProvider({ baseUrl: 'https://gw.example.com/responses-proxy/v1' }).baseUrl,
+    'https://gw.example.com/responses-proxy/v1',
+  )
+
+  // Saved as it was pasted, before the endpoint was cut off.
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(
+    path.join(dir, 'custom-providers.json'),
+    JSON.stringify({ opencode: { baseUrl: `${gateway.baseUrl}/responses`, models: ['m'] } }),
+  )
+  assert.equal(readCustomProviders(dir).opencode?.baseUrl, gateway.baseUrl)
+})
+
 const realFetch = globalThis.fetch
 
 // Only this computer's test server is really asked. The other providers here (gw.example.com)
@@ -99,7 +121,7 @@ test('Codex refuses a provider that does not serve the Responses API, asked with
     )
   assert.deepEqual(seen, [
     { url: '/v1/responses', auth: 'Bearer sk-gw-secret', body: '{}' },
-    { url: '/v1/chat/completions/responses', auth: 'Bearer sk-gw-secret', body: '{}' },
+    { url: '/v1/responses', auth: 'Bearer sk-gw-secret', body: '{}' },
   ])
   assert.equal(store.items.size, 0)
   assert.equal(readCustomProviders(dir).codex, undefined)

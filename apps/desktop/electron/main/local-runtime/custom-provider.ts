@@ -57,6 +57,8 @@ const MODEL_ID = /^[\w.:/@[\]-]{1,200}$/u
 const KEY = /^\S{1,4096}$/u
 const AZURE = /^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.openai\.azure\.com$/iu
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+// A pasted endpoint URL: each CLI appends its own, so only the part before it is kept.
+const ENDPOINT = /\/(chat\/completions|responses)\/*$/u
 
 export const isAgent = (provider: unknown): provider is CustomProviderAgent =>
   typeof provider === 'string' && Object.hasOwn(PROVIDER_KEY_ENV, provider)
@@ -111,7 +113,7 @@ export function parseCustomProvider(
 
   return azure
     ? { baseUrl: url.origin, models: ids, type: 'azure' }
-    : { baseUrl: (baseUrl as string).trim(), models: ids }
+    : { baseUrl: (baseUrl as string).trim().replace(ENDPOINT, ''), models: ids }
 }
 
 export function readCustomProviders(
