@@ -196,6 +196,13 @@ test('imports a Claude Desktop session with its side sessions nested under it', 
       ['Check the footer links', 'Write the footer'],
     ]),
   )
+  // Side sessions start in the same mode as the session they came from.
+  assert.deepEqual(
+    calls
+      .filter((call) => call.route.includes('/transcript'))
+      .map((call) => (call.body as { permissionMode?: string }).permissionMode),
+    ['bypass', 'bypass', 'bypass'],
+  )
 })
 
 test('a side session that fails to import does not fail the session it nests under', async () => {

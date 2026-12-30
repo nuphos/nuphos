@@ -1,4 +1,5 @@
-// Forking a teammate's Task: the fork is yours, so it runs on your agent and not on theirs.
+// Forking a teammate's Task: the fork is yours, so it runs on your agent and not on theirs,
+// in the mode your own new Tasks start in.
 import { joinTeam } from './dashboard-scenarios.ts'
 import { listed, rest, rowOf } from './leave-helpers.ts'
 import { artifacts, until } from './processes.ts'
@@ -93,6 +94,14 @@ export const forkSharedTaskScenarios: Scenario[] = [
 
         if (!stored.runtimeId?.startsWith(`local_${me}_`))
           throw new Error(`The fork is not on my own agent: ${String(stored.runtimeId)}`)
+        await until('the fork to start in Full Access, as my own new Tasks do', async () => {
+          const mode = await rest(stack, stack.token)<{ bypass: boolean }>(
+            'GET',
+            `/agent/auto-mode/bypass?sessionId=${fork}`,
+          )
+
+          return mode.bypass
+        })
       } finally {
         computersElsewhere(stack, me, false)
         goOffline()
