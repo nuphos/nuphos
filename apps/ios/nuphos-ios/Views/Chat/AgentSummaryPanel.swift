@@ -75,7 +75,10 @@ struct AgentSummaryPanel: View {
                 if !background.isEmpty {
                     SummaryCard("Background tasks") {
                         ForEach(background) { work in
-                            DisclosureGroup { BackgroundWorkOutput(work: work) } label: { summaryRow(work.title, subtitle: "Running", icon: "terminal") }
+                            DisclosureGroup {
+                                // The group centers what is narrower than itself.
+                                BackgroundWorkOutput(work: work).frame(maxWidth: .infinity, alignment: .leading)
+                            } label: { summaryRow(work.title, subtitle: "Running", icon: "terminal") }
                         }
                     }
                 }
