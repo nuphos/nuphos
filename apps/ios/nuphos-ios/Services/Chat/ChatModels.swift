@@ -816,10 +816,3 @@ struct PhotoNames {
         return index
     }
 }
-
-extension AttachmentRefs {
-    /// A sent message's own photos and its uploads.
-    init(photos: Int, transfers: [TransferUpload]) {
-        self.init(inlineImages: photos, uploads: transfers.map { $0.files.map { ($0.fileName, $0.photo) } })
-    }
-}
