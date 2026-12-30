@@ -570,7 +570,6 @@ final class ChatSession {
                 }
             }
         }
-        failedSubmission = nil
         error = nil
         sending = Sending(submission: submission)
         let progress = sending!.progress
@@ -588,22 +587,26 @@ final class ChatSession {
             } catch {
                 sending = nil
                 if !Task.isCancelled { self.error = error.localizedDescription }
-                failedSubmission = submission
+                unsent.append(submission)
             }
         }
     }
 
-    var failedSubmission: ComposerSubmission?
+    /// Messages the server does not have, offered one at a time.
+    private var unsent: [ComposerSubmission] = []
+    var failedSubmission: ComposerSubmission? { unsent.first }
     /// The unsent message the composer takes back for editing.
     var editingSubmission: ComposerSubmission?
 
     /// Sends the unsent message again as it was.
     func retryFailed() {
-        guard let submission = failedSubmission else { return }
-        failedSubmission = nil
-        guard canSubmit else { failedSubmission = submission; return }
+        // The others wait aside: one still shown would refuse this send.
+        let all = unsent
+        unsent = []
+        guard let submission = all.first, canSubmit else { unsent = all; return }
         error = nil
         send(submission)
+        unsent += all.dropFirst()
     }
 
     /// The signed-in person's id: whose prompts a failed turn's Retry may resend.
@@ -630,8 +633,8 @@ final class ChatSession {
 
     /// Moves the unsent message back into the composer.
     func editFailed() {
-        guard let submission = failedSubmission else { return }
-        failedSubmission = nil
+        guard !unsent.isEmpty else { return }
+        let submission = unsent.removeFirst()
         error = nil
         editingSubmission = submission
     }
@@ -641,7 +644,7 @@ final class ChatSession {
     /// along with the next send, which the server refuses as a batch.
     private func rejectUnadmittedSubmission(_ pending: (id: String, submission: ComposerSubmission)?) {
         guard let pending else { return }
-        failedSubmission = pending.submission
+        unsent.append(pending.submission)
         messages.removeAll { $0.id == pending.id }
     }
 
@@ -752,7 +755,7 @@ final class ChatSession {
             await dispatch(text)
         } catch {
             self.error = error.localizedDescription
-            failedSubmission = submission
+            unsent.append(submission)
         }
     }
 
