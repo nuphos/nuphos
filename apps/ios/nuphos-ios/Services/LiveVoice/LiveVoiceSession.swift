@@ -15,8 +15,9 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
     let teamId: String
 
     static func usage(token: String, teamId: String) async throws -> LiveVoiceUsage {
-        let request = makeRequest(token: token, teamId: teamId, path: "voice-usage", method: "GET")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        var request = makeRequest(token: token, teamId: teamId, path: "voice-usage", method: "GET")
+        request.timeoutInterval = 5
+        let (data, response) = try await TeamTextTransport.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             throw LiveVoiceProtocol.parseError(data: data, statusCode: status)
@@ -27,7 +28,7 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
     func startCall(sessionId: String) async throws -> LiveVoiceGrant {
         var request = Self.makeRequest(token: token, teamId: teamId, path: "voice-calls", method: "POST")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["sessionId": sessionId])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 || status == 201 else {
             throw LiveVoiceProtocol.parseError(data: data, statusCode: status)
@@ -37,7 +38,7 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
 
     func renewCall(callId: String) async throws -> LiveVoiceGrant {
         let request = Self.makeRequest(token: token, teamId: teamId, path: "voice-calls/\(callId)/renew", method: "POST")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 || status == 201 else {
             throw LiveVoiceProtocol.parseError(data: data, statusCode: status)
@@ -47,6 +48,8 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
 
     func endCall(callId: String, usage: [String: Double]?) async {
         var request = Self.makeRequest(token: token, teamId: teamId, path: "voice-calls/\(callId)/end", method: "POST")
+        // A call can always be ended.
+        request.setValue(nil, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = 10
         if let usage, !usage.isEmpty {
             request.httpBody = try? JSONSerialization.data(withJSONObject: ["usage": usage])
@@ -65,6 +68,7 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
             "nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")",
             forHTTPHeaderField: "x-atlas-client"
         )
+        request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         if method != "GET" {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
         }
