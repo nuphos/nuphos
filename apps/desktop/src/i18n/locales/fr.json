@@ -927,6 +927,7 @@
   "Code or address": "Code ou adresse",
   "Code quality & security analysis.": "Analyse de la qualité et de la sécurité du code.",
   "Code size": "Taille du code",
+  "Codex couldn’t check the ChatGPT account": "Codex n’a pas pu vérifier le compte ChatGPT",
   "Codex needs the OpenAI Responses API, which this URL doesn’t serve. Use the provider’s base URL, such as https://api.example.com/v1.": "Codex nécessite l’API Responses d’OpenAI, que cette URL ne fournit pas. Utilisez l’URL de base du fournisseur, par exemple https://api.example.com/v1.",
   "Codex session": "Session Codex",
   "Codex sessions": "Sessions Codex",
