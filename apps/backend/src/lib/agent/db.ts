@@ -32,6 +32,7 @@ export {
   upsertConversationShell,
 } from './db/conversations'
 export {
+  isTurnRevoked,
   clearConversationPreviewLocalTools,
   clearConversationPreviewTurn,
   consumeConversationRetracted,

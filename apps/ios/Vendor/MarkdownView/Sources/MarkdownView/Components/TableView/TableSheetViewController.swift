@@ -110,17 +110,43 @@
                 textHeight: source.textHeight,
                 maximumTextWidth: model.maximumTextWidth(isHeader: isHeader),
                 isHeader: isHeader,
-                sortSymbol: isHeader ? sortSymbol(for: item.column) : nil,
+                sortDirection: isHeader ? sortDirection(for: item.column) : nil,
                 leadingInset: padding + (item.column == 0 ? edge : 0),
                 trailingInset: padding + (item.column == model.columnCount - 1 ? edge : 0),
                 theme: content.theme,
             ))
             cell.label.delegate = isHeader ? nil : self
+            cell.accessibilityCustomActions = isHeader ? [] : linkActions(for: source.text, in: cell)
         }
 
-        private func sortSymbol(for column: Int) -> String? {
-            guard let sort, sort.column == column else { return nil }
-            return sort.direction == .ascending ? TableSymbol.sortAscending : TableSymbol.sortDescending
+        private func sortDirection(for column: Int) -> TableSort.Direction? {
+            sort?.column == column ? sort?.direction : nil
+        }
+
+        // MARK: - Links
+
+        /// VoiceOver takes a cell as one element, so it opens each link in the
+        /// cell through an action named after the link's text.
+        private func linkActions(for text: NSAttributedString, in cell: TableSheetCell) -> [UIAccessibilityCustomAction] {
+            var actions: [UIAccessibilityCustomAction] = []
+            text.enumerateAttribute(.link, in: NSRange(location: 0, length: text.length)) { link, range, _ in
+                guard let link else { return }
+                let name = TableExport.plainText(text.attributedSubstring(from: range))
+                actions.append(UIAccessibilityCustomAction(name: name) { [weak self, weak cell] _ in
+                    guard let self, let cell else { return false }
+                    openLink(link, range: range, at: cell.convert(cell.label.center, to: view))
+                    return true
+                })
+            }
+            return actions
+        }
+
+        private func openLink(_ link: Any?, range: NSRange, at point: CGPoint) {
+            if let url = link as? URL {
+                content.linkHandler?(.url(url), range, point)
+            } else if let string = link as? String {
+                content.linkHandler?(.string(string), range, point)
+            }
         }
 
         // MARK: - Layout
@@ -206,14 +232,11 @@
             didTapHighlightRegion highlightRegion: TextLabel.HighlightRegion,
             at location: CGPoint,
         ) {
-            let link = highlightRegion.attributes[NSAttributedString.Key.link]
-            let range = highlightRegion.stringRange
-            let point = label.convert(location, to: view)
-            if let url = link as? URL {
-                content.linkHandler?(.url(url), range, point)
-            } else if let string = link as? String {
-                content.linkHandler?(.string(string), range, point)
-            }
+            openLink(
+                highlightRegion.attributes[.link],
+                range: highlightRegion.stringRange,
+                at: label.convert(location, to: view),
+            )
         }
     }
 
@@ -392,7 +415,7 @@
             let textHeight: CGFloat
             let maximumTextWidth: CGFloat
             let isHeader: Bool
-            let sortSymbol: String?
+            let sortDirection: TableSort.Direction?
             let leadingInset: CGFloat
             let trailingInset: CGFloat
             let theme: MarkdownTheme
@@ -406,6 +429,7 @@
 
         override init(frame: CGRect) {
             super.init(frame: frame)
+            isAccessibilityElement = true
             headerBackground.isHidden = true
             headerSeparator.isHidden = true
             contentView.addSubview(headerBackground)
@@ -431,6 +455,9 @@
             if !label.attributedText.isEqual(to: configuration.text) {
                 label.attributedText = configuration.text
             }
+            accessibilityLabel = TableExport.plainText(configuration.text)
+            accessibilityTraits = configuration.isHeader ? [.header, .button] : .staticText
+            accessibilityValue = configuration.sortDirection.map(TableTitleText.sorted)
             label.isSelectable = !configuration.isHeader
             label.isUserInteractionEnabled = !configuration.isHeader
             label.selectionBackgroundColor = configuration.theme.colors.selectionBackground
@@ -440,9 +467,9 @@
             headerBackground.backgroundColor = table.headerBackgroundColor
             headerSeparator.isHidden = !configuration.isHeader
             headerSeparator.backgroundColor = table.borderColor
-            glyphView.image = configuration.sortSymbol.flatMap {
+            glyphView.image = configuration.sortDirection.flatMap {
                 UIImage(
-                    systemName: $0,
+                    systemName: $0 == .ascending ? TableSymbol.sortAscending : TableSymbol.sortDescending,
                     withConfiguration: UIImage.SymbolConfiguration(pointSize: TableHeaderAccessory.glyphSize - 2, weight: .semibold),
                 )
             }

@@ -7,12 +7,16 @@ import { usePlan } from '../planUpdates'
 
 import { locateChatTarget } from './chatTarget'
 import { credentialSelectionSignature } from './credentialAccess'
+import { runLoadEarlierMessages } from './loadEarlierMessages'
 import { serverHasConversation, sessionActionGates } from './sessionActions'
 
 import type { ActivePlan } from './applyEvent'
 import type { JournalChatTarget } from '../JournalPanel'
 import type { PanelCtx } from './ctx'
 import type { Tab } from './model'
+
+/** How far back a link to a message pages before giving up: 600 messages. */
+const MAX_LOCATE_PAGES = 20
 
 type Acc = Pick<
   PanelCtx,
@@ -32,6 +36,7 @@ type Acc = Pick<
   | 'sessionIdProp'
   | 'setActiveId'
   | 'setTabs'
+  | 'tabsRef'
   | 'teamId'
   | 'variant'
   | 'visible'
@@ -55,6 +60,7 @@ export function usePanelPlanPane(acc: Acc) {
     sessionIdProp,
     setActiveId,
     setTabs,
+    tabsRef,
     teamId,
     variant,
     visible,
@@ -107,17 +113,47 @@ export function usePanelPlanPane(acc: Acc) {
   useEffect(() => {
     if (!pendingLocate) return
     if (activeTab?.sessionId !== pendingLocate.sessionId) return
+    const { sessionId, target } = pendingLocate
     let attempts = 0
+    // Where the transcript began when an earlier page was last asked for, and how many were.
+    let askedFrom = 0
+    let pages = 0
     const timer = window.setInterval(() => {
+      const tab = tabsRef.current.find((open) => open.sessionId === sessionId)
+      const from = tab?.historyBaseIndex ?? 0
+
+      if (tab?.loadingEarlier) return
       attempts += 1
-      if (locateInChat(pendingLocate.target) || attempts >= 20) {
+      if (locateInChat(target) || attempts >= 20) {
         window.clearInterval(timer)
         onLocateConsumed?.()
+      } else if (
+        // A message further back than the loaded tail: page up to it.
+        tab &&
+        from > 0 &&
+        from !== askedFrom &&
+        pages < MAX_LOCATE_PAGES &&
+        !tab.messages.some((message) => message.id === target.messageId) &&
+        target.messageId &&
+        !target.toolCallId
+      ) {
+        askedFrom = from
+        pages += 1
+        attempts = 0
+        void runLoadEarlierMessages({ setTabs, tabsRef, teamId }, tab.id)
       }
     }, 250)
 
     return () => window.clearInterval(timer)
-  }, [pendingLocate, activeTab?.sessionId, locateInChat, onLocateConsumed])
+  }, [
+    pendingLocate,
+    activeTab?.sessionId,
+    locateInChat,
+    onLocateConsumed,
+    setTabs,
+    tabsRef,
+    teamId,
+  ])
   // Reset the journal pane when switching conversations.
   const [journalPaneTabId, setJournalPaneTabId] = useState(activeId)
 

@@ -656,6 +656,14 @@ have no process, requires a new recorded PID per phase, and stops on the first
 failed instrumentation result. It does not install, uninstall, clear app data,
 change accessibility settings, or start a real backend message.
 
+### Leftover attachment copies
+
+`LeftoverAttachmentsProcessDeviceTest` checks that attachment copies left by a
+killed process are gone at the next start and that the kept chat still opens. Run
+it on a disposable emulator with no account signed in, one phase per
+instrumentation invocation: `-e leftoverAttachmentsPhase leave`, then `next`.
+`leave` ends by killing the app, so its result is `Process crashed`.
+
 ### Conversation row actions fixture
 
 Conversation rows expose actions through a 48dp More button, long press, and a

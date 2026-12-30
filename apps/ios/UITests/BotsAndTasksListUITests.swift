@@ -236,7 +236,8 @@ final class BotsAndTasksListUITests: XCTestCase {
                 .matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "inbox.row", question)).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 10), "\(question) is not in the Inbox")
             row.tap()
-            let source = app.buttons["inbox.source"].firstMatch
+            let wide = app.windows.firstMatch.horizontalSizeClass == .regular
+            let source = app.buttons[wide ? "inbox.source" : "question.source"].firstMatch
             XCTAssertTrue(source.waitForExistence(timeout: 5), "\(question) has no source to open")
             source.tap()
             // Opened over the list: the tabs leave the screen.

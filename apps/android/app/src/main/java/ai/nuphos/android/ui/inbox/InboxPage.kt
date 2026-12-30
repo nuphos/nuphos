@@ -1,6 +1,12 @@
 package ai.nuphos.android.ui.inbox
 
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.R
+import ai.nuphos.android.model.EntityRef
+import ai.nuphos.android.model.ResolvedEntity
+import ai.nuphos.android.ui.LocalAuthSession
+import ai.nuphos.android.ui.chats.EntitySheet
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.BotQuestions
 import ai.nuphos.android.session.returnTime
@@ -37,8 +43,6 @@ import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -111,7 +115,7 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(failure, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                        Button(onClick = { scope.launch { inbox.refresh() } }) {
+                        NuphosFilledButton(onClick = { scope.launch { inbox.refresh() } }) {
                             Text(stringResource(R.string.shell_retry))
                         }
                     }
@@ -125,12 +129,19 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         ?.takeUnless { it.id == selected.id }?.id
                 }
 
+                // A link to another Inbox card opens it over this one, so Back returns here (#8844).
+                var linked by remember { mutableStateOf<ResolvedEntity?>(null) }
+                fun openQuestionLink(url: String) {
+                    val ref = EntityRef.from(url)?.takeIf { it.kind == EntityRef.Kind.decision }
+                    if (ref == null) openLink(url) else scope.launch { linked = inbox.resolve(ref) }
+                }
+
                 InboxQuestionDetail(
                     selected,
                     failure = inbox.failures[selected.id],
                     onBack = { selectedId = null },
                     onOpen = { nav.navigate("conversation/${selected.sessionId}") },
-                    onLink = openLink,
+                    onLink = ::openQuestionLink,
                     onAnswer = { answer -> if (allowed()) {
                         advance()
                         inbox.answer(selected, answer, scope, inInbox = true)
@@ -149,6 +160,13 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                         inbox.snooze(selected, until, scope)
                     } },
                 )
+                val entity = linked
+                val token = if (entity == null) null else LocalAuthSession.current.token
+                val team = inbox.workspaceId
+                if (entity != null && token != null && team != null) {
+                    EntitySheet(entity, token, team, onOpenTask = { nav.navigate("conversation/$it") }, onLink = ::openQuestionLink,
+                        inbox = inbox to scope) { linked = null }
+                }
             }
             // No pull to refresh, as iOS's Inbox: it reloads quietly whenever Home comes back, 16 under the bar.
             else -> Box(Modifier.fillMaxSize()) {
@@ -258,7 +276,7 @@ private fun InboxRow(question: BotQuestion, first: Boolean, last: Boolean, failu
 /** iOS's `ProgressView().tint(Theme.muted)`. */
 @Composable
 private fun InboxLoading(modifier: Modifier) {
-    CircularProgressIndicator(modifier.testTag("inbox-loading"), color = LocalMuted.current)
+    NuphosSpinner(modifier.testTag("inbox-loading"), color = LocalMuted.current)
 }
 
 /** iOS's empty Inbox: `PageEmptyState` with the Lucide inbox, the tab's own icon. */

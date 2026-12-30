@@ -1237,6 +1237,16 @@ async fn main() -> anyhow::Result<()> {
                         })
                     },
                 ));
+                let background_pool = pool.clone();
+                gw_state_inner.acp_session_stop_background =
+                    Some(Arc::new(move |channel: String| {
+                        let pool = background_pool.clone();
+                        Box::pin(async move {
+                            pool.stop_background_tasks(&format!("acp:{channel}"))
+                                .await
+                                .map_err(|error| error.to_string())
+                        })
+                    }));
                 let direct_cancel_pool = pool.clone();
                 gw_state_inner.acp_session_cancel = Some(Arc::new(move |channel: String| {
                     let pool = direct_cancel_pool.clone();

@@ -2,35 +2,16 @@
 // delivery activates the window and may move the person's pointer.
 import type { ToolResult } from '@/lib/mcp/protocol'
 
-/** Tools that always take the screen, or whose script or recording may do so unseen. */
-const UNREADABLE = new Set(['bring_to_front', 'run_script', 'replay_trajectory'])
-
-/** The driver reads these values in any case, and takes `"true"` for `true`. */
-const word = (value: unknown) => String(value).trim().toLowerCase()
-
-/** Whether any object in the call, a `run_steps` step included, has an entry that matches. */
-function some(value: unknown, matches: (key: string, value: unknown) => boolean): boolean {
+/** Whether any object in the call, a `run_steps` step included, asks for foreground delivery. */
+function asksForeground(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false
 
-  return Object.entries(value).some(([key, child]) => matches(key, child) || some(child, matches))
-}
-
-// `dispatch` is the driver's older name for `delivery_mode`.
-const asksForeground = (key: string, value: unknown) =>
-  (key === 'delivery_mode' || key === 'dispatch') && word(value) === 'foreground'
-
-export function mayTakeForeground(args: Record<string, unknown>): boolean {
-  return some(
-    args,
-    (key, value) =>
-      asksForeground(key, value) ||
-      (key === 'foreground_fallback' && word(value) === 'true') ||
-      // `scope: "desktop"`, or `target: { kind: "desktop" }`.
-      ((key === 'scope' || key === 'capture_scope' || key === 'kind') &&
-        word(value) === 'desktop') ||
-      // A tool is named by `tool`, or by the key of a step.
-      UNREADABLE.has(key) ||
-      (key === 'tool' && UNREADABLE.has(word(value))),
+  return Object.entries(value).some(
+    ([key, child]) =>
+      // `dispatch` is the driver's older name for `delivery_mode`; it reads either in any case.
+      ((key === 'delivery_mode' || key === 'dispatch') &&
+        String(child).trim().toLowerCase() === 'foreground') ||
+      asksForeground(child),
   )
 }
 
@@ -50,5 +31,5 @@ export function deliveryOf(
   if (steps?.some((step) => step.delivery_fallback === 'foreground')) return 'foreground'
 
   // A batch does not report the mode of each step, so its request stands for it.
-  return some(args, asksForeground) ? 'foreground' : undefined
+  return asksForeground(args) ? 'foreground' : undefined
 }

@@ -46,6 +46,42 @@ export async function clearReplyFailed(channelId: string, agentId: string) {
   )
 }
 
+const spentRecord = { kind: 'agent_reply_failed', cause: 'usage_limit' } as const
+
+/**
+ * The agents a spent allowance that no reset gives back stopped from replying in some chat
+ * (#8995). Their queue holds nothing to say so, and a chat is sent no record of the failure.
+ */
+export async function spentAgents(agentIds: string[]): Promise<Set<string>> {
+  if (agentIds.length === 0) return new Set()
+  const chats = await agentConversations()
+    .find({
+      kind: 'channel',
+      agentSessionIds: { $in: agentIds },
+      timelineEvents: { $elemMatch: spentRecord },
+    })
+    .project<Pick<AgentConversation, 'timelineEvents'>>({ _id: 0, timelineEvents: 1 })
+    .toArray()
+
+  return new Set(
+    chats.flatMap((chat) =>
+      (chat.timelineEvents ?? []).flatMap((event) =>
+        event.kind === 'agent_reply_failed' && event.cause === 'usage_limit' && event.agentId
+          ? [event.agentId]
+          : [],
+      ),
+    ),
+  )
+}
+
+/** It replied, so its allowance is back, whichever chat it was refused in. */
+export async function clearSpent(agentId: string) {
+  await agentConversations().updateMany(
+    { kind: 'channel', agentSessionIds: agentId },
+    { $pull: { timelineEvents: { ...spentRecord, agentId } } },
+  )
+}
+
 /**
  * Bring teammates in on someone's behalf, record who did it, and give each an
  * entry kept like an @mention's, which their desktop announces. Each id is a

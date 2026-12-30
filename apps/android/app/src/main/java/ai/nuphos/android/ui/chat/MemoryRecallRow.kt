@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -8,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +48,7 @@ internal fun MemoryRecallRow(row: ChatRow.MemoryRecall, access: MemoryRecallAcce
             Text(stringResource(R.string.chat_memory_details_unavailable), style = MaterialTheme.typography.bodySmall)
         } else {
             // Keep the control outside the bounded details scroll area.
-            TextButton(onClick = { expanded = !expanded }) {
+            NuphosTextButton(onClick = { expanded = !expanded }) {
                 Text(if (expanded) stringResource(R.string.chat_memory_hide_details) else stringResource(R.string.chat_memory_show_details))
             }
             Fold(expanded) {

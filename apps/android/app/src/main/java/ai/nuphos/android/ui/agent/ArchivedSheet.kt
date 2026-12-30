@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
@@ -116,26 +117,26 @@ fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     LaunchedEffect(store, store.selectedTeam?.id) { store.loadArchived() }
-    ModalBottomSheet(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         // iOS's large sheet starts right under the status bar, and a plain `.sheet` shows no grabber.
-        modifier = Modifier.statusBarsPadding(),
         dragHandle = null,
     ) {
         // Full height whatever the row count, as iOS presents it.
         Column(Modifier.fillMaxSize().testTag("archived-sheet")) {
             // `.navigationBarTitleDisplayMode(.inline)` in a sheet: the shared sheet header, with the title, 17 semibold,
             // centred 38 under the sheet's top, and Done as the confirmation action at its end.
-            NuphosSheetHeader(
+            ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { NuphosSheetHeader(
                 title = stringResource(R.string.agent_archived),
                 titleModifier = Modifier.testTag("archived-title"),
                 actions = {
                     NuphosSheetTextAction(stringResource(R.string.done), { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
                         Modifier.testTag("archived-done"), emphasized = true)
                 },
-            )
-            LazyColumn(Modifier.fillMaxWidth().testTag("archived-list")) {
+            ) }) {
+            Column(Modifier.fillMaxSize()) {
+LazyColumn(Modifier.fillMaxWidth().testTag("archived-list"), contentPadding = ai.nuphos.android.ui.components.nuphosSheetContentPadding()) {
                 // A plain iOS list: a rule above the first row and one under every row, Load more and Retry included.
                 itemsIndexed(store.archived, key = { _, row -> row.sessionId }) { index, row ->
                     if (index == 0) ArchivedDivider()
@@ -161,6 +162,8 @@ fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
                     }
                 }
             }
+            }
+        }
         }
     }
 }

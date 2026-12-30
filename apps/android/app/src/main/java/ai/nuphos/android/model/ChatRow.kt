@@ -171,9 +171,8 @@ sealed class ChatRow {
                         }
                         val display = TransferUpload.display(message.parts)
                         val text = display.text
-                        val pictures = if (display.uploads.isNotEmpty()) emptyList() else message.parts.mapNotNull { part ->
-                            (part as? ChatPart.File)?.takeIf { it.mediaType.startsWith("image/") }
-                        }
+                        val pictures = message.parts.filterIsInstance<ChatPart.File>().filter { it.mediaType.startsWith("image/") }
+                        val uploads = display.uploadsBeside(pictures)
                         val images = pictures.map { it.url }
                         val answered = if (sender?.id == AnsweredQuestion.SENDER && sender.isEvent) AnsweredQuestion.all(message, text, messages) else null
                         if (answered != null) {
@@ -182,8 +181,8 @@ sealed class ChatRow {
                             rows += answered.mapIndexed { at, question ->
                                 Answered("answered.${message.id}.$at", if (at == answered.lastIndex) question.copy(waiting = note) else question)
                             }
-                        } else if (text.isNotEmpty() || images.isNotEmpty() || display.uploads.isNotEmpty()) {
-                            val user = User("user.${message.id}", message.id, text, images, display.uploads, sender, reactable && sender?.isEvent != true, pictures.map { it.filename })
+                        } else if (text.isNotEmpty() || images.isNotEmpty() || uploads.isNotEmpty()) {
+                            val user = User("user.${message.id}", message.id, text, images, uploads, sender, reactable && sender?.isEvent != true, pictures.map { it.filename })
                             rows += if (sender?.isEvent == true) Event("event.${message.id}", user) else user
                             if (sender?.isEvent != true) reactionRow(message, mine = true)
                         }

@@ -48,7 +48,7 @@ export type WorkspaceTabPaneProps = {
   onOpenNuphosLink: (href: string, beside?: boolean) => boolean
   onOpenNodeLink: (url: string) => void
   onOpenPlanInChat: (planId: string) => void
-  onOpenConversation: (sessionId: string) => void
+  onOpenConversation: (sessionId: string, locate?: JournalChatTarget) => void
   /** Publishes the open conversation's title for the breadcrumb. */
   onAgentSessionTitle: (tabId: string, title: string) => void
   onOpenAuditConversation: (sessionId: string, locate?: JournalChatTarget) => void

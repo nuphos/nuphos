@@ -2,6 +2,8 @@ package ai.nuphos.android
 
 import ai.nuphos.android.data.AttachmentRetention
 import ai.nuphos.android.data.AttachmentTransfers
+import ai.nuphos.android.data.PICKED_ATTACHMENTS
+import ai.nuphos.android.data.dropAttachmentCopies
 import ai.nuphos.android.model.ComposerAttachment
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -110,6 +112,22 @@ class AttachmentRetentionTest {
         assertEquals(6L, remaining)
         assertTrue((old.kind as ComposerAttachment.Kind.RetainedFile).source.exists)
         old.releaseOwnedCopy()
+    }
+
+    @Test fun aNewProcessDropsTheCopiesAKilledOneLeft() = inDirectory { directory ->
+        val cache = File(directory, "cache")
+        val files = File(directory, "files")
+        val downloaded = File(cache, "transfer-123/report.pdf").apply { parentFile!!.mkdirs(); writeText("report") }
+        val chat = File(cache, "launch-chats/kept.json").apply { parentFile!!.mkdirs(); writeText("{}") }
+        val picked = File(files, PICKED_ATTACHMENTS)
+        AttachmentRetention(picked).retain(emptyList(), listOf(input("notes.txt", 5)))
+        assertEquals(1, picked.listFiles()!!.size)
+
+        dropAttachmentCopies(cache, files)
+
+        assertFalse("a downloaded attachment stayed", downloaded.exists())
+        assertFalse("a picked attachment stayed", picked.exists())
+        assertTrue("only attachment copies go", chat.exists())
     }
 
     private fun input(name: String, size: Int) = AttachmentRetention.Input(name, "text/plain", size.toLong()) { ByteArrayInputStream(ByteArray(size) { 65 }) }

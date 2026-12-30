@@ -15,14 +15,15 @@ function reportVisibleSessions() {
 }
 
 /** Mounted main-pane conversations are visible without a workspace tab provider.
- * Keep-alive workspace tabs still require their explicit active flag. */
-export function useConversationRead(sessionId: string, visible: boolean) {
+ * Keep-alive workspace tabs still require their explicit active flag.
+ * One on screen but not `caughtUp`, opened above its newest messages, stays unread. */
+export function useConversationRead(sessionId: string, visible: boolean, caughtUp = true) {
   const workspaceTab = useContext(WorkspaceTabContext)
   const onScreen = visible && (workspaceTab?.isActive ?? true)
 
   useEffect(() => {
     if (!onScreen || !sessionId) return
-    const isReading = () => document.visibilityState !== 'hidden' && document.hasFocus()
+    const isReading = () => caughtUp && document.visibilityState !== 'hidden' && document.hasFocus()
     const unregister = registerSessionReader(sessionId, isReading)
     const reader = { sessionId }
     const syncVisibility = () => {
@@ -45,5 +46,5 @@ export function useConversationRead(sessionId: string, visible: boolean) {
       window.removeEventListener('focus', markIfFocused)
       document.removeEventListener('visibilitychange', markIfFocused)
     }
-  }, [onScreen, sessionId])
+  }, [onScreen, sessionId, caughtUp])
 }

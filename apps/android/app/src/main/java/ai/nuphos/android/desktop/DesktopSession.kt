@@ -15,6 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import java.io.IOException
+import java.net.URLDecoder
 
 internal data class BrowserTabTarget(val id: String, val viewport: IntSize)
 
@@ -87,7 +88,7 @@ internal class DesktopSession(
                 val withRtc=!noRtc
                 try { connect(owner) }
                 catch(e: CancellationException) { throw e }
-                catch(e: Exception) { if(!active(owner)) break; /* The app ended it, WebRTC being lost: not a failure to wait on, the picture is frozen until the WebSocket is back. */ if(withRtc && noRtc) continue; /* A refusal ends a desktop that never showed; one that was live counts it against its retries, its computer may be coming back (a 404 meanwhile). */ if(e is IllegalArgumentException && !wasLive) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
+                catch(e: Exception) { if(!active(owner)) break; /* The app ended it, WebRTC being lost: not a failure to wait on, the picture is frozen until the WebSocket is back. */ if(withRtc && noRtc) continue; /* A refusal ends a desktop that never showed; one that was live counts it against its retries, its computer may be coming back (a 404 meanwhile). */ if(e is IllegalArgumentException && !wasLive) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. Only the computer's own reason takes the place of the offline message. */ if(!wasLive || failures>=timing.maxFailures) { error=(e as? DesktopRefused)?.message ?: unreachable; phase=Phase.Failed; break } }
                 if(active(owner)) delay(minOf(15_000L,1000L shl minOf(failures,4)))
             }
         }
@@ -264,6 +265,7 @@ internal class DesktopSession(
             opening=call
             if(!active(owner)) { call.cancel(); throw CancellationException() }
             try { call.execute().use { response ->
+                if(response.code==409) statedReason(response)?.let { throw DesktopRefused(it) }
                 require(response.isSuccessful) { desktopRefusal(response) }
                 val body=response.body ?: throw IOException("No desktop response")
                 require(body.contentLength()<=4096)
@@ -331,7 +333,7 @@ internal class DesktopSession(
                 if(frame==null || frame.size>RfbProtocol.MAX_BYTES || bufferedBytes.addAndGet(frame.size)>RfbProtocol.MAX_BYTES*2 || chunks.trySend(frame.toByteArray()).isFailure) { webSocket.cancel(); chunks.close(IOException("Desktop stream cannot keep up")) }
             }
             override fun onClosing(webSocket: WebSocket,code: Int,reason: String) { webSocket.close(code,null); chunks.close() }
-            override fun onFailure(webSocket: WebSocket,t: Throwable,response: Response?) { chunks.close(IOException("Desktop connection ended")) }
+            override fun onFailure(webSocket: WebSocket,t: Throwable,response: Response?) { chunks.close(socketRefusal(response)?.let(::DesktopRefused) ?: IOException("Desktop connection ended")) }
             override fun onClosed(webSocket: WebSocket,code: Int,reason: String) { chunks.close() }
         })
         if(!active(owner)) { ws.cancel(); throw CancellationException() }; socket=ws
@@ -399,9 +401,16 @@ internal fun rtcInput(bytes: ByteArray): String {
 
 internal data class DesktopTiming(val handshakeMillis: Long=10_000,val frameMillis: Long=20_000,val progressMillis: Long=10_000,val refreshMillis: Long=30_000,val maxFailures: Int=6,val firstPictureMillis: Long=8_000)
 private class DesktopStalled : IOException()
+/** The computer answered that it cannot show its desktop, and why. */
+private class DesktopRefused(reason: String) : IOException(reason)
 private fun desktopNow()=System.nanoTime()/1_000_000
 
 /** The backend's own reason, such as a Mac that has not allowed Accessibility for Nuphos. */
-internal fun desktopRefusal(response: Response): String=
+internal fun desktopRefusal(response: Response): String=statedReason(response) ?: "Desktop is not available to this account."
+private fun statedReason(response: Response): String?=
     runCatching { Json.parseToJsonElement(response.peekBody(4096).string()).jsonObject["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull }.getOrNull()
-        ?.takeIf { it.isNotBlank() } ?: "Desktop is not available to this account."
+        ?.takeIf { it.isNotBlank() }
+
+/** The same reason on a refused WebSocket, where the backend gives it percent-encoded in a header. */
+private fun socketRefusal(response: Response?): String?=response?.takeIf { it.code==409 }?.header("x-nuphos-refusal")
+    ?.let { runCatching { URLDecoder.decode(it,"UTF-8") }.getOrNull() }?.takeIf { it.isNotBlank() }

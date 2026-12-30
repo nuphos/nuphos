@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +68,7 @@ fun SetupEmptyState(title: String, message: String, action: String, onAction: ()
     EmptyColumn(modifier.testTag(tag)) {
         Image(painterResource(R.drawable.nuphos_icon), null, Modifier.size(40.dp))
         EmptyLines(title, message)
-        Button(onClick = onAction, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp).testTag("$tag.action"),
+        NuphosFilledButton(onClick = onAction, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp).testTag("$tag.action"),
             shape = NuphosRadius.button, contentPadding = PaddingValues(horizontal = 16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = LocalChatCanvas.current)) {

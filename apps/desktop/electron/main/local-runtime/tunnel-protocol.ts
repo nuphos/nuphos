@@ -84,6 +84,8 @@ export type LocalRuntimeTunnelStatus = {
       }
     >
   >
+  /** Why one of the computer's own agents is missing from `agents`. */
+  agentErrors?: Partial<Record<LocalAgentProvider, string>>
   instances?: ({
     instanceId: string
     provider: LocalAgentProvider

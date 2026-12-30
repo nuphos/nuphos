@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseIn
@@ -233,7 +234,7 @@ internal fun MessageImagePager(images: List<String>, initialIndex: Int, onPage: 
                 Surface(Modifier.fillMaxSize()) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Text(stringResource(R.string.chat_image_none))
-                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.chat_image_close)) }
+                        NuphosTextButton(onClick = onDismiss) { Text(stringResource(R.string.chat_image_close)) }
                     }
                 }
                 return@CompositionLocalProvider

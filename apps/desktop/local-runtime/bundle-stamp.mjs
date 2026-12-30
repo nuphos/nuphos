@@ -59,6 +59,7 @@ export const RUNTIME_SOURCES = [
   'hermes-session.mjs',
   'copilot-session.mjs',
   'omp-config.yml',
+  'opencode-mcp-ask/index.mjs',
   'opencode-session.mjs',
   'pi-login.mjs',
   'pi-session.mjs',

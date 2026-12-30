@@ -20,6 +20,7 @@ const endpoint = {
   provider: 'claude-code' as const,
 }
 const attachment = { openabSessionId: 'session', runtimeUrl: endpoint.url }
+let stored: typeof attachment | null = attachment
 const calls: string[] = []
 let sendAllowed = true
 let phase: string | undefined
@@ -28,6 +29,7 @@ let loaded = false
 let prompted: string | undefined
 let promptError: Error | undefined
 let probeError: Error | undefined
+let loadError: Error | undefined
 const noop = () => {}
 const replacement = {
   getSessionExecutionState: () => {
@@ -35,9 +37,16 @@ const replacement = {
   },
   loadSession: async () => {
     calls.push('load')
+    if (loadError) throw loadError
     loaded = true
 
     return { alive }
+  },
+  createSession: async () => {
+    calls.push('create')
+    loaded = true
+
+    return { sessionId: 'session' }
   },
   prompt: async (_session: string, text: string, ...rest: unknown[]) => {
     expect(loaded).toBe(true)
@@ -59,8 +68,14 @@ let retracted = false
 let alive = true
 let restoreFails = false
 
+let revoked = false
+
 useAgentDb({
-  getConversationPreviewAttachment: async () => attachment,
+  isTurnRevoked: async () => revoked,
+  getConversationPreviewAttachment: async () => stored,
+  setConversationPreviewAttachment: async (_id: string, _team: string, value) => {
+    stored = value
+  },
   markConversationWorkLost: async (_id: string, _team: string, reason: string) => {
     workLost = reason
   },
@@ -86,7 +101,7 @@ useAgentDb({
 useDb({ db: () => ({ collection: () => ({ findOne: async () => null }) }) })
 useSessionExecutionState({
   probeExecutionState: async (conversation) => {
-    expect(conversation.claudeCodePreview).toEqual(attachment)
+    expect(conversation.claudeCodePreview).toMatchObject(attachment)
     calls.push('observe-control')
     if (probeError) throw probeError
 
@@ -99,11 +114,14 @@ useSessionExecutionState({
   },
 })
 beforeEach(() => {
+  revoked = false
+  stored = attachment
   calls.length = 0
   loaded = false
   prompted = undefined
   promptError = undefined
   probeError = undefined
+  loadError = undefined
   sendAllowed = true
   phase = undefined
   phaseAfterLoad = undefined
@@ -135,6 +153,7 @@ const run = (
   runClaudeCodePreviewPrompt({
     teamId: 'team',
     conversationId: 'conversation',
+    turnKey: 'turn-1',
     userId: 'user',
     locale: 'en-US',
     message: '',
@@ -156,6 +175,12 @@ const runFresh = () =>
 test('observes through control before attaching a replacement prompt socket', async () => {
   expect(await run()).toEqual({ stopReason: 'end_turn' })
   expect(calls).toEqual(['observe-control', 'load', 'prompt'])
+})
+
+test('a turn cancelled for lost computer access while being prepared is never sent', async () => {
+  revoked = true
+  expect(await run()).toEqual({ stopReason: 'cancelled', unsent: true })
+  expect(prompted).toBeUndefined()
 })
 
 test('a busy runtime is rejected without loading or prompting a replacement socket', async () => {
@@ -362,6 +387,62 @@ for (const [name, error] of [
     expect(calls).toEqual(['observe-control'])
   })
 }
+
+// A computer that redials its tunnel closes every connection through the old one (#8866).
+const redialed = () => new OpenAbConnectionLostError('The computer running this agent disconnected')
+
+for (const [step, lose] of [
+  ['connecting', () => acquire.mockRejectedValueOnce(redialed())],
+  [
+    'resuming the session',
+    () => {
+      loadError = redialed()
+    },
+  ],
+] as const) {
+  test(`a connection lost while ${step} fails as an agent host away, and the resend runs`, async () => {
+    lose()
+    const failure = await run().catch((cause: unknown) => cause)
+
+    expect(agentHostAway(failure)).toBe(true)
+    expect(calls).not.toContain('prompt')
+    loadError = undefined
+    expect(await run()).toEqual({ stopReason: 'end_turn' })
+    expect(calls.filter((call) => call === 'prompt')).toHaveLength(1)
+  })
+}
+
+for (const [step, lose] of [
+  [
+    'checking its state',
+    () => {
+      probeError = redialed()
+    },
+  ],
+  [
+    'connecting to prompt it',
+    () => acquire.mockResolvedValueOnce(replacement).mockRejectedValueOnce(redialed()),
+  ],
+] as const) {
+  test(`a new session lost while ${step} still gets the history on the resend (#8894)`, async () => {
+    stored = null
+    retracted = true
+    sessionsByConversation.delete('team:conversation')
+    lose()
+    expect(agentHostAway(await runFresh().catch((cause: unknown) => cause))).toBe(true)
+    probeError = undefined
+    expect(await runFresh()).toEqual({ stopReason: 'end_turn' })
+    expect(calls.filter((call) => call === 'create')).toHaveLength(1)
+    expect(prompted).toContain('your background work is gone')
+    // The new session never saw the taken-back message (#8971).
+    expect(prompted).not.toContain(RETRACTED_NOTICE)
+  })
+}
+
+test('a connection lost after the prompt is sent is not treated as unsent', async () => {
+  promptError = redialed()
+  await expect(run()).rejects.toBe(promptError)
+})
 
 for (const [name, error, diagnostics] of [
   ['invalid snapshot', new Error('Invalid runtime execution snapshot'), { source: 'unknown' }],

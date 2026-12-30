@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.profile
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -47,12 +48,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 
 /**
  * The Account sheet, as iOS presents ProfileSheet with `.sheet`: it rises from the bottom to the
- * large detent, leaves an 8dp gap under the status bar, has 38dp top corners and no drag indicator
- * (iOS hides it with a single detent), and closes on swipe down, system back or [content]'s `close`.
+ * large detent, leaves an 8dp gap under the status bar, has 38dp top corners and no drag indicator, and closes on swipe down, system back or [content]'s `close`.
  * Pages pushed inside it ([PushedPage]) stack within the sheet like the iOS NavigationStack.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,13 +66,13 @@ import kotlinx.coroutines.launch
 internal fun AccountSheet(onDismiss: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp).testTag("account-sheet"),
+        modifier = Modifier.testTag("account-sheet"),
         sheetState = state,
         shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp),
-        containerColor = MaterialTheme.colorScheme.background,
         dragHandle = null,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal) },
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -92,20 +98,41 @@ internal fun PushedPage(
     actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // A pushed page crossfades in over the one below and out again on back, like Grok Bot's sheet pages: no slide.
+    val fade = remember { androidx.compose.animation.core.Animatable(if (root) 1f else 0f) }
+    var leaving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { if (!root) fade.animateTo(1f, androidx.compose.animation.core.tween(120, delayMillis = 30)) }
+    val pop = {
+        if (!leaving) {
+            leaving = true
+            scope.launch { fade.animateTo(0f, androidx.compose.animation.core.tween(90)); onBack() }
+            Unit
+        }
+    }
+    val back = if (root) onBack else pop
     // The sheet itself handles back for its root page (it animates closed).
-    if (!root) BackHandler(onBack = onBack)
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
+    if (!root) BackHandler(enabled = !leaving, onBack = pop)
+    Surface(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }, color = MaterialTheme.colorScheme.background) {
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(
+          modifier = Modifier.fillMaxSize(),
+          // This page paints its own surface, whatever sheet it is pushed in.
+          canvas = MaterialTheme.colorScheme.background,
+          header = {
+            // The root shows no title, as the iOS Account root (`.navigationTitle("")`); its name stays as
+            // its accessibility heading. A pushed page shows its name, as the iOS navigation bar does.
             NuphosSheetHeader(
-                title = title,
-                titleModifier = Modifier.testTag(titleTag),
+                title = if (root) "" else title,
+                titleModifier = Modifier.testTag(titleTag).semantics { contentDescription = title },
                 leading = {
-                    if (root) NuphosCloseButton(onClick = onBack, contentDescription = closeLabel, modifier = Modifier.testTag(backTag))
-                    else NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back), modifier = Modifier.testTag(backTag))
+                    if (root) NuphosCloseButton(onClick = back, contentDescription = closeLabel, modifier = Modifier.testTag(backTag))
+                    else NuphosBackButton(onClick = back, contentDescription = stringResource(R.string.chats_back), modifier = Modifier.testTag(backTag))
                 },
                 actions = { actions?.invoke() },
             )
-            content()
+          },
+        ) {
+            Column(Modifier.fillMaxSize()) { content() }
         }
     }
 }

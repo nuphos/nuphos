@@ -60,6 +60,7 @@ final class AgentSummaryUITests: XCTestCase {
         question.tap()
         XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5))
         app.buttons["Ship it"].tap()
+        app.buttons["question.send"].tap()
         XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5), "The answered question stays open")
         XCTAssertTrue(app.staticTexts["No questions waiting for you."].waitForExistence(timeout: 5),
                       "The answered question is still listed")

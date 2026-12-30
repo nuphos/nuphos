@@ -53,14 +53,7 @@ final class LaunchCacheUITests: XCTestCase {
     /// and the new read is kept for the launch after that.
     func testAChatIsReadAgainAfterTheTeamListChanges() throws {
         let chat = "GET /agent/conversations/chat-release"
-        try relaunch(fixture: "channel-responses.json", slow: false) { responses in
-            var teams = try XCTUnwrap(responses["GET /teams"] as? [String: Any])
-            var body = try XCTUnwrap(teams["body"] as? [String: Any])
-            let second: [String: Any] = ["id": "64b5f1c2e4b0a1d2c3e4f5a7", "name": "Second workspace", "isOwner": false, "role": "VIEWER"]
-            body["teams"] = try XCTUnwrap(body["teams"] as? [[String: Any]]) + [second]
-            teams["body"] = body
-            responses["GET /teams"] = teams
-        }
+        try relaunch(fixture: "channel-responses.json", slow: false, change: Self.addTeam(to:))
         open("release-planning")
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10), "The chat did not load")
         app.terminate()
@@ -76,6 +69,60 @@ final class LaunchCacheUITests: XCTestCase {
         try relaunch(fixture: "channel-responses.json", slow: false) { try Self.delay(chat, by: 30000, in: &$0) }
         open("release-planning")
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 4), "The new read was not kept")
+    }
+
+    /// After a team leaves the list, the attachments downloaded until then are gone from the device,
+    /// and one of a team still listed downloads and opens again.
+    func testDownloadedAttachmentsGoWithATeamThatLeavesTheList() throws {
+        try relaunch(fixture: "channel-responses.json", slow: false, change: Self.addTeam(to:))
+        openAttachment()
+        attach("attachment-downloaded")
+        app.terminate()
+
+        // A launch with the same teams keeps the copy, so it is the team list that drops it below.
+        try relaunch(fixture: "channel-responses.json", slow: false, change: Self.addTeam(to:))
+        XCTAssertTrue(app.staticTexts["release-planning"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(attachment(isKept: false, within: 5), "The copy went while every team was listed")
+        app.terminate()
+
+        try relaunch(fixture: "channel-responses.json", slow: false)
+        XCTAssertTrue(app.staticTexts["release-planning"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(attachment(isKept: false, within: 15), "The copy stayed after a team left the list")
+        attach("team-left")
+        openAttachment()
+        attach("attachment-downloaded-again")
+    }
+
+    private func openAttachment() {
+        open("release-planning")
+        let tile = app.buttons["Open shot-1.png"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 15), "The attachment is not in the chat")
+        tile.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shot-1.png"].firstMatch.waitForExistence(timeout: 10), "The attachment did not open")
+        XCTAssertTrue(attachment(isKept: true, within: 5), "The attachment was not downloaded")
+    }
+
+    /// Whether the app's copy of shot-1.png comes to be on the device, or off it, in time.
+    /// The simulator keeps the app's folder beside this runner's own.
+    private func attachment(isKept kept: Bool, within seconds: TimeInterval) -> Bool {
+        let folders = URL(filePath: NSHomeDirectory()).deletingLastPathComponent()
+        let deadline = Date(timeIntervalSinceNow: seconds)
+        repeat {
+            let found = ((try? FileManager.default.contentsOfDirectory(at: folders, includingPropertiesForKeys: nil)) ?? [])
+                .contains { FileManager.default.fileExists(atPath: $0.appending(path: "tmp/downloads/f-g-shot1/shot-1.png").path) }
+            if found == kept { return true }
+            Thread.sleep(forTimeInterval: 0.2)
+        } while Date() < deadline
+        return false
+    }
+
+    private static func addTeam(to responses: inout [String: Any]) throws {
+        var teams = try XCTUnwrap(responses["GET /teams"] as? [String: Any])
+        var body = try XCTUnwrap(teams["body"] as? [String: Any])
+        let second: [String: Any] = ["id": "64b5f1c2e4b0a1d2c3e4f5a7", "name": "Second workspace", "isOwner": false, "role": "VIEWER"]
+        body["teams"] = try XCTUnwrap(body["teams"] as? [[String: Any]]) + [second]
+        teams["body"] = body
+        responses["GET /teams"] = teams
     }
 
     private static func delay(_ key: String, by milliseconds: Int, in responses: inout [String: Any]) throws {

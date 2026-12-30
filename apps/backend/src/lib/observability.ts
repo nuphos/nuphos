@@ -19,8 +19,25 @@ export type { ObservabilityProperties } from '@/lib/observability-sanitize'
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-export function errorTelemetryProperties(error: unknown): Record<string, Primitive> {
-  return normalizeError(error)
+/** A plan refusing to start a computer, or an agent out of usage or refused its sign-in: no page. */
+function levelFor(error: unknown, level: LogLevel): LogLevel {
+  const code = (error as { code?: unknown } | null | undefined)?.code
+
+  // The plan refusal itself already logged a warning.
+  if (code === 'box_vcpu_limit') return 'info'
+
+  // Not `turnFailureCause`: it reads `AppError`, whose module imports this one.
+  const forAPerson =
+    runtimeUsageExhaustedMessage(error) ||
+    isRuntimeAuthRequired(error) ||
+    String(code).endsWith('runtime_login_required')
+
+  return forAPerson ? 'warn' : level
+}
+
+/** Masked and cut here: some callers send these straight to a client. */
+export function errorTelemetryProperties(error: unknown): Record<string, Primitive | Primitive[]> {
+  return sanitizeProperties(normalizeError(error))
 }
 
 function contextValue(context: Context | undefined, key: string): string | undefined {
@@ -68,16 +85,7 @@ export function logError(
   properties?: ObservabilityProperties & { context?: Context },
   level: 'warn' | 'error' = 'error',
 ): void {
-  // An agent out of usage or refused its sign-in is for a person to resolve, not a failure to page on.
-  // Not `turnFailureCause`: it reads `AppError`, whose module imports this one.
-  const forAPerson =
-    runtimeUsageExhaustedMessage(error) ||
-    isRuntimeAuthRequired(error) ||
-    String((error as { code?: unknown } | null | undefined)?.code).endsWith(
-      'runtime_login_required',
-    )
-
-  logEvent(forAPerson ? 'warn' : level, event, {
+  logEvent(levelFor(error, level), event, {
     ...normalizeError(error),
     ...requestContext(properties?.context),
     ...properties,

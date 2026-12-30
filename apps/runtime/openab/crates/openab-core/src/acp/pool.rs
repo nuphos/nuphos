@@ -592,6 +592,22 @@ fn revoke_facade_token_for_key(
     }
 }
 
+/// One stop request per running task. The string id matches no pending request.
+fn stop_task_requests(session_id: &str, snapshot: &serde_json::Value) -> Vec<serde_json::Value> {
+    let tasks = snapshot["asyncTasks"].as_object().into_iter().flatten();
+    tasks
+        .filter(|(_, task)| task["state"] == "running")
+        .map(|(id, _)| {
+            serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": format!("openab-stop:{id}"),
+                "method": "_session/async_task/stop",
+                "params": {"sessionId": session_id, "asyncTaskId": id}
+            })
+        })
+        .collect()
+}
+
 /// Write a `session/cancel` notification straight to the agent's stdin.
 ///
 /// Uses the lock-free cancel handle rather than the connection mutex, so it works
@@ -1865,6 +1881,27 @@ impl SessionPool {
         .await;
     }
 
+    /// Ask the agent to stop every background task the session still runs.
+    pub async fn stop_background_tasks(&self, thread_id: &str) -> Result<()> {
+        let (stdin, session_id, snapshot) = {
+            let state = self.state.read().await;
+            let (Some((stdin, session_id)), Some(activity)) = (
+                state.cancel_handles.get(thread_id).cloned(),
+                state.activity.get(thread_id),
+            ) else {
+                return Ok(());
+            };
+            (stdin, session_id, activity.execution.snapshot())
+        };
+        use tokio::io::AsyncWriteExt;
+        for data in stop_task_requests(&session_id, &snapshot) {
+            let mut w = stdin.lock().await;
+            w.write_all(format!("{data}\n").as_bytes()).await?;
+            w.flush().await?;
+        }
+        Ok(())
+    }
+
     /// Whether Stop was asked for this thread at or after `since`. A turn that has
     /// waited since then for its session to open must not be sent to the agent.
     pub async fn stopped_since(&self, thread_id: &str, since: std::time::Instant) -> bool {
@@ -2185,6 +2222,21 @@ fn meta_working_dir(meta: Option<&serde_json::Value>) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_running_background_tasks_are_asked_to_stop() {
+        let snapshot = serde_json::json!({"asyncTasks": {
+            "a": {"state": "running"}, "b": {"state": "completed"}
+        }});
+        let requests = super::stop_task_requests("s1", &snapshot);
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0]["method"], "_session/async_task/stop");
+        assert_eq!(
+            requests[0]["params"],
+            serde_json::json!({"sessionId": "s1", "asyncTaskId": "a"})
+        );
+        assert!(super::stop_task_requests("s1", &serde_json::json!({})).is_empty());
+    }
+
     /// A turn that ends within the grace has dropped its connection, which ended and reaped the
     /// agent's group; the delayed kill must then signal nothing, as that pgid may be reused.
     #[cfg(target_os = "linux")]

@@ -2,6 +2,7 @@ import { Inbox } from 'lucide-react'
 import { useCallback, useEffect } from 'react'
 
 import { EmptyState } from '../components/EmptyState'
+import { useAgentSessions } from '../components/sidebar/agentSessions'
 import { toast } from '../components/ui/toast'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
@@ -15,7 +16,7 @@ import {
   useInboxSearch,
   useInboxSelection,
 } from './inbox/inboxSelection'
-import { openListed } from './inbox/openListed'
+import { openListed, openMention } from './inbox/openListed'
 import { useChannelMentions } from './inbox/useChannelMentions'
 import { snoozeQuestion } from './inbox/dismissQuestion'
 import { replyInInbox } from './inbox/useInbox'
@@ -24,17 +25,18 @@ import { useInboxQuestions } from './inbox/useInboxQuestions'
 
 import type { InboxQuestion } from './inbox/inboxItems'
 import type { InboxReply } from './inbox/useInbox'
+import type { JournalChatTarget } from '../lib/journalEvent'
 
 type Props = {
   teamId: string
   refreshKey: number
   onCount?: (n: number) => void
   onLoading?: (loading: boolean) => void
-  onOpenConversation: (sessionId: string) => void
+  onOpenConversation: (sessionId: string, locate?: JournalChatTarget) => void
 }
 
 /**
- * Teammates asking to use the viewer's own computer and channel @mentions,
+ * Teammates asking to use the viewer's own computer and the messages that @mention them,
  * above one open question at a time, the one the sidebar's Inbox list opens:
  * only the matches of the search above that list.
  * Answering or dismissing it opens the next and wakes the agent that asked at once.
@@ -49,6 +51,7 @@ export function InboxView({ teamId, refreshKey, onCount, onLoading, onOpenConver
   const selected = useInboxSelection(teamId)
   // An invite is only announced, never listed.
   const mentions = useChannelMentions(teamId)?.filter((mention) => !mention.invited) ?? []
+  const { data: conversations } = useAgentSessions(teamId)
   const search = useInboxSearch(teamId)
   const rows = all ? shownQuestions(all, search) : undefined
   const open = rows ? openQuestion(rows, selected) : undefined
@@ -110,10 +113,13 @@ export function InboxView({ teamId, refreshKey, onCount, onLoading, onOpenConver
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ChannelMentions
+        teamId={teamId}
         mentions={mentions}
-        onOpen={(sessionId) =>
-          openListed(teamId, { sessionId, kind: 'channel' }, onOpenConversation)
-        }
+        onOpen={(mention, reply) => {
+          const avatar = conversations?.find((row) => row.sessionId === mention.channelId)?.avatar
+
+          openMention(teamId, mention, onOpenConversation, { avatar, reply })
+        }}
       />
       {caughtUp && (
         <EmptyState
