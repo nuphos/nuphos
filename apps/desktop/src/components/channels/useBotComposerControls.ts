@@ -12,21 +12,16 @@ import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 
 /**
  * The Bot's runtime, for its details to pick, and what the chat's composer only reports about its
- * agent: offline, signed out or gone. A Bot's runtime and model are changed in its details, which
- * `openBot` opens. A group chat says nothing about its member Bots here: most are other people's,
+ * agent: offline, signed out or gone. A Bot's runtime and model are changed in its details, and
+ * its runtime also from a failed reply's banner. A group chat says nothing about its member Bots here: most are other people's,
  * which only their owners can bring back; its members list shows their state.
  */
-export function useBotComposerControls(
-  args: Parameters<typeof useBotRuntimeControl>,
-  openBot?: (bot: string) => void,
-) {
+export function useBotComposerControls(args: Parameters<typeof useBotRuntimeControl>) {
   const [teamId, bot, owned, , , chat] = args
   const runtime = useBotRuntimeControl(...args)
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   // A Bot's own chat says why its last reply failed.
-  const offlineAgent = bot
-    ? failedReplyNotice(botState, owned, openBot && (() => openBot(bot)))
-    : undefined
+  const offlineAgent = bot ? failedReplyNotice(botState, owned, runtime) : undefined
   const model = useBoxModel(teamId, bot, runtime)
   let runtimeControl: RuntimeControl | undefined
 

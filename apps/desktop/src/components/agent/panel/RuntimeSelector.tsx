@@ -24,7 +24,7 @@ import { usePickerFixes } from './usePickerFixes'
 
 import type { AgentDevice } from '../../../api/device-types'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 export type RuntimeControl = {
   /** Lets the selector ask each agent whether an update is available. */
@@ -52,11 +52,12 @@ export type RuntimeControl = {
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
-  /** A Bot's own last reply that failed (#7045). */
+  /** A Bot's own last reply that failed (#7045); pickRuntime: its button opens this list. */
   offlineAgent?: {
     kind: 'failed'
     text: string
     action: { label: string; run: () => void } | null
+    pickRuntime?: boolean
   }
   /** The composer only reports on the agent; it is picked elsewhere, as a Bot's in its details. */
   statusOnly?: boolean
@@ -107,6 +108,7 @@ export function RuntimeSelector({
   asRow,
   rowFooter,
   asField,
+  trigger,
 }: RuntimeControl & {
   /** Lets the composer open the list, e.g. from the agent-status banner. */
   menuOpen?: boolean
@@ -123,10 +125,13 @@ export function RuntimeSelector({
   rowFooter?: ReactNode
   /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. Its list opens below. */
   asField?: boolean
+  trigger?: ReactElement
 }) {
   const owner = useThisComputer()
   const selected = value?.id ? options.find((instance) => instance.id === value.id) : undefined
   const [internalOpen, setInternalOpen] = useState(false)
+  // Selectors can share one control: only the one that was picked from asks to confirm.
+  const [pickedHere, setPickedHere] = useState(false)
   const open = menuOpen ?? internalOpen
   const setOpen = (next: boolean) => {
     setInternalOpen(next)
@@ -191,7 +196,7 @@ export function RuntimeSelector({
   return (
     <>
       {dialogs}
-      {confirm && (
+      {confirm && pickedHere && (
         <ConfirmDialog
           open
           title={confirm.title}
@@ -206,7 +211,9 @@ export function RuntimeSelector({
         />
       )}
       <Menu open={open} onOpenChange={setOpen}>
-        {asRow ? (
+        {trigger ? (
+          <MenuTrigger data-keep="" render={trigger} />
+        ) : asRow ? (
           <SummaryMenuRow
             aria-label={t('Runtime: {label}', { label })}
             title={title}
@@ -262,7 +269,13 @@ export function RuntimeSelector({
                 updates={updates}
                 fixes={fixes}
                 selectDisabled={selectDisabled}
-                onSelect={onSelect}
+                onSelect={
+                  onSelect &&
+                  ((...picked) => {
+                    setPickedHere(true)
+                    onSelect(...picked)
+                  })
+                }
               />
             ))}
           </div>

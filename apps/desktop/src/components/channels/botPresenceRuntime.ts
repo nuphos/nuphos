@@ -16,25 +16,31 @@ function failureMessage(state: RuntimeExecution): string {
 /**
  * Why a Bot's own chat got no reply (#7045): its last turn failed, which the sidebar's alert mark
  * says only in its tooltip. Only the cause is named, never the provider's text. A lost or
- * outdated connection is the reachability banner's to say. The owner moves the Bot to another
- * runtime in its details.
+ * outdated connection is the reachability banner's to say. The owner picks another runtime right
+ * from the banner; with none to move to, it opens the runtime settings instead.
  */
 export function failedReplyNotice(
   state: RuntimeExecution | undefined,
   owned: boolean,
-  openDetails?: () => void,
+  runtime?: RuntimeControl,
 ): RuntimeControl['offlineAgent'] {
   if (!state || state.state === 'disconnected' || state.state === 'unsupported') return undefined
   if (chatRowIndicator(state, false) !== 'error') return undefined
   const cause = failedReplyCause(failureMessage(state))
-
-  return {
-    kind: 'failed',
+  const notice = {
+    kind: 'failed' as const,
     text: t('Couldn’t reply: {reason}', { reason: failedReplyReason(cause) }),
-    // Too long a conversation is not the runtime's fault: another one would fail it too.
-    action:
-      owned && openDetails && cause !== 'context_too_long'
-        ? { label: t('Switch runtime'), run: openDetails }
-        : null,
+    action: null,
   }
+
+  // Too long a conversation is not the runtime's fault: another one would fail it too.
+  if (!owned || !runtime?.onSelect || cause === 'context_too_long') return notice
+  const elsewhere = runtime.options?.some(
+    (instance) => instance.id !== runtime.value?.id && instance.status === 'active',
+  )
+
+  if (elsewhere) return { ...notice, pickRuntime: true }
+  const run = runtime.onSettings
+
+  return run ? { ...notice, action: { label: t('Manage computers and runtimes'), run } } : notice
 }

@@ -5,6 +5,7 @@ import { test } from 'bun:test'
 import { failedReplyNotice } from './botPresenceRuntime'
 
 const noop = () => null
+const instance = (id: string) => ({ id, status: 'active' }) as never
 
 // #7045: a Bot's own chat said nothing when its reply failed; only the sidebar's mark did.
 const failed = (message: string | undefined, extra: object = {}) => ({
@@ -122,15 +123,30 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
   assert.equal(failedReplyNotice(failed('x'), false)?.kind, 'failed')
 })
 
-test("the Bot's owner can switch its runtime from the notice, unless the chat is too long", () => {
+test("the Bot's owner picks another runtime from the notice, unless the chat is too long", () => {
   let opened = 0
-  const notice = failedReplyNotice(failed('Authentication required'), true, () => opened++)
+  const here = { id: 'a', provider: 'codex' as const, label: 'A' }
+  const runtime = {
+    value: here,
+    options: [instance('a'), instance('b')],
+    onSelect: noop,
+    onSettings: () => {
+      opened++
+    },
+  }
+  const notice = (message: string, owned = true, control: typeof runtime = runtime) =>
+    failedReplyNotice(failed(message), owned, control)
 
-  assert.equal(notice?.action?.label, 'Switch runtime')
-  notice?.action?.run()
+  assert.equal(notice('Authentication required')?.pickRuntime, true)
+  assert.equal(notice('Authentication required', false)?.pickRuntime, undefined)
+  assert.equal(notice('prompt is too long')?.pickRuntime, undefined)
+  // Nothing to move to: the button leads to where one is added.
+  const alone = notice('Authentication required', true, { ...runtime, options: [instance('a')] })
+
+  assert.equal(alone?.pickRuntime, undefined)
+  assert.equal(alone?.action?.label, 'Manage computers and runtimes')
+  alone?.action?.run()
   assert.equal(opened, 1)
-  assert.equal(failedReplyNotice(failed('Authentication required'), false, noop)?.action, null)
-  assert.equal(failedReplyNotice(failed('prompt is too long'), true, noop)?.action, null)
 })
 
 test('a resting, working or unreachable Bot gets no failure notice', () => {
