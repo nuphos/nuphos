@@ -2,8 +2,9 @@ import { ObjectId } from 'mongodb'
 
 /**
  * A conversation page ends at its last row's sort time and _id, which together
- * order every row: rows that share the time (an archived tree) continue on the next page instead of falling between the two. A cursor
- * of the time alone, from a client released before this, still pages as before.
+ * order every row: rows that share the time (an archived tree) continue on the
+ * next page instead of falling between the two. A cursor of the time alone, from
+ * a client released before this, still pages as before.
  */
 type Cursor = { time: Date; id?: ObjectId }
 

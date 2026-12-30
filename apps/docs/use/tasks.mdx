@@ -200,6 +200,10 @@ When you archive a Task:
 
 Archiving a Bot also archives your direct chats with it. Unarchive either one to bring both back.
 
+### Unused Task folders
+
+On Linux and macOS computers, including ones you host yourself, the runtime removes a Task folder that has gone unused for seven days, including the files saved in it and its CLI logins. Folders you picked for a Task aren't touched.
+
 ### When the computer's disk is nearly full
 
 On Linux and macOS computers, including ones you host yourself, a runtime frees space while its disk is more than 80% full. From a Task folder that no process has used or changed for 6 hours, it removes what can be downloaded or built again: `node_modules` next to a lockfile, Cargo's `target` next to a `Cargo.toml`, and the download caches of npm, Bun, Cargo, Yarn, Electron, Puppeteer and Node.js. Tools installed globally and anything else inside hidden folders stay, apart from those caches. Directories that hold a git checkout or files git tracks stay, as do your other files and logins.
