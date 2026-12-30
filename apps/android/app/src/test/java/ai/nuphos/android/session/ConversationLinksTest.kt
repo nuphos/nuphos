@@ -69,7 +69,7 @@ class ConversationLinksTest {
     private val site = "https://nuphos.ai/teams/$team"
     private val computerPages = listOf("$site/designs/board-1", "$site/designs/board-1?page=2#frame", "$site/designs/",
         "$site/settings/billing", "$site/home", "$site/new", "$site/devices/box-1", "$site/infra/aws/123456789012",
-        "$site/agent/memories", "$site/agent/skills?tab=team#list", "$site/agent/archived/")
+        "$site/agent/memories", "$site/agent/skills?tab=team#list")
 
     /** What nuphos.ai sends: `path` carries the page's query and fragment too. */
     private fun handoff(page: String) = "${envelope(page)}&path=${encoded(page.removePrefix("https://nuphos.ai"))}"
@@ -89,7 +89,8 @@ class ConversationLinksTest {
 
     @Test fun linksThatAlreadyOpenSomewhereAreNotForAComputer() {
         listOf(
-            url, "$url/", "$url?message=1", "$url#latest", "$site/agent", "$site/agent/memories-1", "$site/agent/memories/1", "$site/chats", "$site/chats/chat-1",
+            url, "$url/", "$url?message=1", "$url#latest", "$site/agent", "$site/agent/memories-1", "$site/agent/memories/1",
+            "$site/agent/archived", "$site/agent/archived/", "$site/chats", "$site/chats/chat-1",
             "$site/plans", "$site/plans/plan-1", "$site/plans/plan-1?tab=notes", "$site/plans/plan-1#step",
             "$site/boards", "$site/boards/", "$site/boards/board-1", "$site/boards/board-1?view=1#item", "$site/inbox", "$site/triggers", "$site/schedule",
             "$site/connectors", "$site/connectors?add-modal-opened=1", "$site/settings", "$site/settings/", "$site/settings/integrations",
@@ -103,6 +104,12 @@ class ConversationLinksTest {
             assertFalse(it, ComputerPage.matches(it))
             assertFalse(it, ComputerPage.matchesIncoming(it))
             assertFalse(it, ComputerPage.matchesIncoming(envelope(it)))
+        }
+        // Archived is still a page, not a conversation.
+        for (archived in listOf("$site/agent/archived", "$site/agent/archived/")) {
+            assertFalse(archived, ComputerPage.matchesIncoming(handoff(archived)))
+            assertNull(archived, ConversationLink.parse(archived))
+            assertNull(archived, ConversationLink.parseIncoming(handoff(archived)))
         }
         val page = computerPages.first()
         listOf(envelope(envelope(page)), "${envelope(page)}&unknown=x", "${envelope(page)}#fragment",

@@ -79,8 +79,8 @@ object ComputerPage {
         if ((uri.scheme != null || uri.rawAuthority != null) && (uri.scheme != site.scheme || uri.rawAuthority != site.rawAuthority)) return false
         val (section, rest) = path.matchEntire(uri.rawPath ?: return false)?.destructured ?: return false
         when (section) {
-            // These sit beside the Tasks without being one.
-            "agent" -> rest.removeSuffix("/") in ConversationLink.agentPages
+            // These sit beside the Tasks without being one. Only Archived has a screen here.
+            "agent" -> rest.removeSuffix("/") in ConversationLink.agentPages - "archived"
             "settings" -> rest.substringBefore('/') !in settingsWithScreens
             else -> section !in sectionsWithScreens
         }
