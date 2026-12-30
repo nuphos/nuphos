@@ -38,8 +38,33 @@ final class ReplyFilesUITests: XCTestCase {
         shot("teammate-file-cards")
     }
 
+    func testMarkdownPreview() throws {
+        let previous = XCUIDevice.shared.appearance
+        defer { XCUIDevice.shared.appearance = previous }
+        for style in ["Light", "Dark"] {
+            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+            let app = try launch(style: style, document: "guide.MD")
+            let file = app.buttons["Open guide.MD"]
+            XCTAssertTrue(file.waitForExistence(timeout: 20))
+            file.tap()
+            XCTAssertTrue(app.buttons["Share"].firstMatch.waitForExistence(timeout: 10))
+            shot("markdown-" + style)
+            app.terminate()
+        }
+    }
+
+    func testInvalidMarkdownKeepsShare() throws {
+        let app = try launch(document: "bad.md")
+        let file = app.buttons["Open bad.md"]
+        XCTAssertTrue(file.waitForExistence(timeout: 20))
+        file.tap()
+        XCTAssertTrue(app.staticTexts["Preview unavailable"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Share"].firstMatch.exists)
+        shot("markdown-unavailable")
+    }
+
     /// Opens the dock-a Task, whose reply cites both groups; `owner: false` opens it as a teammate.
-    private func launch(owner: Bool = true) throws -> XCUIApplication {
+    private func launch(owner: Bool = true, style: String = "Light", document: String? = nil) throws -> XCUIApplication {
         let fixtures = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures")
@@ -52,9 +77,29 @@ final class ReplyFilesUITests: XCTestCase {
         let file = { (name: String, type: String, link: String) -> [String: Any] in
             ["id": "f-\(name)", "fileName": name, "contentType": type, "status": "ready", "downloadUrl": link]
         }
+        let sample = fixtures.appending(path: "reader-fixture.md")
+        if document != nil {
+            try """
+            # Project notes
+
+            這是一份測試文件。讀完後可以直接儲存原始檔案。
+
+            | Item | Status |
+            | --- | --- |
+            | Reader | Ready |
+            | Export | Ready |
+
+            ```swift
+            let answer = 42
+            ```
+
+            [Guide](https://example.invalid/guide)
+            """.write(to: sample, atomically: true, encoding: .utf8)
+            addTeardownBlock { try? FileManager.default.removeItem(at: sample) }
+        }
         let group: [String: Any] = [
             "groupId": Self.sent, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
-            "files": [file("clip.mp4", "video/mp4", "file://$FIXTURE_DIR/media/clip.mp4"),
+            "files": document.map { [file($0, "text/markdown", $0 == "bad.md" ? "file://$FIXTURE_DIR/media/wide.png" : "file://$FIXTURE_DIR/reader-fixture.md")] } ?? [file("clip.mp4", "video/mp4", "file://$FIXTURE_DIR/media/clip.mp4"),
                       file("wide.png", "image/png", "file://$FIXTURE_DIR/media/wide.png"),
                       file("notes.pdf", "application/pdf", "file://$FIXTURE_DIR/media/wide.png")],
         ]
@@ -76,7 +121,8 @@ final class ReplyFilesUITests: XCTestCase {
 
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-open-links",
-                               "https://nuphos.ai/teams/\(Self.team)/agent/dock-a", "-AppleInterfaceStyle", "Light"]
+                               "https://nuphos.ai/teams/\(Self.team)/agent/dock-a", "-AppleInterfaceStyle", style,
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].firstMatch
