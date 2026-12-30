@@ -109,11 +109,14 @@ export async function createBox(
     fetch: Object.assign(
       async (...[input, init]: Parameters<typeof fetch>) => {
         if (init?.method !== 'POST') return fetch(input, init)
-        // Until instabox refuses it: an order whose answer is lost may have made a machine.
-        order.mayExist = true
-        const response = await fetch(input, init)
+        // An order whose answer is lost, or hidden by a gateway error, may have made a machine.
+        // The SDK retries it, and a later refusal does not undo that: this is never cleared.
+        const response = await fetch(input, init).catch((error: unknown) => {
+          order.mayExist = true
+          throw error
+        })
 
-        order.mayExist = response.ok
+        if (response.ok || response.status >= 500) order.mayExist = true
         if (response.ok) accept()
 
         return response

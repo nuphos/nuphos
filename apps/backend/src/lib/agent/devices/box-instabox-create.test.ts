@@ -348,28 +348,33 @@ test('a machine that cannot be killed keeps its row, so it can still be deleted'
   expect(deleted).toEqual([])
 })
 
-/** Orders a machine that instabox answers with `answer`, then fails the create with `failure`. */
-function orderFailing(answer: () => Promise<Response>, failure: Error) {
+/**
+ * Answers the order's POSTs in turn, the last answer repeating; undefined loses the answer.
+ * Only fetch is replaced, so the SDK retries the order as it does for real.
+ */
+function answerOrders(...answers: (number | undefined)[]) {
+  let posts = 0
+
+  const answer = (_input: unknown, init?: RequestInit) => {
+    if (init?.method !== 'POST')
+      return Promise.resolve(Response.json({ templates: [{ id: 'agent-browser' }] }))
+    const status = answers[Math.min(posts++, answers.length - 1)]
+
+    return status === undefined
+      ? Promise.reject(new Error('socket closed'))
+      : Promise.resolve(Response.json({ id: 'op_1', type: 'create', state: 'queued' }, { status }))
+  }
+
   spies.push(spyOn(globalThis, 'fetch').mockImplementation(answer as unknown as typeof fetch))
-  spies.push(
-    spyOn(Sandbox, 'create').mockImplementation((async (
-      _template: string,
-      options: { fetch: typeof fetch },
-    ) => {
-      await options.fetch('https://instabox.test/v1/machines', { method: 'POST' }).catch(() => {})
-      throw failure
-    }) as unknown as typeof Sandbox.create),
-  )
+
+  return () => posts
 }
 
 test('an accepted order that then fails keeps its row while its machine cannot be killed', async () => {
   const done = discarded()
 
   killFailure = new Error('instabox is down')
-  orderFailing(
-    () => Promise.resolve(new Response('{}', { status: 202 })),
-    new InstaboxTimeoutError('the create did not finish in time', { code: 'operation_timeout' }),
-  )
+  answerOrders(202)
 
   await createBox('u1', teamId, 'Box', { accountId })
   await done
@@ -377,26 +382,31 @@ test('an accepted order that then fails keeps its row while its machine cannot b
   expect(deleted).toEqual([])
 })
 
-test('an order whose answer was lost keeps its row while its machine cannot be killed', async () => {
-  killFailure = new Error('instabox is down')
-  orderFailing(
-    () => Promise.reject(new Error('socket closed')),
-    new InstaboxError('POST /v1/machines failed: socket closed', { code: 'network_error' }),
-  )
+test.each([
+  ['lost every time', [undefined], 4],
+  ['a gateway error every time', [502], 4],
+  ['lost, then a gateway error', [undefined, 503], 4],
+  ['lost, then refused', [undefined, 401], 2],
+])(
+  'an order whose answer is %s keeps its row while its machine cannot be killed',
+  async (_name, answers, posts) => {
+    killFailure = new Error('instabox is down')
+    const sent = answerOrders(...answers)
 
-  await expect(createBox('u1', teamId, 'Box', { accountId })).rejects.toMatchObject({ status: 503 })
-  expect(deleted).toEqual([])
-})
+    await expect(createBox('u1', teamId, 'Box', { accountId })).rejects.toBeInstanceOf(Error)
+    expect(sent()).toBe(posts)
+    expect(deleted).toEqual([])
+  },
+)
 
 test('a refused order made no machine, so its row goes though instabox refuses the cleanup too', async () => {
-  const rejected = new InstaboxAuthError('key revoked', { status: 401 })
-
-  killFailure = rejected
-  orderFailing(() => Promise.resolve(new Response('{}', { status: 401 })), rejected)
+  killFailure = new InstaboxAuthError('key revoked', { status: 401 })
+  const sent = answerOrders(401)
 
   await expect(createBox('u1', teamId, 'Box', { accountId })).rejects.toMatchObject({
     code: 'instabox_key_rejected',
   })
+  expect(sent()).toBe(1)
   expect(deleted).toHaveLength(1)
 })
 
