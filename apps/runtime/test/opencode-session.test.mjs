@@ -555,3 +555,64 @@ test(
     }
   },
 )
+
+test('on OpenCode 2.x, what the person denies for the shell, edits or web fetches stays denied', async () => {
+  const content = JSON.parse(
+    openCodePermissions({}, '', [], { asksByPlugin: true }).OPENCODE_CONFIG_CONTENT,
+  )
+  assert.ok(content.plugin, 'a session with no MCP servers needs the plugin too')
+  const [[url, options]] = content.plugin
+  const rule = (action, effect, resource = '*') => ({ action, resource, effect })
+  // As OpenCode lists them: its own allow-all, the person's rules, the content's, an agent's own.
+  const added = Object.entries(content.permission).flatMap(([action, value]) =>
+    typeof value === 'string'
+      ? [rule(action, value)]
+      : Object.entries(value).map(([resource, effect]) => rule(action, effect, resource)),
+  )
+  const agent = (id, theirs, own = []) => ({
+    id,
+    permissions: [rule('*', 'allow'), ...theirs, ...added, ...own],
+  })
+  const agents = [
+    agent('denied', [rule('shell', 'deny'), rule('edit', 'deny'), rule('webfetch', 'deny')]),
+    agent('everything', [rule('*', 'deny')]),
+    agent('commands', [rule('shell', 'allow'), rule('shell', 'deny', 'rm *')]),
+    agent('except', [rule('shell', 'deny'), rule('shell', 'allow', 'ls')]),
+    agent('open', [rule('shell', 'allow'), rule('edit', 'allow'), rule('webfetch', 'allow')]),
+    agent('own', [rule('shell', 'deny')], [rule('shell', 'allow')]),
+  ]
+  const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
+  let beforeTool
+  await plugin.setup({
+    options,
+    tool: { hook: async (_name, run) => void (beforeTool = run) },
+    agent: {
+      transform: async (change) =>
+        change({
+          list: () => agents,
+          update: (id, edit) => edit(agents.find((found) => found.id === id)),
+        }),
+    },
+  })
+  await beforeTool()
+
+  const covers = (pattern, value) => new RegExp(`^${pattern.replaceAll('*', '.*')}$`).test(value)
+  const effect = (id, tool, resource) =>
+    agents
+      .find((found) => found.id === id)
+      .permissions.findLast(
+        (found) => covers(found.action, tool) && covers(found.resource, resource),
+      ).effect
+  for (const tool of ['shell', 'edit', 'webfetch']) {
+    assert.equal(effect('denied', tool, 'x'), 'deny', tool)
+    assert.equal(effect('everything', tool, 'x'), 'deny', tool)
+    assert.equal(effect('open', tool, 'x'), 'ask', tool)
+  }
+  assert.equal(effect('commands', 'shell', 'rm x'), 'deny')
+  assert.equal(effect('commands', 'shell', 'ls'), 'ask')
+  assert.equal(effect('commands', 'edit', 'x'), 'ask')
+  assert.equal(effect('except', 'shell', 'ls'), 'ask')
+  assert.equal(effect('except', 'shell', 'rm x'), 'deny')
+  // An agent's own rules are read after the content's, and keep deciding.
+  assert.equal(effect('own', 'shell', 'x'), 'allow')
+})
