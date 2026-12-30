@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 
+import { redactArrivingShapes } from './arriving'
 import { redactTokenShapesIn } from './scan-value'
 
 const VALUE = 'Ab1/'.repeat(10)
@@ -26,4 +27,24 @@ test.each<[string, object]>([
   ['a short value', { sessionToken: { expires: '2030-01-01T00:00:00Z' } }],
 ])('a value is left alone: %s', (_, value) => {
   expect(redactTokenShapesIn(value)).toEqual(value)
+})
+
+const SPELLINGS = [
+  'aws_secret_access_key',
+  'secret_access_key',
+  'aws-secret-access-key',
+  'awsSecretAccessKey',
+  'session_token',
+  'aws-session-token',
+  'awsSessionToken',
+]
+
+test.each(SPELLINGS)('a plain string is read with the name in it: %s', (name) => {
+  expect(redactTokenShapesIn({ output: `${name}=${VALUE}` })).toEqual({ output: `${name}=${MARK}` })
+})
+
+test.each(SPELLINGS)('a value still arriving is held after its name: %s', (name) => {
+  const shown = `${name}=`
+
+  expect(redactArrivingShapes(shown + VALUE.slice(0, 20), false).pending).toBe(shown.length)
 })
