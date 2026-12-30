@@ -7,8 +7,10 @@ enum ChatRowTests {
         rendersUploadedFilesWithoutTransportInstructions()
         preservesHistoricalImages()
         showsAPhotoSentBothWaysOnce()
-        keepsPhotosTheUploadsDoNotHold()
-        hidesOnePhotoPerUpload()
+        keepsFilesTheMessageDoesNotShow()
+        leavesOutOneUploadPerPhoto()
+        numbersAttachmentsInTheOrderSent()
+        cardsDrawOnlyWhatTheMessageDoesNot()
         readsSentAndPersistedTransferUploads()
         preservesVerifiedSender()
         foldsDeliveredMessagesIntoEventLines()
@@ -78,12 +80,20 @@ enum ChatRowTests {
         }
     }
 
-    /// The photos and uploaded files the user's bubble draws for a message with these stored parts.
-    private static func shownAttachments(_ parts: [[String: Any]]) -> (photos: [String], uploads: [[String]]) {
+    /// What the user's bubble draws for a message with these stored parts: its own photos, the names
+    /// on its cards (all a card has once the upload is gone), the number each of those takes, the
+    /// numbers of the photos, and the names Image #1, #2 and so on stand for.
+    private static func shownAttachments(_ parts: [[String: Any]])
+        -> (photos: [String], uploads: [[String]], refs: [AttachmentRefs.Ref], photoNumbers: [Int], order: [String]) {
         let raw: [String: Any] = ["id": "m", "role": "user", "parts": parts]
         let message = try! JSONDecoder().decode(ChatMessage.self, from: JSONSerialization.data(withJSONObject: raw))
-        guard case .user(_, _, _, let images, _, let transfers)? = ChatRow.userRow(message, id: "m", messageId: "m") else { return ([], []) }
-        return (images, transfers.map { $0.files.map(\.fileName) })
+        guard case .user(_, _, _, let images, _, let transfers)? = ChatRow.userRow(message, id: "m", messageId: "m") else { return ([], [], [], [], []) }
+        let names = transfers.map { $0.cardFiles.map(\.fileName) }.filter { !$0.isEmpty }
+        let refs = AttachmentRefs(photos: images.count, transfers: transfers)
+        let photoNames = images.map { url in parts.first { $0["url"] as? String == url }?["fileName"] as? String ?? "" }
+        let numbered = zip(refs.inlineRefs, photoNames).map { ($0, $1) } + refs.uploads.map { ($0.ref, $0.name) }
+        let order = numbered.filter { $0.0.kind == .image }.sorted { $0.0.number < $1.0.number }.map(\.1)
+        return (images, names, refs.uploads.map(\.ref), refs.inlineRefs.map(\.number), order)
     }
 
     private static func photo(_ name: String?, _ url: String = "data:image/jpeg;base64,eA==", type: String = "image") -> [String: Any] {
@@ -100,37 +110,70 @@ enum ChatRowTests {
         ["type": "text", "text": "[The user uploaded 1 file(s) to the Nuphos file-transfer store (transfer group g1): \(names). To work with them, load the file-transfer skill and pull them into the sandbox: bash skills/file-transfer/scripts/transfer-pull.sh \"$TEAM\" g1 ./uploads]"]
     }
 
-    /// Android sends a photo inside the message and as an upload (#8846).
+    /// Android sends a photo inside the message and as an upload, which expires (#8846).
     private static func showsAPhotoSentBothWaysOnce() {
+        let url = "data:image/jpeg;base64,eA=="
         for type in ["file", "image"] {
             for upload in [uploaded("garden.jpg"), legacyUpload("garden.jpg")] {
                 let shown = shownAttachments([photo("garden.jpg", type: type), upload])
-                #expect(shown.photos.isEmpty, "The uploaded file already shows the photo")
-                #expect(shown.uploads == [["garden.jpg"]])
-                // The bubble numbers what it draws: one photo is Image #1 only.
-                let refs = AttachmentRefs(inlineImages: shown.photos.count, groups: shown.uploads)
-                #expect(refs.uploads.map(\.ref) == [.init(.image, 1)], "One photo takes one number")
+                #expect(shown.photos == [url], "The message's own copy stays: it is Image #1 and needs no upload")
+                #expect(shown.uploads.isEmpty, "No card is left to show the photo again, or to say it expired")
+                #expect(shown.refs.isEmpty, "One photo takes one number")
             }
         }
-        #expect(shownAttachments([photo("garden.jpg"), uploaded("garden.jpg", "notes.txt")]).photos.isEmpty)
-        #expect(shownAttachments([photo("garden, north.jpg"), legacyUpload("garden, north.jpg")]).photos.isEmpty,
+        #expect(shownAttachments([photo("garden, north.jpg"), legacyUpload("garden, north.jpg")]).uploads.isEmpty,
                 "A legacy name with a comma is read as two files")
+        #expect(shownAttachments([photo("garden.jpg"), uploaded(" garden.jpg ")]).uploads.isEmpty)
     }
 
-    private static func keepsPhotosTheUploadsDoNotHold() {
+    private static func keepsFilesTheMessageDoesNotShow() {
         let url = "data:image/jpeg;base64,eA=="
+        let mixed = shownAttachments([photo("garden.jpg"), uploaded("garden.jpg", "notes.txt", "roof.jpg", "walk.mp4")])
+        #expect(mixed.photos == [url])
+        #expect(mixed.uploads == [["notes.txt", "roof.jpg", "walk.mp4"]], "The other files stay on the card")
+        #expect(mixed.refs == [.init(.image, 2), .init(.video, 1)], "The photo is Image #1, so the next one is #2")
         #expect(shownAttachments([photo("garden.jpg")]).photos == [url])
-        #expect(shownAttachments([photo("garden.jpg"), uploaded("notes.txt")]).photos == [url])
-        #expect(shownAttachments([photo("garden.jpg"), uploaded("roof.jpg")]).photos == [url])
-        for name in [nil, "Image"] {
-            #expect(shownAttachments([photo(name), uploaded("garden.jpg")]).photos == [url], "Nothing says the upload is this photo")
+        #expect(shownAttachments([uploaded("garden.jpg")]).uploads == [["garden.jpg"]], "The Desktop sends only the upload")
+        for name in [nil, "Image", "garden.jpg"] {
+            let shown = shownAttachments([photo(name), uploaded("roof.jpg")])
+            #expect(shown.photos == [url] && shown.uploads == [["roof.jpg"]], "Nothing says the upload is this photo")
+            #expect(shown.refs == [.init(.image, 2)])
         }
     }
 
-    private static func hidesOnePhotoPerUpload() {
+    private static func leavesOutOneUploadPerPhoto() {
         let first = "data:image/jpeg;base64,eA==", second = "data:image/jpeg;base64,eQ=="
-        #expect(shownAttachments([photo("Photo.jpg", first), photo("Photo.jpg", second), uploaded("Photo.jpg")]).photos == [second])
-        #expect(shownAttachments([photo(nil, first), photo("roof.jpg", second), uploaded("roof.jpg", "garden.jpg")]).photos == [first])
+        let twoPhotos = shownAttachments([photo("Photo.jpg", first), photo("Photo.jpg", second), uploaded("Photo.jpg")])
+        #expect(twoPhotos.photos == [first, second] && twoPhotos.uploads.isEmpty)
+        #expect(shownAttachments([photo("Photo.jpg"), uploaded("Photo.jpg", "Photo.jpg")]).uploads == [["Photo.jpg"]])
+        let unnamed = shownAttachments([photo(nil, first), photo("roof.jpg", second), uploaded("roof.jpg", "garden.jpg")])
+        #expect(unnamed.photos == [first, second] && unnamed.uploads == [["garden.jpg"]])
+        #expect(unnamed.refs == [.init(.image, 3)])
+    }
+
+    /// An image file whose type Android can't read is only uploaded, so it can come before a photo
+    /// the message holds. `[Image #N]` counts the files as they were sent.
+    private static func numbersAttachmentsInTheOrderSent() {
+        let first = "data:image/jpeg;base64,eA==", second = "data:image/jpeg;base64,eQ=="
+        for parts in [[uploaded("plan.png", "garden.jpg")], [uploaded("plan.png"), uploaded("garden.jpg")]] {
+            let shown = shownAttachments([photo("garden.jpg")] + parts)
+            #expect(shown.order == ["plan.png", "garden.jpg"], "Image numbers follow the order the files were sent")
+            #expect(shown.photoNumbers == [2], "The message's own photo is the second image")
+        }
+        let twins = shownAttachments([photo("Photo.jpg", first), photo("Photo.jpg", second), uploaded("Photo.jpg", "plan.png", "Photo.jpg")])
+        #expect(twins.photos == [first, second] && twins.photoNumbers == [1, 3], "Two photos of one name each keep their place")
+        let alone = shownAttachments([photo("garden.jpg"), uploaded("plan.png")])
+        #expect(alone.photoNumbers == [1] && alone.order == ["garden.jpg", "plan.png"], "A photo with no upload comes first")
+    }
+
+    /// The server answers with the whole group, the photo included.
+    private static func cardsDrawOnlyWhatTheMessageDoesNot() {
+        let files = [("1", "Photo.jpg", "ready"), ("2", "Photo.jpg", "ready"), ("3", "notes.txt", "ready"), ("4", "late.txt", "pending")]
+        let raw: [String: Any] = ["groupId": "g1", "createdAt": "2026-12-29T00:00:00.000Z", "expiresAt": "2026-12-30T00:00:00.000Z",
+                                  "files": files.map { ["id": $0.0, "fileName": $0.1, "status": $0.2] }]
+        let group = try! JSONDecoder().decode(TransferDownloadGroup.self, from: JSONSerialization.data(withJSONObject: raw))
+        #expect(TransferCard.files(of: [group], besides: ["Photo.jpg"]).map(\.id) == ["2", "3"])
+        #expect(TransferCard.files(of: [group], besides: []).map(\.id) == ["1", "2", "3"])
     }
 
     private static func readsSentAndPersistedTransferUploads() {

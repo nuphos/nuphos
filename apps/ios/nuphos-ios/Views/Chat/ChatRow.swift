@@ -72,27 +72,30 @@ extension ChatRow {
     static func userRow(_ message: ChatMessage, id: String, messageId: String, fallback: ChatMessage.Sender? = nil) -> ChatRow? {
         if let event = message.event { return .event(id: id, event: event) }
         let text = message.displayText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let transfers = message.parts.compactMap(TransferUpload.init)
-        let images = inlineImages(message.parts, besides: transfers)
-        guard !text.isEmpty || !images.isEmpty || !transfers.isEmpty else { return nil }
-        return .user(id: id, messageId: messageId, text: text, images: images, sender: message.sender ?? fallback, transfers: transfers)
+        let photos = message.parts.compactMap { part -> ChatPart.FilePart? in
+            guard case .file(let file) = part, file.mediaType.hasPrefix("image/") else { return nil }
+            return file
+        }
+        let transfers = uploads(message.parts.compactMap(TransferUpload.init), besides: photos.map(\.filename))
+        guard !text.isEmpty || !photos.isEmpty || !transfers.isEmpty else { return nil }
+        return .user(id: id, messageId: messageId, text: text, images: photos.map(\.url), sender: message.sender ?? fallback, transfers: transfers)
     }
 
-    /// The photos inside the message that `uploads` does not already hold: Android
-    /// sends a photo both ways, and it shows once (#8846). Each upload stands for one
-    /// photo of its name; a photo saved without a file name always shows.
-    private static func inlineImages(_ parts: [ChatPart], besides uploads: [TransferUpload]) -> [String] {
-        func trimmed(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-        var names = uploads.flatMap(\.files).map { trimmed($0.fileName) }
-        // A legacy instruction joins its names with ", ", so one name holding that was read as several files.
-        names += uploads.filter { $0.files.count > 1 }.map { trimmed($0.files.map(\.fileName).joined(separator: ", ")) }
-        return parts.compactMap { part -> String? in
-            guard case .file(let file) = part, file.mediaType.hasPrefix("image/") else { return nil }
-            if let name = file.filename.map(trimmed), let index = names.firstIndex(of: name) {
-                names.remove(at: index)
-                return nil
+    /// The uploads, each file that is one of the message's own photos marked with it: Android sends
+    /// a photo both ways, and it shows once (#8846). The message's copy shows, because an upload
+    /// expires; the file keeps its place, which is the photo's number.
+    private static func uploads(_ uploads: [TransferUpload], besides photos: [String?]) -> [TransferUpload] {
+        var photos = PhotoNames(photos)
+        return uploads.map { upload in
+            var upload = upload
+            // A legacy instruction joins its names with ", ", so one name holding that was read as several files.
+            let whole = upload.files.map(\.fileName).joined(separator: ", ")
+            if upload.files.count > 1, let photo = photos.take(whole) {
+                upload.files = [.init(fileName: whole, photo: photo)]
+            } else {
+                for index in upload.files.indices { upload.files[index].photo = photos.take(upload.files[index].fileName) }
             }
-            return file.url
+            return upload
         }
     }
 
