@@ -441,17 +441,35 @@ test('the computer’s own Hermes takes the terminal’s provider with its login
   assert.equal(config(), 'model:\n  provider: zai\n')
   assert.equal(await homeLogin('hermes', home), true)
 
-  // A key entered in the terminal's `model` section is not copied: this home signs in itself.
-  for (const key of ['api_key', 'api']) {
+  const file = path.join(home, '.hermes', 'config.yaml')
+  const terminal = (model: string) => {
     writeFileSync(
       path.join(f.owner, '.hermes', 'config.yaml'),
-      `model:\n  provider: custom\n  ${key}: made-up\n`,
+      `model:\n  provider: custom\n${model}`,
     )
-    rmSync(path.join(home, '.hermes', 'config.yaml'), { force: true })
+    rmSync(file, { force: true })
     prepareAgentHome('hermes', dir, f.dir, f.env)
-    const file = path.join(home, '.hermes', 'config.yaml')
+  }
 
-    assert.doesNotMatch(existsSync(file) ? config() : '', /made-up|provider/)
+  // Only the choice of provider, model, endpoint and API mode is taken.
+  terminal(
+    '  default: local\n  base_url: https://models.example/v1\n  api_mode: chat_completions\n  extra: made-up\n',
+  )
+  assert.equal(
+    config(),
+    'model:\n  provider: custom\n  default: local\n  base_url: https://models.example/v1\n  api_mode: chat_completions\n',
+  )
+
+  // A section that needs more than that is not copied: this home signs in itself.
+  for (const model of [
+    '  api_key: made-up\n',
+    '  api: made-up\n',
+    '  default:\n    model: local\n    api_key: made-up\n',
+    '  base_url: https://someone:made-up@models.example/v1\n',
+    '  base_url: https://models.example/v1?key=made-up\n',
+  ]) {
+    terminal(model)
+    assert.doesNotMatch(existsSync(file) ? config() : '', /made-up|provider/, model)
     assert.equal(await homeLogin('hermes', home), false)
   }
 })
