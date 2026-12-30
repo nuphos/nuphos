@@ -75,49 +75,45 @@ async function deskAgents(count: number, { canAdd }: { canAdd: boolean }) {
       }),
     )
   })
-  const cells = [...container.querySelectorAll('ul.desk-agents > li')]
-  const more = container.querySelector('button[aria-label$="more"]')
+  const list = container.querySelector('button.desk-runtimes')
 
   return {
     selected,
-    cells,
-    more: more?.textContent,
-    // The rows of the +N menu only, not of the + menu beside it.
-    rows: [...(more?.closest('li')?.querySelectorAll('[data-item]') ?? [])] as HTMLElement[],
+    name: list?.textContent,
+    // The rows of the runtimes menu only, not of the + menu beside it.
+    rows: [...(list?.closest('li')?.querySelectorAll('[data-item]') ?? [])] as HTMLElement[],
     unmount: () => act(() => root.unmount()),
   }
 }
 
-// Two rows of three cells fit the 140px card beside a box; + takes one when it shows.
-for (const [count, canAdd, more] of [
-  [6, true, '+2'],
-  [7, true, '+3'],
-  [6, false, undefined],
-  [7, false, '+2'],
+for (const [count, name] of [
+  [1, '1 runtime'],
+  [4, '4 runtimes'],
+  [14, '14 runtimes'],
 ] as const)
-  test(`${String(count)} runtimes ${canAdd ? 'with' : 'without'} + stay within two rows`, async () => {
-    const row = await deskAgents(count, { canAdd })
+  test(`${name}: one button lists every one by name`, async () => {
+    const row = await deskAgents(count, { canAdd: true })
 
     try {
-      assert.ok(row.cells.length <= 6, `${String(row.cells.length)} cells do not fit two rows`)
-      assert.equal(row.more, more)
-      if (!more) return
-      const hidden = Number(more.slice(1))
-
-      assert.equal(row.rows.length, hidden, 'The menu lists every runtime the row hides')
-      await act(async () => row.rows.at(-1)?.click())
-      assert.deepEqual(row.selected, [`rt-${String(count - 1)}`])
+      assert.equal(row.name, name)
+      assert.deepEqual(
+        row.rows.map((item) => item.textContent).toSorted(),
+        agents(count)
+          .map((agent) => agent.label)
+          .toSorted(),
+      )
+      await act(async () => row.rows[0]?.click())
+      assert.deepEqual(row.selected, ['rt-0'])
     } finally {
       await row.unmount()
     }
   })
 
-test('five runtimes with + still show every tile', async () => {
-  const row = await deskAgents(5, { canAdd: true })
+test('a computer without runtimes shows no list, only +', async () => {
+  const row = await deskAgents(0, { canAdd: true })
 
   try {
-    assert.equal(row.cells.length, 6)
-    assert.equal(row.more, undefined)
+    assert.equal(row.name, undefined)
   } finally {
     await row.unmount()
   }

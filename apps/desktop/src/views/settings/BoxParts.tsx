@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Loader2, Play, Plus } from 'lucide-react'
+import { ChevronDown, Loader2, Play, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { LOCAL_AGENT_PROVIDERS } from '../../api/local-agent-providers'
@@ -11,8 +11,9 @@ import { t } from '../../i18n'
 import { awayWord } from '../../lib/agentName'
 import { agentProvider } from '../../types/runtime'
 
-import { agentName, agentOffline, newAgentAction } from './agentPresentation'
+import { agentDisplayName, agentOffline, newAgentAction } from './agentPresentation'
 import { accessHint, machineLine, seenFrom } from './boxPresentation'
+import { cliGroups } from './computerDetail'
 import { CustomAgentDialog } from './CustomAgentDialog'
 import { PreviewTag } from './PreviewTag'
 import { STATUS_DOT } from './runtimePresentation'
@@ -22,63 +23,59 @@ import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
 
 /** An agent's name, and why it is greyed out when it is. */
-function tileLabel(agent: RuntimeInstance) {
-  if (agentOffline(agent)) return `${agentName(agent)} · ${awayWord(agent.local)}`
-  // Signed out after a sign-in, it stays on the card: its page is where it signs in again.
-  if (agent.local?.signedIn === false) return `${agentName(agent)} · ${t('Sign in')}`
+function runtimeLabel(agent: RuntimeInstance) {
+  if (agentOffline(agent)) return `${agentDisplayName(agent)} · ${awayWord(agent.local)}`
+  // Signed out after a sign-in, it stays in the list: its page is where it signs in again.
+  if (agent.local?.signedIn === false) return `${agentDisplayName(agent)} · ${t('Sign in')}`
 
-  return agentName(agent)
+  return agentDisplayName(agent)
 }
 
-/** Open the same agent details panel as the usage table. */
-export function AgentTile({ agent, onSelect }: { agent: RuntimeInstance; onSelect: () => void }) {
-  const dimmed = agentOffline(agent) || agent.local?.signedIn === false
-  const label = tileLabel(agent)
+const runtimeDimmed = (agent: RuntimeInstance) =>
+  agentOffline(agent) || agent.local?.signedIn === false
 
-  return (
-    <li className="shrink-0">
-      <button
-        type="button"
-        title={label}
-        aria-label={t('Open {label} details', { label })}
-        onClick={onSelect}
-        className={`flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus ${dimmed ? 'opacity-40 grayscale' : ''}`}
-      >
-        <AgentProviderIcon provider={agent.provider} className="h-4 w-4" />
-      </button>
-    </li>
-  )
-}
+/** How many CLIs' marks the button shows beside its count. */
+const STACK = 3
 
-/** The agents past the card's two rows, each a click from the same details panel as its tile. */
-export function MoreAgentsMenu({
+/** The runtimes button and the + beside it: one quiet fill, so the two read as a pair. */
+const DESK_BUTTON =
+  'flex items-center rounded-lg bg-state-selected text-main transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus'
+
+/** Every runtime on a computer behind one button, so each is read by its name, not only its CLI's
+ * mark. A row opens the same details panel as the usage table. */
+export function RuntimesMenu({
   agents,
   onSelect,
 }: {
   agents: RuntimeInstance[]
   onSelect: (runtimeId: string) => void
 }) {
-  const more = t('+{count} more', { count: agents.length })
+  const groups = cliGroups(agents)
 
   return (
     <Menu>
-      <MenuTrigger
-        aria-label={more}
-        title={more}
-        className="flex h-8 w-8 items-center justify-center rounded-lg bg-state-selected text-[11px] font-medium tabular-nums text-secondary transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus"
-      >
-        +{agents.length}
+      <MenuTrigger className={`desk-runtimes font-medium tabular-nums ${DESK_BUTTON}`}>
+        <span aria-hidden className="desk-runtimes-marks">
+          {groups.slice(0, STACK).map(({ provider }) => (
+            <AgentProviderIcon key={provider} provider={provider} className="h-3.5 w-3.5" />
+          ))}
+        </span>
+        {agents.length === 1 ? t('1 runtime') : t('{n} runtimes', { n: String(agents.length) })}
+        <ChevronDown aria-hidden className="h-3 w-3 shrink-0 text-tertiary" />
       </MenuTrigger>
-      <MenuContent align="start">
-        {agents.map((agent) => (
-          <MenuItem
-            key={agent.id}
-            icon={<AgentProviderIcon provider={agent.provider} className="h-4 w-4" />}
-            onClick={() => onSelect(agent.id)}
-          >
-            {tileLabel(agent)}
-          </MenuItem>
-        ))}
+      <MenuContent align="start" className="max-w-[320px]">
+        {groups.flatMap(({ accounts }) =>
+          accounts.map((agent) => (
+            <MenuItem
+              key={agent.id}
+              icon={<AgentProviderIcon provider={agent.provider} className="h-4 w-4" />}
+              className={runtimeDimmed(agent) ? 'opacity-60' : undefined}
+              onClick={() => onSelect(agent.id)}
+            >
+              {runtimeLabel(agent)}
+            </MenuItem>
+          )),
+        )}
       </MenuContent>
     </Menu>
   )
@@ -174,7 +171,7 @@ export function NewAgentMenu({
             text ? (
               <button type="button" className="text-[12px] font-medium text-link" />
             ) : (
-              <Button size="sm" variant="secondary" className="w-8 px-0" />
+              <button type="button" className={`justify-center ${DESK_BUTTON}`} />
             )
           }
         >
@@ -217,20 +214,6 @@ export function AccessHint({ device }: { device: AgentDevice }) {
   const hint = accessHint(device)
 
   return hint && <span className="truncate text-[11px] text-tertiary">· {hint}</span>
-}
-
-/** Sharing is the usual reason to open a computer's menu, so its row has its own button. */
-export function ShareButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="h-6 shrink-0 rounded-md px-1.5 text-[12px] text-tertiary outline-none hover:bg-state-hover hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus disabled:opacity-50"
-    >
-      {t('Share')}
-    </button>
-  )
 }
 
 /** Wakes a paused or stopped cloud computer, for those who manage it. */

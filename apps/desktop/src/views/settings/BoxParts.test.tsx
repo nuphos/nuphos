@@ -16,7 +16,7 @@ mock.module('../../components/ui/menu', () => ({
     createElement('li', { 'aria-disabled': disabled ? 'true' : undefined }, children),
 }))
 
-const { NewAgentMenu } = await import('./BoxParts')
+const { NewAgentMenu, RuntimesMenu } = await import('./BoxParts')
 
 const agent = (provider: RuntimeInstance['provider'], signedIn: boolean) =>
   ({ id: provider, provider, local: { signedIn } }) as RuntimeInstance
@@ -77,4 +77,33 @@ test('a signed-out Antigravity is offered to sign in', () => {
 test('the custom ACP item is offered on this computer only', () => {
   assert.ok(items([], true).some((row) => row.text === 'Custom ACP'))
   assert.ok(!items([], false).some((row) => row.text === 'Custom ACP'))
+})
+
+test('the runtimes menu lists each one by the name a person gave it, else its account', () => {
+  const runtime = (id: string, local: Partial<RuntimeInstance['local']>) =>
+    ({
+      id,
+      provider: 'claude-code',
+      kind: 'local',
+      local: { signedIn: true, ...local },
+    }) as RuntimeInstance
+  const account = { accountLabel: 'Claude Code · sam@example.com' }
+  const html = renderToStaticMarkup(
+    createElement(RuntimesMenu, {
+      agents: [
+        runtime('named', { ...account, agentLabel: 'team-1' }),
+        runtime('numbered', { ...account, agentLabel: 'Claude Code 2' }),
+        runtime('default', {}),
+      ],
+      onSelect: () => {},
+    }),
+  )
+
+  assert.deepEqual(
+    html
+      .split('</li>')
+      .slice(0, -1)
+      .map((row) => row.slice(row.lastIndexOf('>') + 1)),
+    ['team-1', 'Claude Code · sam@example.com', 'Claude Code'],
+  )
 })

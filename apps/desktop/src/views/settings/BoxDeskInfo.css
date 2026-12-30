@@ -20,7 +20,7 @@
   z-index: 1;
   right: 0;
   bottom: 8px;
-  width: 140px;
+  width: 148px;
   padding: 10px 10px 11px;
   border: 1px solid rgb(var(--color-border));
   border-radius: 12px;
@@ -175,6 +175,41 @@
   width: 28px;
   height: 28px;
   padding: 0;
+}
+
+/* Every runtime behind one button: the CLIs' marks, how many there are, and a chevron. */
+.desk-agents .desk-runtimes {
+  width: auto;
+  max-width: 100%;
+  gap: 5px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.desk-runtimes-marks {
+  display: flex;
+  gap: 4px;
+  margin-right: 1px;
+}
+
+/* The box's card has room for the count and + on one line, not for the marks as well. */
+.desk-side .desk-runtimes {
+  gap: 2px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+
+.desk-side .desk-runtimes-marks {
+  display: none;
+}
+
+.desk-side .desk-agents button {
+  height: 26px;
+}
+
+.desk-side .desk-agents button:not(.desk-runtimes) {
+  width: 26px;
 }
 
 @media (prefers-reduced-motion: reduce) {

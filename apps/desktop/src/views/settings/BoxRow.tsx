@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { Ellipsis, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -18,7 +19,7 @@ import { DeskArt } from './BoxDesk'
 import { DeskAgents, DeskReadings } from './BoxDeskInfo'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
-import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton, ShareButton } from './BoxParts'
+import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton } from './BoxParts'
 import { openBoxPaywall } from './boxPaywallStore'
 import { BOX_BADGE, boxActions, boxState, isOwner } from './boxPresentation'
 import { boxRestartLabel, boxRestartOf } from './boxRestartPresentation'
@@ -153,7 +154,7 @@ export function BoxRow({
   })
 
   return (
-    <li className="flex w-[300px] shrink-0 flex-col">
+    <li className={clsx('flex w-[300px] shrink-0 flex-col', thisComputer && 'is-here')}>
       <DeskArt model={deskModel(device)} on={!away && !dim}>
         <DeskReadings device={device} metricsStatus={restart ? 'connecting' : metricsStatus} />
         <DeskAgents
@@ -188,14 +189,8 @@ export function BoxRow({
             changed()
           }}
         />
-        {thisComputer && (
-          <span className="shrink-0 rounded-full bg-state-selected px-1.5 text-[10.5px] leading-4 text-secondary">
-            {t('This computer')}
-          </span>
-        )}
         <span className="flex-1" />
         {detail.button}
-        {own && <ShareButton disabled={busy} onClick={() => setSharing(true)} />}
         <Menu>
           <MenuTrigger
             aria-label={t('Manage {name}', { name: device.label })}
@@ -246,9 +241,14 @@ export function BoxRow({
         </Menu>
       </div>
       <div className="mt-0.5 flex min-w-0 shrink-0 items-center gap-1.5 text-[11.5px] leading-4 text-tertiary">
-        <span role="status" className="flex items-center gap-1.5">
+        <span role="status" className="flex shrink-0 items-center gap-1.5">
           {stateLine}
         </span>
+        {thisComputer && (
+          <span className="shrink-0">
+            · <span className="text-secondary">{t('This computer')}</span>
+          </span>
+        )}
         <MachineLine device={device} dim={dim} live={badge !== BOX_BADGE[state]} />
         <AccessHint device={device} />
         <BoxHostUpdate
