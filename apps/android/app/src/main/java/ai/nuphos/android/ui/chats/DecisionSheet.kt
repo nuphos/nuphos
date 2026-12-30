@@ -55,7 +55,7 @@ internal fun BotQuestion.kindLabel(): String? = when {
 
 @Composable
 private fun Primary(text: String, modifier: Modifier, enabled: Boolean = true, click: () -> Unit) {
-    Button(onClick = click, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
+    NuphosFilledButton(onClick = click, enabled = enabled, modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(12.dp, 10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface,
             contentColor = MaterialTheme.colorScheme.surface)) {
@@ -247,7 +247,7 @@ internal fun DecisionPage(
 
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (onSkip != null) OutlinedButton(onClick = onSkip, modifier = Modifier.widthIn(min = 94.dp).heightIn(min = 50.dp).testTag("inbox-skip"),
+                if (onSkip != null) NuphosFilledButton(onClick = onSkip, modifier = Modifier.widthIn(min = 94.dp).heightIn(min = 50.dp).testTag("inbox-skip"),
                     shape = RoundedCornerShape(11.dp), border = BorderStroke(1.dp, questionHairline()),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = questionCardColor(), contentColor = ink)) {
                     Text(stringResource(R.string.decision_skip), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -282,7 +282,7 @@ internal fun DecisionPage(
         title = { Text(stringResource(R.string.chats_question_snooze)) }, text = {
             Column {
                 snoozeTimes().forEach { (preset, until) ->
-                    TextButton({ later = false; onLater(until) }) {
+                    NuphosTextButton({ later = false; onLater(until) }) {
                         Text(stringResource(when (preset) {
                             SnoozePreset.Hour -> R.string.chats_question_snooze_hour
                             SnoozePreset.Tomorrow -> R.string.chats_question_snooze_tomorrow
@@ -291,7 +291,7 @@ internal fun DecisionPage(
                     }
                 }
             }
-        }, confirmButton = { TextButton({ later = false }) { Text(stringResource(R.string.cancel)) } })
+        }, confirmButton = { NuphosTextButton({ later = false }) { Text(stringResource(R.string.cancel)) } })
     if (dismiss && onDismiss != null) AlertDialog(onDismissRequest = { dismiss = false },
         title = { Text(stringResource(R.string.chats_question_dismiss)) },
         text = { OutlinedTextField(reason, { reason = it.take(DISMISS_REASON_LIMIT) },
@@ -299,8 +299,8 @@ internal fun DecisionPage(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { submitReason() }),
             placeholder = { Text(stringResource(R.string.chats_question_dismiss_reason)) }) },
-        confirmButton = { TextButton({ submitReason() }, Modifier.testTag("bot-question-dismiss-send")) { Text(stringResource(R.string.chats_question_dismiss)) } },
-        dismissButton = { TextButton({ dismiss = false }) { Text(stringResource(R.string.cancel)) } })
+        confirmButton = { NuphosTextButton({ submitReason() }, Modifier.testTag("bot-question-dismiss-send")) { Text(stringResource(R.string.chats_question_dismiss)) } },
+        dismissButton = { NuphosTextButton({ dismiss = false }) { Text(stringResource(R.string.cancel)) } })
 }
 
 @Composable

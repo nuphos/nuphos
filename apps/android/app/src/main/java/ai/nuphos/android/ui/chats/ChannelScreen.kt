@@ -60,12 +60,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.geometry.Rect
+import ai.nuphos.android.session.OpenQuestions
+import ai.nuphos.android.session.BotQuestion
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
@@ -261,10 +262,11 @@ fun ChannelScreen(
         store.creationRuntimes, store.agentDevices)
     var detailsOpen by remember(session.channelId) { mutableStateOf(false) }
     // The Bot's inbox, over its chat: its count sits beside the name, never under it (#6496).
-    var inboxOpen by remember(session.channelId) { mutableStateOf(false) }
-    val pending = if (botFace == null) BotInboxCount.None else BotInboxCount.of(session.questions.size, tasks.map(store::taskState))
+    var cardOrder by remember(session.channelId) { mutableStateOf(emptyList<String>()) }
+    val draftState = key(session.channelId) { rememberSaveableStateHolder() }
+    val inboxOpen = cardOrder.isNotEmpty()
+    val pending = session.questions.size
     val inboxScope = rememberCoroutineScope()
-    var pill by remember { mutableStateOf(Rect.Zero) }
     // The Bot's own agent list: from its details, or from the offline strip, as on its Task screen.
     var switchingBot by remember(bot) { mutableStateOf<ai.nuphos.android.session.ChatSession?>(null) }
     // One of your Bots tapped among a group chat's members: its details open over the chat once the members
@@ -392,7 +394,7 @@ fun ChannelScreen(
     val voice = rememberLiveVoiceCall(session)
     val voiceActive = voice.active
     val (shownPosts, held) = LiveVoiceSession.partitionPosts(session.posts, voice.call?.baselinePostIds.orEmpty(), voiceActive)
-    val items = ChannelPost.items(shownPosts, session.events, if (voiceActive) emptyList() else typing, session.questions, cards,
+    val items = ChannelPost.items(shownPosts, session.events, if (voiceActive) emptyList() else typing, session.questions + session.open.answeredCards.values, cards,
         fallback = if (voiceActive) null else fallbackBot) + if (held > 0) listOf(ChannelItem.VoiceTranscriptHeld) else emptyList()
     val switching = switchingBot
     if (switching != null && auth.token != null && auth.aiAllowed) {
@@ -433,10 +435,9 @@ fun ChannelScreen(
             ) {
                     // A Bot's chat opens its details; a group chat, its Members, once it has loaded.
                     val group = botFace == null
-                    // Only "Starting computer…", "Paused" or the Bot's Offline tag goes under the name (ChannelWake.stateWord, ChannelView.swift).
                     ChatTitleCapsule(session.faces, session.groupPhoto, session.title, ChannelWake.stateWord(session, pausedBox != null),
                         enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry",
-                        pending = pending, onPlaced = { pill = it }, onInbox = { inboxOpen = true }) {
+                        pending = pending, onInbox = { cardOrder = session.questions.map { it.id } }) {
                         if (group) showMembers = true else detailsOpen = true
                     }
             }
@@ -466,7 +467,7 @@ fun ChannelScreen(
                     modifier = Modifier.align(Alignment.CenterStart))
                 else -> {
                     val consent = AiAccess.revision
-                    ChannelTranscript(session, items, viewerId, openLink, allowed = {
+                    ChannelTranscript(session, items, viewerId, openLink, onDecision = { cardOrder = listOf(it) }, allowed = {
                         AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed
                     }, viewer = auth.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) },
                         workOf = { id -> openBotTask?.takeIf { id == botFace?.id } })
@@ -555,10 +556,11 @@ fun ChannelScreen(
             ConversationTriggersSheet(auth.token!!, session.teamId, bot, opening = entity.ref.id) { shownEntity = null }
         } else EntitySheet(entity, auth.token!!, session.teamId, onOpenTask = ::openTask, onLink = onLink) { shownEntity = null }
     }
-    if (inboxOpen && botFace != null) {
-        val consent = AiAccess.revision
-        BotInboxPanel(session, tasks, pill, inboxScope, allowed = { AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed },
-            onLink = onLink, onOpenTask = ::openTask) { inboxOpen = false }
+    if (inboxOpen) {
+        val consent = remember { AiAccess.revision }
+        val allowed = { AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed }
+        ChatDecisions(session.open, session.questions, session.questionsBotId, cardOrder, inboxScope, allowed,
+            rememberQuestionConnect(session.open, allowed), onLink, { onLink(it.link(session.teamId)) }, draftState) { cardOrder = emptyList() }
     }
     }
 }
@@ -571,17 +573,15 @@ private val Caption2 = TextStyle(fontSize = 11.sp, lineHeight = 13.sp)
  * A Bot with something pending gets a second tap zone on the same capsule: the count, which opens its inbox ([onInbox]).
  */
 @Composable
-private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, groupPhoto: String?, title: String, state: String?,
-                             enabled: Boolean, tag: String, pending: BotInboxCount = BotInboxCount.None, onPlaced: (Rect) -> Unit = {},
+internal fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, groupPhoto: String?, title: String, state: String?,
+                             enabled: Boolean, tag: String, pending: Int = 0,
                              onInbox: () -> Unit = {}, onClick: () -> Unit) {
-    val end by animateDpAsState(if (pending.total > 0) 12.dp else 16.dp, NuphosMotion.settle(NuphosMotion.CONTENT), label = "title-end")
+    val end by animateDpAsState(if (pending > 0) 12.dp else 16.dp, NuphosMotion.settle(NuphosMotion.CONTENT), label = "title-end")
     ai.nuphos.android.ui.components.NuphosTitleCapsule(
         title = title,
         leading = { ChatIcon(faces, title, 32.dp, groupPhoto) },
         enabled = enabled,
         onClick = onClick,
-        // The inbox panel grows out of these bounds.
-        modifier = Modifier.onGloballyPositioned { onPlaced(it.boundsInRoot()) },
         buttonModifier = Modifier.testTag(tag),
         end = end,
         subtitle = state?.let { text ->
@@ -589,28 +589,81 @@ private fun ChatTitleCapsule(faces: List<ai.nuphos.android.model.ChatFace>, grou
         },
     ) {
         // The count grows out of the capsule and fades; the last count stays on it while it leaves.
-        AnimatedContent(pending.takeIf { it.total > 0 }, contentKey = { it != null }, label = "bot-inbox-entry", transitionSpec = {
+        AnimatedContent(pending.takeIf { it > 0 }, contentKey = { it != null }, label = "bot-inbox-entry", transitionSpec = {
             fadeIn(NuphosMotion.settle(NuphosMotion.CONTENT)) togetherWith fadeOut(NuphosMotion.settle(NuphosMotion.CONTENT)) using
                 SizeTransform { _, _ -> NuphosMotion.settle(NuphosMotion.CONTENT) }
         }) { count -> if (count != null) BotInboxEntry(count, onInbox) }
     }
 }
 
-/** The count on a Bot's capsule, in the attention colour while a question waits, and a chevron: its inbox opens below. */
 @Composable
-private fun BotInboxEntry(count: BotInboxCount, onClick: () -> Unit) {
-    val label = stringResource(R.string.chats_bot_inbox_entry, count.total)
-    val ink = MaterialTheme.colorScheme.primary
-    Row(Modifier.heightIn(min = ai.nuphos.android.ui.components.NuphosTitleCapsuleHeight).clickable(role = Role.Button, onClick = onClick).testTag("bot-inbox-entry").semantics { contentDescription = label },
-        verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(1.dp, 20.dp).background(ink.copy(alpha = 0.08f)))
-        Box(Modifier.padding(start = 10.dp, end = 4.dp).defaultMinSize(18.dp, 18.dp)
-            .background(if (count.questions > 0) LocalAttention.current else ink.copy(alpha = 0.1f), CircleShape).padding(horizontal = 5.dp),
-            contentAlignment = Alignment.Center) {
-            Text(count.label, style = Caption2, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics {},
-                color = if (count.questions > 0) MaterialTheme.colorScheme.surface else ink)
+private fun BotInboxEntry(count: Int, onClick: () -> Unit) {
+    val label = stringResource(R.string.chats_bot_inbox_entry, count)
+    Row(Modifier.heightIn(min = ai.nuphos.android.ui.components.NuphosTitleCapsuleHeight).clickable(role = Role.Button, onClick = onClick).testTag("bot-inbox-entry")
+        .semantics { contentDescription = label }.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(1.dp, 22.dp).background(LocalMuted.current.copy(alpha = 0.25f)))
+        Icon(painterResource(R.drawable.home_tab_inbox), null, Modifier.padding(start = 12.dp).size(18.dp), tint = LocalAttention.current)
+        Text(count.toString(), Modifier.padding(start = 5.dp).clearAndSetSemantics {}, fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold, color = LocalAttention.current)
+    }
+}
+
+@Composable
+internal fun AnsweredQuestion(question: BotQuestion, highlighted: Boolean) {
+    QuestionMessage(question, highlighted, null)
+}
+
+@Composable
+internal fun DecisionBubble(question: BotQuestion, onClick: () -> Unit) {
+    QuestionMessage(question, false, onClick)
+}
+
+@Composable
+private fun QuestionMessage(question: BotQuestion, highlighted: Boolean, onClick: (() -> Unit)?) {
+    val text = question.request.question
+    val action = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick).testTag("chat.decision")
+    Row(Modifier.clip(bubbleShape(first = true, mine = false)).background(bubbleColor(highlighted, false))
+        .then(action).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text.substringBefore("? ").let { if (it == text) it else "$it?" }, Modifier.weight(1f, fill = false),
+            fontSize = 16.sp, lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurface)
+        if (onClick != null) Icon(painterResource(R.drawable.home_tab_inbox), null, Modifier.size(16.dp), tint = LocalAttention.current)
+    }
+}
+
+@Composable
+internal fun ChatDecisions(inbox: OpenQuestions, waiting: List<BotQuestion>, botId: String?, order: List<String>,
+    scope: kotlinx.coroutines.CoroutineScope, allowed: () -> Boolean, connect: (BotQuestion) -> Unit,
+    onLink: (String) -> Unit, onOpen: (BotQuestion) -> Unit,
+    state: androidx.compose.runtime.saveable.SaveableStateHolder = rememberSaveableStateHolder(), finish: () -> Unit) {
+    var cursor by rememberSaveable { mutableStateOf(0) }
+    val byId = waiting.associateBy { it.id }
+    val index = (cursor until order.size).firstOrNull { order[it] in byId }
+    if (index == null) {
+        LaunchedEffect(Unit) { finish() }
+        return
+    }
+    val q = byId.getValue(order[index])
+    LaunchedEffect(index) { cursor = index }
+    DecisionSheet(finish) {
+        state.SaveableStateProvider(q.id) {
+            DecisionPage(q, onClose = finish, onOpen = { finish(); onOpen(q) }, onLink = { finish(); onLink(it) },
+                // Advance even if a fast failure restores this question before recomposition.
+                onAnswer = { if (allowed()) { cursor = index + 1; inbox.answer(q, it, scope) } },
+                onForm = { if (allowed()) { cursor = index + 1; inbox.answer(q, it, scope) } },
+                onConnect = { connect(q) }, onDismiss = { if (allowed()) inbox.dismiss(q, it, scope) },
+                onLater = { until ->
+                    if (allowed()) {
+                        inbox.snooze(q, until, scope)
+                        // Snoozed requests stay in the transcript, but leave this review round.
+                        if (until != null) cursor = index + 1
+                    }
+                },
+                showSource = q.sessionId != botId,
+                position = if (order.size > 1) stringResource(R.string.decision_card, index + 1, order.size) else null,
+                onSkip = if (order.size > 1) ({ cursor = index + 1 }) else null,
+                failure = inbox.failures[q.id], askReason = true)
         }
-        Icon(painterResource(R.drawable.home_toolbar_chevron_down), null, Modifier.padding(end = 12.dp).size(12.dp), tint = LocalMuted.current)
     }
 }
 
@@ -956,10 +1009,10 @@ private fun EmptyChat(faces: List<ai.nuphos.android.model.ChatFace>, title: Stri
 @Composable
 internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>, viewerId: String?, onLink: (String) -> Unit, allowed: () -> Boolean = { true },
                                 downloads: TransferDownloads = remember { TransferDownloads() }, viewer: ai.nuphos.android.model.Reactor? = null,
+                                onDecision: (String) -> Unit = {},
                                 workOf: (String) -> (() -> Unit)? = { null }) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val connect = rememberQuestionConnect(session.open, allowed)
     val typingItem = items.lastOrNull() as? ChannelItem.Typing
     val typing = typingItem?.agents.orEmpty()
     val typingFallback = typingItem?.fallback == true
@@ -987,10 +1040,16 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     // A tapped quote brings its post to view and flashes it, if it is loaded.
     var flashed by remember { mutableStateOf<String?>(null) }
     val jump: (ChannelReply) -> Unit = { reply ->
-        val index = reversed.indexOfFirst { (it as? ChannelItem.Post)?.post?.id == reply.id }
+        val index = reversed.indexOfFirst {
+            when (it) {
+                is ChannelItem.Post -> it.post.id == reply.id
+                is ChannelItem.Question -> it.question.request.id == reply.id
+                else -> false
+            }
+        }
         if (reply.id != null && index >= 0) scope.launch {
             // The typing slot and a Bot's questions come first in the list.
-            state.animateScrollToItem(index + 1 + session.questions.size)
+            state.animateScrollToItem(index + 1)
             flashed = reply.id
             delay(900)
             if (flashed == reply.id) flashed = null
@@ -1051,14 +1110,14 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                         is ChannelItem.Typing -> Unit
                         is ChannelItem.Card -> ai.nuphos.android.ui.chat.ToolCardView(item.card, onLink)
                         // A Bot's chat: what the Bot and the agents under it wait on, where it was asked.
-                        is ChannelItem.Question -> item.question.let { question ->
-                            BotQuestionCard(question, onOpen = { onLink(question.link(session.teamId)) },
-                                onAnswer = { option -> if (allowed()) session.answer(question, option, scope) },
-                                onForm = { body -> if (allowed()) session.answer(question, body, scope) },
-                                // The Bot's own questions are this chat's; only an agent under it is named.
-                                showsFrom = question.sessionId != session.questionsBotId, onLink = onLink,
-                                failure = session.answerFailure(question), onConnect = { connect(question) },
-                                onDismiss = { if (allowed()) session.dismiss(question, scope) })
+                        is ChannelItem.Question -> if (item.question.id in session.open.answeredCards) {
+                            AnsweredQuestion(item.question, flashed == item.question.request.id)
+                        } else Column {
+                            DecisionBubble(item.question) { onDecision(item.question.id) }
+                            session.answerFailure(item.question)?.let {
+                                Text(stringResource(R.string.chats_question_send_failed, it),
+                                    Modifier.testTag("decision-error"), color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
                 }
