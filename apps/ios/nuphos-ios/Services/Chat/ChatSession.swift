@@ -118,6 +118,9 @@ final class ChatSession {
 
     private let observations: RuntimeObservations
     var runtimeObservation: RuntimeObservation? { observations.value(team: teamId, session: sessionId) }
+    private(set) var liveToolOutput = LiveToolOutput()
+    /// The run `liveToolOutput` was last read from.
+    private var liveOutputStreamId: String?
     var isStreaming: Bool { isNativeRuntime ? runtimeObservation?.executing == true : transportStreaming }
     /// The owner can open this conversation's desktop: its runtime is a Box or a
     /// Mac, and says it can show one or already does.
@@ -206,6 +209,12 @@ final class ChatSession {
     private func allows(_ action: String) -> Bool { runtimeObservation?.allows(action) == true }
     private func receiveRuntime(_ snapshot: JSONValue?, observedAt: TimeInterval) {
         observations.receive(snapshot, team: teamId, session: sessionId, observedAt: observedAt)
+        // The reading kept, which may be newer than this one.
+        guard let kept = runtimeObservation?.snapshot else { return }
+        var pruned = liveToolOutput
+        pruned.prune(kept)
+        // Polls arrive every few seconds; only a change redraws what shows it.
+        if pruned != liveToolOutput { liveToolOutput = pruned }
     }
 
     /// Changes the mode; for a conversation the server knows, that is a
@@ -1019,6 +1028,7 @@ final class ChatSession {
         streamTask?.cancel()
         streamTask = nil
         cancelBacklogFlush()
+        liveToolOutput = LiveToolOutput()
         if let i = messages.lastIndex(where: { $0.role == .assistant }) {
             messages[i].finalizeIncompleteTools(errorText: "Stopped by user.")
             messages[i].stoppedByUser = true
@@ -1324,6 +1334,9 @@ final class ChatSession {
 
             let window = ChatMessage.transcriptWindow(messages, base: rebaseTo ?? baseIndex, full: sendFullTranscript)
             let firstPost = resumeFrom == 0 && !accepted
+            // Reading a run again from its start repeats what its commands printed.
+            if resumeFrom == 0, liveOutputStreamId == options.streamId { liveToolOutput = LiveToolOutput() }
+            liveOutputStreamId = options.streamId
             let body = AgentChatAPI.ChatRequest(
                 id: sessionId,
                 teamId: teamId,
@@ -1536,6 +1549,11 @@ final class ChatSession {
                 if let i = streamAssistantIndex, messages.indices.contains(i) { streamReducer?.message.parts = messages[i].parts }
             }
             return
+        case "tool-output-delta":
+            liveToolOutput.receive(frame)
+            return
+        case "tool-output-available", "tool-output-error":
+            if let id = frame["toolCallId"]?.stringValue { liveToolOutput.finish(id) }
         case "phase":
             if !isStopping { phaseLabel = Self.phaseLabel(frame["phase"]?.stringValue) }
             return
