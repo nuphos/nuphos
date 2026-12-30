@@ -750,11 +750,9 @@ struct UserBubble: View {
 
     /// Shows the inline photos in the pager, starting at `index`.
     private func openPhoto(_ index: Int) {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "sent-photos", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let urls: [URL?] = images.enumerated().map { offset, url in
             guard let data = Self.data(url) else { return nil }
-            let file = folder.appending(path: "\(data.hashValue)-\(offset).jpg")
+            let file = TransferFiles.localFile("\(data.hashValue)-\(offset)", extension: "jpg")
             return (try? data.write(to: file)) != nil ? file : nil
         }
         guard urls.indices.contains(index), let start = urls[index] else { return }

@@ -87,7 +87,7 @@ enum TransferFilesTests {
         _ = await open([pdf], pdf, links, root)
         #expect(links.reads == 2 && Store.requests.count == 3, "a second PDF open makes no request")
 
-        TransferFiles.clear(root)
+        TransferFiles.clear([root])
         _ = await open([pdf], pdf, links, root)
         #expect(links.reads == 3 && Store.requests.count == 4, "after sign-out clears the copies, a file is fetched again")
     }
@@ -122,7 +122,7 @@ enum TransferFilesTests {
         let root = root()
         let a = file("img-a", "a.png")
         let links = Links([a])
-        Store.beforeAnswer = { TransferFiles.clear(root) }
+        Store.beforeAnswer = { TransferFiles.clear([root]) }
         let late = try? await TransferFiles.localCopies(of: [a], tapped: a, links: { try links.read() }, root: root, session: session)
         Store.beforeAnswer = nil
         #expect(late == nil && !FileManager.default.fileExists(atPath: root.path), "a download that ends after the copies were cleared leaves none")
