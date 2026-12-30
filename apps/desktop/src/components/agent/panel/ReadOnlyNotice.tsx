@@ -13,6 +13,7 @@ import { toast } from '../../ui/toast'
 import { noticeCopy } from './agentBannerCopy'
 import { bannerCopy, bannerLook } from './agentBannerVariants'
 import { agentProblem } from './agentRowFix'
+import { BannerRuntimePicker } from './BannerRuntimePicker'
 import { CreditMeter } from './CreditMeter'
 import { dismissCredit } from './creditSnooze'
 import { useDeletedFreeBox } from './deletedFreeBox'
@@ -203,9 +204,12 @@ export function AgentStatusBanner({
   if (deleted) copy = { ...copy, text: deletedFreeBoxText() }
   // Read before the guards: runtimeGone narrows what it is handed.
   const offline = spoken.offlineAgent
+  const picker = spoken
 
-  if (offline && !unreachableOf(spoken) && !runtimeGone(spoken) && !(shown && isNotice(shown)))
-    copy = { text: offline.text, action: offline.action }
+  const saysFailure =
+    offline && !unreachableOf(spoken) && !runtimeGone(spoken) && !(shown && isNotice(shown))
+
+  if (saysFailure) copy = { text: offline.text, action: offline.action }
   const { text, action } = copy
   const Icon = shown === 'signIn' && selected?.local?.probeError ? CircleAlert : variant?.Icon
   // Only the disk and low-credit warnings are the person's to put away: the rest fail the message.
@@ -260,6 +264,7 @@ export function AgentStatusBanner({
                   {action.label}
                 </Button>
               )}
+              {saysFailure && offline.pickRuntime && <BannerRuntimePicker control={picker} />}
               {putAway && (
                 <Button
                   type="button"

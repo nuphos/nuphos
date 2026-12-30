@@ -30,6 +30,7 @@ export type ForkConversationCtx = Pick<
   | 'bypassBySession'
   | 'credentialAccessRef'
   | 'credentialOptions'
+  | 'defaultPermissionMode'
   | 'lastCredentialSyncedRef'
   | 'openGenerationRef'
   | 'setActiveId'
@@ -76,12 +77,14 @@ async function readForkSource(
   return { detail, sourceBypass }
 }
 
-/** Keep the source permission mode only for the caller's own conversation. */
-function inheritedPermissionMode(
+/** The source's mode when it is the caller's own; otherwise the one their new task starts in. */
+function forkPermissionMode(
   detail: Pick<AgentConversationDetail, 'isOwner'>,
   sourceBypass: boolean | null | undefined,
+  defaultPermissionMode: PermissionMode,
 ): PermissionMode | undefined {
-  if (detail.isOwner === false || typeof sourceBypass !== 'boolean') return undefined
+  if (detail.isOwner === false) return defaultPermissionMode
+  if (typeof sourceBypass !== 'boolean') return undefined
 
   return sourceBypass ? 'bypass' : 'auto'
 }
@@ -173,6 +176,7 @@ export async function runForkConversation(
     bypassBySession,
     credentialAccessRef,
     credentialOptions,
+    defaultPermissionMode,
     editResendRef,
     lastCredentialSyncedRef,
     newTaskRuntime,
@@ -228,7 +232,7 @@ export async function runForkConversation(
     }
     const messages = edit ? transcript.slice(0, cut) : transcript
     const workspace = inheritedWorkspace(detail)
-    const permissionMode = inheritedPermissionMode(detail, sourceBypass)
+    const permissionMode = forkPermissionMode(detail, sourceBypass, defaultPermissionMode)
     const tab = buildForkTab(detail, messages, credentialOptions, runtime)
 
     await api.agentSyncConversationTranscript({

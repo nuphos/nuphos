@@ -140,7 +140,8 @@ ENV OPENAB_AGENT_COMMAND="node /opt/acp-shim.mjs opencode" \
 # Hermes Agent speaks ACP itself too, but ships no binaries and its PyPI package is stale:
 # the tagged source installs from its own uv.lock, on the only Python it supports (3.14),
 # with the uv build Hermes's own installer pins. On-demand installs stay off: they build
-# a second environment, without ACP, and every later start moves to it.
+# a second environment, without ACP, and every later start moves to it. So a provider's
+# SDK comes in here: Anthropic, and the others that speak its API, need `anthropic`.
 FROM common AS hermes
 # The sign-in's provider list, regenerated from the pinned Hermes below and compared.
 COPY hermes-providers.py /tmp/hermes-providers.py
@@ -167,7 +168,7 @@ RUN arch=$(uname -m) \
  && cd /opt/hermes \
  && UV_NO_CONFIG=1 UV_CACHE_DIR=/tmp/uv-cache UV_PYTHON_INSTALL_DIR=/opt/hermes-python \
       UV_PROJECT_ENVIRONMENT=/opt/hermes/.venv \
-      /tmp/uv sync --frozen --no-dev --extra acp --python 3.14.8 --compile-bytecode \
+      /tmp/uv sync --frozen --no-dev --extra acp --extra anthropic --python 3.14.8 --compile-bytecode \
  && rm -rf /tmp/uv /tmp/uv.tar.gz /tmp/hermes.tar.gz /tmp/uv-cache \
  && chmod -R a+rX /opt/hermes /opt/hermes-python \
  && ln -s /opt/hermes/.venv/bin/hermes /usr/local/bin/hermes \
