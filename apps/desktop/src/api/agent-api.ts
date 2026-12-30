@@ -64,6 +64,7 @@ export const agentApi = {
     teamId: string
     runtimeId: string
     agentRuntime: AgentProvider
+    permissionMode: 'auto' | 'bypass'
     withChildren?: boolean
   }) => window.api.agentImportLocalSession(args),
   agentGetSessionConfig: (sessionId: string, teamId: string) =>

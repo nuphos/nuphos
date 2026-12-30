@@ -57,7 +57,12 @@ after(() => {
   process.env.APPDATA = originalAppData
 })
 
-const args = { teamId: 'team', runtimeId: 'runtime-1', agentRuntime: 'claude-code' as const }
+const args = {
+  teamId: 'team',
+  runtimeId: 'runtime-1',
+  agentRuntime: 'claude-code' as const,
+  permissionMode: 'bypass' as const,
+}
 
 test('refuses an id the session list does not contain', async () => {
   await assert.rejects(
@@ -77,6 +82,7 @@ test('imports a listed session as a new conversation stamped with the runtime', 
   const body = call?.body as {
     runtimeId: string
     agentRuntime: string
+    permissionMode?: string
     baseIndex?: number
     messages: { role: string }[]
   }
@@ -88,6 +94,8 @@ test('imports a listed session as a new conversation stamped with the runtime', 
   )
   assert.equal(body.runtimeId, 'runtime-1')
   assert.equal(body.agentRuntime, 'claude-code')
+  // Without it the backend leaves the new conversation in Auto Mode.
+  assert.equal(body.permissionMode, 'bypass')
   // A fresh conversation must carry the whole transcript, never a windowed tail.
   assert.equal(body.baseIndex, undefined)
   assert.deepEqual(
