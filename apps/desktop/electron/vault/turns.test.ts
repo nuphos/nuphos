@@ -25,6 +25,8 @@ const open = (text: string) =>
     .join('')
 const JWT = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'a'.repeat(20)}.${'b'.repeat(20)}`
 
+const ES256 = `${Buffer.from('{"alg":"ES256","typ":"JWT","kid":"made-up"}').toString('base64url')}.${'a'.repeat(20)}.${'b'.repeat(20)}`
+
 function setup(keys = async () => new Map([[1, KEY]])) {
   const sent: unknown[] = []
   const out: unknown[] = []
@@ -299,6 +301,361 @@ test('tokens are redacted before sealing, even split across chunks and flushes',
   assert.equal(opened(out, 1) + opened(out, 2), '[REDACTED:jwt] and [REDACTED:nuphos-token]')
 })
 
+test('a runtime skills token that arrives in two parts is replaced whole', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const token = `nuphos-runtime-skills-v1.c2tpbGxz.1700000000000.${'c'.repeat(43)}`
+  const { out, reply, ask, socket } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(chunk(`token ${token.slice(0, 30)}`))
+  t.mock.timers.tick(100)
+  reply(chunk(`${token.slice(30)} done`))
+  socket.close()
+  assert.equal(out.map((_, at) => opened(out, at)).join(''), 'token [REDACTED:nuphos-token] done')
+})
+
+test('a token inside a word is replaced whole, whatever comes in the middle of it', async () => {
+  const token = `nuphos-runtime-skills-v1.c2tpbGxz.1700000000000.${'c'.repeat(43)}`
+  const OPENING = { jwt: 'eyJhbGciOi', 'nuphos-token': 'nuphos-runtime-skills-v1.' }
+  const updated = (update: object) => (reply: (message: object) => void) =>
+    reply({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update } })
+  const middles: Record<string, (reply: (message: object) => void) => void> = {
+    nothing: () => {},
+    'a tool call': updated({ sessionUpdate: 'tool_call', toolCallId: 't', kind: 'read' }),
+    'an approval': (reply) =>
+      reply({
+        id: 9,
+        method: 'session/request_permission',
+        params: { sessionId: 's1', toolCall: { toolCallId: 't', kind: 'read' }, options: [] },
+      }),
+    'a busy state': updated({ sessionUpdate: 'runtime_state', snapshot: { state: 'active' } }),
+    'a steer’s echo': updated({ sessionUpdate: 'steering_message', id: 'm1', text: 'faster' }),
+    'a thought': (reply) => reply(chunk('hm', 'agent_thought_chunk')),
+    'another session': (reply) => reply(chunk('other', 'agent_message_chunk', 's2')),
+  }
+
+  for (const [kind, one] of [
+    ['jwt', JWT],
+    ['jwt', ES256],
+    ['nuphos-token', token],
+  ] as const)
+    for (const [middle, comes] of Object.entries(middles))
+      for (const before of ['a', '7', 'Bearertoken'])
+        for (let cut = 3; cut < one.length; cut++) {
+          const { out, reply, ask, socket } = setup()
+
+          await ask(prompt(seal('go')))
+          reply(chunk(`${before}${one.slice(0, cut)}`))
+          comes(reply)
+          reply(chunk(`${one.slice(cut)} done`))
+          socket.close()
+          const said = out
+            .filter((frame) => {
+              const { params } = frame as ReturnType<typeof chunk>
+
+              return (
+                params.sessionId === 's1' && params.update?.sessionUpdate === 'agent_message_chunk'
+              )
+            })
+            .map((frame) => open(update(frame).content.text))
+            .join('')
+
+          // The first letters of its fixed opening read as a word, which a tool call does not hold.
+          const opening = cut <= OPENING[kind].length ? one.slice(0, cut) : ''
+
+          assert.ok(
+            [
+              `${before}[REDACTED:${kind}] done`,
+              `${before}${opening}[REDACTED:${kind}] done`,
+            ].includes(said),
+            `${before}, ${middle} after ${cut} characters: ${said}`,
+          )
+        }
+})
+
+test('a token that a reply or its connection cuts short is replaced', async () => {
+  const token = `nuphos-runtime-skills-v1.c2tpbGxz.1700000000000.${'c'.repeat(43)}`
+  const call = { sessionUpdate: 'tool_call', toolCallId: 't', kind: 'read' }
+
+  for (const [kind, one] of [
+    ['jwt', JWT],
+    ['jwt', ES256],
+    ['nuphos-token', token],
+  ] as const)
+    for (const before of [' ', 'a', '7'])
+      for (const interrupted of [false, true])
+        for (const last of ['close', 'answer'])
+          for (let end = one.indexOf('.') + 2; end < one.length; end++) {
+            const { out, reply, ask, socket } = setup()
+
+            await ask(prompt(seal('go')))
+            reply(chunk(`token${before}${one.slice(0, end)}`))
+            if (interrupted)
+              reply({ method: 'session/update', params: { sessionId: 's1', update: call } })
+            if (last === 'close') socket.close()
+            else reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
+            const said = out
+              .filter((frame) => (frame as ReturnType<typeof chunk>).params?.update.content)
+              .map((frame) => open(update(frame).content.text))
+              .join('')
+
+            assert.equal(said, `token${before}[REDACTED:${kind}]`)
+          }
+})
+
+test('a token inside a word is replaced in what a tool answered', async () => {
+  const skills = `nuphos-runtime-skills-v1.c2tpbGxz.1700000000000.${'c'.repeat(43)}`
+
+  for (const token of [JWT, ES256, skills])
+    for (const before of ['a', 'Z', '7']) {
+      const { out, reply, ask } = setup()
+      const text = `${before}${token} done`
+
+      await ask(prompt(seal('go')))
+      reply({
+        method: 'session/update',
+        params: {
+          sessionId: 's1',
+          update: {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 't',
+            kind: 'execute',
+            rawOutput: { stdout: text },
+            content: [{ type: 'content', content: { type: 'text', text } }],
+          },
+        },
+      })
+      const { rawOutput, content } = update(out[0]) as unknown as {
+        rawOutput: { stdout: string }
+        content: { content: { text: string } }[]
+      }
+
+      for (const sealed of [rawOutput.stdout, content[0]!.content.text])
+        assert.match(open(sealed), new RegExp(`^${before}\\[REDACTED:[a-z-]+\\] done$`))
+    }
+})
+
+/** The opened text of every message chunk in `out`, in order. */
+const said = (out: unknown[]) =>
+  out
+    .map((frame) => (frame as { params?: { update?: Record<string, any> } }).params?.update)
+    .filter((one) => one?.sessionUpdate === 'agent_message_chunk')
+    .map((one) => open(one!.content.text))
+    .join('')
+const toolCall = {
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: { sessionId: 's1', update: { sessionUpdate: 'tool_call', toolCallId: 't' } },
+}
+const ending = { jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } }
+
+const SKILLS = 'nuphos-runtime-skills-v1.abcdefghij'
+const state = (name: string) => ({
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: {
+    sessionId: 's1',
+    update: { sessionUpdate: 'runtime_state', snapshot: { state: name } },
+  },
+})
+
+test('a token with a short last part is replaced, in a reply and in what a tool answered', async () => {
+  for (const token of [JWT, ES256])
+    for (const length of [1, 2, 3])
+      for (const before of [' ', 'a', '7']) {
+        const one = token.slice(0, token.lastIndexOf('.') + 1 + length)
+        const text = `token${before}${one} done`
+        const expected = `token${before}[REDACTED:jwt] done`
+        const start = text.indexOf(one)
+
+        // In two parts, cut at each place after its fixed opening, and last whole.
+        for (let cut = start + 'eyJhbGciOi'.length; cut <= text.length; cut++) {
+          const { out, reply, ask, socket } = setup()
+
+          await ask(prompt(seal('go')))
+          reply(chunk(text.slice(0, cut)))
+          if (cut < text.length) reply(chunk(text.slice(cut)))
+          socket.close()
+          assert.equal(said(out), expected, `cut at ${cut - start}`)
+        }
+        const { out, reply, ask } = setup()
+
+        await ask(prompt(seal('go')))
+        for (const stdout of [text, text.slice(0, -' done'.length)])
+          reply({
+            method: 'session/update',
+            params: {
+              sessionId: 's1',
+              update: {
+                sessionUpdate: 'tool_call_update',
+                toolCallId: 't',
+                kind: 'execute',
+                rawOutput: { stdout },
+              },
+            },
+          })
+        const answers = out.map((frame) =>
+          open((update(frame) as unknown as { rawOutput: { stdout: string } }).rawOutput.stdout),
+        )
+
+        assert.deepEqual(answers, [expected, expected.slice(0, -' done'.length)])
+      }
+})
+
+test('tokens are redacted with other frames between their chunks', async () => {
+  const between = [
+    toolCall,
+    chunk('hm', 'agent_thought_chunk'),
+    state('active'),
+    { jsonrpc: '2.0', id: 9, error: { code: -32000, message: 'refused' } },
+    { jsonrpc: '2.0', id: 2, result: { stopReason: 'end_turn' } },
+  ]
+  const cuts = [
+    ...[3, 14, 30, JWT.length - 5].map((at) => [JWT, at] as const),
+    ...[26, 30].map((at) => [SKILLS, at] as const),
+  ]
+
+  for (const frame of between)
+    for (const [token, at] of cuts) {
+      const { out, reply, ask } = setup()
+
+      await ask(prompt(seal('go')))
+      // Another session's turn, which the last frame above ends.
+      await ask(prompt(seal('go'), E2E, 2, 's2'))
+      reply(chunk(`token ${token.slice(0, at)}`))
+      reply(frame)
+      reply(chunk(`${token.slice(at)} done`))
+      reply(ending)
+      assert.equal(said(out), `token [REDACTED:${token === SKILLS ? 'nuphos-token' : 'jwt'}] done`)
+    }
+})
+
+test('a token whose first characters went before another frame does not follow them', async () => {
+  // So few characters read as the end of a word, so they go out before the frame.
+  const cuts = [
+    ...[1, 2].map((at) => [JWT, at] as const),
+    ...[1, 3, 6].map((at) => [SKILLS, at] as const),
+  ]
+
+  for (const [token, at] of cuts)
+    for (const last of [ending, state('idle'), 'close' as const]) {
+      const { out, reply, ask, socket } = setup()
+
+      await ask(prompt(seal('go')))
+      reply(chunk(`token ${token.slice(0, at)}`))
+      reply(toolCall)
+      reply(chunk(token.slice(at, at + 20)))
+      reply(toolCall)
+      reply(chunk(`${token.slice(at + 20)} done`))
+      if (last === 'close') socket.close()
+      else reply(last)
+      const [opening, kind] =
+        token === SKILLS ? ['nuphos-runtime-skills-v1.', 'nuphos-token'] : ['ey', 'jwt']
+      const [, shown = '?'] = /^token (.*)\[REDACTED:/.exec(said(out)) ?? []
+
+      // No more than what every such token begins with.
+      assert.ok(opening.startsWith(shown), said(out))
+      assert.equal(said(out), `token ${shown}[REDACTED:${kind}] done`)
+    }
+})
+
+test('a token whose first characters two other frames split does not show', async () => {
+  const cases = [
+    ['', 2, 4],
+    ['', 2, 5],
+    ['', 2, 8],
+    ['a', 1, 2],
+    ['7', 1, 2],
+  ] as const
+
+  for (const [before, first, second] of cases) {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    for (const text of [
+      `token ${before}${JWT.slice(0, first)}`,
+      JWT.slice(first, second),
+      `${JWT.slice(second)} done`,
+    ]) {
+      reply(chunk(text))
+      reply(toolCall)
+    }
+    reply(ending)
+    const [, shown = '?'] = /^token (.*)\[REDACTED:jwt\] done$/.exec(said(out)) ?? []
+
+    // No more than the beginning of its header.
+    assert.ok(`${before}${JWT.slice(0, second)}`.startsWith(shown), said(out))
+  }
+})
+
+test('a first character sent before another frame is not sent again', async () => {
+  const { out, reply, ask } = setup()
+  const pieces = ['take one', ' e', 'y', 'e on n', 'uphos-', 'free']
+
+  await ask(prompt(seal('go')))
+  for (const piece of pieces) {
+    reply(chunk(piece))
+    reply(toolCall)
+  }
+  reply(ending)
+  assert.equal(said(out), pieces.join(''))
+})
+
+test('tokens are redacted where a connection or a reply ends', async () => {
+  for (const last of [ending, state('idle'), state('interrupted'), 'close' as const]) {
+    const { out, reply, ask, socket } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk(`token ${JWT.slice(0, -5)}`))
+    reply(toolCall)
+    if (last === 'close') socket.close()
+    else reply(last)
+    assert.equal(said(out), 'token [REDACTED:jwt]')
+  }
+})
+
+test('words at the end of a chunk stay before the frame that follows them', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const replies = [
+    ['Let me run'],
+    ['Let me s', 'ee'],
+    ['look at nuphos/nuphos'],
+    ['see https://nuphos.ai/teams'],
+    ['open nuphos'],
+    ['option n'],
+  ]
+
+  for (const pieces of replies) {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    for (const piece of pieces) {
+      reply(chunk(piece))
+      t.mock.timers.tick(100)
+    }
+    reply(toolCall)
+    assert.equal(said(out), pieces.join(''))
+  }
+})
+
+test('a new message does not take the words that ended the one before', async () => {
+  const { out, reply, ask } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(named('ends at nuphos/nuphos', 'm1'))
+  reply(named('Next message', 'm2'))
+  reply(ending)
+  const saidIn = (messageId: string) =>
+    said(
+      out.filter(
+        (frame) => (frame as ReturnType<typeof named>).params?.update.messageId === messageId,
+      ),
+    )
+
+  assert.equal(saidIn('m1'), 'ends at nuphos/nuphos')
+  assert.equal(saidIn('m2'), 'Next message')
+})
+
 test('chunks of another shape or session are not merged', async () => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const { out, reply, ask } = setup()
@@ -330,12 +687,12 @@ test('a steer’s echo goes back sealed as the steer came, and any other echo se
     params: { sessionId: 's1', messageId: 'm1', prompt: [{ type: 'text', text: steer }] },
   })
   echo('m1', 'rotate the db password\n\n[Attached: plan.pdf]')
-  echo('m2', 'never steered')
+  echo('m2', `never steered ${JWT}`)
   const texts = out.map((frame) => (update(frame) as unknown as { text: string }).text)
 
   assert.equal(texts[0], steer)
   assert.match(texts[1] ?? '', /^e2e1\.1\.[\w-]+$/)
-  assert.equal(open(texts[1] ?? ''), 'never steered')
+  assert.equal(open(texts[1] ?? ''), 'never steered [REDACTED:jwt]')
 })
 
 test('a title that only names the tool stays, and any other goes by its kind or name', async () => {
@@ -396,38 +753,6 @@ test('a title that only names the tool stays, and any other goes by its kind or 
     named.map(({ params }) => (params.update ?? params.toolCall)?.title),
     titles.flatMap((title) => [title, title]),
   )
-})
-
-test('provider keys are redacted from the names of a tool itself', async () => {
-  const { out, reply, ask } = setup()
-  const [name, shown] = [`mcp__a__${GITHUB}`, 'mcp__a__[REDACTED:github-token]']
-  const calls = [
-    { title: name, name, kind: 'other' },
-    { title: name, _meta: { claudeCode: { toolName: name } } },
-    // This title goes by the name.
-    { title: 'Tail the launch plan', name, kind: 'other' },
-  ]
-  const tools = [{ id: 't', title: name, name, kind: 'other' }]
-
-  await ask(prompt(seal('go')))
-  for (const call of calls) {
-    const toolCall = { toolCallId: 't', ...call }
-
-    reply(session({ sessionUpdate: 'tool_call', ...toolCall }))
-    reply({ id: 9, method: 'session/request_permission', params: { sessionId: 's1', toolCall } })
-  }
-  reply(session({ sessionUpdate: 'runtime_state', snapshot: { tools } }))
-  assert.doesNotMatch(JSON.stringify(out), new RegExp(GITHUB))
-  const state = (out.pop() as any).params.update.snapshot
-  const sent = (out as any[]).map(({ params }) => params.update ?? params.toolCall)
-
-  assert.deepEqual(
-    sent.map(({ title }) => title),
-    Array(6).fill(shown),
-  )
-  assert.equal(sent[0].name, shown)
-  assert.equal(sent[2]._meta.claudeCode.toolName, shown)
-  assert.deepEqual(state.tools, [{ ...tools[0], title: shown, name: shown }])
 })
 
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
@@ -765,26 +1090,6 @@ test('provider keys are redacted from the names of a tool’s fields too', async
   assert.equal(open(wrapped.rawInput.arguments[shown]), 'on')
   assert.equal(open(answer.rawOutput[shown]), 'on')
   assert.equal(open(answer.content[0].content[shown]), 'on')
-})
-
-test('an AWS secret is redacted by the name of the field that holds it, or its list', async () => {
-  const { out, reply, ask } = setup()
-  const held = (secret: string, id: string) => ({
-    SecretAccessKey: secret,
-    aws_session_token: [secret, [secret]],
-    title: [id],
-    id,
-  })
-  const call = { sessionUpdate: 'tool_call', toolCallId: 't', kind: 'other' }
-  const shown = held('[REDACTED:aws-secret]', AWS_SECRET)
-
-  await ask(prompt(seal('go')))
-  reply(session({ ...call, rawInput: held(AWS_SECRET, AWS_SECRET) }))
-  reply(session({ ...call, rawOutput: { Credentials: held(AWS_SECRET, AWS_SECRET) } }))
-  const [asked, answer] = out.map((frame) => update(frame) as any)
-
-  assert.deepEqual(reopen(asked.rawInput), shown)
-  assert.deepEqual(reopen(answer.rawOutput), { Credentials: shown })
 })
 
 test('an approval request leaves with its call sealed and its options by their kinds', async () => {

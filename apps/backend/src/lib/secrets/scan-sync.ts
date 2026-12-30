@@ -50,20 +50,6 @@ export function redactTokenShapesSync(text: string): string {
   return replaceFindings(text, findWithoutCodesSync(text, 'tokenShapes'))
 }
 
-// An AWS secret has no shape of its own, so its field is read together with its name.
-const AWS_SECRET_FIELD =
-  /^(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)$/i
-
-/** What a field's text is read after: its name, when the text says nothing without it. */
-export const nameBefore = (field = '') => (AWS_SECRET_FIELD.test(field) ? `${field}=` : '')
-
-/** `redactTokenShapesSync` for the text a field named `field` holds. */
-export function redactFieldSync(text: string, field?: string): string {
-  const name = nameBefore(field)
-
-  return redactTokenShapesSync(name + text).slice(name.length)
-}
-
 /**
  * The known key shapes in `text` as it is, for text that is read without its codes elsewhere;
  * `joined`: also those joined to a name in front of them. `shapesIn` saves what both ways of
@@ -78,7 +64,7 @@ export function findTokenShapesSync(
 }
 
 /** Reads `text` as it is and also without its terminal codes, like findSecrets. */
-function findWithoutCodesSync(text: string, profile: ScanProfile): SecretFinding[] {
+export function findWithoutCodesSync(text: string, profile: ScanProfile): SecretFinding[] {
   const codeless = codelessView(text)
   const found = findSecretsSync(text, profile)
 

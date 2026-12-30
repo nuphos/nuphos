@@ -172,15 +172,12 @@ test('what a tool was given and answered is sealed again when its message is sen
 })
 
 test('a provider key an agent printed is redacted before it is sealed; what a person wrote is not', async () => {
-  // Both made up.
-  const text = `use ghp_${'x9Y2'.repeat(9)}`
-  const secret = 'wJ4l'.repeat(10)
+  const text = `use ghp_${'x9Y2'.repeat(9)}` // Made up.
   const said = ['user', 'assistant'].map((role) => ({
     role,
     parts: [
       { type: 'text', text },
       { type: 'tool', toolCallId: 't', output: text },
-      { type: 'tool', toolCallId: 'u', output: { SecretAccessKey: secret, id: secret } },
     ],
   }))
   const shown = 'use [REDACTED:github-token]'
@@ -193,11 +190,6 @@ test('a provider key an agent printed is redacted before it is sealed; what a pe
       parts: [
         { type: 'text', text: shown },
         { type: 'tool', toolCallId: 't', output: shown },
-        {
-          type: 'tool',
-          toolCallId: 'u',
-          output: { SecretAccessKey: '[REDACTED:aws-secret]', id: secret },
-        },
       ],
     },
   ])

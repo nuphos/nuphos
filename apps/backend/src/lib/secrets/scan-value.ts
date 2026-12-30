@@ -1,11 +1,26 @@
 import { SEALED_TEXT } from '@/lib/identity/encryption'
 
 import { redactTokenShapesSync } from './scan'
-import { nameBefore, redactFieldSync } from './scan-sync'
+
+// An AWS secret has no shape of its own, so its field is read together with its name, spelled
+// with or without `aws`, underscores or dashes.
+const AWS_SECRET_FIELD = /^(?:aws[-_]?)?(secret[-_]?access[-_]?key|session[-_]?token)$/i
+const nameBefore = (field = '') => {
+  const name = AWS_SECRET_FIELD.exec(field)?.[1]
+
+  return name ? `${name.replace(/[-_]/g, '')}=` : ''
+}
+
+// A field may be named by its key, or by the `name` or `key` beside its `value`.
+const secretField = (object: Record<string, unknown>, key: string) => {
+  const name = /^value$/i.test(key) ? (object.name ?? object.Name ?? object.key ?? object.Key) : key
+
+  return typeof name === 'string' && AWS_SECRET_FIELD.test(name) ? name : undefined
+}
 
 /**
  * `value` with every string in it, property names included, replaced by `change` of it and of the
- * field that holds it.
+ * secret field that holds it, however far above.
  */
 export function mapStrings(
   value: unknown,
@@ -13,22 +28,17 @@ export function mapStrings(
   field?: string,
 ): unknown {
   if (typeof value === 'string') return change(value, field)
-  // The items of a list are read with the name of the field that holds it.
   if (Array.isArray(value)) return value.map((inner) => mapStrings(inner, change, field))
   if (!value || typeof value !== 'object') return value
 
+  const object = value as Record<string, unknown>
+
   return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [change(key), mapStrings(inner, change, key)]),
+    Object.entries(object).map(([key, inner]) => [
+      change(key),
+      mapStrings(inner, change, secretField(object, key) ?? field),
+    ]),
   )
-}
-
-const stringsIn = (value: unknown, field?: string): string[] => {
-  if (typeof value === 'string') return [nameBefore(field) + value]
-  if (Array.isArray(value)) return value.flatMap((item) => stringsIn(item, field))
-
-  return value && typeof value === 'object'
-    ? Object.entries(value).flatMap(([key, inner]) => [key, ...stringsIn(inner, key)])
-    : []
 }
 
 /**
@@ -39,13 +49,21 @@ const stringsIn = (value: unknown, field?: string): string[] => {
  */
 export function redactTokenShapesIn<T extends object>(value: T, sealed = false): T {
   // One scan over the strings as they read, not as JSON encodes them: scanning each alone is slow.
-  const text = stringsIn(value).join('\n')
+  const strings: string[] = []
+
+  mapStrings(value, (inner, field) => {
+    strings.push(nameBefore(field) + inner)
+
+    return inner
+  })
+  const text = strings.join('\n')
 
   if (redactTokenShapesSync(text) === text) return value
 
   return mapStrings(value, (inner, field) => {
     if (sealed && SEALED_TEXT.test(inner)) return inner
+    const name = nameBefore(field)
 
-    return redactFieldSync(inner, field)
+    return redactTokenShapesSync(name + inner).slice(name.length)
   }) as T
 }
