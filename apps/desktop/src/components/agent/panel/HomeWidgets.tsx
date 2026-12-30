@@ -8,7 +8,9 @@ import { GithubCard } from './homeCards'
 import { AddCardButton } from './homeGalleryParts'
 import { HomeGrid } from './homeGrid'
 import { HomeMetricCard } from './homeMetricLive'
-import { DashboardPanelCard, DeletedPinsNotice } from './homePanelCard'
+import { DeletedPinsNotice } from './homePanelCard'
+import { pinKey, runnerKey, withoutPins } from './homePins'
+import { PinnedCard } from './homeRunnerCard'
 import { TeamActivityCard } from './homeTeamCard'
 import {
   GRID_COLUMNS,
@@ -23,12 +25,8 @@ import { useHomeLayout } from './useHomeLayout'
 import { useTeamSize } from './useTeamSize'
 
 import type { HomeCardKind } from './homeCardCatalog'
-import type {
-  HomeGithubCard,
-  HomeLayout,
-  HomeMetricCard as Metric,
-  HomePanel,
-} from './homeWidgetSettings'
+import type { HomePin } from './homePins'
+import type { HomeGithubCard, HomeLayout, HomeMetricCard as Metric } from './homeWidgetSettings'
 
 const newId = () => crypto.randomUUID().slice(0, 8)
 const HIGHLIGHT_MS = 1800
@@ -41,7 +39,7 @@ const versioned = (next: HomeLayout): HomeLayout => ({ ...next, gridVersion: HOM
  * gallery that Add card opens: team activity on or off, any
  * number of pull request and CI cards (each changed later from its own ⋯
  * menu), metric cards about the agents' work, and every pinned dashboard
- * panel as a card. Cards added in the gallery are outlined for a moment
+ * panel or Board runner as a card. Cards added in the gallery are outlined for a moment
  * once it closes.
  * Team activity is left out while the user is the team's only member.
  */
@@ -89,8 +87,14 @@ export function HomeWidgets({
   const setGithub = (github: HomeGithubCard[]) => update({ ...settings, github })
   const metrics = settings.metrics ?? []
   const setMetrics = (next: Metric[]) => update({ ...settings, metrics: next })
-  const togglePanel = (pin: HomePanel) =>
-    update({ ...settings, panels: toggleItem(settings.panels, pin, panelKey) })
+  const runners = settings.runners ?? []
+  const pins: HomePin[] = [...settings.panels, ...runners]
+  const togglePin = (pin: HomePin) =>
+    update(
+      'boardId' in pin
+        ? { ...settings, runners: toggleItem(runners, pin, runnerKey) }
+        : { ...settings, panels: toggleItem(settings.panels, pin, panelKey) },
+    )
   const add = (kind: HomeCardKind, github?: Pick<HomeGithubCard, 'repos' | 'statuses'>) => {
     if (kind === 'panel') return
     const next = addCard(settings, kind, newId(), github)
@@ -103,14 +107,14 @@ export function HomeWidgets({
   }
   const markGone = (key: string) =>
     setGone((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))
-  const removeGone = () =>
-    update({ ...settings, panels: settings.panels.filter((pin) => !gone.has(panelKey(pin))) })
-  const pinFromGallery = (pin: HomePanel) => {
-    const key = `panel:${panelKey(pin)}`
+  const goneCount = pins.filter((pin) => gone.has(pinKey(pin))).length
+  const removeGone = () => update(withoutPins(settings, gone))
+  const pinFromGallery = (pin: HomePin) => {
+    const key = pinKey(pin)
 
-    if (settings.panels.some((p) => panelKey(p) === panelKey(pin))) forget(key)
+    if (pins.some((p) => pinKey(p) === key)) forget(key)
     else added.current = [...added.current, key]
-    togglePanel(pin)
+    togglePin(pin)
   }
   // Closing shows every card added in this visit, the first scrolled into view.
   const setGallery = (open: boolean) => {
@@ -150,16 +154,16 @@ export function HomeWidgets({
           onOpenConversation={onOpenConversation}
         />
       )),
-    ...settings.panels
-      .filter((pin) => !gone.has(panelKey(pin)))
+    ...pins
+      .filter((pin) => !gone.has(pinKey(pin)))
       .map((pin) => (
-        <DashboardPanelCard
-          key={`panel:${panelKey(pin)}`}
+        <PinnedCard
+          key={pinKey(pin)}
           teamId={teamId}
-          onOpenNuphosLink={onOpenNuphosLink}
           pin={pin}
-          onUnpin={() => togglePanel(pin)}
-          onGone={() => markGone(panelKey(pin))}
+          onOpenNuphosLink={onOpenNuphosLink}
+          onUnpin={() => togglePin(pin)}
+          onGone={() => markGone(pinKey(pin))}
         />
       )),
   ].filter((card) => card !== false)
@@ -182,10 +186,7 @@ export function HomeWidgets({
         delayMs={revealAt + 150 * cards.length}
         className="mt-3 flex flex-col items-center gap-2"
       >
-        <DeletedPinsNotice
-          count={settings.panels.filter((pin) => gone.has(panelKey(pin))).length}
-          onRemove={removeGone}
-        />
+        <DeletedPinsNotice count={goneCount} onRemove={removeGone} />
         <AddCardButton onClick={() => setGalleryOpen(true)} />
         <HomeCardGallery
           teamId={teamId}
@@ -201,7 +202,7 @@ export function HomeWidgets({
             update({ ...settings, team: false })
             forget('team')
           }}
-          onTogglePanel={pinFromGallery}
+          onTogglePin={pinFromGallery}
           onReset={home.resetToTeamDefault}
           onSetTeamDefault={() => home.setAsTeamDefault(versioned(settings))}
         />

@@ -1,7 +1,34 @@
 // Turns the fixture refuses, worded as OpenAB reports Claude Code's refusals.
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
+
+// Codex failing its ChatGPT account lookup as the agent session opens, before any prompt
+// reaches the agent: once, for the next session opened after the scenario wrote the flag.
+export function refuseOpening(log) {
+  const flag = `${process.env.E2E_ACP_LOG}.codex-routing-opening`
+
+  if (!existsSync(flag)) return
+  rmSync(flag)
+  log({ event: 'opening-refused' })
+  throw Object.assign(new Error('Internal error: workspace routing discovery failed'), {
+    code: -32603,
+  })
+}
 
 export function refuse(text, outOfUsage, turn) {
+  // The same lookup failing after a tool ran, as it can once Codex refreshes its sign-in.
+  if (text.includes('E2E_CODEX_ROUTING_AFTER_TOOL')) {
+    const update = {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'routing-after-tool',
+      title: 'Run the deploy',
+      status: 'completed',
+    }
+
+    turn.send({ method: 'session/update', params: { sessionId: turn.sessionId, update } })
+    throw Object.assign(new Error('Internal error: workspace routing discovery timed out'), {
+      code: -32603,
+    })
+  }
   // A session limit after the answer began, as Claude Code's adapter ends such a turn.
   if (text.includes('E2E_SESSION_LIMIT') && process.env.E2E_AGENT !== 'second') {
     const update = {

@@ -86,6 +86,10 @@ const said = (error: unknown, pattern: RegExp) => {
   return false
 }
 
+/** Either way Codex's lookup of the ChatGPT account's workspace fails. */
+export const codexAccountLookupFailed = (error: unknown) =>
+  said(error, /\bworkspace routing discovery (?:failed|timed out)\b/u)
+
 /**
  * A failure the user's own setup caused: a conversation too long for the model, a model the
  * endpoint does not serve, an agent CLI that cannot start, or a computer that cannot reach

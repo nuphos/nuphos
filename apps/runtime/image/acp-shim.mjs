@@ -110,19 +110,18 @@ function renameNuphosTools(servers) {
 const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
 
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
-// tool and nests its input where the backend does not read them. The channel tools are put
-// in the shape it reads.
+// tool and nests its input where the backend does not read them. The channel tools are named
+// and put in the shape it reads.
 function grokChannelCall(message) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
   const tool =
     nuphosTools &&
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
     CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${nuphosTools}__${name}`)
-  if (tool)
-    Object.assign(call, {
-      title: `mcp__nuphos-tools__${tool}`,
-      rawInput: call.rawInput.tool_input,
-    })
+  if (tool) {
+    call.name = call.title = `mcp__nuphos-tools__${tool}`
+    call.rawInput = call.rawInput.tool_input
+  }
   return message
 }
 
@@ -221,6 +220,8 @@ export const PROVIDERS = {
     command: ['opencode', 'acp'],
     home: (providerHome, sessionHome, env, session, opened) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // Its errors name the cause only in its log (runShim's readAgentLog).
+      OPENCODE_PRINT_LOGS: '1',
       // Until the conversation allows the folder's own OpenCode settings.
       ...(opened && !opened.ask ? {} : { OPENCODE_DISABLE_PROJECT_CONFIG: '1' }),
       // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
@@ -781,6 +782,27 @@ export function nuphosToolsProblem(servers, timeoutMs = 15_000) {
   })
 }
 
+/** The innermost cause in the `error` field of an ERROR line of OpenCode's log. */
+function openCodeLoggedCause(line) {
+  const start = line.indexOf(' error="')
+  if (start < 0 || !/^timestamp=\S+ level=ERROR /u.test(line)) return
+  const rest = line.slice(start + ' error="'.length)
+  // The quotes inside are escaped, so the first bare one ends the field.
+  const end = rest.search(/(?<!\\)"(?: |$)/u)
+  if (end < 0) return
+  const field = rest.slice(0, end)
+  // Each wrapping error adds a "(cause: …)". Only a named error on one line that ends the field
+  // is taken, so that nothing else of an unexpected shape comes along.
+  const at = field.lastIndexOf('(cause: ')
+  const tail = field.slice(at + '(cause: '.length)
+  if (at < 0 || tail.length > 1000 || tail.includes('\\n')) return
+
+  return /^(\w*Error: .+?)[)\]]+$/u
+    .exec(tail)?.[1]
+    .slice(0, 300)
+    .replace(/\\(["\\])/gu, '$1')
+}
+
 export function runShim({
   provider,
   input = process.stdin,
@@ -792,7 +814,12 @@ export function runShim({
     return spawn(launch.file, launch.args, {
       cwd,
       env,
-      stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
+      stdio: [
+        'pipe',
+        'pipe',
+        provider === 'opencode' ? 'pipe' : 'inherit',
+        ...(handoff ? ['pipe'] : []),
+      ],
       shell: launch.shell,
       windowsHide: true,
     })
@@ -1016,6 +1043,18 @@ export function runShim({
   let warmSession
   let warming
 
+  // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
+  // "OpenCode service failure", and the cause is in its log.
+  let logged
+  const readAgentLog = (stream) =>
+    createInterface({ input: stream }).on('line', (line) => {
+      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+      // It prints its whole log for this; only the extracted cause is passed on.
+      const cause = openCodeLoggedCause(line)
+      if (!cause) return
+      log(`OpenCode error: ${cause}`)
+      logged = { cause, at: Date.now() }
+    })
   const start = async (env, failedStarts = 0) => {
     const previous = agent
 
@@ -1056,6 +1095,7 @@ export function runShim({
       warm,
       folder,
     )
+    if (child.stderr) readAgentLog(child.stderr)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1168,6 +1208,16 @@ export function runShim({
       pendingInstructions.set(sessionId, givenInstructions.get(sessionId))
   }
   const fromAgent = (message) => {
+    if (
+      message.error?.message?.endsWith('OpenCode service failure') &&
+      Date.now() - logged?.at < 5000
+    ) {
+      message = {
+        ...message,
+        error: { ...message.error, message: `${message.error.message}: ${logged.cause}` },
+      }
+      logged = undefined
+    }
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
     if (sessionId) {
@@ -1212,6 +1262,7 @@ export function runShim({
       const now = Date.now()
       const status = message.params.update.status
       if (kind === 'tool_call' && timing.firstToolCallAt === undefined) timing.firstToolCallAt = now
+      if (kind === 'agent_message_chunk') timing.said = message.params.update.content?.text
       if (
         (kind === 'tool_call' || kind === 'tool_call_update') &&
         status === 'in_progress' &&
@@ -1301,6 +1352,14 @@ export function runShim({
       refused.delete(message.id)
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
+      // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent. Only
+      // the provider's status goes in the error: the rest is reply text, which may hold the answer.
+      if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said) {
+        const status = /^Provider said: (HTTP \d{3})\b/mu.exec(timing.said)?.[1]
+        const at = status ? ` (${status})` : ''
+        const details = `Hermes could not finish this turn${at}. Its reply says why.`
+        message.error = { ...message.error, data: { details } }
+      }
       if (timing) {
         if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
         else if (message.error && !timing.error)
