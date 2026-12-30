@@ -1,6 +1,5 @@
 import { isTurnRevoked } from '@/lib/agent/db'
 import { ACCESS_REMOVED_REASON } from '@/lib/agent/devices/local-runtime/protocol'
-import { agentHostAway } from '@/lib/claude-code-preview/openab-acp-connect'
 import { OpenAbConnectionLostError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { RunHandoff } from '@/lib/lifecycle'
 
@@ -33,9 +32,9 @@ export function handedOff(signal: AbortSignal): Promise<typeof HANDED_OFF> {
 }
 
 /**
- * Computer access ending withholds the prompt, closes the runtime connection or refuses the next
- * one. No one pressed Stop, so the run is aborted as if someone had. Unsharing closes the stream
- * before the turn is marked revoked; removing the computer drops the whole connection after it.
+ * Computer access ending withholds the prompt or closes the runtime connection. No one pressed
+ * Stop, so the run is aborted as if someone had. Unsharing closes the stream before the turn is
+ * marked revoked; removing the computer drops the whole connection after it.
  */
 export function stopOnAccessRemoval<T extends { unsent?: boolean; stopReason?: string }>(
   prompt: Promise<T>,
@@ -51,17 +50,16 @@ export function stopOnAccessRemoval<T extends { unsent?: boolean; stopReason?: s
     },
     async (error: unknown) => {
       // A connection lost before the prompt arrives wrapped, as an agent host away.
-      const cause = error instanceof Error && error.cause ? error.cause : error
-      const lost = cause instanceof OpenAbConnectionLostError ? cause : undefined
+      const lost = error instanceof Error && error.cause ? error.cause : error
 
       if (
-        lost?.reason !== ACCESS_REMOVED_REASON &&
-        !((lost || agentHostAway(error)) && (await isTurnRevoked(sessionId, turnKey)))
+        !(lost instanceof OpenAbConnectionLostError) ||
+        (lost.reason !== ACCESS_REMOVED_REASON && !(await isTurnRevoked(sessionId, turnKey)))
       )
         throw error
       state.current().abortController.abort()
 
-      return { stopReason: 'cancelled', unsent: !lost?.admitted }
+      return { stopReason: 'cancelled', unsent: !lost.admitted }
     },
   )
 }
