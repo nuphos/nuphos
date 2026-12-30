@@ -93,8 +93,7 @@ export function ChannelPane({
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
   const lent = { manage: onOpenAgentSettings, agents, id: channelId, title, detail, chat }
   const controls = useBotComposerControls([teamId, bot, botOwned, user, refresh, lent])
-  // An agent's visualizations and follow-up chips seed this chat's composer.
-  // So does a page that opens this chat to ask something, such as a dashboard panel.
+  // An agent's visualizations and chips seed this composer, as does a page opening it to ask.
   const asked = useChannelSeed(channelId)
   const prompt = useLocalPromptSeed(
     restore ?? asked,
