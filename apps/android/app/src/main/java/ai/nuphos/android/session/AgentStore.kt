@@ -645,7 +645,8 @@ class AgentStore(
         val id = row.sessionId
         val running = CatchUp(chat)
         catchUps[id] = running
-        storeScope.launch {
+        // Not Main.immediate: a read that ends without suspending must not show its row before [channels] is set.
+        storeScope.launch(Dispatchers.Main) {
             val limit = launch {
                 delay(PREVIEW_HOLD_MS)
                 if (catchUps[id] !== running) return@launch
