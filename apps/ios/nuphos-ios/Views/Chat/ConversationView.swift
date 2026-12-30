@@ -718,7 +718,7 @@ struct UserBubble: View {
     @State private var photos: [URL] = []
 
     private var attachments: AttachmentRefs {
-        AttachmentRefs(inlineImages: images.count, groups: transfers.map { $0.files.map(\.fileName) })
+        AttachmentRefs(photos: images.count, transfers: transfers)
     }
 
     #if canImport(UIKit)
@@ -729,8 +729,7 @@ struct UserBubble: View {
     private func inlineThumbnails(_ referenced: Set<AttachmentRefs.Ref>) -> [AttachmentRefs.Ref: AttachmentImage] {
         var found: [AttachmentRefs.Ref: AttachmentImage] = [:]
         #if canImport(UIKit)
-        for ref in referenced where ref.kind == .image && ref.number <= images.count {
-            let url = images[ref.number - 1]
+        for (ref, url) in zip(attachments.inlineRefs, images) where referenced.contains(ref) {
             // Decoding on every body evaluation would repeat while scrolling.
             if let cached = Self.thumbnailCache.object(forKey: url as NSString) {
                 found[ref] = cached
@@ -762,7 +761,7 @@ struct UserBubble: View {
 
     private func openReference(_ url: URL) {
         guard let ref = AttachmentRefs.Ref(url: url) else { return }
-        if ref.kind == .image, ref.number <= images.count { openPhoto(ref.number - 1) } else { openingRef = ref }
+        if let index = attachments.inlineRefs.firstIndex(of: ref) { openPhoto(index) } else { openingRef = ref }
     }
 
     var body: some View {
@@ -783,10 +782,11 @@ struct UserBubble: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(Array(images.enumerated()), id: \.offset) { index, url in
+                            let ref = attachments.inlineRefs[index]
                             Button { openPhoto(index) } label: {
                                 DataURLImage(url: url)
                                     .frame(width: 84, height: 84)
-                                    .modifier(AttachmentTileShape(badge: referenced.contains(.init(.image, index + 1)) ? index + 1 : nil))
+                                    .modifier(AttachmentTileShape(badge: referenced.contains(ref) ? ref.number : nil))
                             }
                             .buttonStyle(.plain)
                         }
@@ -797,10 +797,14 @@ struct UserBubble: View {
             }
             if let session {
                 ForEach(Array(transfers.enumerated()), id: \.element.groupId) { index, transfer in
-                    TransferCard(groupId: transfer.groupId, fromUser: true, session: session, names: transfer.files.map(\.fileName))
-                        .referencing(AttachmentReferences(refs: attachments, groups: index..<index + 1, referenced: referenced,
-                                                          opening: $openingRef) { thumbnails[$0] = $1 },
-                                     sizes: transfer.sizes)
+                    // Nothing is left to draw when the message shows every file itself.
+                    if transfer.shownInline.isEmpty || !transfer.cardFiles.isEmpty {
+                        TransferCard(groupId: transfer.groupId, fromUser: true, session: session, names: transfer.cardFiles.map(\.fileName),
+                                     shownInline: transfer.shownInline)
+                            .referencing(AttachmentReferences(refs: attachments, groups: index..<index + 1, referenced: referenced,
+                                                              opening: $openingRef) { thumbnails[$0] = $1 },
+                                         sizes: transfer.sizes)
+                    }
                 }
             }
             if !text.isEmpty {
