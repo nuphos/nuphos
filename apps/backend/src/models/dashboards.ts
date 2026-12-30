@@ -48,6 +48,8 @@ export type NuphosDashboard = {
   /** Set exactly when `cadence` is; the sweeper claims the dashboard once it is due. */
   nextRefreshAt?: Date
   lastScheduledRefreshAt?: Date
+  /** Set once it has been copied into the Board with the same id. */
+  convertedAt?: Date
   /** `personal`: only `createdBy` can read or change it. Absent: shared with the team,
    *  as every dashboard was before visibility existed. */
   visibility?: DashboardVisibility
