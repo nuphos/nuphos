@@ -293,8 +293,9 @@ RUN install -d -o node -g node -m 755 /workspace
 
 COPY --chmod=755 runtime-start.sh /usr/local/bin/nuphos-runtime-start
 WORKDIR /home/node
+# A joined container runs the agent host, which starts openab only once it has an agent.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD pgrep -x openab || exit 1
+  CMD pgrep -x openab || pgrep -f '[h]ost.mjs' || exit 1
 # In the entrypoint so a replaced command still runs it.
 ENTRYPOINT ["tini", "--", "/usr/local/bin/nuphos-runtime-start"]
 CMD ["openab", "run", "-c", "/etc/openab/config.toml"]

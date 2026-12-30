@@ -198,7 +198,8 @@ test('cardLabel names each kind of card', () => {
 
   assert.equal(cardLabel(layout, 'team'), 'Team activity')
   assert.equal(cardLabel(layout, 'gh:x'), 'CI · Failing')
-  assert.equal(cardLabel(layout, 'panel:d/p'), 'Dashboard panel')
+  assert.equal(cardLabel(layout, 'panel:d/p'), 'Pinned panel')
+  assert.equal(cardLabel(layout, 'runner:b/r'), 'Pinned panel')
   // A metric card's grip reads by its title, never its key.
   assert.equal(cardLabel(layout, 'metric:streak:m1'), 'Streak')
   assert.equal(cardLabel(layout, 'metric:runtime-mix:m2'), 'Runtime mix')

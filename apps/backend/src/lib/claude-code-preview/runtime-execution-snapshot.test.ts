@@ -300,3 +300,23 @@ test('a last failure message is masked like the other failure sentences', () => 
     '401 Unauthorized: Incorrect API key provided.',
   )
 })
+
+test('lastOutcome names the program’s own words only for a failure Nuphos cannot explain', () => {
+  const saidFor = (message: string) => {
+    const parsed = parseSessionExecutionState({
+      ...lifecycleSnapshot([]),
+      state: 'idle',
+      phase: 'failed',
+      lastOutcome: { result: null, error: { code: -32603, message } },
+    })
+
+    return (parsed.lastOutcome as { error: { said?: string } }).error.said
+  }
+
+  expect(saidFor('**Internal Error** (code: -32603)\nProvider is not configured: acme-cloud')).toBe(
+    'Provider is not configured: acme-cloud',
+  )
+  expect(saidFor('write failed: ENOSPC')).toBeUndefined()
+  expect(saidFor('**Internal Error** (code: -32603)\nInternal error')).toBeUndefined()
+  expect(saidFor('The Nuphos tools could not start: the bridge exited.')).toBeUndefined()
+})

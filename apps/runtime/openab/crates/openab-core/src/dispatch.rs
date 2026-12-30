@@ -767,6 +767,14 @@ async fn dispatch_batch(
     );
     let created_now = match keep_alive_while(adapter.as_ref(), &dispatch_channel, start).await {
         Ok(created) => created,
+        // A Stop ends the start itself: that turn was stopped, it did not fail.
+        Err(_) if target.stopped_since(&session_key, dispatch_start).await => {
+            info!("turn stopped while its session was starting");
+            let _ = adapter
+                .send_terminal_message(&dispatch_channel, "", Some("cancelled"))
+                .await;
+            return;
+        }
         Err(e) => {
             error!("pool error in dispatch_batch: {e}");
             report_session_failure(adapter, &dispatch_channel, &e).await;
@@ -1759,6 +1767,23 @@ mod tests {
         );
         assert!(recorder.failed.lock().unwrap().is_empty());
         assert!(recorder.sent.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_start_ended_by_stop_ends_the_turn_as_cancelled() {
+        let mock = Arc::new(MockDispatchTarget::new());
+        mock.stopped.store(true, Ordering::SeqCst);
+        *mock.ensure_err.lock().unwrap() =
+            Some(anyhow::anyhow!("Stopped before the agent started").into());
+
+        let recorder = run_one_message("acp", mock.clone()).await;
+
+        assert!(mock.calls().is_empty(), "the prompt never runs");
+        assert_eq!(
+            *recorder.ended.lock().unwrap(),
+            vec![(String::new(), Some("cancelled".to_string()))],
+        );
+        assert!(recorder.failed.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

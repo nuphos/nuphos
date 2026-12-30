@@ -34,7 +34,9 @@ For a program started as `/usr/local/bin/my-agent --acp`, enter
 
 <Note>
   The program starts with an empty home folder, so it does not see your own
-  configuration files. Pass any key it needs as an environment variable.
+  configuration files. Pass any key it needs as an environment variable, or, if
+  the program has a variable for its config folder, set that to the folder's full
+  path. When a turn fails, you see the program's own error.
 </Note>
 
 ## Safety
