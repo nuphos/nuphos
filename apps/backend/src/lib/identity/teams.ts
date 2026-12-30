@@ -17,7 +17,8 @@ export async function getTeamMembership(
   userId: string,
   teamId: string,
 ): Promise<TeamMembership | null> {
-  if (!inTokenTeamScope(teamId)) return null
+  // Team data is matched by the id as a string, so only the lowercase id names a team.
+  if (teamId !== teamId.toLowerCase() || !inTokenTeamScope(teamId)) return null
 
   return getNuphosTeamMembership(userId, teamId)
 }

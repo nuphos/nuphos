@@ -138,7 +138,11 @@ conversationParticipantsRoutes.handle('agent.conversations.participants.create',
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
   const userIds = Array.isArray(body.userIds)
     ? Array.from(
-        new Set(body.userIds.filter((id): id is string => typeof id === 'string' && id.length > 0)),
+        new Set(
+          body.userIds
+            .filter((id): id is string => typeof id === 'string' && id.length > 0)
+            .map((id) => id.toLowerCase()),
+        ),
       )
     : null
 
