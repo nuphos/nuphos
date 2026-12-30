@@ -14,10 +14,10 @@ function job(name) {
 
 const group = job('e2e').match(/^ {4}concurrency:\n {6}group: (.+)$/mu)?.[1] ?? ''
 
-// Pull requests share a bounded number of e2e machines (#4152): three lanes for each part.
-test('e2e pull request runs spread over three lanes per part, by run_id modulo 3', () => {
+// Pull requests share a bounded number of e2e machines (#4152): six lanes for each part.
+test('e2e pull request runs spread over six lanes per part, by run_id modulo 6', () => {
   assert.match(job('changes'), /^ {6}e2e_lane: \$\{\{ steps\.lane\.outputs\.lane \}\}$/mu)
-  assert.match(job('changes'), /echo "lane=\$\(\(GITHUB_RUN_ID % 3 \+ 1\)\)" >> "\$GITHUB_OUTPUT"/u)
+  assert.match(job('changes'), /echo "lane=\$\(\(GITHUB_RUN_ID % 6 \+ 1\)\)" >> "\$GITHUB_OUTPUT"/u)
   assert.match(group, /needs\.changes\.outputs\.e2e_lane/u)
   assert.doesNotMatch(group, /endsWith\(github\.run_id/u)
   assert.match(group, /\}\}-\$\{\{ matrix\.part \}\}$/u)
