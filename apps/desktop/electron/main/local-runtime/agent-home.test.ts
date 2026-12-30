@@ -440,37 +440,46 @@ test('the computer’s own Hermes takes the terminal’s provider with its login
   prepareAgentHome('hermes', dir, f.dir, f.env)
   assert.equal(config(), 'model:\n  provider: zai\n')
   assert.equal(await homeLogin('hermes', home), true)
+})
 
+test('the computer’s own Hermes takes a terminal `model` section only when it is whole by itself', async (t) => {
+  const f = ownerLogins(t, ['.hermes/auth.json'])
+  const dir = path.join(f.dir, 'own')
+  const home = path.join(dir, 'hermes-home')
   const file = path.join(home, '.hermes', 'config.yaml')
-  const terminal = (model: string) => {
+  const config = () => (existsSync(file) ? readFileSync(file, 'utf8') : '')
+  const terminal = (settings: string) => {
     writeFileSync(
       path.join(f.owner, '.hermes', 'config.yaml'),
-      `model:\n  provider: custom\n${model}`,
+      `model:\n  provider: custom\n${settings}`,
     )
     rmSync(file, { force: true })
     prepareAgentHome('hermes', dir, f.dir, f.env)
   }
 
-  // Only the choice of provider, model, endpoint and API mode is taken.
-  terminal(
-    '  default: local\n  base_url: https://models.example/v1\n  api_mode: chat_completions\n  extra: made-up\n',
-  )
-  assert.equal(
-    config(),
-    'model:\n  provider: custom\n  default: local\n  base_url: https://models.example/v1\n  api_mode: chat_completions\n',
-  )
-
-  // A section that needs more than that is not copied: this home signs in itself.
-  for (const model of [
+  // A section that needs more than it holds is not copied: this home signs in itself.
+  for (const settings of [
     '  api_key: made-up\n',
     '  api: made-up\n',
+    '  key_env: MADE_UP\n',
+    '  api_key_env: MADE_UP\n',
+    '  auth_mode: made-up\n',
     '  default:\n    model: local\n    api_key: made-up\n',
     '  base_url: https://someone:made-up@models.example/v1\n',
-    '  base_url: https://models.example/v1?key=made-up\n',
+    '  api_base: https://models.example/v1?key=made-up\n',
   ]) {
-    terminal(model)
-    assert.doesNotMatch(existsSync(file) ? config() : '', /made-up|provider/, model)
+    terminal(settings)
+    assert.doesNotMatch(config(), /made.up|provider/i, settings)
     assert.equal(await homeLogin('hermes', home), false)
+  }
+
+  // Either name of the model and of the endpoint is kept.
+  for (const settings of [
+    '  default: local\n  base_url: https://models.example/v1\n  api_mode: chat_completions\n',
+    '  name: local\n  api_base: http://localhost:8000/v1\n  context_length: 32000\n',
+  ]) {
+    terminal(settings)
+    assert.equal(config(), `model:\n  provider: custom\n${settings}`)
   }
 })
 
