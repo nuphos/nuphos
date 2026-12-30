@@ -4,6 +4,7 @@ import { agentConversations } from '@/lib/agent/db/shared'
 import { db } from '@/lib/db'
 import { logError } from '@/lib/observability'
 import { redactSecrets } from '@/lib/secrets/scan'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { Collection, Filter } from 'mongodb'
@@ -24,6 +25,7 @@ export type DeviceExecAuditEntry = {
   origin: AgentSessionOrigin
   teamId: string
   sessionId: string
+  /** Empty in an end-to-end encrypted team: only its conversation keeps the command, sealed. */
   command: string
   commandRedacted: boolean
   requestedAt: Date
@@ -91,7 +93,10 @@ export async function buildDeviceExecAuditEntry(
 /** Best effort: an audit write failure must never fail the command it describes. */
 export async function recordDeviceExecAudit(input: DeviceExecAuditInput): Promise<void> {
   try {
-    const entry = await buildDeviceExecAuditEntry(input)
+    const { plaintextTurns } = await teamCapabilities(input.teamId)
+    const entry = await buildDeviceExecAuditEntry(
+      plaintextTurns ? input : { ...input, command: '' },
+    )
 
     if (input.operationId) {
       // `$type` matches the partial index's filter; without it the planner cannot use the index.

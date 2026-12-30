@@ -104,6 +104,16 @@ while IFS= read -r line; do
 done
 "##;
 
+    /// Answers `initialize` only once an `answer` file appears in its working directory.
+    const SLOW_AGENT: &str = r##"#!/bin/sh
+IFS= read -r line
+id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
+: > asked
+while [ ! -f answer ]; do sleep 0.05; done
+printf '{"jsonrpc":"2.0","id":%s,"result":{}}\n' "$id"
+read -r line
+"##;
+
     struct Fixture {
         _dir: tempfile::TempDir,
         script: String,
@@ -216,5 +226,27 @@ done
             "surfaced instead: {shown}"
         );
         assert_eq!(fixture.helper_pids().len(), 1);
+    }
+
+    /// A cold start on a loaded machine can take far longer than an ordinary request.
+    #[tokio::test]
+    async fn waits_for_an_agent_that_takes_100s_to_initialize() {
+        let fixture = Fixture::new(0, "");
+        std::fs::write(&fixture.script, SLOW_AGENT).unwrap();
+        let dir = std::path::Path::new(&fixture.working_dir);
+        let agent = fixture.agent();
+
+        let (conn, ()) = tokio::join!(spawn_initialized(&agent, &FAST), async {
+            while !dir.join("asked").exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            // Skip the wait on tokio's clock instead of sleeping through it.
+            tokio::time::pause();
+            tokio::time::advance(Duration::from_secs(100)).await;
+            tokio::time::resume();
+            std::fs::write(dir.join("answer"), "").unwrap();
+        });
+
+        assert!(conn.expect("a slow agent should still start").alive());
     }
 }

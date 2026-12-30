@@ -26,9 +26,11 @@ export function firstLine(text: string): string {
     .map((line) => line.trim())
     .find((line) => line && !line.startsWith('```'))
 
+  // Cut before the marks go, with room for a link's URL; a URL the cut ends goes too.
   return (line ?? '')
+    .slice(0, 2_000)
     .replace(/^(#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/, '')
-    .replace(/\]\([^)]*\)/g, '')
+    .replace(/\]\([^)]*(?:\)|$)/g, '')
     .replace(/!?\[|\]/g, '')
     .replace(/(\*\*|__|~~|`)/g, '')
     .trim()

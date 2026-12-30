@@ -43,12 +43,22 @@ nonisolated enum TeamTextTransport {
 
     typealias Send = @MainActor (URLRequest) async throws -> (Data, URLResponse)
 
+    /// Posted on the main actor when the backend refuses a request until the account accepts the AI data notice.
+    static let noticeRequired = Notification.Name("ai.nuphos.notice-required")
+
+    /// Posts `noticeRequired` when an answer names the notice.
+    @MainActor static func checkNotice(_ status: Int?, _ data: Data) {
+        guard status == 403, NuphosAPI.errorCode(data).code == "ai_consent_required" else { return }
+        NotificationCenter.default.post(name: noticeRequired, object: nil)
+    }
+
     /// `send` for a request that may carry a conversation's text.
     static func data(
         for request: URLRequest, send: @escaping Send = { try await URLSession.shared.data(for: $0) }
     ) async throws -> (Data, URLResponse) {
         do {
             let (data, response) = try await send(sealed(request, send: send))
+            await checkNotice((response as? HTTPURLResponse)?.statusCode, data)
             return (try await opened(data, for: request, send: send), response)
         } catch let refused as Refused {
             let response = HTTPURLResponse(
@@ -138,7 +148,10 @@ nonisolated enum TeamTextTransport {
         ask.setValue("application/json", forHTTPHeaderField: "accept")
         let (data, response) = try await send(ask)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw Refused(status: status, body: data) }
+        guard (200..<300).contains(status) else {
+            await checkNotice(status, data)
+            throw Refused(status: status, body: data)
+        }
         guard let reply = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw URLError(.cannotParseResponse) }
         guard (reply["encryption"] as? [String: Any])?["state"] as? String ?? "off" != "off" else { return false }
         await TeamKeys.shared.markEncrypted(teamId)

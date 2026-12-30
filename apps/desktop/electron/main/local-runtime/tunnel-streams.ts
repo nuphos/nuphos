@@ -83,3 +83,15 @@ export function connectionOf(
 
   return superseded ? 'superseded' : 'reconnecting'
 }
+
+/**
+ * Calls `ended` when the socket closes, with the close code. Node 22 before 22.24 fires no
+ * `close` when the handshake fails, only `error` on the unopened socket, so that ends it too:
+ * `ended` can run twice and must ignore the second call.
+ */
+export function onSocketEnd(socket: SocketLike, ended: (code?: number) => void): void {
+  socket.addEventListener('close', (event) => ended(event.code))
+  socket.addEventListener('error', () => {
+    if (socket.readyState === 0) ended()
+  })
+}

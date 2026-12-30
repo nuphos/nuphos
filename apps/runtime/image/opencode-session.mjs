@@ -51,10 +51,14 @@ import { cmdShell } from './cmd-shell.mjs'
 // they are told those denials again. Where the config cannot be read, the shell, edits, web
 // fetches and Nuphos tools still ask, and no rules are added for the servers, so the person's
 // own rules decide. 2.x never shows its config that way, so there a plugin adds the servers'
-// asks ahead of the person's rules.
+// asks ahead of the person's rules, and writes what they say of the shell, edits and web fetches
+// again after the content's `ask`, so their `deny` stays.
 
 // A directory beside this module: 2.x loads no plugin given as a file.
 const MCP_ASK_PLUGIN = new URL('opencode-mcp-ask', import.meta.url).href
+
+// The resource of an ask that plugin is to find. It matches as `*` does, and nobody writes it.
+const PLUGIN_ASK = '*'.repeat(9)
 
 const RULES = {
   bash: 'ask',
@@ -97,7 +101,7 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
   for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
-    permission[key] = action
+    permission[key] = byPlugin && BUILT_IN.includes(key) ? { [PLUGIN_ASK]: action } : action
   }
   if (hidden.length) {
     const skill =
@@ -110,10 +114,14 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   }
   const content =
     theirs && !byPlugin ? afterServerAsks(config, permission, prefixes, theirs) : undefined
-  const plugin =
-    byPlugin && external.length
-      ? { plugin: [...(config.plugin ?? []), [MCP_ASK_PLUGIN, { prefixes: external }]] }
-      : {}
+  const plugin = byPlugin
+    ? {
+        plugin: [
+          ...(config.plugin ?? []),
+          [MCP_ASK_PLUGIN, { prefixes: external, ask: PLUGIN_ASK }],
+        ],
+      }
+    : {}
   return {
     OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, ...plugin, permission }),
   }

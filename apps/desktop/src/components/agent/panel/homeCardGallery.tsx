@@ -9,8 +9,9 @@ import { focusTile, moveTileFocus, useAnnouncement } from './homeGalleryKeys'
 import { GalleryCards, GalleryHeader, GalleryPanels, GalleryRail } from './homeGalleryParts'
 import { GalleryGithubSetup } from './homeGallerySetup'
 
+import type { HomeGithubCard, HomeLayout } from '../../../types/team.ts'
 import type { HomeCardEntry, HomeCardFilter, HomeCardKind } from './homeCardCatalog'
-import type { HomeGithubCard, HomeLayout, HomePanel } from '../../../types/team.ts'
+import type { HomePin } from './homePins'
 
 const POPUP =
   '@container flex h-[min(640px,calc(100vh-120px))] w-full max-w-[880px] flex-col overflow-hidden rounded-xl border border-main bg-elevated text-main shadow-[0_18px_50px_#00000066] outline-none transition-[opacity,transform] duration-[var(--modal-open-dur)] ease-[var(--modal-ease)] data-[ending-style]:scale-[var(--modal-scale-close)] data-[ending-style]:opacity-0 data-[ending-style]:duration-[var(--modal-close-dur)] data-[starting-style]:scale-[var(--modal-scale)] data-[starting-style]:opacity-0 motion-reduce:transition-none'
@@ -35,7 +36,7 @@ export function HomeCardGallery({
   isTeamAdmin,
   onAdd,
   onRemove,
-  onTogglePanel,
+  onTogglePin,
   onReset,
   onSetTeamDefault,
 }: {
@@ -52,7 +53,7 @@ export function HomeCardGallery({
   onAdd: (kind: HomeCardKind, github?: Pick<HomeGithubCard, 'repos' | 'statuses'>) => void
   /** Takes off a kind that is on or off, such as team activity. */
   onRemove: (kind: HomeCardKind) => void
-  onTogglePanel: (pin: HomePanel) => void
+  onTogglePin: (pin: HomePin) => void
   onReset: () => void
   onSetTeamDefault: () => void
 }) {
@@ -129,8 +130,8 @@ export function HomeCardGallery({
                 {view === 'panel' && (
                   <GalleryPanels
                     teamId={teamId}
-                    selected={layout.panels}
-                    onToggle={onTogglePanel}
+                    layout={layout}
+                    onToggle={onTogglePin}
                     onBack={() => backTo('panel')}
                   />
                 )}

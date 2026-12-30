@@ -10,6 +10,7 @@ import Foundation
         await anOlderNoticeFromTheBackendStillLetsTheUserAgree()
         await localFilesAreClearedWithTheDrafts()
         await theWidgetIsClearedWithTheDrafts()
+        await aChoiceMadeWhileLoadingStands()
         await aLateRefreshCannotOverwriteAnotherAccount()
         await expiredSelectionKeepsOtherAccounts()
         await addingAndCancelingPreservesTheOriginalSession()
@@ -176,8 +177,55 @@ import Foundation
         await signIn(session, as: "alice")
         AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: false) }
         let clears = TransferFiles.clears
+        let forgets = BotShareSuggestions.forgets
         try! await session.setAIConsent(accepted: false)
         precondition(TransferFiles.clears == clears + 1, "local files are cleared with the drafts")
+        precondition(BotShareSuggestions.forgets == forgets + 1, "share suggestions are cleared with the drafts")
+
+        // The same choice made on another device.
+        AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: true) }
+        try! await session.setAIConsent(accepted: true)
+        LaunchCache.user = .init(user: session.user!, aiConsentVersion: AccountAPI.aiConsentVersion)
+        let kept = (ComposerDrafts.clears, TransferFiles.clears, BotShareSuggestions.forgets)
+        await session.loadAIConsent()
+        precondition(session.aiConsentAccepted && LaunchCache.user != nil
+            && (ComposerDrafts.clears, TransferFiles.clears, BotShareSuggestions.forgets) == kept, "an accepted answer keeps them")
+        AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: false) }
+        await session.loadAIConsent()
+        precondition(ComposerDrafts.clears == kept.0 + 1, "a loaded answer clears the drafts")
+        precondition(LaunchCache.user == nil, "a loaded answer clears the launch cache")
+        precondition(TransferFiles.clears == kept.1 + 1, "a loaded answer clears local files")
+        precondition(BotShareSuggestions.forgets == kept.2 + 1, "a loaded answer clears share suggestions")
+
+        // The answer after an update that shows a new notice: not agreed to yet, not turned off.
+        await session.loadAIConsent()
+        precondition(ComposerDrafts.clears == kept.0 + 1, "a notice not agreed to yet keeps the drafts")
+        AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: false, declined: true) }
+        await session.loadAIConsent()
+        precondition((ComposerDrafts.clears, TransferFiles.clears, BotShareSuggestions.forgets) == (kept.0 + 2, kept.1 + 2, kept.2 + 2),
+            "an answer that it was turned off clears local data, whatever was known before")
+        AccountAPI.consentReply = nil
+        AccountAPI.sentConsent = nil
+    }
+
+    private static func aChoiceMadeWhileLoadingStands() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        for choice in [false, true] {
+            let session = AuthSession()
+            await signIn(session, as: "alice")
+            AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: !choice) }
+            await session.loadAIConsent()
+            var answer: CheckedContinuation<AccountAPI.Consent, Error>?
+            AccountAPI.consentReply = { _ in try await withCheckedThrowingContinuation { answer = $0 } }
+            let loading = Task { await session.loadAIConsent() }
+            while answer == nil { await Task.yield() }
+            AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: choice) }
+            try! await session.setAIConsent(accepted: choice)
+            answer!.resume(returning: .init(version: AccountAPI.aiConsentVersion, accepted: !choice))
+            await loading.value
+            precondition(session.aiConsentAccepted == choice, "the choice stands: \(choice)")
+        }
         AccountAPI.consentReply = nil
         AccountAPI.sentConsent = nil
     }

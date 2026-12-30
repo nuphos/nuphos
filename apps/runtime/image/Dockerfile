@@ -210,7 +210,7 @@ COPY --from=openab /usr/local/bin/openab /usr/local/bin/openab
 
 # The `nuphos agent` host from that CLI release. A container given NUPHOS_JOIN_TOKEN runs
 # it instead of openab and joins Nuphos as a computer, like any other (runtime-start.sh).
-ARG NUPHOS_AGENT_VERSION=0.37.2
+ARG NUPHOS_AGENT_VERSION=0.43.3
 RUN arch=$(case "$(dpkg --print-architecture)" in amd64) echo x64 ;; *) dpkg --print-architecture ;; esac) \
  && asset="nuphos-agent-linux-${arch}.tar.gz" \
  && base="https://github.com/nuphos/nuphos/releases/download/cli-v${NUPHOS_AGENT_VERSION}" \
@@ -293,8 +293,9 @@ RUN install -d -o node -g node -m 755 /workspace
 
 COPY --chmod=755 runtime-start.sh /usr/local/bin/nuphos-runtime-start
 WORKDIR /home/node
+# A joined container runs the agent host, which starts openab only once it has an agent.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD pgrep -x openab || exit 1
+  CMD pgrep -x openab || pgrep -f '[h]ost.mjs' || exit 1
 # In the entrypoint so a replaced command still runs it.
 ENTRYPOINT ["tini", "--", "/usr/local/bin/nuphos-runtime-start"]
 CMD ["openab", "run", "-c", "/etc/openab/config.toml"]

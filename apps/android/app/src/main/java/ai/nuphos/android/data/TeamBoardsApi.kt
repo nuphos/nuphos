@@ -6,6 +6,8 @@ import ai.nuphos.android.model.TeamBoardFolder
 import ai.nuphos.android.model.TeamBoardFoldersEnvelope
 import ai.nuphos.android.model.TeamBoardItem
 import ai.nuphos.android.model.TeamBoardItemsEnvelope
+import ai.nuphos.android.model.TeamBoardRunner
+import ai.nuphos.android.model.TeamBoardRunnersEnvelope
 import ai.nuphos.android.model.TeamBoardSummary
 import ai.nuphos.android.model.TeamBoardsEnvelope
 
@@ -54,6 +56,17 @@ internal class TeamBoardsApi(
 
     suspend fun deleteItem(boardId: String, itemId: String, version: Int) {
         send("DELETE", item(boardId, itemId), JsonValue.obj("version" to JsonValue.Number(version.toDouble())))
+    }
+
+    /** No runners from a backend older than them. */
+    suspend fun runners(boardId: String): List<TeamBoardRunner> = try {
+        read<TeamBoardRunnersEnvelope>("GET", "${board(boardId)}/runners").runners
+    } catch (e: AgentChatApi.Conflict.Other) {
+        if (isMissingRoute(e)) emptyList() else throw e
+    }
+
+    suspend fun runRunner(boardId: String, runnerId: String) {
+        send("POST", "${board(boardId)}/runners/${segment(runnerId)}/run", null)
     }
 
     companion object {

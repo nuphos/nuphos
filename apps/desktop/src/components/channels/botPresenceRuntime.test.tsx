@@ -26,6 +26,10 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'The conversation is too long for the model',
     ],
     ['Conversation history too large to compact', 'The conversation is too long for the model'],
+    [
+      'Session too large to compact - context exceeds model limit even after stripping media',
+      'The conversation is too long for the model',
+    ],
     ['API Error: Unable to connect to API (ECONNRESET)', 'Couldn’t reach the model provider'],
     [
       '**Internal Error** (code: -32603)\nInternal error: Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly.\n> {"errorName":"APIError","service":"session"}',
@@ -123,7 +127,7 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
   assert.equal(failedReplyNotice(failed('x'), false)?.kind, 'failed')
 })
 
-test("the Bot's owner picks another runtime from the notice, unless the chat is too long", () => {
+test("the Bot's owner picks another runtime from the notice, also when the chat is too long", () => {
   let opened = 0
   const here = { id: 'a', provider: 'codex' as const, label: 'A' }
   const runtime = {
@@ -139,7 +143,7 @@ test("the Bot's owner picks another runtime from the notice, unless the chat is 
 
   assert.equal(notice('Authentication required')?.pickRuntime, true)
   assert.equal(notice('Authentication required', false)?.pickRuntime, undefined)
-  assert.equal(notice('prompt is too long')?.pickRuntime, undefined)
+  assert.equal(notice('prompt is too long')?.pickRuntime, true)
   // Nothing to move to: the button leads to where one is added.
   const alone = notice('Authentication required', true, { ...runtime, options: [instance('a')] })
 
@@ -168,4 +172,23 @@ test('a resting, working or unreachable Bot gets no failure notice', () => {
   )
   assert.equal(failedReplyNotice(failed('x', { state: 'disconnected' }), true), undefined)
   assert.equal(failedReplyNotice(failed('x', { state: 'unsupported' }), true), undefined)
+})
+
+// A custom agent's program is the owner's own: only its words say what to fix.
+test("the owner of a Bot on a custom agent sees the program's error and where its sign-in goes", () => {
+  const said = 'turn failed: Provider is not configured: acme-cloud'
+  const state = {
+    ...failed(said),
+    lastOutcome: { error: { message: `**Internal Error** (code: -32603)\n${said}`, said } },
+  } as never
+  const runtime = (provider: string) => ({ value: { id: 'a', provider, label: 'A' } }) as never
+  const custom =
+    'Couldn’t reply: turn failed: Provider is not configured: acme-cloud\nEach conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.'
+  const hidden = 'Couldn’t reply: Something went wrong'
+
+  assert.equal(failedReplyNotice(state, true, runtime('custom'))?.text, custom)
+  assert.equal(failedReplyNotice(state, false, runtime('custom'))?.text, hidden)
+  assert.equal(failedReplyNotice(state, true, runtime('claude-code'))?.text, hidden)
+  // No `said`: a failure Nuphos explains itself, such as a full disk.
+  assert.equal(failedReplyNotice(failed(said), true, runtime('custom'))?.text, hidden)
 })

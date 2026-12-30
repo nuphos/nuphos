@@ -7,6 +7,7 @@ import { InputGroup, InputGroupInput } from '../components/ui/input-group'
 import { AppSelect } from '../components/ui/select'
 import { getTempoTrace, searchTempoTraces } from '../grafana/client'
 import { t } from '../i18n'
+import { isImeEnter } from '../lib/imeEnter'
 
 import { formatTraceError, isTraceId, validateTraceQuery } from './grafana-trace/notices'
 import { ColumnResizeHandle } from './grafana-trace/resize-handles'
@@ -123,13 +124,7 @@ export function GrafanaTraceExplorerView({ target, datasource, onBack }: Props) 
       keyCode?: number
     }
 
-    if (
-      e.key === 'Enter' &&
-      !loading &&
-      !composingRef.current &&
-      !native.isComposing &&
-      native.keyCode !== 229
-    ) {
+    if (e.key === 'Enter' && !loading && !composingRef.current && !isImeEnter(native)) {
       e.preventDefault()
       void runSearch()
     }

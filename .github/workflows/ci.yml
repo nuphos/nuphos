@@ -1920,6 +1920,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD/test:/smoke:ro" --entrypoint bash nuphos-runtime:ci \
             /smoke/image-smoke.sh $TOOLS
+      - name: Smoke-test the health check
+        run: bash apps/runtime/test/health-check-smoke.sh nuphos-runtime:ci
 
   desktop-update:
     name: Desktop updates from the previous release (Linux)
@@ -2052,15 +2054,12 @@ jobs:
         run: |
           npm install -g --prefix "$env:APPDATA\npm" --allow-scripts=opencode-ai opencode-ai
           Get-ChildItem "$env:APPDATA\npm"
-      # Through the runtime's ACP shim, as Desktop runs it, on one of OpenCode's
-      # free models, which need no login. The runner has long paths on; a user's Windows
-      # has them off.
+      # Through the runtime's ACP shim, as Desktop runs it, on a stub model. The runner has
+      # long paths on; a user's Windows has them off.
       - name: It picks opencode.exe, and a first turn finishes
         if: env.ALL == 'true' || env.AGENT_CLI == 'true'
         shell: pwsh
         working-directory: apps/desktop/electron/main/local-runtime
-        env:
-          OPENCODE_MODEL: opencode/big-pickle
         run: |
           $longPaths = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
           Set-ItemProperty $longPaths LongPathsEnabled 0

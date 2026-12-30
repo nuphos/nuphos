@@ -50,8 +50,9 @@ import {
   openCodeTurnEvent,
   openCodeUnchosenModel,
 } from './opencode-session.mjs'
-import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
+import { piAgentDir, piTurnError, redactKeys, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
+import { nuphosProxyFetch } from './reply-images.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
 import { nuphosSessionHomeEnv } from './session-home.mjs'
 
@@ -109,19 +110,18 @@ function renameNuphosTools(servers) {
 const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
 
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
-// tool and nests its input where the backend does not read them. The channel tools are put
-// in the shape it reads.
+// tool and nests its input where the backend does not read them. The channel tools are named
+// and put in the shape it reads.
 function grokChannelCall(message) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
   const tool =
     nuphosTools &&
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
     CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${nuphosTools}__${name}`)
-  if (tool)
-    Object.assign(call, {
-      title: `mcp__nuphos-tools__${tool}`,
-      rawInput: call.rawInput.tool_input,
-    })
+  if (tool) {
+    call.name = call.title = `mcp__nuphos-tools__${tool}`
+    call.rawInput = call.rawInput.tool_input
+  }
   return message
 }
 
@@ -220,6 +220,8 @@ export const PROVIDERS = {
     command: ['opencode', 'acp'],
     home: (providerHome, sessionHome, env, session, opened) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // Its errors name the cause only in its log (runShim's readAgentLog).
+      OPENCODE_PRINT_LOGS: '1',
       // Until the conversation allows the folder's own OpenCode settings.
       ...(opened && !opened.ask ? {} : { OPENCODE_DISABLE_PROJECT_CONFIG: '1' }),
       // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
@@ -290,6 +292,10 @@ export const PROVIDERS = {
     // Its `initialize` answer is kept, so only the session's own process starts: see
     // openCodeInitializeCache.
     cachedInitialize: true,
+    // OpenCode connects a session's MCP servers before it opens the session. 2.x connects them
+    // one at a time, so each one that never answers holds the session about 30 s more; 1.x is
+    // held about 60 s however many there are. See silentMcpServers.
+    probeMcp: true,
   },
   hermes: {
     name: 'Hermes Agent',
@@ -682,15 +688,52 @@ export function failedMcpServer(error, servers) {
   )
 }
 
+// The HTTP MCP servers that leave a handshake unanswered for `timeoutMs`. Any answer, an error
+// too, and any quicker failure keep a server: the agent is done with those at once.
+async function silentMcpServers(servers, timeoutMs) {
+  const body = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'nuphos', version: '1' },
+    },
+  })
+  const silent = await Promise.all(
+    servers.map(async (server) => {
+      if (!server.url) return
+      const signal = AbortSignal.timeout(timeoutMs)
+      const headers = {
+        ...Object.fromEntries((server.headers ?? []).map(({ name, value }) => [name, value])),
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      }
+      try {
+        // The server's own first response is the answer: no redirect is followed, no body read.
+        const response = await nuphosProxyFetch(server.url, {
+          method: 'POST',
+          headers,
+          body,
+          signal,
+          redirect: 'manual',
+        })
+        await response.body?.cancel()
+      } catch {
+        if (signal.aborted) return server
+      }
+    }),
+  )
+  return silent.filter(Boolean)
+}
+
 // Worded and listed as the backend's MCP server notices (appendMcpServerNotices).
-function mcpServerNotice(prompt, names) {
+function mcpServerNotice(prompt, names, why) {
   const block = [
     '## Custom MCP servers',
     '',
-    ...names.map(
-      (name) =>
-        `- ${name} was not added: it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.`,
-    ),
+    ...names.map((name) => `- ${name} was not added: ${why}`),
   ].join('\n')
   return prompt ? `${prompt}\n\n${block}` : block
 }
@@ -739,6 +782,26 @@ export function nuphosToolsProblem(servers, timeoutMs = 15_000) {
   })
 }
 
+/** The innermost cause in the `error` field of an ERROR line of OpenCode's log. */
+function openCodeLoggedCause(line) {
+  const start = line.indexOf(' error="')
+  if (start < 0 || !/^timestamp=\S+ level=ERROR /u.test(line)) return
+  const rest = line.slice(start + ' error="'.length)
+  // The quotes inside are escaped, so the first bare one ends the field.
+  const end = rest.search(/(?<!\\)"(?: |$)/u)
+  if (end < 0) return
+  const field = rest.slice(0, end)
+  // Each wrapping error adds a "(cause: …)". Only a named error on one line that ends the field
+  // is taken, so that nothing else of an unexpected shape comes along.
+  const at = field.lastIndexOf('(cause: ')
+  const tail = field.slice(at + '(cause: '.length)
+  if (at < 0 || tail.length > 1000 || tail.includes('\\n')) return
+
+  const named = /^(\w*Error: .+?)[)\]]+$/u.exec(tail)?.[1]
+  // Masked before the cut, which could leave the start of a key.
+  return named && redactKeys(named.replace(/\\(["\\])/gu, '$1')).slice(0, 300)
+}
+
 export function runShim({
   provider,
   input = process.stdin,
@@ -750,7 +813,12 @@ export function runShim({
     return spawn(launch.file, launch.args, {
       cwd,
       env,
-      stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
+      stdio: [
+        'pipe',
+        'pipe',
+        provider === 'opencode' ? 'pipe' : 'inherit',
+        ...(handoff ? ['pipe'] : []),
+      ],
       shell: launch.shell,
       windowsHide: true,
     })
@@ -764,6 +832,9 @@ export function runShim({
   // the agent has sent nothing for the session for `refusalQuietMs`.
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
+  // How long an MCP server has to answer before a `probeMcp` agent's session opens without it:
+  // the agent's own limit, so none it would have connected is left out.
+  mcpSilentMs = 30_000,
   readOpenCodeRefusal = openCodeRefusal,
   // OpenCode's merged config for a session's directory (spec.prepare).
   readOpenCodeConfig = openCodeConfig,
@@ -907,9 +978,10 @@ export function runShim({
             if (seen.retry.message) timing.retryMessage = seen.retry.message
           }
           if (seen.error) timing.error = seen.error
-          log(
-            `model request ${seen.retry ? 'retry' : 'error'}: ${JSON.stringify({ session, model: timing.model, ...seen })}`,
+          const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
+            typeof value === 'string' ? redactKeys(value) : value,
           )
+          log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
       },
       () => {
@@ -971,6 +1043,18 @@ export function runShim({
   let warmSession
   let warming
 
+  // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
+  // "OpenCode service failure", and the cause is in its log.
+  let logged
+  const readAgentLog = (stream) =>
+    createInterface({ input: stream }).on('line', (line) => {
+      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+      // It prints its whole log for this; only the extracted cause is passed on.
+      const cause = openCodeLoggedCause(line)
+      if (!cause) return
+      log(`OpenCode error: ${cause}`)
+      logged = { cause, at: Date.now() }
+    })
   const start = async (env, failedStarts = 0) => {
     const previous = agent
 
@@ -1011,6 +1095,7 @@ export function runShim({
       warm,
       folder,
     )
+    if (child.stderr) readAgentLog(child.stderr)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1123,6 +1208,16 @@ export function runShim({
       pendingInstructions.set(sessionId, givenInstructions.get(sessionId))
   }
   const fromAgent = (message) => {
+    if (
+      message.error?.message?.endsWith('OpenCode service failure') &&
+      Date.now() - logged?.at < 5000
+    ) {
+      message = {
+        ...message,
+        error: { ...message.error, message: `${message.error.message}: ${logged.cause}` },
+      }
+      logged = undefined
+    }
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
     if (sessionId) {
@@ -1167,6 +1262,7 @@ export function runShim({
       const now = Date.now()
       const status = message.params.update.status
       if (kind === 'tool_call' && timing.firstToolCallAt === undefined) timing.firstToolCallAt = now
+      if (kind === 'agent_message_chunk') timing.said = message.params.update.content?.text
       if (
         (kind === 'tool_call' || kind === 'tool_call_update') &&
         status === 'in_progress' &&
@@ -1256,6 +1352,14 @@ export function runShim({
       refused.delete(message.id)
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
+      // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent. Only
+      // the provider's status goes in the error: the rest is reply text, which may hold the answer.
+      if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said) {
+        const status = /^Provider said: (HTTP \d{3})\b/mu.exec(timing.said)?.[1]
+        const at = status ? ` (${status})` : ''
+        const details = `Hermes could not finish this turn${at}. Its reply says why.`
+        message.error = { ...message.error, data: { details } }
+      }
       if (timing) {
         if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
         else if (message.error && !timing.error)
@@ -1505,6 +1609,15 @@ export function runShim({
       })
     // An agent that has another name for a server gets the list the hook returns.
     params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
+    const silent = spec.probeMcp ? await silentMcpServers(params.mcpServers, mcpSilentMs) : []
+    if (silent.length) {
+      params.mcpServers = params.mcpServers.filter((server) => !silent.includes(server))
+      text = mcpServerNotice(
+        text,
+        silent.map((server) => server.name),
+        'it did not answer when the session opened. OpenCode connects MCP servers before it opens a session, so waiting for it would hold the session up.',
+      )
+    }
     if (params.sessionId) opening.add(params.sessionId)
     const finishOpen = async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every
@@ -1516,7 +1629,12 @@ export function runShim({
         dropped.push(failed.name)
         reply = { ...(await call(message.method, params)), id: message.id }
       }
-      if (dropped.length) text = mcpServerNotice(text, dropped)
+      if (dropped.length)
+        text = mcpServerNotice(
+          text,
+          dropped,
+          'it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.',
+        )
       opening.delete(params.sessionId)
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
