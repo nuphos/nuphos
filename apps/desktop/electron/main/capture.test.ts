@@ -28,15 +28,11 @@ initMainAnalytics('9.8.7')
 setAnalyticsTeam('team-1')
 
 /** What a failed operation sent, after checking the caller got the same error. */
-async function sentFor(message: string): Promise<Message> {
-  // The text is also in the stack, the cause and a field, none of which may be sent.
-  const error = Object.assign(new Error(message, { cause: new Error(message) }), { path: message })
-  const { stack } = error
-
+async function sentFor(error: unknown): Promise<Message> {
   captured.length = 0
   await assert.rejects(
     withCapture('pod_deleted', () => Promise.reject(error), { kind: 'Pod' }),
-    (thrown) => thrown === error && error.message === message && error.stack === stack,
+    (thrown) => thrown === error,
   )
   assert.equal(captured.length, 1)
 
@@ -44,7 +40,7 @@ async function sentFor(message: string): Promise<Message> {
 }
 
 /** The whole argument expected; only the random id and the duration are taken from `sent`. */
-function expected(sent: Message, error: string): Message {
+function expected(sent: Message, error_type: string): Message {
   const { duration_ms } = sent.properties
 
   assert.match(sent.distinctId, /^[0-9a-f-]{36}$/)
@@ -53,36 +49,21 @@ function expected(sent: Message, error: string): Message {
   return {
     distinctId: sent.distinctId,
     event: 'pod_deleted',
-    properties: { team_id: 'team-1', kind: 'Pod', ok: false, duration_ms, error },
+    properties: { team_id: 'team-1', kind: 'Pod', ok: false, duration_ms, error_type },
   }
 }
 
-test('a failed operation is reported without paths, emails or keys, and rethrown as it was', async () => {
-  const cases = [
-    [
-      'spawnSync /Users/jane.doe/google-cloud-sdk/bin/gke-gcloud-auth-plugin ENOENT',
-      'spawnSync [redacted_path] ENOENT',
-    ],
-    [
-      'pods "web-1" is forbidden: User "jane.doe@example.com" cannot delete resource "pods"',
-      'pods "web-1" is forbidden: User "[redacted_email]" cannot delete resource "pods"',
-    ],
-    ['exec plugin failed: token=made-up-value', 'exec plugin failed: token=[redacted]'],
-  ]
-
-  const sent: Message[] = []
-
-  for (const [message] of cases) sent.push(await sentFor(message))
-  assert.deepEqual(
-    sent,
-    cases.map(([, error], index) => expected(sent[index], error)),
+test("a failed operation reports the error's type and nothing it says", async () => {
+  const message = 'pods "fake-pod" is forbidden on fake-host.example.test'
+  const sent = await sentFor(
+    Object.assign(new TypeError(message, { cause: new Error(message) }), { path: message }),
   )
-  assert.doesNotMatch(JSON.stringify(sent), /jane\.doe|made-up-value/)
+
+  assert.deepEqual(sent, expected(sent, 'TypeError'))
 })
 
-test('an error with nothing to hide is reported as it is', async () => {
-  const message = 'connect ECONNREFUSED 127.0.0.1:6443'
-  const sent = await sentFor(message)
+test('a thrown value that is not an error sends none of it', async () => {
+  const sent = await sentFor('fake thrown text')
 
-  assert.deepEqual(sent, expected(sent, message))
+  assert.deepEqual(sent, expected(sent, 'string'))
 })
