@@ -180,11 +180,12 @@ test('a session whose Nuphos tools cannot start fails to open, saying why', asyn
 
 test('a failed OpenCode session call says what OpenCode logged', async (t) => {
   // As `opencode acp` 1.19.6 logs a write its database refused, shortened; the second line
-  // names no cause.
+  // names no cause, the third one names a URL.
   const failed = String.raw`timestamp=2026-01-01T00:00:00.000Z level=ERROR run=1 message=failed ref=err_1 error="EffectDrizzleQueryError: Failed query: insert into \"session\" (\"id\") values (?)\nparams: made-up value`
   const logged = [
     `timestamp=2026-01-01T00:00:00.000Z level=INFO run=1 message=opening\n${failed}${String.raw` (cause: Cause([Fail(effect/sql/SqlError: Failed to execute statement (cause: effect/sql/SqlError/ConstraintError: Failed to execute statement (cause: SQLiteError: no \"session\" today)))]))" cause="EffectDrizzleQueryError: Failed query\n    at x"`}`,
     `${failed}" cause="EffectDrizzleQueryError"`,
+    `${failed} (cause: APIError: refused https://person:made-up-pass@x.test/v1?key=made-up-key)" cause="APIError"`,
   ]
   // As it answers then.
   const agent = `
@@ -215,6 +216,8 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       const open = () => call('session/new', { cwd: home, mcpServers: [] })
       const named = await open()
       const unnamed = await open()
+      const withUrl = await open()
+      const masked = 'APIError: refused https://[redacted]@x.test/v1?key=[redacted]'
 
       assert.equal(
         named.error.message,
@@ -222,9 +225,13 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       )
       assert.deepEqual(named.error.data, { service: 'session' })
       assert.equal(unnamed.error.message, 'Internal error: OpenCode service failure')
+      assert.equal(withUrl.error.message, `Internal error: OpenCode service failure: ${masked}`)
       assert.deepEqual(
         written.filter((chunk) => /OpenCode|timestamp=|made-up/u.test(chunk)),
-        ['acp-shim: OpenCode error: SQLiteError: no "session" today\n'],
+        [
+          'acp-shim: OpenCode error: SQLiteError: no "session" today\n',
+          `acp-shim: OpenCode error: ${masked}\n`,
+        ],
       )
     },
     agent,
@@ -2878,6 +2885,8 @@ rl.on('line', async (line) => {
 
 test('an OpenCode turn reports its model, retries and where its time went, before its first update and its answer', async () => {
   const watchers = []
+  const logged = []
+  const message = 'Rate limited for key sk-made-up-1234'
   await withShim(
     'opencode',
     async ({ call, outputs }) => {
@@ -2898,7 +2907,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
         type: 'session.status',
         properties: {
           sessionID: 's1',
-          status: { type: 'retry', attempt, message: 'Rate limited', next: 0 },
+          status: { type: 'retry', attempt, message, next: 0 },
         },
       })
       onEvent({ type: 'server.connected', properties: {} })
@@ -2942,7 +2951,13 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       assert.equal(first.model, 'provider/model-b')
       assert.equal(first.firstEventKind, 'agent_thought_chunk')
       assert.equal(first.retries, 3)
-      assert.equal(first.retryMessage, 'Rate limited')
+      assert.equal(first.retryMessage, message)
+      const retries = logged.filter((line) => line.startsWith('model request retry: '))
+      assert.equal(retries.length, 3)
+      assert.equal(
+        JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry.message,
+        'Rate limited for key [redacted]',
+      )
       assert.ok(first.promptToFirstEventMs >= 100)
       assert.equal(first.promptToFirstToolCallMs, undefined)
       assert.equal(end.model, 'provider/model-b')
@@ -2957,6 +2972,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
     TIMED_AGENT,
     undefined,
     {
+      log: (line) => logged.push(line),
       watchOpenCodeEvents: (endpoint, directory, onEvent) => {
         watchers.push({ endpoint, directory, onEvent })
         return () => {}
