@@ -2,10 +2,26 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mock, test } from 'node:test'
 
+import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
+
 import { UNREADABLE, openField, sealField } from './envelope.ts'
-import { sealingTurns } from './turns.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
+
+// Every text the scan for keys reads.
+const scanned: string[] = []
+
+mock.module('../../../backend/src/lib/secrets/scan-sync.ts', {
+  namedExports: {
+    ...scan,
+    redactTokenShapesSync: (text: string) => {
+      scanned.push(text)
+
+      return scan.redactTokenShapesSync(text)
+    },
+  },
+})
+const { sealingTurns } = await import('./turns.ts')
 
 const KEY = randomBytes(32)
 const TEAM = 'team-1'
@@ -199,9 +215,11 @@ test('a screenshot a tool answered with leaves without its picture, beside its w
     { type: 'image', data: picture, mimeType: 'image/png' },
     { type: 'image', source: { type: 'base64', media_type: 'image/png', data: picture } },
   ]
-  const answer = [{ type: 'text', text: 'Tab 1: the plan for Friday' }, ...images]
+  const words = { type: 'text', text: 'Tab 1: the plan for Friday' }
+  const answer = [words, ...images]
 
   await ask(prompt(seal('go')))
+  scanned.length = 0
   reply({
     jsonrpc: '2.0',
     method: 'session/update',
@@ -216,6 +234,9 @@ test('a screenshot a tool answered with leaves without its picture, beside its w
       },
     },
   })
+  // To scan a picture takes seconds.
+  assert.ok(scanned.join().includes(words.text))
+  assert.ok(!scanned.join().includes(picture))
   const { content, rawOutput } = update(out[0]) as any
   const opened = (blocks: object[]) =>
     blocks.map((block) =>
@@ -230,7 +251,7 @@ test('a screenshot a tool answered with leaves without its picture, beside its w
   assert.ok(JSON.stringify(out).length < 5_000)
   for (const blocks of [rawOutput, content.map((block: any) => block.content)])
     assert.deepEqual(opened(blocks), [
-      answer[0],
+      words,
       { type: 'image', mimeType: 'image/png' },
       { type: 'image' },
     ])
@@ -855,6 +876,38 @@ test('a title that only names the tool stays, and any other goes by its kind or 
   )
 })
 
+test('provider keys are redacted from the names of a tool itself', async () => {
+  const { out, reply, ask } = setup()
+  const [name, shown] = [`mcp__a__${GITHUB}`, 'mcp__a__[REDACTED:github-token]']
+  const calls = [
+    { title: name, name, kind: 'other' },
+    { title: name, _meta: { claudeCode: { toolName: name } } },
+    // This title goes by the name.
+    { title: 'Tail the launch plan', name, kind: 'other' },
+  ]
+  const tools = [{ id: 't', title: name, name, kind: 'other' }]
+
+  await ask(prompt(seal('go')))
+  for (const call of calls) {
+    const toolCall = { toolCallId: 't', ...call }
+
+    reply(session({ sessionUpdate: 'tool_call', ...toolCall }))
+    reply({ id: 9, method: 'session/request_permission', params: { sessionId: 's1', toolCall } })
+  }
+  reply(session({ sessionUpdate: 'runtime_state', snapshot: { tools } }))
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(GITHUB))
+  const state = (out.pop() as any).params.update.snapshot
+  const sent = (out as any[]).map(({ params }) => params.update ?? params.toolCall)
+
+  assert.deepEqual(
+    sent.map(({ title }) => title),
+    Array(6).fill(shown),
+  )
+  assert.equal(sent[0].name, shown)
+  assert.equal(sent[2]._meta.claudeCode.toolName, shown)
+  assert.deepEqual(state.tools, [{ ...tools[0], title: shown, name: shown }])
+})
+
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
   const { out, reply, ask, socket } = setup()
   const state = {
@@ -1190,6 +1243,29 @@ test('provider keys are redacted from the names of a tool’s fields too', async
   assert.equal(open(wrapped.rawInput.arguments[shown]), 'on')
   assert.equal(open(answer.rawOutput[shown]), 'on')
   assert.equal(open(answer.content[0].content[shown]), 'on')
+})
+
+test('an AWS secret is redacted by the name of the field that holds it, or its list', async () => {
+  const { out, reply, ask } = setup()
+  const held = (secret: string, id: string) => ({
+    SecretAccessKey: secret,
+    aws_session_token: [secret, [secret]],
+    title: [id],
+    id,
+  })
+  const call = { sessionUpdate: 'tool_call', toolCallId: 't', kind: 'other' }
+  const shown = held('[REDACTED:aws-secret]', AWS_SECRET)
+
+  await ask(prompt(seal('go')))
+  reply(session({ ...call, rawInput: held(AWS_SECRET, AWS_SECRET) }))
+  reply(session({ ...call, rawOutput: { Credentials: held(AWS_SECRET, AWS_SECRET) } }))
+  // A field that is no name has the whole answer sealed as one text.
+  reply(session({ ...call, rawOutput: { 'Which one?': held(AWS_SECRET, AWS_SECRET) } }))
+  const [asked, answer, whole] = out.map((frame) => update(frame) as any)
+
+  assert.deepEqual(reopen(asked.rawInput), shown)
+  assert.deepEqual(reopen(answer.rawOutput), { Credentials: shown })
+  assert.deepEqual(JSON.parse(open(whole.rawOutput) as string), { 'Which one?': shown })
 })
 
 test('an approval request leaves with its call sealed and its options by their kinds', async () => {

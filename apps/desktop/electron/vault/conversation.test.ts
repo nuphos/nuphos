@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, mock, test } from 'node:test'
 
+import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
 import { buildAtlasError } from '../atlas/error.ts'
 
 import { UNREADABLE, sealField, sealName } from './envelope.ts'
@@ -19,6 +20,19 @@ let keyFetches = 0
 let teamFetches = 0
 let account = new AbortController()
 
+// Every text the scan for keys reads.
+const scanned: string[] = []
+
+mock.module('../../../backend/src/lib/secrets/scan-sync.ts', {
+  namedExports: {
+    ...scan,
+    redactTokenShapesSync: (text: string) => {
+      scanned.push(text)
+
+      return scan.redactTokenShapesSync(text)
+    },
+  },
+})
 mock.module('../account-request.ts', {
   namedExports: { signedIn: async () => ({ signal: account.signal }) },
 })
@@ -171,13 +185,38 @@ test('what a tool was given and answered is sealed again when its message is sen
   assert.equal(await sealMessages(PLAIN_TEAM, SESSION, answers), answers)
 })
 
+test('a screenshot a tool answered with is uploaded without its picture', async () => {
+  const image = { type: 'image', mimeType: 'image/png' }
+  const part = (output: object[]) => ({ type: 'tool-browser', toolCallId: 't1', output })
+  const data = 'iVBORw0KGgo'
+  const words = { type: 'text', text: 'Tab 1' }
+  const answer = [{ role: 'assistant', parts: [part([words, { ...image, data }])] }]
+
+  const sent = await sealMessages(TEAM, SESSION, answer)
+
+  // To scan a picture takes seconds.
+  assert.ok(scanned.join().includes(words.text))
+  assert.ok(!scanned.join().includes(data))
+  assert.deepEqual(await openConversation(TEAM, SESSION, sent), [
+    { role: 'assistant', parts: [part([words, image])] },
+  ])
+})
+
 test('a provider key an agent printed is redacted before it is sealed; what a person wrote is not', async () => {
-  const text = `use ghp_${'x9Y2'.repeat(9)}` // Made up.
+  // Both made up.
+  const text = `use ghp_${'x9Y2'.repeat(9)}`
+  const secret = 'wJ4l'.repeat(10)
   const said = ['user', 'assistant'].map((role) => ({
     role,
     parts: [
       { type: 'text', text },
       { type: 'tool', toolCallId: 't', output: text },
+      {
+        type: 'tool',
+        toolCallId: 'u',
+        toolName: text,
+        output: { SecretAccessKey: secret, id: secret },
+      },
     ],
   }))
   const shown = 'use [REDACTED:github-token]'
@@ -190,6 +229,12 @@ test('a provider key an agent printed is redacted before it is sealed; what a pe
       parts: [
         { type: 'text', text: shown },
         { type: 'tool', toolCallId: 't', output: shown },
+        {
+          type: 'tool',
+          toolCallId: 'u',
+          toolName: shown,
+          output: { SecretAccessKey: '[REDACTED:aws-secret]', id: secret },
+        },
       ],
     },
   ])
