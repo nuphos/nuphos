@@ -8,7 +8,7 @@
 
 import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
 
-import { answered, given, record } from './turn-seal.ts'
+import { answered, given, record, unpictured } from './turn-seal.ts'
 
 import type { Fields, Seal } from './turn-seal.ts'
 
@@ -110,10 +110,11 @@ const redacted = <T>(value: T): T => redactTokenShapesIn(value as T & object, tr
 function call(value: unknown, seal: Seal): Fields {
   const claudeCode = record(record(value)?._meta)?.claudeCode
   const ran = only(claudeCode, 'toolName', 'parentToolUseId', 'subagent')
-  // Only what leaves is scanned: a terminal's live output can come whole with each frame.
+  // Only what leaves is scanned: a terminal's live output can come whole with each frame, and
+  // a picture takes seconds.
   const { content, rawInput, rawOutput, ...named }: Fields = redacted({
     ...only(value, 'sessionUpdate', 'toolCallId', 'title', 'name', 'kind', 'status'),
-    ...only(value, 'content', 'rawInput', 'rawOutput'),
+    ...(unpictured(only(value, 'content', 'rawInput', 'rawOutput')) as Fields),
     ...(claudeCode !== undefined && { _meta: { claudeCode: ran } }),
   })
   const sealed = { ...named, ...(rawInput !== undefined && { rawInput: given(rawInput, seal) }) }

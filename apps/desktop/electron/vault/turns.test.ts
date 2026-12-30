@@ -2,10 +2,26 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mock, test } from 'node:test'
 
+import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
+
 import { UNREADABLE, openField, sealField } from './envelope.ts'
-import { sealingTurns } from './turns.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
+
+// Every text the scan for keys reads.
+const scanned: string[] = []
+
+mock.module('../../../backend/src/lib/secrets/scan-sync.ts', {
+  namedExports: {
+    ...scan,
+    redactTokenShapesSync: (text: string) => {
+      scanned.push(text)
+
+      return scan.redactTokenShapesSync(text)
+    },
+  },
+})
+const { sealingTurns } = await import('./turns.ts')
 
 const KEY = randomBytes(32)
 const TEAM = 'team-1'
@@ -199,9 +215,11 @@ test('a screenshot a tool answered with leaves without its picture, beside its w
     { type: 'image', data: picture, mimeType: 'image/png' },
     { type: 'image', source: { type: 'base64', media_type: 'image/png', data: picture } },
   ]
-  const answer = [{ type: 'text', text: 'Tab 1: the plan for Friday' }, ...images]
+  const words = { type: 'text', text: 'Tab 1: the plan for Friday' }
+  const answer = [words, ...images]
 
   await ask(prompt(seal('go')))
+  scanned.length = 0
   reply({
     jsonrpc: '2.0',
     method: 'session/update',
@@ -216,6 +234,9 @@ test('a screenshot a tool answered with leaves without its picture, beside its w
       },
     },
   })
+  // To scan a picture takes seconds.
+  assert.ok(scanned.join().includes(words.text))
+  assert.ok(!scanned.join().includes(picture))
   const { content, rawOutput } = update(out[0]) as any
   const opened = (blocks: object[]) =>
     blocks.map((block) =>
@@ -230,7 +251,7 @@ test('a screenshot a tool answered with leaves without its picture, beside its w
   assert.ok(JSON.stringify(out).length < 5_000)
   for (const blocks of [rawOutput, content.map((block: any) => block.content)])
     assert.deepEqual(opened(blocks), [
-      answer[0],
+      words,
       { type: 'image', mimeType: 'image/png' },
       { type: 'image' },
     ])

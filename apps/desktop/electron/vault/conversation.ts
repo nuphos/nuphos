@@ -20,7 +20,7 @@ import {
   sealName,
 } from './envelope.ts'
 import { teamKeys } from './team.ts'
-import { answered, given } from './turn-seal.ts'
+import { answered, given, unpictured } from './turn-seal.ts'
 
 import type { Place } from './envelope.ts'
 import type { Seal } from './turn-seal.ts'
@@ -102,7 +102,10 @@ export async function sealMessages(
     if (!Array.isArray(parts)) return message
 
     // An agent may print a key by mistake; what a person wrote reaches the agent as they wrote it.
-    const clean = role === 'assistant' ? parts.map((part) => redactTokenShapesIn(part)) : parts
+    const clean =
+      role === 'assistant'
+        ? parts.map((part) => redactTokenShapesIn(unpictured(part) as object))
+        : parts
 
     return { ...(message as object), parts: clean.map((part) => sealPart(part, seal)) }
   })
