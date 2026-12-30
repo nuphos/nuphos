@@ -43,6 +43,21 @@ final class AgentListFailureUITests: XCTestCase {
         try assertMenu(shows: "Watch")
     }
 
+    func testAFailureWaitsForAccountToClose() throws {
+        responses[watch] = ["status": 500, "body": ["error": ["message": "Synthetic write failure"]], "delayMs": 8000]
+        launch()
+        try unwatch()
+        app.buttons["Account"].firstMatch.tap()
+        let close = app.buttons["Close account"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Account did not open")
+
+        let alert = app.alerts["Couldn't update task"]
+        XCTAssertFalse(alert.waitForExistence(timeout: 12), "The failure showed over Account")
+        XCTAssertTrue(close.exists, "The failure closed Account")
+        close.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "The failure was not reported")
+    }
+
     func testFailedReadKeepsTheRowsAndTheListKeepsPolling() throws {
         try respond(watch, status: 200, body: ["ok": true])
         launch()
