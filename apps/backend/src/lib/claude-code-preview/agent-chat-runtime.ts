@@ -1,6 +1,7 @@
-import { getConversationPreviewAttachment, isTurnRevoked } from '@/lib/agent/db'
+import { getConversationPreviewAttachment } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { instructionsUpdate } from '@/lib/instructions/prompt'
+import { RunHandoff } from '@/lib/lifecycle'
 
 import { registry } from './agent-chat-registry'
 import {
@@ -33,7 +34,7 @@ import {
   RUNTIME_CWD,
 } from './team-openab-runtime'
 import { renewTurnCredentials } from './turn-credential-renewal'
-import { cancels, probeFailure } from './turn-diagnostics'
+import { probeFailure } from './turn-diagnostics'
 
 import type { AcpHttpMcpServer } from './openab-acp-client'
 import type { OpenAbPermissionHandler, OpenAbSessionRuntime } from './openab-acp-session'
@@ -54,6 +55,9 @@ export type {
 } from './autonomous-session-observer'
 export { resolveConversationChatRuntime } from './conversation-chat-route'
 export type { ConversationChatRuntime } from './conversation-chat-route'
+
+// A handoff lets go of the stream only; the runtime keeps running the turn.
+const cancels = (signal: AbortSignal) => signal.aborted && !(signal.reason instanceof RunHandoff)
 
 export {
   SESSION_CONTEXT_REFRESH_MS,
@@ -97,8 +101,6 @@ async function promptTurn(args: {
   ) => void
   onAgentUpdate?: (update: import('./preview-agent-update').ShownAgentUpdate) => void
   onPermissionRequest?: OpenAbPermissionHandler
-  /** Names this turn in the conversation's stored context. */
-  turnKey?: string
   /** Mints this turn's runtime env again; the running session gets it every 10 minutes. */
   renewRuntimeEnv?: Parameters<typeof renewTurnCredentials>[0]['mint']
 }): Promise<{ stopReason: string; unsent?: true }> {
@@ -229,8 +231,7 @@ async function promptTurn(args: {
       args.attachments ?? [],
     )
 
-    if (activeTurn.cancelled || (await isTurnRevoked(args.conversationId, args.turnKey)))
-      return { stopReason: 'cancelled', unsent: true }
+    if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
     const update = await instructionsUpdate(args.teamId, args.userId, args.conversationId, fresh)
     const putBack: (() => Promise<unknown>)[] = []
     // The lead ends with the current message's header, nearest its words.

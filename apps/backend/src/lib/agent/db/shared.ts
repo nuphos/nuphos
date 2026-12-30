@@ -61,10 +61,6 @@ export type ConversationPreviewContext = {
   /** Who sent the latest turn; in a shared conversation, not always its owner. Kept after the
    * turn ends: what it left running is still theirs. */
   activeTurnUserId?: string
-  /** A cancel for work left by someone who lost the computer was delivered. */
-  revokedStopAt?: Date
-  /** The turn whose sender lost the computer while it was active; it is not sent to the agent. */
-  revokedTurnKey?: string
   /** Origin of that active turn; conversation-principal writes that must come
    * from a live user (e.g. Instructions) require `user`. */
   activeTurnOrigin?: AgentSessionOrigin
