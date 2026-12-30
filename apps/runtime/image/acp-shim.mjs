@@ -910,6 +910,9 @@ export function runShim({
   const refused = new Map()
   // Refused prompts still to be taken out of the agent's history once it answers the cancel.
   const forgetting = new Set()
+  // Prompts OpenCode failed, taken out of its history only once another prompt carries all of
+  // one: nothing else brings it back, and the history or updates ahead of it are sent once.
+  const failedPrompts = new Map()
   // When the agent last sent anything for each session.
   const heard = new Map()
   const activityVersion = new Map()
@@ -1354,23 +1357,11 @@ export function runShim({
     if (message.method === undefined && forgetting.has(message.id)) {
       const promptSession = prompts.get(message.id)
       forgetting.delete(message.id)
-      return void forgetOpenCodePrompt(
-        agentEndpoint,
-        promptSession,
-        sessionDirectories.get(promptSession),
-        timings.get(promptSession)?.sentAt,
-      ).then((forgotten) => {
-        // The history is as it was before the prompt. The empty context a refused turn reports
-        // is no compaction, and must not hide the next one.
-        if (forgotten) {
-          const { text, used } = promptStart.get(promptSession)
-          if (text) pendingInstructions.set(promptSession, text)
-          else pendingInstructions.delete(promptSession)
-          if (used === undefined) contextUsed.delete(promptSession)
-          else contextUsed.set(promptSession, used)
-        }
-        fromAgent(message)
-      })
+      return void forgetPrompt(promptSession, {
+        ...promptStart.get(promptSession),
+        since: timings.get(promptSession)?.sentAt,
+        cancelled: true,
+      }).then(() => fromAgent(message))
     }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
@@ -1393,6 +1384,11 @@ export function runShim({
       refused.delete(message.id)
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
+      if (spec.refusal && message.error?.data?.errorName === 'APIError')
+        failedPrompts.set(promptSession, {
+          ...promptStart.get(promptSession),
+          since: timing?.sentAt,
+        })
       // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent. Only
       // the provider's status goes in the error: the rest is reply text, which may hold the answer.
       if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said) {
@@ -1992,10 +1988,33 @@ export function runShim({
       if (!queued.has(sessionId)) queued.set(sessionId, [])
       return void queued.get(sessionId).push(message)
     }
+    const failed = failedPrompts.get(sessionId)
+    // Awaited here, so that a Stop sent meanwhile still follows the prompt.
+    const blocks = failed && promptBlocks(message)
+    if (failed?.blocks.every((block) => blocks.includes(block)))
+      await forgetPrompt(sessionId, failed)
     sendPrompt(message)
+  }
+  const promptBlocks = (message) => message.params.prompt.map((block) => JSON.stringify(block))
+  const forgetPrompt = async (sessionId, { since, cancelled, text, used }) => {
+    const forgotten = await forgetOpenCodePrompt(
+      agentEndpoint,
+      sessionId,
+      sessionDirectories.get(sessionId),
+      since,
+      cancelled,
+    )
+    // The history is as it was before the prompt. The empty context a refused turn reports
+    // is no compaction, and must not hide the next one.
+    if (!forgotten) return
+    if (text) pendingInstructions.set(sessionId, text)
+    else pendingInstructions.delete(sessionId)
+    if (used === undefined) contextUsed.delete(sessionId)
+    else contextUsed.set(sessionId, used)
   }
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
+    failedPrompts.delete(sessionId)
     prompts.set(message.id, sessionId)
     if (spec.promptSteering)
       turns.set(sessionId, {
@@ -2014,7 +2033,11 @@ export function runShim({
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
-    promptStart.set(sessionId, { text, used: contextUsed.get(sessionId) })
+    promptStart.set(sessionId, {
+      blocks: promptBlocks(message),
+      text,
+      used: contextUsed.get(sessionId),
+    })
     send(
       text
         ? {

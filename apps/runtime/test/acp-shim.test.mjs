@@ -2632,6 +2632,12 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     return void setTimeout(() => say({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } }), 5)
   }
   add('assistant', text.includes('use a tool') ? [{ type: 'tool' }] : [{ type: 'step-start' }])
+  const status = Number(/fail (\\d+)/.exec(text)?.[1])
+  if (status) {
+    history.at(-1).info.error = { name: 'APIError', data: { statusCode: status } }
+    // Not in the millisecond the next prompt is sent in.
+    return void setTimeout(() => say({ jsonrpc: '2.0', id: m.id, error: { code: -32603, message: 'Internal error: refused', data: { errorName: 'APIError' } } }), 5)
+  }
   open = m.id
 })
 `
@@ -2642,8 +2648,11 @@ const refusedThenRead = async (prompts) => {
     async ({ call }) => {
       await call('initialize', { protocolVersion: 1 })
       await call('session/new', session('Be Nuphos.'))
-      const say = (text) =>
-        call('session/prompt', { sessionId: 'ses_1', prompt: [{ type: 'text', text }] })
+      const say = (blocks) =>
+        call('session/prompt', {
+          sessionId: 'ses_1',
+          prompt: [blocks].flat().map((text) => ({ type: 'text', text })),
+        })
       for (const text of prompts) {
         const reply = await say(text)
         if (/answer|compact/u.test(text)) assert.equal(reply.result.stopReason, 'end_turn')
@@ -2677,6 +2686,42 @@ test('a refused opencode turn that ran a tool keeps its history', async () => {
 
   assert.equal(sent.length, 2)
   assert.match(sent[0], /use a tool$/u)
+})
+
+test('a prompt sent again after a 402 or 429 leaves one copy in OpenCode’s history', async () => {
+  for (const prompt of ['fail 402', 'fail 429']) {
+    const sent = await refusedThenRead([prompt, prompt, prompt])
+
+    assert.equal(sent.length, 2, 'the last try and the prompt that was not refused')
+    assert.match(
+      sent[0],
+      new RegExp(`Be Nuphos\\.[\\s\\S]*${prompt}$`, 'u'),
+      'it has the instructions',
+    )
+  }
+})
+
+test('a refused prompt stays in OpenCode’s history when a different one follows', async () => {
+  for (const prompt of ['fail 402', 'fail 429']) {
+    const sent = await refusedThenRead([prompt, 'answer'])
+
+    assert.equal(sent.length, 3)
+    assert.match(sent[0], new RegExp(`${prompt}$`, 'u'))
+  }
+})
+
+test('a refused prompt stays when the next try lacks what led it', async () => {
+  const again = 'fail 402'
+  const sent = await refusedThenRead([['HISTORY', again], again, again])
+
+  assert.equal(sent.length, 3, 'the one with the history, the last try and the answered one')
+  assert.match(sent[0], /HISTORY fail 402$/u)
+})
+
+test('a prompt sent again after another failure stays in OpenCode’s history', async () => {
+  const sent = await refusedThenRead(['fail 400', 'fail 400'])
+
+  assert.equal(sent.length, 3)
 })
 
 test('an opencode turn that answers is left alone', async () => {
