@@ -549,7 +549,13 @@ test('a token whose first characters went before another frame does not follow t
       reply(chunk(`${token.slice(at + 20)} done`))
       if (last === 'close') socket.close()
       else reply(last)
-      assert.equal(said(out), `token ${token.slice(0, at)}[redacted] done`)
+      const [opening, kind] =
+        token === SKILLS ? ['nuphos-runtime-skills-v1.', 'nuphos-token'] : ['ey', 'jwt']
+      const [, shown = '?'] = /^token (.*)\[REDACTED:/.exec(said(out)) ?? []
+
+      // No more than what every such token begins with.
+      assert.ok(opening.startsWith(shown), said(out))
+      assert.equal(said(out), `token ${shown}[REDACTED:${kind}] done`)
     }
 })
 

@@ -102,6 +102,28 @@ describe.each(TOKENS.slice(0, 2))('a %s %s with a short last part', (kind, token
   })
 })
 
+const BEGINNING = 'eyJhbGciOiJIUzI1Ni'
+
+test('a token with a long header, or after a beginning cut short, is replaced whole', () => {
+  const long = jwt({ alg: 'HS256', typ: 'JWT', kid: 'k'.repeat(300) })
+
+  for (const token of [long, BEGINNING + TOKENS[0][1]]) {
+    expect(redactTokenShapesSync(`${token} done`)).toBe('[REDACTED:jwt] done')
+    expect(streamed([`${token} done`])).toBe('[REDACTED:jwt] done')
+  }
+})
+
+test('a long run of token beginnings is read quickly and kept', () => {
+  const run = BEGINNING.repeat(20_000)
+  const start = performance.now()
+
+  for (const text of [`${run} done`, `${run}.${run} done`]) {
+    expect(redactTokenShapesSync(text)).toBe(text)
+    expect(streamed([text])).toBe(text)
+  }
+  expect(performance.now() - start).toBeLessThan(10_000)
+})
+
 test.each([
   'keyJsonParser.internal.parseValue',
   'they journey money menu apiKeyJoinHelper.prototype.build',
