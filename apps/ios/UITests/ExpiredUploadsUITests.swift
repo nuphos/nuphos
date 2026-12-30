@@ -65,6 +65,44 @@ final class ExpiredUploadsUITests: XCTestCase {
         shot("chat-upload")
     }
 
+    /// A chat's 404 can also mean its attachment was not found, which is no word on its expiry.
+    func testAMissingAttachmentInAChatOffersRetry() throws {
+        let attachment = "GET /agent/conversations/chat-release/attachments/g-photo"
+        let base = try fixture("channel-responses.json")
+        // `held` keeps the chat's own refresh waiting, so only Retry can read the file again.
+        let write = { (readable: Bool, held: Bool) throws -> URL in
+            var responses = base
+            if !readable { responses[attachment] = Self.refusal(404, "not_found") }
+            if held {
+                let key = "GET /agent/conversations/chat-release/agents"
+                var agents = try XCTUnwrap(responses[key] as? [String: Any])
+                agents["delayMs"] = 60_000
+                responses[key] = agents
+            }
+            return try self.save(responses, "missing-chat-upload-live.json")
+        }
+        let app = launch(try write(false, false), [])
+        app.staticTexts["release-planning"].firstMatch.tap()
+
+        let unavailable = tile(app, "crash.png", says: "Unavailable")
+        XCTAssertTrue(unavailable.waitForExistence(timeout: 15), "The missing file does not say it is unavailable")
+        XCTAssertFalse(tile(app, "crash.png", says: Self.expired).exists, "The missing file says it expired")
+        let retry = app.buttons.matching(NSPredicate(format: "label == 'Retry'"))
+        XCTAssertEqual(retry.count, 1, "The missing file does not offer Retry")
+        shot("chat-missing")
+
+        _ = try write(false, true)
+        // A refresh already on its way ends before the file can be read.
+        Thread.sleep(forTimeInterval: 2)
+        _ = try write(true, true)
+        let photo = app.buttons["Open crash.png"]
+        XCTAssertFalse(photo.waitForExistence(timeout: 5), "The file came back before Retry, so this proves nothing about it")
+        retry.firstMatch.tap()
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "Retry did not bring the file back")
+        XCTAssertTrue(unavailable.waitForNonExistence(timeout: 5), "The file still says it is unavailable")
+        shot("chat-missing-retried")
+    }
+
     /// The file's tile, read out as one element: its name, then what it says.
     private func tile(_ app: XCUIApplication, _ name: String, says reason: String = "") -> XCUIElement {
         let format = reason.isEmpty ? "label BEGINSWITH %@" : "label BEGINSWITH %@ AND label CONTAINS %@"
