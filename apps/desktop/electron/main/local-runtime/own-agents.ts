@@ -7,7 +7,7 @@ import path from 'node:path'
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { codexOwnerHome } from './agent-home.ts'
-import { deleteClaudeKeychainEntry } from './claude-keychain.ts'
+import { deleteOwnKeychainEntry } from './claude-keychain.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
@@ -69,13 +69,6 @@ export function writeOwnAgents(
   renameSync(`${file}.tmp`, file)
 }
 
-/** The entry named after Nuphos's own home, where Claude Code before 2.1.144 signs in. Never the
- *  computer's default one. */
-const deleteOwnKeychainEntry = (provider: LocalAgentProvider, home: string) =>
-  provider === 'claude-code'
-    ? deleteClaudeKeychainEntry({ CLAUDE_SECURESTORAGE_CONFIG_DIR: home })
-    : undefined
-
 /** openab keeps a session map from an agent's first session on: the agent was used. */
 export const usedAgent = (dir: string, provider: LocalAgentProvider) =>
   existsSync(path.join(dir, `openab-home-${provider}`, '.openab', 'thread_map.json'))
@@ -109,6 +102,7 @@ export class OwnAgents {
   private readonly listed: Set<LocalAgentProvider>
   /** Removed by someone, so a provider in the environment does not list them again. */
   private removed = new Set<LocalAgentProvider>()
+  private readonly removals = new Map<string, Promise<void>>()
   private readonly deps: LocalRuntimeControllerDeps
   private readonly host: OwnAgentHost
   private readonly fixed: boolean
@@ -196,7 +190,7 @@ export class OwnAgents {
   async request(method: OwnAgentMethod, provider: unknown, userId: string): Promise<unknown> {
     const agent = ownProvider(provider)
 
-    if (method === 'remove') await this.remove(agent, userId)
+    if (method === 'remove') await this.removeOnce(agent, userId)
     else if (method === 'reset') await this.reset(agent, userId)
     else if (method === 'adopt') await this.adopt(agent, userId)
     // A sign-in from Nuphos finished: listed signed in now rather than at the next check.
@@ -224,13 +218,27 @@ export class OwnAgents {
     return result
   }
 
+  /** A removal asked for while one of the same agent is running joins it: a second one of its own
+   *  would see the agent half removed. */
+  private removeOnce(provider: LocalAgentProvider, userId: string) {
+    // Per person: one can still be refreshing after someone else has signed in.
+    const key = `${userId}/${provider}`
+    const running =
+      this.removals.get(key) ??
+      this.remove(provider, userId).finally(() => this.removals.delete(key))
+
+    this.removals.set(key, running)
+
+    return running
+  }
+
   /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
   private async remove(provider: LocalAgentProvider, userId: string) {
     const dir = userDir(this.deps.dataDir(), userId)
-    const env = await this.deps.userEnv()
 
-    // Before the stop: the status it sends must already leave the agent out, because the backend
-    // does not save a later one that differs only in its inventory.
+    // Unlisted before the stop, as the status it sends must already leave the agent out: the backend
+    // does not save a later one that differs only in its inventory. Nothing is awaited up to the
+    // stop, so a user switch waits for this removal.
     const wasListed = this.listed.delete(provider)
 
     await this.stoppedThenRefresh(provider, async () => {
@@ -250,7 +258,7 @@ export class OwnAgents {
       await rm(path.join(dir, `openab-home-${provider}`), { recursive: true, force: true })
       if (provider === 'claude-code') writeVaultRef(dir, null)
       if (isAgent(provider)) await this.deps.providerKeys?.delete(providerAccount(dir, provider))
-      deleteOwnerLogin(this.deps, provider, env)
+      deleteOwnerLogin(this.deps, provider, await this.deps.userEnv())
     })
   }
 
@@ -275,6 +283,7 @@ export class OwnAgents {
   /** Lists the agent again with the sign-in the computer's own CLI has. */
   private async adopt(provider: LocalAgentProvider, userId: string) {
     if (!(await this.signedIn(provider, false))) throw new Error('The runtime is not signed in yet')
+    if (userId !== this.userId) throw new Error('The signed-in user changed')
     this.listed.add(provider)
     this.removed.delete(provider)
     this.save(userId)

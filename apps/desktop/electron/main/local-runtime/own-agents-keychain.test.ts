@@ -12,6 +12,8 @@ import type { TestContext } from 'node:test'
  *  44 is "not found", anything else a failure. */
 const deleted: string[] = []
 let exitCode = 44
+/** How many of the next calls fail first. */
+let failures = 0
 
 mock.module('node:child_process', {
   namedExports: {
@@ -23,7 +25,7 @@ mock.module('node:child_process', {
       callback: (error: (Error & { code: number }) | null) => void,
     ) => {
       deleted.push(args[args.indexOf('-s') + 1] ?? '')
-      callback(Object.assign(new Error('security failed'), { code: exitCode }))
+      callback(Object.assign(new Error('security failed'), { code: failures-- > 0 ? 1 : exitCode }))
     },
   },
 })
@@ -44,6 +46,7 @@ function setup(t: TestContext) {
   const home = path.join(dir, 'claude-home')
   let refreshes = 0
   let refreshError: Error | undefined
+  let held: Promise<void> | undefined
   const agents = new OwnAgents(
     {
       dataDir: () => root,
@@ -55,7 +58,9 @@ function setup(t: TestContext) {
       refresh: () => {
         refreshes += 1
 
-        return refreshError ? Promise.reject(refreshError) : Promise.resolve()
+        if (refreshError) return Promise.reject(refreshError)
+
+        return held ?? Promise.resolve()
       },
       whileStopped: async <T>(_provider: unknown, work: () => Promise<T> | T) => work(),
       state: () => ({ agents: {} }),
@@ -68,6 +73,17 @@ function setup(t: TestContext) {
     home,
     own: claudeKeychainService({ CLAUDE_CONFIG_DIR: home }),
     refreshes: () => refreshes,
+    root,
+    /** Keeps the refreshes called from now on pending until released. */
+    holdRefresh: () => {
+      let release = () => {}
+
+      held = new Promise((resolve) => {
+        release = resolve
+      })
+
+      return release
+    },
     failRefresh: () => {
       refreshError = new Error('refresh failed')
     },
@@ -112,4 +128,43 @@ test('a refresh that fails too does not replace the Keychain error', async (t) =
     exitCode = 44
     await assert.rejects(agents.request(method, 'claude-code', 'alice'), /refresh failed/u, method)
   }
+})
+
+test('a second removal requested while one is failing does not report success', async (t) => {
+  const { agents, dir } = setup(t)
+  const remove = () => agents.request('remove', 'claude-code', 'alice')
+
+  writeOwnAgents(dir, ['claude-code'])
+  await agents.load('alice')
+  exitCode = 44
+  failures = 1
+  const results = await Promise.allSettled([remove(), remove()])
+
+  assert.deepEqual(
+    results.map((result) => result.status),
+    ['rejected', 'rejected'],
+  )
+  assert.deepEqual(readOwnAgents(dir), { agents: ['claude-code'], removed: [] })
+  await remove()
+  assert.deepEqual(readOwnAgents(dir), { agents: [], removed: ['claude-code'] })
+})
+
+test('a removal still running for one person does not answer for the next', async (t) => {
+  const { agents, root, holdRefresh, refreshes } = setup(t)
+  const bob = path.join(root, 'users', 'bob')
+
+  for (const user of ['alice', 'bob'])
+    writeOwnAgents(path.join(root, 'users', user), ['claude-code'])
+  await agents.load('alice')
+  exitCode = 44
+  const release = holdRefresh()
+  const first = agents.request('remove', 'claude-code', 'alice')
+
+  while (refreshes() === 0) await new Promise((resolve) => setImmediate(resolve))
+  await agents.load('bob')
+  const second = agents.request('remove', 'claude-code', 'bob')
+
+  release()
+  await Promise.all([first, second])
+  assert.deepEqual(readOwnAgents(bob), { agents: [], removed: ['claude-code'] })
 })
