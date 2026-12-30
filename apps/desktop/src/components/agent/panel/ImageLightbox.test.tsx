@@ -360,7 +360,15 @@ test('focus rests on the dialog, so no focus ring can frame the whole image area
   const { popup } = await open()
 
   await act(() => settle(20))
-  assert.equal(dom.document.activeElement, popup)
+  assert.ok(dom.document.activeElement === popup, 'focus rests on the dialog')
   // Any focusable box that is not a control would take the app's inset ring at the viewer's size.
   assert.equal(popup.querySelectorAll('[tabindex]:not([tabindex="-1"], button, span)').length, 0)
+})
+
+test('a video keeps the initial focus, so Space pauses it', async () => {
+  const video = { url: 'https://example.test/c.mp4', fileName: 'c.mp4', video: true }
+  const { popup } = await open({ images: [video], index: 0 })
+
+  await act(() => settle(20))
+  assert.ok(dom.document.activeElement === popup.querySelector('video'), 'focus is on the video')
 })

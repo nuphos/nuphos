@@ -145,7 +145,7 @@ export function ImageLightbox({
   const { shown, visit } = useViewerVisit(index)
   const [details, setDetails] = useState(false)
   const setToastTarget = useContext(ToastPortalTarget)
-  // Focus rests on the dialog, so no ring frames the image however the viewer opened.
+  // On a still image focus rests on the dialog, so no ring frames it however the viewer opened.
   const popup = useRef<HTMLDivElement | null>(null)
   const attachPopup = useCallback(
     (element: HTMLDivElement | null) => {
@@ -202,7 +202,8 @@ export function ImageLightbox({
         <Dialog.Popup
           aria-label={image?.fileName}
           ref={index === null ? undefined : attachPopup}
-          initialFocus={popup}
+          // A video or audio file keeps the initial focus on its player, so Space pauses it.
+          initialFocus={() => (still ? popup.current : true)}
           onKeyDown={(event) => {
             // Menus portal out of the popup, but React still bubbles their keys here.
             if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node))
