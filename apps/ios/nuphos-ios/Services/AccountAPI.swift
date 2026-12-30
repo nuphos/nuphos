@@ -3,7 +3,12 @@ import Foundation
 /// Account operations deliberately do not use the agent transport.
 enum AccountAPI {
     static let aiConsentVersion = SharedShareSession.aiConsentVersion
-    struct Consent: Codable { let version: String; let accepted: Bool }
+    struct Consent: Codable {
+        let version: String
+        let accepted: Bool
+        /// Data sharing was turned off, rather than a notice not agreed to yet; nil from an older backend.
+        var declined: Bool?
+    }
     struct SignIn: Decodable { let token: String; let user: NuphosUser }
     struct OK: Decodable { let ok: Bool }
     /// For a 204 reply.

@@ -37,7 +37,7 @@ enum NuphosAPI {
 
 enum AccountAPI {
     static let aiConsentVersion = "2026-11-23"
-    struct Consent: Codable { let version: String; let accepted: Bool }
+    struct Consent: Codable { let version: String; let accepted: Bool; var declined: Bool? }
     struct SignIn: Decodable { let token: String; let user: NuphosUser }
 
     /// The token the email sign-in hands out.
