@@ -593,7 +593,7 @@ final class ChatSession {
     }
 
     /// Messages the server does not have, offered one at a time.
-    private var unsent: [ComposerSubmission] = []
+    var unsent: [ComposerSubmission] = []
     var failedSubmission: ComposerSubmission? { unsent.first }
     /// The unsent message the composer takes back for editing.
     var editingSubmission: ComposerSubmission?
