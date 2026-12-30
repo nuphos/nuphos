@@ -12,10 +12,10 @@ final class ChannelArtifactUITests: XCTestCase {
         let app = XCUIApplication()
         let live = try fixture()
         defer { try? FileManager.default.removeItem(at: live) }
-        XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
-        defer { XCUIDevice.shared.appearance = .light }
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent", "-open-links",
-            "https://nuphos.ai/teams/\(team)/agent/chat-release"]
+            "https://nuphos.ai/teams/\(team)/agent/chat-release",
+            // The app's own theme setting: the CI simulator ignores a system appearance change.
+            "-appTheme", style.lowercased()]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
 
