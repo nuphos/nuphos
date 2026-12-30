@@ -113,6 +113,8 @@ enum BotWidgetFeed {
             guard let url = components?.url else { return nil }
             var request = URLRequest(url: url, timeoutInterval: 15)
             request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
+            // The server lists nothing for an account that does not share data, as for the app.
+            request.setValue(SharedShareSession.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
             guard let data = await get(request) else { return nil }
             return (try? decoder.decode(Page.self, from: data))?.conversations
         }

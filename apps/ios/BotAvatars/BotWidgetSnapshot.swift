@@ -5,7 +5,7 @@ import WidgetKit
 
 /// What the Bot widgets show (#5803). The app writes it to the App Group, a push
 /// patches the one Bot it is about, and a widget reload lists the Bots itself with the
-/// shared sign-in and shows that instead (`BotWidgetFeed`, #6057), never writing the file. No file means signed out.
+/// shared sign-in and shows that instead (`BotWidgetFeed`, #6057), never writing the file. No file: signed out, or not sharing data.
 struct BotWidgetSnapshot: Codable, Equatable {
     /// Most important first: a question waits on the viewer, then a turn runs, then a reply is unread.
     enum State: String, Codable, Comparable {
@@ -90,7 +90,7 @@ struct BotWidgetSnapshot: Codable, Equatable {
         }
     }
 
-    /// Signing out leaves nothing behind for the widget.
+    /// Signing out, or no longer sharing data, leaves nothing behind for the widget.
     static func clear() {
         coordinate(.forDeleting) { try? FileManager.default.removeItem(at: $0) }
         reload()

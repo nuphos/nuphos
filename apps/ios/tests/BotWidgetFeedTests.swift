@@ -78,6 +78,12 @@ enum BotWidgetFeedTests {
         let signedOut = await BotWidgetFeed.snapshot(session: { nil }, get: { _ in nil }, file: { nil })
         precondition(signedOut == nil)
 
+        // Data sharing is off: the server refuses a request that names the notice, and the app cleared the file.
+        let withdrawn = await BotWidgetFeed.snapshot(session: { session }, get: { request in
+            request.value(forHTTPHeaderField: "x-nuphos-ai-consent-version") == SharedShareSession.aiConsentVersion ? nil : server(request)
+        }, file: { nil })
+        precondition(withdrawn == nil, "the widget lists what the app may list: \(String(describing: withdrawn?.bots.map(\.name)))")
+
         // Signed out, or switched to another account, while the lists were loading: the previous
         // sign-in's Bots are not shown, only the file the app cleared or rewrote.
         var other = session

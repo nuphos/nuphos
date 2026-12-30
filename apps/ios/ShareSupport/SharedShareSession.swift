@@ -4,6 +4,9 @@ import Security
 /// One authenticated handoff, never message/draft storage. The complete value
 /// lives only in a provisioned Keychain access group shared by these two targets.
 enum SharedShareSession {
+    /// The AI data sharing notice this build shows, which every request names.
+    /// Bump together with the displayed notice and backend AI_CONSENT_VERSION.
+    static let aiConsentVersion = "2026-11-23"
     struct Context: Codable, Equatable, Sendable {
         /// The team whose Bots a share goes to.
         var teamID: String
