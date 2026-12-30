@@ -57,6 +57,9 @@ import { cmdShell } from './cmd-shell.mjs'
 // A directory beside this module: 2.x loads no plugin given as a file.
 const MCP_ASK_PLUGIN = new URL('opencode-mcp-ask', import.meta.url).href
 
+// The resource of an ask that plugin is to find. It matches as `*` does, and nobody writes it.
+const PLUGIN_ASK = '*'.repeat(9)
+
 const RULES = {
   bash: 'ask',
   shell: 'ask',
@@ -98,8 +101,7 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
   for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
-    // The plugin finds the ask to replace by this resource, which matches as `*` does.
-    permission[key] = byPlugin && BUILT_IN.includes(key) ? { '**': action } : action
+    permission[key] = byPlugin && BUILT_IN.includes(key) ? { [PLUGIN_ASK]: action } : action
   }
   if (hidden.length) {
     const skill =
@@ -113,7 +115,12 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   const content =
     theirs && !byPlugin ? afterServerAsks(config, permission, prefixes, theirs) : undefined
   const plugin = byPlugin
-    ? { plugin: [...(config.plugin ?? []), [MCP_ASK_PLUGIN, { prefixes: external }]] }
+    ? {
+        plugin: [
+          ...(config.plugin ?? []),
+          [MCP_ASK_PLUGIN, { prefixes: external, ask: PLUGIN_ASK }],
+        ],
+      }
     : {}
   return {
     OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, ...plugin, permission }),

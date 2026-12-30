@@ -580,6 +580,10 @@ test('on OpenCode 2.x, what the person denies for the shell, edits or web fetche
     agent('except', [rule('shell', 'deny'), rule('shell', 'allow', 'ls')]),
     agent('open', [rule('shell', 'allow'), rule('edit', 'allow'), rule('webfetch', 'allow')]),
     agent('own', [rule('shell', 'deny')], [rule('shell', 'allow')]),
+    // `**` is a pattern people write themselves.
+    agent('twoStars', [rule('edit', 'deny', '**')]),
+    agent('ownDeny', [], [rule('edit', 'deny', '**')]),
+    agent('ownAllow', [], [rule('edit', 'allow', '**')]),
   ]
   const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
   let beforeTool
@@ -615,4 +619,7 @@ test('on OpenCode 2.x, what the person denies for the shell, edits or web fetche
   assert.equal(effect('except', 'shell', 'rm x'), 'deny')
   // An agent's own rules are read after the content's, and keep deciding.
   assert.equal(effect('own', 'shell', 'x'), 'allow')
+  assert.equal(effect('twoStars', 'edit', 'x'), 'deny')
+  assert.equal(effect('ownDeny', 'edit', 'x'), 'deny')
+  assert.equal(effect('ownAllow', 'edit', 'x'), 'allow')
 })

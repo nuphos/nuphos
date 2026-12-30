@@ -5,9 +5,8 @@
 // shell, edits and web fetches, over the rules read before it, so their `deny` is written again
 // right after that ask.
 
-// The tools of OpenCode's own that ask, and the resource that marks the ask Nuphos wrote for one.
+// The tools of OpenCode's own that ask.
 const BUILT_IN = ['bash', 'shell', 'edit', 'webfetch']
-const OURS = '**'
 
 // A rule's action is an OpenCode wildcard over tool names.
 const names = (action, tool) => {
@@ -19,13 +18,16 @@ const names = (action, tool) => {
 }
 
 // Every rule read before the ask is repeated after it, in order and `allow` as `ask`: what was
-// denied stays denied, unless a later rule of theirs takes that back.
-const keepingDenials = (rules) =>
-  rules.flatMap((ask, at) => {
-    if (ask.resource !== OURS || !BUILT_IN.includes(ask.action)) return [ask]
+// denied stays denied, unless a later rule of theirs takes that back. The content's ask is the one
+// with the resource Nuphos gave it.
+const keepingDenials = (rules, mark) => {
+  const ours = (rule) =>
+    rule.resource === mark && rule.effect === 'ask' && BUILT_IN.includes(rule.action)
+  return rules.flatMap((ask, at) => {
+    if (!ours(ask)) return [ask]
     const before = rules
       .slice(0, at)
-      .filter((rule) => rule.resource !== OURS && names(rule.action, ask.action))
+      .filter((rule) => !ours(rule) && names(rule.action, ask.action))
       .map(({ resource, effect }) => ({
         action: ask.action,
         resource,
@@ -33,6 +35,7 @@ const keepingDenials = (rules) =>
       }))
     return [ask, ...before]
   })
+}
 
 export default {
   id: 'nuphos.mcp-ask',
@@ -49,7 +52,11 @@ export default {
         for (const { id } of agents.list())
           agents.update(id, (agent) => {
             agent.permissions.splice(1, 0, ...asks)
-            agent.permissions.splice(0, Infinity, ...keepingDenials(agent.permissions))
+            agent.permissions.splice(
+              0,
+              Infinity,
+              ...keepingDenials(agent.permissions, ctx.options.ask),
+            )
           })
       })
       await added
