@@ -446,12 +446,12 @@ enum ChatRowTests {
         session.unsent = [ComposerSubmission(text: "Deploy the API", attachments: [])]
         // The bubble carries the reason, so no second error line repeats it.
         let unsent = ChatRow.rows(for: session)
-        #expect(unsent.contains(.failed))
+        #expect(unsent.contains(.failed(error: "The network connection was lost.")))
         #expect(!unsent.contains { if case .hint(id: "error", _, _) = $0 { true } else { false } })
         // Without an unsent message the error still shows as its own line.
         session.unsent = []
         let shown = ChatRow.rows(for: session)
-        #expect(!shown.contains(.failed))
+        #expect(!shown.contains { if case .failed = $0 { true } else { false } })
         #expect(shown.contains(.hint(id: "error", text: "The network connection was lost.", isError: true)))
     }
 
