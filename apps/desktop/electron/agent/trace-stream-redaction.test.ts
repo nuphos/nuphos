@@ -1,4 +1,4 @@
-// A stream error's text reaches PostHog and the backend through traceStream. The
+// A stream error reaches PostHog and the backend through traceStream. The
 // PostHog client and the signed-in account are fake; the capture path, the request
 // and the error text are real. Every name, path and id is invented.
 import assert from 'node:assert/strict'
@@ -79,12 +79,13 @@ async function assertRedacted(error: string): Promise<string> {
   for (const [name, sent] of Object.entries({ posthog, backend })) {
     assert.doesNotMatch(String(sent.error), /jane|nancy|example\.com/i, `${name} got raw text`)
   }
-  assert.equal(posthog.error, backend.error)
+  assert.equal(posthog.error, undefined)
+  assert.equal(posthog.error_type, 'string')
 
   return String(backend.error)
 }
 
-test('a stream error reaches PostHog and the backend without a home path or email', async () => {
+test('a stream error reaches the backend without a home path or email', async () => {
   const error = await assertRedacted(
     sseError('cannot read /Users/jane.doe/acme/plan.txt for jane.doe@example.com'),
   )
@@ -111,6 +112,15 @@ test('JSON escapes in the details do not hide a path', async () => {
 
 test('a plain Windows path is redacted whole', async () => {
   await assertRedacted(sseError(String.raw`cannot read C:\Users\nancy.roe\new\plan.txt`))
+})
+
+test('PostHog gets the type of a thrown error and none of its message', async () => {
+  const message = 'fake-pod is unreachable on fake-host.example.test'
+  const { posthog, backend } = await reconnect({ attempt: 1, error: new TypeError(message) })
+
+  assert.equal(posthog.error_type, 'TypeError')
+  assert.doesNotMatch(JSON.stringify(posthog), /fake-/)
+  assert.equal(backend.error, message)
 })
 
 test('fields other than the error text are sent as they are', async () => {

@@ -342,6 +342,7 @@ enum class PermissionMode(val raw: String, @StringRes private val titleId: Int, 
     val subtitle: String get() = Words(subtitleId)
 
     companion object {
-        fun from(raw: String?) = entries.firstOrNull { it.raw == raw } ?: Auto
+        /** The stored pick for new conversations: none yet is Full Access, as on Desktop and iOS; an unknown one is Auto Mode. */
+        fun from(raw: String?) = if (raw == null) Bypass else entries.firstOrNull { it.raw == raw } ?: Auto
     }
 }

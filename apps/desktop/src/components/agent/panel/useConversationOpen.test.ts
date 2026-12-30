@@ -138,6 +138,7 @@ beforeEach(async () => {
     newConversationRuntime: { id: 'own-runtime', provider: 'claude-code', label: 'My agent' },
     runtimeInstancesError: null,
     runtimeInstancesLoading: false,
+    defaultPermissionMode: 'auto',
   }
   bypassBySession = {}
   sourceDetail = {}
@@ -334,7 +335,7 @@ test('fork loads source permission mode from the server when not yet cached loca
   assert.equal(bypassBySession[created.sessionId], true)
 })
 
-test('forking a teammate conversation runs on your own runtime, without their workspace or Full Access', async () => {
+test('forking a teammate conversation runs on your own runtime, without their workspace or permission mode', async () => {
   sourceDetail = {
     isOwner: false,
     workspace: { kind: 'folder', path: '/Users/teammate/project', runtimeId: 'source-runtime' },
@@ -351,9 +352,23 @@ test('forking a teammate conversation runs on your own runtime, without their wo
   assert.equal(tabs[0].sessionId, created.sessionId)
   assert.equal(tabs[0].runtimeLabel, 'My agent')
   assert.equal(created.workspace, undefined)
-  assert.equal(created.permissionMode, undefined)
-  assert.equal(bypassBySession[created.sessionId], undefined)
+  assert.equal(created.permissionMode, 'auto')
+  assert.equal(bypassBySession[created.sessionId], false)
   assert.equal(bypassFetchCount, 0)
+})
+
+test('forking a teammate conversation starts in the mode your own new task would', async () => {
+  home.defaultPermissionMode = 'bypass'
+  await mount()
+  sourceDetail = { isOwner: false }
+  bypassBySession.source = false
+
+  await fork('source')
+  const created = uploads[0]
+
+  assert.ok(created)
+  assert.equal(created.permissionMode, 'bypass')
+  assert.equal(bypassBySession[created.sessionId], true)
 })
 
 test('forking a teammate conversation without a runtime of your own creates nothing and says why', async () => {

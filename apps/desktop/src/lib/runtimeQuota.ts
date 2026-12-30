@@ -27,7 +27,8 @@ const windowScope = (window: RuntimeQuotaWindow) =>
     ? undefined
     : labelParts(window).find((part) => part !== 'Weekly' && !isHourPart(part))
 
-export type QuotaRow = { name: string; scope?: string; window: RuntimeQuotaWindow }
+/** `short` is `name` without the model a window is metered for. */
+export type QuotaRow = { name: string; short: string; window: RuntimeQuotaWindow }
 
 /** The unscoped windows, or, when there are none, the scoped ones. */
 const unscopedFirst = (windows: RuntimeQuotaWindow[]) => {
@@ -56,10 +57,10 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const session = tightest(hourly.filter((window) => Number(windowHours(window)) === shortest))
   const week = tightest(unscopedFirst(quota.windows.filter(isWeekly)))
   const rows: QuotaRow[] = []
-  const add = (name: string, window: RuntimeQuotaWindow) => {
+  const add = (short: string, window: RuntimeQuotaWindow) => {
     const scope = windowScope(window)
 
-    rows.push({ name: scope ? `${name} ${scope}` : name, ...(scope ? { scope } : {}), window })
+    rows.push({ name: scope ? `${short} ${scope}` : short, short, window })
   }
 
   if (session) add(t('{h}h', { h: windowHours(session) ?? '' }), session)
@@ -69,7 +70,19 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const only = mostConstrainedWindow(quota)
   const names: Record<string, string> = { Monthly: t('Month'), Daily: t('Day') }
 
-  return only ? [{ name: names[only.label] ?? only.label, window: only }] : []
+  if (!only) return []
+  const name = names[only.label] ?? only.label
+
+  return [{ name, short: name, window: only }]
+}
+
+/** The line of `quotaRows` that reads when only one fits: the tightest. A window that stays in
+ *  the tooltip (Claude's "Weekly · Opus", say) never picks it. */
+export function tightestQuotaRow(quota: RuntimeQuota | undefined): QuotaRow | undefined {
+  return quotaRows(quota).reduce<QuotaRow | undefined>(
+    (worst, row) => (!worst || row.window.usedPercent > worst.window.usedPercent ? row : worst),
+    undefined,
+  )
 }
 
 /** Warning from 80% used and danger from 95%, as on iOS and Android. `exhausted` is danger too,

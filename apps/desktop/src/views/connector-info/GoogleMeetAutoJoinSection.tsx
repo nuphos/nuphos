@@ -94,17 +94,15 @@ function AutoJoinControls({
                   placeholder={t('Choose a Bot')}
                   options={data.bots.map((bot) => ({
                     value: bot.sessionId,
-                    label: (
-                      <span className="inline-flex min-w-0 max-w-full items-center gap-2 leading-normal">
-                        <AgentAvatar
-                          agentId={bot.sessionId}
-                          avatar={bot.avatar}
-                          avatarBackground={bot.avatarBackground}
-                          size={20}
-                          showBadge={false}
-                        />
-                        <span className="truncate">{bot.title}</span>
-                      </span>
+                    label: bot.title,
+                    icon: (
+                      <AgentAvatar
+                        agentId={bot.sessionId}
+                        avatar={bot.avatar}
+                        avatarBackground={bot.avatarBackground}
+                        size={20}
+                        showBadge={false}
+                      />
                     ),
                   }))}
                   onValueChange={(nextBotId) => {
@@ -134,12 +132,8 @@ function AutoJoinControls({
                   disabled={saving || !data.canManage}
                   options={eligibleCalendars.map((acc) => ({
                     value: acc.id,
-                    label: (
-                      <span className="inline-flex min-w-0 max-w-full items-center gap-2 leading-normal">
-                        <CloudLogo provider="google-calendar" size={16} />
-                        <span className="truncate">{acc.login}</span>
-                      </span>
-                    ),
+                    label: acc.login,
+                    icon: <CloudLogo provider="google-calendar" size={16} />,
                   }))}
                   onValueChange={(nextCredId) => {
                     onPickCred(nextCredId)

@@ -30,17 +30,14 @@ async function composerOf(owned: boolean, group?: ChannelAgent[]) {
   const { createRoot } = await import('react-dom/client')
   let control: RuntimeControl | undefined
   const Chat = () => {
-    control = useBotComposerControls(
-      [
-        'team',
-        group ? undefined : 'bot',
-        owned,
-        { id: 'me' } as never,
-        () => {},
-        group && { agents: group },
-      ],
+    control = useBotComposerControls([
+      'team',
+      group ? undefined : 'bot',
+      owned,
+      { id: 'me' } as never,
       () => {},
-    ).runtimeControl
+      group && { agents: group },
+    ]).runtimeControl
 
     return null
   }
