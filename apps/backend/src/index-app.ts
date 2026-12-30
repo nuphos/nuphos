@@ -93,8 +93,6 @@ app.use(
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   }),
 )
-// Capture every request as a PostHog `api_request` event. After cors so
-// preflights are visible to the skip filter; reads userId/teamId post-next.
 // Innermost, so request logs and spans record the 304 that is sent;
 // still inside compression, so the tag hashes the uncompressed body.
 app.use('*', jsonEtag())
