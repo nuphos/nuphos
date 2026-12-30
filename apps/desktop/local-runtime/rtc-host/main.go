@@ -266,6 +266,14 @@ func iceServers(data []byte) ([]webrtc.ICEServer, error) {
 	return servers, nil
 }
 
+// direct sends each packet of the one video stream at once. Pion's NoOpPacer does too, but refuses
+// packets sent again, whose RTX SSRC it does not know (pion/interceptor#406).
+type direct struct{ interceptor.RTPWriter }
+
+func (d *direct) AddStream(_ uint32, writer interceptor.RTPWriter) { d.RTPWriter = writer }
+func (d *direct) SetTargetBitrate(int)                             {}
+func (d *direct) Close() error                                     { return nil }
+
 // api is Pion with H.264 only, NACK answered over RTX, and the GCC estimate from TWCC feedback.
 func api(estimates chan<- cc.BandwidthEstimator) (*webrtc.API, error) {
 	m := &webrtc.MediaEngine{}
@@ -294,7 +302,7 @@ func api(estimates chan<- cc.BandwidthEstimator) (*webrtc.API, error) {
 	congestion, err := cc.NewInterceptor(func() (cc.BandwidthEstimator, error) {
 		return gcc.NewSendSideBWE(
 			gcc.SendSideBWEInitialBitrate(startBitrate), gcc.SendSideBWEMinBitrate(minBitrate),
-			gcc.SendSideBWEMaxBitrate(maxBitrate), gcc.SendSideBWEPacer(gcc.NewNoOpPacer()),
+			gcc.SendSideBWEMaxBitrate(maxBitrate), gcc.SendSideBWEPacer(&direct{}),
 		)
 	})
 	if err != nil {
