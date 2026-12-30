@@ -205,6 +205,23 @@ test('a connection closed for lost computer access is shown as stopped', async (
   }
 })
 
+test('a connection refused after computer access ended is shown as stopped', async () => {
+  const { AppError } = await import('@/lib/errors')
+
+  cause = new AppError(409, 'runtime_offline', offline)
+  revoked = true
+  const run = createAgentRun('user-failure', 'session-failure', 'run-refused-after-removal')
+
+  try {
+    expect(await runClaudeCodePreviewChatTurn(turnArgs(run))).toBe('cancelled')
+  } finally {
+    revoked = false
+  }
+  expect(persisted.at(-1)!.messages.at(-1)!.parts).toContainEqual(
+    expect.objectContaining({ type: 'turn-interrupted', reason: 'cancelled' }),
+  )
+})
+
 test('a lost runtime connection hands the turn to the reattached session instead of failing it', async () => {
   cause = new OpenAbConnectionLostError(offline, true)
   const run = createAgentRun('user-failure', 'session-failure', 'run-connection-lost')
