@@ -1,5 +1,10 @@
 // Error Tracking builds `$exception_list` from the error object itself, so only
 // its type and stack frames may reach the SDK.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { PostHog } from 'posthog-node'
@@ -26,6 +31,9 @@ afterAll(() => {
   config.posthog.apiKey = apiKey
   spy.mockRestore()
 })
+
+const sentBody = async (body: unknown): Promise<string> =>
+  typeof body === 'string' ? body : gunzipSync(await (body as Blob).arrayBuffer()).toString('utf8')
 
 // Made-up content of the kind a server error quotes.
 const QUOTED =
@@ -119,5 +127,61 @@ test('reports record the request path by the same rule as a trace', async () => 
   } finally {
     events.mockRestore()
     error.mockRestore()
+  }
+})
+
+test('a message changed after the stack was read sends no line of the old one', () => {
+  const error = new Error('first\n    at fake-secret (/fake/file.js:1:2)')
+
+  expect(error.stack).toContain('fake-secret')
+  error.message = 'changed'
+  captureException(error, { source: 'http.request' })
+
+  expect(sentText()).not.toContain('fake')
+})
+
+test('a stack that is not a string does not stop the report', () => {
+  const error = new Error('boom')
+
+  Object.assign(error, { stack: 42 })
+  captureException(error, { source: 'http.request' })
+
+  expect(sentText()).toContain('Error\nMessage not reported')
+})
+
+test('the lines around a frame are not read into the report', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'frames-'))
+  const file = join(folder, 'thrown.js')
+
+  writeFileSync(file, 'const note = "fake-source-line"\n')
+  const bodies: Promise<string>[] = []
+  const request = spyOn(globalThis, 'fetch').mockImplementation((async (
+    _url: unknown,
+    init?: RequestInit,
+  ) => {
+    bodies.push(sentBody(init?.body))
+
+    return new Response('{}')
+  }) as typeof fetch)
+
+  spy.mockRestore()
+
+  try {
+    const error = new Error('boom')
+
+    error.stack = `Error: boom\n    at run (${file}:1:1)`
+    captureException(error, { source: 'http.request' })
+    let body = ''
+
+    // Other events can be sent first.
+    while (!body.includes('$exception_list')) {
+      await Bun.sleep(20)
+      body = (await Promise.all(bodies)).join('')
+    }
+
+    expect(body).not.toMatch(/context_line|fake-source-line/)
+  } finally {
+    rmSync(folder, { recursive: true })
+    request.mockRestore()
   }
 })

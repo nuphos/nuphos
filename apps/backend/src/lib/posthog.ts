@@ -7,6 +7,7 @@ import { redactPath } from '@/otel/url'
 
 import type { ObservabilityProperties } from '@/lib/observability'
 import type { Context } from 'hono'
+import type { EventMessage } from 'posthog-node'
 
 type CaptureExceptionOptions = {
   source: string
@@ -16,6 +17,22 @@ type CaptureExceptionOptions = {
 }
 
 let client: PostHog | null | undefined
+
+/**
+ * posthog-node reads the file each frame names and attaches the lines around
+ * it. Only the frames themselves are to be sent.
+ */
+function withoutSourceLines(event: EventMessage | null): EventMessage | null {
+  for (const exception of event?.properties?.$exception_list ?? []) {
+    for (const frame of exception.stacktrace?.frames ?? []) {
+      delete frame.context_line
+      delete frame.pre_context
+      delete frame.post_context
+    }
+  }
+
+  return event
+}
 
 function getClient(): PostHog | null {
   if (!config.posthog.apiKey) return null
@@ -27,6 +44,7 @@ function getClient(): PostHog | null {
       disableGeoip: true,
       privacyMode: true,
       enableExceptionAutocapture: false,
+      before_send: withoutSourceLines,
     })
   }
 
@@ -53,12 +71,15 @@ export function reportedException(error: unknown, depth = 0): Error {
   if (!(error instanceof Error)) return new Error('Non-Error value thrown')
 
   const copy = new Error(NO_MESSAGE)
-  const stack = error.stack ?? ''
-  const messageAt = error.message ? stack.indexOf(error.message) : -1
-  const afterMessage = messageAt === -1 ? stack : stack.slice(messageAt + error.message.length)
+  const stack = typeof error.stack === 'string' ? error.stack : ''
+  // Where the header ends. A message changed after the stack was read is not in
+  // it, and then no line can be told apart from the old message.
+  const header = error.message || `${error.name}\n`
+  const headerAt = stack.indexOf(header)
+  const afterHeader = headerAt === -1 ? '' : stack.slice(headerAt + header.length)
 
   copy.name = error.name
-  const frames = afterMessage.split('\n').filter((line) => STACK_FRAME.test(line))
+  const frames = afterHeader.split('\n').filter((line) => STACK_FRAME.test(line))
 
   copy.stack = redactSecretsSync([error.name, ...frames].join('\n'))
   if (error.cause != null && depth < MAX_CAUSE_DEPTH) {

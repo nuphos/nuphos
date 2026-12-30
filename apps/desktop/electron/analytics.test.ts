@@ -120,6 +120,7 @@ test('stack frames name the file, not the folders it is installed under', async 
     '    at async C:\\Users\\fake-user\\AppData\\Local\\Nuphos\\main.js:3:4',
     '    at send (/home/fake-user/nuphos/analytics.js:5:6)',
     '    at paint (app://./assets/index.js:7:8)',
+    '    at run (\\\\fake-server\\fake-share\\app\\preload.js:9:10)',
     '    at node:internal/process/task_queues:95:5',
   ].join('\n')
   fresh.captureMainException(error)
@@ -132,6 +133,7 @@ test('stack frames name the file, not the folders it is installed under', async 
       '    at async main.js:3:4',
       '    at send (analytics.js:5:6)',
       '    at paint (app://./assets/index.js:7:8)',
+      '    at run (preload.js:9:10)',
       '    at node:internal/process/task_queues:95:5',
     ].join('\n'),
   )
@@ -196,4 +198,24 @@ test('every exception carries the app version', async () => {
     { current_version: '9.8.7', kind: 'uncaught_exception' },
     { current_version: '9.8.7' },
   ])
+})
+
+test('a changed message or a stack that is not a string sends no lines', async () => {
+  const fresh = await freshAnalytics('odd-stacks')
+
+  fresh.setMainAnalyticsEnabled(true)
+  fresh.initMainAnalytics('9.8.7')
+  exceptions.length = 0
+
+  const changed = new Error('first\n    at fake-secret (/fake/file.js:1:2)')
+
+  assert.ok(changed.stack?.includes('fake-secret'))
+  changed.message = 'changed'
+  fresh.captureMainException(changed)
+  fresh.captureMainException(Object.assign(new Error('boom'), { stack: 42 }))
+
+  assert.deepEqual(
+    (exceptions as Error[]).map((error) => error.stack),
+    ['Error', 'Error'],
+  )
 })

@@ -222,7 +222,7 @@ export function redactedException(error: unknown): Error {
 // The folders of a file on this computer: a `file://` URL or an absolute path
 // in a stack frame. The app's own `app://` and dev server URLs do not match.
 const FRAME_LOCATION = String.raw`(?<=\bat (?:async )?|\()`
-const LOCAL_ROOT = String.raw`(?:file:\/\/|\/|[a-z]:[\\/])`
+const LOCAL_ROOT = String.raw`(?:file:\/\/|\/|\\\\|[a-z]:[\\/])`
 const FILE_AND_LINE = String.raw`(?=[^\\/]*:\d+:\d+\)?$)`
 const LOCAL_FOLDERS = new RegExp(`${FRAME_LOCATION}${LOCAL_ROOT}.*[\\\\/]${FILE_AND_LINE}`, 'i')
 
@@ -235,10 +235,13 @@ export function reportedException(error: unknown, depth = 0): Error {
   if (!(error instanceof Error)) return new Error('Non-Error value thrown')
 
   const copy = new Error(NO_MESSAGE)
-  const stack = error.stack ?? ''
-  const messageAt = error.message ? stack.indexOf(error.message) : -1
-  const afterMessage = messageAt === -1 ? stack : stack.slice(messageAt + error.message.length)
-  const frames = afterMessage
+  const stack = typeof error.stack === 'string' ? error.stack : ''
+  // Where the header ends. A message changed after the stack was read is not in
+  // it, and then no line can be told apart from the old message.
+  const header = error.message || `${error.name}\n`
+  const headerAt = stack.indexOf(header)
+  const afterHeader = headerAt === -1 ? '' : stack.slice(headerAt + header.length)
+  const frames = afterHeader
     .split('\n')
     .filter((line) => STACK_FRAME.test(line))
     .map((line) => redactSecrets(line.replace(LOCAL_FOLDERS, ''), { stackFrame: true }))
