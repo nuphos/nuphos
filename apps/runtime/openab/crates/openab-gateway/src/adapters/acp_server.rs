@@ -1400,22 +1400,13 @@ async fn send_request_with_cancel(
     }
 }
 
-/// Relay an inner agent's ACP permission request to the outer ACP WebSocket
-/// client when that session opted in with
-/// `_meta["dev.openab/permissionPolicy"] = "relay"`.
-///
-/// `Ok(None)` preserves the historical auto-approve policy. `Err` means relay
-/// was requested but no usable client path or decision remained, so callers
-/// must fail closed rather than falling back to approval.
-pub fn permission_relay_required(
-    registry: &AcpReplyRegistry,
-    channel_id: &str,
-) -> Result<bool, String> {
+/// Whether a turn about to start must relay its permission requests to the outer client. With no
+/// sink the connection that sent the prompt has dropped: the admitted turn still runs, and its
+/// requests wait for the client to reattach ([`request_permission`]) instead of being approved.
+pub fn permission_relay_required(registry: &AcpReplyRegistry, channel_id: &str) -> bool {
     let reg = registry.lock().unwrap_or_else(|e| e.into_inner());
-    let sink = reg
-        .get(channel_id)
-        .ok_or_else(|| OUTPUT_SINK_UNAVAILABLE.to_string())?;
-    Ok(sink.permission_relay.is_some())
+    reg.get(channel_id)
+        .is_none_or(|sink| sink.permission_relay.is_some())
 }
 
 /// A client connection that drops (a backend rollout moving the tunnel) leaves the agent's turn
@@ -4515,7 +4506,7 @@ async fn handle_session_prompt(
             }
             admitted = true;
             state.acp_session_requests.open(&channel_id);
-            state.acp_session_operations.accepted(&channel_id);
+            state.acp_session_operations.accepted(&channel_id, &turn_id);
             if params.and_then(|p| p.pointer("/_meta/ai.nuphos~1acknowledgePrompt")).and_then(Value::as_bool) == Some(true) {
                 let _ = out_tx.send(json!({"jsonrpc":"2.0","method":"_openab/session/prompt_accepted","params":{"sessionId":session_id,"requestId":id}}).to_string());
             }
@@ -4760,6 +4751,25 @@ fn extract_prompt_params(params: Option<&Value>) -> Result<(String, Vec<String>)
 pub struct AcceptedReply {
     channel: String,
     origin: String,
+}
+
+/// Records how a turn ended from the agent's own reply, whether or not a client is attached.
+pub fn record_turn_end(
+    operations: &crate::adapters::session_operations::SessionOperations,
+    reply: &GatewayReply,
+    error_data: Option<&Value>,
+) {
+    let outcome = match reply.command.as_deref() {
+        Some("agent_error") => json!({"error":{
+            "code":-32603,"message":reply.content.text,"data":error_data
+        }}),
+        None | Some("send_message") => json!({"result":{"stopReason":"end_turn"}}),
+        Some(command) => match command.strip_prefix("finish_turn:") {
+            Some(reason) => json!({"result":{"stopReason":reason}}),
+            None => return,
+        },
+    };
+    operations.turn_ended(&reply.channel.id, &reply.reply_to, outcome);
 }
 
 pub async fn handle_reply(
@@ -5806,8 +5816,7 @@ mod acp_requests {
                 }),
             },
         ));
-        let relay_was_required =
-            super::permission_relay_required(&registry, "acp_channel").unwrap();
+        let relay_was_required = super::permission_relay_required(&registry, "acp_channel");
         super::remove_reply_sink_if_owner(&registry, "acp_channel", "evt_old");
 
         let (replacement_tx, mut replacement_rx) = mpsc::unbounded_channel::<String>();
@@ -9520,7 +9529,7 @@ mod acp_ws_integration {
             .recv()
             .await
             .expect("prompt must dispatch a GatewayEvent");
-        assert!(permission_relay_required(&reply_registry, &channel_id).unwrap());
+        assert!(permission_relay_required(&reply_registry, &channel_id));
 
         let registry = reply_registry.clone();
         let relay_channel = channel_id.clone();
@@ -13109,7 +13118,7 @@ mod runtime_authority_tests {
         assert_eq!(stopped["phase"], "cancelled");
         assert_eq!(stopped["actions"]["send"], true);
         assert_eq!(deliveries.load(Ordering::SeqCst), 1);
-        state.acp_session_operations.accepted(channel);
+        state.acp_session_operations.accepted(channel, "evt_test");
         *provider.lock().unwrap() = json!({"state":"active","operation":"prompt"});
         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         assert_eq!(

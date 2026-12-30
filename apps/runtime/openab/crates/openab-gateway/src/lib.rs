@@ -1288,6 +1288,11 @@ async fn handle_oab_connection(state: Arc<AppState>, socket: axum::extract::ws::
                             }
                             "acp" => {
                                 if let Some(ref registry) = state_for_recv.acp_reply_registry {
+                                    adapters::acp_server::record_turn_end(
+                                        &state_for_recv.acp_session_operations,
+                                        &reply,
+                                        None,
+                                    );
                                     adapters::acp_server::publish_runtime_snapshot(
                                         &state_for_recv,
                                         &reply.channel.id,

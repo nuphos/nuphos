@@ -117,6 +117,11 @@ impl UnifiedGatewayAdapter {
             }
             "acp" => {
                 if let Some(ref registry) = self.gw_state.acp_reply_registry {
+                    openab_gateway::adapters::acp_server::record_turn_end(
+                        &self.gw_state.acp_session_operations,
+                        reply,
+                        error_data.as_ref(),
+                    );
                     openab_gateway::adapters::acp_server::publish_runtime_snapshot(
                         &self.gw_state,
                         &reply.channel.id,
@@ -267,11 +272,10 @@ impl ChatAdapter for UnifiedGatewayAdapter {
             .acp_reply_registry
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("ACP permission relay registry is unavailable"))?;
-        openab_gateway::adapters::acp_server::permission_relay_required(
+        Ok(openab_gateway::adapters::acp_server::permission_relay_required(
             registry,
             &channel.channel_id,
-        )
-        .map_err(anyhow::Error::msg)
+        ))
     }
 
     async fn request_agent_permission(
@@ -352,5 +356,102 @@ impl ChatAdapter for UnifiedGatewayAdapter {
         // table→code-block pre-pass so tables display with proper formatting.
         // Only applies to Telegram; other platforms in unified mode keep wrapping.
         platform == "telegram" && self.gw_state.telegram_rich_messages
+    }
+}
+
+#[cfg(all(test, unix, feature = "acp"))]
+mod tests {
+    use super::*;
+    use openab_core::adapter::{AdapterRouter, MessageContext};
+
+    /// Speaks just enough ACP to take one prompt, and writes that prompt to `$1`.
+    const AGENT: &str = r#"
+while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"initialize"'*) result='{"protocolVersion":1,"agentCapabilities":{}}' ;;
+    *'"session/new"'*) result='{"sessionId":"agent-session"}' ;;
+    *'"session/prompt"'*) printf '%s\n' "$line" >>"$1"; result='{"stopReason":"end_turn"}' ;;
+    *) continue ;;
+  esac
+  printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$id" "$result"
+done
+"#;
+
+    /// The connection that sent the prompt dropped before the agent session was ready, and
+    /// nobody has reattached by the time the turn ends.
+    #[tokio::test]
+    async fn an_admitted_prompt_with_no_client_reaches_the_agent_and_leaves_an_outcome() {
+        let dir = tempfile::tempdir().unwrap();
+        let (script, received) = (dir.path().join("agent.sh"), dir.path().join("received"));
+        std::fs::write(&script, AGENT).unwrap();
+        let pool = Arc::new(openab_core::acp::SessionPool::new(
+            openab_core::config::AgentConfig {
+                command: "sh".into(),
+                args: vec![
+                    script.display().to_string(),
+                    received.display().to_string(),
+                ],
+                working_dir: dir.path().display().to_string(),
+                command_explicit: true,
+                ..Default::default()
+            },
+            1,
+            60,
+            HashMap::new(),
+        ));
+        let router = AdapterRouter::new(
+            pool,
+            openab_core::config::ReactionsConfig {
+                enabled: false,
+                ..Default::default()
+            },
+            openab_core::markdown::TableMode::Off,
+            60,
+            30,
+            HashMap::new(),
+            dir.path().into(),
+        );
+        let (event_tx, _events) = tokio::sync::broadcast::channel(1);
+        let mut state = AppState::test_default(event_tx);
+        state.acp_reply_registry = Some(Default::default());
+        let state = Arc::new(state);
+        state
+            .acp_session_operations
+            .accepted("acp_detached", "evt_1");
+        let adapter: Arc<dyn ChatAdapter> = Arc::new(UnifiedGatewayAdapter::new(state.clone()));
+        let channel = ChannelRef {
+            platform: "acp".into(),
+            channel_id: "acp_detached".into(),
+            thread_id: None,
+            parent_id: None,
+            origin_event_id: Some("evt_1".into()),
+        };
+
+        router
+            .handle_message(
+                &adapter,
+                MessageContext {
+                    thread_channel: channel.clone(),
+                    sender_json: "{}".into(),
+                    prompt: "hello agent".into(),
+                    extra_blocks: Vec::new(),
+                    trigger_msg: MessageRef {
+                        channel,
+                        message_id: "evt_1".into(),
+                    },
+                    other_bot_present: false,
+                },
+            )
+            .await
+            .unwrap();
+
+        let prompts = std::fs::read_to_string(received).unwrap_or_default();
+        assert_eq!(prompts.matches("hello agent").count(), 1, "{prompts}");
+        assert_eq!(
+            state.acp_session_operations.snapshot("acp_detached")["lastOutcome"]["result"]
+                ["stopReason"],
+            "end_turn"
+        );
     }
 }
