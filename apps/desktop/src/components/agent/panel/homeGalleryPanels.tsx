@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ChevronRight, LayoutDashboard, LayoutGrid } from 'lucide-react'
+import { ChevronRight, LayoutDashboard } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../../api'
@@ -167,7 +167,7 @@ export function GalleryPanelPicker({
         <SourceRow
           key={board.id}
           name={board.title}
-          icon={LayoutGrid}
+          icon={LayoutDashboard}
           count={runners.filter((pin) => pin.boardId === board.id).length}
           load={() => boardPanels(teamId, board.id)}
           option={(panel) => option({ boardId: board.id, itemId: panel.id }, panel.title)}

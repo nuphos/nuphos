@@ -9,6 +9,7 @@ const read = (data: Record<string, unknown>, running = false) =>
     status: 'ok',
     boardTitle: 'Ops',
     runner: { id: 'r', running },
+    number: 1,
     item: { id: 'r', version: 1, data },
   })
 
@@ -55,8 +56,11 @@ test('a runner card says why it has nothing to draw', () => {
 
 test('a runner pin is gone with its runner or its Board', () => {
   assert.deepEqual(runnerCardBody({ status: 'not_found' }), { kind: 'gone' })
-  assert.deepEqual(runnerCardBody({ status: 'ok', boardTitle: 'Ops', runner: null, item: null }), {
-    kind: 'gone',
-  })
+  assert.deepEqual(
+    runnerCardBody({ status: 'ok', boardTitle: 'Ops', runner: null, number: 0, item: null }),
+    {
+      kind: 'gone',
+    },
+  )
   assert.deepEqual(runnerCardBody({ status: 'error' }), { kind: 'unreachable' })
 })

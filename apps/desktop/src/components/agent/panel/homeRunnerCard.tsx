@@ -27,6 +27,7 @@ async function readPin(teamId: string, { boardId, itemId }: HomeRunner): Promise
       status: 'ok',
       boardTitle: board.title,
       runner: runners.find((runner) => runner.id === itemId) ?? null,
+      number: runners.findIndex((runner) => runner.id === itemId) + 1,
       item: items.find((item) => item.id === itemId) ?? null,
     }
   } catch (err) {
@@ -76,7 +77,10 @@ export function RunnerPinCard({
   return (
     <PinCard
       body={runnerCardBody(read)}
-      title={runnerOutput(ok?.item?.data)?.title ?? t('Board panel')}
+      title={
+        runnerOutput(ok?.item?.data)?.title ??
+        (ok?.runner ? t('Panel {n}', { n: ok.number }) : t('Board panel'))
+      }
       source={ok?.boardTitle ?? ''}
       openLabel={t('Open board')}
       openTitle={t('Open board')}

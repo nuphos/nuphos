@@ -8,6 +8,8 @@ export type RunnerRead =
       status: 'ok'
       boardTitle: string
       runner: TeamBoardRunner | null
+      /** The runner's place on its Board, from 1, as the picker numbers it. */
+      number: number
       item: TeamBoardItem | null
     }
   /** The Board itself was deleted. */
