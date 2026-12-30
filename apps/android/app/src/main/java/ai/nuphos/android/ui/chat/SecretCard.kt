@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -65,7 +66,11 @@ import kotlinx.coroutines.launch
  * as on iOS: saved and replied to in the conversation that asked, once it has loaded.
  */
 @Composable
-internal fun AskedSecretCard(question: BotQuestion, part: ChatPart.Tool) {
+internal fun AskedSecretCard(
+    question: BotQuestion,
+    part: ChatPart.Tool,
+    input: SecretCardState? = null,
+) {
     val store = LocalAgentStore.current
     val session = remember(question.sessionId) { store.session(question.sessionId, question.title) }
     LaunchedEffect(session) { if (session.needsLoad) session.load() }
@@ -73,8 +78,17 @@ internal fun AskedSecretCard(question: BotQuestion, part: ChatPart.Tool) {
     when {
         error != null -> Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         !session.loaded -> NuphosSpinner(Modifier.size(20.dp))
-        else -> SecretCard(part, reply = null, session = session)
+        else -> SecretCard(part, reply = null, session = session, input = input)
     }
+}
+
+/** Lives only in memory. An Inbox can keep it while changing the card's presentation. */
+internal class SecretCardState(count: Int, val scope: CoroutineScope) {
+    var values by mutableStateOf(List(count) { "" })
+    var revealed by mutableStateOf(false)
+    var saving by mutableStateOf(false)
+    var sent by mutableStateOf(false)
+    var failure by mutableStateOf<String?>(null)
 }
 
 /**
@@ -84,23 +98,19 @@ internal fun AskedSecretCard(question: BotQuestion, part: ChatPart.Tool) {
  * `remember` state, so it is never saved with the screen's state.
  */
 @Composable
-internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSession) {
+internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSession, input: SecretCardState? = null) {
     val request = part.secretRequest ?: return
     // One value per field; a single secret is the only one.
     val count = request.fields?.size ?: 1
-    var values by remember { mutableStateOf(List(count) { "" }) }
-    var revealed by remember { mutableStateOf(false) }
-    val complete = values.all { it.isNotEmpty() }
+    val cardScope = rememberCoroutineScope()
+    val state = input ?: remember(part.toolCallId, count) { SecretCardState(count, cardScope) }
+    val complete = state.values.all { it.isNotEmpty() }
     // What the one-line states name: the site of a form's details, else the secret.
     val subject = request.site ?: request.name
-    var saving by remember { mutableStateOf(false) }
-    var sent by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
     val resources = androidx.compose.ui.platform.LocalResources.current
 
     // The value reached the runtime, or was sealed for the connector: sent from here, or the reply says so (Desktop and iOS send the same text).
-    val saved = sent || reply?.startsWith(ChatPart.Tool.SecretRequest.savedReply(request.name)) == true
+    val saved = state.sent || reply?.startsWith(ChatPart.Tool.SecretRequest.savedReply(request.name)) == true
     if (saved) return SecretLine(Icons.Outlined.Lock, stringResource(if (request.forConnector) R.string.composer_secret_connector_saved else R.string.composer_secret_saved, subject))
     if (reply != null) return SecretLine(Icons.Outlined.LockOpen, stringResource(R.string.composer_secret_closed, subject))
 
@@ -110,23 +120,23 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
         else -> null
     }
     fun submit() {
-        if (!complete || saving || blocked != null) return
-        val secrets = values
-        saving = true
-        failure = null
-        scope.launch {
+        if (!complete || state.saving || blocked != null) return
+        val secrets = state.values
+        state.saving = true
+        state.failure = null
+        state.scope.launch {
             try {
                 session.provideSecrets(secrets, part)
-                values = List(count) { "" }
-                sent = true
+                state.values = List(count) { "" }
+                state.sent = true
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                failure = resources.getString(
+                state.failure = resources.getString(
                     if (request.forConnector) R.string.composer_secret_connector_save_failed else R.string.composer_secret_save_failed,
                     e.message ?: resources.getString(R.string.composer_unknown_error),
                 )
             } finally {
-                saving = false
+                state.saving = false
             }
         }
     }
@@ -168,13 +178,13 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val fieldShape = MaterialTheme.shapes.extraSmall
-                        val fieldColor = if (blocked == null && !saving) colors.onSurface else colors.onSurfaceVariant
+                        val fieldColor = if (blocked == null && !state.saving) colors.onSurface else colors.onSurfaceVariant
                         val fieldStyle = IosText.footnote.copy(fontFamily = FontFamily.Monospace)
                         BasicTextField(
-                            value = values[0],
-                            onValueChange = { values = listOf(it) },
+                            value = state.values[0],
+                            onValueChange = { state.values = listOf(it) },
                             modifier = Modifier.weight(1f).testTag("secret-value:${part.toolCallId}"),
-                            enabled = blocked == null && !saving,
+                            enabled = blocked == null && !state.saving,
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             textStyle = fieldStyle.copy(color = fieldColor),
@@ -193,7 +203,7 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                                         .border(1.dp, hairline, fieldShape)
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                 ) {
-                                    if (values[0].isEmpty()) {
+                                    if (state.values[0].isEmpty()) {
                                         Text(
                                             stringResource(R.string.composer_paste_value),
                                             style = fieldStyle,
@@ -207,13 +217,13 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                         )
                         NuphosFilledButton(
                             onClick = ::submit,
-                            enabled = complete && !saving && blocked == null,
+                            enabled = complete && !state.saving && blocked == null,
                             modifier = Modifier.widthIn(max = actionMaxWidth).heightIn(min = 48.dp),
                             shape = MaterialTheme.shapes.small,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                         ) {
                             Text(
-                                stringResource(if (saving) R.string.composer_saving else R.string.composer_send_securely),
+                                stringResource(if (state.saving) R.string.composer_saving else R.string.composer_send_securely),
                                 style = IosText.callout,
                                 fontWeight = FontWeight.Medium,
                                 textAlign = TextAlign.Center,
@@ -224,13 +234,13 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
             } else {
                 fields.forEachIndexed { index, field ->
                     NuphosFormField(
-                        value = values[index],
-                        onValueChange = { new -> values = values.toMutableList().also { it[index] = new } },
-                        enabled = blocked == null && !saving,
+                        value = state.values[index],
+                        onValueChange = { new -> state.values = state.values.toMutableList().also { it[index] = new } },
+                        enabled = blocked == null && !state.saving,
                         singleLine = true,
                         label = { Text(field.label) },
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                        visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
+                        visualTransformation = if (state.revealed) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.None,
                             autoCorrectEnabled = false,
@@ -244,16 +254,16 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                     )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    NuphosFilledButton(onClick = ::submit, enabled = complete && !saving && blocked == null) {
-                        Text(if (saving) stringResource(R.string.composer_saving) else stringResource(R.string.composer_send_securely))
+                    NuphosFilledButton(onClick = ::submit, enabled = complete && !state.saving && blocked == null) {
+                        Text(if (state.saving) stringResource(R.string.composer_saving) else stringResource(R.string.composer_send_securely))
                     }
                     // A mistyped ID number or date is costly, so a form's details can be checked before sending.
-                    NuphosTextButton(onClick = { revealed = !revealed }, modifier = Modifier.testTag("secret-reveal:${part.toolCallId}")) {
-                        Text(stringResource(if (revealed) R.string.composer_secret_hide else R.string.composer_secret_reveal))
+                    NuphosTextButton(onClick = { state.revealed = !state.revealed }, modifier = Modifier.testTag("secret-reveal:${part.toolCallId}")) {
+                        Text(stringResource(if (state.revealed) R.string.composer_secret_hide else R.string.composer_secret_reveal))
                     }
                 }
             }
-            failure?.let { Text(it, style = captionStyle, color = colors.error) }
+            state.failure?.let { Text(it, style = captionStyle, color = colors.error) }
             Text(
                 blocked ?: request.site?.let { stringResource(R.string.composer_secret_fields_footer, it) }
                     ?: stringResource(if (request.forConnector) R.string.composer_secret_connector_footer else R.string.composer_secret_footer),

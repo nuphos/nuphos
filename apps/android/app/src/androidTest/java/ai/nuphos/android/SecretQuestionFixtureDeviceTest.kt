@@ -7,6 +7,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.compose.rememberNavController
+import ai.nuphos.android.ui.home.AdaptiveHomePanes
+import ai.nuphos.android.ui.inbox.InboxDecision
+import ai.nuphos.android.ui.inbox.InboxPage
+import ai.nuphos.android.ui.inbox.rememberInboxSelection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -37,6 +45,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A secret the agent asked for is typed into a masked field on its own question card, in the Inbox
@@ -51,6 +61,7 @@ class SecretQuestionFixtureDeviceTest {
     private val requests = CopyOnWriteArrayList<Pair<Request, String>>()
     private val originals = mutableMapOf<String, OkHttpClient>()
     private var savedAccess: Any? = null
+    @Volatile private var releaseSecret: CountDownLatch? = null
 
     @Suppress("UNCHECKED_CAST") private fun access() =
         AiAccess.javaClass.getDeclaredField("state").also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
@@ -70,7 +81,10 @@ class SecretQuestionFixtureDeviceTest {
             val text = when {
                 path == "/agent/conversations/agent-ops" -> Http.json.encodeToString(AgentConversationDetail.serializer(),
                     AgentConversationDetail(title = "Release ops", readOnly = false, isOwner = true))
-                path.endsWith("/secrets") -> """{"path":"/home/agent/.secrets/${JsonValue.parse(body)?.get("name")?.stringValue}"}"""
+                path.endsWith("/secrets") -> {
+                    releaseSecret?.let { check(it.await(20, TimeUnit.SECONDS)) }
+                    """{"path":"/home/agent/.secrets/${JsonValue.parse(body)?.get("name")?.stringValue}"}"""
+                }
                 path == "/agent/chat" -> {
                     media = "text/event-stream".toMediaType()
                     listOf("{\"type\":\"start\",\"messageId\":\"reply\"}", "{\"type\":\"atlas-turn-complete\"}", "{\"type\":\"atlas-stream-done\"}")
@@ -136,6 +150,68 @@ class SecretQuestionFixtureDeviceTest {
         assert(requests.any { it.first.url.encodedPath.endsWith("/decisions/q-key/resolve") })
         // The conversation hears its path.
         assert(requests.single { it.first.url.encodedPath == "/agent/chat" }.second.contains("API_KEY saved to /home/agent/.secrets/API_KEY"))
+    }
+
+    @Test fun secretDraftAndSubmissionSurviveInboxPresentationChanges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        org.junit.Assume.assumeTrue(context.resources.configuration.screenWidthDp >= 600)
+        val request = InputRequest("q-key", "credential", "Paste the fixture key", null, secretName = "API_KEY")
+        val inbox = ai.nuphos.android.session.OpenQuestions(object : ai.nuphos.android.session.OpenQuestions.Source {
+            override suspend fun pending() = listOf(ai.nuphos.android.model.AgentConversation(
+                "agent-ops", title = "Release ops", isOwner = true, inputRequests = listOf(request),
+            ))
+        })
+        kotlinx.coroutines.runBlocking { inbox.refresh() }
+        val wide = mutableStateOf(true)
+        compose.setContent {
+            val activityContext = LocalContext.current
+            val store = remember { AgentStore(token, activityContext) }
+            val nav = rememberNavController()
+            val selection = rememberInboxSelection(inbox)
+            NuphosTheme {
+                CompositionLocalProvider(LocalAgentStore provides store) {
+                    AdaptiveHomePanes(wide.value, showingDetail = false,
+                        listPane = { InboxPage(inbox, selection, { true }, inline = wide.value) },
+                        detailPane = {
+                            if (wide.value) InboxDecision(inbox, selection, nav, { true }, inline = true, connect = {})
+                        })
+                    if (!wide.value) InboxDecision(inbox, selection, nav, { true }, inline = false, connect = {})
+                }
+            }
+        }
+        compose.onNodeWithText(request.question).performClick()
+        val field = compose.onNodeWithTag("secret-value:q-key")
+        val send = compose.onNodeWithText("Send securely")
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("secret-value:q-key").fetchSemanticsNodes().isNotEmpty() }
+        val value = "fixture-only-inbox-value"
+        field.performTextInput(value)
+        fun moveTo(wideWindow: Boolean) {
+            compose.runOnIdle { wide.value = wideWindow }
+            field.assertIsDisplayed()
+        }
+        moveTo(false)
+        send.assertIsEnabled()
+        moveTo(true)
+        send.assertIsEnabled()
+        val release = CountDownLatch(1)
+        releaseSecret = release
+        try {
+            send.performClick()
+            compose.waitUntil(10_000) { requests.any { it.first.url.encodedPath.endsWith("/secrets") } }
+            moveTo(false)
+            moveTo(true)
+            org.junit.Assert.assertFalse(requests.any { it.first.url.encodedPath == "/agent/chat" })
+        } finally {
+            release.countDown()
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("API_KEY saved on the task's runtime.").fetchSemanticsNodes().isNotEmpty()
+        }
+        val saved = requests.single { it.first.url.encodedPath == "/agent/conversations/agent-ops/secrets" }
+        assertEquals(value, JsonValue.parse(saved.second)?.get("value")?.stringValue)
+        val reply = requests.single { it.first.url.encodedPath == "/agent/chat" }.second
+        org.junit.Assert.assertTrue(reply.contains("API_KEY saved to /home/agent/.secrets/API_KEY"))
+        org.junit.Assert.assertFalse(reply.contains(value))
     }
 
     @Test fun aFormsDetailsAreTypedIntoTheInboxCardOneFilePerField() {

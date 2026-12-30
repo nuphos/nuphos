@@ -7,6 +7,7 @@ import ai.nuphos.android.model.DecisionQuestion
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.chat.AskedSecretCard
+import ai.nuphos.android.ui.chat.SecretCardState
 import ai.nuphos.android.ui.components.*
 import ai.nuphos.android.ui.theme.*
 import androidx.compose.foundation.*
@@ -99,6 +100,7 @@ internal fun DecisionPage(
     onDismiss: ((String?) -> Unit)?, onLater: ((Instant?) -> Unit)?,
     showSource: Boolean = true, position: String? = null, onSkip: (() -> Unit)? = null,
     failure: String? = null, askReason: Boolean = false, inInbox: Boolean = false,
+    secretInput: SecretCardState? = null,
 ) {
     val req = q.request
     val items = q.form ?: listOf(DecisionQuestion(req.question, req.options))
@@ -204,7 +206,7 @@ internal fun DecisionPage(
                             }
                         }
                         when {
-                            isSecret -> AskedSecretCard(q, requireNotNull(q.secretPart))
+                            isSecret -> AskedSecretCard(q, requireNotNull(q.secretPart), secretInput)
                             q.signsInOnDesktop -> QuestionDesktopSignIn()
                             isConnect -> Text(q.personalCredentials?.joinToString { ownCredentialName(it) } ?: req.providers.orEmpty().joinToString(), color = ink)
                             else -> {

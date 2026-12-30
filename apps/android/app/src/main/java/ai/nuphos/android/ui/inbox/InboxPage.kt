@@ -12,6 +12,7 @@ import ai.nuphos.android.session.BotQuestions
 import ai.nuphos.android.session.returnTime
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.chat.rememberLinkHandler
+import ai.nuphos.android.ui.chat.SecretCardState
 import ai.nuphos.android.ui.chats.DecisionSheet
 import ai.nuphos.android.ui.chats.DecisionPage
 import ai.nuphos.android.ui.chats.summary
@@ -95,11 +96,13 @@ internal class InboxSelection(
 ) {
     private var round by mutableStateOf(initialRound)
     private var cursor by mutableStateOf(initialCursor)
+    private var secretInput: Pair<String, SecretCardState>? = null
     var sourceOrder by mutableStateOf(emptyList<String>())
         private set
     val roundSize get() = round.size
 
     fun review(cards: List<BotQuestion>, groups: List<List<BotQuestion>>) {
+        if (cards.firstOrNull()?.id != round.getOrNull(cursor)) secretInput = null
         sourceOrder = groups.map { it.first().sourceId }
         cursor = 0
         round = cards.map { it.id }
@@ -111,12 +114,25 @@ internal class InboxSelection(
     fun idAt(index: Int): String = round[index]
 
     fun seek(index: Int) {
-        if (cursor < index) cursor = index
+        if (cursor < index) {
+            if (secretInput?.first != round.getOrNull(index)) secretInput = null
+            cursor = index
+        }
     }
 
     fun finish() {
         round = emptyList()
         cursor = 0
+        secretInput = null
+    }
+
+    fun inputFor(question: BotQuestion): SecretCardState? {
+        val request = question.secretPart?.secretRequest ?: return null
+        val count = request.fields?.size ?: 1
+        return secretInput?.takeIf { it.first == question.id && it.second.values.size == count }?.second
+            ?: SecretCardState(count, actionScope).also {
+                secretInput = question.id to it
+            }
     }
 
     // Keep the same form composition when the window moves it between presentations.
@@ -175,6 +191,7 @@ internal fun InboxDecision(
     if (inline) BackHandler(onBack = state::finish)
     val selected = byId.getValue(state.idAt(index))
     val actions = state.actionScope
+    val secretInput = state.inputFor(selected)
     fun openConversation(id: String) {
         state.finish()
         nav.navigate("conversation/${android.net.Uri.encode(id)}")
@@ -199,7 +216,7 @@ internal fun InboxDecision(
                 onLater = { if (allowed()) { inbox.snooze(selected, it, actions); advance() } },
                 position = if (state.roundSize > 1) stringResource(R.string.decision_card, index + 1, state.roundSize) else null,
                 onSkip = if (state.roundSize > 1) ::advance else null,
-                failure = inbox.failures[selected.id], askReason = true, inInbox = true)
+                failure = inbox.failures[selected.id], askReason = true, inInbox = true, secretInput = secretInput)
             val entity = linked
             val token = if (entity == null) null else LocalAuthSession.current.token
             val team = inbox.workspaceId
