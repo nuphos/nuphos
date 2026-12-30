@@ -110,19 +110,18 @@ function renameNuphosTools(servers) {
 const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
 
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
-// tool and nests its input where the backend does not read them. The channel tools are put
-// in the shape it reads.
+// tool and nests its input where the backend does not read them. The channel tools are named
+// and put in the shape it reads.
 function grokChannelCall(message) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
   const tool =
     nuphosTools &&
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
     CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${nuphosTools}__${name}`)
-  if (tool)
-    Object.assign(call, {
-      title: `mcp__nuphos-tools__${tool}`,
-      rawInput: call.rawInput.tool_input,
-    })
+  if (tool) {
+    call.name = call.title = `mcp__nuphos-tools__${tool}`
+    call.rawInput = call.rawInput.tool_input
+  }
   return message
 }
 
