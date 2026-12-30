@@ -1,0 +1,59 @@
+// A message that could not go back on the queue, and that no other record speaks for.
+import { randomUUID } from 'node:crypto'
+
+import { turnInterruptedPart } from '@/lib/claude-code-preview/preview-transcript'
+import { logError } from '@/lib/observability'
+
+import { channelIdOf } from './channel-wake'
+import { appendConversationMessages } from './db'
+import { systemSender } from './message-metadata'
+import { transcriptLine } from './undelivered-send'
+
+import type { PendingUserMessage } from './pending-message-types'
+
+/**
+ * For a message that could not be put back on the queue: reportUndelivered writes nothing here
+ * for one that is no app send, answer or chat wake, so its conversation keeps it, and why.
+ */
+export async function keepUnsaid(
+  data: { userId: string; teamId?: string; targetSessionId: string },
+  messages: readonly PendingUserMessage[],
+): Promise<void> {
+  const { userId, teamId, targetSessionId: sessionId } = data
+  const unsaid = messages.filter((m) => !m.chat && !m.answers && !channelIdOf(m))
+
+  if (!teamId || unsaid.length === 0) return
+  const others = unsaid.filter((m) => m.source !== 'mcp')
+  const what =
+    others.length === 1 ? 'message above was not sent: it' : 'messages above were not sent: they'
+  const notice = {
+    id: randomUUID(),
+    role: 'user' as const,
+    parts: [{ type: 'text' as const, text: `The ${what} could not be kept waiting.` }],
+    metadata: systemSender({ kind: 'nuphos' }, 'Nuphos'),
+  }
+  // An MCP caller reads the latest reply with nuphos_check, so its prompt ends as a failed
+  // turn, written last.
+  const asked = unsaid
+    .filter((m) => m.source === 'mcp')
+    .flatMap((m) => {
+      const failed = turnInterruptedPart(`${m.id}:interrupted`, {
+        reason: 'error',
+        message: 'This request was not sent: it could not be kept waiting. Send it again.',
+      })
+
+      return [
+        transcriptLine(m),
+        { id: `${m.id}-interrupted`, role: 'assistant' as const, parts: [failed] },
+      ]
+    })
+
+  await appendConversationMessages({
+    sessionId,
+    userId,
+    teamId,
+    messages: [...(others.length ? [...others.map(transcriptLine), notice] : []), ...asked],
+  }).catch((error: unknown) => {
+    logError('agent.chat.lost_message_store_failed', error, { session_id: sessionId })
+  })
+}

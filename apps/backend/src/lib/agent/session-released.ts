@@ -130,9 +130,9 @@ export async function requeueTurnQueue(
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
 
   if (!queued) {
-    await requeuePendingAtHead(userId, sessionId, behind, { unlessWaiting: true });
+    await requeuePendingAtHead(userId, sessionId, behind, { unlessWaiting: true })
 
- return;
+    return
   }
   // A try that found the computer away is no refusal: the count starts over.
   const attempts = offlineSince ? 1 : (queued.attempts ?? 0) + 1

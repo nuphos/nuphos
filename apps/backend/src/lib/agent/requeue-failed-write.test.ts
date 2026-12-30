@@ -3,15 +3,20 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
+import { refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useBoxWake } from '@/lib/test/doubles/box-wake'
 import { useDb } from '@/lib/test/doubles/db'
 import { useRedis } from '@/lib/test/doubles/redis'
+import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 import { requeueUnsent } from '@/routes/agent/chat-preview-run'
 import { awaitQueuedTurn } from '@/routes/agent/run-registry'
 
 import { buildPendingUserMessage } from './pending-messages'
 import { takeTurnQueue } from './pending-queue'
+import { startQueuedTurn } from './queued-turn'
 import { requeueTurnQueue } from './session-released'
+import { installTurnRunner, resetTurnRunner } from './turn-runner'
 
 const message = (text: string) => ({
   ...buildPendingUserMessage({ renderedText: text, source: 'app' }),
@@ -24,6 +29,7 @@ const turn = { userId: 'owner', teamId: 'team', sessionId: 'lost-write', endpoin
 const { enabled } = config.redis
 let queue: string[] = []
 let kept: string[] = []
+let detached = false
 let withdrawn: string[] = []
 // One removal of this message gets no reply.
 let unanswered = ''
@@ -31,8 +37,22 @@ const textOf = (raw: string) => (JSON.parse(raw) as { renderedText: string }).re
 
 // Turn admission looks the conversation up; none here means no move is running.
 useDb({ db: (() => ({ collection: () => ({ findOne: async () => null }) })) as never })
+useBoxWake({ wakeOfflineBox: async () => false })
+useSessionExecutionState({
+  conversationExecutionState: async () =>
+    detached
+      ? { state: 'disconnected' }
+      : { schemaVersion: 2, state: 'idle', actions: { send: true } },
+})
 useAgentDb({
-  getConversationBySessionId: async () => ({ teamId: 'team' }),
+  agentMessages: () => ({ findOne: async () => null, find: () => ({ toArray: async () => [] }) }),
+  getConversationBySessionId: async () => ({
+    sessionId: 'lost-write',
+    userId: 'owner',
+    teamId: 'team',
+    claudeCodePreview: {} as never,
+  }),
+  getConversationWithMessages: async () => ({ conversation: {}, messages: [] }) as never,
   appendConversationMessages: (async (args: { messages: { parts: { text: string }[] }[] }) => {
     kept.push(...args.messages.map((entry) => entry.parts[0]!.text))
   }) as never,
@@ -60,13 +80,16 @@ useRedis({
     }).catch(() => null)) as never,
 })
 
-/** What a turn really carries: taken from the queue, never an app send with its own input. */
-async function carry(text: string) {
+const wait = (text: string) =>
   queue.push(
     JSON.stringify(
       buildPendingUserMessage({ renderedText: text, source: 'mcp', actorUserId: 'owner' }),
     ),
   )
+
+/** What a turn really carries: taken from the queue, never an app send with its own input. */
+async function carry(text: string) {
+  wait(text)
 
   return takeTurnQueue('owner', 'lost-write', 'owner')
 }
@@ -79,9 +102,11 @@ beforeEach(() => {
   kept = []
   withdrawn = []
   unanswered = ''
+  detached = false
 })
 afterEach(() => {
   config.redis.enabled = enabled
+  resetTurnRunner()
 })
 
 describe('a failed write while putting messages back', () => {
@@ -101,17 +126,15 @@ describe('a failed write while putting messages back', () => {
   test('a direct send gets its refusal, and what it carried is kept and said', async () => {
     const queued = message('a')
 
-    expect(
-      await requeueUnsent({ ...turn, queued, direct: true }, await carry('b'), []),
-    ).toBe(false)
-    expect(kept).toEqual(['b', notKept])
+    expect(await requeueUnsent({ ...turn, queued, direct: true }, await carry('b'), [])).toBe(false)
+    expect(kept).toEqual(['b', undefined as never])
   })
 
   test('a send that never left the queue still waits there, and the rest is said', async () => {
     const queued = message('a')
 
     expect(await requeueUnsent({ ...turn, queued }, await carry('b'), [])).toBe(true)
-    expect(kept).toEqual(['b', notKept])
+    expect(kept).toEqual(['b', undefined as never])
     expect(withdrawn).toEqual(['b'])
   })
 
@@ -130,5 +153,24 @@ describe('a failed write while putting messages back', () => {
     expect(result.mode).toBe('run')
     expect(kept).toEqual(['theirs', notKept])
     if (result.mode === 'run') result.release()
+  })
+
+  test.each([
+    ['is refused', false],
+    ['finds its runtime gone', true],
+  ])('a queued MCP prompt whose turn %s is kept and said', async (_how, gone) => {
+    detached = gone
+    installTurnRunner({
+      hasActiveAgentRunForSession: async () => false,
+      claimAgentRunForSession: async () => () => {},
+      runAgentForTrigger: async () => {
+        throw refusal('busy')
+      },
+    })
+    wait('a')
+
+    await expect(startQueuedTurn('owner', 'lost-write')).rejects.toThrow('could not be kept')
+    // The prompt, then the failed turn nuphos_check reads.
+    expect(kept).toEqual(['a', undefined as never])
   })
 })

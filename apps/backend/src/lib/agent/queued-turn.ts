@@ -11,6 +11,7 @@ import { reportUndelivered, runTurn } from './conversation-turn'
 import { getConversationBySessionId } from './db'
 import { canReplyIn } from './devices/conversation-computer'
 import { listPendingUserMessages, queueHead, takePendingUserMessages } from './pending-queue'
+import { reportLost } from './requeue-report'
 import {
   queuedTurnSettled,
   requeueTurnQueue,
@@ -75,7 +76,6 @@ async function holdForReattach(
   if (!first) return
   const near = withinOfflineGrace(first)
   const actorId = first.actorUserId ?? target.userId
-  const at = { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId }
 
   // Past the grace, a person's send moves to the fallback agent, as a new one would.
   if (
@@ -87,7 +87,7 @@ async function holdForReattach(
       // Moved, it gets that agent's grace.
       offlineSince: near ? (first.offlineSince ?? new Date().toISOString()) : undefined,
     }).catch(async (error: unknown) => {
-      if (!waiting) await reportUndelivered(at, head, 'was not sent: it could not be kept waiting.')
+      if (!waiting) await reportLost(target.userId, target.sessionId, head, target.teamId)
       throw error
     })
 
@@ -99,7 +99,7 @@ async function holdForReattach(
   const absent = await absentAgentError(target)
 
   await reportUndelivered(
-    at,
+    { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
     told,
     `was not sent: ${absent?.message ?? 'the computer running this agent did not reconnect.'}`,
     absent ??
