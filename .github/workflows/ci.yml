@@ -148,13 +148,13 @@ jobs:
       windows_cua: ${{ steps.filter.outputs.windows_cua }}
       windows_screen: ${{ steps.filter.outputs.windows_screen }}
       e2e: ${{ steps.filter.outputs.e2e == 'true' && steps.bump.outputs.version_only != 'true' }}
-      # Which of the three e2e lanes, 1 to 3, this run waits in; see the e2e job's concurrency.
+      # Which of the six e2e lanes, 1 to 6, this run waits in; see the e2e job's concurrency.
       e2e_lane: ${{ steps.lane.outputs.lane }}
       # What the diff changes, for the e2e job to run only the shards it reaches.
       e2e_changed: ${{ steps.bump.outputs.changed }}
     steps:
       - id: lane
-        run: echo "lane=$((GITHUB_RUN_ID % 3 + 1))" >> "$GITHUB_OUTPUT"
+        run: echo "lane=$((GITHUB_RUN_ID % 6 + 1))" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -801,7 +801,7 @@ jobs:
     # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-24.04
-    # Trusted pull request runs share three lanes per part, at most 21 machines (#4152).
+    # Trusted pull request runs share six lanes per part, at most 42 machines (#4152).
     # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
     # their own: a queued group must not wait behind pull requests.
     concurrency:
