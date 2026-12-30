@@ -12,6 +12,8 @@ import type { TestContext } from 'node:test'
  *  44 is "not found", anything else a failure. */
 const deleted: string[] = []
 let exitCode = 44
+/** How many of the next calls fail first. */
+let failures = 0
 
 mock.module('node:child_process', {
   namedExports: {
@@ -23,7 +25,7 @@ mock.module('node:child_process', {
       callback: (error: (Error & { code: number }) | null) => void,
     ) => {
       deleted.push(args[args.indexOf('-s') + 1] ?? '')
-      callback(Object.assign(new Error('security failed'), { code: exitCode }))
+      callback(Object.assign(new Error('security failed'), { code: failures-- > 0 ? 1 : exitCode }))
     },
   },
 })
@@ -112,4 +114,23 @@ test('a refresh that fails too does not replace the Keychain error', async (t) =
     exitCode = 44
     await assert.rejects(agents.request(method, 'claude-code', 'alice'), /refresh failed/u, method)
   }
+})
+
+test('a second removal requested while one is failing does not report success', async (t) => {
+  const { agents, dir } = setup(t)
+  const remove = () => agents.request('remove', 'claude-code', 'alice')
+
+  writeOwnAgents(dir, ['claude-code'])
+  await agents.load('alice')
+  exitCode = 44
+  failures = 1
+  const results = await Promise.allSettled([remove(), remove()])
+
+  assert.deepEqual(
+    results.map((result) => result.status),
+    ['rejected', 'rejected'],
+  )
+  assert.deepEqual(readOwnAgents(dir), { agents: ['claude-code'], removed: [] })
+  await remove()
+  assert.deepEqual(readOwnAgents(dir), { agents: [], removed: ['claude-code'] })
 })

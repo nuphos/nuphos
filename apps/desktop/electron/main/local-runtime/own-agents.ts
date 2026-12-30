@@ -7,7 +7,7 @@ import path from 'node:path'
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { codexOwnerHome } from './agent-home.ts'
-import { deleteClaudeKeychainEntry } from './claude-keychain.ts'
+import { deleteOwnKeychainEntry } from './claude-keychain.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
@@ -69,13 +69,6 @@ export function writeOwnAgents(
   renameSync(`${file}.tmp`, file)
 }
 
-/** The entry named after Nuphos's own home, where Claude Code before 2.1.144 signs in. Never the
- *  computer's default one. */
-const deleteOwnKeychainEntry = (provider: LocalAgentProvider, home: string) =>
-  provider === 'claude-code'
-    ? deleteClaudeKeychainEntry({ CLAUDE_SECURESTORAGE_CONFIG_DIR: home })
-    : undefined
-
 /** openab keeps a session map from an agent's first session on: the agent was used. */
 export const usedAgent = (dir: string, provider: LocalAgentProvider) =>
   existsSync(path.join(dir, `openab-home-${provider}`, '.openab', 'thread_map.json'))
@@ -109,6 +102,7 @@ export class OwnAgents {
   private readonly listed: Set<LocalAgentProvider>
   /** Removed by someone, so a provider in the environment does not list them again. */
   private removed = new Set<LocalAgentProvider>()
+  private readonly removals = new Map<LocalAgentProvider, Promise<void>>()
   private readonly deps: LocalRuntimeControllerDeps
   private readonly host: OwnAgentHost
   private readonly fixed: boolean
@@ -196,7 +190,7 @@ export class OwnAgents {
   async request(method: OwnAgentMethod, provider: unknown, userId: string): Promise<unknown> {
     const agent = ownProvider(provider)
 
-    if (method === 'remove') await this.remove(agent, userId)
+    if (method === 'remove') await this.removeOnce(agent, userId)
     else if (method === 'reset') await this.reset(agent, userId)
     else if (method === 'adopt') await this.adopt(agent, userId)
     // A sign-in from Nuphos finished: listed signed in now rather than at the next check.
@@ -222,6 +216,18 @@ export class OwnAgents {
     await refresh()
 
     return result
+  }
+
+  /** A removal asked for while one of the same agent is running joins it: a second one of its own
+   *  would see the agent half removed. */
+  private removeOnce(provider: LocalAgentProvider, userId: string) {
+    const running =
+      this.removals.get(provider) ??
+      this.remove(provider, userId).finally(() => this.removals.delete(provider))
+
+    this.removals.set(provider, running)
+
+    return running
   }
 
   /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
