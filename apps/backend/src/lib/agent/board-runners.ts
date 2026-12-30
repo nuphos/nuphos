@@ -1,5 +1,5 @@
 import { config } from '@/config'
-import { ITEM_DATA_BYTES, itemDataSchema, MAX_ITEMS } from '@/lib/agent/board-item-schema'
+import { jsonDataSchema, MAX_ITEMS } from '@/lib/agent/board-item-schema'
 import { PanelExecError } from '@/lib/dashboards/exec/errors'
 import { emittedJson } from '@/lib/dashboards/exec/runtime-run'
 import { authorUnavailable, runScript } from '@/lib/dashboards/exec/scheduler'
@@ -70,10 +70,7 @@ async function claimRunner(
 function successData(output: unknown): string {
   const data = { output, ranAt: new Date().toISOString() }
 
-  if (Buffer.byteLength(JSON.stringify(data)) > ITEM_DATA_BYTES) {
-    throw new PanelExecError('oversize', `runner output must fit a Board item (16 KiB)`)
-  }
-  const parsed = itemDataSchema.safeParse(data)
+  const parsed = jsonDataSchema.safeParse(data)
 
   if (!parsed.success) {
     throw new PanelExecError(
@@ -93,7 +90,7 @@ function failureData(previous: BoardItem | undefined, err: unknown): string {
   }
   const ranAt = new Date().toISOString()
   const last = previous ? (JSON.parse(previous.dataJson) as { output?: unknown }) : {}
-  const kept = itemDataSchema.safeParse({ output: last.output, ranAt, error })
+  const kept = jsonDataSchema.safeParse({ output: last.output, ranAt, error })
 
   return kept.success ? kept.data : JSON.stringify({ ranAt, error })
 }

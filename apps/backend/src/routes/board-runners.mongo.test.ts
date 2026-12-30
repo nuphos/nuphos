@@ -198,6 +198,28 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
     expect(jobs[1]).toMatchObject({ userId: ADMIN.toHexString(), code: 'emit({})' })
   })
 
+  test('a result larger than a hand-written item is stored, and kept through a failure', async () => {
+    const board = await createBoard()
+    const runner = await createRunner(board)
+    const blob = 'x'.repeat(100_000)
+
+    script = (job) => ({
+      output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ blob })}\n`),
+      durationMs: 1,
+    })
+    await run(board, runner.id)
+    expect((await item(board, runner.id)).data).toMatchObject({ output: { blob } })
+
+    script = () => {
+      throw new PanelExecError('timeout', 'panel exceeded 300s', false)
+    }
+    await run(board, runner.id)
+    expect((await item(board, runner.id)).data).toMatchObject({
+      output: { blob },
+      error: { kind: 'timeout' },
+    })
+  })
+
   test('a failed run keeps the last output and records error.kind on the same item', async () => {
     const board = await createBoard()
     const runner = await createRunner(board)
@@ -219,16 +241,6 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
     expect((await item(board, runner.id)).data.error).toEqual({
       kind: 'internal',
       message: 'Runner execution failed',
-    })
-
-    script = (job) => ({
-      output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ blob: 'x'.repeat(17_000) })}\n`),
-      durationMs: 1,
-    })
-    await run(board, runner.id)
-    expect((await item(board, runner.id)).data).toMatchObject({
-      output: { value: 42 },
-      error: { kind: 'oversize' },
     })
 
     // Success clears the error.
