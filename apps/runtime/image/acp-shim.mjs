@@ -25,18 +25,16 @@ import { cmdShell } from './cmd-shell.mjs'
 import {
   copilotHeldCalls,
   copilotMcpNames,
-  copilotMcpServers,
   copilotOffers,
   copilotRefusal,
 } from './copilot-session.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { minimaxRegion } from './minimax-auth.mjs'
 import {
-  aliasMapFor,
   aliasedServerName,
-  createMcpAliasStore,
+  assignMcpServerAliases,
   NUPHOS_SERVER,
-  serversWithMcpAliases,
+  NUPHOS_TOOLS,
 } from './mcp-aliases.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import {
@@ -97,19 +95,6 @@ function customArgs(json) {
   } catch {
     return []
   }
-}
-
-// The last session opened without a store of its own, for a direct caller without a shim.
-// In the shim each session has its own aliases in the store `runShim` passes below.
-const fallbackMcpAliases = createMcpAliasStore()
-
-function nuphosMcpServers(servers, key, store) {
-  return serversWithMcpAliases(servers, NUPHOS_SERVER, key, store, fallbackMcpAliases)
-}
-
-function offersAliases(message, later, aliases) {
-  const input = typeof later === 'function' ? aliases : (later ?? aliases)
-  return aliasMapFor(input, message.params?.sessionId, fallbackMcpAliases)
 }
 
 // The calls that can answer the channel that woke an automatic turn.
@@ -189,10 +174,10 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
-    mcpServers: (_env, servers, key, store) => nuphosMcpServers(servers, key, store),
-    offers: (message, later, aliases) => [
-      grokChannelCall(message, offersAliases(message, later, aliases)),
-    ],
+    // The open renames our tools server — the only one of ours its hooks answer
+    // about — and offers answers by the frame's own session's map.
+    mcpAliases: { matcher: NUPHOS_TOOLS },
+    offers: (message, later, session) => [grokChannelCall(message, session.aliases)],
   },
   antigravity: {
     name: 'Antigravity',
@@ -393,8 +378,11 @@ export const PROVIDERS = {
     instruct: null,
     serialPrompts: true,
     refuse: copilotRefusal,
-    mcpServers: (_env, servers, key, store) => copilotMcpServers(servers, key, store),
-    offers: (message, later, aliases) => copilotMcpNames(copilotOffers(message), later, aliases),
+    // The open renames every server of ours under a name no configuration has,
+    // and notes every named server in the session's map so a call of any of them
+    // is read back as its own name.
+    mcpAliases: { matcher: NUPHOS_SERVER, recordAll: true },
+    offers: (message, later, session) => copilotMcpNames(copilotOffers(message), later, session),
     unsent: copilotHeldCalls,
   },
   omp: {
@@ -418,10 +406,10 @@ export const PROVIDERS = {
     // No system prompt parameter over ACP: the instructions lead the first prompt.
     instruct: null,
     serialPrompts: true,
-    mcpServers: (_env, servers, key, store) => nuphosMcpServers(servers, key, store),
-    offers: (message, later, aliases) => [
-      ompChannelCall(message, offersAliases(message, later, aliases)),
-    ],
+    // The open renames our tools server — the only one of ours its hooks answer
+    // about — and offers answers by the frame's own session's map.
+    mcpAliases: { matcher: NUPHOS_TOOLS },
+    offers: (message, later, session) => [ompChannelCall(message, session.aliases)],
   },
   custom: {
     name: 'Custom agent',
@@ -794,8 +782,11 @@ export function runShim({
 }) {
   const spec = PROVIDERS[provider]
   if (!spec) throw new Error(`Unknown ACP provider: ${String(provider)}`)
-  // Each session's randomized `nuphos-*` names, so a later open keeps an earlier one's.
-  const mcpAliases = createMcpAliasStore()
+  // Each session's randomized `nuphos-*` names, so a later open keeps an earlier one's:
+  // the map from a session id (or an open's provisional key, until the agent names the
+  // session) to that session's alias map. Cleared when the agent process restarts, and
+  // a failed open commits nothing.
+  const mcpAliases = new Map()
   const initializeCache =
     spec.cachedInitialize && platform !== 'win32'
       ? openCodeInitializeCache(
@@ -991,6 +982,9 @@ export function runShim({
 
     agent = undefined
     previous?.kill('SIGTERM')
+    // A new process knows no session's servers: every session opens again, and the
+    // alias maps it had answer nothing until then.
+    mcpAliases.clear()
     for (const { stop } of eventStreams.values()) stop()
     eventStreams.clear()
     let endpoint
@@ -1087,11 +1081,14 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
-      const messages = spec.offers?.(
-        message,
-        fromAgent,
-        mcpAliases.resolve(message.params?.sessionId),
-      ) ?? [message]
+      // The session the frame belongs to, with its own alias map: a response belongs to
+      // the prompt it answers, and a message without one recognizes no session's aliases.
+      const offersSession = {
+        id: message.method === undefined ? prompts.get(message.id) : message.params?.sessionId,
+        aliases: undefined,
+      }
+      offersSession.aliases = mcpAliases.get(offersSession.id) ?? new Map()
+      const messages = spec.offers?.(message, fromAgent, offersSession) ?? [message]
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
@@ -1525,10 +1522,17 @@ export function runShim({
     // A loaded session knows its key; a new one gets a provisional key, bound to the
     // id the agent gives it in `finishOpen`, so two new sessions cannot share a map.
     const aliasKey = message.params?.sessionId ?? {}
-    // An agent that has another name for a server gets the list the hook returns.
-    params.mcpServers =
-      spec.mcpServers?.(agentEnvironment, params.mcpServers, aliasKey, mcpAliases) ??
-      params.mcpServers
+    // An open renames the servers `spec.mcpAliases` matches, under one new suffix,
+    // and the map lands in `finishOpen` only if the open succeeds.
+    if (spec.mcpAliases) {
+      const { renamed, aliases } = assignMcpServerAliases(
+        params.mcpServers,
+        spec.mcpAliases.matcher,
+        spec.mcpAliases.recordAll,
+      )
+      params.mcpServers = renamed
+      mcpAliases.set(aliasKey, aliases)
+    }
     if (params.sessionId) opening.add(params.sessionId)
     const finishOpen = async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every
@@ -1542,10 +1546,24 @@ export function runShim({
       }
       if (dropped.length) text = mcpServerNotice(text, dropped)
       opening.delete(params.sessionId)
-      if (reply.error) return reply
+      // A failed open commits nothing: the map the open staged is dropped, and a
+      // session's map from before keeps answering.
+      if (reply.error) {
+        mcpAliases.delete(aliasKey)
+        return reply
+      }
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
-      if (sessionId) mcpAliases.rebind(aliasKey, sessionId)
+      // The open's provisional key takes the session's own, replacing any map that
+      // session had: it opened again, with these servers or none.
+      if (spec.mcpAliases) {
+        const staged = mcpAliases.get(aliasKey)
+        mcpAliases.delete(aliasKey)
+        if (sessionId) {
+          mcpAliases.delete(sessionId)
+          if (staged?.size) mcpAliases.set(sessionId, staged)
+        }
+      }
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
       // A new session's first prompt can come before the agent reports it is connecting.
       if (spec.mcpReady && !params.sessionId && params.mcpServers.length) mcpWait(sessionId)
