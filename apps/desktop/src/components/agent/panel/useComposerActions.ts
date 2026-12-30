@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react'
 import { api } from '../../../api'
 import { useStableCallback } from '../../../hooks/useStableCallback'
 import { t } from '../../../i18n/index.ts'
+import { isImeEnter } from '../../../lib/imeEnter'
 import { toast } from '../../ui/toast'
 
 import { dropAttachmentPaths } from './composerClipboard'
@@ -196,8 +197,7 @@ export function useComposerActions(
       !e.shiftKey &&
       !readOnly &&
       !state.composingRef.current &&
-      !native.isComposing &&
-      native.keyCode !== 229
+      !isImeEnter(native)
     ) {
       // Enter keeps the default send behavior; the send menu offers queueing.
       e.preventDefault()

@@ -297,7 +297,7 @@ class TeamBoardsFixtureDeviceTest {
 
     @Test fun aBoardOpensReloadsAndGoesBack() {
         var back = 0
-        render { TeamBoardScreen(store, "b1", wide = false, onBack = { back++ }) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = false, onBack = { back++ }) }
         waitTag("boards.webview")
         compose.onNodeWithText("Q4 Release Readiness").assertIsDisplayed()
         compose.waitUntil(8_000) { calls.count { it.endsWith("/items") } == 1 }
@@ -311,7 +311,7 @@ class TeamBoardsFixtureDeviceTest {
     /** Opens a Board that shows [html] and waits until the element [id] is in its page. */
     private fun openPage(html: String, id: String): WebView {
         board = { JSONObject().put("id", "b1").put("title", "Q4 Release Readiness").put("html", html).toString() }
-        render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = false, onBack = {}) }
         waitTag("boards.webview")
         val web = webView()
         compose.waitUntil(15_000) { eval(web, "document.getElementById('$id')!==null&&document.readyState==='complete'") == "true" }
@@ -357,12 +357,14 @@ class TeamBoardsFixtureDeviceTest {
     @Test fun aBoardThatCannotBeReadOffersARetryAndADeletedOneDoesNot() {
         val answer = board
         board = { offline() }
-        render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = true, onBack = {}) }
         waitTag("boards.detail.error")
         shot("board-error")
         board = answer
         compose.onNodeWithTag("boards.detail.retry").performClick()
         waitTag("boards.webview")
+        // "Try again" only reads, also for an editor.
+        assertTrue(calls.none { "/runners" in it })
         board = { refused(404, "board_not_found") }
         compose.onNodeWithTag("boards.reload").performClick()
         waitTag("boards.detail.error")
@@ -373,17 +375,17 @@ class TeamBoardsFixtureDeviceTest {
     @Test fun tappingTheTitleScrollsALongBoardBackToItsTop() {
         val sections = (1..60).joinToString("") { "<p style='margin:0;padding:24px 16px'>Section $it</p>" }
         board = { """{"id":"b1","title":"Q4 Release Readiness","html":"<h1>Ready</h1>$sections"}""" }
-        render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = false, onBack = {}) }
         waitTag("boards.webview")
         val web = webView()
         fun state() = compose.runOnUiThread {
             "scrollY=${web.scrollY} height=${web.height} contentHeight=${web.contentHeight} canScrollDown=${web.canScrollVertically(1)}"
         }
-        // The page is scrolled once it is laid out taller than the view, and asked again only while it has not moved.
+        // Ask once, when the page is laid out taller than the view: each pageDown restarts the smooth scroll, so
+        // asking again before it has moved can hold the page at its top.
         runCatching { compose.waitUntil(15_000) { compose.runOnUiThread { web.canScrollVertically(1) } } }
-        runCatching {
-            compose.waitUntil(15_000) { compose.runOnUiThread { if (web.scrollY == 0) web.pageDown(true); web.scrollY > web.height } }
-        }
+        compose.runOnUiThread { web.pageDown(true) }
+        runCatching { compose.waitUntil(15_000) { compose.runOnUiThread { web.scrollY > web.height } } }
         assertTrue("The Board scrolled well away from its top (${state()})", compose.runOnUiThread { web.scrollY > web.height })
         val bottom = compose.runOnUiThread { web.scrollY }
         val title = compose.onNodeWithText("Q4 Release Readiness")

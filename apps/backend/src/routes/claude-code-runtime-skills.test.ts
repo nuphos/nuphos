@@ -18,14 +18,14 @@ const bob = '64f1a2b3c4d5e6f7a8b9c0d3'
 let conversations: Record<string, unknown>[] = []
 
 useDb({
-  db: (() => ({
+  db: () => ({
     collection: () => ({
       findOne: async ({ sessionId, userId, teamId }: Record<string, unknown>) =>
         conversations.find(
           (doc) => doc.sessionId === sessionId && doc.userId === userId && doc.teamId === teamId,
         ) ?? null,
     }),
-  })) as unknown as typeof dbActual.db,
+  }),
 })
 
 const app = new Hono()
@@ -189,6 +189,49 @@ describe('Claude runtime skills route', () => {
     }
   })
 
+  test('a sync that hangs does not hold a request for a cached bundle', async () => {
+    const teamId = `team-stall-${String(Date.now())}`
+    let stalled = false
+    const release = Promise.withResolvers<void>()
+    const store = {
+      listUnderPrefix: async (prefix: string) => {
+        if (stalled) await release.promise
+
+        return prefix.startsWith('teams/')
+          ? [{ key: `${prefix}kept/SKILL.md`, etag: 'e1', size: 7, lastModified: new Date(0) }]
+          : []
+      },
+      getObjectBody: () => Promise.resolve(Buffer.from('# kept\n')),
+    } as unknown as skillsS3.SkillsS3Client
+    const spies = [
+      spyOn(skillsS3, 'isSkillsS3Configured').mockReturnValue(true),
+      spyOn(skillsS3, 'getSkillsStore').mockReturnValue(store),
+    ]
+    const warnings = spyOn(console, 'warn')
+    const headers = { Authorization: `Bearer ${mintRuntimeSkillsToken(teamId)}` }
+
+    try {
+      const etag = (await app.request(`/skills/${teamId}`, { headers })).headers.get('ETag') ?? ''
+
+      stalled = true
+      const started = Date.now()
+      const held = await app.request(`/skills/${teamId}`, {
+        headers: { ...headers, 'If-None-Match': etag },
+      })
+
+      expect(held.status).toBe(304)
+      // Inside the 5s a runtime gives the request.
+      expect(Date.now() - started).toBeLessThan(4_500)
+      release.resolve()
+      await Bun.sleep(50)
+      expect(warnings.mock.calls.flat().join('\n')).toContain(`sync of teams/${teamId} took`)
+    } finally {
+      release.resolve()
+      warnings.mockRestore()
+      for (const spy of spies) spy.mockRestore()
+    }
+  }, 10_000)
+
   test("a Bot's own skills load in its conversation and its own Tasks, and win over a personal one", async () => {
     const teamId = `team-bot-${String(Date.now())}`
 
@@ -324,4 +367,52 @@ describe('Claude runtime skills route', () => {
     expect(await personal.json()).toMatchObject({ scope: 'personal', files: [] })
     expect(await anonymous.json()).toEqual({ scope: 'personal', revision: 'none', files: [] })
   })
+
+  test('a request answered during a slow download gets the cached version whole', async () => {
+    const teamId = `team-slow-${String(Date.now())}`
+    const userId = '64f1a2b3c4d5e6f7a8b9c0d4'
+    let version = 'v1'
+    const release = Promise.withResolvers<void>()
+    const store = {
+      listUnderPrefix: (prefix: string) =>
+        Promise.resolve(
+          ['SKILL.md', 'scripts/run.sh'].map((file) => ({
+            key: `${prefix}mine/${file}`,
+            etag: version,
+            size: 2,
+            lastModified: new Date(0),
+          })),
+        ),
+      getObjectBody: async (key: string) => {
+        const body = Buffer.from(version)
+
+        if (version === 'v2' && key.endsWith('run.sh')) await release.promise
+
+        return body
+      },
+    } as unknown as skillsS3.SkillsS3Client
+    const spies = [
+      spyOn(skillsS3, 'isSkillsS3Configured').mockReturnValue(true),
+      spyOn(skillsS3, 'getSkillsStore').mockReturnValue(store),
+    ]
+    const headers = { Authorization: `Bearer ${mintRuntimeSkillsToken(teamId, userId)}` }
+    const contents = async () => {
+      const response = await app.request(`/skills/${teamId}?scope=personal`, { headers })
+      const { files } = (await response.json()) as { files: { contentBase64: string }[] }
+
+      return files.map((file) => Buffer.from(file.contentBase64, 'base64').toString())
+    }
+
+    try {
+      expect(await contents()).toEqual(['v1', 'v1'])
+      version = 'v2'
+      expect(await contents()).toEqual(['v1', 'v1'])
+      release.resolve()
+      await Bun.sleep(50)
+      expect(await contents()).toEqual(['v2', 'v2'])
+    } finally {
+      release.resolve()
+      for (const spy of spies) spy.mockRestore()
+    }
+  }, 10_000)
 })

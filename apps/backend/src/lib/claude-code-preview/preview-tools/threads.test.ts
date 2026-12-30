@@ -99,8 +99,8 @@ test.each([false, true])(
     const ctx = { userId: 'owner', teamId: 'team', sessionId: 'source', locale: 'en' }
     const tools = threadToolModule({
       publish: async (_ctx, frame) => {
-        // A slow input frame must still land before the result.
-        if (frame.type === 'tool-input-available') await Bun.sleep(20)
+        // A slow frame must still land before the result.
+        await Bun.sleep(20)
         if (!consumePreviewToolPresentation(emit, log, frame)) emit(frame)
       },
     }).handlers(ctx as PreviewToolContext)

@@ -103,17 +103,15 @@ def computers():
     global token
     token, saved = admin_token, token
     try:
-        return [r for r in api(f'/teams/{admin_team}/agent-runtimes')['runtimes']
-                if r.get('local', {}).get('online')]
+        return {d['deviceId'] for d in api('/agent/devices')['devices'] if d['online']}
     finally:
         token = saved
 
 
 def wait_for_computer(what):
     for _ in range(60):
-        # One computer lists an agent per provider, and which providers show depends
-        # on its latest report, so compare computers by device.
-        found = {r['local']['deviceId'] for r in computers()}
+        # Look at the computer, not its agents: a new one lists none until someone adds one.
+        found = computers()
         if found:
             return found
         time.sleep(5)

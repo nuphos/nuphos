@@ -11,24 +11,17 @@ const ctx: PreviewToolContext = { userId: 'u', teamId: 't', sessionId: 's', loca
 const page = '<!doctype html><html><body><h1>Hi</h1></body></html>'
 
 function artifactModule(renderArtifact = createArtifactTool()) {
-  const frames: Record<string, unknown>[] = []
   const module = toolModuleFromAiSdkTools(
     { render_artifact: renderArtifact },
-    {
-      publish: (_ctx, frame) => {
-        frames.push(frame)
-
-        return Promise.resolve()
-      },
-    },
+    { publish: () => Promise.resolve() },
   )
 
-  return { frames, call: module.handlers(ctx).render_artifact! }
+  return { call: module.handlers(ctx).render_artifact! }
 }
 
 describe('render_artifact', () => {
-  test('the card gets the whole artifact, the agent only a short receipt', async () => {
-    const { frames, call } = artifactModule()
+  test('the agent gets only a short receipt, not its own content back', async () => {
+    const { call } = artifactModule()
     const input = {
       label: 'Showing the launch page',
       artifactId: 'launch-page',
@@ -39,11 +32,6 @@ describe('render_artifact', () => {
 
     const result = await call(input)
 
-    expect(frames[0]).toMatchObject({
-      type: 'tool-input-available',
-      toolName: 'render_artifact',
-      input,
-    })
     expect(result.structuredContent).toEqual({
       artifactId: 'launch-page',
       title: 'Launch page',

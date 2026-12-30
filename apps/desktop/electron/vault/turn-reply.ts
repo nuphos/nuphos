@@ -7,6 +7,9 @@ import { streamedKeyShapes } from '../../../backend/src/lib/claude-code-preview/
 
 import { record } from './turn-seal.ts'
 
+import type { Rpc } from './turn-frames.ts'
+import type { Fields } from './turn-seal.ts'
+
 const COALESCE_MS = 100
 /** The runtime states and phases no more of a reply follows. */
 const ENDED = new Set(['idle', 'interrupted'])
@@ -17,6 +20,19 @@ export function ended(state: unknown) {
 
   return ENDED.has(String(name)) || ENDED_PHASES.has(String(phase))
 }
+
+/**
+ * Whether no more of the reply follows an update. As in the backend, only the runtime says so: an
+ * agent's own idle status or usage can come before the last of its text.
+ */
+export const endsReply = (update: Fields = {}) =>
+  update.sessionUpdate === 'openab_session_interrupted' || ended(update.snapshot)
+
+/** The updates people see between two pieces of a reply; a state or a count is not one. */
+const SHOWN = new Set(['tool_call', 'tool_call_update', 'steering_message'])
+
+export const isShown = ({ method, params }: Rpc) =>
+  method !== 'session/update' || SHOWN.has(String(params?.update?.sessionUpdate))
 
 // Only the error's name: its message may quote the reply.
 const reportUnchecked = (error: unknown) =>
@@ -70,11 +86,14 @@ export function heldReply(send: (frame: string, plain: string) => void) {
       boundary(last)
       timer ??= setTimeout(release, COALESCE_MS)
     },
-    /** Another frame goes by, after what can go; `whole` when no more of the reply follows. */
-    before(whole: boolean) {
+    /**
+     * Another frame goes by, after what can go: `whole` when no more of the reply follows,
+     * `shown` when people see it between two pieces of the reply.
+     */
+    before(whole: boolean, shown = whole) {
       release()
       if (whole) streams.forEach((stream) => stream.keys.flush())
-      boundary()
+      if (whole || shown) boundary()
     },
   }
 }

@@ -235,7 +235,7 @@ export function threadToolModule(
           if (!parsed.success) return toolError(parsed.error.message)
           if (refused) return toolError(refused)
 
-          return presentedByRuntime(publish, ctx, 'create_thread', parsed.data, () =>
+          return presentedByRuntime(publish, ctx, 'create_thread', () =>
             createAgentThread(ctx, parsed.data.prompt, parsed.data.title, parsed.data),
           )
         },
@@ -246,7 +246,7 @@ export function threadToolModule(
           if (!parsed.success) return toolError(parsed.error.message)
           if (refused) return toolError(refused)
 
-          return presentedByRuntime(publish, ctx, 'send_message_to_thread', parsed.data, () =>
+          return presentedByRuntime(publish, ctx, 'send_message_to_thread', () =>
             sendAgentThreadMessage(ctx, parsed.data.threadId, parsed.data.prompt),
           )
         },
