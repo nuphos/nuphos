@@ -26,6 +26,10 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'The conversation is too long for the model',
     ],
     ['Conversation history too large to compact', 'The conversation is too long for the model'],
+    [
+      'Session too large to compact - context exceeds model limit even after stripping media',
+      'The conversation is too long for the model',
+    ],
     ['API Error: Unable to connect to API (ECONNRESET)', 'Couldn’t reach the model provider'],
     [
       '**Internal Error** (code: -32603)\nInternal error: Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly.\n> {"errorName":"APIError","service":"session"}',
