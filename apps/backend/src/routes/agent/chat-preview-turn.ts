@@ -29,7 +29,6 @@ import {
   persistHandedOffPreviewTurn,
   persistInterruptedPreviewTurn,
 } from './chat-preview-finish'
-import { installPreviewFrameConsumer } from './chat-preview-frame-consumer'
 import {
   CONNECTION_LOST_TOOL_ERROR,
   HANDED_OFF,
@@ -59,7 +58,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   const acc = { text: '', reasoning: '' }
   const orderedParts = createPreviewAssistantPartAccumulator()
   const toolLog = createPreviewToolLog()
-  const state = createPreviewRunState({ run, userId, sessionId })
+  const state = createPreviewRunState({ run, userId, sessionId, tools: toolLog })
   const tracking = turnSnapshots(run, { sessionId, runtimeId: args.endpoint.runtimeId })
   const diagnostic = createTurnDiagnostics(
     { streamId: run.streamId, startedAt, runtimeId: args.endpoint.runtimeId },
@@ -77,8 +76,6 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   appendAgentRunPhase(run, 'connecting-model')
   const [prepared, desktops] = await Promise.all([preparePreviewTurn(args, requestId), tracking])
   const clearActiveTurn = () => prepared.clearActiveTurn()
-
-  installPreviewFrameConsumer(state, toolLog, prepared.memory)
 
   const access = await previewTurnAccess(args, prepared, () => state.unbind())
 
