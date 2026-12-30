@@ -11,8 +11,13 @@ for attempt in {1..180}; do
     --predicate "processID == $pid AND eventMessage CONTAINS \"scroll_regression\"" 2>/dev/null)
   if [[ "$logs" == *"name=suite_complete"* ]]; then
     printf '%s\n' "$logs"
-    if printf '%s\n' "$logs" | grep 'passed=false' | sed 's/^/FAIL: /' >&2; then exit 1; fi
-    exit 0
+    # The fixture counts its cases, so a result missing from the log fails too.
+    cases=$(printf '%s\n' "$logs" | sed -n 's/.*name=suite_complete .*cases=\([0-9][0-9]*\).*/\1/p')
+    passed=$(printf '%s\n' "$logs" | grep -v name=suite_complete | grep -c ' passed=true' || true)
+    if [ "${cases:-0}" -gt 0 ] && [ "$passed" = "$cases" ]; then exit 0; fi
+    printf '%s\n' "$logs" | sed -n 's/.* passed=false/FAIL: &/p' >&2
+    echo "FAIL: $passed of ${cases:-an unknown number of} cases passed" >&2
+    exit 1
   fi
   sleep 1
 done

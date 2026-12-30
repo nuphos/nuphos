@@ -73,6 +73,8 @@ jobs:
     # A hosted job stops at 360. A pull request's smoke set took 45 minutes with the build, so it
     # has room for the tests it changes.
     timeout-minutes: ${{ github.event_name == 'pull_request_review' && 90 || 300 }}
+    outputs:
+      scroll: ${{ steps.scroll.outcome }}
     permissions:
       contents: read
       # To download main's latest nightly results on a pull request.
@@ -156,12 +158,6 @@ jobs:
           # On a pull request the next step decides, from which failures are new.
           if [ "$EVENT" = pull_request_review ]; then exit 0; fi
           exit "$status"
-      # In the app the tests installed, also when one of them failed.
-      - name: Run the transcript scroll script
-        if: ${{ !cancelled() && steps.tests.outputs.udid }}
-        env:
-          UDID: ${{ steps.tests.outputs.udid }}
-        run: bash apps/ios/tests/scroll-simulator.sh "$UDID"
       - name: Compare with main's latest nightly run
         if: github.event_name == 'pull_request_review'
         env:
@@ -194,6 +190,13 @@ jobs:
           # own line, so a failure fails here.
           gh pr diff "$PR" > "$RUNNER_TEMP/pr.diff"
           PR_DIFF="$RUNNER_TEMP/pr.diff" node scripts/compare-ios-ui-results.mjs "$RUNNER_TEMP/tests.json" "$RUNNER_TEMP/main/tests.json"
+      # In the app the tests installed, also when one of them failed.
+      - name: Run the transcript scroll script
+        id: scroll
+        if: ${{ !cancelled() && steps.tests.outputs.udid }}
+        env:
+          UDID: ${{ steps.tests.outputs.udid }}
+        run: bash apps/ios/tests/scroll-simulator.sh "$UDID"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: ${{ !cancelled() }}
         with:
@@ -230,9 +233,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SCROLL: ${{ needs.ui.outputs.scroll }}
         run: |
           title='Nightly iOS UI tests failed on main'
           failed=$(jq -r '[.. | objects | select(.nodeType == "Test Case" and .result == "Failed") | "- `\(.nodeIdentifier // .name)`"] | join("\n")' tests.json 2>/dev/null)
+          if [ "$SCROLL" = failure ]; then failed+=$'\n- `apps/ios/tests/scroll-simulator.sh`'; fi
           body=$(printf 'The nightly iOS UI test run failed on `main`: %s\n\nFailed tests:\n%s\n' "$RUN" "${failed:-(none listed; see the run)}")
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
           if [ -n "$number" ]; then gh issue comment "$number" --body "$body"; else gh issue create --title "$title" --label bug --body "$body"; fi
