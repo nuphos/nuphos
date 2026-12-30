@@ -18,13 +18,16 @@ When a runtime uses up its plan's usage:
 - Bots on that runtime show the **Out of usage** tag.
 - New messages wait. Nuphos says "Out of usage. These run when usage resets
   in *time*." They run by themselves after the reset.
+  Some limits never reset, such as a used-up free credit or an API key over its
+  total limit. Messages do not wait then. Add credits or raise the limit, then
+  send the message again.
 - In **Settings** → **Computers**, the runtime shows its current usage windows
   (and a weekly chart when the provider reports one) along with when usage
   resets.
 
 {/* shot: usage-limit-banner — The message under the chat box that says Out of usage and when usage resets */}
 
-{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with a red dot */}
 
 If you don't want to wait, set a fallback.
 

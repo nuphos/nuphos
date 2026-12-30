@@ -927,6 +927,7 @@
   "Code or address": "코드 또는 주소",
   "Code quality & security analysis.": "코드 품질 및 보안 분석.",
   "Code size": "코드 크기",
+  "Codex couldn’t check the ChatGPT account": "Codex가 ChatGPT 계정을 확인할 수 없습니다",
   "Codex needs the OpenAI Responses API, which this URL doesn’t serve. Use the provider’s base URL, such as https://api.example.com/v1.": "Codex에는 OpenAI Responses API가 필요하지만 이 URL은 제공하지 않습니다. https://api.example.com/v1 같은 공급자의 기본 URL을 사용하세요.",
   "Codex session": "Codex 세션",
   "Codex sessions": "Codex 세션",

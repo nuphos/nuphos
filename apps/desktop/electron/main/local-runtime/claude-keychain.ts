@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 
 import { olderThan } from './agent-cli-version.ts'
 
+import type { LocalAgentProvider } from './agent-cli.ts'
+
 /** The Keychain entry Claude keeps a sign-in in, selected by its secure-storage dir. */
 export function claudeKeychainService(env: NodeJS.ProcessEnv): string {
   const storageDir = env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? env.CLAUDE_CONFIG_DIR
@@ -52,3 +54,10 @@ export async function deleteClaudeKeychainEntry(env: NodeJS.ProcessEnv): Promise
       )
     })
 }
+
+/** The entry named after Nuphos's own home, where Claude Code before 2.1.144 signs in. Never the
+ *  computer's default one. */
+export const deleteOwnKeychainEntry = (provider: LocalAgentProvider, home: string) =>
+  provider === 'claude-code'
+    ? deleteClaudeKeychainEntry({ CLAUDE_SECURESTORAGE_CONFIG_DIR: home })
+    : undefined

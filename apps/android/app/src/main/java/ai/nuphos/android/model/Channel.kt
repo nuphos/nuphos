@@ -37,7 +37,7 @@ data class ChannelAgent(val sessionId: String, val title: String = "", val owner
  */
 @Serializable
 data class BotPresence(val state: String, val reason: String? = null, val resetsAt: String? = null, val message: String? = null) {
-    /** The colour of its dot: green can reply, amber needs a person or a wait, red cannot run, as in the runtime menu. */
+    /** The colour of its dot: green can reply, amber needs a person, red cannot run or is out of usage, as in the runtime menu. */
     enum class Tone { Ready, Waiting, Down }
 
     /** What a chat's member list shows beside the Bot, in Desktop's words. */
@@ -46,7 +46,7 @@ data class BotPresence(val state: String, val reason: String? = null, val resets
         state == "busy" -> Tone.Ready to Words(R.string.chats_presence_busy)
         reason == "computer_offline" -> Tone.Down to Words(R.string.chats_presence_offline)
         reason == "sign_in_required" -> Tone.Waiting to Words(R.string.chats_presence_sign_in)
-        reason == "usage_limit" -> Tone.Waiting to Words(R.string.chats_presence_usage)
+        reason == "usage_limit" -> Tone.Down to Words(R.string.chats_presence_usage)
         else -> Tone.Down to Words(R.string.chats_presence_unavailable)
     }
 

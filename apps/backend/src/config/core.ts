@@ -60,7 +60,7 @@ export function coreConfig() {
     admin: {
       // Admin access = Administrator of this team. No default: unset denies admin
       // access rather than handing it to whichever team a hardcoded id named.
-      teamId: optional('ATLAS_ADMIN_TEAM_ID'),
+      teamId: optional('ATLAS_ADMIN_TEAM_ID')?.toLowerCase(),
       cookieNames: optionalList('ATLAS_ADMIN_COOKIE_NAMES'),
     },
     auth: {

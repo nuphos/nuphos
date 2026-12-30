@@ -83,7 +83,10 @@ export function refuse(text, outOfUsage, turn) {
                 ? 'The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00'
                 : text.includes('E2E_KEY_DISABLED')
                   ? 'The model provider refused the request: 403 Forbidden, Authorization failed'
-                  : outOfUsage && 'You’ve hit your usage limit'
+                  : // Below the limit and key markers: a Bot's failed message stays in its next prompt.
+                    text.includes('E2E_CODEX_ROUTING_FAILED')
+                    ? 'workspace routing discovery failed'
+                    : outOfUsage && 'You’ve hit your usage limit'
 
   if (reason) throw Object.assign(new Error(`Internal error: ${reason}`), { code: -32603 })
 }

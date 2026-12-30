@@ -69,6 +69,22 @@ describe('outOfUsageUntilReset', () => {
     ).toBe(false)
   })
 
+  test('Codex out of API quota is out of usage with no reset, compacting or not', () => {
+    // As the runtime relays codex-acp 1.1.4's `usageLimitExceeded` for `insufficient_quota`.
+    for (const lead of ['', 'Error running remote compact task: ']) {
+      const notice = 'Quota exceeded. Check your plan and billing details.'
+      const refused = new OpenAbRpcError(
+        `**Internal Error** (code: -32603)\nInternal error\n> ${lead}${notice}`,
+        -32603,
+        { code: -32603, message: 'Internal error' },
+      )
+
+      expect(turnFailureCause(refused)).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+      expect(outOfUsageUntilReset(refused)).toBe(false)
+    }
+  })
+
   test('a provider key past its total limit has no reset to wait for; a periodic one does', () => {
     for (const lead of ['', 'The model provider refused the request: ']) {
       const adjust = "To increase, visit https://openrouter.ai/keys and adjust the key's"
