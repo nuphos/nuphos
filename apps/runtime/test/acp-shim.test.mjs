@@ -2614,18 +2614,32 @@ test('a refused opencode turn that ran a tool keeps its history', async () => {
   assert.match(sent[0], /use a tool$/u)
 })
 
-test('a prompt OpenCode fails with a 402 or 429 leaves no copies in its history', async () => {
-  const sent = await refusedThenRead(['fail 402', 'fail 429', 'fail 402'])
+test('a prompt sent again after a 402 or 429 leaves one copy in OpenCode’s history', async () => {
+  for (const prompt of ['fail 402', 'fail 429']) {
+    const sent = await refusedThenRead([prompt, prompt, prompt])
 
-  assert.equal(sent.length, 1, 'only the prompt that was not refused')
-  assert.match(sent[0], /Be Nuphos\.[\s\S]*history$/u, 'the instructions lead it again')
+    assert.equal(sent.length, 2, 'the last try and the prompt that was not refused')
+    assert.match(
+      sent[0],
+      new RegExp(`Be Nuphos\\.[\\s\\S]*${prompt}$`, 'u'),
+      'it has the instructions',
+    )
+  }
 })
 
-test('a prompt OpenCode fails for another reason stays in its history', async () => {
-  const sent = await refusedThenRead(['fail 400'])
+test('a refused prompt stays in OpenCode’s history when a different one follows', async () => {
+  for (const prompt of ['fail 402', 'fail 429']) {
+    const sent = await refusedThenRead([prompt, 'answer'])
 
-  assert.equal(sent.length, 2)
-  assert.match(sent[0], /fail 400$/u)
+    assert.equal(sent.length, 3)
+    assert.match(sent[0], new RegExp(`${prompt}$`, 'u'))
+  }
+})
+
+test('a prompt sent again after another failure stays in OpenCode’s history', async () => {
+  const sent = await refusedThenRead(['fail 400', 'fail 400'])
+
+  assert.equal(sent.length, 3)
 })
 
 test('an opencode turn that answers is left alone', async () => {
