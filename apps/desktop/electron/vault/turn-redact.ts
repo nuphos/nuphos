@@ -19,9 +19,14 @@ export const redactTokens = (text: string) =>
     .replace(SKILLS, '[redacted]')
 
 /** A token that was cut short, as the end of a reply or of its connection can leave one. */
-const CUT_SHORT = /(?:eyJhbGciOiJ[IF]UzI1Ni|nuphos-runtime-skills-v1\.)[^\s"'\\]*$/
+const CUT_SHORT = /(?:eyJhbGciOiJ[IF]UzI1Ni|nuphos-runtime-skills-v1\.).*/
 
-export const redactCutShort = (text: string) => redactTokens(text).replace(CUT_SHORT, '[redacted]')
+// Only the run that ends the text. A pattern anchored on the end would read every other run again
+// from every beginning inside it.
+export const redactCutShort = (text: string) =>
+  redactTokens(text).replace(/[^\s"'\\]+/g, (run, at: number, all: string) =>
+    at + run.length < all.length ? run : run.replace(CUT_SHORT, '[redacted]'),
+  )
 
 // How each token begins, and how much of that no ordinary word or name is.
 const BEGINNINGS = [

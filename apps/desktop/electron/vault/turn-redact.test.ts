@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { redactTokens } from './turn-redact.ts'
+import { redactCutShort, redactTokens } from './turn-redact.ts'
 
 // Made up; only their shape matters.
 const jwt = (header: object) =>
@@ -32,4 +32,21 @@ test('a long run of token beginnings is read quickly and kept', () => {
     assert.equal(redactTokens(text), text)
     assert.ok(performance.now() - started < 1000)
   }
+})
+
+test('a token cut short is replaced only where it ends the text', () => {
+  const cut = 'eyJhbGciOiJIUzI1NiIsInR5'
+
+  assert.equal(redactCutShort(`said ${cut}`), 'said [redacted]')
+  assert.equal(redactCutShort(`said ${cut}.abc`), 'said [redacted]')
+  for (const after of [' ', '\n', '"', '\u00a0', ' done'])
+    assert.equal(redactCutShort(`said ${cut}${after}`), `said ${cut}${after}`)
+})
+
+test('a long run of token beginnings before the end of the text is read quickly', () => {
+  const text = `${'eyJhbGciOiJIUzI1Ni'.repeat(20_000)} done`
+  const started = performance.now()
+
+  assert.equal(redactCutShort(text), text)
+  assert.ok(performance.now() - started < 1000)
 })
