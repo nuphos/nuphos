@@ -99,3 +99,13 @@ test('the image lists the job for OpenAB with a 300s ceiling and ships the scrip
   assert.match(dockerfile, /^ {4}OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS=300000$/mu)
   assert.match(dockerfile, /^COPY [^\n]*panel-job\.mjs \/opt\/nuphos-runtime\/$/mu)
 })
+
+test('a container that joins with a token runs a host that offers the panel job there', async () => {
+  const dockerfile = await readFile(new URL('../image/Dockerfile', import.meta.url), 'utf8')
+  const version = dockerfile.match(/^ARG NUPHOS_AGENT_VERSION=(\S+)$/mu)?.[1] ?? ''
+
+  // The join path runs the pinned `nuphos agent` host, which lists OpenAB's jobs itself and never
+  // reads the image's OPENAB_RUNTIME_JOBS. Before 0.41.0 it listed `panel` only on a computer
+  // Nuphos made, so a self-hosted runtime could run no Board runner or Dashboard panel.
+  assert.ok(version.localeCompare('0.41.0', undefined, { numeric: true }) >= 0, version)
+})

@@ -43,8 +43,9 @@ enum ChatRow: Identifiable, Equatable {
     case activity(text: String, live: Bool)
     /// The message being uploaded, before the server has it.
     case sending
-    /// A message the server never took, kept in place to retry or edit.
-    case failed
+    /// A message the server never took, kept in place to retry or edit. It
+    /// carries why, so the bubble redraws when that changes.
+    case failed(error: String?)
     case hint(id: String, text: String, isError: Bool)
     case event(id: String, event: ChatMessage.Event)
     /// A question someone answered, in place of the notice that told the agent.

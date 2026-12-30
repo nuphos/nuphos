@@ -5,6 +5,7 @@ import { api } from '../../../api'
 import { t } from '../../../i18n'
 import { useAgentAvatarPick } from '../../../lib/agentAvatarChoices'
 import { announceChatTitle } from '../../../lib/chatTitleEvents'
+import { isImeEnter } from '../../../lib/imeEnter'
 import { sessionShortcutCombo } from '../../../lib/sessionShortcuts'
 import { openBotSettingsInApp } from '../../channels/botChannel'
 import { listedConversation } from '../../channels/channelShared'
@@ -189,7 +190,7 @@ function RenameDialog({
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               event.stopPropagation()
-              if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
+              if (event.key === 'Enter' && isImeEnter(event.nativeEvent)) event.preventDefault()
               if (event.key === 'Escape' && !saving) {
                 event.preventDefault()
                 onClose()

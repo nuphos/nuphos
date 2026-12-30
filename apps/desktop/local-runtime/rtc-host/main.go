@@ -443,11 +443,9 @@ func (p *peer) start(config []byte) error {
 	if err != nil {
 		return err
 	}
-	if err := pc.SetLocalDescription(offer); err != nil {
-		return err
-	}
+	// Sent before setting it starts gathering: a viewer takes no candidate before the offer.
 	p.out.text(map[string]any{"rtc": map[string]string{"kind": "offer", "sdp": offer.SDP}})
-	return nil
+	return pc.SetLocalDescription(offer)
 }
 
 // feedback reads what the viewer reports about the video, which the interceptors act on, and

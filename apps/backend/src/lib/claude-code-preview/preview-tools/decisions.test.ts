@@ -66,7 +66,7 @@ useFileTransferService({
 })
 
 const { decisionToolModule: createDecisionToolModule } = await import('./decisions')
-const { TOOL_PRESENTATION } = await import('../preview-tool-presentation')
+const { TOOL_PRESENTATION, TOOL_PRESENTATION_FRAME } = await import('../preview-tool-presentation')
 
 const decisionToolModule = (options: Parameters<typeof createDecisionToolModule>[0]) =>
   createDecisionToolModule({ runStreamId: async () => undefined, ...options })
@@ -215,19 +215,19 @@ describe('decision tool module', () => {
       status: 'awaiting_user_decision',
       question: '要部署到哪個 region？',
     })
-    expect(frames.map((frame) => frame.type)).toEqual([
-      'tool-input-available',
-      'tool-output-available',
-    ])
-    // The card is the agent's own call, the step the transcript stores: these frames only
-    // hand it the call's input and result, so no second card is drawn beside it.
-    expect(frames[0]).toMatchObject({
+    // The card is the agent's own call, the step the transcript stores: the frames only say so.
+    const frame = {
+      type: TOOL_PRESENTATION_FRAME,
+      owner: 'runtime',
       toolName: 'request_user_decision',
-      [TOOL_PRESENTATION]: 'runtime',
-    })
+    }
+
+    expect(frames).toEqual([frame, frame])
     expect(result._meta).toEqual({ [TOOL_PRESENTATION]: 'runtime' })
     // Kept on the conversation for the Inbox, under the request id the call's result names.
-    expect(result.structuredContent).toMatchObject({ requestId: frames[0]!.toolCallId })
+    const { requestId } = result.structuredContent as { requestId: string }
+
+    expect(requestId).toStartWith('nuphos-')
     expect(conversationUpdates.at(-1)).toEqual([
       { sessionId: 'conv-1', userId: 'u1' },
       {
@@ -235,7 +235,7 @@ describe('decision tool module', () => {
           inputRequests: {
             $each: [
               {
-                id: frames[0]!.toolCallId,
+                id: requestId,
                 category: 'preference',
                 question: '要部署到哪個 region？',
                 body: 'us-east 離客戶近，ap-south 較便宜。',
@@ -925,12 +925,7 @@ describe('decision tool module', () => {
   })
 
   test('an integration decision carries its providers to the Desktop Connect card', async () => {
-    const frames: Record<string, unknown>[] = []
-    const tools = decisionToolModule({
-      publish: async (_ctx, frame) => {
-        frames.push(frame)
-      },
-    }).handlers(ctx)
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
     const result = await tools.request_user_decision!({
       label: 'Ask to connect Linear',
       category: 'integration',
@@ -942,17 +937,14 @@ describe('decision tool module', () => {
       status: 'awaiting_user_decision',
       providers: ['linear'],
     })
-    expect(frames[0]).toMatchObject({ input: { providers: ['linear'] } })
     expect(await listPendingPreviewWaits(ctx.userId, ctx.sessionId)).toEqual([])
   })
 
   test('without a Desktop session the integration question goes out without a card', async () => {
-    const frames: Record<string, unknown>[] = []
-    const tools = decisionToolModule({
-      publish: async (_ctx, frame) => {
-        frames.push(frame)
-      },
-    }).handlers({ ...ctx, localTools: false })
+    const tools = decisionToolModule({ publish: async () => {} }).handlers({
+      ...ctx,
+      localTools: false,
+    })
     const result = await tools.request_user_decision!({
       label: 'Ask to connect Linear',
       category: 'integration',
@@ -962,7 +954,6 @@ describe('decision tool module', () => {
 
     expect(result.structuredContent).not.toHaveProperty('providers')
     expect((result.structuredContent as { instruction: string }).instruction).not.toContain('card')
-    expect(frames[0]).not.toMatchObject({ input: { providers: ['linear'] } })
     // The question still records them, so selecting Linear in the picker answers it.
     expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
       $push: { inputRequests: { $each: [{ providers: ['linear'] }] } },
@@ -970,12 +961,7 @@ describe('decision tool module', () => {
   })
 
   test('a credential decision with a secretName asks for the Desktop secure input card', async () => {
-    const frames: Record<string, unknown>[] = []
-    const tools = decisionToolModule({
-      publish: async (_ctx, frame) => {
-        frames.push(frame)
-      },
-    }).handlers(ctx)
+    const tools = decisionToolModule({ publish: async () => {} }).handlers(ctx)
     const result = await tools.request_user_decision!({
       label: 'Ask for the OpenAI key',
       category: 'credential',
@@ -986,7 +972,6 @@ describe('decision tool module', () => {
 
     expect(output.secretName).toBe('OPENAI_API_KEY')
     expect(output.instruction).toContain('secure input card')
-    expect(frames[0]).toMatchObject({ input: { secretName: 'OPENAI_API_KEY' } })
   })
 
   test('without a Desktop session the secret question goes out without a card', async () => {
@@ -1015,12 +1000,11 @@ describe('decision tool module', () => {
   // A phone runs no local tools, yet it draws the secure input card from the agent's own
   // call. The agent has to be told so, or it believes the person was asked in plain text.
   test('a phone turn asks for a secret with its secure input card', async () => {
-    const frames: Record<string, unknown>[] = []
-    const tools = decisionToolModule({
-      publish: async (_ctx, frame) => {
-        frames.push(frame)
-      },
-    }).handlers({ ...ctx, localTools: false, secretCard: true })
+    const tools = decisionToolModule({ publish: async () => {} }).handlers({
+      ...ctx,
+      localTools: false,
+      secretCard: true,
+    })
     const result = await tools.request_user_decision!({
       label: 'Ask for the OpenAI key',
       category: 'credential',
@@ -1031,7 +1015,6 @@ describe('decision tool module', () => {
 
     expect(output.secretName).toBe('OPENAI_API_KEY')
     expect(output.instruction).toContain('secure input card')
-    expect(frames[0]).toMatchObject({ input: { secretName: 'OPENAI_API_KEY' } })
   })
 
   test("a phone turn keeps a form's fields and site, and is told to fill them in", async () => {

@@ -23,7 +23,7 @@ import UIKit
         relay.drop(0)
 
         // The first open succeeded, the second got a 404, so the second connection is the third open.
-        try await until("the second connection is live again", within: 12) { relay.connections >= 2 && session.phase == .live }
+        try await until("the second connection is live again (\(relay.connections) opened, \(session.phase))", within: 12) { relay.connections >= 2 && session.phase == .live }
         #expect(session.phase == .live, "The desktop gave up instead of retrying: \(session.phase)")
     }
 
@@ -147,7 +147,7 @@ import UIKit
         save(window, "reconnecting")
         if case .failed = session.phase { Issue.record("The desktop failed while reconnecting: \(session.phase)") }
 
-        try await until("the desktop is back", within: 12) { relay.connections >= 2 && session.phase == .live }
+        try await until("the desktop is back (\(relay.connections) opened, \(session.phase))", within: 12) { relay.connections >= 2 && session.phase == .live }
         try await Task.sleep(for: .milliseconds(500))
         save(window, "resumed")
     }
@@ -167,11 +167,11 @@ import UIKit
         try? image.pngData()?.write(to: URL(fileURLWithPath: directory).appending(path: "\(name).png"))
     }
 
-    private func until(_ what: String, within seconds: Double = 5, _ done: () -> Bool) async throws {
+    private func until(_ what: @autoclosure () -> String, within seconds: Double = 5, _ done: () -> Bool) async throws {
         let start = Date()
         while !done() {
             if Date().timeIntervalSince(start) > seconds {
-                Issue.record("Timed out waiting until \(what)")
+                Issue.record("Timed out waiting until \(what())")
                 return
             }
             try await Task.sleep(for: .milliseconds(50))

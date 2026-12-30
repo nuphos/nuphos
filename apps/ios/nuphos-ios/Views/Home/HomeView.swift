@@ -273,7 +273,7 @@ struct HomeView: View {
                     InboxQuestionView(inbox: inbox, question: question)
                         .id(question.id)
                 } else if page == .boards, let boards, let boardId = boards.selectedId {
-                    TeamBoardDetailView(store: boards, boardId: boardId, wide: sizeClass == .regular)
+                    TeamBoardDetailView(store: boards, boardId: boardId, wide: sizeClass == .regular, canEdit: store?.selectedTeam?.canEdit == true)
                         .id("\(boards.teamId):\(boardId)")
                 } else {
                     Theme.canvas.ignoresSafeArea()

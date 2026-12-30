@@ -2,7 +2,15 @@
 // way `bun run dev` starts them so they keep a profile of their own, and driven over the
 // DevTools port the main process opens for ATLAS_DEV_CDP_PORT.
 import { once } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'
 
 import { chromium } from 'playwright-core'
@@ -26,6 +34,13 @@ function fixturePath(): string {
   symlinkSync(realpathSync(node), join(bin, 'node'))
 
   return [bin, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter)
+}
+
+/** The app takes its PATH from a login shell. On a Mac that also names Homebrew's folder
+ *  (/etc/paths.d), so a CLI a scenario installs would lose to this computer's own. */
+function homeCliFirst(): void {
+  mkdirSync(home, { recursive: true })
+  writeFileSync(join(home, '.zprofile'), 'export PATH="$HOME/.local/bin:$PATH"\n')
 }
 
 const DESKTOP_DIR = resolve(import.meta.dirname, '../../apps/desktop')
@@ -64,6 +79,7 @@ export async function startDesktop(
   const signIn = join(artifacts, name === 'desktop' ? 'sign-in' : `sign-in-${name}`)
 
   mkdirSync(signIn, { recursive: true })
+  homeCliFirst()
 
   const profileEnv = {
     HOME: home,
