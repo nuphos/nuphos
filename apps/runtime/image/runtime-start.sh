@@ -45,8 +45,12 @@ if [ -n "${NUPHOS_JOIN_TOKEN:-}" ]; then
   # The host's memory protection reads the whole machine, not this container's limit, so
   # it starts off here. A setting the owner saved in Computer settings stays.
   if [ ! -e "$agent_home/memory-protection.json" ]; then
-    mkdir -p "$agent_home"
-    printf '{"enabled":false}\n' >"$agent_home/memory-protection.json"
+    # A full or read-only volume must not keep the host from starting.
+    saved="$agent_home/memory-protection.json"
+    { mkdir -p "$agent_home" && printf '{"enabled":false}\n' >"$saved.tmp" && mv "$saved.tmp" "$saved"; } || {
+      rm -f "$saved.tmp" || true
+      echo "Could not save the memory protection setting; starting with the host's default." >&2
+    }
   fi
   exec node "${NUPHOS_LOCAL_RUNTIME_DIR:-/opt/nuphos-agent}/host.mjs"
 fi
