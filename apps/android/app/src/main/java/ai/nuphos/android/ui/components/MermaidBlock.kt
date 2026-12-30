@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -187,7 +186,7 @@ internal fun MermaidBlock(source: String, codeShade: Color, fallback: @Composabl
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
+                NuphosTapIcon(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("MERMAID", source))
@@ -205,7 +204,7 @@ internal fun MermaidBlock(source: String, codeShade: Color, fallback: @Composabl
                         tint = if (copied) IosColor.success else LocalMuted.current,
                     )
                 }
-                IconButton(
+                NuphosTapIcon(
                     onClick = { fullscreen = true },
                     modifier = Modifier.size(36.dp).testTag("mermaid-expand"),
                 ) {
@@ -292,7 +291,7 @@ private fun MermaidFullscreenDialog(source: String, dark: Boolean, onDismiss: ()
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
+                NuphosTapIcon(
                     onClick = onDismiss,
                     modifier = Modifier.size(44.dp).testTag("mermaid-fullscreen-close"),
                 ) {
@@ -310,7 +309,7 @@ private fun MermaidFullscreenDialog(source: String, dark: Boolean, onDismiss: ()
                     color = LocalMuted.current,
                 )
                 Spacer(Modifier.weight(1f))
-                IconButton(
+                NuphosTapIcon(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("MERMAID", source))

@@ -164,24 +164,15 @@ class ChannelMotionFixtureDeviceTest {
         settle()
         jump.assertIsDisplayed()
     }
-    // The control sits in its own strip between the list and the composer, under no post.
-    private fun assertTheJumpCoversNoPost() {
+    // iOS `latestButton`: it floats 16 from the side and 12 above the composer, over a list that runs under both.
+    private fun assertTheJumpFloatsBottomEnd() {
         val button = jump.fetchSemanticsNode().boundsInRoot
         val list = compose.onNodeWithTag("channel-transcript").fetchSemanticsNode().boundsInRoot
-        assertTrue("button=$button list=$list", button.top >= list.bottom - 0.5f)
-        assertTrue("button=$button composer=$composerTop", button.bottom <= composerTop + 0.5f)
-    }
-    // Wherever the button sits, no post's words are under it.
-    private fun assertNoPostUnderTheJump() {
-        val button = jump.fetchSemanticsNode().boundsInRoot
-        val under = compose.onAllNodes(hasText("Post ", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
-            .map { it.boundsInRoot }.filter { it.overlaps(button) }
-        assertTrue("button=$button covers $under", under.isEmpty())
-    }
-    @Suppress("UNCHECKED_CAST")
-    private fun signedInAsMe() = inst.runOnMainSync {
-        val field = AuthSession::class.java.getDeclaredField("state\$delegate").also { it.isAccessible = true }
-        (field.get(auth) as MutableState<AuthSession.State>).value = AuthSession.State.SignedIn(ai.nuphos.android.model.NuphosUser("me", name = "Bruce Wayne"))
+        val dp = compose.density.density
+        assertEquals("button=$button list=$list", 16 * dp, list.right - button.right, 2f)
+        // `composerTop` is the text field, inside the composer's card.
+        assertTrue("button=$button composer=$composerTop", composerTop - button.bottom in 12 * dp..48 * dp)
+        assertTrue("The list runs under the composer: list=$list composer=$composerTop", list.bottom > composerTop)
     }
     private fun assertAtTheEnd(newest: String) {
         compose.onNodeWithText(newest).assertIsDisplayed()
@@ -240,10 +231,10 @@ class ChannelMotionFixtureDeviceTest {
         readOlder()
         val badge = compose.onNodeWithTag("channel-jump-count", useUnmergedTree = true)
         badge.assertDoesNotExist()
-        assertTheJumpCoversNoPost()
+        assertTheJumpFloatsBottomEnd()
         land(42)
         badge.assertIsDisplayed()
-        assertTheJumpCoversNoPost()
+        assertTheJumpFloatsBottomEnd()
         jump.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 new posts"))
         jump.performClick()
         waitFor("Post 42")
@@ -253,22 +244,14 @@ class ChannelMotionFixtureDeviceTest {
         badge.assertDoesNotExist()
     }
 
-    @Test fun theJumpKeepsItsOwnRoomAtLargerText() {
+    @Test fun theJumpKeepsItsPlaceAtLargerText() {
         render(fontScale = 1.3f)
         readOlder()
         land(42)
-        assertTheJumpCoversNoPost()
+        assertTheJumpFloatsBottomEnd()
         val button = jump.fetchSemanticsNode().boundsInRoot
         val badge = compose.onNodeWithTag("channel-jump-count", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue("badge=$badge button=$button", badge.left >= button.left && badge.right <= button.right && badge.top >= button.top && badge.bottom <= button.bottom)
-    }
-
-    @Test fun readingBackThroughYourOwnPostsTheJumpSitsOnNone() {
-        signedInAsMe()
-        mine = true
-        render()
-        readOlder()
-        assertNoPostUnderTheJump()
     }
 
     /** Your post on its way stays the newest row, so the posts that land behind it count as well. */
@@ -466,8 +449,8 @@ class ChannelMotionFixtureDeviceTest {
         assertAtTheEnd("Post 43")
     }
 
-    /** After the first read on return, posts arrive with motion again. */
-    @Test fun aPostAfterComingBackStillGlides() {
+    /** A post after the first read on return is simply there too. */
+    @Test fun aPostAfterComingBackLandsInPlace() {
         render()
         settle()
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
@@ -488,11 +471,11 @@ class ChannelMotionFixtureDeviceTest {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         val after = top("Post 41")
-        assertTrue("before=$before during=$during after=$after", after < during && during <= before)
+        assertTrue("before=$before during=$during after=$after", after < before && kotlin.math.abs(during - after) <= 1f)
     }
 
-    /** With the clock held, the older row is seen part of the way, so it glides, it doesn't jump. */
-    @Test fun rowsGlideRatherThanJump() {
+    /** With the clock held, the older row is already where it stays: nothing glides. */
+    @Test fun rowsLandInPlaceWithNoGlide() {
         render()
         settle()
         val before = top("Post 40")
@@ -507,7 +490,7 @@ class ChannelMotionFixtureDeviceTest {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         val after = top("Post 40")
-        assertTrue("before=$before during=$during after=$after", after < during && during <= before)
+        assertTrue("before=$before during=$during after=$after", after < before && kotlin.math.abs(during - after) <= 1f)
     }
 
     private fun detailReads() = reads.get()

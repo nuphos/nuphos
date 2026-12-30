@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.plans
 
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
 import ai.nuphos.android.ui.components.nuphosBackdropSource
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
@@ -16,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -200,14 +200,14 @@ private fun ActionBar(plan: Plan, showsChatActions: Boolean, nav: NavHostControl
     Surface(tonalElevation = 3.dp) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (canApprove) {
-                Button(
+                NuphosFilledButton(
                     enabled = !busy,
                     onClick = { if (!busy) { busy = true; scope.launch { try { val updated = plans.approve(plan); if (updated.status != "approved" && updated.approvalCount == plan.approvalCount) notice = alreadyRecorded } catch (e: Exception) { if (e is CancellationException) throw e; notice = e.message ?: approveFailed } finally { busy = false } } } },
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.approve)) }
             }
             if (chat != null) {
-                FilledTonalButton(
+                NuphosTonalButton(
                     enabled = !busy,
                     onClick = {
                         store.session(chat.sessionId, chat.title)

@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import androidx.compose.ui.test.onNodeWithTag
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
@@ -323,7 +324,7 @@ class VoiceInputFixtureDeviceTest {
         }
         compose.onNodeWithText("OpenAI API key").assertDoesNotExist()
         capture("05-account-settings-fixture")
-        compose.onNodeWithText("Transcription prompt").performTextReplacement("Fixture vocabulary")
+        compose.onNodeWithTag("voice-prompt").performTextReplacement("Fixture vocabulary")
         compose.runOnIdle { assertEquals("Fixture vocabulary", settings.prompt) }
         compose.onNodeWithText("Reset prompt").performClick()
         compose.runOnIdle { assertEquals(DEFAULT_WHISPER_PROMPT, settings.prompt) }

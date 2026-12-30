@@ -6,4 +6,8 @@
     <string name="account_integrations">Integraciones</string>
     <string name="account_connectors">Conectores</string>
     <string name="account_signed_in_accounts">Cuentas con sesión iniciada</string>
+    <string name="account_theme">Tema</string>
+    <string name="account_theme_system">Sistema</string>
+    <string name="account_theme_light">Claro</string>
+    <string name="account_theme_dark">Oscuro</string>
 </resources>

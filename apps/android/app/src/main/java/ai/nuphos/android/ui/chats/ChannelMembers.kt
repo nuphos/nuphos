@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.ui.graphics.ColorFilter
@@ -138,21 +139,21 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
     }
     val joined = agents.map { it.sessionId }.toSet()
     val teammateBots = members.teammateBots.filter { it.sessionId !in joined }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = sheetColor()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 640.dp)) {
             Column(Modifier.fillMaxWidth()) {
                 val membersTitle = stringResource(R.string.chats_members)
-                when (page) {
-                    MembersPage.Members -> SheetBar(membersTitle, onDone = onDismiss)
+                ai.nuphos.android.ui.components.NuphosSheetTopBar(modifier = Modifier.weight(1f, fill = false), header = { Column { when (page) {
+                    MembersPage.Members -> SheetBar(membersTitle, onClose = onDismiss)
                     MembersPage.AddBot -> SheetBar(stringResource(R.string.chats_members_add_bot), back = membersTitle) { page = MembersPage.Members }
                     MembersPage.AddPeople -> {
                         SheetBar(stringResource(R.string.chat_share_add_people), back = membersTitle) { page = MembersPage.Members; search = "" }
                         SearchField(search) { search = it }
                     }
-                }
-                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).testTag("members-sheet"),
-                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
+                } } }) {
+LazyColumn(Modifier.fillMaxWidth().testTag("members-sheet"),
+                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, top = ai.nuphos.android.ui.components.LocalNuphosSheetTopInset.current, bottom = 24.dp)) {
                     when (page) {
                         MembersPage.Members -> membersPage(members, agents, viewerId, canSend, pending, swipes,
                             onAddBot = { page = MembersPage.AddBot }, onAddPeople = { page = MembersPage.AddPeople },
@@ -188,6 +189,7 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                         }
                     }
                 }
+}
                 // One tap adds a Bot here, so the note is up before the tap.
                 BotOwnerNote(page == MembersPage.AddBot && teammateBots.isNotEmpty())
             }
@@ -330,9 +332,12 @@ internal val LocalGroupedColors = androidx.compose.runtime.compositionLocalOf<Gr
 
 /** The sheet's navigation bar: a centred title, Done on the members, a back button on the pages under them. */
 @Composable
-internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? = null, onBack: () -> Unit = {}) {
+internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? = null, onClose: (() -> Unit)? = null, onBack: () -> Unit = {}) {
     NuphosSheetHeader(
         title = title,
+        onClose = if (back == null) onClose else null,
+        closeContentDescription = stringResource(R.string.shell_close),
+        closeModifier = Modifier.testTag("members-close"),
         leading = if (back == null) null else ({
             NuphosIconButton(onClick = onBack, contentDescription = back, modifier = Modifier.testTag("members-back")) { tint ->
                 Image(painterResource(R.drawable.login_chevron_left), contentDescription = null, colorFilter = ColorFilter.tint(tint))
@@ -451,7 +456,7 @@ internal fun ActionLine(icon: Int, text: String, tag: String, color: Color = Ios
 
 /** A row's spinner, as iOS's ProgressView. */
 @Composable
-internal fun Spinner() = CircularProgressIndicator(Modifier.size(18.dp).testTag("grouped-pending"), strokeWidth = 2.dp, color = LocalMuted.current)
+internal fun Spinner() = NuphosSpinner(Modifier.size(18.dp).testTag("grouped-pending"), color = LocalMuted.current)
 
 /** The add page's `circle-plus` in brand text. */
 @Composable

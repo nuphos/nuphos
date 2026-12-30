@@ -36,10 +36,8 @@ class AccountIosParityDeviceTest {
         NuphosTheme {
             Surface(Modifier.fillMaxSize()) {
                 ProfileContent(
-                    canWithdraw = true, consentBusy = false, consentError = null,
                     onDevices = { calls += "devices" }, onTwoFactor = { calls += "twoFactor" }, onVault = { calls += "vault" },
-                    onPrivacy = {}, onWithdraw = {}, onDeletion = { calls += "delete" },
-                    voiceSettings = { Text("Synthetic voice settings") },
+                    onDataSharing = { calls += "data-sharing" },
                 )
             }
         }
@@ -47,11 +45,11 @@ class AccountIosParityDeviceTest {
 
     private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
 
-    @Test fun vaultSitsBetweenDevicesAndTwoFactorLikeIos() {
+    @Test fun vaultSitsAfterTwoFactorLikeIos() {
         render()
         val line = compose.onNodeWithTag("profile-account-line-vault").fetchSemanticsNode().positionInRoot.y
-        assertTrue(top("Signed-in devices") < top("Vault"))
-        assertTrue(top("Vault") < line && line < top("Two-factor authentication"))
+        assertTrue(top("Signed-in devices") < top("Two-factor authentication"))
+        assertTrue(top("Two-factor authentication") < top("Vault") && top("Vault") < line && line < top("Data sharing"))
         compose.onNodeWithText("Vault").performClick()
         compose.onNodeWithText("Two-factor authentication").performClick()
         assertEquals(listOf("vault", "twoFactor"), calls)
@@ -59,16 +57,16 @@ class AccountIosParityDeviceTest {
 
     @Test fun sectionHeadersUseTheInsetGroupedHeaderHeight() {
         render()
-        compose.onNodeWithTag("profile-header-Account").assertHeightIsAtLeast(40.dp)
-        compose.onNodeWithTag("profile-header-Danger zone").performScrollTo().assertHeightIsAtLeast(40.dp)
+        compose.onNodeWithTag("profile-header-Security & privacy").assertHeightIsAtLeast(40.dp)
+        compose.onNodeWithTag("profile-header-Preferences").assertHeightIsAtLeast(40.dp)
     }
 
     @Test fun footerStacksLogoNameAndVersion() {
         render()
         compose.onNodeWithTag("account-version").performScrollTo()
         assertTrue(top("Nuphos") < compose.onNodeWithTag("account-version").fetchSemanticsNode().positionInRoot.y)
-        compose.onNodeWithText("Delete account").performScrollTo().performClick()
-        assertEquals(listOf("delete"), calls)
+        compose.onNodeWithText("Data sharing").performScrollTo().performClick()
+        assertEquals(listOf("data-sharing"), calls)
     }
 
     @Test fun rootPageClosesWithANamedCloseButton() {

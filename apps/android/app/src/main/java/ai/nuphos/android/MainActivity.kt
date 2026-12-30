@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import ai.nuphos.android.ui.themedDarkMode
 import android.content.Intent
 import android.os.Bundle
 import kotlinx.coroutines.launch
@@ -69,7 +70,8 @@ class MainActivity : ComponentActivity() {
         captureOnboardingSwitch(intent, fresh = savedInstanceState == null)
         if (!handleShareIntent(intent)) handleAuthIntent(intent)
         setContent {
-            NuphosTheme {
+            val themeMode = (application as NuphosApplication).themeMode
+            NuphosTheme(darkTheme = themedDarkMode(themeMode)) {
                 NuphosRoot(auth)
                 // Time to full display for startup measurement: the first real screen is up once the session has been restored.
                 ReportDrawnWhen { auth.state !is AuthSession.State.Restoring }

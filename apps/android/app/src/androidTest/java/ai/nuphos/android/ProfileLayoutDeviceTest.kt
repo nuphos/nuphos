@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.ui.profile.DataSharingContent
 import ai.nuphos.android.ui.profile.ProfileContent
 import ai.nuphos.android.ui.theme.NuphosTheme
 import org.junit.Assert.*
@@ -27,7 +28,7 @@ import org.junit.runner.RunWith
 class ProfileLayoutDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val calls = mutableListOf<String>()
-    private fun render(busy: Boolean = false, allowed: Boolean = true, large: Boolean = false) {
+    private fun render(busy: Boolean = false, allowed: Boolean = true, large: Boolean = false, dataSharing: Boolean = false) {
         compose.setContent {
             NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") {
                 val currentDensity = LocalDensity.current
@@ -35,11 +36,9 @@ class ProfileLayoutDeviceTest {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.systemBarsPadding()) {
                         Text("SYNTHETIC PROFILE · no account / network", style = MaterialTheme.typography.labelSmall)
-                        ProfileContent(
+                        if (dataSharing) DataSharingContent(
                             canWithdraw = allowed, consentBusy = busy, consentError = null,
-                            onDevices = { calls += "devices" }, onTwoFactor = { calls += "twoFactor" }, onPrivacy = { calls += "privacy" },
-                            onWithdraw = { calls += "withdraw" }, onDeletion = { calls += "delete" },
-                            onAppIcon = { calls += "app-icon" },
+                            onPrivacy = { calls += "privacy" }, onWithdraw = { calls += "withdraw" },
                             privacySettings = {
                                 var on by remember { mutableStateOf(true) }
                                 Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -47,10 +46,11 @@ class ProfileLayoutDeviceTest {
                                     Switch(on, { on = it; calls += "usage:$it" }, Modifier.testTag("account-usage-data"))
                                 }
                             },
-                            voiceSettings = {
-                                OutlinedTextField("Synthetic transcription prompt", {}, label = { Text("Transcription prompt") }, modifier = Modifier.fillMaxWidth())
-                                Text("Recordings are sent to OpenAI and billed to your OpenAI account.")
-                            },
+                        ) else ProfileContent(
+                            onDevices = { calls += "devices" }, onTwoFactor = { calls += "twoFactor" },
+                            onAppearance = { calls += "appearance" }, onVoice = { calls += "voice" },
+                            onDataSharing = { calls += "data-sharing" }, onAccount = { calls += "account" },
+                            user = ai.nuphos.android.model.NuphosUser(id = "u", email = "synthetic@example.invalid", name = "Synthetic Person"),
                         )
                     }
                 }
@@ -61,23 +61,29 @@ class ProfileLayoutDeviceTest {
     @Test fun sectionsFollowTheIosOrderAndAllActionsRemainReachable() {
         render()
         capture("profile-top")
-        // No identity header, no inline editable fields and no standalone Sign out: as iOS.
-        for (gone in listOf("Edit profile", "Sign out", "Synthetic Profile", "NAME", "EMAIL")) compose.onNodeWithText(gone).assertDoesNotExist()
-        val order = listOf("Account", "Voice input", "Appearance", "Privacy", "Danger zone")
+        // The account card leads; no inline editable fields and no standalone Sign out: as iOS.
+        compose.onNodeWithTag("account-card").assertIsDisplayed()
+        for (gone in listOf("Edit profile", "Sign out", "Delete account", "Send usage data", "Transcription prompt")) compose.onNodeWithText(gone).assertDoesNotExist()
+        val order = listOf("Preferences", "Security & privacy")
         assertEquals(order, order.sortedBy { name -> compose.onNodeWithTag("profile-group-$name").fetchSemanticsNode().positionInRoot.y })
-        for ((labelText, call) in listOf("Signed-in devices" to "devices", "Two-factor authentication" to "twoFactor", "App icon" to "app-icon", "Privacy policy" to "privacy", "Withdraw AI sharing consent" to "withdraw", "Delete account" to "delete")) {
+        assertTrue(compose.onNodeWithTag("account-card").fetchSemanticsNode().positionInRoot.y <
+            compose.onNodeWithTag("profile-group-Preferences").fetchSemanticsNode().positionInRoot.y)
+        for ((labelText, call) in listOf("Synthetic Person" to "account", "Appearance" to "appearance", "Voice input" to "voice",
+            "Signed-in devices" to "devices", "Two-factor authentication" to "twoFactor", "Data sharing" to "data-sharing")) {
             compose.onNodeWithText(labelText).performScrollTo().assertIsDisplayed().performClick()
             assertTrue(calls.contains(call))
         }
-        assertEquals(listOf("devices", "twoFactor", "app-icon", "privacy", "withdraw", "delete"), calls)
+        assertEquals(listOf("account", "appearance", "voice", "devices", "twoFactor", "data-sharing"), calls)
         capture("profile-bottom")
     }
-    @Test fun usageDataSwitchSitsFirstInPrivacyAndToggles() {
-        render()
+    @Test fun dataSharingPageHoldsUsageSwitchPolicyAndWithdraw() {
+        render(dataSharing = true)
         val top = { text: String -> compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y }
         assertTrue(top("Send usage data") < top("Privacy policy"))
         compose.onNodeWithTag("account-usage-data").performScrollTo().assertIsOn().performClick().assertIsOff()
-        assertEquals(listOf("usage:false"), calls)
+        compose.onNodeWithText("Privacy policy").performClick()
+        compose.onNodeWithText("Withdraw AI sharing", substring = true).performScrollTo().performClick()
+        assertEquals(listOf("usage:false", "privacy", "withdraw"), calls)
     }
     @Test fun accountSheetStacksPagesInsideAndClosesFromItsRoot() {
         var open by mutableStateOf(true)
@@ -94,15 +100,15 @@ class ProfileLayoutDeviceTest {
             }
         }
         compose.onNodeWithTag("account-sheet").assertIsDisplayed()
-        compose.onNodeWithTag("account-sheet-title").assertTextEquals("Account")
+        compose.onNodeWithTag("account-sheet-title").assertContentDescriptionEquals("Account")
         compose.onNodeWithText("Signed-in devices").performClick()
         // A page pushed from the sheet stays inside it, and system Back pops only that page.
-        compose.onNodeWithTag("account-page-title").assertTextEquals("Signed-in devices")
+        compose.onNodeWithTag("account-page-title").assertContentDescriptionEquals("Signed-in devices")
         compose.onNodeWithText("Body").assertIsDisplayed()
         compose.onNodeWithTag("account-sheet").assertIsDisplayed()
         androidx.test.espresso.Espresso.pressBack()
         compose.onNodeWithTag("account-page-title").assertDoesNotExist()
-        compose.onNodeWithTag("account-sheet-title").assertIsDisplayed()
+        compose.onNodeWithTag("account-sheet-title").assertExists()
         assertTrue(open)
         // The pushed page's back arrow pops it too, leaving the sheet open.
         compose.onNodeWithText("Signed-in devices").performClick()
@@ -128,20 +134,35 @@ class ProfileLayoutDeviceTest {
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state("A"))
     }
     @Test fun busyConsentCannotInvokeWithdrawal() {
-        render(busy = true)
+        render(busy = true, dataSharing = true)
         compose.onNodeWithText("Withdraw AI sharing consent").performScrollTo().assertIsNotEnabled()
         assertTrue(calls.isEmpty())
     }
     @Test fun absentConsentHidesWithdrawalWithoutHidingOtherActions() {
-        render(allowed = false)
+        render(allowed = false, dataSharing = true)
         compose.onNodeWithText("Withdraw AI sharing consent").assertDoesNotExist()
-        compose.onNodeWithText("Delete account").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Privacy policy").performScrollTo().assertIsDisplayed()
     }
-    @Test fun largeTextKeepsDangerZoneReachable() {
+    @Test fun largeTextKeepsLastRowAndFooterReachable() {
         render(large = true)
-        compose.onNodeWithText("Delete account").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Danger zone").assertIsDisplayed()
+        compose.onNodeWithText("Data sharing").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("account-version").performScrollTo().assertIsDisplayed()
         assertTrue(calls.isEmpty())
+    }
+    @Test fun largeTextKeepsDeleteAccountReachable() {
+        compose.setContent {
+            NuphosTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                    ai.nuphos.android.ui.profile.AccountManagementContent(
+                        // Tall enough that the action starts below the fold on any screen.
+                        accounts = { repeat(30) { Text("synthetic-$it@example.invalid") } },
+                        onDeletion = { calls += "delete" })
+                }
+            }
+        }
+        compose.onNodeWithText("Delete account").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf("delete"), calls)
     }
     @Test fun editFormSavesOnceThenDisablesActions() {
         compose.setContent {
@@ -156,7 +177,7 @@ class ProfileLayoutDeviceTest {
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Saving…").assertIsNotEnabled()
         compose.onNodeWithText("Choose photo").assertIsNotEnabled()
-        compose.onNodeWithText("Cancel").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Cancel").assertIsNotEnabled()
         assertEquals(listOf("save:Synthetic:synthetic:"), calls)
     }
     @Test fun editFormChoosesPhotoWithoutSavingProfile() {
@@ -175,9 +196,9 @@ class ProfileLayoutDeviceTest {
             ai.nuphos.android.ui.profile.EditProfileForm(NuphosUser("fixture", name = "Synthetic", username = "synthetic"), false, null,
                 onDismiss = { calls += "cancel-edit" }, onChoosePhoto = { calls += "choose-photo" }, onRemovePhoto = { calls += "remove-photo" }, onSave = { _, _, _ -> calls += "save" })
         } }
-        compose.onNodeWithText("Name").performTextClearance()
+        compose.onNodeWithContentDescription("Name").performTextClearance()
         compose.onNodeWithText("Save").assertIsNotEnabled()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Cancel").performClick()
         assertEquals(listOf("cancel-edit"), calls)
     }
     @Test fun editFormLargeTextKeepsHeaderAndErrorReachable() {
@@ -189,7 +210,7 @@ class ProfileLayoutDeviceTest {
             }
         } }
         compose.onNodeWithText("Save").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cancel").assertIsDisplayed()
         compose.onNodeWithText("Synthetic save failure").performScrollTo().assertIsDisplayed()
         assertTrue(calls.isEmpty())
     }
@@ -204,9 +225,9 @@ class ProfileLayoutDeviceTest {
         val theme = if (args.getString("fixtureDark") == "true") "dark" else "light"
         val size = if (large) "2x" else "1x"
         val dir = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "profile-lines").apply { mkdirs() }
-        val bitmap = compose.onNodeWithTag("profile-group-Account").captureToImage().asAndroidBitmap()
+        val bitmap = compose.onNodeWithTag("profile-group-Security & privacy").captureToImage().asAndroidBitmap()
         java.io.File(dir, "$stage-$theme-$size.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        val bounds = listOf("profile-group-Account", "profile-account-line-devices").mapNotNull { tag ->
+        val bounds = listOf("profile-group-Security & privacy", "profile-account-line-devices").mapNotNull { tag ->
             val node = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull() ?: return@mapNotNull null
             "$tag=${node.boundsInRoot}"
         }
@@ -216,7 +237,7 @@ class ProfileLayoutDeviceTest {
     @Test fun accountRulesAlignToTextAndHaveNoTrailingBottomRule() {
         render()
         compose.onNodeWithText("Signed-in devices").performScrollTo()
-        val group = compose.onNodeWithTag("profile-group-Account").fetchSemanticsNode().boundsInRoot
+        val group = compose.onNodeWithTag("profile-group-Security & privacy").fetchSemanticsNode().boundsInRoot
         val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         for (suffix in listOf("devices")) {
             val line = compose.onNodeWithTag("profile-account-line-$suffix").fetchSemanticsNode().boundsInRoot
