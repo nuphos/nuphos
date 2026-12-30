@@ -1,23 +1,19 @@
-// Like scan-sync.ts, this needs no package: the desktop app redacts with it what it seals.
+import { SEALED_TEXT } from '@/lib/identity/encryption'
 
-import { SEALED_TEXT } from '../identity/encryption.ts'
+import { AWS_SECRET_NAMES } from './aws-secret-names'
+import { redactTokenShapesSync } from './scan'
 
-import { redactTokenShapesSync } from './scan-sync.ts'
-
-// An AWS secret has no shape of its own, so its field is read together with its name, spelled
-// with or without `aws`, underscores or dashes.
-const AWS_SECRET_FIELD = /^(?:aws[-_]?)?(secret[-_]?access[-_]?key|session[-_]?token)$/i
-const nameBefore = (field = '') => {
-  const name = AWS_SECRET_FIELD.exec(field)?.[1]
-
-  return name ? `${name.replace(/[-_]/g, '')}=` : ''
-}
+// An AWS secret has no shape of its own, so its field is read together with its name.
+const AWS_SECRET_FIELD = new RegExp(`(?:^|_)(?:${AWS_SECRET_NAMES.join('|')})$`, 'i')
+const nameBefore = (field?: string) => (field ? `${field}=` : '')
 
 // A field may be named by its key, or by the `name` or `key` beside its `value`.
 const secretField = (object: Record<string, unknown>, key: string) => {
-  const name = /^value$/i.test(key) ? (object.name ?? object.Name ?? object.key ?? object.Key) : key
+  const names = /^value$/i.test(key) ? [object.name, object.Name, object.key, object.Key] : [key]
 
-  return typeof name === 'string' && AWS_SECRET_FIELD.test(name) ? name : undefined
+  return names.find(
+    (name): name is string => typeof name === 'string' && AWS_SECRET_FIELD.test(name),
+  )
 }
 
 /**
