@@ -7,7 +7,7 @@ import { PostHog } from 'posthog-node'
 import { config } from '@/config'
 import { closeDb, connectDb } from '@/lib/db'
 import { users } from '@/lib/identity/shared'
-import { saveUsageData } from '@/lib/identity/usage-data'
+import { MAX_OFF_DEVICES, saveUsageData } from '@/lib/identity/usage-data'
 import { capture, captureException, identify, setPersonOnce, shutdownPostHog } from '@/lib/posthog'
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('usage data setting', () => {
@@ -67,6 +67,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('usage data setting', () => {
     expect(await sendAll()).toEqual([])
     await saveUsageData(id, { deviceId: 'phone', send: true })
     expect(await sendAll()).toEqual(everything)
+  })
+
+  test('a full list stops changing, so the account stays off', async () => {
+    const devices = Array.from({ length: MAX_OFF_DEVICES }, (_, n) => `device-${String(n)}`)
+
+    for (const deviceId of devices) await saveUsageData(id, { deviceId, send: false })
+    await saveUsageData(id, { deviceId: 'one-more', send: false })
+    for (const deviceId of devices) await saveUsageData(id, { deviceId, send: true })
+
+    const user = await users().findOne({ _id: userId })
+
+    expect(user?.usageDataOffDevices).toHaveLength(MAX_OFF_DEVICES)
+    expect(await sendAll()).toEqual([])
   })
 
   test('refuses a report without a device or a choice', async () => {

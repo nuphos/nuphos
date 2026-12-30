@@ -70,9 +70,15 @@ class NuphosApplication : Application() {
         if (!privacyPreferences.contains("sendUsageData")) return
         val id = privacyPreferences.getString("installationId", null) ?: java.util.UUID.randomUUID().toString()
             .also { privacyPreferences.edit().putString("installationId", it).apply() }
-        val send = sendUsageData
-        incomingShareScope.launch { runCatching { ai.nuphos.android.data.AccountApi(token).setUsageData(id, send) } }
+        // One at a time, each reading the choice as it is sent, so the newest one lands last.
+        val previous = usageReport
+        usageReport = incomingShareScope.launch {
+            previous?.join()
+            runCatching { ai.nuphos.android.data.AccountApi(token).setUsageData(id, sendUsageData) }
+        }
     }
+
+    private var usageReport: kotlinx.coroutines.Job? = null
 
     override fun onCreate() {
         super.onCreate()

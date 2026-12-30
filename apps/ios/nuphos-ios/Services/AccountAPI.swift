@@ -137,16 +137,16 @@ enum AccountAPI {
     }
 
     /// Ends this device's session on the server. Best effort: sign-out never waits on it.
-    /// Best effort: the backend's own usage analytics follows this installation's choice.
-    static func setUsageData(_ send: Bool, deviceID: String, token: String) async {
-        let _: [String: Bool]? = try? await request("usage-data", method: "PUT", token: token, body: ["deviceId": deviceID, "send": send])
-    }
-
     static func endSession(token: String) async {
         var request = URLRequest(url: NuphosAPI.baseURL(for: token).appending(path: "auth/sessions/current"))
         request.httpMethod = "DELETE"
         request.timeoutInterval = 10
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         _ = try? await URLSession.shared.data(for: request)
+    }
+
+    /// Best effort: the backend's own usage analytics follows this installation's choice.
+    static func setUsageData(_ send: Bool, deviceID: String, token: String) async {
+        let _: [String: Bool]? = try? await request("usage-data", method: "PUT", token: token, body: ["deviceId": deviceID, "send": send])
     }
 }

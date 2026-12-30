@@ -16,6 +16,8 @@ type StartOptions = {
 }
 
 const noop = () => {}
+// Reports go one at a time, so tests let each finish before the next change.
+const settle = () => new Promise((resolve) => setImmediate(resolve))
 const userData = mkdtempSync(path.join(tmpdir(), 'crash-reporter-'))
 const settingFile = path.join(userData, 'diagnostics.json')
 let uploads = false
@@ -266,11 +268,11 @@ test('an unhandled rejection is reported with the app version', async () => {
   ])
 })
 
-test('the backend learns an explicit usage data choice on sign-in and on every change', async () => {
+test('the backend learns an explicit usage data choice on sign-in and on every change', async (t) => {
   const { authSession } = await import('./auth-session.ts')
   const calls: { url: string; auth: string | undefined; body: unknown }[] = []
 
-  mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     calls.push({
       url,
       auth: (init.headers as Record<string, string>).Authorization,
@@ -304,14 +306,78 @@ test('the backend learns an explicit usage data choice on sign-in and on every c
   // Turned off before this version: reported at the next sign-in, which includes each launch.
   writeFileSync(settingFile, JSON.stringify({ send: false }))
   authSession.set('token-1', 'user-1')
+  await settle()
   assert.deepEqual(sent(), expected(false))
 
   setSendDiagnostics(true)
+  await settle()
   assert.deepEqual(sent(), expected(true))
   setSendDiagnostics(false)
+  await settle()
   assert.deepEqual(sent(), expected(false))
 
   authSession.set(null, null)
   assert.deepEqual(sent(), [])
-  mock.restoreAll()
+})
+
+test('a slow first report cannot overwrite a newer choice', async (t) => {
+  const { authSession } = await import('./auth-session.ts')
+  const { setSendDiagnostics } = await launch()
+  let release = noop
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let requests = 0
+  let applied: boolean | undefined
+
+  authSession.set(null, null)
+  rmSync(settingFile, { force: true })
+  authSession.set('token-1', 'user-1')
+  // Every earlier launch listens too; let theirs finish while there is no choice to send.
+  await settle()
+  // The backend keeps whichever choice it handles last; the first one is slow.
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    requests += 1
+    if (requests === 1) await held
+    applied = (JSON.parse(String(init.body)) as { send: boolean }).send
+
+    return new Response('{}')
+  })
+
+  setSendDiagnostics(true)
+  setSendDiagnostics(false)
+  await settle()
+  release()
+  await settle()
+  await settle()
+  assert.equal(applied, false)
+  authSession.set(null, null)
+})
+
+test('a report that could not be delivered is sent again', async (t) => {
+  const { authSession } = await import('./auth-session.ts')
+  const { setSendDiagnostics } = await launch()
+  let requests = 0
+
+  authSession.set(null, null)
+  rmSync(settingFile, { force: true })
+  authSession.set('token-1', 'user-1')
+  // Every earlier launch listens too; let theirs finish while there is no choice to send.
+  await settle()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(console, 'warn', noop)
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests += 1
+    if (requests === 1) throw new Error('offline')
+
+    return new Response('{}')
+  })
+
+  setSendDiagnostics(false)
+  await settle()
+  assert.equal(requests, 1)
+  t.mock.timers.tick(60_000)
+  await settle()
+  assert.equal(requests, 2)
+  authSession.set(null, null)
 })

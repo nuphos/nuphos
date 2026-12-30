@@ -49,25 +49,41 @@ function readChoice(): boolean | undefined {
 /** On only when the user turned it on. */
 const readSendDiagnostics = (): boolean => readChoice() === true
 
-/** Tells the backend this computer's choice, so its own usage analytics follow it. */
-async function reportUsageData(): Promise<void> {
-  const send = readChoice()
-  const { api, token, signal } = authSession.context()
+const REPORT_RETRY_MS = 60_000
+let reporting = Promise.resolve()
+let reportRetry: ReturnType<typeof setTimeout> | undefined
 
-  if (send === undefined || !token) return
+/**
+ * Tells the backend this computer's choice, so its own usage analytics follow it. Reports go one
+ * at a time, each reading the choice as it is sent, so an older choice can't arrive after a newer one.
+ */
+function reportUsageData(): void {
+  reporting = reporting.then(sendUsageData)
+}
+
+async function sendUsageData(): Promise<void> {
+  clearTimeout(reportRetry)
   try {
+    const send = readChoice()
+    const { api, token, signal } = authSession.context()
+
+    if (send === undefined || !token) return
     const res = await fetch(`${api}/auth/usage-data`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceId: readDeviceIdentity().deviceId, send }),
-      signal,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
     })
 
-    // A backend from before this setting reached it; the next launch tries again.
-    if (!res.ok) console.warn('[usage-data] report failed', res.status)
+    if (res.ok) return
+    console.warn('[usage-data] report failed', res.status)
+    // A 404 is a backend from before this setting reached it; the next launch tries again.
+    if (res.status !== 429 && res.status < 500) return
   } catch (error) {
     console.warn('[usage-data] report failed', error)
   }
+  reportRetry = setTimeout(reportUsageData, REPORT_RETRY_MS)
+  reportRetry.unref()
 }
 
 function applySendDiagnostics(send: boolean): void {
@@ -91,7 +107,7 @@ export function setSendDiagnostics(value: unknown): boolean {
   mkdirSync(app.getPath('userData'), { recursive: true })
   writeFileSync(settingFile(), JSON.stringify({ send: value }), { mode: 0o600 })
   changeSendDiagnostics(value)
-  void reportUsageData()
+  reportUsageData()
 
   return value
 }
@@ -142,7 +158,7 @@ export function watchCrashes(): void {
   authSession.subscribe((next, prev) => {
     if (next.api !== prev.api) changeSendDiagnostics(sendDiagnostics)
     // Each sign-in, and so each launch: installs that already had it off are reported too.
-    if (next.token !== prev.token) void reportUsageData()
+    if (next.token !== prev.token) reportUsageData()
   })
   // uncaughtExceptionMonitor (not uncaughtException) observes the crash WITHOUT
   // suppressing Node's default print-stack-and-exit behavior.

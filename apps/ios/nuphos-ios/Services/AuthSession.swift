@@ -32,10 +32,15 @@ final class AuthSession {
         }
     }
     /// Sent on every sign-in and launch too, so a choice made earlier or offline arrives.
+    /// Reports go one at a time, each reading the choice as it is sent, so the newest one lands last.
     func reportUsageData() {
-        guard let token, let choice = Analytics.shared.usageDataChoice else { return }
-        Task { await AccountAPI.setUsageData(choice.send, deviceID: choice.deviceID, token: token) }
+        usageReport = Task { [previous = usageReport] in
+            await previous?.value
+            guard let token, let choice = Analytics.shared.usageDataChoice else { return }
+            await AccountAPI.setUsageData(choice.send, deviceID: choice.deviceID, token: token)
+        }
     }
+    private var usageReport: Task<Void, Never>?
 
     private(set) var sharingLoginID: UUID?
     private(set) var token: String?
