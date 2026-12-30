@@ -26,21 +26,6 @@
   scroll-snap-align: start;
 }
 
-/* This computer comes first; a line in the middle of the gap sets it apart from the others. */
-.desk-shelf-row > .is-here:not(:last-child) {
-  position: relative;
-}
-
-.desk-shelf-row > .is-here:not(:last-child)::after {
-  position: absolute;
-  top: 12px;
-  right: -20px;
-  bottom: 0;
-  width: 1px;
-  background: rgb(var(--color-border));
-  content: '';
-}
-
 .desk-shelf-row:focus-visible {
   border-radius: 12px;
   box-shadow: inset 0 0 0 2px rgba(var(--color-text-primary), 0.6);

@@ -95,7 +95,12 @@ export function DeskAgents({
     <ul className={clsx('desk-agents', dim && 'opacity-50')}>
       {agents.length > 0 && (
         <li className="min-w-0">
-          <RuntimesMenu agents={agents} onSelect={onSelect} />
+          <RuntimesMenu
+            agents={agents}
+            computer={device.label}
+            running={!dim}
+            onSelect={onSelect}
+          />
         </li>
       )}
       {plus && (

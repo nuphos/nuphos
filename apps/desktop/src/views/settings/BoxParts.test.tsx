@@ -95,6 +95,8 @@ test('the runtimes menu lists each one by the name a person gave it, else its ac
         runtime('numbered', { ...account, agentLabel: 'Claude Code 2' }),
         runtime('default', {}),
       ],
+      computer: 'Studio',
+      running: true,
       onSelect: () => {},
     }),
   )

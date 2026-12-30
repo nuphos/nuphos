@@ -23,9 +23,14 @@ const placeholderFits = (input: Locator) =>
     return context.measureText(box.placeholder).width <= room
   })
 
-// Seven made-up agents; with the Box's own Claude Code that is eight.
+// Seven made-up agents; with the Box's own Claude Code that is eight. One is signed out, so
+// the card says that something needs attention.
 const SEVEN = ['codex', 'grok', 'claude-code', 'opencode', 'hermes', 'cursor', 'pi'].map(
-  (provider, i) => ({ provider, label: `E2E runtime ${String(i + 1)}` }),
+  (provider, i) => ({
+    provider,
+    label: `E2E runtime ${String(i + 1)}`,
+    signedOut: provider === 'grok',
+  }),
 )
 
 /** A computer's card on the shelf, once its panel has opened and faded in. */
@@ -59,7 +64,12 @@ async function listOpens(page: Page, label: string, shot: string) {
 
   if (!fit.inside) throw new Error(`${label}'s panel (${String(fit.height)} px) leaves its art`)
   await page.screenshot({ path: join(artifacts, `${shot}.png`) })
-  await card.getByRole('button', { name: '8 runtimes' }).click()
+  const list = card.getByRole('button', {
+    name: `8 runtimes · ${label} · Needs attention`,
+    exact: true,
+  })
+
+  await list.click()
   const rows = page.getByRole('menu').getByRole('menuitem')
 
   await until('the runtimes to be listed', async () => (await rows.count()) > 0)
@@ -76,6 +86,10 @@ async function listOpens(page: Page, label: string, shot: string) {
   await details.waitFor()
   await page.screenshot({ path: join(artifacts, `${shot}-details.png`) })
   await details.getByRole('button', { name: 'Close', exact: true }).click()
+  // The menu row is gone by now; the button that opened the menu has focus again.
+  await until("focus to return to the computer's runtimes button", () =>
+    list.evaluate((button) => button === document.activeElement),
+  )
 
   return fit
 }

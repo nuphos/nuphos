@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ChevronDown, Loader2, Play, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { LOCAL_AGENT_PROVIDERS } from '../../api/local-agent-providers'
 import { AgentProviderIcon } from '../../components/agent/panel/icons'
@@ -42,26 +42,49 @@ const DESK_BUTTON =
   'flex items-center rounded-lg bg-state-selected text-main transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus'
 
 /** Every runtime on a computer behind one button, so each is read by its name, not only its CLI's
- * mark. A row opens the same details panel as the usage table. */
+ * mark. A row opens the same details panel as the usage table. While the computer runs, a runtime
+ * that is signed out or unavailable marks the closed button too. */
 export function RuntimesMenu({
   agents,
+  computer,
+  running,
   onSelect,
 }: {
   agents: RuntimeInstance[]
+  computer: string
+  running: boolean
   onSelect: (runtimeId: string) => void
 }) {
+  const trigger = useRef<HTMLButtonElement>(null)
   const groups = cliGroups(agents)
+  const count = agents.length === 1 ? t('1 runtime') : t('{n} runtimes', { n: agents.length })
+  const attention = running && agents.some(runtimeDimmed)
+  // The row goes away with the menu, so the panel gives focus back to the button instead.
+  const open = (runtimeId: string) => {
+    trigger.current?.focus()
+    onSelect(runtimeId)
+  }
 
   return (
     <Menu>
-      <MenuTrigger className={`desk-runtimes font-medium tabular-nums ${DESK_BUTTON}`}>
+      <MenuTrigger
+        ref={trigger}
+        aria-label={[count, computer, attention && t('Needs attention')]
+          .filter(Boolean)
+          .join(' · ')}
+        title={attention ? t('Needs attention') : undefined}
+        className={`desk-runtimes font-medium tabular-nums ${DESK_BUTTON}`}
+      >
         <span aria-hidden className="desk-runtimes-marks">
           {groups.slice(0, STACK).map(({ provider }) => (
             <AgentProviderIcon key={provider} provider={provider} className="h-3.5 w-3.5" />
           ))}
         </span>
-        {agents.length === 1 ? t('1 runtime') : t('{n} runtimes', { n: String(agents.length) })}
+        {count}
         <ChevronDown aria-hidden className="h-3 w-3 shrink-0 text-tertiary" />
+        {attention && (
+          <span aria-hidden className={`desk-runtimes-attention ${STATUS_DOT.attention}`} />
+        )}
       </MenuTrigger>
       <MenuContent align="start" className="max-w-[320px]">
         {groups.flatMap(({ accounts }) =>
@@ -70,7 +93,7 @@ export function RuntimesMenu({
               key={agent.id}
               icon={<AgentProviderIcon provider={agent.provider} className="h-4 w-4" />}
               className={runtimeDimmed(agent) ? 'opacity-60' : undefined}
-              onClick={() => onSelect(agent.id)}
+              onClick={() => open(agent.id)}
             >
               {runtimeLabel(agent)}
             </MenuItem>

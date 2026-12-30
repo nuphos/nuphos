@@ -52,9 +52,18 @@ const agents = (count: number) =>
   )
 
 /** The card's agents row for `count` runtimes, and the ids its rows were asked to open. */
-async function deskAgents(count: number, { canAdd }: { canAdd: boolean }) {
+async function deskAgents(
+  count: number,
+  {
+    canAdd = true,
+    dim = false,
+    local = [],
+  }: { canAdd?: boolean; dim?: boolean; local?: Partial<RuntimeInstance['local']>[] } = {},
+) {
   const container = document.createElement('div')
   const selected: string[] = []
+  /** What had focus as each runtime was opened: the panel gives focus back to it. */
+  const focused: (Element | null)[] = []
 
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -63,13 +72,18 @@ async function deskAgents(count: number, { canAdd }: { canAdd: boolean }) {
     root.render(
       createElement(DeskAgents, {
         device: { deviceId: 'demo', label: 'Studio' } as AgentDevice,
-        agents: agents(count),
+        agents: agents(count).map((agent, i) =>
+          local[i] ? ({ ...agent, local: local[i] } as RuntimeInstance) : agent,
+        ),
         starting: false,
         away: false,
-        dim: false,
+        dim,
         busy: false,
         here: false,
-        onSelect: (id: string) => selected.push(id),
+        onSelect: (id: string) => {
+          selected.push(id)
+          focused.push(document.activeElement)
+        },
         onAdd: () => {},
         canAdd,
       }),
@@ -79,7 +93,11 @@ async function deskAgents(count: number, { canAdd }: { canAdd: boolean }) {
 
   return {
     selected,
+    focused,
+    list,
     name: list?.textContent,
+    label: list?.getAttribute('aria-label'),
+    marked: Boolean(list?.querySelector('.desk-runtimes-attention')),
     // The rows of the runtimes menu only, not of the + menu beside it.
     rows: [...(list?.closest('li')?.querySelectorAll('[data-item]') ?? [])] as HTMLElement[],
     unmount: () => act(() => root.unmount()),
@@ -108,6 +126,47 @@ for (const [count, name] of [
       await row.unmount()
     }
   })
+
+for (const [what, local] of [
+  ['signed out', { online: true, signedIn: false }],
+  ['unavailable', { online: false }],
+] as const)
+  test(`a ${what} runtime on a running computer marks the closed button, and its name says so`, async () => {
+    const row = await deskAgents(3, { local: [{ online: true, signedIn: true }, local] })
+
+    try {
+      assert.equal(row.label, '3 runtimes · Studio · Needs attention')
+      assert.ok(row.marked)
+    } finally {
+      await row.unmount()
+    }
+  })
+
+test('nothing to attend to leaves the button plain, as does a computer that is not running', async () => {
+  for (const options of [{}, { dim: true, local: [{ online: false }] }]) {
+    const row = await deskAgents(3, options)
+
+    try {
+      assert.equal(row.label, '3 runtimes · Studio')
+      assert.ok(!row.marked)
+    } finally {
+      await row.unmount()
+    }
+  }
+})
+
+test('a runtime opened from the list leaves focus on the button, which outlives the menu', async () => {
+  const row = await deskAgents(3)
+
+  try {
+    row.rows[1]!.focus()
+    await act(async () => row.rows[1]!.click())
+    assert.equal(row.focused.length, 1)
+    assert.ok(row.focused[0] === row.list)
+  } finally {
+    await row.unmount()
+  }
+})
 
 test('a computer without runtimes shows no list, only +', async () => {
   const row = await deskAgents(0, { canAdd: true })

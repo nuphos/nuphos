@@ -179,12 +179,23 @@
 
 /* Every runtime behind one button: the CLIs' marks, how many there are, and a chevron. */
 .desk-agents .desk-runtimes {
+  position: relative;
   width: auto;
   max-width: 100%;
   gap: 5px;
   padding: 0 8px;
   font-size: 11.5px;
   white-space: nowrap;
+}
+
+/* On the corner, so it takes no width from the count. */
+.desk-runtimes-attention {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
 .desk-runtimes-marks {

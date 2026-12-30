@@ -1,4 +1,3 @@
-import clsx from 'clsx'
 import { Ellipsis, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -154,7 +153,7 @@ export function BoxRow({
   })
 
   return (
-    <li className={clsx('flex w-[300px] shrink-0 flex-col', thisComputer && 'is-here')}>
+    <li className="flex w-[300px] shrink-0 flex-col">
       <DeskArt model={deskModel(device)} on={!away && !dim}>
         <DeskReadings device={device} metricsStatus={restart ? 'connecting' : metricsStatus} />
         <DeskAgents
