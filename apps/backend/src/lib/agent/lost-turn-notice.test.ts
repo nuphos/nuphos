@@ -16,6 +16,7 @@ import type { TeamSession } from '@/lib/claude-code-preview/team-openab-runtime'
 let appended: Parameters<typeof appendConversationMessages>[0][] = []
 
 useAgentDb({
+  conversationStoppedSince: async () => false,
   appendConversationMessages: async (data) => {
     appended.push(data)
   },
@@ -147,6 +148,7 @@ async function lose(reclaim: () => Promise<boolean>, putBackCovers = true) {
     ...target,
     lost: {
       id: 'prompt-1',
+      sentAt: new Date(),
       putBack: async () => {
         puts += 1
 

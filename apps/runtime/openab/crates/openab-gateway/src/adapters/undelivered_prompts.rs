@@ -50,16 +50,15 @@ impl UndeliveredPrompts {
     /// the client may have it back already, so it must not be delivered here.
     pub fn deliver(&self, channel: &str) -> io::Result<()> {
         let mut held = self.held();
-        let Some(markers) = held.get(channel) else {
+        // Refused or not, this delivery is over: a later prompt starts clean.
+        let Some(markers) = held.remove(channel) else {
             return Ok(());
         };
         // Prompts batched into one delivery leave together.
         for marker in markers {
             std::fs::remove_file(marker)?;
         }
-        self.sync()?;
-        held.remove(channel);
-        Ok(())
+        self.sync()
     }
 
     /// True once, for a prompt that no process means to deliver any more.
@@ -170,7 +169,9 @@ mod tests {
         assert!(UndeliveredPrompts::open(dir.clone()).reclaim("acp_a", ID));
 
         assert!(stale.deliver("acp_a").is_err());
-        assert!(stale.deliver("acp_a").is_err(), "a retry is refused too");
+
+        stale.hold("acp_a", OTHER);
+        stale.deliver("acp_a").expect("a later prompt is delivered");
         let _ = std::fs::remove_dir_all(dir);
     }
 

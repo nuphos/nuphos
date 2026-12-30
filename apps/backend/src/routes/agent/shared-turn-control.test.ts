@@ -43,6 +43,7 @@ useIdentity({
   getTeamMembership: async () => (member ? { role: 'MEMBER' } : null),
 })
 useAgentDb({
+  markConversationStopped: async () => {},
   getReadableConversation: async (_id, _user, team) => (team === teamId ? conversation : null),
 })
 useAgentRunStore({

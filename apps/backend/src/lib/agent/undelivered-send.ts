@@ -84,7 +84,7 @@ export async function noteLostTurn(data: {
   lost?: LostPrompt
 }): Promise<void> {
   try {
-    const reason = await lostTurn({ ...data, promptId: data.lost?.id })
+    const reason = await lostTurn(data)
 
     if (!reason) return
     if (reason === NEVER_DELIVERED && (await data.lost?.putBack())) return

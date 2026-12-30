@@ -78,6 +78,7 @@ useDb({
 const appended: { sessionId: string; text: string }[] = []
 
 useAgentDb({
+  conversationStoppedSince: async () => false,
   appendConversationMessages: async ({ sessionId, messages }) => {
     for (const message of messages)
       appended.push({ sessionId, text: JSON.stringify(message.parts) })
@@ -536,6 +537,7 @@ test('a thread turn the agent never received goes back to the queue, with nothin
       runs.push(args)
       args.onPromptLost?.({
         id: 'prompt-1',
+        sentAt: new Date(),
         putBack: async () => {
           puts += 1
 

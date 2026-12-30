@@ -5,6 +5,7 @@ import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-reg
 import { logEvent } from '@/lib/observability'
 
 import { remindUnanswered } from './channel-unanswered'
+import { conversationStoppedSince } from './db'
 
 import type { AgentConversation } from './db'
 import type { PendingUserMessage } from './pending-messages'
@@ -22,6 +23,7 @@ export const NEVER_DELIVERED = 'was not sent: the runtime restarted before the a
 /** A prompt whose connection dropped, and how its messages wait again if it never ran. */
 export type LostPrompt = {
   id: string
+  sentAt: Date
   /** True when that leaves nothing to tell its sender. */
   putBack: () => Promise<boolean>
 }
@@ -41,7 +43,7 @@ const RESTORE_POLLS = 120
 export async function lostTurn(data: {
   teamId?: string
   targetSessionId: string
-  promptId?: string
+  lost?: Pick<LostPrompt, 'id' | 'sentAt'>
 }): Promise<string | undefined> {
   const session = sessionsByConversation.get(`${data.teamId}:${data.targetSessionId}`)
 
@@ -55,10 +57,14 @@ export async function lostTurn(data: {
   // The runtime gives this up once, then never hands it to the agent. No answer, or an older
   // runtime, leaves the prompt as taken.
   if (
-    data.promptId &&
-    (await session.client.reclaimPrompt(session.openabSessionId, data.promptId).catch(() => false))
-  )
-    return NEVER_DELIVERED
+    data.lost &&
+    (await session.client.reclaimPrompt(session.openabSessionId, data.lost.id).catch(() => false))
+  ) {
+    // One stopped while the runtime was away stays unsent, with nothing to tell.
+    const stopped = await conversationStoppedSince(data.targetSessionId, data.lost.sentAt)
+
+    return stopped ? undefined : NEVER_DELIVERED
+  }
   const read = () => session.client.getSessionExecutionState(session.openabSessionId)
   let snapshot = await read()
 

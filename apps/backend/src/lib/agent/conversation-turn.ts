@@ -219,7 +219,7 @@ async function reportIfRestarted(
   lost?: LostPrompt,
 ): Promise<void> {
   try {
-    const reason = await lostTurn({ ...data, promptId: lost?.id })
+    const reason = await lostTurn({ ...data, lost })
 
     if (!reason) return
     const ranTools = finishReason !== 'connection-lost'

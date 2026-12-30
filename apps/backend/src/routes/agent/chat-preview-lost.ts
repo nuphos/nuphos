@@ -9,6 +9,7 @@ import type { PendingUserMessage } from '@/lib/agent/pending-messages'
 export function previewHandOff(args: PreviewChatTurnArgs, state: PreviewRunState) {
   const handOff = queuedHandOff(args, state)
   const promptId = randomUUID()
+  const sentAt = new Date()
 
   return {
     ...handOff,
@@ -24,6 +25,7 @@ export function previewHandOff(args: PreviewChatTurnArgs, state: PreviewRunState
 
       args.onPromptLost({
         id: promptId,
+        sentAt,
         putBack: async () =>
           (await requeueUnsent(turn, carried, [], false, undefined, true)) || theirs,
       })

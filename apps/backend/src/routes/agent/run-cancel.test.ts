@@ -6,11 +6,14 @@ import { OpenAbConnectError } from '@/lib/claude-code-preview/openab-acp-connect
 import * as runtime from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
 import * as recall from '@/lib/meetings/recall'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
 import { signalAgentRunCancellation, stopConversationTurn } from './run-cancel'
 
 import type { AgentRun } from './types'
 import type { AgentConversation } from '@/lib/agent/db'
+
+useAgentDb({ markConversationStopped: async () => {} })
 
 function createRun(): AgentRun {
   const now = Date.now()

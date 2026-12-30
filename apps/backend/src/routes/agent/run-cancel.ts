@@ -1,3 +1,4 @@
+import { markConversationStopped } from '@/lib/agent/db'
 import { getLocalActiveAgentRun } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession, requestAgentRunCancellation } from '@/lib/agent/run-store'
 import { sessionReleased } from '@/lib/agent/session-released'
@@ -60,6 +61,7 @@ export async function stopConversationTurn(
     })
   const runStopped = await cancelSessionRun(userId, sessionId)
 
+  await markConversationStopped(userId, sessionId)
   try {
     await cancelConversationRuntime(conversation)
 
