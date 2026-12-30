@@ -1,5 +1,6 @@
 // Follow-ups to request_user_decision: the agent lists, corrects or withdraws
 // the questions it asked while they are still open in the user's Inbox.
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { agentFileParts } from '@/lib/agent/channel-attachments'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import {
@@ -27,6 +28,10 @@ import type { ZodType } from 'zod'
 export function requestOwner(ctx: PreviewToolContext): string {
   return ctx.conversationOwnerUserId ?? ctx.userId
 }
+
+/** Whether this turn runs in Full Access; see `turnFullAccess`. */
+export const inFullAccess = (ctx: PreviewToolContext) =>
+  turnFullAccess(ctx.sessionId, requestOwner(ctx), ctx.userId)
 
 type RequestFollowUp = {
   label: string

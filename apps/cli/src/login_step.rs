@@ -12,8 +12,8 @@ use serde_json::Value;
 use crate::render::clean;
 
 /// Prints what the step asks; returns the page to open, if it has one.
-pub fn show<'a>(agent: &str, step: &'a Value) -> Option<&'a str> {
-    match step["kind"].as_str()? {
+pub fn show<'a>(agent: &str, step: &'a Value) -> Result<Option<&'a str>> {
+    Ok(match step["kind"].as_str().unwrap_or_default() {
         "choose" => {
             eprintln!("\n{}\n", text(&step["message"]));
             let options = options(step);
@@ -25,7 +25,7 @@ pub fn show<'a>(agent: &str, step: &'a Value) -> Option<&'a str> {
             eprintln!("\n{}", text(&step["message"]));
             None
         }
-        _ => {
+        "browser" => {
             let page = step["url"].as_str().filter(|url| !url.is_empty());
             match page {
                 Some(url) => eprintln!("\nSign {agent} in at:\n\n  {}\n", clean(url)),
@@ -43,7 +43,8 @@ pub fn show<'a>(agent: &str, step: &'a Value) -> Option<&'a str> {
             }
             page
         }
-    }
+        _ => bail!("This CLI version does not support this sign-in step. Run `nuphos update` and try again."),
+    })
 }
 
 /// Whether the step waits for an answer; a page without one is only approved.
@@ -59,8 +60,8 @@ pub fn answer(step: &Value) -> Result<Option<String>> {
         ("choose", _) => "Number or name: ".to_string(),
         ("input", Some(example)) => format!("({}) > ", clean(example)),
         ("input", None) => "> ".to_string(),
-        _ if step["paste"] == "address" => "Paste the address: ".to_string(),
-        _ => "Paste the code the page shows: ".to_string(),
+        _ if step["paste"] == "address" => "Paste the address (Enter if already signed in): ".to_string(),
+        _ => "Paste the code the page shows (Enter if already signed in): ".to_string(),
     };
     loop {
         let typed = if step["secret"] == true { read_secret(&prompt)? } else { read_line(&prompt)? };
@@ -116,11 +117,15 @@ fn read_hidden() -> Result<String> {
         if key.kind == KeyEventKind::Release {
             continue;
         }
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
+        // Windows reports AltGr, which types characters such as `@`, as both.
+        let shortcut = (ctrl || alt) && !(cfg!(windows) && ctrl && alt);
         match key.code {
             KeyCode::Enter => return Ok(typed),
-            KeyCode::Char('c' | 'd') if key.modifiers.contains(KeyModifiers::CONTROL) => bail!("Cancelled."),
-            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => typed.clear(),
-            KeyCode::Char(c) => typed.push(c),
+            KeyCode::Char('c' | 'd') if ctrl => bail!("Cancelled."),
+            KeyCode::Char('u') if ctrl => typed.clear(),
+            KeyCode::Char(c) if !shortcut => typed.push(c),
             KeyCode::Backspace => {
                 typed.pop();
             }
@@ -138,23 +143,23 @@ fn text(value: &Value) -> String {
 }
 
 /// The options `typed` means, with their place in the list: the one with that
-/// number, value or label, else every one whose label contains it.
+/// number, else every one with that value or label, else every one whose label
+/// contains it.
 fn pick<'a>(options: &'a [Value], typed: &str) -> Vec<(usize, &'a Value)> {
     let all = || options.iter().enumerate();
     let typed = typed.to_lowercase();
     let is = |field: &Value| field.as_str().is_some_and(|s| s.to_lowercase() == typed);
-    let exact = typed
-        .parse::<usize>()
-        .ok()
-        .and_then(|n| all().nth(n.checked_sub(1)?))
-        .or_else(|| all().find(|(_, o)| is(&o["value"]) || is(&o["label"])));
+    if let Some(option) = typed.parse::<usize>().ok().and_then(|n| all().nth(n.checked_sub(1)?)) {
+        return vec![option];
+    }
+    let exact: Vec<_> = all().filter(|(_, o)| is(&o["value"]) || is(&o["label"])).collect();
+    if !exact.is_empty() {
+        return exact;
+    }
     // A number not in the list only fits a name that starts with it.
     let number = typed.chars().all(|c| c.is_ascii_digit());
     let fits = |label: String| if number { label.starts_with(&typed) } else { label.contains(&typed) };
-    match exact {
-        Some(option) => vec![option],
-        None => all().filter(|(_, o)| fits(text(&o["label"]).to_lowercase())).collect(),
-    }
+    all().filter(|(_, o)| fits(text(&o["label"]).to_lowercase())).collect()
 }
 
 fn print_options(options: &[(usize, &Value)]) {
@@ -189,6 +194,14 @@ mod tests {
         for nothing in ["0", "4", "claude"] {
             assert!(places(nothing).is_empty(), "{nothing}");
         }
+    }
+
+    #[test]
+    fn two_options_with_the_same_name_are_both_listed() {
+        let options =
+            [json!({ "value": "a", "label": "Coding Plan" }), json!({ "value": "b", "label": "Coding Plan" })];
+        assert_eq!(pick(&options, "coding plan").len(), 2);
+        assert_eq!(pick(&options, "2")[0].0, 1);
     }
 
     #[test]

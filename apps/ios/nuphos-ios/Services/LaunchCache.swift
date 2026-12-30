@@ -92,7 +92,7 @@ enum LaunchCache {
     }
 
     /// Chats are kept for these teams from now on. When one kept until now is not among them, this account's
-    /// chats and home lists are deleted and read again: a file does not name its team.
+    /// chats and home lists and every downloaded attachment are deleted and read again: a file does not name its team.
     static func settle(_ teams: Set<String>, token: String) {
         guard let directory, let known = teamsURL(token) else { return }
         let account = accountKey(token).prefix(16)
@@ -105,6 +105,7 @@ enum LaunchCache {
                 try? FileManager.default.removeItem(at: file)
             }
             try? FileManager.default.removeItem(at: directory.appending(path: "\(Agents.self).json"))
+            TransferFiles.clear()
         }
         if let data = try? JSONEncoder().encode(teams) { save(data, to: known) }
     }

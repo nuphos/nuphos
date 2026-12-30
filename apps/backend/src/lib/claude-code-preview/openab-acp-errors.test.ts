@@ -69,6 +69,26 @@ describe('outOfUsageUntilReset', () => {
     ).toBe(false)
   })
 
+  test('a provider key past its total limit has no reset to wait for; a periodic one does', () => {
+    for (const lead of ['', 'The model provider refused the request: ']) {
+      const adjust = "To increase, visit https://openrouter.ai/keys and adjust the key's"
+
+      for (const spent of [
+        (limit: string) => `Key limit exceeded (${limit} limit): $1.01 of $1.00`,
+        (limit: string) =>
+          `This request requires more credits, or fewer max_tokens. You requested up to 64000 tokens, but can only afford 12789. ${adjust} ${limit} limit`,
+        (limit: string) => `Prompt tokens limit exceeded: 42000 > 12000. ${adjust} ${limit} limit`,
+      ]) {
+        const refused = (limit: string) => wrapped(`${lead}${spent(limit)}`)
+
+        expect(turnFailureCause(refused('total'))).toBe('usage_limit')
+        expect(outOfUsageUntilReset(refused('total'))).toBe(false)
+        for (const period of ['daily', 'weekly', 'monthly'])
+          expect(outOfUsageUntilReset(refused(period))).toBe(true)
+      }
+    }
+  })
+
   test('an Anthropic API spend limit is the agent out of usage', () => {
     for (const scope of ['', 'workspace ']) {
       const notice = `API Error: 400 You have reached your specified ${scope}API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.`
@@ -209,7 +229,6 @@ describe('turnFailureCause', () => {
     )
 
     expect(turnFailureCause(spent)).toBe('usage_limit')
-    expect(outOfUsageUntilReset(spent)).toBe(true)
     expect(turnFailureCause(disabled)).toBe('auth')
     expect(isRuntimeAuthRequired(disabled)).toBe(true)
   })
@@ -275,7 +294,7 @@ describe('turnFailureCause', () => {
       const shown = runtimeUsageExhaustedMessage(refused)
 
       expect(turnFailureCause(refused)).toBe('usage_limit')
-      expect(outOfUsageUntilReset(refused)).toBe(true)
+      expect(outOfUsageUntilReset(refused)).toBe(false)
       expect(shown).toContain('no usage left')
       expect(shown).toContain('switch to another agent')
       expect(shown).not.toContain('example-workspace')

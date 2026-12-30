@@ -57,6 +57,10 @@ export function nuphosCodexSessionConfig(config, meta, processEnv = process.env)
   )
   return {
     ...config,
+    // Codex's clock.sleep holds a turn open for up to 12 hours and reports nothing while it
+    // waits, so the runtime's inactivity limit ends the turn. A Nuphos Trigger or to-do wakes
+    // the conversation later instead.
+    features: { ...config.features, sleep_tool: false },
     developer_instructions:
       typeof context.developerInstructions === 'string' ? context.developerInstructions : '',
     // Codex sizes the available-skills catalog at 2% of the model's context window by

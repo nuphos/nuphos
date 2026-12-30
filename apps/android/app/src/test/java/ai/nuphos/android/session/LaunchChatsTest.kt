@@ -114,6 +114,46 @@ class LaunchChatsTest {
         assertFalse("no teams twice is no change", chats.settle("token-new", emptySet()))
     }
 
+    /** A removed team takes its own waiting message. Another team's stays, as it is the only copy. */
+    @Test fun aWaitingMessageSurvivesARemovedTeam() {
+        val waiting = LaunchChats.Waiting("msg-1", listOf("first", "second"), "m-0", "team")
+        chats.settle("token-a", setOf("team", "other"))
+        chats.keep("token-a", "team", "ses_1", detail("m-1"))
+        chats.keepWaiting("token-a", "ses_1", waiting)
+        chats.keepWaiting("token-a", "ses_2", waiting.copy(id = "msg-2", teamId = "other"))
+
+        assertTrue(chats.settle("token-a", setOf("team")))
+
+        assertNull("the kept read goes", chats.detail("token-a", "ses_1"))
+        assertEquals("the message stays", waiting, chats.waiting("token-a", "ses_1"))
+        assertNull("the removed team's message goes", chats.waiting("token-a", "ses_2"))
+    }
+
+    /** A chat still open after the team was left edits its waiting messages. */
+    @Test fun aLeftTeamsWaitingMessageIsNotWrittenAgain() {
+        val waiting = LaunchChats.Waiting("msg-1", listOf("first", "second"), "m-0", "team")
+        chats.keepWaiting("token-a", "ses_1", waiting)
+        chats.settle("token-a", emptySet())
+
+        chats.keepWaiting("token-a", "ses_1", waiting.copy(texts = listOf("first")))
+
+        assertNull(chats.waiting("token-a", "ses_1"))
+    }
+
+    @Test fun aLaunchDeletesUnfinishedWritesOfWaitingMessages() {
+        val dir = folder.newFolder("chats")
+        val waitingDir = folder.newFolder("waiting")
+        val store = LaunchChats(dir, waitingDir)
+        val waiting = LaunchChats.Waiting("msg-1", listOf("first"), "m-0", "team")
+        store.keepWaiting("token-a", "ses_1", waiting)
+        val partial = waitingDir.resolve("0123-ses_2.json456.partial").apply { writeText("unfinished") }
+
+        store.dropPartialWaiting()
+
+        assertFalse(partial.exists())
+        assertEquals("a whole message stays", waiting, store.waiting("token-a", "ses_1"))
+    }
+
     @Test fun anUnreadableFileIsANormalOpen() {
         chats.write("token-a", "ses_1", "{not json")
         assertNull(chats.detail("token-a", "ses_1"))

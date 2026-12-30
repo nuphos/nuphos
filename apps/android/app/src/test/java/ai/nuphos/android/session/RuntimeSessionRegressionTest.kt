@@ -124,7 +124,7 @@ class RuntimeSessionRegressionTest {
         assertEquals(listOf("first", "second"), calls)
     }
     @Test fun definiteSteeringRejectionRetainsRemovableUnsentText() {
-        val session = ChatSession("fixture", "team", steerRuntime = { _, _, _, _ -> throw AgentChatApi.Conflict.Other("runtime_steering_unavailable", "Unavailable", 409) })
+        val session = ChatSession("fixture", "team", steerRuntime = { _, _, _, _ -> throw AgentChatApi.Conflict.Other("team_end_to_end_encrypted", "Unavailable", 409) })
         state(session, "loaded", true)
         metadata(session, AgentConversationDetail(agentRuntime = "openab", canRespondToRun = true,
             runtimeState = JsonValue.parse("""{"schemaVersion":2,"actions":{"reply":false,"send":false,"steer":true}}""")))
@@ -146,7 +146,7 @@ class RuntimeSessionRegressionTest {
         var calls = 0
         val session = ChatSession("fixture", "team", steerRuntime = { _, _, _, _ ->
             calls += 1
-            if (calls == 1) throw AgentChatApi.Conflict.Other("runtime_steering_unavailable", "Unavailable", 409)
+            if (calls == 1) throw AgentChatApi.Conflict.Other("team_end_to_end_encrypted", "Unavailable", 409)
             "ack"
         })
         state(session, "loaded", true)

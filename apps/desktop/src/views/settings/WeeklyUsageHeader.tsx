@@ -72,7 +72,10 @@ export function WeeklyUsageHeader({
         <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-main">
           <AgentProviderIcon provider={instance.provider} className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{agentDisplayName(instance)}</span>
-          <span className="shrink-0 rounded border border-line-control/70 px-1.5 py-0.5 text-[11px] font-normal text-secondary">
+          <span
+            className="min-w-0 truncate rounded border border-line-control/70 px-1.5 py-0.5 text-[11px] font-normal text-secondary"
+            title={agentRunsOn(instance, thisComputer, quota)}
+          >
             {agentRunsOn(instance, thisComputer, quota)}
           </span>
         </div>

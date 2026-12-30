@@ -20,7 +20,25 @@ data class TransferUpload(val groupId: String, val names: List<String>) {
             return TransferUpload(group, names)
         }
 
-        data class Display(val text: String, val uploads: List<TransferUpload>)
+        data class Display(val text: String, val uploads: List<TransferUpload>) {
+            /**
+             * The photos inside the message that [uploads] does not already show: a phone sends one both
+             * ways. Each upload hides one photo of its name; a photo saved without a file name is taken
+             * for an upload that is an image and has no photo of its own name.
+             */
+            fun inlineImages(parts: List<ChatPart>): List<ChatPart.File> {
+                val images = parts.filterIsInstance<ChatPart.File>().filter { it.mediaType.startsWith("image/") }
+                // A legacy label that could not be split still names every file in it.
+                val names = uploads.flatMap { it.names }
+                    .flatMapTo(mutableListOf<String?>()) { name -> listOf(name.trim()) + name.split(", ").takeIf { it.size > 1 }.orEmpty() }
+                val unmatched = images.filterNot { names.remove(it.filename?.trim()) }
+                return unmatched.filterNot { image ->
+                    val upload = if (refKind(image.filename) == null) names.indexOfFirst { refKind(it) == RefKind.Image } else -1
+                    if (upload >= 0) names.removeAt(upload)
+                    upload >= 0
+                }
+            }
+        }
 
         fun display(parts: List<ChatPart>): Display {
             val uploads = linkedMapOf<String, TransferUpload>()

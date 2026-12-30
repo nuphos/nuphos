@@ -7,6 +7,7 @@ import { startDesktop } from './desktop.ts'
 import { artifacts, stopAll, until } from './processes.ts'
 import { signInScenarios } from './sign-in-scenarios.ts'
 import { startStack } from './stack.ts'
+import { setBotDetails } from './ui.ts'
 
 import type { Desktop } from './desktop.ts'
 import type { Page } from 'playwright-core'
@@ -80,6 +81,17 @@ try {
   await page.mouse.move(600, 400)
   await shootBothThemes(page, 'uploaded-sidebar')
   console.log('PASS an uploaded Bot photo shows in the sidebar')
+  await page.reload()
+  await page.getByRole('tab', { name: 'Bots' }).click()
+  await row.locator('img[src*="/avatars/"]').waitFor()
+  await row.click()
+  await setBotDetails(page, true)
+  await page
+    .getByRole('complementary', { name: 'Bot details' })
+    .getByRole('button', { name: 'Change avatar' })
+    .locator('img[src*="/avatars/"]')
+    .waitFor()
+  console.log('PASS the photo is still there after a reload')
 } catch (error) {
   failed = true
   console.error(error)
