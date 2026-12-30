@@ -416,6 +416,9 @@ final class ChatSession {
             let observedAt = ProcessInfo.processInfo.systemUptime
             let detail = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId)
             if let shown, streaming || signature() != shown { return }
+            // A failed turn can leave a message the server never stored. It is only here, so it stays.
+            if shown != nil, error != nil, let sent = messages.last(where: { $0.role == .user })?.id,
+               !detail.messages.contains(where: { $0.id == sent }) { return }
             fromDevice = false
             loadError = nil
             loadDenied = false
@@ -493,6 +496,9 @@ final class ChatSession {
 
     /// A turn this device started is still streaming into this session.
     var streaming: Bool { streamTask != nil || submitting }
+
+    /// A message waiting here, or left by a failed turn the server is not known to have stored: letting the chat go loses it.
+    var holdsUnsent: Bool { !queued.isEmpty || failedSubmission != nil || (error != nil && signature() != lastSyncedSignature) }
 
     /// A reopened chat keeps showing what it has while this reads it again,
     /// unless its own turn is still streaming into it.
@@ -1147,6 +1153,8 @@ final class ChatSession {
             if stoppedByUser { messages[i].stoppedByUser = true }
         }
         let wasStopped = stoppedByUser
+        // Over: a reopen reads this chat again, and a store may let it go.
+        streamTask = nil
         transportStreaming = false
         isStopping = false
         phaseLabel = nil
@@ -1723,8 +1731,8 @@ final class ChatSession {
                 messages: wire, baseIndex: transcriptFullResend ? nil : (transcriptRebasedTo ?? baseIndex),
                 agentRuntime: binding?.provider.rawValue, runtimeId: binding?.id
             )
-            lastSyncedSignature = sig
-            if skipped != nil { transcriptOwnedByServer = true }
+            // Skipped is not stored.
+            if skipped != nil { transcriptOwnedByServer = true } else { lastSyncedSignature = sig }
         } catch AgentChatAPI.Conflict.transcriptOutOfSync(let stored) {
             if let stored, transcriptRebasedTo == nil, !transcriptFullResend {
                 transcriptRebasedTo = stored
