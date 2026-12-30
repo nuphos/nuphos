@@ -13,6 +13,8 @@ import ai.nuphos.android.session.ComposerDrafts
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,6 +89,13 @@ class ContentInputFixtureDeviceTest {
         compose.onNodeWithContentDescription(inputDescription).performKeyInput {
             keyDown(Key.CtrlLeft); pressKey(Key.V); keyUp(Key.CtrlLeft)
         }
+        compose.waitForIdle()
+    }
+    /** Types and taps before the composer can recompose, as an IME commit and a tap in one frame do. */
+    private fun typeThenTap(more: String, target: SemanticsNodeInteraction) {
+        val type = compose.onNodeWithContentDescription(inputDescription).fetchSemanticsNode().config[SemanticsActions.InsertTextAtCursor].action!!
+        val tap = target.fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnUiThread { type(AnnotatedString(more)); tap() }
         compose.waitForIdle()
     }
     private fun uri(name: String) = Uri.parse("content://ai.nuphos.content-input-fixture/$name")
@@ -218,6 +227,22 @@ class ContentInputFixtureDeviceTest {
         compose.onNodeWithContentDescription("Send").performClick()
         assertEquals("ordinary text", sent?.text)
         assertTrue(sent!!.attachments.isEmpty())
+    }
+    @Test fun pasteButtonKeepsTextTypedInTheSameFrame() {
+        render()
+        compose.onNodeWithContentDescription(inputDescription).performClick()
+        compose.onNodeWithContentDescription(inputDescription).performTextInput("one")
+        compose.runOnIdle { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Synthetic", " three")) }
+        typeThenTap(" two", compose.onNodeWithContentDescription("Paste"))
+        compose.onNodeWithContentDescription("Send").performClick()
+        assertEquals("one two three", sent?.text)
+    }
+    @Test fun sendTappedInTheSameFrameAsTypingSendsAllOfIt() {
+        render()
+        compose.onNodeWithContentDescription(inputDescription).performClick()
+        compose.onNodeWithContentDescription(inputDescription).performTextInput("one")
+        typeThenTap(" two", compose.onNodeWithContentDescription("Send"))
+        assertEquals("one two", sent?.text)
     }
     @Test fun pastedDocumentUsesOwnedCopyAndExactBytes() {
         render()
