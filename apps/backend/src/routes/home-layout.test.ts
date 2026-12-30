@@ -148,6 +148,13 @@ test('the grid is saved with the version of its sizing rules', async () => {
   expect((await put('personal', { layout: { ...fitted, gridVersion: 0 } })).status).toBe(400)
 })
 
+test('pinned Board runners are saved beside the panels', async () => {
+  const pinned: HomeLayout = { ...layout(false), runners: [{ boardId: 'b1', itemId: 'r1' }] }
+
+  expect((await put('personal', { layout: pinned })).status).toBe(204)
+  expect(await get()).toEqual({ personal: pinned, team: null })
+})
+
 test('a malformed layout is rejected', async () => {
   const res = await put('personal', {
     layout: {

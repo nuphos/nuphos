@@ -222,6 +222,26 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team Boards on MongoDB', () => {
     expect((await request('PATCH', item, { version: 2, data: {} })).status).toBe(409)
   })
 
+  test('the list counts each Board runners without reading their scripts', async () => {
+    const board = await create()
+    const runner = { id: new ObjectId().toHexString(), code: 'x', cadence: null, authoredBy: 'a' }
+    const listed = async () => {
+      const body = await (await request('GET', path)).json()
+
+      return (body as { boards: { id: string; runnerCount: number }[] }).boards.find(
+        (entry) => entry.id === board.id,
+      )
+    }
+
+    expect((await listed())?.runnerCount).toBe(0)
+    await boards().updateOne(
+      { _id: new ObjectId(board.id) },
+      { $set: { runners: [{ ...runner, createdAt: new Date(), updatedAt: new Date() }] } },
+    )
+    expect((await listed())?.runnerCount).toBe(1)
+    expect(await listed()).not.toHaveProperty('runners')
+  })
+
   test('saving the same artifact again updates its Board instead of adding a copy', async () => {
     const source = { sessionId: BOT, artifactId: 'tracker' }
     const save = (html: string, actor = EDITOR) =>

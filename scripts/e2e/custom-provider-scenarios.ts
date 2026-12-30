@@ -51,8 +51,8 @@ export const customProviderScenarios: Scenario[] = [
     name: 'a Codex custom provider without the Responses API is refused at save, with the reason',
     run: async (page, stack) => {
       const asked: string[] = []
-      // A chat-completions provider: `/v1/responses` refuses an empty body, as a provider that
-      // serves the Responses API does, and a pasted endpoint gets a 404 under it.
+      // `/v1/responses` refuses an empty body, as a provider that serves the Responses API does;
+      // any other base URL gets a 404, as a chat-completions provider answers.
       const provider = createServer((req, res) => {
         asked.push(req.url ?? '')
         res.writeHead(req.url === '/v1/responses' ? 400 : 404).end('{"detail":"Not Found"}')
@@ -91,7 +91,8 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         }
 
         await card.getByRole('button', { name: 'Set up', exact: true }).click()
-        await save(`${base}/chat/completions`)
+        // A base URL under which the provider serves no Responses API.
+        await save(new URL('/chat-only', base).href)
         // The toast, and the alert that reads it out.
         await page
           .getByText(/Codex needs the OpenAI Responses API, which this URL doesn’t serve/u)
@@ -107,7 +108,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         await page.getByText('Custom provider saved').first().waitFor()
         await page.waitForTimeout(500)
         await page.screenshot({ path: join(artifacts, 'custom-provider-2-base-url.png') })
-        if (asked.join(' ') !== '/v1/chat/completions/responses /v1/responses')
+        if (asked.join(' ') !== '/chat-only/responses /v1/responses')
           throw new Error(`The provider was asked ${asked.join(', ')}`)
         await card.getByRole('button', { name: 'Remove', exact: true }).click()
         await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()

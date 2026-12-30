@@ -98,7 +98,7 @@ internal fun SignedInHost(
     user: NuphosUser,
     token: String,
     firstBotChat: ai.nuphos.android.data.OnboardingBotChat? = null,
-    agentFactory: (String, android.content.Context) -> AgentStore = ::AgentStore,
+    agentFactory: (String, android.content.Context) -> AgentStore = { key, context -> AgentStore(key, context, accountId = user.id) },
 ) {
     val context = LocalContext.current.applicationContext
     val agent = remember(token, AiAccess.revision) { agentFactory(token, context) }
