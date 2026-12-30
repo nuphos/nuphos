@@ -130,7 +130,7 @@ Nuphos 更新自己。
 
   </Step>
   <Step title="登入寫程式工具">
-    當容器出現在**設定 → 電腦**之下，選取它的執行環境圖塊（例如 **Claude Code**），再選擇**登入**，即可從 Nuphos 登入；或者對 Claude Code 選擇**使用 Vault 裡的 token**（請見[新增執行環境](/zh-Hant/runtimes/overview#新增執行環境)）。因為加入的容器會把每個執行環境的登入資訊存放在 `nuphos-runtime-home` 磁碟區中它自己的隔離目錄內（Claude Code 為 `CLAUDE_CONFIG_DIR`），所以單純執行 `docker exec … claude auth login` 會寫入容器的預設家目錄，並讓執行環境維持登出狀態。
+    當容器出現在**設定 → 電腦**之下，在它的卡片上選擇 **+**，選取寫程式工具（例如 **Claude Code**），再依指示登入；或者對 Claude Code 選擇**使用 Vault 裡的 token**（請見[新增執行環境](/zh-Hant/runtimes/overview#新增執行環境)）。因為加入的容器會把每個執行環境的登入資訊存放在 `nuphos-runtime-home` 磁碟區中它自己的隔離目錄內（Claude Code 為 `CLAUDE_CONFIG_DIR`），所以單純執行 `docker exec … claude auth login` 會寫入容器的預設家目錄，並讓執行環境維持登出狀態。
   </Step>
 </Steps>
 
