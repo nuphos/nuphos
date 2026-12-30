@@ -15,8 +15,7 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
     let teamId: String
 
     static func usage(token: String, teamId: String) async throws -> LiveVoiceUsage {
-        var request = makeRequest(token: token, teamId: teamId, path: "voice-usage", method: "GET")
-        request.timeoutInterval = 5
+        let request = makeRequest(token: token, teamId: teamId, path: "voice-usage", method: "GET")
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
