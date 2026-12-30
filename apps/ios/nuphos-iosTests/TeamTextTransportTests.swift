@@ -383,6 +383,22 @@ struct TeamTextTransportTests {
         }
     }
 
+    @Test func aRefusalWhoseBodyIsNotReadAsksForTheSetting() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        try await signedIn {
+            Backend.state = #"{"encryption":{"state":"off"}}"#
+            for (code, expected) in [(500, 0), (403, 1)] {
+                (Backend.replyCode, asked) = (code, 0)
+                await #expect(throws: NuphosAPI.Failure.self) {
+                    try await AgentChatAPI.reply(token: Self.team, teamId: Self.team, sessionId: "s-1", text: "plain")
+                }
+                #expect(asked == expected)
+            }
+        }
+    }
+
     @Test func aRefusedTeamLookupAsksForTheSettingOnce() async throws {
         nonisolated(unsafe) var asked = 0
         let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }

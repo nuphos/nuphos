@@ -55,7 +55,9 @@ enum AgentChatAPI {
             id: sessionId, teamId: teamId, messages: [message], streamId: UUID().uuidString.lowercased()))
         let (bytes, response) = try await URLSession.shared.bytes(for: TeamTextTransport.sealed(request))
         bytes.task.cancel()
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        await TeamTextTransport.checkNotice(status)
+        guard (200..<300).contains(status) else {
             throw NuphosAPI.Failure.invalidResponse
         }
     }
