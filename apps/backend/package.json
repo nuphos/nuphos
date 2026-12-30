@@ -80,7 +80,7 @@
     "jose": "^6.2.15",
     "marked": "18.0.5",
     "mongodb": "^7.2.0",
-    "posthog-node": "^5.33.4",
+    "posthog-node": "^6.0.0",
     "socket.io-client": "^4.8.3",
     "tencentcloud-sdk-nodejs-cvm": "^4.1.255",
     "tencentcloud-sdk-nodejs-sts": "^4.1.100",
