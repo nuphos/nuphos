@@ -54,8 +54,34 @@ final class AgentListFailureUITests: XCTestCase {
         let alert = app.alerts["Couldn't update task"]
         XCTAssertFalse(alert.waitForExistence(timeout: 12), "The failure showed over Account")
         XCTAssertTrue(close.exists, "The failure closed Account")
+        shot("1-account-stays-open")
         close.tap()
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "The failure was not reported")
+        shot("2-alert-after-account")
+    }
+
+    // Archived is one of the sheets the task list presents itself.
+    func testAFailureWaitsForArchivedToClose() throws {
+        responses[watch] = ["status": 500, "body": ["error": ["message": "Synthetic write failure"]], "delayMs": 8000]
+        responses["GET /agent/conversations?sort=archived"] = ["status": 200, "body": [
+            "conversations": [["sessionId": "agent-old", "title": "Old task", "lastMessageAt": "2026-11-04T08:00:00Z", "archivedAt": "2026-11-04T08:00:00Z"]],
+            "hasMore": false,
+        ]]
+        launch()
+        try unwatch()
+        let archived = app.buttons["Archived"].firstMatch
+        if !archived.isHittable { app.swipeUp() }
+        archived.tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "Archived did not open")
+
+        let alert = app.alerts["Couldn't update task"]
+        XCTAssertFalse(alert.waitForExistence(timeout: 12), "The failure showed over Archived")
+        XCTAssertTrue(done.exists, "The failure closed Archived")
+        shot("3-archived-stays-open")
+        done.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "The failure was not reported")
+        shot("4-alert-after-archived")
     }
 
     func testFailedReadKeepsTheRowsAndTheListKeepsPolling() throws {
@@ -141,6 +167,13 @@ final class AgentListFailureUITests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    private func shot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 
     /// The write fails only after the workspace has changed.
     private func assertNoStaleFailure(switches: Int) throws {
