@@ -158,23 +158,29 @@ class InboxDetailParityFixtureDeviceTest {
                     val nav = rememberNavController()
                     val selection = rememberInboxSelection(inbox)
                     AdaptiveHomePanes(wide.value, showingDetail = false,
-                        listPane = { InboxPage(inbox, selection, { true }, inline = wide.value) },
+                        listPane = {
+                            InboxPage(inbox, selection, { true }, inline = wide.value) {
+                                if (wide.value) nav.popBackStack("inbox", false)
+                            }
+                        },
                         detailPane = {
                             NavHost(nav, "inbox") {
                                 composable("inbox") {
-                                    if (wide.value) InboxDecision(inbox, selection, nav, { true }, inline = true)
+                                    if (wide.value) InboxDecision(inbox, selection, nav, { true }, inline = true, connect = {})
                                 }
                                 composable("conversation/{id}") {
                                     androidx.compose.material3.Text("Opened ${it.arguments?.getString("id")}")
                                 }
                             }
                         })
-                    if (!wide.value) InboxDecision(inbox, selection, nav, { true }, inline = false)
+                    if (!wide.value) InboxDecision(inbox, selection, nav, { true }, inline = false, connect = {})
                 }
             }
         }
         val region = "Which region should the docs site deploy to?"
         val rotation = "Rotate the staging certificate tonight?"
+        compose.onNodeWithText("Select a question to answer").assertIsDisplayed()
+        capture("inbox-wide-empty")
         compose.onNodeWithText(region).performClick()
         compose.onNodeWithTag("decision-title").assertTextEquals(region)
         val pane = compose.onNodeWithTag("inbox-decision-pane").assertIsDisplayed()
@@ -186,6 +192,7 @@ class InboxDetailParityFixtureDeviceTest {
         compose.onNodeWithTag("inbox-decision-pane").assertDoesNotExist()
         compose.onNodeWithTag("decision-title").assertTextEquals(rotation)
         compose.onNodeWithText("Yes").assertIsSelected()
+        capture("inbox-compact")
         compose.runOnIdle { wide.value = true }
         compose.onNodeWithTag("inbox-decision-pane").assertIsDisplayed()
         compose.onNodeWithText("Yes").assertIsSelected()
@@ -201,6 +208,22 @@ class InboxDetailParityFixtureDeviceTest {
         compose.onNodeWithTag("bot-question-from").performClick()
         compose.onNodeWithText("Opened docs").assertIsDisplayed()
         compose.onNodeWithTag("inbox-list").assertIsDisplayed()
+        compose.onNode(hasTestTag("inbox-question") and hasText("Plan the quarterly offsite")).performClick()
+        compose.onNodeWithTag("decision-title").assertTextEquals("Which days work?")
+        compose.onNodeWithTag("bot-question-other").performClick()
+        val answerField = compose.onNode(hasSetTextAction())
+        answerField.performClick().performTextInput("Thursday after lunch")
+        compose.runOnIdle { wide.value = false }
+        answerField.assertTextContains("Thursday after lunch")
+        compose.runOnIdle { wide.value = true }
+        answerField.assertTextContains("Thursday after lunch")
+        androidx.test.espresso.Espresso.pressBack()
+        if (compose.onAllNodesWithTag("decision-title").fetchSemanticsNodes().isNotEmpty()) {
+            // Back first hides the keyboard when it is showing.
+            answerField.assertTextContains("Thursday after lunch")
+            androidx.test.espresso.Espresso.pressBack()
+        }
+        compose.onNodeWithText("Select a question to answer").assertIsDisplayed()
     }
 
     @Test fun closingTheSheetReturnsToTheList() {

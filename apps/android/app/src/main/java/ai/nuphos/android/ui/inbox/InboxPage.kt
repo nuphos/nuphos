@@ -27,6 +27,7 @@ import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +45,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -57,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -116,8 +119,8 @@ internal class InboxSelection(
         cursor = 0
     }
 
-    @Composable
-    fun AnswerState(id: String, content: @Composable () -> Unit) {
+    // Keep the same form composition when the window moves it between presentations.
+    val answerContent = movableContentOf { id: String, content: @Composable () -> Unit ->
         details.SaveableStateProvider(id, content)
     }
 
@@ -138,7 +141,7 @@ internal class InboxSelection(
 internal fun rememberInboxSelection(inbox: OpenQuestions?): InboxSelection = key(inbox?.workspaceId) {
     val details = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
-    rememberSaveable(inbox, saver = InboxSelection.saver(details, scope)) {
+    rememberSaveable(saver = InboxSelection.saver(details, scope)) {
         InboxSelection(details, scope, emptyList(), 0)
     }
 }
@@ -150,6 +153,7 @@ internal fun InboxDecision(
     nav: NavHostController,
     allowed: () -> Boolean,
     inline: Boolean,
+    connect: (BotQuestion) -> Unit,
 ) {
     if (inbox == null) return
     val byId = inbox.waiting.associateBy { it.id }
@@ -160,8 +164,15 @@ internal fun InboxDecision(
     }
     val openLink = rememberLinkHandler(nav)
     val scope = rememberCoroutineScope()
-    val connect = key(inbox.workspaceId) { rememberQuestionConnect(inbox, allowed) }
-    if (index == null) return
+    if (index == null) {
+        if (inline && inbox.loaded && byId.isNotEmpty()) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.inbox_select_question), style = IosText.body, color = LocalMuted.current)
+            }
+        }
+        return
+    }
+    if (inline) BackHandler(onBack = state::finish)
     val selected = byId.getValue(state.idAt(index))
     val actions = state.actionScope
     fun openConversation(id: String) {
@@ -169,7 +180,7 @@ internal fun InboxDecision(
         nav.navigate("conversation/${android.net.Uri.encode(id)}")
     }
     val content: @Composable () -> Unit = {
-        state.AnswerState(selected.id) {
+        state.answerContent(selected.id) {
             fun advance() { state.seek(index + 1) }
             var linked by remember { mutableStateOf<ResolvedEntity?>(null) }
             fun openQuestionLink(url: String) {
@@ -199,7 +210,9 @@ internal fun InboxDecision(
         }
     }
     if (inline) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding().testTag("inbox-decision-pane")) { content() }
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = 720.dp).fillMaxSize().testTag("inbox-decision-pane")) { content() }
+        }
     } else {
         DecisionSheet(state::finish, content)
     }
@@ -209,7 +222,8 @@ internal fun InboxDecision(
 internal fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Boolean) {
     val selection = rememberInboxSelection(inbox)
     InboxPage(inbox, selection, allowed, inline = false)
-    InboxDecision(inbox, selection, nav, allowed, inline = false)
+    val connect = key(inbox?.workspaceId) { rememberQuestionConnect(inbox, allowed) }
+    InboxDecision(inbox, selection, nav, allowed, inline = false, connect = connect)
 }
 
 @Composable
@@ -218,6 +232,7 @@ internal fun InboxPage(
     state: InboxSelection,
     allowed: () -> Boolean,
     inline: Boolean,
+    onReview: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val listState = key(inbox?.workspaceId) { rememberLazyListState() }
@@ -266,12 +281,14 @@ internal fun InboxPage(
                             InboxSource(source, chats[source.sourceId], group.size,
                                 Modifier.padding(top = if (index == 0) 0.dp else InboxMetrics.groupGap)) {
                                 state.review(group, groups)
+                                onReview()
                             }
                         }
                         itemsIndexed(group, key = { _, it -> it.id }) { row, question ->
                             InboxRow(question, first = row == 0, last = row == group.lastIndex,
                                 failure = inbox.failures[question.id], selected = question.id == selectedId) {
                                     state.review(listOf(question), groups)
+                                    onReview()
                                 }
                         }
                     }

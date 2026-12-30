@@ -173,4 +173,5 @@
     <string name="shell_step_up_title">本人確認</string>
     <string name="shell_step_up_body">続行するには認証アプリのコードを入力してください。</string>
     <string name="shell_step_up_continue">続行</string>
+    <string name="inbox_select_question">回答する質問を選択</string>
 </resources>

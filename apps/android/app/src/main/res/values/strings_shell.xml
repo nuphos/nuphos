@@ -198,4 +198,5 @@
     <string name="shell_step_up_title">Confirm it’s you</string>
     <string name="shell_step_up_body">Enter a code from your authenticator app to continue.</string>
     <string name="shell_step_up_continue">Continue</string>
+    <string name="inbox_select_question">Select a question to answer</string>
 </resources>

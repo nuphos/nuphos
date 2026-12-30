@@ -67,11 +67,11 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import ai.nuphos.android.session.OpenQuestions
+import ai.nuphos.android.ui.chats.rememberQuestionConnect
 import ai.nuphos.android.ui.inbox.InboxDecision
 import ai.nuphos.android.ui.inbox.InboxPage
 import ai.nuphos.android.ui.inbox.InboxSelection
 import ai.nuphos.android.ui.inbox.rememberInboxSelection
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.rememberUpdatedState
@@ -380,10 +380,9 @@ fun HomeRoute(
         val inboxSelection = rememberInboxSelection(inbox)
         val onInbox = HomePage.fromRoute(homePage.value) == HomePage.Inbox
         val canAnswer = rememberInboxAccess()
+        val connectFromInbox = key(inbox?.workspaceId) { rememberQuestionConnect(inbox, canAnswer) }
         val inboxDetail by rememberUpdatedState<@Composable () -> Unit> {
-            val hasSelection = inboxSelection.activeIndex(inbox?.waiting.orEmpty().associateBy { it.id }) != null
-            BackHandler(enabled = hasSelection, onBack = inboxSelection::finish)
-            InboxDecision(inbox, inboxSelection, nav, canAnswer, inline = true)
+            InboxDecision(inbox, inboxSelection, nav, canAnswer, inline = true, connect = connectFromInbox)
         }
         LaunchedEffect(onInbox, inboxSelection) {
             if (!onInbox) inboxSelection.finish()
@@ -478,7 +477,7 @@ fun HomeRoute(
                 },
             )
             if (!wide && !showingDetail && !membershipsLoading && onInbox) {
-                InboxDecision(inbox, inboxSelection, nav, canAnswer, inline = false)
+                InboxDecision(inbox, inboxSelection, nav, canAnswer, inline = false, connect = connectFromInbox)
             }
             if (openingLink != null || openingNotification != null)
                 NuphosSpinner(Modifier.align(Alignment.Center))
@@ -814,7 +813,9 @@ internal fun HomeScreen(
                         HomePage.Inbox -> {
                             val canAnswer = rememberInboxAccess()
                             if (inboxSelection == null) InboxPage(inbox, nav, canAnswer)
-                            else InboxPage(inbox, inboxSelection, canAnswer, inline = wide)
+                            else InboxPage(inbox, inboxSelection, canAnswer, inline = wide) {
+                                if (wide) nav.popBackStack("home", false)
+                            }
                         }
                         HomePage.Boards -> TeamBoardsPage(boards, canEdit = store.selectedTeam?.canEdit == true, wide = wide,
                             selectedId = selectedBoardId, detailEmpty = detailEmpty) { id ->

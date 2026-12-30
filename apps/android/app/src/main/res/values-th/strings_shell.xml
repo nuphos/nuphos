@@ -173,4 +173,5 @@
     <string name="shell_step_up_title">ยืนยันว่าเป็นคุณ</string>
     <string name="shell_step_up_body">ป้อนรหัสจากแอปยืนยันตัวตนเพื่อดำเนินการต่อ</string>
     <string name="shell_step_up_continue">ดำเนินการต่อ</string>
+    <string name="inbox_select_question">เลือกคำถามที่ต้องการตอบ</string>
 </resources>

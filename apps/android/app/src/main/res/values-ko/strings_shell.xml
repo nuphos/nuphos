@@ -173,4 +173,5 @@
     <string name="shell_step_up_title">본인 확인</string>
     <string name="shell_step_up_body">계속하려면 인증 앱의 코드를 입력하세요.</string>
     <string name="shell_step_up_continue">계속</string>
+    <string name="inbox_select_question">답변할 질문 선택</string>
 </resources>
