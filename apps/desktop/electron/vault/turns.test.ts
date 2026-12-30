@@ -459,6 +459,49 @@ const state = (name: string) => ({
   },
 })
 
+test('a token with a short last part is replaced, in a reply and in what a tool answered', async () => {
+  for (const token of [JWT, ES256])
+    for (const length of [1, 2, 3])
+      for (const before of [' ', 'a', '7']) {
+        const one = token.slice(0, token.lastIndexOf('.') + 1 + length)
+        const text = `token${before}${one} done`
+        const expected = `token${before}[REDACTED:jwt] done`
+        const start = text.indexOf(one)
+
+        // In two parts, cut at each place after its fixed opening, and last whole.
+        for (let cut = start + 'eyJhbGciOi'.length; cut <= text.length; cut++) {
+          const { out, reply, ask, socket } = setup()
+
+          await ask(prompt(seal('go')))
+          reply(chunk(text.slice(0, cut)))
+          if (cut < text.length) reply(chunk(text.slice(cut)))
+          socket.close()
+          assert.equal(said(out), expected, `cut at ${cut - start}`)
+        }
+        const { out, reply, ask } = setup()
+
+        await ask(prompt(seal('go')))
+        for (const stdout of [text, text.slice(0, -' done'.length)])
+          reply({
+            method: 'session/update',
+            params: {
+              sessionId: 's1',
+              update: {
+                sessionUpdate: 'tool_call_update',
+                toolCallId: 't',
+                kind: 'execute',
+                rawOutput: { stdout },
+              },
+            },
+          })
+        const answers = out.map((frame) =>
+          open((update(frame) as unknown as { rawOutput: { stdout: string } }).rawOutput.stdout),
+        )
+
+        assert.deepEqual(answers, [expected, expected.slice(0, -' done'.length)])
+      }
+})
+
 test('tokens are redacted with other frames between their chunks', async () => {
   const between = [
     toolCall,

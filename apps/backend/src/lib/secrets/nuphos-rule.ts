@@ -93,11 +93,11 @@ const TOKEN_SHAPES: TokenShape[] = [
     arriving: arriving(['eyJ'], String.raw`[\w.-]`),
   },
   // The start of every JWT Nuphos signs, and of a skills token, is long enough to tell one inside
-  // a word too. `eyJ` alone is not: `keyJsonParser.internal.parse` has it.
+  // a word too, and one whose last part is short. `eyJ` alone is not:
+  // `keyJsonParser.internal.parse` has it.
   {
     kind: 'jwt',
-    pattern:
-      /(?<=[A-Za-z0-9])eyJhbGciOi[A-Za-z0-9_-]{1,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
+    pattern: /eyJhbGciOi[A-Za-z0-9_-]{1,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/dg,
     arriving: { ...arriving(['eyJhbGciOi'], String.raw`[\w.-]`), inWord: true },
   },
   // What a turn's agent reads its skills with.

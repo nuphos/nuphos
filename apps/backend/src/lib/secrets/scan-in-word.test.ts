@@ -90,6 +90,18 @@ describe.each(TOKENS)('a %s %s that is cut short', (kind, token) => {
   })
 })
 
+describe.each(TOKENS.slice(0, 2))('a %s %s with a short last part', (kind, token) => {
+  test.each(BEFORE)('after %j is replaced and the text around it is kept', (before) => {
+    for (const length of [1, 2, 3]) {
+      const short = token.slice(0, token.lastIndexOf('.') + 1 + length)
+
+      expect(redactTokenShapesSync(`${before}${short} done`)).toBe(
+        `${before}[REDACTED:${kind}] done`,
+      )
+    }
+  })
+})
+
 test.each([
   'keyJsonParser.internal.parseValue',
   'they journey money menu apiKeyJoinHelper.prototype.build',
