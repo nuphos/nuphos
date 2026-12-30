@@ -626,6 +626,15 @@ test('a provider error shown in the conversation carries no part of a key', () =
     'key [redacted] and [redacted]',
   )
   assert.equal(
+    redactKeys('GET https://person:pass@x.test/v1?alt=sse&access_token=abc123&a=1 failed'),
+    'GET https://[redacted]@x.test/v1?alt=sse&access_token=[redacted]&a=1 failed',
+  )
+  assert.equal(
+    redactKeys('https://x.test/?X-Amz-Signature=abc123&apiKey=def456&API_KEY=ghi789'),
+    'https://x.test/?X-Amz-Signature=[redacted]&apiKey=[redacted]&API_KEY=[redacted]',
+  )
+  assert.equal(redactKeys('see https://x.test/@person?page=2'), 'see https://x.test/@person?page=2')
+  assert.equal(
     redactKeys('401 {"type":"authentication_error","message":"invalid x-api-key"}'),
     '401 {"type":"authentication_error","message":"invalid x-api-key"}',
   )
