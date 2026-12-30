@@ -9,7 +9,7 @@ struct AgentPage: View {
     @Binding var openChat: OpenChat?
     @Binding var showNewBot: Bool
     var insetSelection = false
-    /// Whether a sheet is up: an alert presented under it would close it.
+    /// Whether a sheet presented outside this page is up.
     var holdsAlerts = false
     var dismissDrawer: (() -> Void)?
 
@@ -44,6 +44,11 @@ struct AgentPage: View {
         var prompt: ComposerSubmission?
         var channel: ChannelSession?
         var id: String { channel?.channelId ?? session?.sessionId ?? "" }
+    }
+
+    /// An alert presented while a sheet is up would close it.
+    private var sheetUp: Bool {
+        holdsAlerts || showRuntimeSetup || showArchived || showWorkspaceSetup || showInvitations
     }
 
     var body: some View {
@@ -88,7 +93,7 @@ struct AgentPage: View {
             }
             .alert(
                 LocalizedStringKey(store.rowActionFailure?.title ?? ""),
-                isPresented: Binding(get: { store.rowActionFailure != nil && !refreshing && !holdsAlerts }, set: { if !$0 { store.rowActionFailure = nil } }),
+                isPresented: Binding(get: { store.rowActionFailure != nil && !refreshing && !sheetUp }, set: { if !$0 { store.rowActionFailure = nil } }),
                 presenting: store.rowActionFailure
             ) { failure in
                 Button("OK", role: .cancel) {}

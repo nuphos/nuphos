@@ -100,6 +100,7 @@ struct HomeView: View {
 
     private var sheetUp: Bool {
         showProfile || showNewBot || showNewTask || showNewGroupChat || workspacePage != nil
+            || PushNotifications.shared.pendingPlan != nil
     }
 
     private var canOfferUpdate: Bool {
