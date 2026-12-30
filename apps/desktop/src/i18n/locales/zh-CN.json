@@ -2372,7 +2372,6 @@
   "Image pull credential": "镜像拉取凭据",
   "Image pull secrets": "镜像拉取 Secret",
   "Image unavailable or expired.": "图片不可用或已过期。",
-  "Image viewport": "图片视图",
   "Image zoom": "图片缩放",
   "Image {n}": "图片 {n}",
   "Immutable": "不可变",

@@ -2372,7 +2372,6 @@
   "Image pull credential": "이미지 풀 자격 증명",
   "Image pull secrets": "이미지 풀 Secret",
   "Image unavailable or expired.": "이미지를 사용할 수 없거나 만료되었습니다.",
-  "Image viewport": "이미지 뷰포트",
   "Image zoom": "이미지 확대/축소",
   "Image {n}": "이미지 {n}",
   "Immutable": "변경 불가",

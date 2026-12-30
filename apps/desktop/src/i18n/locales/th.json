@@ -2372,7 +2372,6 @@
   "Image pull credential": "ข้อมูลรับรองสำหรับดึงอิมเมจ",
   "Image pull secrets": "Secret สำหรับดึงอิมเมจ",
   "Image unavailable or expired.": "รูปภาพไม่พร้อมใช้งานหรือหมดอายุแล้ว",
-  "Image viewport": "พื้นที่แสดงรูปภาพ",
   "Image zoom": "ซูมรูปภาพ",
   "Image {n}": "รูปภาพ {n}",
   "Immutable": "เปลี่ยนแปลงไม่ได้",
