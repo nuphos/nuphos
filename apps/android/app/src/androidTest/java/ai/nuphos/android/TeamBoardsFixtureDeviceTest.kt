@@ -297,7 +297,7 @@ class TeamBoardsFixtureDeviceTest {
 
     @Test fun aBoardOpensReloadsAndGoesBack() {
         var back = 0
-        render { TeamBoardScreen(store, "b1", wide = false, onBack = { back++ }) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = false, onBack = { back++ }) }
         waitTag("boards.webview")
         compose.onNodeWithText("Q4 Release Readiness").assertIsDisplayed()
         compose.waitUntil(8_000) { calls.count { it.endsWith("/items") } == 1 }
@@ -311,7 +311,7 @@ class TeamBoardsFixtureDeviceTest {
     /** Opens a Board that shows [html] and waits until the element [id] is in its page. */
     private fun openPage(html: String, id: String): WebView {
         board = { JSONObject().put("id", "b1").put("title", "Q4 Release Readiness").put("html", html).toString() }
-        render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = false, onBack = {}) }
         waitTag("boards.webview")
         val web = webView()
         compose.waitUntil(15_000) { eval(web, "document.getElementById('$id')!==null&&document.readyState==='complete'") == "true" }
@@ -357,7 +357,7 @@ class TeamBoardsFixtureDeviceTest {
     @Test fun aBoardThatCannotBeReadOffersARetryAndADeletedOneDoesNot() {
         val answer = board
         board = { offline() }
-        render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = false, onBack = {}) }
         waitTag("boards.detail.error")
         shot("board-error")
         board = answer
@@ -373,7 +373,7 @@ class TeamBoardsFixtureDeviceTest {
     @Test fun tappingTheTitleScrollsALongBoardBackToItsTop() {
         val sections = (1..60).joinToString("") { "<p style='margin:0;padding:24px 16px'>Section $it</p>" }
         board = { """{"id":"b1","title":"Q4 Release Readiness","html":"<h1>Ready</h1>$sections"}""" }
-        render { TeamBoardScreen(store, "b1", wide = false, onBack = {}) }
+        render { TeamBoardScreen(store, "b1", wide = false, canEdit = false, onBack = {}) }
         waitTag("boards.webview")
         val web = webView()
         fun state() = compose.runOnUiThread {

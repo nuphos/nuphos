@@ -331,4 +331,51 @@ class TeamBoardsTest {
         detail.reload(restart = true)
         assertEquals(TeamBoardDetail.State.Deleted, detail.state)
     }
+
+    private fun openBoard() = Backend().apply {
+        on("GET teams/team-1/boards/b1") { """{"id":"b1","title":"One","html":"<p>1</p>"}""" }
+        on("GET teams/team-1/boards/b1/items") { """{"items":[]}""" }
+    }
+
+    @Test fun anEditorsRefreshRunsTheIdleRunnersThenReadsWhatTheyWrote() = runTest {
+        val backend = openBoard()
+        var lists = 0
+        backend.on("GET teams/team-1/boards/b1/runners") {
+            // Running for two reads after the start, then idle again.
+            val running = lists++ in 1..2
+            """{"runners":[{"id":"r1","running":$running},{"id":"r2","running":${lists == 1}}]}"""
+        }
+        backend.on("POST teams/team-1/boards/b1/runners/r1/run") { """{"started":true}""" }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        var failed = false
+        detail.refresh(canEdit = true) { failed = true }
+        val calls = backend.calls.map { "${it.first} ${it.second.removePrefix("teams/team-1/boards/b1")}" }
+        assertEquals(listOf("POST /runners/r1/run"), calls.filter { it.startsWith("POST") })
+        assertEquals(4, lists)
+        // Read at once, and again when the runners are done.
+        assertEquals(2, calls.count { it == "GET /items" })
+        assertEquals(listOf("GET ", "GET /items"), calls.takeLast(2))
+        assertFalse(failed)
+        assertFalse(detail.refreshing)
+    }
+
+    @Test fun aViewersRefreshOnlyReloads() = runTest {
+        val backend = openBoard()
+        TeamBoardDetail(backend.api, "b1").refresh(canEdit = false) { error("nothing to fail") }
+        assertEquals(setOf("GET teams/team-1/boards/b1", "GET teams/team-1/boards/b1/items"), backend.calls.map { "${it.first} ${it.second}" }.toSet())
+    }
+
+    @Test fun aRunnerThatCannotStartIsReportedButOneAlreadyRunningIsNot() = runTest {
+        val backend = openBoard()
+        backend.on("GET teams/team-1/boards/b1/runners") { """{"runners":[{"id":"r1","running":false}]}""" }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        var failures = 0
+        backend.on("POST teams/team-1/boards/b1/runners/r1/run") { refused(409, "board_runner_running") }
+        detail.refresh(canEdit = true) { failures += 1 }
+        assertEquals(0, failures)
+        backend.on("POST teams/team-1/boards/b1/runners/r1/run") { refused(500, "internal_error") }
+        detail.refresh(canEdit = true) { failures += 1 }
+        assertEquals(1, failures)
+        assertTrue(detail.state is TeamBoardDetail.State.Open)
+    }
 }

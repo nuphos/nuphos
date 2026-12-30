@@ -448,7 +448,7 @@ fun HomeRoute(
                         composable(BOARD_ROUTE) { entry ->
                             val id = entry.arguments?.getString("boardId").orEmpty()
                             if (boards == null) SplashScreen()
-                            else key(id) { TeamBoardScreen(boards, id, wide, onBack = { nav.popBackStack() }) }
+                            else key(id) { TeamBoardScreen(boards, id, wide, canEdit = agentStore.selectedTeam?.canEdit == true, onBack = { nav.popBackStack() }) }
                         }
                     }
                 },

@@ -88,3 +88,43 @@ enum TeamBoardsAPI {
         return status == 404 && (code == "not_found" || message.hasPrefix("Route GET "))
     }
 }
+
+/// One Board's runners: scripts that write its data. Only editors may run them.
+struct TeamBoardRunners {
+    private struct Runner: Decodable { let id: String; let running: Bool }
+    private struct Envelope: Decodable { let runners: [Runner] }
+
+    let token: String
+    let teamId: String
+    let boardId: String
+
+    private var path: String { "teams/\(teamId)/boards/\(boardId)/runners" }
+
+    private func list() async throws -> [Runner] {
+        let data = try await AgentChatAPI.send("GET", path, token: token, timeout: 20)
+        return try JSONDecoder().decode(Envelope.self, from: data).runners
+    }
+
+    /// Starts every runner not already running. False when the Board has none to wait for.
+    func startAll() async throws -> Bool {
+        let runners = try await list()
+        var failure: Error?
+        for runner in runners where !runner.running {
+            do {
+                _ = try await AgentChatAPI.send("POST", "\(path)/\(runner.id)/run", token: token, timeout: 20)
+            } catch AgentChatAPI.Conflict.other("board_runner_running", _, _) {
+            } catch {
+                failure = error
+            }
+        }
+        if let failure { throw failure }
+        return !runners.isEmpty
+    }
+
+    /// Returns once none is running, or the list cannot be read. A run's lease expires, so this ends.
+    func waitUntilIdle() async {
+        while !Task.isCancelled, (try? await list())?.contains(where: \.running) == true {
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+}

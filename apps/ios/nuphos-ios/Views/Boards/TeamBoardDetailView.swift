@@ -9,6 +9,7 @@ struct TeamBoardDetailView: View {
     let store: TeamBoardsStore
     let boardId: String
     let wide: Bool
+    let canEdit: Bool
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var board: TeamBoard?
@@ -18,6 +19,8 @@ struct TeamBoardDetailView: View {
     @State private var failed = false
     @State private var webFailed = false
     @State private var reloadToken = 0
+    @State private var refresh: Task<Void, Never>?
+    @State private var refreshFailed = false
 
     private var titleText: String {
         board?.title
@@ -68,15 +71,24 @@ struct TeamBoardDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    Task { await reload(forceWebReload: true) }
+                    refresh = Task {
+                        await refreshData()
+                        refresh = nil
+                    }
                 } label: {
-                    LucideIcon("rotate-cw", size: 16)
+                    if refresh == nil {
+                        LucideIcon("rotate-cw", size: 16)
+                    } else {
+                        ProgressView()
+                    }
                 }
-                .disabled(loading)
+                .disabled(loading || refresh != nil)
                 .accessibilityLabel("Reload")
                 .accessibilityIdentifier("boards.reload")
             }
         }
+        .alert("Refresh failed", isPresented: $refreshFailed) {}
+        .onDisappear { refresh?.cancel() }
         .task(id: "\(store.teamId):\(boardId)") {
             await reload(forceWebReload: false)
             // Read again when an agent, a person or a runner writes it. Without the stream, Reload still does.
@@ -112,6 +124,19 @@ struct TeamBoardDetailView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// As Desktop's "Refresh data": an editor's refresh first runs the Board's runners, which write its numbers.
+    private func refreshData() async {
+        let runners = canEdit ? TeamBoardRunners(token: store.token, teamId: store.teamId, boardId: boardId) : nil
+        var started = false
+        do { started = try await runners?.startAll() ?? false }
+        catch { refreshFailed = !Task.isCancelled }
+        await reload(forceWebReload: true)
+        guard started else { return }
+        // The change stream may be down, so wait for the runs and read what they wrote.
+        await runners?.waitUntilIdle()
+        if !Task.isCancelled { await reload(forceWebReload: false) }
     }
 
     private func reload(forceWebReload: Bool) async {
