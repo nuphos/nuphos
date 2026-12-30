@@ -2,6 +2,7 @@
 // messages wait in the same list; the turn that starts next takes its head.
 
 import { config } from '@/config'
+import { logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
 
 import { TRANSCRIPT_SOURCES } from './pending-message-types'
@@ -101,7 +102,8 @@ export async function hasWaitingMessageFrom(
 /**
  * Put messages a refused turn took back at the front, in their order. With
  * `waiting`, the first one never left the queue: it is replaced where it waits,
- * and not put back if it was taken back meanwhile.
+ * and not put back if it was taken back meanwhile. Throws when the messages
+ * that left the queue cannot be confirmed back on it.
  */
 export async function requeuePendingAtHead(
   userId: string,
@@ -124,7 +126,7 @@ export async function requeuePendingAtHead(
   }
   const raws = messages.map((message) => JSON.stringify(message))
 
-  await tryRedis((c) =>
+  const stored = await tryRedis((c) =>
     c.eval(
       `
         local first = 3
@@ -151,6 +153,23 @@ export async function requeuePendingAtHead(
       ...raws,
     ),
   )
+
+  if (stored !== null) return
+  // No reply is not "not stored": Redis answers this after the push. A waiting head never left.
+  const last = raws.slice(waiting ? 1 : 0).at(-1)
+
+  if (!last || (await tryRedis((c) => c.lpos(key, last))) !== null) return
+  throw notRequeued(userId, sessionId)
+}
+
+/** A message a turn took could not go back: whoever took it must say it will not run. */
+export function notRequeued(userId: string, sessionId: string): Error {
+  logEvent('error', 'agent.pending_messages.requeue_failed', {
+    user_id: userId,
+    session_id: sessionId,
+  })
+
+  return new Error('The message could not be kept in the queue. Send it again.')
 }
 
 /**

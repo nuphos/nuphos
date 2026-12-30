@@ -242,8 +242,12 @@ export async function settleLostTurn(
   const again = await requeuedAfter(data, messages, turn.ranTools)
   const [head, ...rest] = ((await turn.unmarkRead?.(messages)) ?? messages).filter(again)
 
-  await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
+  // What could not go back is reported like the rest.
+  const kept = await requeueTurnQueue(data.userId, data.targetSessionId, rest, head).then(
+    () => true,
+    () => false,
+  )
 
   // An answer in it was read: requeuedAfter said the cut, and it stays answered (#5109).
-  return messages.filter((m) => !again(m))
+  return messages.filter((m) => !kept || !again(m))
 }

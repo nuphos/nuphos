@@ -144,9 +144,11 @@ export async function requeueUnsent(
   // A send that never left the queue is counted where it waits, unless taken back.
   const waiting = Boolean(queued) && !turn.direct && !handedOff
 
-  const offlineSince = lostSendSince(error, queued)
+  const held = { usage, waiting, offlineSince: lostSendSince(error, queued) }
+  const back = requeueTurnQueue(userId, turn.sessionId, carried, queued, held)
 
-  await requeueTurnQueue(userId, turn.sessionId, carried, queued, { usage, waiting, offlineSince })
+  // Logged where it fails. The stored messages stay; only a head that never left still waits.
+  if ((await back.catch(() => false)) === false) return waiting
   steered.length = 0
   // A copy left behind still runs on the retry (turn-history), so a failed removal only shows it.
   await unstoreRequeuedMessages({

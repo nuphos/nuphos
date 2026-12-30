@@ -10,6 +10,7 @@ import { getConversationBySessionId } from './db'
 import { enqueuePendingUserMessage } from './pending-messages'
 import {
   hasQueuedTranscriptMessage,
+  notRequeued,
   requeuePendingAtHead,
   scanQueuedSessions,
 } from './pending-queue'
@@ -131,15 +132,21 @@ export async function requeueTurnQueue(
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
 
   if (!queued) {
+    let lost = false
+
     for (const entry of behind) {
+      const stored = await enqueuePendingUserMessage(userId, sessionId, entry)
+
+      lost ||= !stored
       // The one already waiting under this id stays. The log carries no content.
-      if ((await enqueuePendingUserMessage(userId, sessionId, entry)) === 'conflict')
+      if (stored === 'conflict')
         logEvent('warn', 'agent.pending_messages.requeue_conflict', {
           user_id: userId,
           session_id: sessionId,
           message_id: entry.id,
         })
     }
+    if (lost) throw notRequeued(userId, sessionId)
 
     return
   }

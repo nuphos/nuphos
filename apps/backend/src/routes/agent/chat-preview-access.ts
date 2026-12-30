@@ -26,8 +26,7 @@ export async function previewTurnAccess(
     release()
     await requeueTurnQueue(userId, sessionId, prepared.carried, args.queued, {
       waiting: !args.direct,
-    })
-    await prepared.clearActiveTurn()
+    }).finally(() => prepared.clearActiveTurn())
     throw err
   }
 }

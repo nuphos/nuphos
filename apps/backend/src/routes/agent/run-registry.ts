@@ -226,8 +226,7 @@ export async function awaitQueuedTurn(
 
       // Not taken (no reply from Redis): it stays queued, so running it now would run it twice.
       if (!carried.some((entry) => entry.id === args.messageId)) {
-        await requeuePendingAtHead(args.userId, args.sessionId, carried)
-        release()
+        await requeuePendingAtHead(args.userId, args.sessionId, carried).finally(release)
         await new Promise((resolve) => setTimeout(resolve, timing.pollMs))
         continue
       }

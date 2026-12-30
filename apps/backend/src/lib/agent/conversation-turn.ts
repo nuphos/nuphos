@@ -173,11 +173,11 @@ export async function runTurn(
         const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
 
         if (!offline && !draining && !limited && !refusedForNow(error)) throw error
-        taken = []
         await requeueTurnQueue(data.userId, data.targetSessionId, rest, first, {
           usage,
           offlineSince,
         })
+        taken = []
         // A channel it is asked again in says why, once per post, however often it retries.
         if (limited)
           for (const id of new Set(rest.concat(first ?? []).flatMap((m) => channelIdOf(m) ?? [])))

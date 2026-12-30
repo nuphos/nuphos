@@ -75,6 +75,7 @@ async function holdForReattach(
   if (!first) return
   const near = withinOfflineGrace(first)
   const actorId = first.actorUserId ?? target.userId
+  const at = { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId }
 
   // Past the grace, a person's send moves to the fallback agent, as a new one would.
   if (
@@ -85,6 +86,9 @@ async function holdForReattach(
       waiting,
       // Moved, it gets that agent's grace.
       offlineSince: near ? (first.offlineSince ?? new Date().toISOString()) : undefined,
+    }).catch(async (error: unknown) => {
+      if (!waiting) await reportUndelivered(at, head, 'was not sent: it could not be kept waiting.')
+      throw error
     })
 
     return
@@ -95,7 +99,7 @@ async function holdForReattach(
   const absent = await absentAgentError(target)
 
   await reportUndelivered(
-    { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
+    at,
     told,
     `was not sent: ${absent?.message ?? 'the computer running this agent did not reconnect.'}`,
     absent ??
