@@ -22,12 +22,14 @@ const PORTABLE = new Set([
   'ollama_num_ctx',
 ])
 
-/** Whether an endpoint is a plain web address, with no user, password or query in it. */
+/** Whether an endpoint is a plain web address, with no user, password, query or fragment in it. */
 function plainUrl(value: string): boolean {
   try {
     const url = new URL(value)
 
-    return /^https?:$/.test(url.protocol) && !url.username && !url.password && !url.search
+    return (
+      /^https?:$/.test(url.protocol) && !url.username && !url.password && !url.search && !url.hash
+    )
   } catch {
     return false
   }

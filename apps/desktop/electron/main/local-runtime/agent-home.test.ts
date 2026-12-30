@@ -467,6 +467,7 @@ test('the computer’s own Hermes takes a terminal `model` section only when it 
     '  default:\n    model: local\n    api_key: made-up\n',
     '  base_url: https://someone:made-up@models.example/v1\n',
     '  api_base: https://models.example/v1?key=made-up\n',
+    '  base_url: https://models.example/v1#made-up\n',
   ]) {
     terminal(settings)
     assert.doesNotMatch(config(), /made.up|provider/i, settings)
