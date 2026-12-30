@@ -7,7 +7,9 @@ import { AppError } from '@/lib/errors'
 import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
+import { usageHolds } from './bot-presence'
 import { agentConversations } from './db'
+import { clearSpent } from './db/participants'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 
 import type * as dbActual from '@/lib/db'
@@ -123,4 +125,35 @@ test("a spent agent is waited for until the conversation's model family resets (
     listed.mockRestore()
     read.mockRestore()
   }
+})
+
+describe('a Bot refused for an allowance no reset gives back (#8995)', () => {
+  const refused = (notice: string) =>
+    new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: The model provider refused the request: ${notice}`,
+      -32603,
+    )
+  const held = (bot: string) => usageHolds([{ userId: 'owner', sessionId: bot }])
+
+  async function failedIn(bot: string, error: Error) {
+    await seed(bot)
+    await agentConversations().updateOne(
+      { sessionId: `${bot}-channel` },
+      { $set: { kind: 'channel', agentSessionIds: [bot] } },
+    )
+    await noteReplyFailed(`${bot}-channel`, bot, error)
+  }
+
+  test('reads as out of usage until it replies again', async () => {
+    await failedIn('bot-spent', refused('Key limit exceeded (total limit): $1.00 of $1.00'))
+    expect(await held('bot-spent')).toEqual([{}])
+
+    await clearSpent('bot-spent')
+    expect(await held('bot-spent')).toEqual([undefined])
+  })
+
+  test('is left to its queue hold when the limit resets', async () => {
+    await failedIn('bot-daily', refused('Key limit exceeded (daily limit): $1.00 of $1.00'))
+    expect(await held('bot-daily')).toEqual([undefined])
+  })
 })
