@@ -41,6 +41,13 @@ class BotPresenceTest {
             ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", offline)), botId = "b"))
     }
 
+    @Test fun aBotsOwnChatSaysWhyItsAgentIsUnavailable() { // #8830
+        val gone = """{"state":"offline","reason":"agent_unavailable","message":"Codex is not installed on this computer."}"""
+        assertEquals("Codex is not installed on this computer.",
+            ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", gone)), botId = "b"))
+        assertNull(ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", gone)), botId = null))
+    }
+
     @Test fun theMemberListShowsEachStateWithDesktopsWordAndColour() {
         val green = BotPresence.Tone.Ready; val amber = BotPresence.Tone.Waiting; val red = BotPresence.Tone.Down
         assertEquals(green to "Online", BotPresence("online").tag)

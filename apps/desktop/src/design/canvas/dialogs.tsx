@@ -104,7 +104,8 @@ export function RenamePageDialog({
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') save()
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229)
+            save()
         }}
         maxLength={100}
         aria-label={t('Name')}

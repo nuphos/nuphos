@@ -1,11 +1,15 @@
-// Error Tracking builds `$exception_list` from the error object itself, so its
-// message, stack and cause must be redacted before they reach the SDK.
+// Error Tracking builds `$exception_list` from the error object itself, so only
+// its type and stack frames may reach the SDK.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { PostHog } from 'posthog-node'
 
 import { config } from '@/config'
-import { CodexTurnFailedError } from '@/lib/claude-code-preview/codex-turn-failure'
 import { errorHandler } from '@/lib/errors'
 import { capture, captureException } from '@/lib/posthog'
 
@@ -28,117 +32,79 @@ afterAll(() => {
   spy.mockRestore()
 })
 
-// Fake, deterministic keys built at runtime so no key-shaped literal sits in the source.
-const ALNUM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+const sentBody = async (body: unknown): Promise<string> =>
+  typeof body === 'string' ? body : gunzipSync(await (body as Blob).arrayBuffer()).toString('utf8')
 
-function fakeKey(prefix: string, length: number, seed: number): string {
-  const body = Array.from(
-    { length },
-    (_, i) => ALNUM[(i * 7 + seed * 13 + ((i * i) % 11)) % ALNUM.length],
-  ).join('')
+// Made-up content of the kind a server error quotes.
+const QUOTED =
+  'Command failed: deploy --dir /home/fake-user/fake-project on fake-host.example.test\n' +
+  '    at fake-host.example.test said {"message":"fake upstream body"}'
 
-  return `${prefix}${body}`
-}
-
-const keys = {
-  legacy: fakeKey('sk-', 48, 1),
-  project: `${fakeKey('sk-proj-', 64, 2)}_${fakeKey('', 20, 3)}`,
-  serviceAccount: fakeKey('sk-svcacct-', 64, 4),
-}
-
-function lastSent(): Error {
-  expect(sent).toHaveLength(1)
-  const [error] = sent
-
-  expect(error).toBeInstanceOf(Error)
-
-  return error as Error
-}
-
-/** Everything the SDK could turn into `$exception_list`, whatever was sent. */
+/** Everything the SDK could turn into `$exception_list`, down the cause chain. */
 function sentText(): string {
   expect(sent).toHaveLength(1)
-  const [value] = sent
+  const parts: string[] = []
 
-  if (value instanceof Error) return `${value.name}\n${value.message}\n${value.stack ?? ''}`
+  for (let error: unknown = sent[0]; error instanceof Error && parts.length < 50;) {
+    parts.push(`${error.name}\n${error.message}\n${error.stack ?? ''}`)
+    error = error.cause
+  }
 
-  return typeof value === 'string' ? value : JSON.stringify(value)
+  return parts.join('\n')
 }
 
-for (const [shape, key] of Object.entries(keys)) {
-  test(`a ${shape} key in an error message reaches PostHog masked`, () => {
-    captureException(new CodexTurnFailedError(`Missing environment variable: \`${key}\`.\n\n`), {
-      source: 'agent.trigger.request',
-    })
-
-    const error = lastSent()
-
-    expect(error.name).toBe('CodexTurnFailedError')
-    expect(error.message).toStartWith('Missing environment variable: `[REDACTED:')
-    expect(error.message).not.toContain(key)
-    expect(error.stack ?? '').not.toContain(key)
-    expect(error.stack ?? '').toContain('[REDACTED:')
-  })
-}
-
-test('the cause chain is redacted too', () => {
-  const root = new Error(`upstream said ${keys.legacy}`)
-  const outer = new Error('request failed', { cause: new Error('wrapped', { cause: root }) })
-
-  captureException(outer, { source: 'http.request' })
-
-  const error = lastSent()
-  const cause = error.cause as Error
-  const rootCause = cause.cause as Error
-
-  expect(error.message).toBe('request failed')
-  expect(cause.message).toBe('wrapped')
-  expect(rootCause.message).not.toContain(keys.legacy)
-  expect(rootCause.stack ?? '').not.toContain(keys.legacy)
-})
-
-test('a non-Error value is described and redacted', () => {
-  captureException(`plain rejection ${keys.serviceAccount}`, { source: 'http.request' })
-  expect(sentText()).not.toContain(keys.serviceAccount)
-
-  sent.length = 0
-  captureException({ detail: `object rejection ${keys.project}` }, { source: 'http.request' })
-  expect(sentText()).not.toContain(keys.project)
-})
-
-test('the original error is left untouched', () => {
-  const original = new Error(`kept for the caller ${keys.legacy}`)
+test('an error reaches PostHog with its type and frames, not what it quotes', () => {
+  const original = new TypeError(QUOTED, { cause: new RangeError(QUOTED) })
 
   captureException(original, { source: 'http.request' })
-  expect(lastSent().message).not.toContain(keys.legacy)
-  expect(original.message).toContain(keys.legacy)
+
+  expect(sentText()).not.toContain('fake')
+  expect(sentText()).toContain('TypeError\nMessage not reported\n')
+  expect(sentText()).toContain('RangeError\nMessage not reported\n')
+  expect(sentText()).toMatch(/\n {4}at .*\.ts:\d+:\d+/)
+  expect(original.message).toBe(QUOTED)
 })
 
-test('ordinary messages keep their text and name', () => {
-  captureException(new TypeError('socket hang up'), { source: 'http.request' })
+test('a thrown value that is not an error sends none of it', () => {
+  captureException({ body: QUOTED }, { source: 'http.request' })
+  expect(sentText()).toContain('Non-Error value thrown')
+  expect(sentText()).not.toContain('fake')
+})
 
-  const error = lastSent()
+test('a server error sends no message in its properties either', async () => {
+  const log = spyOn(console, 'error').mockImplementation(() => null)
+  const app = new Hono()
 
-  expect(error.name).toBe('TypeError')
-  expect(error.message).toBe('socket hang up')
+  spy.mockClear()
+  app.onError(errorHandler)
+  app.get('/', () => {
+    throw new Error(QUOTED, { cause: new Error(QUOTED) })
+  })
+
+  try {
+    await app.request('/')
+
+    expect(spy.mock.calls[0]?.[2]).toMatchObject({ source: 'http.request', status: 500 })
+    expect(JSON.stringify(spy.mock.calls[0]?.[2])).not.toContain('fake')
+  } finally {
+    log.mockRestore()
+  }
 })
 
 test('a cyclic cause chain reaches PostHog bounded', () => {
-  const a = new Error(`a ${keys.legacy}`)
-  const b = new Error('b', { cause: a })
+  const a = new Error('a')
 
-  a.cause = b
+  a.cause = new Error('b', { cause: a })
   captureException(a, { source: 'http.request' })
 
   // Walk at most 50 links so an unbounded chain fails instead of hanging.
   const chain: Error[] = []
 
-  for (let error: unknown = lastSent(); error instanceof Error && chain.length < 50;) {
+  for (let error: unknown = sent[0]; error instanceof Error && chain.length < 50;) {
     chain.push(error)
     error = error.cause
   }
   expect(chain).toHaveLength(6)
-  for (const error of chain) expect(error.message).not.toContain(keys.legacy)
 })
 
 test('reports record the request path by the same rule as a trace', async () => {
@@ -161,5 +127,61 @@ test('reports record the request path by the same rule as a trace', async () => 
   } finally {
     events.mockRestore()
     error.mockRestore()
+  }
+})
+
+test('a message changed after the stack was read sends no line of the old one', () => {
+  const error = new Error('first\n    at fake-secret (/fake/file.js:1:2)')
+
+  expect(error.stack).toContain('fake-secret')
+  error.message = 'changed'
+  captureException(error, { source: 'http.request' })
+
+  expect(sentText()).not.toContain('fake')
+})
+
+test('a stack that is not a string does not stop the report', () => {
+  const error = new Error('boom')
+
+  Object.assign(error, { stack: 42 })
+  captureException(error, { source: 'http.request' })
+
+  expect(sentText()).toContain('Error\nMessage not reported')
+})
+
+test('the lines around a frame are not read into the report', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'frames-'))
+  const file = join(folder, 'thrown.js')
+
+  writeFileSync(file, 'const note = "fake-source-line"\n')
+  const bodies: Promise<string>[] = []
+  const request = spyOn(globalThis, 'fetch').mockImplementation((async (
+    _url: unknown,
+    init?: RequestInit,
+  ) => {
+    bodies.push(sentBody(init?.body))
+
+    return new Response('{}')
+  }) as typeof fetch)
+
+  spy.mockRestore()
+
+  try {
+    const error = new Error('boom')
+
+    error.stack = `Error: boom\n    at run (${file}:1:1)`
+    captureException(error, { source: 'http.request' })
+    let body = ''
+
+    // Other events can be sent first.
+    while (!body.includes('$exception_list')) {
+      await Bun.sleep(20)
+      body = (await Promise.all(bodies)).join('')
+    }
+
+    expect(body).not.toMatch(/context_line|fake-source-line/)
+  } finally {
+    rmSync(folder, { recursive: true })
+    request.mockRestore()
   }
 })

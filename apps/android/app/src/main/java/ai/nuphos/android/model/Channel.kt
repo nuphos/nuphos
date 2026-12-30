@@ -21,12 +21,16 @@ data class ChannelAgent(val sessionId: String, val title: String = "", val owner
     companion object {
         /**
          * The strip above the composer while a Bot's own chat has its computer offline, in the Task's words,
-         * as on Desktop. A group chat says nothing: its members show whether each Bot can reply, and only
+         * as on Desktop, or its agent not available on a connected one, in the backend's words. A group chat says nothing: its members show whether each Bot can reply, and only
          * a Bot's owner can bring it back.
          */
         fun offlineStrip(agents: List<ChannelAgent>, botId: String?): String? {
-            val away = agents.any { it.sessionId == botId && it.presence?.state == "offline" && it.presence.reason == "computer_offline" }
-            return if (away) Words(R.string.convtext_runtime_offline) else null
+            val presence = agents.firstOrNull { it.sessionId == botId }?.presence?.takeIf { it.state == "offline" }
+            return when (presence?.reason) {
+                "computer_offline" -> Words(R.string.convtext_runtime_offline)
+                "agent_unavailable" -> presence.note()
+                else -> null
+            }
         }
     }
 }

@@ -379,11 +379,11 @@ class TeamBoardsFixtureDeviceTest {
         fun state() = compose.runOnUiThread {
             "scrollY=${web.scrollY} height=${web.height} contentHeight=${web.contentHeight} canScrollDown=${web.canScrollVertically(1)}"
         }
-        // The page is scrolled once it is laid out taller than the view, and asked again only while it has not moved.
+        // Ask once, when the page is laid out taller than the view: each pageDown restarts the smooth scroll, so
+        // asking again before it has moved can hold the page at its top.
         runCatching { compose.waitUntil(15_000) { compose.runOnUiThread { web.canScrollVertically(1) } } }
-        runCatching {
-            compose.waitUntil(15_000) { compose.runOnUiThread { if (web.scrollY == 0) web.pageDown(true); web.scrollY > web.height } }
-        }
+        compose.runOnUiThread { web.pageDown(true) }
+        runCatching { compose.waitUntil(15_000) { compose.runOnUiThread { web.scrollY > web.height } } }
         assertTrue("The Board scrolled well away from its top (${state()})", compose.runOnUiThread { web.scrollY > web.height })
         val bottom = compose.runOnUiThread { web.scrollY }
         val title = compose.onNodeWithText("Q4 Release Readiness")

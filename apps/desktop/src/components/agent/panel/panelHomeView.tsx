@@ -53,6 +53,7 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
   const { importSession } = useLocalSessionImport({
     teamId,
     runtime: newConversationRuntime,
+    permissionMode: defaultPermissionMode,
     openConversation: c.openConversation,
   })
 

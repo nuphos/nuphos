@@ -6,7 +6,7 @@ import { logError } from '@/lib/observability'
 import { postedSince } from './channel-unanswered'
 import { markChannelRead, unmarkChannelRead } from './db/channel-cursor'
 import { newestPost } from './channel-newest-post'
-import { channelNotice, noticeChannelId } from './db/channel-notes'
+import { channelNotice, inlinePost, noticeChannelId } from './db/channel-notes'
 import { readChannelMessages } from './db/channels'
 import { agentConversations } from './db/shared'
 import {
@@ -235,9 +235,12 @@ function channelPage(page: Awaited<ReturnType<typeof readChannelMessages>>): str
   return JSON.stringify(
     {
       ...page,
-      messages: page.messages.map(({ uploads, ...message }) =>
-        uploads ? { ...message, files: uploads.length } : message,
-      ),
+      messages: page.messages.map(({ uploads, ...message }) => ({
+        ...message,
+        text: inlinePost(message.text, message.index),
+        ...(message.replyTo ? { replyTo: inlinePost(message.replyTo, message.index) } : {}),
+        ...(uploads ? { files: uploads.length } : {}),
+      })),
       note:
         [
           page.note,

@@ -12,7 +12,6 @@ export type { ArchiveActor } from './archive-log'
 
 const restore = (actor: ArchiveActor, via?: string) => ({
   $unset: { archivedAt: '' as const },
-  $set: { archiveRestoredAt: new Date() },
   $inc: { sessionHomeEpoch: 1 },
   $push: pushArchiveLog(false, actor, via),
 })

@@ -317,3 +317,29 @@ test('the next sweep finishes a trim that was cut short', async (t) => {
   assert.equal(existsSync(leftover), false)
   assert.equal(existsSync(busy), true)
 })
+
+// Restoring a Task raises its home's generation, and so its folder's name.
+test('homes of a restored Task are trimmed and removed like any other', async (t) => {
+  if (!sweepable) return t.skip('Homes are only swept on Linux and macOS')
+  const host = runtime(t)
+  const restored = (actor) =>
+    nuphosSessionHomeEnv(
+      {
+        NUPHOS_SESSION_ID: 'restored',
+        NUPHOS_SESSION_HOME_EPOCH: '1',
+        NUPHOS_SESSION_ACTOR: actor,
+      },
+      host,
+    ).HOME
+  const homes = [restored(), restored('teammate')]
+  for (const dir of homes) {
+    put(join(dir, 'repo/package-lock.json'))
+    put(join(dir, 'repo/node_modules/dep/index.js'))
+    age(dir, 1)
+  }
+  await nuphosSweepSessionHomes(host.root, { diskFull: true, pauseMs: 0 })
+  for (const dir of homes) assert.equal(existsSync(join(dir, 'repo/node_modules')), false, dir)
+  for (const dir of homes) age(dir, 8)
+  await nuphosSweepSessionHomes(host.root, { diskFull: false, pauseMs: 0 })
+  for (const dir of homes) assert.equal(existsSync(dir), false, dir)
+})

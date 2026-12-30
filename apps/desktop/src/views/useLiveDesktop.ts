@@ -100,6 +100,9 @@ export function useLiveDesktop(
             channel,
             picture,
             () => {
+              // Paused, noVNC may never draw, and waiting for it would drop this connection.
+              stopWaiting()
+              opened()
               channel.paused = true
               liveRef.current = true
               rfb.viewOnly = true

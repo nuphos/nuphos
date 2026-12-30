@@ -138,6 +138,9 @@ sealed class ChatRow {
             shownReactions: (ChatMessage) -> List<MessageReaction> = { it.reactions },
         ): List<ChatRow> {
             val rows = mutableListOf<ChatRow>()
+            // A refusal calls the computer offline whichever it is: say why the agent is not there instead.
+            @Suppress("NAME_SHADOWING")
+            val error = if (presence is ComputerPresence.Unavailable && error == Words(R.string.convtext_runtime_offline)) presence.reason else error
             // Only a citation a row actually shows hides the card: a part still streaming stays Markdown.
             val cited = messages.withIndex().filter { it.value.role == ChatMessage.Role.Assistant }.flatMap { (index, message) ->
                 message.parts.filterIsInstance<ChatPart.Text>().filterNot { streaming(isStreaming && index == messages.lastIndex, it) }
@@ -221,6 +224,7 @@ sealed class ChatRow {
             else if (!isStreaming && !runtimeTurnActive && !sendQueued) when (presence) {
                 // Said before the message goes, with the way on: another runtime.
                 ComputerPresence.Offline -> rows += Hint("runtime-offline", Words(R.string.convtext_runtime_offline), true)
+                is ComputerPresence.Unavailable -> rows += Hint("runtime-offline", presence.reason, true)
                 // Sending resumes a paused Box, so nothing points away from it.
                 is ComputerPresence.Paused -> rows += Hint("runtime-paused", Words(R.string.convtext_runtime_paused, presence.label), false)
                 // A starting Box comes online by itself, so nothing points away from it either.

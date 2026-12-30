@@ -1,7 +1,7 @@
 // A URL carried inside another arrives percent-encoded: `%3D` for `=`, `%253D` one level deeper.
 // The rules also read each level decoded, and map each range back, so redaction still edits the
 // original string.
-import type { ScanView } from './scan-view'
+import type { ScanView } from './scan-view.ts'
 
 // ASCII only: the rest are bytes of UTF-8, and `%A0` read alone is a space that would end a value.
 const ONCE = /%([0-7][0-9a-f])/gi

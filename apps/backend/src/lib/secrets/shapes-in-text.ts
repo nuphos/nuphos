@@ -1,5 +1,5 @@
-import type { SecretFinding } from './scan-merge'
-import type { Range } from './token-start'
+import type { SecretFinding } from './scan-merge.ts'
+import type { Range } from './token-start.ts'
 
 export type NuphosFinding = { kind: string; range: Range }
 
