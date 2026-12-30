@@ -35,12 +35,38 @@ let sendDiagnostics = false
 let crashpadApi: string | undefined
 const sendsUsage = () => sendDiagnostics && isNuphosCloud()
 
-/** On only when the user turned it on. */
-function readSendDiagnostics(): boolean {
+/** What the user chose, or undefined when they never touched the switch. */
+function readChoice(): boolean | undefined {
   try {
-    return (JSON.parse(readFileSync(settingFile(), 'utf8')) as { send?: unknown }).send === true
+    const { send } = JSON.parse(readFileSync(settingFile(), 'utf8')) as { send?: unknown }
+
+    return typeof send === 'boolean' ? send : undefined
   } catch {
-    return false
+    return undefined
+  }
+}
+
+/** On only when the user turned it on. */
+const readSendDiagnostics = (): boolean => readChoice() === true
+
+/** Tells the backend this computer's choice, so its own usage analytics follow it. */
+async function reportUsageData(): Promise<void> {
+  const send = readChoice()
+  const { api, token, signal } = authSession.context()
+
+  if (send === undefined || !token) return
+  try {
+    const res = await fetch(`${api}/auth/usage-data`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId: readDeviceIdentity().deviceId, send }),
+      signal,
+    })
+
+    // A backend from before this setting reached it; the next launch tries again.
+    if (!res.ok) console.warn('[usage-data] report failed', res.status)
+  } catch (error) {
+    console.warn('[usage-data] report failed', error)
   }
 }
 
@@ -65,6 +91,7 @@ export function setSendDiagnostics(value: unknown): boolean {
   mkdirSync(app.getPath('userData'), { recursive: true })
   writeFileSync(settingFile(), JSON.stringify({ send: value }), { mode: 0o600 })
   changeSendDiagnostics(value)
+  void reportUsageData()
 
   return value
 }
@@ -114,6 +141,8 @@ export function watchCrashes(): void {
   })
   authSession.subscribe((next, prev) => {
     if (next.api !== prev.api) changeSendDiagnostics(sendDiagnostics)
+    // Each sign-in, and so each launch: installs that already had it off are reported too.
+    if (next.token !== prev.token) void reportUsageData()
   })
   // uncaughtExceptionMonitor (not uncaughtException) observes the crash WITHOUT
   // suppressing Node's default print-stack-and-exit behavior.

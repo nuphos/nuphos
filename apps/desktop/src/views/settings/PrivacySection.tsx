@@ -35,7 +35,7 @@ export function PrivacySection() {
           </div>
           <p className="mt-1 text-[12px] text-tertiary">
             {t(
-              'Off unless you turn it on. Helps us find and fix problems. Crash reports include the app version, system details and a memory snapshot of the app when it crashed, which can contain its environment variables and fragments of on-screen content. Usage data covers how features are used. Crash reports are deleted 7 days after they are received. Turning this off stops both right away; after you turn it on, crash reports start once Nuphos restarts. Saved on this computer only.',
+              'Off unless you turn it on. Helps us find and fix problems. Crash reports include the app version, system details and a memory snapshot of the app when it crashed, which can contain its environment variables and fragments of on-screen content. Usage data covers how features are used. Crash reports are deleted 7 days after they are received. Turning this off stops both right away; after you turn it on, crash reports start once Nuphos restarts. Saved on this computer. If you turn it off, Nuphos servers also stop usage analytics for your account.',
             )}
           </p>
         </div>

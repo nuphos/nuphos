@@ -29,7 +29,7 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
 const AGENT_DENIED: [RegExp, RegExp][] = [
   [/./, /^\/auth\/cli-tokens(\/|$)/],
   [/./, /^\/auth\/account-deletion/],
-  [/^(PUT|PATCH|DELETE)$/, /^\/auth\/(me|ai-consent)(\/|$)/],
+  [/^(PUT|PATCH|DELETE)$/, /^\/auth\/(me|ai-consent|usage-data)(\/|$)/],
   [/./, /^\/push\//],
   [/./, /^\/agent\/devices(\/|$)/],
   // Restarting a computer's Nuphos Desktop ends every agent on it: its person only.

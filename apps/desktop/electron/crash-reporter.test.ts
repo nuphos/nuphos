@@ -265,3 +265,53 @@ test('an unhandled rejection is reported with the app version', async () => {
     { error: reason, properties: { kind: 'unhandled_rejection', current_version: '9.8.7' } },
   ])
 })
+
+test('the backend learns an explicit usage data choice on sign-in and on every change', async () => {
+  const { authSession } = await import('./auth-session.ts')
+  const calls: { url: string; auth: string | undefined; body: unknown }[] = []
+
+  mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    calls.push({
+      url,
+      auth: (init.headers as Record<string, string>).Authorization,
+      body: JSON.parse(String(init.body)),
+    })
+
+    return new Response('{}')
+  })
+  const sent = () => {
+    const unique = [...new Set(calls.map((call) => JSON.stringify(call)))]
+
+    calls.length = 0
+
+    return unique.map((call) => JSON.parse(call) as (typeof calls)[number])
+  }
+  const expected = (send: boolean) => [
+    {
+      url: `${SELF_HOSTED}/auth/usage-data`,
+      auth: 'Bearer token-1',
+      body: { deviceId: 'hardware-uuid-1234', send },
+    },
+  ]
+
+  // Never touched: nothing is reported.
+  const { setSendDiagnostics } = await launch()
+
+  authSession.set('token-0', 'user-0')
+  assert.deepEqual(sent(), [])
+  authSession.set(null, null)
+
+  // Turned off before this version: reported at the next sign-in, which includes each launch.
+  writeFileSync(settingFile, JSON.stringify({ send: false }))
+  authSession.set('token-1', 'user-1')
+  assert.deepEqual(sent(), expected(false))
+
+  setSendDiagnostics(true)
+  assert.deepEqual(sent(), expected(true))
+  setSendDiagnostics(false)
+  assert.deepEqual(sent(), expected(false))
+
+  authSession.set(null, null)
+  assert.deepEqual(sent(), [])
+  mock.restoreAll()
+})

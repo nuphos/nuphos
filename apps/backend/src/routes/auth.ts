@@ -24,9 +24,9 @@ import {
 import { clientIp, signInSource } from '@/lib/request-origin'
 import { zv } from '@/lib/validate'
 import * as authMiddleware from '@/middleware/auth' // per request: see auth.late-binding.test.ts
-import { authAIConsent } from '@/routes/auth-ai-consent'
 import { authMcpConnections } from '@/routes/auth-mcp-connections'
 import { authMfa } from '@/routes/auth-mfa'
+import { authPrivacy } from '@/routes/auth-privacy'
 import { authSessions } from '@/routes/auth-sessions'
 import { socialAuth } from '@/routes/auth-social'
 import { createRouter } from '@/routes/registry/router'
@@ -42,7 +42,7 @@ router.include(socialAuth)
 router.include(authSessions)
 router.include(authMcpConnections)
 router.include(authMfa)
-router.include(authAIConsent)
+router.include(authPrivacy)
 
 router.handle('auth.me.list', requireAuth, (c) => {
   const cliToken = c.get('cliToken')

@@ -42,6 +42,8 @@ enum AccountAPI {
 
     /// The token the email sign-in hands out.
     nonisolated(unsafe) static var signInToken = ""
+    nonisolated(unsafe) static var usageData: [String] = []
+    static func setUsageData(_ send: Bool, deviceID: String, token: String) async { usageData.append("\(token) \(deviceID) \(send)") }
     /// Set, the email sign-in asks for this two-factor challenge instead.
     nonisolated(unsafe) static var mfaChallenge: String?
 
@@ -81,6 +83,7 @@ final class Analytics {
     static let shared = Analytics()
     func identify(_ user: NuphosUser) {}
     func reset() {}
+    var usageDataChoice: (send: Bool, deviceID: String)?
     func track(_ event: String, teamID: String? = nil, properties: [String: Any] = [:]) {}
 }
 

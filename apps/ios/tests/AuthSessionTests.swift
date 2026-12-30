@@ -5,6 +5,7 @@ import Foundation
 @main @MainActor struct AuthSessionTests {
     static func main() async {
         await aCachedHomeReceivesVerifiedSharingOwner()
+        await aSignInReportsTheUsageDataChoice()
         await newIdentityWaitsForPushCleanup()
         await aLateConsentCannotGrantAnotherAccount()
         await anOlderNoticeFromTheBackendStillLetsTheUserAgree()
@@ -58,6 +59,17 @@ import Foundation
         await signIn(session, as: "bob")
         precondition(session.user?.id == "u-bob", "a sign-in after the unlock must not be refused")
         precondition(session.savedAccounts.accounts.count == 2, "a sign-in after the unlock must keep the saved accounts")
+    }
+
+    private static func aSignInReportsTheUsageDataChoice() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        Analytics.shared.usageDataChoice = (false, "installation")
+        AccountAPI.usageData = []
+        await signIn(AuthSession(), as: "alice")
+        while AccountAPI.usageData.isEmpty { await Task.yield() }
+        precondition(AccountAPI.usageData.first == "alice installation false", "an earlier choice is sent on sign-in")
+        Analytics.shared.usageDataChoice = nil
     }
 
     private static func aLockedRegistryRefusesASignInWithItsReason() async {

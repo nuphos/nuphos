@@ -22,6 +22,7 @@ final class AuthSession {
             switch state {
             case .signedIn(let user):
                 Analytics.shared.identify(user)
+                reportUsageData()
                 if aiConsentAccepted, let version = aiConsentVersion {
                     LaunchCache.write(LaunchCache.User(user: user, aiConsentVersion: version))
                 }
@@ -30,6 +31,12 @@ final class AuthSession {
             }
         }
     }
+    /// Sent on every sign-in and launch too, so a choice made earlier or offline arrives.
+    func reportUsageData() {
+        guard let token, let choice = Analytics.shared.usageDataChoice else { return }
+        Task { await AccountAPI.setUsageData(choice.send, deviceID: choice.deviceID, token: token) }
+    }
+
     private(set) var sharingLoginID: UUID?
     private(set) var token: String?
     private(set) var aiConsentAccepted = false
