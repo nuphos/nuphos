@@ -12,7 +12,8 @@ import type { SecretFinding } from '../secrets/scan-merge.ts'
 const WORDS = /^[a-z_](?:[A-Z]?[a-z_]|-(?!-))*$/
 const FIRST_LETTERS = /^A[KS]?I?A?$/
 const NEW_WORD = /^[A-Z][a-z]+(?:[A-Z][a-z]{2,})*$/
-const NOT_IN_KEY = /[^\w+/=-]/
+// A path is read by its last part. A key held from before a slash is longer than that part.
+const NOT_IN_KEY = /[^\w+=-]/
 const OPENINGS = ARRIVING_TOKENS.flatMap((token) => token.openings ?? [])
 
 /** Whether `word` begins as a key does. `sk-` alone also begins words, such as `sk-learn`. */
@@ -22,6 +23,9 @@ const beginsAsKey = (word: string): boolean =>
 const RUN = /^[\w+/=-]*/
 // A key's random part has a digit well before this.
 const UNDECIDED_CHARS = 64
+// A JWT Nuphos signs, from its header and on into what it says, up to the end of the text. Its
+// header alone tells nothing. A skills token needs no such rule: it is found without its end.
+const JWT_SO_FAR = /eyJhbGciOiJ[IF]UzI1Ni[\w-]*\.[\w.-]+$/
 // The most text that waits for it, with the invisible characters among them, as for any key.
 const UNDECIDED_RAW_CHARS = 8192
 
@@ -83,11 +87,20 @@ export function keyShapeReader(
   }
   // A key without a digit is told from words by being complete.
   const endsKey = (next: string) => !redacted(sent + next).startsWith(sent)
+  /** The keys in `raw`, after which nothing follows: also a JWT that is cut short there. */
+  const lastKeys = (raw: string): SecretFinding[] => {
+    const keys = findTokenShapesSync(raw, joined, shapesIn)
+    const from = JWT_SO_FAR.exec(raw)?.index
+
+    return from === undefined || keys.some(({ range: [, to] }) => to > from)
+      ? keys
+      : [...keys, { kind: 'jwt', range: [from, raw.length] }]
+  }
   const flush = () => {
     if (early && !endsKey(held)) forget()
     const raw = sent + held
 
-    if (held) keep(raw, findTokenShapesSync(raw, joined, shapesIn))
+    if (held) keep(raw, lastKeys(raw))
     held = ''
     forget()
   }

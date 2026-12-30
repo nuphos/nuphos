@@ -64,6 +64,14 @@ const TOKEN_ENDINGS = Array.from(new Set(ARRIVING_TOKENS.map((token) => token.bo
 
   return { char: charsIn(new RegExp(body)), pattern: atTokenStart(pattern), back: OPENING_CHARS }
 })
+// Those that may also begin inside a word.
+const IN_WORD_ENDINGS = ARRIVING_TOKENS.filter((token) => token.inWord).map(
+  ({ body, openings = [] }): Ending => ({
+    char: charsIn(new RegExp(body)),
+    pattern: new RegExp(`(?:${opened(openings, body + '*', 3)})$`, 'gu'),
+    back: OPENING_CHARS,
+  }),
+)
 // The same tokens joined by an underscore to a name in front of them.
 const NAMED_ENDINGS = TOKEN_ENDINGS.flatMap((ending) => {
   const pattern = afterName(ending.pattern)
@@ -122,7 +130,9 @@ function namedEndingIn(text: string, ending: Ending): RegExpExecArray | null {
 /** Where a key without a name in front of it may begin at the end of `text`. */
 function unjoinedStart(text: string): number {
   return Math.min(
-    ...TOKEN_ENDINGS.map((ending) => endingIn(text, ending)?.index ?? text.length),
+    ...[...TOKEN_ENDINGS, ...IN_WORD_ENDINGS].map(
+      (ending) => endingIn(text, ending)?.index ?? text.length,
+    ),
     endingIn(text, NAMED_ENDING)?.indices?.[1]?.[0] ?? text.length,
   )
 }
@@ -201,7 +211,7 @@ export function shapeGoesOn(
     nameGoesOn(from, to) || pemGoesOn(from, to) || escapeGoesOn(from, to)
 
   return (
-    pending <= before.length ||
+    pending < before.length ||
     !shown.startsWith(before) ||
     goesOn(before, text) ||
     goesOn(withoutHidden(before), withoutHidden(text))

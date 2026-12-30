@@ -57,7 +57,13 @@ export function opened(openings: string[], body: string, least = 2): string {
 }
 
 /** One or more tokens that may still be arriving, as `source`; what follows the opening is `body`. */
-export type ArrivingToken = { source: string; body: string; openings?: string[] }
+export type ArrivingToken = {
+  source: string
+  body: string
+  openings?: string[]
+  /** It may also begin inside a word, told by its first three characters: many end in two. */
+  inWord?: boolean
+}
 
 /** A token that begins with one of `openings` and goes on with characters of the class `body`. */
 export function arriving(openings: string[], body: string, repeat = '*'): ArrivingToken {
