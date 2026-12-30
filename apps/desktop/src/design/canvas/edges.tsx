@@ -76,7 +76,12 @@ export function FlowLinkEdge({
               onChange={(e) => setDraft(e.target.value)}
               onBlur={finish}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') finish()
+                if (
+                  e.key === 'Enter' &&
+                  !e.nativeEvent.isComposing &&
+                  e.nativeEvent.keyCode !== 229
+                )
+                  finish()
                 if (e.key === 'Escape' && !isImeEscape(e.nativeEvent)) setEditing(false)
                 e.stopPropagation()
               }}
