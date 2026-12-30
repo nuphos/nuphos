@@ -55,6 +55,20 @@ export function cutToken(text: string): number {
   return text.length
 }
 
+/**
+ * The end of `text` that the next words could make a token of. Once cutToken has let `text` go,
+ * that is only a few characters every such token begins with.
+ */
+export function openBeginning(text: string): string {
+  for (let at = lastRun(text); at < text.length; at++) {
+    const tail = text.slice(at)
+
+    if (BEGINNINGS.some(([start]) => start.startsWith(tail))) return tail
+  }
+
+  return ''
+}
+
 /** Where a token may still be arriving at the end of `text`; text.length when none can. */
 export function unfinishedToken(text: string): number {
   const run = lastRun(text)
