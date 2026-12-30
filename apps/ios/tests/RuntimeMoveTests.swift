@@ -30,7 +30,13 @@ private final class Backend: URLProtocol, @unchecked Sendable {
         let parts = url.pathComponents
         var status = 404
         var body = "{}"
-        if request.httpMethod == "POST", url.path.hasSuffix("/agent/chat") {
+        if request.httpMethod == "GET", parts.last == "empty" {
+            status = 200
+            body = """
+            {"sessionId":"empty","teamId":"team","title":"empty","isOwner":true,"readOnly":false,"messagesFirstIndex":0,
+             "agentRuntime":"claude-code","runtimeId":"claude","runtimeLabel":"Claude Code","messages":[]}
+            """
+        } else if request.httpMethod == "POST", url.path.hasSuffix("/agent/chat") {
             let data = request.httpBody ?? request.httpBodyStream.map(Self.read) ?? Data()
             let sent = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["runtimeId"] as? String ?? ""
             DispatchQueue.main.sync { Self.sends.append(sent) }
@@ -127,6 +133,14 @@ enum RuntimeMoveTests {
         check(chat.sessionConfig?.model?.currentValue == "codex-model",
               "The old agent's read replaced the model with \(chat.sessionConfig?.model?.currentValue ?? "blank")")
 
+        // A stored chat with no messages yet, such as a Task whose prompt is
+        // queued for its computer, still moves on the server.
+        let empty = ChatSession(token: "token", teamId: "team", sessionId: "empty", title: "empty")
+        await empty.load()
+        check(empty.isNew && empty.runtimeId == "claude", "The empty chat did not load")
+        do { try await empty.move(to: codex) } catch { check(false, "Moving an empty chat failed: \(error)") }
+        check(Backend.moves == 2, "Moving a stored chat with no messages did not ask the server")
+
         // A new chat whose first message was refused: the server has no
         // conversation to move, so the switch is local and Retry sends it.
         let claude = try! JSONDecoder().decode(RuntimeInstance.self, from: Data(#"{"id":"claude","provider":"claude-code","label":"Claude Code","status":"active","kind":"cloud"}"#.utf8))
@@ -136,7 +150,7 @@ enum RuntimeMoveTests {
         for _ in 0..<200 where fresh.failedSubmission == nil { try? await Task.sleep(for: .milliseconds(25)) }
         check(AgentChatAPI.switchRuntimeErrors.contains(fresh.error ?? ""), "The refused send says \(fresh.error ?? "nothing")")
         do { try await fresh.move(to: codex) } catch { check(false, "Switching a new chat failed: \(error)") }
-        check(Backend.moves == 1, "Switching a new chat asked the server to move it")
+        check(Backend.moves == 2, "Switching a new chat asked the server to move it")
         check(fresh.error == nil, "After the switch the chat still says \(fresh.error ?? "")")
         fresh.retryFailed()
         for _ in 0..<200 where Backend.sends.count < 2 { try? await Task.sleep(for: .milliseconds(25)) }

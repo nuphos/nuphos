@@ -810,7 +810,7 @@ final class ChatSession {
     func move(to target: RuntimeInstance) async throws {
         guard canManage else { throw NuphosAPI.Failure.http(403, message: "Only the task owner can move it.") }
         // The server has no conversation yet (its first message was refused): the next send binds it.
-        if isNew && !isBot {
+        if isNew && !isBot && runtimeId == nil {
             runtime = target
             initialSessionConfig = nil
             initialModelTitle = nil
