@@ -152,7 +152,11 @@ export async function persistInterruptedPreviewTurn(args: {
   emit: (frame: Record<string, unknown>) => void
 }): Promise<void> {
   const { run, sessionId, teamId, userId } = args
-  const interruption = classifyPreviewInterruption(args.error, run.abortController.signal.aborted)
+  const interruption = classifyPreviewInterruption(
+    args.error,
+    run.abortController.signal.aborted,
+    args.provider,
+  )
   const part = {
     ...turnInterruptedPart(`${run.streamId}:interrupted`, interruption),
     ...(args.diagnostics ? { diagnostics: args.diagnostics } : {}),
