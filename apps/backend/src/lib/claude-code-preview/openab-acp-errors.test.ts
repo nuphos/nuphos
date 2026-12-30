@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { AppError } from '@/lib/errors'
 
+import { CodexTurnFailedError } from './codex-turn-failure'
 import {
   acpErrorCode,
   claudeNotice,
@@ -67,6 +68,17 @@ describe('outOfUsageUntilReset', () => {
         ),
       ),
     ).toBe(false)
+  })
+
+  test('Codex at an API spend limit is out of usage', () => {
+    for (const scope of ['key', 'project', 'organization']) {
+      const notice = `Your API ${scope} has reached its spend limit.`
+      // codex-acp 1.1.4 streams it as text and answers `end_turn`.
+      const failed = new CodexTurnFailedError(`${notice}\n\n`)
+
+      expect(turnFailureCause(failed)).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(failed)).toBe(notice)
+    }
   })
 
   test('Codex out of API quota is out of usage with no reset, compacting or not', () => {
