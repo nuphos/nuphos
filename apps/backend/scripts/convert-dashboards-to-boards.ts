@@ -10,8 +10,16 @@
 //
 // Deploy first: a Board runner that can store a result as large as a panel's
 // (#9039), without which a runner's first failure drops a copied result over
-// 16 KiB; and home page runner cards, which the moved pins become. A desktop
-// older than those does not show them.
+// 16 KiB; and a backend with home page runner cards (#9150), which the moved
+// pins become. An older backend still reads a moved layout but refuses every
+// later save of it (400), and an older desktop does not show the moved pins.
+//
+// Pins move only with a conversion. A Dashboard converted by a version of this
+// script that did not move pins is skipped, so its pins stay on panels that no
+// longer refresh: pin the Board's runners by hand, or undo and convert again,
+// which drops changes made to the Board since. A desktop with the home page
+// already open saves its whole layout, so its next change puts the old panel
+// pins back, and a rerun does not move them again.
 //
 // A Dashboard made private after its transaction started stays a team Board:
 // delete that Board. To undo a run, delete the converted Boards' documents from
