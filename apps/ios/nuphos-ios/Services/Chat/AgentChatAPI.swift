@@ -78,7 +78,7 @@ enum AgentChatAPI {
     }
 
     /// Why a transcript PUT was accepted without being stored.
-    enum TranscriptSkip: String { case serverAuthoritative = "server_authoritative", slackBound = "slack_bound" }
+    enum TranscriptSkip: String { case serverAuthoritative = "server_authoritative", slackBound = "slack_bound", stale }
 
     /// `PUT /agent/conversations/:id/transcript` — delete-absent sync.
     /// Throws `Conflict.transcriptOutOfSync(storedMessageCount:)` on 409.

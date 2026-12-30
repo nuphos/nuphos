@@ -416,9 +416,7 @@ final class ChatSession {
             let observedAt = ProcessInfo.processInfo.systemUptime
             let detail = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId)
             if let shown, streaming || signature() != shown { return }
-            // A failed turn can leave a message the server never stored. It is only here, so it stays.
-            if shown != nil, error != nil, let sent = messages.last(where: { $0.role == .user })?.id,
-               !detail.messages.contains(where: { $0.id == sent }) { return }
+            if shown != nil, holdsMessage(missingFrom: detail) { return }
             fromDevice = false
             loadError = nil
             loadDenied = false
@@ -1208,7 +1206,8 @@ final class ChatSession {
         fromDevice = false
         let serverTotal = (detail.messagesFirstIndex ?? 0) + detail.messages.count
         let localTotal = baseIndex + messages.count
-        guard serverTotal >= localTotal, !detail.messages.isEmpty else { return }
+        // A longer history is not a newer one: the server can lack what was just sent here.
+        guard serverTotal >= localTotal, !detail.messages.isEmpty, !holdsMessage(missingFrom: detail) else { return }
 
         let serverBase = detail.messagesFirstIndex ?? 0
         let adopted: [ChatMessage]
@@ -1234,6 +1233,12 @@ final class ChatSession {
         if baseIndex != serverBase { baseIndex = serverBase }
         adoptRuntime(from: detail)
         lastSyncedSignature = signature()
+    }
+
+    /// A failed turn can leave a message the server never stored. It is only here, so it stays.
+    private func holdsMessage(missingFrom detail: AgentConversationDetail) -> Bool {
+        guard error != nil, let sent = messages.last(where: { $0.role == .user })?.id else { return false }
+        return !detail.messages.contains { $0.id == sent }
     }
 
     /// Desktop's Tab-to-accept guess; a phone offers it as a chip to tap.
@@ -1731,8 +1736,7 @@ final class ChatSession {
                 messages: wire, baseIndex: transcriptFullResend ? nil : (transcriptRebasedTo ?? baseIndex),
                 agentRuntime: binding?.provider.rawValue, runtimeId: binding?.id
             )
-            // Skipped is not stored.
-            if skipped != nil { transcriptOwnedByServer = true } else { lastSyncedSignature = sig }
+            synced(skipped, signature: sig)
         } catch AgentChatAPI.Conflict.transcriptOutOfSync(let stored) {
             if let stored, transcriptRebasedTo == nil, !transcriptFullResend {
                 transcriptRebasedTo = stored
@@ -1740,15 +1744,27 @@ final class ChatSession {
                 transcriptFullResend = true
             }
             // One retry with the adjusted base; give up quietly otherwise.
-            if (try? await AgentChatAPI.putTranscript(
-                token: token, teamId: teamId, sessionId: sessionId, title: title,
-                messages: wire, baseIndex: transcriptFullResend ? nil : transcriptRebasedTo
-            )) != nil {
-                lastSyncedSignature = sig
+            do {
+                let skipped = try await AgentChatAPI.putTranscript(
+                    token: token, teamId: teamId, sessionId: sessionId, title: title,
+                    messages: wire, baseIndex: transcriptFullResend ? nil : transcriptRebasedTo
+                )
+                synced(skipped, signature: sig)
+            } catch {
+                debugLog("transcript sync retry failed: \(error)")
             }
         } catch {
             // Best effort; the backend syncs its own copy at turn end.
             debugLog("transcript sync failed: \(error)")
+        }
+    }
+
+    /// Skipped is not stored.
+    private func synced(_ skipped: AgentChatAPI.TranscriptSkip?, signature: Int) {
+        switch skipped {
+        case nil: lastSyncedSignature = signature
+        case .stale: break
+        case .serverAuthoritative, .slackBound: transcriptOwnedByServer = true
         }
     }
 
