@@ -111,6 +111,14 @@ final class PeopleMentionUITests: XCTestCase {
         type("@p") // Four people, Launch planner and Sign-in helper.
         checkFirst("Six")
         shot("people-mention-largest-text")
+        let latest = app.buttons["chat.latest"]
+        if latest.exists {
+            XCTAssertGreaterThanOrEqual(latest.frame.minY, app.navigationBars.firstMatch.frame.maxY, "Scroll to latest is over the header")
+        }
+        let latest = app.buttons["chat.latest"]
+        if latest.exists {
+            XCTAssertGreaterThanOrEqual(latest.frame.minY, app.navigationBars.firstMatch.frame.maxY, "Scroll to latest is over the header")
+        }
         type("erson") // The people only.
         XCTAssertTrue(helper.waitForNonExistence(timeout: 5), "Typing did not narrow the list")
         checkFirst("Four")
