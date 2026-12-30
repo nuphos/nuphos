@@ -1,5 +1,6 @@
 import http from 'node:http'
 import https from 'node:https'
+import { Readable } from 'node:stream'
 import { nuphosProxyEnv } from './mcp-bridge-config.mjs'
 import { nuphosStreamReplyImages } from './reply-image-stream.mjs'
 
@@ -116,16 +117,12 @@ export function nuphosProxyFetch(url, options) {
     const request = transport.request(
       url,
       { ...rest, signal, timeout: 10_000, agent: new transport.Agent({ proxyEnv }) },
+      // As fetch, settle at the headers: a server may keep an event stream open.
       (response) => {
-        const chunks = []
-        response.on('data', (chunk) => chunks.push(chunk))
-        response.on('error', reject)
-        response.on('end', () =>
-          resolve({
-            ok: response.statusCode >= 200 && response.statusCode < 300,
-            json: async () => JSON.parse(Buffer.concat(chunks).toString('utf8')),
-          }),
-        )
+        const status = response.statusCode
+        const empty = status === 204 || status === 304
+        if (empty) response.resume()
+        resolve(new Response(empty ? null : Readable.toWeb(response), { status }))
       },
     )
     request.on('error', reject)

@@ -1048,52 +1048,63 @@ test('dsh opens the session once more without the MCP server that failed, and na
   )
 })
 
-test('OpenCode opens a session without an MCP server that never answers, and names it', async (t) => {
-  const authorizations = new Set()
-  const backend = createServer((request, response) => {
-    authorizations.add(request.headers.authorization)
-    if (request.url === '/silent') return
-    response.writeHead(request.url === '/expired' ? 401 : 200).end('{}')
+// A proxy moves the probe to node:http; a server on this computer is still reached directly.
+for (const proxy of [undefined, 'http://127.0.0.1:9'])
+  test(`OpenCode opens a session without an MCP server that never answers, and names it (${proxy ? 'proxy' : 'no proxy'})`, async (t) => {
+    const inherited = process.env.HTTP_PROXY
+    if (proxy) process.env.HTTP_PROXY = proxy
+    t.after(() => {
+      if (inherited === undefined) delete process.env.HTTP_PROXY
+      else process.env.HTTP_PROXY = inherited
+    })
+    const authorizations = new Set()
+    const backend = createServer((request, response) => {
+      authorizations.add(request.headers.authorization)
+      if (request.url === '/silent') return
+      if (request.url === '/expired') return response.writeHead(401).end('{}')
+      // A Streamable HTTP server may answer on an event stream it keeps open.
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.write('event: message\ndata: {}\n\n')
+    })
+    await new Promise((resolve) => backend.listen(0, '127.0.0.1', resolve))
+    t.after(() => {
+      backend.closeAllConnections()
+      backend.close()
+    })
+    const at = (name, path) => ({
+      type: 'http',
+      name,
+      url: `http://127.0.0.1:${backend.address().port}/${path}`,
+      headers: [{ name: 'Authorization', value: 'Bearer token' }],
+    })
+    await withShim(
+      'opencode',
+      async ({ call }) => {
+        await call('initialize', { protocolVersion: 1 })
+        // An error answer is an answer, and so is a refused connection: OpenCode is done with
+        // both at once.
+        const reply = await call('session/new', {
+          ...session('Be Nuphos.'),
+          mcpServers: [
+            at('Magnolia', 'silent'),
+            at('Linear', 'ok'),
+            at('Expired', 'expired'),
+            { type: 'http', name: 'Refused', url: 'http://127.0.0.1:9/mcp', headers: [] },
+          ],
+        })
+        assert.deepEqual(reply.result.opens, [['Linear', 'Expired', 'Refused']])
+        assert.deepEqual([...authorizations], ['Bearer token'])
+        const first = await call('session/prompt', {
+          sessionId: reply.result.sessionId,
+          prompt: [{ type: 'text', text: 'hi' }],
+        })
+        assert.match(first.result.prompt[0].text, /- Magnolia was not added: it did not answer /u)
+      },
+      ECHOING_MCP_AGENT,
+      undefined,
+      { mcpSilentMs: 500 },
+    )
   })
-  await new Promise((resolve) => backend.listen(0, '127.0.0.1', resolve))
-  t.after(() => {
-    backend.closeAllConnections()
-    backend.close()
-  })
-  const at = (name, path) => ({
-    type: 'http',
-    name,
-    url: `http://127.0.0.1:${backend.address().port}/${path}`,
-    headers: [{ name: 'Authorization', value: 'Bearer token' }],
-  })
-  await withShim(
-    'opencode',
-    async ({ call }) => {
-      await call('initialize', { protocolVersion: 1 })
-      // An error answer is an answer, and so is a refused connection: OpenCode is done with
-      // both at once.
-      const reply = await call('session/new', {
-        ...session('Be Nuphos.'),
-        mcpServers: [
-          at('Magnolia', 'silent'),
-          at('Linear', 'ok'),
-          at('Expired', 'expired'),
-          { type: 'http', name: 'Refused', url: 'http://127.0.0.1:9/mcp', headers: [] },
-        ],
-      })
-      assert.deepEqual(reply.result.opens, [['Linear', 'Expired', 'Refused']])
-      assert.deepEqual([...authorizations], ['Bearer token'])
-      const first = await call('session/prompt', {
-        sessionId: reply.result.sessionId,
-        prompt: [{ type: 'text', text: 'hi' }],
-      })
-      assert.match(first.result.prompt[0].text, /- Magnolia was not added: it did not answer /u)
-    },
-    ECHOING_MCP_AGENT,
-    undefined,
-    { mcpSilentMs: 500 },
-  )
-})
 
 test('dsh resumes a session without a failed MCP server whose name it rewrote', async () => {
   await withShim(
