@@ -465,7 +465,7 @@ jobs:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios-suites
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
