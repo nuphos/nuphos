@@ -678,7 +678,8 @@ struct ConversationView: View {
         case .failed:
             if let submission = session.failedSubmission {
                 FailedBubble(submission: submission, reason: ComputerPresence.of(conversationRuntime?.local, devices: nil).reword(session.error), onRetry: session.retryFailed, onEdit: session.editFailed,
-                             ask: signInAskRow(for: row))
+                             ask: signInAskRow(for: row),
+                             onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(session.error ?? "") ? { showRuntimes = true } : nil)
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
@@ -957,6 +958,8 @@ struct FailedBubble: View {
     let onEdit: () -> Void
     /// Set when the message was refused because the agent is signed out and someone else can sign it in.
     var ask: HintRow.Ask? = nil
+    /// Set when another runtime is the way past the refusal.
+    var onSwitchRuntime: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
@@ -991,6 +994,9 @@ struct FailedBubble: View {
                     .font(Theme.Text.caption)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.trailing)
+            }
+            if let onSwitchRuntime {
+                SwitchRuntimeButton(action: onSwitchRuntime)
             }
             if let status = ask?.status {
                 Text(status)

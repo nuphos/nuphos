@@ -113,7 +113,6 @@ struct RuntimePicker: View {
                                 Button { select(runtime) } label: {
                                     SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: runtime.id == selectedId)
                                         .padding(.leading, 12)
-                                        .opacity(ready(runtime) ? 1 : 0.45)
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(!ready(runtime))
@@ -310,6 +309,7 @@ struct SelectorAgentRow: View {
     var updating = false
     /// One line: the name, and its status or quota in small type at the end.
     var compact = false
+    @Environment(\.isEnabled) private var isEnabled
     /// Stands in for the runtime's own name, as a computer's name does when it has only this runtime.
     private var name: String { SelectorBox.agentName(runtime) }
     @ScaledMetric(relativeTo: .subheadline) private var titleSize = 16.0
@@ -356,8 +356,11 @@ struct SelectorAgentRow: View {
     private var fullBody: some View {
         HStack(spacing: 12) {
             BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 20).frame(width: 28).foregroundStyle(Theme.heading)
+                .opacity(isEnabled ? 1 : 0.45)
             VStack(alignment: .leading, spacing: 5) {
+                // A row that can't be picked dims its name, not the reason under it.
                 Text(name).font(.system(size: titleSize, weight: .medium)).foregroundStyle(Theme.heading).fixedSize(horizontal: false, vertical: true)
+                    .opacity(isEnabled ? 1 : 0.45)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { details }
                     VStack(alignment: .leading, spacing: 2) { details }
