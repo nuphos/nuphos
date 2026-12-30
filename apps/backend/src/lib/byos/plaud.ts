@@ -157,22 +157,6 @@ export async function fetchPlaudUser(accessToken: string): Promise<PlaudUser> {
   return { id, name: str(user.nickname) ?? str(user.name), email: str(user.email) }
 }
 
-// Best-effort: unbind must still succeed when Plaud is unreachable.
-export async function revokePlaudGrant(teamId: ObjectId, binding: PlaudAccountBinding) {
-  try {
-    const token = await getPlaudAccessToken(teamId, binding)
-
-    await fetch(`${PLAUD_API_BASE_URL}/open/third-party/users/current/revoke`, {
-      method: 'POST',
-      redirect: 'error',
-      headers: { Authorization: `Bearer ${token.token}` },
-      signal: AbortSignal.timeout(PLAUD_FETCH_TIMEOUT_MS),
-    })
-  } catch {
-    // The local binding is already gone.
-  }
-}
-
 // ── Access-token handout with on-demand refresh ──
 
 type CachedToken = { token: string; expiresAt: Date | null }
