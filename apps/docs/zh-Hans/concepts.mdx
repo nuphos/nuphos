@@ -11,9 +11,9 @@ Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）�
 
 侧边栏以三个标签页呈现这些内容：**Bot**、**任务** 和 **收件箱**。**连接器** 按钮位于侧边栏底部。
 
-<Frame caption="桌面版侧边栏：团队菜单、Bot 列表、导航标签页和连接器。">
-  <img className="block dark:hidden" src="/zh-Hans/images/shots/sidebar-overview-light.avif" alt="Nuphos 桌面版侧边栏，显示 Acme Studio 团队菜单、Bot 列表、底部的「Bot」、「任务」和「收件箱」标签页，以及「连接器」按钮" />
-  <img className="hidden dark:block" src="/zh-Hans/images/shots/sidebar-overview-dark.avif" alt="Nuphos 桌面版侧边栏，显示 Acme Studio 团队菜单、Bot 列表、底部的「Bot」、「任务」和「收件箱」标签页，以及「连接器」按钮" />
+<Frame caption="桌面版侧边栏：Bot 列表、导航标签页和连接器。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/sidebar-overview-light.avif" alt="Nuphos 桌面版侧边栏，显示 Bot 列表、底部的「Bot」、「任务」和「收件箱」标签页，以及「连接器」按钮" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/sidebar-overview-dark.avif" alt="Nuphos 桌面版侧边栏，显示 Bot 列表、底部的「Bot」、「任务」和「收件箱」标签页，以及「连接器」按钮" />
 </Frame>
 
 ## 术语表
@@ -36,7 +36,7 @@ Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）�
 
 ### 收件箱
 
-你的**收件箱**会汇总所有需要你处理的事项：Bot 的提问、需要你做的选择，或是高风险变更前的审批。打开侧边栏的 **收件箱** 标签页即可回复。如果你开启了通知，有新事项时 Nuphos 也会通知你。
+你的**收件箱**会汇总所有需要你处理的事项：Bot 的提问、需要你做的选择，或是高风险变更前的审批（完全访问除外）。打开侧边栏的 **收件箱** 标签页即可回复。如果你开启了通知，有新事项时 Nuphos 也会通知你。
 
 ### 电脑
 
@@ -73,9 +73,9 @@ Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）�
 
 ## 审批和权限模式
 
-在进行破坏性或高风险的云端变更之前，Bot 会在你的收件箱中请求你的**审批**。请求内容会列出步骤、成本、风险，以及如何撤销这项变更。并非每项变更都需要审批，只有高风险的才需要。
+在完全访问之外，进行破坏性或高风险的云端变更之前，Bot 会在你的收件箱中请求你的**审批**。请求内容会列出步骤、成本、风险，以及如何撤销这项变更。并非每项变更都需要审批，只有高风险的才需要（完全访问除外）。
 
-**自动模式**和**完全访问**是另外两回事，它们控制的是代理在执行命令前停下来询问的频率。两者都无法让已连接的云账号获得它原本没有的权限。请见[审批](/zh-Hans/use/approvals)和[权限模式](/zh-Hans/security/auto-mode)。
+**自动模式**和**完全访问**是另外两回事，它们控制的是 agent 在执行命令前停下来询问的频率。两者都无法让已连接的云账号获得它原本没有的权限。请见[审批](/zh-Hans/use/approvals)和[权限模式](/zh-Hans/security/auto-mode)。
 
 ## 自动化
 

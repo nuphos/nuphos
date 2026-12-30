@@ -4,7 +4,6 @@
     <string name="chats_question_choose_credentials">選擇憑證</string>
     <string name="chats_question_desktop_sign_in">請在 Nuphos Desktop 中完成登入。</string>
     <string name="chats_question_other">其他…</string>
-    <string name="chats_question_reply">回覆…</string>
     <string name="chats_question_send_failed">無法傳送訊息 · %1$s</string>
     <string name="chats_show_less">收合</string>
     <string name="chats_show_more">顯示更多</string>
@@ -77,6 +76,7 @@
     <string name="chats_members_add_bot">新增 Bot</string>
     <string name="chats_members_your_bots">你的 Bot</string>
     <string name="chats_members_add_bot_note">新增你的 Bot 後，這裡的每個人都能和它對話。需要核准的事項仍會在它自己的聊天中等你處理。</string>
+    <string name="chats_bot_owner_note">Bot 的擁有者可以查看這個對話。</string>
     <string name="chats_members_you">%1$s（你）</string>
     <string name="chats_members_add">新增 %1$s</string>
     <string name="chats_members_leave">離開聊天</string>

@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.components
 
+import androidx.compose.ui.draw.drawBehind
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -59,10 +60,6 @@ object NuphosTopBarDefaults {
         val side = maxOf(startWidth, endWidth)
         return (barWidth - 2 * (if (side > 0) side + gap else 0)).coerceAtLeast(0)
     }
-
-    /** The width an uncentred title may take: what is left between the two sides, with [gap] kept free next to each side that has a button. */
-    fun titleMaxWidthBetween(barWidth: Int, startWidth: Int, endWidth: Int, gap: Int): Int =
-        (barWidth - startWidth - endWidth - (if (startWidth > 0) gap else 0) - (if (endWidth > 0) gap else 0)).coerceAtLeast(0)
 }
 
 /**
@@ -79,7 +76,8 @@ object NuphosTopBarDefaults {
  * is 70 from the screen's edge, and it shrinks (never overlaps a button) when there are more
  * actions. It is a heading for a screen reader and is cut off with an ellipsis when it is too long.
  * With [onTitleClick] the title can be tapped, without a highlight, as iOS's status bar takes a page
- * back to its top; without it the title does nothing.
+ * back to its top; without it the title does nothing. [onTitleClickLabel] is what a screen reader says
+ * the tap does.
  */
 @Composable
 fun NuphosTopBar(
@@ -91,6 +89,7 @@ fun NuphosTopBar(
     windowInsets: WindowInsets = WindowInsets.statusBars,
     backdrop: NuphosBackdropState? = null,
     onTitleClick: (() -> Unit)? = null,
+    onTitleClickLabel: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     NuphosTopBar(
@@ -109,7 +108,7 @@ fun NuphosTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { heading() }
-                .then(if (onTitleClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onTitleClick) else Modifier),
+                .then(if (onTitleClick != null) Modifier.clickable(interactionSource = null, indication = null, onClickLabel = onTitleClickLabel, onClick = onTitleClick) else Modifier),
         )
     }
 }
@@ -119,11 +118,9 @@ fun NuphosTopBar(
  * [navigation] button that is not a back chevron (a sheet's [NuphosCloseButton]). [title] is measured
  * in the width the bar leaves it, and gives its own heading semantics.
  *
- * With [centerTitle] the title stays in the middle of the bar, as an iOS `.principal` item, and
- * keeps clear of the wider side. Without it the title starts where [navigation] ends, plus
- * [NuphosTopBarDefaults.TitleGap], and runs up to [actions], so a long title keeps the room that
- * centring would take. [windowInsets] is what the bar pads for: a sheet that is already below the
- * status bar passes `WindowInsets(0)`.
+ * The title stays in the middle of the bar, as an iOS `.principal` item, and keeps clear of the wider
+ * side. [windowInsets] is what the bar pads for: a sheet that is already below the status bar passes
+ * `WindowInsets(0)`.
  */
 @Composable
 fun NuphosTopBar(
@@ -131,7 +128,7 @@ fun NuphosTopBar(
     background: Color = NuphosTheme.colors.canvas,
     windowInsets: WindowInsets = WindowInsets.statusBars,
     backdrop: NuphosBackdropState? = null,
-    centerTitle: Boolean = true,
+    softEdge: Boolean = false,
     navigation: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     title: @Composable () -> Unit,
@@ -141,7 +138,12 @@ fun NuphosTopBar(
             .fillMaxWidth()
             // With a [backdrop] the bar is translucent: the content scrolling under it is blurred and fades out
             // towards the status bar, as iOS's scroll edge effect.
-            .then(if (backdrop != null) Modifier.nuphosBackdropEdgeFade(backdrop, background, NuphosFadeEdge.Top) else Modifier.background(background))
+            .then(when {
+                // A chat's bar: the same fade as a sheet's header, so it has no lower edge.
+                softEdge -> Modifier.drawBehind { drawRect(nuphosSoftTopEdge(background)) }
+                backdrop != null -> Modifier.nuphosBackdropEdgeFade(backdrop, background, NuphosFadeEdge.Top)
+                else -> Modifier.background(background)
+            })
             .windowInsetsPadding(windowInsets)
             .heightIn(min = NuphosTopBarDefaults.Height)
             .padding(horizontal = NuphosTopBarDefaults.HorizontalPadding),
@@ -155,18 +157,14 @@ fun NuphosTopBar(
         val start = measurables.first { it.layoutId == StartSlot }.measure(loose)
         val end = measurables.first { it.layoutId == EndSlot }.measure(loose)
         val gap = NuphosTopBarDefaults.TitleGap.roundToPx()
-        val titleMax = if (centerTitle) {
-            NuphosTopBarDefaults.titleMaxWidth(constraints.maxWidth, start.width, end.width, gap)
-        } else {
-            NuphosTopBarDefaults.titleMaxWidthBetween(constraints.maxWidth, start.width, end.width, gap)
-        }
+        val titleMax = NuphosTopBarDefaults.titleMaxWidth(constraints.maxWidth, start.width, end.width, gap)
         val titlePlaceable = measurables.first { it.layoutId == TitleSlot }.measure(loose.copy(maxWidth = titleMax))
         val width = constraints.maxWidth
         val height = maxOf(constraints.minHeight, start.height, end.height, titlePlaceable.height)
         layout(width, height) {
             start.placeRelative(0, (height - start.height) / 2)
             end.placeRelative(width - end.width, (height - end.height) / 2)
-            val titleX = if (centerTitle) (width - titlePlaceable.width) / 2 else start.width + (if (start.width > 0) gap else 0)
+            val titleX = (width - titlePlaceable.width) / 2
             titlePlaceable.placeRelative(titleX, (height - titlePlaceable.height) / 2)
         }
     }

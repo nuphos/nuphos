@@ -67,7 +67,7 @@ app.use('*', async (c, next) => {
   c.set('userId', viewer)
   await next()
 })
-app.route('/', conversationParticipantsRoutes)
+app.route('/', conversationParticipantsRoutes.mount())
 app.onError(errorHandler)
 
 type ParticipantsBody = {

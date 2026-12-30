@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { reinstallProvider, turnSwitchAgent } from './turnFailureActions.ts'
+import { failureCause, reinstallProvider, turnSwitchAgent } from './turnFailureActions.ts'
 
 import type { Tab } from './model.ts'
 import type { RuntimeInstance } from '../../../types/runtime.ts'
@@ -90,4 +90,13 @@ test('only this computer’s Codex or Claude Code, and only a broken CLI, offer 
   assert.equal(reinstallProvider('cli', agent('opencode'), me), undefined)
   assert.equal(reinstallProvider('auth', agent('codex'), me), undefined)
   assert.equal(reinstallProvider('cli', agent('codex'), null), undefined)
+})
+
+test('a Task moved after its refused turn has no cause left to repair', () => {
+  const moved = (at: string) =>
+    failed({ timelineEvents: [{ kind: 'runtime_moved', at }] as Tab['timelineEvents'] })
+
+  assert.equal(failureCause(failed()), 'usage_limit')
+  assert.equal(failureCause(moved('2026-11-09T23:59:00Z')), 'usage_limit')
+  assert.equal(failureCause(moved('2026-11-10T00:00:01Z')), undefined)
 })

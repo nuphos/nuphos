@@ -74,6 +74,7 @@ enum BotAvatarTests {
         }
         let legacyBot = BotAvatars.notificationIdentity(["agentIdentity": ["isBot": true, "avatar": "07-ada"]])!
         #expect(legacyBot.provider == nil && BotAvatars.runtimeLogo(legacyBot.provider) == nil)
+        #expect(["claude-code", "omp"].allSatisfy(BotAvatars.originalColor) && !BotAvatars.originalColor("codex"))
         for raw in [nil, "", "future-provider"] as [String?] {
             #expect(RuntimeInstance.Provider.logo(raw) == nil)
         }

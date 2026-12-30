@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui
 
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.data.NuphosApi
@@ -34,8 +36,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -120,11 +120,11 @@ fun MfaCodeForm(
             },
         )
         error?.let { Text(it, style = LoginText.Footnote, color = palette.red, modifier = Modifier.testTag("mfa.error")) }
-        Button(onClick = { send(code) }, enabled = complete && !busy, shape = CircleShape, colors = palette.filledButton(),
+        NuphosFilledButton(onClick = { send(code) }, enabled = complete && !busy, shape = CircleShape, colors = palette.filledButton(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = MfaButtonHeight)) {
             if (busy) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+                NuphosSpinner(Modifier.size(20.dp), color = LocalContentColor.current)
                 Spacer(Modifier.width(8.dp))
             }
             Text(if (busy) stringResource(R.string.shell_verifying) else submitLabel, style = LoginText.BodyMedium)

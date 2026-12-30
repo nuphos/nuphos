@@ -1,7 +1,7 @@
-import { mergeFindings } from './scan-merge'
-import { codesIn, withoutCodes } from './terminal-codes'
+import { mergeFindings } from './scan-merge.ts'
+import { codesIn, withoutCodes } from './terminal-codes.ts'
 
-import type { SecretFinding } from './scan-merge'
+import type { SecretFinding } from './scan-merge.ts'
 
 /**
  * `text` without its terminal codes, one of which may stand inside a key, or null when it has none.

@@ -7,13 +7,14 @@ import { SIDEBAR_PANEL_PADDING_CLASS } from '../SidebarNavItem'
 
 import { isChatSection, withChatSections, withSectionActions } from './chat-sections'
 import { SidebarHeader } from './header'
-import { SidebarItemContextMenu } from './item-context-menu'
 import { SidebarBackControl, SidebarNavStack } from './nav-stack'
+import { useOpenChatPage } from './open-chat-page'
 import { SidebarIdentitySelector } from './parts'
 import { useRowConfirms } from './row-confirms'
 import { chatSectionActions, useProjectRows } from './section-actions'
 import { SidebarSectionList } from './sections-list'
 import { teamSections } from './sections-services'
+import { SidebarSessionMenu } from './sidebar-session-menu'
 import { SidebarFooter } from './SidebarFooter'
 import { SidebarTeamPages } from './SidebarTeamPages'
 import { settingsBackTarget } from './types'
@@ -121,6 +122,7 @@ export const Sidebar = memo(function Sidebar({
       onOpenKey,
     })
   const [itemMenu, setItemMenu] = useState<ItemMenuRequest | null>(null)
+  const unlistedPage = useOpenChatPage(agentSessions, teamId, agentSessionId)
   const confirms = useRowConfirms(teamId, archiveChat)
   const projects = useProjectRows(teamId, onSelect, chrome.toggleGroup)
   const openBot = (botId: string) => openBotChannel(teamId, botId, onSelect)
@@ -220,6 +222,7 @@ export const Sidebar = memo(function Sidebar({
           {teamView ? (
             <SidebarTeamPages
               openSessionId={chatShown ? agentSessionId : null}
+              unlistedPage={unlistedPage}
               page={sidebarPage}
               onPage={changeSidebarPage}
               sections={sidebarSections}
@@ -278,20 +281,19 @@ export const Sidebar = memo(function Sidebar({
         />
       )}
       {confirms.dialogs}
-      {itemMenu && (
-        <SidebarItemContextMenu
-          menu={itemMenu}
-          teamId={teamId}
-          onClose={() => setItemMenu(null)}
-          canFavorite={canFavorite}
-          favoriteMatch={favoriteMatch}
-          toggleFavorite={toggleFavorite}
-          archiveChat={archiveChat}
-          {...confirms.menuProps}
-          unlinkChat={unlinkChat}
-          renameChat={(sessionId, title) => setRenameTarget({ sessionId, title })}
-        />
-      )}
+      <SidebarSessionMenu
+        menu={itemMenu}
+        setMenu={setItemMenu}
+        teamId={teamId}
+        sessionId={chatShown ? agentSessionId : null}
+        items={chatItems}
+        onSelect={onSelect}
+        onRename={(sessionId, title) => setRenameTarget({ sessionId, title })}
+        favorite={{ canFavorite, favoriteMatch, toggleFavorite }}
+        archiveChat={archiveChat}
+        unlinkChat={unlinkChat}
+        menuProps={confirms.menuProps}
+      />
     </>
   )
 })

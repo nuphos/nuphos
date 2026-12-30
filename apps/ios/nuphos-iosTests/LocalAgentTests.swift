@@ -9,6 +9,7 @@ enum LocalAgentTests {
         readsDevicesFromTheCatalog()
         groupsOwnComputersApartFromCloud()
         listsAnOfflineComputerLastAsOneRow()
+        saysAnAbsentAgentIsUnavailableNotOffline()
         describesAComputersAgent()
         saysWhereToSignInBeyondTheComputer()
         detectsALocalAgentWhileItsComputerIsOffline()
@@ -19,6 +20,7 @@ enum LocalAgentTests {
         modelSettingsRemainAvailable()
         measuresWhatIsLeft()
         marksAWindowUsedUpOnlyAtTheLimit()
+        tintsUsageFromEightyAndNinetyFive()
         saysWhenUsageResets()
         namesTheFamilyAntigravityMeters()
         neverWrapsUsageInsideTheTime()
@@ -213,8 +215,13 @@ enum LocalAgentTests {
 
     // The same threshold as Desktop: 99.5% used floors to 0% left but is not used up yet.
     private static func marksAWindowUsedUpOnlyAtTheLimit() {
-        let used = [0, 99, 99.5, 99.99, 100, 120].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).isExhausted }
+        let used = [0, 95, 99.5, 99.99, 100, 120].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).isExhausted }
         #expect(used == [false, false, false, false, true, true])
+    }
+
+    private static func tintsUsageFromEightyAndNinetyFive() {
+        let tints = [79.9, 80, 94.9, 95, 99.9, 100].map { RuntimeQuota.Window(label: "5-hour", usedPercent: $0, resetsAt: nil).labelTint }
+        #expect(tints == [nil, Theme.warning, Theme.warning, Theme.danger, Theme.danger, Theme.danger])
     }
 
     /// #8195: the names are the backend's own, read out of its window labels as Desktop does.
@@ -310,6 +317,15 @@ enum LocalAgentTests {
         #expect(boxes.map(\.id) == ["device:mac", "runtime:rt_1", "device:studio"])
         #expect(boxes.map(\.offline) == [false, false, true])
         #expect(boxes[2].agents.count == 2)
+    }
+
+    /// #8830: the computer is connected, so neither the chat, the picker nor removal calls it offline.
+    private static func saysAnAbsentAgentIsUnavailableNotOffline() {
+        let gone = agent(#"{"id":"local_u1_studio_grok","provider":"grok","label":"Studio Mac · Grok","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false,"probeError":"Grok Build is not installed on this computer."}}"#)
+        let presence = ComputerPresence.of(gone.local, devices: [])
+        #expect(presence != .offline && presence != .online)
+        #expect(SelectorBox.picker([gone], devices: []).map(\.offline) == [false])
+        #expect(!RuntimeRemoval.description(for: gone).contains("is offline"))
     }
 
     private static func detectsALocalAgentWhileItsComputerIsOffline() {

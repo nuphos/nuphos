@@ -19,6 +19,14 @@ A **runtime** is one coding tool installed and signed in on a **computer** — y
   Nuphos supports running CodeBuddy as a local runtime on **macOS and Linux only** (running CodeBuddy through Nuphos on Windows is not supported yet, and Nuphos does not publish a standalone Docker image for CodeBuddy).
 </Note>
 
+## Before you connect
+
+- **Using WorkBuddy? Add CodeBuddy.** The two share accounts and credits. Nuphos has no separate WorkBuddy entry.
+- **Nuphos runs the CodeBuddy Code command-line tool** (`codebuddy`), not the WorkBuddy app. Having only the app is not enough. See [Requirements and installation](#requirements-and-installation).
+- **Use a CodeBuddy account**, WeChat (`copilot.tencent.com`) or Google / GitHub (`codebuddy.ai`). Nuphos's own sign-in asks which one you have.
+- **Sign in with an account.** An API key or other settings that only exist in your terminal do not count as signed in.
+- **Plan to sign in inside Nuphos.** See [Reusing your terminal sign-in](#reusing-your-terminal-sign-in) for when you do not have to.
+
 ## Requirements and installation
 
 When you add CodeBuddy from **Settings** → **Computers** on macOS or Linux, Nuphos installs `@tencent-ai/codebuddy-code` via npm automatically (Node.js 18.20 or newer is required for npm installation). To install or update manually:
@@ -38,7 +46,7 @@ In Nuphos, CodeBuddy signs in with your **CodeBuddy account** in your browser (n
     Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Linux) and find the computer's card.
   </Step>
   <Step title="Start the sign-in">
-    Choose **+** → **CodeBuddy** (or **Sign in to CodeBuddy**), or select the dimmed CodeBuddy tile and choose **Sign in**.
+    Choose **+** → **CodeBuddy** (or **Sign in to CodeBuddy**), or open the card's runtimes list, select CodeBuddy and choose **Sign in**.
   </Step>
   <Step title="Approve in your browser">
     Open the CodeBuddy sign-in link shown in Nuphos and approve access in your browser. Nuphos detects the approval automatically.
@@ -49,7 +57,7 @@ You'll know it worked when CodeBuddy shows **Online** on the computer's card.
 
 ### Reusing your terminal sign-in
 
-On your own computer, if `codebuddy` is already signed in in your terminal (under `~/Library/Application Support/CodeBuddyExtension/…` on macOS or `~/.local/share/CodeBuddyExtension/…` on Linux), Nuphos links that login file automatically so CodeBuddy starts signed in while keeping its configuration separate. Signing out in Nuphos removes only the link and never touches your terminal login; Nuphos will not link it again until you remove and re-add the runtime.
+Nuphos reuses your terminal sign-in on its own only if `codebuddy` was already signed in the first time Nuphos set up the agents on this computer. A runtime you add later with **+** starts signed out. To use the terminal sign-in after that first time, including after you removed CodeBuddy or signed it out in Nuphos, remove the CodeBuddy runtime if it is still on the card, add it with **+** and choose **Use this computer's sign-in**. The sign-in file is under `~/Library/Application Support/CodeBuddyExtension/…` on macOS and `~/.local/share/CodeBuddyExtension/…` on Linux. Nuphos keeps the rest of your settings apart. Signing out in Nuphos only removes its link to the file; your terminal stays signed in.
 
 ## Models, usage, and limits
 
@@ -61,6 +69,18 @@ On your own computer, if `codebuddy` is already signed in in your terminal (unde
 ## Troubleshooting
 
 <AccordionGroup>
+  <Accordion title="The terminal works, but Nuphos says it couldn’t find codebuddy">
+    During first-time setup the message is **Nuphos couldn’t find codebuddy on this computer. If it’s installed, add it to your login shell’s PATH, then reopen Nuphos.** Apps you open from the desktop do not see everything your terminal sees, so Nuphos asks your login shell where programs are.
+
+    1. Open a new terminal window and run `command -v codebuddy`. It prints where the program is.
+    2. In Nuphos, choose **Locate…** and pick that file, or add its folder to `PATH` in your shell's startup file.
+    3. Quit Nuphos completely, open it again, and choose **Check again**.
+
+    If your shell takes more than 10 seconds to start, Nuphos stops waiting for it. Make the startup file faster or use **Locate…**.
+  </Accordion>
+  <Accordion title="The terminal is signed in, but Nuphos asks me to sign in">
+    Choose **Sign in** on the computer's card and finish the sign-in inside Nuphos. This is expected when you added CodeBuddy with **+**, or use only an API key in your terminal. If your terminal is signed in with an account, you can instead remove CodeBuddy, add it with **+** and choose **Use this computer's sign-in**.
+  </Accordion>
   <Accordion title="CodeBuddy is not offered on my Windows computer">
     Nuphos supports CodeBuddy as a local runtime on macOS and Linux only. Use a macOS or Linux computer, or a computer from Nuphos, to run CodeBuddy.
   </Accordion>

@@ -56,7 +56,9 @@ export function selectorBoxes(
 
   for (const group of groups.values()) {
     // Its agents' state, not unavailable()'s text: that is translated.
-    if (group.agents.every((agent) => agent.local?.online === false)) group.unavailable = 'Offline'
+    // One with a reason is on a connected computer, which is not offline.
+    if (group.agents.every((agent) => agent.local?.online === false && !agent.local.probeError))
+      group.unavailable = 'Offline'
   }
 
   return [...groups.values()].sort(

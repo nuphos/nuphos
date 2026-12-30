@@ -12,6 +12,8 @@ export const AGENT_CLI_UNSTARTABLE_MESSAGE =
   "This runtime couldn't start on its computer. Switch this Bot to another runtime, or reinstall it there from its official installer, then resend your message."
 export const COMPACTION_THRASH_MESSAGE =
   'The agent stopped because its context kept filling up again right after being summarized, usually because of very large files or tool results. Ask it to read them in smaller parts, or start a new Task.'
+const CODEX_ACCOUNT_UNCHECKED_MESSAGE =
+  "Codex couldn't check your ChatGPT account. Resend your message. If it keeps failing, check this computer's network, proxy or VPN, and whether Codex works there on its own."
 const OPENCODE_START_COLLISION_MESSAGE =
   "OpenCode couldn't start, usually because several OpenCode sessions on this computer started at once and collided while preparing its local data. Resend your message; it usually works the second time. If it keeps failing, update OpenCode on that computer or switch this Bot to another runtime."
 
@@ -34,10 +36,17 @@ const MODEL_UNAVAILABLE =
 /**
  * The agent's CLI could not connect to its provider's API: Claude Code's `Unable to connect to
  * API (<code>)` or OpenCode's `Cannot connect to API: <code>: …` for a TLS failure, a reset or a
- * timeout, which the computer's own network, proxy or VPN causes.
+ * timeout, which the computer's own network, proxy or VPN causes. Codex says `workspace routing
+ * discovery timed out` when ChatGPT does not answer it in time.
  */
 const PROVIDER_UNREACHABLE =
-  /\b(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)\b/u
+  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)|workspace routing discovery timed out)\b/u
+/**
+ * Codex could not look up the ChatGPT account before the turn. It drops the reason: ChatGPT may
+ * be unreachable or may have refused the request, so this is neither PROVIDER_UNREACHABLE nor a
+ * sign-in to renew.
+ */
+const CODEX_ACCOUNT_UNCHECKED = /\bworkspace routing discovery failed\b/u
 /**
  * Node's refusal to start the agent's CLI: missing, not executable, not a program (npm's
  * placeholder claude.exe before its postinstall ran, which Windows reports as UNKNOWN), or a
@@ -49,7 +58,7 @@ const AGENT_CLI_UNSTARTABLE =
   /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
 /**
  * Claude Code giving up after three compactions that refilled at once. Its own advice names
- * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which Nuphos sets and the user cannot.
+ * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which the backend sets and the user cannot.
  */
 const COMPACTION_THRASH = /\bAutocompact is thrashing\b/u
 /**
@@ -100,6 +109,7 @@ export function plainTurnFailure(error: unknown): string | undefined {
   if (setup) return USER_SETUP_MESSAGE[setup]
   if (said(error, COMPACTION_THRASH)) return COMPACTION_THRASH_MESSAGE
   if (said(error, OPENCODE_START_COLLISION)) return OPENCODE_START_COLLISION_MESSAGE
+  if (said(error, CODEX_ACCOUNT_UNCHECKED)) return CODEX_ACCOUNT_UNCHECKED_MESSAGE
 
   // attachmentFailure's message already names the file and what to change.
   return error instanceof AppError && error.code === 'attachment_failed'

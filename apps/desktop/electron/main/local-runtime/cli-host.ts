@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { setGlobalDispatcher } from 'undici'
+
 import { callJson, setTokenSource } from '../../agent/http.ts'
 import { apiUrl } from '../../api-endpoint.ts'
 import { dialBackend } from '../../backend-socket.ts'
@@ -41,6 +43,7 @@ import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
 import { enableDesktopPool, watchDesktops } from './desktop-pool.ts'
 import { deviceCredentialFor, exitRevoked, ownsMachine, tunnelUrlFor } from './device-credential.ts'
+import { envProxy } from './env-proxy.ts'
 import { withHostProvider } from './host-provider.ts'
 import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
@@ -57,6 +60,9 @@ import type { DeviceIdentity } from '../device-identity-core.ts'
 import type { Instances } from './app-update-request.ts'
 import type { LocalRuntimeTunnelStatus } from './tunnel-protocol.ts'
 
+const proxy = envProxy(process.env)
+
+if (proxy) setGlobalDispatcher(proxy) // Before the join, the host's first call to the backend.
 const bundleRoot = process.env.NUPHOS_LOCAL_RUNTIME_DIR ?? path.dirname(process.argv[1] ?? '.')
 const dataDir = process.env.NUPHOS_AGENT_HOME ?? ''
 
@@ -185,10 +191,10 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
           [CLIENT_VERSION_HEADER]: CLIENT_VERSION_VALUE,
         }
 
-        // A 404 is a computer removed while its tunnel was down; one removed while it is up
-        // hears 4003. Either way it stops, rather than dialing into 404s forever (#7462).
+        // A 404, or for a device credential a 401, is a computer removed while its tunnel was
+        // down; one removed while it is up hears 4003. Either way it stops (#7462).
         return dialBackend(tunnelUrlFor(apiUrl(), deviceId, reclaim), headers, (refused) => {
-          if (refused === 404) removed()
+          if (refused === 404 || (deviceCredential && refused === 401)) removed()
         })
       },
       onRevoked: removed,

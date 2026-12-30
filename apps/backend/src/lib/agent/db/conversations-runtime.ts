@@ -31,7 +31,6 @@ export async function clearConversationPreviewTurn(
       $unset: {
         'claudeCodePreviewContext.activeTurnKey': '',
         'claudeCodePreviewContext.activeTurnOrigin': '',
-        'claudeCodePreviewContext.activeTurnUserId': '',
       },
     },
   )
@@ -255,4 +254,18 @@ export async function setConversationInstructionsDigest(
     { sessionId, teamId },
     { $set: { instructionsDigest: digest } },
   )
+}
+
+/**
+ * Whether computer access was lost for this turn. A cancel sent while the turn was still being
+ * prepared found nothing at the runtime to stop.
+ */
+export async function isTurnRevoked(sessionId: string, turnKey?: string): Promise<boolean> {
+  if (!turnKey) return false
+  const revoked = await agentConversations().findOne(
+    { sessionId, 'claudeCodePreviewContext.revokedTurnKey': turnKey },
+    { projection: { _id: 1 } },
+  )
+
+  return revoked !== null
 }

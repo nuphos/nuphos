@@ -19,7 +19,7 @@ import {
   waitingOutRefusal,
 } from './session-released'
 import { openSignInRequest, releaseWhenAskLapses } from './sign-in-request'
-import { withinOfflineGrace } from './turn-offline'
+import { absentAgentError, withinOfflineGrace } from './turn-offline'
 import { turnRunner } from './turn-runner'
 
 import type { AgentConversation } from './db'
@@ -65,25 +65,24 @@ async function holdForReattach(
 
   if (!first) return
   if (withinOfflineGrace(first)) {
-    await requeueTurnQueue(
-      target.userId,
-      target.sessionId,
-      rest,
-      { ...first, offlineSince: first.offlineSince ?? new Date().toISOString() },
-      undefined,
+    await requeueTurnQueue(target.userId, target.sessionId, rest, first, {
       waiting,
-    )
+      offlineSince: first.offlineSince ?? new Date().toISOString(),
+    })
 
     return
   }
   const told = waiting ? await takePendingUserMessages(target.userId, target.sessionId, head) : head
 
   if (told.length === 0) return
+  const absent = await absentAgentError(target)
+
   await reportUndelivered(
     { userId: target.userId, teamId: target.teamId, targetSessionId: target.sessionId },
     told,
-    'was not sent: the computer running this agent did not reconnect.',
-    new AppError(409, 'runtime_offline', 'The computer running this agent did not reconnect.'),
+    `was not sent: ${absent?.message ?? 'the computer running this agent did not reconnect.'}`,
+    absent ??
+      new AppError(409, 'runtime_offline', 'The computer running this agent did not reconnect.'),
   )
 }
 
@@ -146,6 +145,10 @@ export async function startQueuedTurn(
   try {
     const queue = await listPendingUserMessages(userId, sessionId)
     const next = queueHead(queue, userId)
+
+    // A refused turn lets go of its run before it puts its messages back, so the head
+    // seen above may have been the message behind them.
+    if (waitingOutRefusal(next[0], released)) return
 
     // Someone was asked to sign its agent in: their sign-in starts it (sign-in-settle).
     const ask = next[0]?.chat ? openSignInRequest(target) : null
@@ -275,13 +278,12 @@ async function launchChat(
         target.userId,
         target.sessionId,
         [],
+        item,
+        // Only an unbroken run of such tries counts toward the grace.
         {
-          ...item,
-          // Only an unbroken run of such tries counts toward the grace.
+          waiting: true,
           offlineSince: failing ? (item.offlineSince ?? new Date().toISOString()) : undefined,
         },
-        undefined,
-        true,
       )
     else if ((await takePendingUserMessages(target.userId, target.sessionId, [item])).length)
       await reportUndelivered(

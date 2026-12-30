@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test'
 
-import * as scan from '@/lib/secrets/scan'
+import * as scan from '@/lib/secrets/scan-sync'
 import * as values from '@/lib/secrets/scan-value'
 import { CODES, KEYS } from '@/lib/secrets/terminal-codes.fixture'
 

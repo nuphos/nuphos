@@ -9,7 +9,7 @@ import type { AgentConversation } from './db'
 import type * as dbActual from '@/lib/db'
 
 let memory = portabilityDb()
-const nudges: { title?: string; body?: string }[] = []
+const nudges: { users: string[]; title?: string; body?: string; mention?: boolean }[] = []
 // Fictional.
 const KEY = `ghp_${'abcDEF123456'.repeat(3)}`
 
@@ -19,8 +19,8 @@ useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
 })
 usePushNotify({
-  notifyNudge: (_users, push) => {
-    nudges.push(push)
+  notifyNudge: (users, push) => {
+    nudges.push({ users, ...push })
   },
 })
 
@@ -58,6 +58,24 @@ test('a Bot posting in a Bot DM does not push its owner, a Bot posting in a grou
 
   await notePost(channel({ group: true, agentSessionIds: ['bot-a', 'bot-b'] }), post, true)
   expect(nudges).toHaveLength(1)
+})
+
+test('a Bot post that mentions a watcher pushes them once, as a mention', async () => {
+  const group = channel({
+    group: true,
+    agentSessionIds: ['bot-a', 'bot-b'],
+    participantIds: ['mei'],
+    watcherIds: ['owner', 'mei'],
+  })
+  const { metadata } = post as { metadata: object }
+  const mentions = [{ id: 'owner', displayName: 'Owner' }]
+
+  await notePost(group, { ...(post as object), metadata: { ...metadata, mentions } } as never, true)
+
+  expect(nudges.map(({ users, mention }) => ({ users, mention }))).toEqual([
+    { users: ['owner'], mention: true },
+    { users: ['mei'], mention: undefined },
+  ])
 })
 
 test('a push for a post shows a key redacted, one that the preview would cut too', async () => {

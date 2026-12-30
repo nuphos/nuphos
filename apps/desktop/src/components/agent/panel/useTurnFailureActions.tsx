@@ -12,7 +12,7 @@ import { useRuntimeFallback } from '../../../views/settings/useRuntimeFallback'
 import { toast } from '../../ui/toast'
 
 import { FallbackSetupDialog } from './FallbackSetupDialog'
-import { latestFailure, reinstallProvider, turnSwitchAgent } from './turnFailureActions'
+import { failureCause, reinstallProvider, turnSwitchAgent } from './turnFailureActions'
 import { useOpenIn } from './useOpenIn'
 
 import type { PanelViewCtx } from './ctx'
@@ -27,19 +27,19 @@ import type { RuntimeControl } from './RuntimeSelector'
 export function useTurnFailureActions(c: PanelViewCtx, control: RuntimeControl | undefined) {
   const agentMenu = useOpenIn(c.activeTab?.sessionId)
   const teamId = c.teamId ?? ''
-  const failure = latestFailure(c.activeTab)
-  const failed = Boolean(teamId && failure?.cause)
+  const cause = failureCause(c.activeTab)
+  const failed = Boolean(teamId && cause)
   const runtime = c.runtimeInstances.find((instance) => instance.id === c.activeTab?.runtimeId)
   const device = useAgentDevices(() => 0, teamId, {
     teamId,
     enabled: failed && Boolean(runtime?.local),
   }).list?.devices.find((entry) => entry.deviceId === runtime?.local?.deviceId)
   const { fallbacks, save } = useRuntimeFallback(teamId, runtime?.id, failed)
-  const reinstall = reinstallProvider(failure?.cause, runtime, useThisComputer())
+  const reinstall = reinstallProvider(cause, runtime, useThisComputer())
   const [open, setOpen] = useOpenIn(c.activeTab?.sessionId)
   const move = control?.onSelect
   const offered = offersFallbackSetup({
-    cause: failure?.cause,
+    cause,
     runtime,
     edits: runtime ? editsRuntime(runtime, managesRuntime(runtime, device, c.isTeamAdmin)) : false,
     canMove: Boolean(move),

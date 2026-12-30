@@ -6,6 +6,7 @@ import { serving } from '@/lib/event-loop-stall'
 import { logError, logEvent } from '@/lib/observability'
 import { redisEnabled } from '@/lib/redis'
 
+import { isOwnersOrProvidersToClear } from './session-released'
 import { taskReports } from './task-reports'
 import { closeThreadQueue } from './thread-queue'
 import { cronScheduleKey, scheduleCron, syncCronSchedules } from './trigger-cron-schedules'
@@ -21,6 +22,8 @@ import { AGENT_TRIGGER_QUEUE, buildBullMQConnection } from './trigger-scheduler-
 // (it schedules through us, we sweep through it) — both sides defer usage to
 // call time, so module eval is safe.
 import { expireTriggers } from './trigger-service/read'
+
+import type { Job } from 'bullmq'
 
 export { buildBullMQConnection } from './trigger-scheduler-setup'
 
@@ -116,14 +119,7 @@ export async function initTriggerScheduler(): Promise<boolean> {
   )
 
   _worker.on('failed', (job, err) => {
-    void whoseJob(job).then((owner) =>
-      logError('agent.trigger_scheduler.job_failed', err, {
-        job_id: job?.id,
-        job_name: job?.name,
-        attempt: job?.attemptsMade,
-        ...owner,
-      }),
-    )
+    void logJobFailure(job, err)
     if (job?.name === 'task-report') {
       void taskReports()
         .updateOne(
@@ -225,6 +221,19 @@ export function endJob(error: unknown): void {
     return
   }
   failForGoodIfGone(error)
+}
+
+export async function logJobFailure(job: Job | undefined, err: Error): Promise<void> {
+  const owner = await whoseJob(job)
+  // failForGoodIfGone wraps the error it gives up on.
+  const cause = err instanceof UnrecoverableError ? err.cause : err
+
+  logError(
+    'agent.trigger_scheduler.job_failed',
+    err,
+    { job_id: job?.id, job_name: job?.name, attempt: job?.attemptsMade, ...owner },
+    isOwnersOrProvidersToClear(cause) ? 'warn' : 'error',
+  )
 }
 
 /**

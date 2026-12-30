@@ -64,13 +64,11 @@ extension MarkdownInlineNode {
             children
                 .map { $0.render(theme: theme, context: context, decoration: decoration) }
                 .forEach { ans.append($0) }
-            ans.addAttributes(
-                [
-                    .underlineStyle: NSUnderlineStyle.thick.rawValue,
-                    .underlineColor: theme.colors.emphasis,
-                ],
-                range: NSRange(location: 0, length: ans.length),
-            )
+            ans.enumerateAttribute(.font, in: NSRange(location: 0, length: ans.length)) { value, range, _ in
+                // Inline code keeps its face, and math has no font to slant.
+                guard let font = value as? PlatformFont, font != theme.fonts.codeInline else { return }
+                ans.addAttribute(.font, value: font == theme.fonts.body ? theme.fonts.italic : font.slanted, range: range)
+            }
             return ans
         case let .strong(children):
             let ans = NSMutableAttributedString()
@@ -86,13 +84,14 @@ extension MarkdownInlineNode {
                     let traits = font.fontDescriptor.symbolicTraits.union(.traitBold)
                     let boldFont = font.fontDescriptor.withSymbolicTraits(traits)
                         .map { UIFont(descriptor: $0, size: 0) } ?? font
-                    ans.addAttribute(.font, value: boldFont, range: range)
+                    // The bold trait drops the lean of a font without an italic face.
+                    ans.addAttribute(.font, value: font.isSlanted ? boldFont.slanted : boldFont, range: range)
                 #elseif canImport(AppKit)
                     guard let font = value as? NSFont, font != theme.fonts.body else {
                         ans.addAttribute(.font, value: theme.fonts.bold, range: range)
                         return
                     }
-                    ans.addAttribute(.font, value: font.bold, range: range)
+                    ans.addAttribute(.font, value: font.isSlanted ? font.bold.slanted : font.bold, range: range)
                 #endif
             }
             return ans

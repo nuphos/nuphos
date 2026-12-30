@@ -170,7 +170,7 @@ test('loops stop before the drain and storage closes right before exit', () => {
     'dashboardRefreshScheduler.shutdown()',
     'shutdownDiscordGateway()',
     'shutdownMemoryRetentionRollup()',
-    'conversationAutoArchive.shutdown()',
+    'cleanupSweep.shutdown()',
     'shutdownStuckTurnProbe()',
     'stopBotImportCleanup()',
     'stopFreeBoxSweep()',

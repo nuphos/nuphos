@@ -53,11 +53,11 @@ test('exhausted and warning tones', () => {
 })
 
 test('each window carries its own tone', () => {
-  const tones = [79, 80, 100].map((usedPercent) =>
+  const tones = [79.9, 80, 94.9, 95, 99.9, 100].map((usedPercent) =>
     quotaWindowTone({ id: 'a', label: 'A', usedPercent, resetsAt: null }),
   )
 
-  assert.deepEqual(tones, ['ok', 'warning', 'exhausted'])
+  assert.deepEqual(tones, ['ok', 'warning', 'warning', 'danger', 'danger', 'exhausted'])
 })
 
 test('unavailable quota has no summary or details', () => {

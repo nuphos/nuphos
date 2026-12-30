@@ -19,6 +19,14 @@ description: "在 macOS 與 Linux 上安裝、登入與執行預覽中的 CodeBu
   在 Nuphos 中，CodeBuddy 本機執行環境目前僅支援 **macOS 與 Linux**（尚不支援在 Windows 上透過 Nuphos 執行，且 Nuphos 不提供獨立的 CodeBuddy Docker 映像檔）。
 </Note>
 
+## 加入前要先確認
+
+- **使用 WorkBuddy？請加入 CodeBuddy。** 兩者共用帳號與點數，Nuphos 沒有另外的 WorkBuddy 選項。
+- **Nuphos 執行的是 CodeBuddy Code 命令列工具**（`codebuddy`），不是 WorkBuddy App；只裝了 App 是不夠的。見[系統需求與安裝](#系統需求與安裝)。
+- **使用 CodeBuddy 帳號**：WeChat（`copilot.tencent.com`）或 Google / GitHub（`codebuddy.ai`）。Nuphos 自己的登入流程會詢問你用哪一種。
+- **要用帳號登入。** 只設定在終端機裡的 API 金鑰或其他設定，不算已登入。
+- **預期要在 Nuphos 裡登入一次。** 什麼時候不用登入見[沿用終端機登入](#沿用終端機登入)。
+
 ## 系統需求與安裝
 
 在 macOS 或 Linux 上從**設定** → **電腦**新增 CodeBuddy 時，Nuphos 會透過 npm 自動安裝 `@tencent-ai/codebuddy-code`（使用 npm 安裝需 Node.js 18.20 或更新版本）。若要手動安裝或更新：
@@ -38,7 +46,7 @@ CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencen
     開啟**設定** → **電腦**（**⌘⇧E**，Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
   </Step>
   <Step title="開始登入">
-    選擇 **+** → **CodeBuddy**（或**登入 CodeBuddy**），或選取呈現灰色的 CodeBuddy 圖示並選擇**登入**。
+    選擇 **+** → **CodeBuddy**（或**登入 CodeBuddy**），或打開卡片上的執行環境清單，選取 CodeBuddy 並選擇**登入**。
   </Step>
   <Step title="在瀏覽器核准存取">
     開啟 Nuphos 顯示的 CodeBuddy 登入連結並在瀏覽器中核准存取，Nuphos 會自動偵測完成狀態。
@@ -49,7 +57,7 @@ CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencen
 
 ### 沿用終端機登入
 
-在你自己的電腦上，如果終端機中的 `codebuddy` 已經登入（macOS 位於 `~/Library/Application Support/CodeBuddyExtension/…`，Linux 位於 `~/.local/share/CodeBuddyExtension/…`），Nuphos 會自動連結該登入檔案，同時保持設定隔離。在 Nuphos 中登出只會移除連結，不會影響你的終端機登入；除非移除並重新加入該執行環境，否則不會再次自動連結。
+只有在 Nuphos 第一次設定這台電腦上的 Agent 時，`codebuddy` 就已經登入，Nuphos 才會自行沿用終端機的登入。之後用 **+** 加入的執行環境一開始是未登入的。要在第一次設定之後沿用終端機的登入（包括移除過 CodeBuddy 或在 Nuphos 中登出之後），如果卡片上還有 CodeBuddy 執行環境就先移除，再用 **+** 加入，然後選擇**使用這台電腦的登入**。登入檔案在 macOS 位於 `~/Library/Application Support/CodeBuddyExtension/…`，Linux 位於 `~/.local/share/CodeBuddyExtension/…`。其他設定 Nuphos 會分開保存。在 Nuphos 中登出只會移除對這個檔案的連結，終端機仍保持登入。
 
 ## 模型、用量與限制
 
@@ -61,6 +69,18 @@ CodeBuddy 也提供獨立原生安裝腳本（`curl -fsSL https://copilot.tencen
 ## 疑難排解
 
 <AccordionGroup>
+  <Accordion title="終端機可以用，但 Nuphos 說找不到 codebuddy">
+    首次設定時會看到：**Nuphos 在這台電腦上找不到 codebuddy。如果已安裝，請將它加入登入 shell 的 PATH，然後重新開啟 Nuphos。** 從桌面開啟的 App 看到的內容和終端機不完全一樣，所以 Nuphos 會向你的登入 shell 詢問程式放在哪裡。
+
+    1. 開一個新的終端機視窗，執行 `command -v codebuddy`，它會顯示程式的位置。
+    2. 在 Nuphos 選擇**尋找…**並選取該檔案，或在 shell 的啟動設定檔中把它的資料夾加入 `PATH`。
+    3. 完全結束 Nuphos 後重新開啟，再選擇**再檢查一次**。
+
+    如果你的 shell 啟動超過 10 秒，Nuphos 就不會再等。請簡化啟動設定檔，或改用**尋找…**。
+  </Accordion>
+  <Accordion title="終端機已經登入，但 Nuphos 仍要求登入">
+    在電腦卡片上選擇**登入**，並在 Nuphos 裡完成登入。如果你是用 **+** 加入 CodeBuddy，或在終端機只用 API 金鑰，出現這個要求是正常的。如果終端機已用帳號登入，也可以移除 CodeBuddy，用 **+** 加回來，然後選擇**使用這台電腦的登入**。
+  </Accordion>
   <Accordion title="Windows 電腦上沒有顯示 CodeBuddy 選項">
     Nuphos 目前僅在 macOS 與 Linux 支援將 CodeBuddy 作為本機執行環境。請改在 macOS／Linux 電腦或 Nuphos 提供的電腦上執行 CodeBuddy。
   </Accordion>

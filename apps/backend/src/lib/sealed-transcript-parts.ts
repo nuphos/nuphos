@@ -54,7 +54,7 @@ export function knownSealedParts(parts: unknown[]): unknown[] {
       return [{ type, data: known(value.data as Record_, { id: text, text }) }]
     const fields = KNOWN[type]
 
-    // Tool calls are kept as sent: their content is not sealed yet.
+    // Tool calls are kept as sent: what they are given is not sealed yet, only their results.
     return [fields ? { type, ...known(value, fields) } : part]
   })
 }

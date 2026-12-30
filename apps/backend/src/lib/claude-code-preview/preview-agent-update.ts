@@ -1,14 +1,12 @@
+import { isEnvelope } from '@/lib/identity/encryption'
+
 import { extractTerminalOutput } from './terminal-output'
 
 import type { TerminalOutputUpdate } from './terminal-output'
 import type { TurnTiming } from './turn-timing'
 
 export type { TerminalOutputUpdate } from './terminal-output'
-
-export type PreviewTextMetadata = {
-  messageId?: string
-  phase?: 'commentary' | 'final_answer'
-}
+export type { PreviewTextMetadata } from './text-owners'
 
 export type PreviewAgentUpdate =
   | { kind: 'thought'; text: string }
@@ -126,8 +124,10 @@ function toolTitle(updatePayload: Record<string, unknown>): string {
     // Credentials tools carry `description`; the adapted Nuphos tools keep
     // the classic `label` field. Either is the user-facing step title.
     const intent = fields.description ?? fields.label
+    const title = typeof intent === 'string' ? intent.trim() : ''
 
-    if (typeof intent === 'string' && intent.trim()) return intent.trim()
+    // A sealed one would show as ciphertext: a title opens as a title only.
+    if (title && !isEnvelope(title)) return title
   }
 
   return prettifyToolTitle(raw)

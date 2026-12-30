@@ -2,18 +2,20 @@ import '@/routes/agent'
 
 import { expect, test } from 'bun:test'
 
-import { runClaudeCodePreviewChatTurn } from './chat-preview-turn'
-import { createAgentRun } from './run-registry'
-
+import { ACCESS_REMOVED_REASON } from '@/lib/agent/devices/local-runtime/protocol'
 import {
   OpenAbConnectionLostError,
   OpenAbRpcError,
 } from '@/lib/claude-code-preview/openab-acp-errors'
+import { lostBeforePrompt } from '@/lib/claude-code-preview/turn-diagnostics'
 import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useChatPreviewPrepare } from '@/lib/test/doubles/chat-preview-prepare'
 import { useClaudeCodePreviewRuntime } from '@/lib/test/doubles/claude-code-preview-runtime'
 import { useRedis } from '@/lib/test/doubles/redis'
+
+import { runClaudeCodePreviewChatTurn } from './chat-preview-turn'
+import { createAgentRun } from './run-registry'
 
 import type { PendingUserMessage } from '@/lib/agent/pending-messages'
 
@@ -23,6 +25,10 @@ let cleared = 0
 let carried: PendingUserMessage[] = []
 /** Set to stop that run before its prompt is sent, as the real prompt reports it. */
 let stopBeforeSend: ReturnType<typeof createAgentRun> | null = null
+/** Set to have the prompt withheld with no Stop, as when computer access ended. */
+let withheld = false
+/** Set when computer access was lost for the turn. */
+let revoked = false
 /** Set to lose the connection before the turn ran any tool. */
 let beforeAnyTool = false
 
@@ -31,6 +37,7 @@ useRedis({ redisEnabled: () => false, withRedis: async () => null })
 const unstored: string[][] = []
 
 useAgentDb({
+  isTurnRevoked: () => Promise.resolve(revoked),
   appendTranscriptMessages: (args) => {
     persisted.push({ messages: args.messages })
 
@@ -58,6 +65,7 @@ useChatPreviewPrepare({
 })
 useClaudeCodePreviewRuntime({
   runClaudeCodePreviewPrompt: async (args) => {
+    if (withheld) return { stopReason: 'cancelled', unsent: true }
     if (stopBeforeSend) {
       stopBeforeSend.abortController.abort()
 
@@ -168,6 +176,33 @@ test('a connection lost before the runtime admitted the prompt stays an actionab
   )
   expect(run.frames.join('')).toContain('turn-interrupted')
   expect(run.frames.join('')).not.toContain('atlas-turn-complete')
+})
+
+test('a connection closed for lost computer access is shown as stopped', async () => {
+  // Unsharing names the reason; removing the computer only leaves the turn marked revoked.
+  for (const [reason, marked] of [
+    [ACCESS_REMOVED_REASON, false],
+    [offline, true],
+  ] as const) {
+    for (const admitted of [true, false]) {
+      revoked = marked
+      const lost = new OpenAbConnectionLostError(reason, admitted)
+
+      cause = admitted ? lost : (lostBeforePrompt(lost) as Error)
+      const run = createAgentRun('user-failure', 'session-failure', `run-${marked}-${admitted}`)
+
+      try {
+        expect(await runClaudeCodePreviewChatTurn(turnArgs(run))).toBe('cancelled')
+      } finally {
+        revoked = false
+      }
+
+      expect(persisted.at(-1)!.messages.at(-1)!.parts).toContainEqual(
+        expect.objectContaining({ type: 'turn-interrupted', reason: 'cancelled' }),
+      )
+      expect(run.frames.join('')).toContain('turn-interrupted')
+    }
+  }
 })
 
 test('a lost runtime connection hands the turn to the reattached session instead of failing it', async () => {
@@ -493,6 +528,30 @@ test('Stop before the agent receives a direct send records the stop and keeps wh
   expect(unstored.at(-1)).toEqual(['queued-behind'])
   expect(run.frames.join('')).toContain('turn-interrupted')
   expect(await drainPendingUserMessages('user-failure', 'session-failure')).toEqual([
+    expect.objectContaining({ id: 'queued-behind' }),
+  ])
+})
+
+test('a prompt withheld without a Stop ends as a Stop would, not as an empty answer', async () => {
+  const { drainPendingUserMessages, enqueuePendingUserMessage } =
+    await import('@/lib/agent/pending-messages')
+  const queued = waiting('user-message', 'fix it')
+  const before = persisted.length
+  const run = createAgentRun('user-failure', 'session-failure', 'run-withheld')
+
+  await drainPendingUserMessages('user-failure', 'session-failure')
+  await enqueuePendingUserMessage('user-failure', 'session-failure', queued)
+  carried = [waiting('queued-behind', 'also this')]
+  withheld = true
+  try {
+    expect(await runClaudeCodePreviewChatTurn({ ...turnArgs(run), queued })).toBe('cancelled')
+  } finally {
+    withheld = false
+    carried = []
+  }
+  expect(persisted).toHaveLength(before)
+  expect(await drainPendingUserMessages('user-failure', 'session-failure')).toEqual([
+    expect.objectContaining({ id: 'user-message' }),
     expect.objectContaining({ id: 'queued-behind' }),
   ])
 })

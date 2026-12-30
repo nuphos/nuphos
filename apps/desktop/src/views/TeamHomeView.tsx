@@ -46,7 +46,8 @@ export function TeamHomeView({
           teamId={teamId}
           isTeamAdmin={isTeamAdmin}
           revealAt={0}
-          onOpenConversation={onOpenConversation}
+          // A card also passes its title, which would arrive as the place to open at.
+          onOpenConversation={(id) => onOpenConversation(id)}
           onOpenNuphosLink={(href) => {
             onOpenLink(href)
 

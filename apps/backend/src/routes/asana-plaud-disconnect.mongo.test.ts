@@ -186,12 +186,12 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         return { team, access, disconnect, bindings, bindingId }
       }
 
-      test(`${provider.key}: a disconnect removes the binding and then revokes its grant`, async () => {
+      test(`${provider.key}: disconnect removes the binding and revokes only supported grants`, async () => {
         const { disconnect, bindings } = await arrange()
 
         expect((await disconnect()).status).toBe(204)
         expect(await bindings()).toEqual([])
-        expect(revoked()).toEqual(['bound'])
+        expect(revoked()).toEqual(provider.key === 'asana' ? ['bound'] : [])
       })
 
       test(`${provider.key}: a reconnect before the pull keeps the new binding and its grant`, async () => {

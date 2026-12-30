@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTapIcon
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
@@ -25,10 +26,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
-import android.Manifest
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.rememberUpdatedState
 import ai.nuphos.android.voice.*
 
@@ -88,10 +85,8 @@ import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.FilledIconButton
+import ai.nuphos.android.ui.components.NuphosDisc
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -126,10 +121,12 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
@@ -145,7 +142,9 @@ import ai.nuphos.android.model.ComposerAttachment
 import ai.nuphos.android.model.ComposerSubmission
 import ai.nuphos.android.model.CredentialSelection
 import ai.nuphos.android.model.PermissionMode
+import ai.nuphos.android.model.PersonMention
 import ai.nuphos.android.ui.components.AgentAvatar
+import ai.nuphos.android.ui.components.NuphosAvatar
 import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.agent.ComposerSettingsChip
@@ -160,6 +159,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ai.nuphos.android.data.AttachmentTransfers
 import ai.nuphos.android.data.AttachmentRetention
+import ai.nuphos.android.data.PICKED_ATTACHMENTS
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -264,8 +264,6 @@ fun ChatComposer(
     val latestDraftingEnabled by rememberUpdatedState(effectiveDraftingEnabled)
     val latestSendKey by rememberUpdatedState(draft?.key)
     val latestOnSend by rememberUpdatedState(onSend)
-    var showComputers by remember(draft, store?.workspaceRevision) { mutableStateOf(false) }
-    var showModel by remember(modelSettings) { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var picking by remember(draft) { mutableStateOf(false) }
     var pickerError by remember(draft) { mutableStateOf<String?>(null) }
@@ -304,6 +302,8 @@ fun ChatComposer(
     var dismissedAt by remember(draft, mentions?.teamId) { mutableIntStateOf(-1) }
     // The `@Title`s picked into the draft, and the links they are sent as.
     val mentionLinks = remember(draft, mentions?.teamId) { mutableStateMapOf<String, String>() }
+    // The people picked into the draft, in the order they were.
+    val pickedPeople = remember(draft, mentions?.teamId) { mutableStateListOf<PersonMention>() }
     val mentionQuery = if (effectiveDraftingEnabled && focused && mentions != null) SessionMention.query(fieldValue) else null
     val activeMention = mentionQuery?.takeUnless { text.lastIndexOf('@') == dismissedAt }
     // What `@` offers is listed whenever the composer is focused, so every
@@ -317,9 +317,26 @@ fun ChatComposer(
             throw e
         } catch (_: Exception) {
             // A failed refresh keeps what was listed.
+            listedSessions = listedSessions ?: emptyList()
         }
     }
-    val mentionRows = if (activeMention == null || mentions == null) emptyList()
+    // On its own: a chat whose people cannot be read still offers its Bots.
+    var listedPeople by remember(mentions) { mutableStateOf<List<ai.nuphos.android.model.TeamMember>?>(null) }
+    LaunchedEffect(mentions, focused) {
+        val source = mentions?.takeIf { focused } ?: return@LaunchedEffect
+        try {
+            listedPeople = source.people()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A failed refresh keeps who was listed.
+            listedPeople = listedPeople ?: emptyList()
+        }
+    }
+    // As on desktop, people and Bots show together once both are read, so no row moves under a finger.
+    val mentionsListed = listedPeople != null && listedSessions != null
+    val mentionPeople = if (activeMention == null || !mentionsListed) emptyList() else SessionMention.people(listedPeople.orEmpty(), activeMention)
+    val mentionRows = if (activeMention == null || mentions == null || !mentionsListed) emptyList()
     else SessionMention.results(listedSessions.orEmpty(), mentions, activeMention)
     var listedDevices by remember(devices, mentions?.teamId) { mutableStateOf<List<ai.nuphos.android.model.CredentialCatalog.Item>?>(null) }
     var devicePickFailed by remember(activeMention, draft, devices) { mutableStateOf(false) }
@@ -353,7 +370,6 @@ fun ChatComposer(
     }
     var menu by remember { mutableStateOf(false) }
     var showAgentUsage by remember { mutableStateOf(false) }
-    var showIam by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
     // Only a new request focuses: a chat reopened after a reply starts with a nonzero one.
@@ -370,56 +386,22 @@ fun ChatComposer(
     LaunchedEffect(focusRequest) { if (focusRequest != firstFocusRequest) runCatching { fieldFocus.requestFocus() } }
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = LocalHapticFeedback.current
-    val injectedVoice = LocalVoiceServices.current
-    val voiceServices = remember(context, injectedVoice) { injectedVoice ?: deviceVoiceServices(context) }
     val latestText by rememberUpdatedState(text)
-    val latestWrite by rememberUpdatedState<(String) -> Boolean> { words ->
+    val voiceAuth = ai.nuphos.android.ui.LocalAuthSession.current
+    val voiceToken = voiceAuth.token.orEmpty()
+    val voiceAccount = voiceAuth.user?.id
+    val voiceTeam = draft?.key?.teamId ?: store.selectedTeam?.id
+    val voiceConsentRevision = ai.nuphos.android.session.AiAccess.revision
+    val fieldVoice = rememberFieldVoice(draft, voiceTeam, effectiveDraftingEnabled, draft?.key?.accountId) { words ->
         if (!effectiveDraftingEnabled || savingSend) false else {
             val appended = appendDictation(latestText, words)
             updateText(appended)
             fieldState.text.toString() == appended
         }
     }
-    val voiceAuth = ai.nuphos.android.ui.LocalAuthSession.current
-    val voiceToken = voiceAuth.token.orEmpty()
-    val voiceAccount = voiceAuth.user?.id
-    val voiceTeam = draft?.key?.teamId ?: store.selectedTeam?.id
-    val voiceConsentRevision = ai.nuphos.android.session.AiAccess.revision
-    val latestVoiceAllowed by rememberUpdatedState(effectiveDraftingEnabled)
-    val voice = remember(draft, voiceServices, voiceToken, voiceAccount, voiceTeam,
-        voiceAuth.generation, store.workspaceRevision, voiceConsentRevision) {
-        val authGeneration = voiceAuth.generation
-        val workspaceRevision = store.workspaceRevision
-        fun current() = latestVoiceAllowed && voiceToken.isNotBlank() && voiceAccount != null && voiceTeam != null &&
-            voiceAuth.token == voiceToken && voiceAuth.generation == authGeneration && voiceAuth.user?.id == voiceAccount &&
-            store.workspaceRevision == workspaceRevision && store.selectedTeam?.id == voiceTeam &&
-            ai.nuphos.android.session.AiAccess.allows(voiceToken) &&
-            (draft == null || draft.key.accountId == voiceAccount)
-        val access = ai.nuphos.android.voice.VoiceAccess(voiceToken, voiceTeam.orEmpty(), ::current,
-            unauthorized = { if (current()) voiceAuth.signOut(ai.nuphos.android.data.NuphosApi.Failure.Unauthorized.message) })
-        VoiceInput(voiceServices, scope, access) { latestWrite(it) }
-    }
+    val voice = fieldVoice.input
     var voiceSendRequested by remember(draft, voice) { mutableStateOf(false) }
-    var permissionTarget by remember { mutableStateOf<VoiceInput?>(null) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionTarget?.permissionResult(granted)
-        permissionTarget = null
-    }
-    fun recordVoice() {
-        try {
-            voice.awaitingPermission()
-            if (voiceServices.microphonePermissionGranted()) voice.permissionResult(true)
-            else if (permissionTarget == null) { permissionTarget = voice; permission.launch(Manifest.permission.RECORD_AUDIO) }
-            else voice.cancel()
-        } catch (_: Exception) { voice.cancel(); voice.error = resources.getString(R.string.composer_voice_start_failed) }
-    }
-    fun startVoice() {
-        if (voice.active || !effectiveDraftingEnabled || picking) return
-        if (!voice.available) { voice.error = resources.getString(R.string.composer_voice_unavailable); return }
-        focusManager.clearFocus()
-        keyboard?.hide()
-        voice.checkAccess(::recordVoice)
-    }
+    fun startVoice() { if (!picking) fieldVoice.start() }
     var answeredVoiceRequest by remember { mutableStateOf(0L) }
     LaunchedEffect(voiceRequest, effectiveDraftingEnabled) {
         if (voiceRequest != 0L && voiceRequest != answeredVoiceRequest && effectiveDraftingEnabled) {
@@ -427,35 +409,7 @@ fun ChatComposer(
             startVoice()
         }
     }
-    val voiceView = androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(voice.phase == VoiceInput.Phase.Recording, voiceView) {
-        val previous = voiceView.keepScreenOn
-        if (voice.phase == VoiceInput.Phase.Recording) voiceView.keepScreenOn = true
-        onDispose { voiceView.keepScreenOn = previous }
-    }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(voice, lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) { voice.cancel() }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); voice.cancel() }
-    }
     LaunchedEffect(effectiveDraftingEnabled) { if (!effectiveDraftingEnabled) attachmentJob?.cancel() }
-    LaunchedEffect(effectiveDraftingEnabled) { if (!effectiveDraftingEnabled) voice.cancel() }
-    BackHandler(enabled = voice.active) { voice.cancel() }
-    voice.error?.let { message ->
-        NuphosAlertDialog(onDismissRequest = { voice.error = null }, title = { Text(stringResource(R.string.composer_voice_failed)) },
-            text = { Column {
-                Text(message)
-                voice.pendingText?.let { words -> androidx.compose.foundation.text.selection.SelectionContainer { Text(words) } }
-            } },
-            confirmButton = {
-                if (voice.pendingText != null) NuphosDialogButton(onClick = voice::retryText) { Text(stringResource(R.string.composer_add_to_draft)) }
-                else NuphosDialogButton(onClick = { voice.error = null }) { Text(stringResource(R.string.composer_ok)) }
-            },
-            dismissButton = if (voice.pendingText != null) ({ NuphosDialogButton(onClick = voice::discardText) { Text(stringResource(R.string.composer_discard_transcript)) } }) else null)
-    }
     val hasText = text.isNotBlank()
     val hasPayload = hasText || attachments.isNotEmpty()
     val expanded = (focused || hasPayload)
@@ -468,6 +422,7 @@ fun ChatComposer(
         // A draft that could not be saved keeps the message where it is.
         if (fieldState.text.toString() != merged) return@LaunchedEffect
         attachments.addAll(0, rejected.attachments)
+        pickedPeople.addAll(0, rejected.mentions)
         onRejectedRestored()
     }
 
@@ -515,7 +470,7 @@ fun ChatComposer(
                 withContext(Dispatchers.IO) {
                     val work = currentCoroutineContext()
                     val inputs = uris.map { selectionInput(context, it, images) }
-                    loaded = AttachmentRetention(File(context.filesDir, "chat-attachments")).retain(
+                    loaded = AttachmentRetention(File(context.filesDir, PICKED_ATTACHMENTS)).retain(
                         existing, inputs, check = { work.ensureActive() }, prepareImage = ::loadImage,
                     )
                 }
@@ -624,7 +579,8 @@ fun ChatComposer(
                 if (!(if (request == null) latestSendAllowed else latestDraftingEnabled) || latestSendKey != key || incomingShares.state.value != null ||
                     (key != null && (!incomingShares.isBound(key.accountId) || store.selectedTeam?.id != key.teamId)) ||
                     fieldState.text.toString() != submittedText || attachments.map { it.id } != submittedFiles.map { it.id }) return@launch
-                val submission = ComposerSubmission(SessionMention.expand(submittedText, mentionLinks).trim(), submittedFiles)
+                val submission = ComposerSubmission(SessionMention.expand(submittedText, mentionLinks, pickedPeople).trim(), submittedFiles,
+                    SessionMention.mentioned(submittedText, pickedPeople, mentionLinks))
                 accepted = request?.send?.invoke(submission) ?: latestOnSend(submission)
                 if (accepted) {
                     if (key != null) incomingShares.sent(key, submittedFiles) else incomingShares.handoff(submittedFiles)
@@ -638,6 +594,7 @@ fun ChatComposer(
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     if (draft != null) draft.submitted(true, submittedText) else localText = ""
                     mentionLinks.clear()
+                    pickedPeople.clear()
                     // The sent message took the `/`, even when the draft sync already emptied the field.
                     slashDismissedAt = -1
                     if (fieldState.text.toString() == submittedText) fieldState.edit { replace(0, length, "") }
@@ -749,7 +706,7 @@ fun ChatComposer(
     val composerShape = RoundedCornerShape(24.dp)
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("chat-composer-surface")
-            .shadow(8.dp, composerShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.12f))
+            .shadow(3.dp, composerShape, ambientColor = Color.Black.copy(alpha = 0.03f), spotColor = Color.Black.copy(alpha = 0.05f))
             // A pull down puts the keyboard away, as on iOS (ChatComposerBar.swift:244-249).
             .pullDownToDismiss(enabled = focused, keepsDragsOnField = hasText) { focusManager.clearFocus(); keyboard?.hide() },
         shape = composerShape,
@@ -799,12 +756,39 @@ fun ChatComposer(
                                     onClick = { showSettings = true },
                                     provider = agentProvider,
                                 )
-                                if (showSettings) NuphosPopover(onDismissRequest = { showSettings = false }) {
+                                if (showSettings) ComposerSettingsSheet(
+                                    onDismiss = { showSettings = false },
+                                    page = { settingsPage, back ->
+                                        when (settingsPage) {
+                                            ComposerSettingsPage.Model -> if (modelSettings != null) ModelSettingsSheet(modelSettings, onDismiss = { showSettings = false }, embedded = true, onBack = back)
+                                            ComposerSettingsPage.Credentials -> if (store != null) CredentialPickerSheet(
+                                                selection = resolvedSelection,
+                                                onSelectionChange = { onSelectionChange?.invoke(it) ?: store.updateCredentialSelection(it) },
+                                                onDismiss = { showSettings = false },
+                                                embedded = true, onBack = back,
+                                            )
+                                            ComposerSettingsPage.Computers -> if (store != null) {
+                                                var pending by remember(draft, store.workspaceRevision, resolvedSelection) { mutableStateOf(resolvedSelection) }
+                                                CredentialPickerSheet(
+                                                    selection = pending,
+                                                    onSelectionChange = { pending = it },
+                                                    onDismiss = { showSettings = false },
+                                                    computersOnly = true,
+                                                    onConfirm = {
+                                                        if (effectiveDraftingEnabled && showControls) onSelectionChange?.invoke(pending) ?: store.updateCredentialSelection(pending)
+                                                        showSettings = false
+                                                    },
+                                                    embedded = true, onBack = back,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    rows = { push ->
                                     if (hasRuntime) {
                                         NuphosPopoverRow(
                                             title = stringResource(R.string.agent_runtime),
                                             value = runtimeTitle,
-                                            onClick = { open(onChooseAgent ?: { showAgentUsage = true }) },
+                                            onClick = ai.nuphos.android.ui.components.rememberAnimatedDismiss { open(onChooseAgent ?: { showAgentUsage = true }) },
                                             enabled = agentEnabled,
                                             contentDescription = agentDescription,
                                             modifier = Modifier.testTag("composer-setting-runtime"),
@@ -814,7 +798,7 @@ fun ChatComposer(
                                         NuphosPopoverRow(
                                             title = stringResource(R.string.composer_model),
                                             value = modelTitle,
-                                            onClick = { open { showModel = true } },
+                                            onClick = { push(ComposerSettingsPage.Model) },
                                             modifier = Modifier.testTag("composer-setting-model"),
                                             // An in-place change that failed or waits shows here; the sheet retries or cancels it.
                                             detail = pendingModelSettingsNotice(modelSettings) ?: modelSettings.error,
@@ -850,7 +834,7 @@ fun ChatComposer(
                                             value = if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
                                                 else if (credentialCount == 0) stringResource(R.string.composer_none)
                                                 else credentialCount.toString(),
-                                            onClick = { open { showIam = true } },
+                                            onClick = { push(ComposerSettingsPage.Credentials) },
                                             modifier = Modifier.testTag("composer-setting-credentials"),
                                         )
                                         NuphosPopoverRow(
@@ -858,23 +842,34 @@ fun ChatComposer(
                                             value = if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
                                                 else if (computerCount == 0) stringResource(R.string.composer_none)
                                                 else computerCount.toString(),
-                                            onClick = { open { showComputers = true } },
+                                            onClick = { push(ComposerSettingsPage.Computers) },
                                             modifier = Modifier.testTag("composer-setting-computers"),
                                         )
                                     }
-                                }
+                                })
                             }
                         }
                     }
                 }
             }
 
-            // As on iOS (ChatComposerBar.swift:107-110, 341-375): below controls, matching computers then Bots and Tasks.
+            // As on iOS (ChatComposerBar.swift:107-110, 341-375): below controls, a chat's people, matching computers, then Bots and Tasks.
             val showMentions = !taskComposer || !voice.active
             val mentionComputers = if (showMentions && activeMention != null && devices != null && mentions != null && devices.teamId == mentions.teamId)
                 DeviceMention.results(deviceRows, activeMention, resolvedSelection).take(3) else emptyList()
-            if (showMentions && activeMention != null && mentions != null && (mentionComputers.isNotEmpty() || mentionRows.isNotEmpty())) {
+            if (showMentions && activeMention != null && mentions != null && (mentionPeople.isNotEmpty() || mentionComputers.isNotEmpty() || mentionRows.isNotEmpty())) {
                 Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("composer-mentions")) {
+                    mentionPeople.forEach { person ->
+                        val called = SessionMention.personName(person)
+                        // The email tells two people with one name apart.
+                        MentionRow(called, detail = person.email.takeIf { it != called }, longDetail = true, onClick = {
+                            if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
+                                mentionLinks.remove("@$called")
+                                pickedPeople += PersonMention(person.id, called)
+                                updateText(SessionMention.insert(text, "@$called"))
+                            }
+                        }) { Box(Modifier.clearAndSetSemantics {}) { NuphosAvatar(person.asUser(), 20.dp) } }
+                    }
                     mentionComputers.forEach { device ->
                         // Two computers with one name keep the short id that tells them apart; an offline one stays
                         // listed but cannot be picked, as before.
@@ -894,8 +889,9 @@ fun ChatComposer(
                             // Recheck the current draft; never insert a result from a replaced query.
                             if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
                                 val name = "@" + row.displayTitle
-                                val link = SessionMention.pickedLink(mentions, row.sessionId)
-                                if (link == null) mentionLinks.remove(name) else mentionLinks[name] = link
+                                // A chat's own agent is sent as its name, kept here so `@Ann Lee` is not read as a person called Ann.
+                                mentionLinks[name] = SessionMention.pickedLink(mentions, row.sessionId) ?: name
+                                pickedPeople.removeAll { "@" + it.name == name }
                                 updateText(SessionMention.insert(text, name))
                             }
                         }) { AgentAvatar(row.sessionId, row.agentRuntime, 20.dp) }
@@ -1099,31 +1095,6 @@ fun ChatComposer(
             text = { ai.nuphos.android.ui.agent.RuntimeUsage(agentQuota) },
             confirmButton = { NuphosDialogButton(onClick = { showAgentUsage = false }) { Text(stringResource(R.string.done)) } })
     }
-    if (showModel && modelSettings != null) ModelSettingsSheet(modelSettings, onDismiss = { showModel = false })
-    if (showComputers && store != null) {
-        var pending by remember(draft, store.workspaceRevision, resolvedSelection) { mutableStateOf(resolvedSelection) }
-        CredentialPickerSheet(
-            selection = pending,
-            onSelectionChange = { pending = it },
-            onDismiss = { showComputers = false },
-            computersOnly = true,
-            onConfirm = {
-                if (effectiveDraftingEnabled && showControls) {
-                    onSelectionChange?.invoke(pending) ?: store.updateCredentialSelection(pending)
-                }
-                showComputers = false
-            },
-        )
-    }
-    if (showIam && store != null) {
-        CredentialPickerSheet(
-            selection = resolvedSelection,
-            onSelectionChange = {
-                onSelectionChange?.invoke(it) ?: store.updateCredentialSelection(it)
-            },
-            onDismiss = { showIam = false },
-        )
-    }
     }
 }
 
@@ -1135,9 +1106,10 @@ fun ChatComposer(
 internal fun composerReturnSends(key: Key, shift: Boolean, hardware: Boolean, composing: Boolean): Boolean =
     (key == Key.Enter || key == Key.NumPadEnter) && hardware && !shift && !composing
 
-/** iOS `mentionRow` (ChatComposerBar.swift:363-378): the icon, then the title in `.subheadline`, 16 by 8 in. */
+/** iOS `mentionRow` (ChatComposerBar.swift:363-378): the icon, then the title in `.subheadline`, 16 by 8 in.
+ *  A [longDetail], such as an email, takes all the width the title leaves; the title then stops at half, so both can be read. */
 @Composable
-private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = true, detail: String? = null, icon: @Composable () -> Unit) {
+private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = true, detail: String? = null, longDetail: Boolean = false, icon: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1145,9 +1117,14 @@ private fun MentionRow(title: String, onClick: () -> Unit, enabled: Boolean = tr
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
-        Text(title, Modifier.weight(1f, fill = false), style = IosText.subheadline, color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
+        val titleWidth = if (longDetail && detail != null) Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth / 2))
+            layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+        } else Modifier.weight(1f, fill = false)
+        Text(title, titleWidth, style = IosText.subheadline, color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        detail?.let { Text(it, style = IosText.footnote, color = colors.onSurfaceVariant, maxLines = 1) }
+        detail?.let { Text(it, if (longDetail) Modifier.weight(1f, fill = false) else Modifier, style = IosText.footnote,
+            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -1225,8 +1202,8 @@ internal fun ComposerChip(
 /** iOS `attachButton` (ChatComposerBar.swift:552-557): a 34 circle with a 17 Lucide glyph in `Theme.body`. */
 @Composable
 private fun AttachButton(icon: androidx.compose.ui.graphics.painter.Painter, label: String, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(34.dp),
-        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) {
+    NuphosTapIcon(onClick = onClick, enabled = enabled, modifier = Modifier.size(34.dp),
+        tint = MaterialTheme.colorScheme.secondary) {
         Icon(icon, label, Modifier.size(17.dp))
     }
 }
@@ -1286,15 +1263,13 @@ private fun TrailingButton(
     if (!stop && !hasPayload && !secondary && onStartCall != null) {
         val off = callDisabledReason != null
         val container = if (off) muted.copy(alpha = 0.45f) else colors.onSurface
-        FilledIconButton(
+        NuphosDisc(
             onClick = onStartCall,
             enabled = !off,
             modifier = Modifier.size(34.dp).testTag("live-voice-call"),
             shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = container, contentColor = chatCanvas,
-                disabledContainerColor = container, disabledContentColor = chatCanvas,
-            ),
+            container = container,
+            ink = chatCanvas,
         ) {
             Icon(painterResource(R.drawable.live_voice_lucide_audio_lines), contentDescription = stringResource(R.string.live_voice_start),
                 modifier = Modifier.size(16.dp).semantics { callDisabledReason?.let { stateDescription = it } })
@@ -1308,15 +1283,13 @@ private fun TrailingButton(
         else -> muted.copy(alpha = 0.6f)
     }
     val content = if (secondary) colors.onSurface else chatCanvas
-    FilledIconButton(
+    NuphosDisc(
         onClick = if (stop) onStop else onSend,
         enabled = stop || hasPayload,
         modifier = Modifier.size(34.dp).testTag(if (stop) "composer-stop" else "composer-send"),
         shape = CircleShape,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = container, contentColor = content,
-            disabledContainerColor = container, disabledContentColor = content,
-        ),
+        container = container,
+        ink = content,
     ) {
         // iOS draws every action with a 16pt Lucide glyph (`LucideIcon`, ChatComposerBar.swift:584, 602).
         val shown = if (stop) ComposerAction.Stop else action

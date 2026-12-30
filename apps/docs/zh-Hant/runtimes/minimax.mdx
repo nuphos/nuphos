@@ -19,6 +19,12 @@ description: "在 macOS 與 Linux 上安裝、登入與執行預覽中的 MiniMa
   在 Nuphos 中，MiniMax Code 本機執行環境目前僅支援 **macOS 與 Linux**（尚不支援在 Windows 上透過 Nuphos 執行；MiniMax 官方安裝程式亦不支援 Alpine／musl Linux，且 Nuphos 不提供獨立的 MiniMax Code Docker 映像檔）。
 </Note>
 
+## 加入前要先確認
+
+- **要用 MiniMax 帳號**，國際站（`account.minimax.io`）或中國區（`account.minimax.cn`）都可以。Nuphos 自己的登入會先問你用的是哪一種。
+- **要用帳號登入。** 只設定在終端機裡的 API 金鑰或其他設定，不算已登入。
+- **預期要在 Nuphos 裡登入一次。** 什麼時候不用登入見[沿用終端機登入](#沿用終端機登入)。
+
 ## 系統需求與安裝
 
 MiniMax Code 需要 **Node.js 22.19 至 22.x，或 Node.js 24、25、26**。Nuphos 會在安裝前自動檢查 Node.js 版本。
@@ -41,14 +47,14 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
 
 ## 登入
 
-在 Nuphos 中，MiniMax Code 內建的登入流程使用 **MiniMax 國際站帳號**（`account.minimax.io`）在瀏覽器中登入（不需貼回代碼）。
+在 Nuphos 中，MiniMax Code 內建的登入流程會先讓你選擇帳號類型：**MiniMax 國際站**（`account.minimax.io`）或 **MiniMax 中國區**（`account.minimax.cn`），接著在瀏覽器中開啟對應頁面（不需貼回代碼）。
 
 <Steps>
   <Step title="開啟電腦">
     開啟**設定** → **電腦**（**⌘⇧E**，Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
   </Step>
   <Step title="開始登入">
-    選擇 **+** → **MiniMax Code**（或**登入 MiniMax Code**），或選取呈現灰色的 MiniMax Code 圖示並選擇**登入**。
+    選擇 **+** → **MiniMax Code**（或**登入 MiniMax Code**），或打開卡片上的執行環境清單，選取 MiniMax Code 並選擇**登入**。
   </Step>
   <Step title="在 MiniMax 核准存取">
     開啟 Nuphos 顯示的 MiniMax 登入連結並在瀏覽器中核准存取，Nuphos 會自動偵測完成狀態。
@@ -59,7 +65,7 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
 
 ### 沿用終端機登入
 
-在你自己的電腦上，如果終端機中的 `mcode` 已以檔案儲存方式登入（`~/.minimax/auth/prod/en/mcode-public/auth-state.json`），Nuphos 會自動連結登入檔案，同時保持設定隔離。若你的終端機 CLI 是將登入存放在作業系統鑰匙圈而非檔案中，請在 Nuphos 內登入一次。在 Nuphos 登出只會移除連結，不會影響你的終端機登入。
+只有在 Nuphos 第一次設定這台電腦上的 Agent 時，`mcode` 就已經登入，Nuphos 才會自行沿用終端機的登入。之後用 **+** 加入的執行環境一開始是未登入的。要在第一次設定之後沿用終端機的登入（包括移除過 MiniMax Code 或在 Nuphos 中登出之後），如果卡片上還有 MiniMax Code 執行環境就先移除，再用 **+** 加入，然後選擇**使用這台電腦的登入**。終端機的登入必須存在檔案裡（`~/.minimax/auth/prod/{en,cn}/mcode-public/auth-state.json`），而不是作業系統的鑰匙圈。其他設定 Nuphos 會分開保存。在 Nuphos 中登出只會移除對這個檔案的連結，終端機仍保持登入。
 
 ## 模型、用量與限制
 
@@ -71,14 +77,23 @@ curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash
 ## 疑難排解
 
 <AccordionGroup>
+  <Accordion title="終端機可以用，但 Nuphos 說找不到 mcode">
+    首次設定時會看到：**Nuphos 在這台電腦上找不到 mcode。如果已安裝，請將它加入登入 shell 的 PATH，然後重新開啟 Nuphos。** 從桌面開啟的 App 看到的內容和終端機不完全一樣，所以 Nuphos 會向你的登入 shell 詢問程式放在哪裡。
+
+    1. 開一個新的終端機視窗，執行 `command -v mcode`，它會顯示程式的位置。也請執行 `node --version`，支援的版本見上方。
+    2. 在 Nuphos 選擇**尋找…**並選取該檔案，或在 shell 的啟動設定檔中把它的資料夾加入 `PATH`。
+    3. 完全結束 Nuphos 後重新開啟，再選擇**再檢查一次**。
+
+    如果你的 shell 啟動超過 10 秒，Nuphos 就不會再等。請簡化啟動設定檔，或改用**尋找…**。
+  </Accordion>
+  <Accordion title="終端機已經登入，但 Nuphos 仍要求登入">
+    在電腦卡片上選擇**登入**，並在 Nuphos 裡完成登入。如果你是用 **+** 加入 MiniMax Code，或在終端機只用 API 金鑰，出現這個要求是正常的。如果終端機已用帳號登入，也可以移除 MiniMax Code，用 **+** 加回來，然後選擇**使用這台電腦的登入**。
+  </Accordion>
   <Accordion title="MiniMax Code 提示我的 Node.js 版本不受支援">
     MiniMax Code 需要 **Node.js 22.19 至 22.x，或 Node.js 24、25、26**。請從 `https://nodejs.org` 安裝受支援的版本後重試。
   </Accordion>
   <Accordion title="Windows 電腦上沒有顯示 MiniMax Code 選項">
     Nuphos 目前僅在 macOS 與 Linux 支援將 MiniMax Code 作為本機執行環境。請改在 macOS／Linux 電腦或 Nuphos 提供的電腦上執行 MiniMax Code。
-  </Accordion>
-  <Accordion title="Nuphos 沒有偵測到我終端機裡的 mcode 登入">
-    Nuphos 只會連結以檔案儲存的終端機憑證（`~/.minimax/auth/prod/en/mcode-public/auth-state.json`）。若終端機登入存放在作業系統鑰匙圈中，請直接在 Nuphos 登入一次。
   </Accordion>
   <Accordion title="出現「The Nuphos tools could not start」">
     請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。

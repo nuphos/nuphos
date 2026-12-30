@@ -1,6 +1,7 @@
 package ai.nuphos.android.data
 
 private typealias Request = suspend (String, String, String, List<Pair<String, String>>, JsonValue?) -> String
+private typealias Upload = suspend (String, String, String, List<Pair<String, String>>, ByteArray) -> String
 
 /** Creating Bots and their 1:1 chats, and turning a Task into a Bot and back. */
 object BotActions {
@@ -71,6 +72,22 @@ object BotActions {
             listOf("teamId" to team),
             JsonValue.obj("avatar" to JsonValue.Str(avatar), "background" to JsonValue.Str(background)),
         )
+    }
+
+    /**
+     * `PUT …/avatar/image`: a photo for a Bot's face, as Desktop uploads it. The backend re-encodes it
+     * to a 256px WebP; this returns the URL it now serves it from.
+     */
+    suspend fun uploadPhoto(
+        token: String,
+        team: String,
+        session: String,
+        image: ByteArray,
+        upload: Upload = { method, path, bearer, query, bytes -> AgentChatApi.send(method, path, bearer, query, image = bytes, timeoutSeconds = 60) },
+    ): String {
+        val response = upload("PUT", "agent/conversations/${ConversationActions.segment(session)}/avatar/image", token,
+            listOf("teamId" to team), image)
+        return JsonValue.parse(response)?.get("avatar")?.stringValue?.takeIf { it.isNotEmpty() } ?: throw NuphosApi.Failure.InvalidResponse
     }
 
     /** `GET agent/bot-faces`: the faces this team can pick, by name without `.svg`. */

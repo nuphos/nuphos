@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { Age } from '../components/Age'
 import { ContextMenu } from '../components/ContextMenu'
 import { LeafDetailPanel } from '../components/LeafDetailPanel'
@@ -60,10 +60,11 @@ export function TailscaleDevicesView({
 
   useReportLoading(loading, onLoading)
 
-  useResetOnKey(`${teamId}|${clientId}|${String(refreshKey)}|${String(pollTick)}`, () => {
-    setLoading(true)
-    setError(null)
-  })
+  // An error stays up while a poll retries; only another account or a success clears it.
+  useResetOnKey(`${teamId}|${clientId}`, () => setError(null))
+  useResetOnKey(`${teamId}|${clientId}|${String(refreshKey)}|${String(pollTick)}`, () =>
+    setLoading(true),
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -73,11 +74,12 @@ export function TailscaleDevicesView({
       .then((res) => {
         if (cancelled) return
         setItems(res)
+        setError(null)
         setLoading(false)
       })
       .catch((e: unknown) => {
         if (cancelled) return
-        setError(String(e instanceof Error ? e.message : e))
+        setError(parseAtlasError(e).message)
         setLoading(false)
       })
 

@@ -36,7 +36,7 @@ enum RuntimeRemoval {
         if !hasInstance, !onBox, linkedLogin.contains(runtime.provider) {
             return String(localized: "This removes \(runtime.label) and its settings from \(local.deviceLabel). The CLI sign-in on \(local.deviceLabel) is yours and stays.")
         }
-        if local.online == false {
+        if local.online == false && local.unavailableReason == nil {
             return String(localized: "\(local.deviceLabel) is offline. The runtime leaves this team now, and \(local.deviceLabel) deletes it and its sign-in the next time it connects.")
         }
         if hasInstance || !onBox {

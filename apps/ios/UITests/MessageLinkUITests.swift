@@ -62,6 +62,7 @@ final class MessageLinkUITests: XCTestCase {
                 "GET /agent/conversations?pendingDecision=true": question(in: "task-setup", body: text),
             ])
             tap(app.buttons["entity.decision.setup-question"].firstMatch)
+            tap(app.buttons["Background"])
         }
     }
 
@@ -73,6 +74,7 @@ final class MessageLinkUITests: XCTestCase {
             ], responses: ["GET /agent/conversations?pendingDecision=true": question(in: "dock-a", body: text)])
             tap(app.buttons["agent-summary-button"])
             tap(app.scrollViews["agent-summary-list"].staticTexts["Follow the setup notes?"].firstMatch)
+            tap(app.buttons["Background"])
         }
         XCTAssertFalse(app.buttons["Close summary"].exists, "The summary stayed under the linked plan")
     }
@@ -125,8 +127,9 @@ final class MessageLinkUITests: XCTestCase {
     }
 
     /// The message with `text`. Its label ends in a line break, so it is matched with CONTAINS.
+    /// A question's sheet also says it as plain text under its title, which has no links.
     private func message(_ text: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND identifier != 'question.context'", text)).firstMatch
     }
 
     /// Taps the start of the message ending in `ending`, where its link is.

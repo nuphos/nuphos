@@ -120,7 +120,6 @@
     <string name="shell_clear">지우기</string>
     <string name="shell_technical_details">기술 세부 정보</string>
     <string name="shell_hide_technical_details">기술 세부 정보 숨기기</string>
-    <string name="shell_table_swipe_hint">가로로 스와이프하여 더 많은 열 보기</string>
     <string name="shell_status_proposed">제안됨</string>
     <string name="shell_status_approved">승인됨</string>
     <string name="shell_status_executing">실행 중</string>

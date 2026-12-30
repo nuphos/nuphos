@@ -40,6 +40,15 @@ class NuphosApplication : Application() {
         ai.nuphos.android.widget.BotWidgets.changed(this)
     }
 
+    /** Account › Appearance › Theme, as iOS: follow the system unless the person picks Light or Dark. */
+    var themeMode by mutableStateOf(ThemeMode.System)
+        private set
+
+    fun updateThemeMode(mode: ThemeMode) {
+        themeMode = mode
+        appearancePreferences.edit().putString("theme", mode.name).apply()
+    }
+
     private val privacyPreferences by lazy { getSharedPreferences("nuphos.privacy", MODE_PRIVATE) }
 
     /** Account › Privacy › Send usage data, as iOS: on unless turned off, kept on this device only. */
@@ -57,12 +66,15 @@ class NuphosApplication : Application() {
         if (BuildConfig.DEBUG) ai.nuphos.android.debug.StrictModePolicy.install()
         sendUsageData = privacyPreferences.getBoolean("sendUsageData", true)
         botAvatarsEnabled = appearancePreferences.getBoolean("botAvatars", true)
+        themeMode = runCatching { ThemeMode.valueOf(appearancePreferences.getString("theme", null) ?: "System") }.getOrDefault(ThemeMode.System)
         ai.nuphos.android.model.Words.context = this
         getSharedPreferences("nuphos.backend", MODE_PRIVATE).getString("origin", null)?.let {
             runCatching { ai.nuphos.android.data.BackendOrigin.select(it) }
         }
+        ai.nuphos.android.data.dropAttachmentCopies(cacheDir, filesDir)
         // Text drafts live in memory only, like iOS; delete the file earlier versions saved them in.
         deleteSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES)
+        ai.nuphos.android.session.LaunchChats.cache(this).dropPartialWaiting()
         shareDraftStore = ai.nuphos.android.data.ShareDraftStore(java.io.File(noBackupFilesDir, "share-drafts-v1"))
         incomingShares = ai.nuphos.android.session.IncomingShares(shareDraftStore,
             beforeLoad = { java.io.File(filesDir, "incoming-share-attachments").deleteRecursively() },
@@ -72,7 +84,9 @@ class NuphosApplication : Application() {
         localNotifications = ai.nuphos.android.notifications.LocalNotifications(this, { authSession.user?.id }, { authSession.aiAllowed })
         pushNotifications = ai.nuphos.android.notifications.PushNotifications(this)
         ai.nuphos.android.session.AiAccess.onRevoked = { pushNotifications.reset(clearPending = false); incomingShares.identityReset() }
+        ai.nuphos.android.vault.TeamKeys.install(this)
         authSession.onIdentityReset = {
+            ai.nuphos.android.vault.TeamKeys.identityReset()
             // The phone's own runtime never keeps serving the previous account (#6328).
             ai.nuphos.android.phone.PhoneRuntime.identityReset()
             pushNotifications.reset()
@@ -84,7 +98,7 @@ class NuphosApplication : Application() {
             // The Bot widgets show Sign in to Nuphos, never the last account's posts (#5803).
             ai.nuphos.android.widget.BotWidgets.clear(this)
             // Downloaded attachments must not outlive the account that could read them.
-            cacheDir.listFiles { file -> file.name.startsWith("transfer-") }?.forEach { it.deleteRecursively() }
+            ai.nuphos.android.data.dropAttachmentCopies(cacheDir, filesDir)
         }
         authSession.awaitIdentityCleanup = { incomingShares.awaitIdle() }
         authSession.beforeSessionEnd = { pushNotifications.awaitUnregistered() }
@@ -92,3 +106,6 @@ class NuphosApplication : Application() {
         ai.nuphos.android.phone.PhoneRuntime.install(this)
     }
 }
+
+/** The app theme choice: follow the system, or force Light or Dark. */
+enum class ThemeMode { System, Light, Dark }

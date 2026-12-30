@@ -222,6 +222,9 @@
     <string name="chat_bot_edit_instructions_placeholder">บอก Bot นี้ว่าควรทำงานอย่างไร…</string>
     <string name="chat_bot_edit_save_failed">บันทึก Bot ไม่สำเร็จ</string>
     <string name="chat_link_unopenable">เปิดลิงก์ไม่ได้</string>
+    <string name="chat_link_open_on_computer">เปิดสิ่งนี้ใน Nuphos บนคอมพิวเตอร์ของคุณ</string>
     <string name="chat_guest_chats">แชตของเพื่อนร่วมทีม</string>
     <string name="chat_guest_unknown_sender">ไม่ทราบ</string>
+    <string name="chat_bot_edit_photo">รูปภาพ</string>
+    <string name="chat_bot_edit_photo_failed">ไม่สามารถอัปเดตรูปภาพได้</string>
 </resources>

@@ -210,7 +210,7 @@ async function runReclaimJob(
     fixed ? params : { runner: RECLAIM_SESSION_HOME_PROGRAM, script: '', params },
   )
   const result = await client.runJob(
-    { jobId: randomUUID(), env: {}, timeoutMs: 60_000, maxStdoutBytes: 1024, job, stdin },
+    { jobId: randomUUID(), env: {}, timeoutMs: 60_000, maxStdoutBytes: 8192, job, stdin },
     65_000,
   )
 

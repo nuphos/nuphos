@@ -1,4 +1,4 @@
-// A secretlint rule for what the recommended preset does not cover: Nuphos
+// Our own scan for what secretlint's recommended preset does not cover: Nuphos
 // tokens, the loose key shapes we redact even when the preset's checksum or
 // parse validation would let a fake-looking one through, and (in contextual
 // mode) assignments, auth headers, CLI flags and the high-entropy sweep.
@@ -10,16 +10,15 @@
 // a part that can restart at each position of a long run (a key-name suffix,
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
-import { shannonEntropy } from './entropy'
-import { namedKeys } from './named-keys'
-import { PROVIDER_SHAPES } from './provider-shapes'
-import { arriving, atTokenStart, shapeRanges } from './token-start'
+import { shannonEntropy } from './entropy.ts'
+import { namedKeys } from './named-keys.ts'
+import { percentViews } from './percent-view.ts'
+import { PROVIDER_SHAPES } from './provider-shapes.ts'
+import { ASSIGNMENTS } from './secret-assignment.ts'
+import { arriving, atTokenStart, shapeRanges } from './token-start.ts'
 
-import type { NuphosFinding, ShapesInText } from './shapes-in-text'
-import type { Range, Shape, TokenShape } from './token-start'
-import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
-
-export const NUPHOS_RULE_ID = '@nuphos/secretlint-rule-nuphos'
+import type { NuphosFinding, ShapesInText } from './shapes-in-text.ts'
+import type { Range, Shape, TokenShape } from './token-start.ts'
 
 export type NuphosRuleOptions = {
   /** Also report context-dependent secrets: assignments, headers, flags, entropy. */
@@ -30,12 +29,6 @@ export type NuphosRuleOptions = {
   unjoined?: boolean
   /** Remembers what was found in a text, for one that is read with and without names. */
   shapesIn?: ShapesInText
-}
-
-const messages = {
-  SECRET: {
-    en: (props: { kind: string }) => `found a secret (${props.kind})`,
-  },
 }
 
 // A capital or a digit tells a key from a class name such as `sk-admin-sidebar-navigation`.
@@ -99,6 +92,20 @@ const TOKEN_SHAPES: TokenShape[] = [
     kind: 'jwt',
     pattern: /(?<=-)eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
     arriving: arriving(['eyJ'], String.raw`[\w.-]`),
+  },
+  // The start of every JWT Nuphos signs, and of a skills token, is long enough to tell one inside
+  // a word too, and one whose last part is short. `eyJ` alone is not:
+  // `keyJsonParser.internal.parse` has it.
+  {
+    kind: 'jwt',
+    pattern: /eyJhbGciOi[A-Za-z0-9_-]{1,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/dg,
+    arriving: { ...arriving(['eyJhbGciOi'], String.raw`[\w.-]`), inWord: true },
+  },
+  // What a turn's agent reads its skills with.
+  {
+    kind: 'nuphos-token',
+    pattern: /nuphos-runtime-skills-v1\.[\w.-]+/dg,
+    arriving: { ...arriving(['nuphos-runtime-skills-v1.'], String.raw`[\w.-]`), inWord: true },
   },
   // Nuphos sign-in sessions (nus_) and CLI tokens (nup_).
   {
@@ -170,19 +177,10 @@ const CONTEXTUAL: Shape[] = [
     pattern: /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s:@/]+:(?!\[REDACTED:[a-z0-9-]+\]@)([^\s@/]+)@/dgi,
     group: 1,
   },
-  { kind: 'bearer-token', pattern: /\bBearer\s+([A-Za-z0-9._~+/=-]{12,})/dg, group: 1 },
+  { kind: 'bearer-token', pattern: atTokenStart(/Bearer\s+([A-Za-z0-9._~+/=-]{12,})/dg), group: 1 },
   // Basic payloads are often ~20 chars, below the entropy sweep's floor.
-  { kind: 'basic-auth', pattern: /\bBasic\s+([A-Za-z0-9+/=]{8,})/dg, group: 1 },
-  {
-    // KEY=value / key: value / {"key":"value"} whose name smells like a secret.
-    // `auth(?!ors?(?![\w-]))` exempts "author"/"authors" only as the WHOLE key
-    // (git and gh output is full of them), so "author-key" still matches.
-    kind: 'secret-assignment',
-    pattern:
-      // eslint-disable-next-line sonarjs/regex-complexity -- every way under the threshold drops key names or value forms this rule must cover, and a missed assignment welds a live credential into WORM storage
-      /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}["']?\s*[=:]\s*(?!Bearer\b|Basic\b|\[REDACTED)("[^"]{6,}"|'[^']{6,}'|[^\s"']{6,})/dgi,
-    group: 1,
-  },
+  { kind: 'basic-auth', pattern: atTokenStart(/Basic\s+([A-Za-z0-9+/=]{8,})/dg), group: 1 },
+  ...ASSIGNMENTS,
   {
     // --token xxx / --password=xxx. Same whole-placeholder lookahead as above.
     kind: 'secret-flag',
@@ -199,8 +197,9 @@ const CONTEXTUAL: Shape[] = [
     // gap stays on one line. A heuristic: values under 16 characters, or cut by
     // a character outside the set (`@`, `:`, `$`), are not caught.
     kind: 'secret-phrase',
-    pattern:
-      /\b(?:(?:api|access|secret)[ _-]?key|token|password|secret)[ \t]+(?!\[REDACTED)(?=[\w.~+/=-]*\d)(\w[\w.~+/=-]{15,})/dgi,
+    pattern: atTokenStart(
+      /(?:(?:api|access|secret)[ _-]?key|token|password|secret)[ \t]+(?!\[REDACTED)(?=[\w.~+/=-]*\d)(\w[\w.~+/=-]{15,})/dgi,
+    ),
     group: 1,
   },
 ]
@@ -243,6 +242,9 @@ function entropyRanges(text: string, found: Range[]): Range[] {
   })
 }
 
+const shapeFindings = (text: string, shapes: Shape[]): NuphosFinding[] =>
+  shapes.flatMap((shape) => shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })))
+
 /**
  * Everything the rule reports, in one linear pass. The backend calls this
  * directly on whole inputs: secretlint drops duplicate messages by comparing
@@ -254,11 +256,7 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     ...(options.pemHeaders ? [PEM_HEADER] : []),
     ...(options.contextual ? CONTEXTUAL : []),
   ]
-  const findings =
-    options.shapesIn?.found.get(text) ??
-    shapes.flatMap((shape) =>
-      shapeRanges(text, shape).map((range) => ({ kind: shape.kind, range })),
-    )
+  const findings = options.shapesIn?.found.get(text) ?? shapeFindings(text, shapes)
 
   options.shapesIn?.found.set(text, findings)
   const named = options.unjoined ? [] : namedKeysIn(text)
@@ -270,26 +268,12 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
     findings.map((finding) => finding.range),
   ).map((range) => ({ kind: 'high-entropy', range }))
 
-  return [...findings, ...named, ...entropy]
-}
+  const carried = percentViews(text).flatMap((view) =>
+    shapeFindings(view.text, shapes).map(({ kind, range }) => ({
+      kind,
+      range: view.toOriginal(range),
+    })),
+  )
 
-export const nuphosSecretRule: SecretLintRuleCreator<NuphosRuleOptions> = {
-  messages,
-  meta: {
-    id: NUPHOS_RULE_ID,
-    recommended: false,
-    type: 'scanner',
-    supportedContentTypes: ['text'],
-  },
-  create(context, options) {
-    const t = context.createTranslator(messages)
-
-    return {
-      file(source: SecretLintSourceCode) {
-        for (const { kind, range } of findNuphosSecrets(source.content, options)) {
-          context.report({ message: t('SECRET', { kind }), range, data: { kind } })
-        }
-      },
-    }
-  },
+  return [...findings, ...named, ...entropy, ...carried]
 }

@@ -85,7 +85,8 @@ return 0`
 
 export function createRedisPresenceStore(): LocalRuntimePresenceStore {
   // Reads issued in the same tick share one MGET, so a list of N computers costs one
-  // round trip and one timeout rather than N.
+  // round trip and one timeout rather than N. Each key is asked for once: a page of
+  // conversations on one computer would otherwise fetch its record once per row.
   let batch: { keys: string[]; values: Promise<(string | null)[] | null> } | null = null
 
   /** Undefined when the read failed, null when nothing is stored. */
@@ -102,7 +103,8 @@ export function createRedisPresenceStore(): LocalRuntimePresenceStore {
         }),
       }
     }
-    const index = batch.keys.push(key) - 1
+    const at = batch.keys.indexOf(key)
+    const index = at < 0 ? batch.keys.push(key) - 1 : at
 
     return batch.values.then((values) => (values ? (values[index] ?? null) : undefined))
   }

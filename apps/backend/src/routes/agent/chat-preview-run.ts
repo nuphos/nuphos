@@ -14,6 +14,7 @@ import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 
 import {
   appendAgentRunDone,
+  appendAgentRunError,
   appendAgentRunFrame,
   appendAgentRunPhase,
   appendAgentRunTurnComplete,
@@ -125,10 +126,7 @@ export async function requeueUnsent(
   error?: unknown,
   handedOff = false,
 ): Promise<boolean> {
-  // Its turn reached the computer, so a wait for one is over. The turn keeps `turn.queued` as
-  // stored, which takeLaunched matches by value.
-  const queued =
-    stopped && turn.direct ? undefined : turn.queued && { ...turn.queued, offlineSince: undefined }
+  const queued = stopped && turn.direct ? undefined : turn.queued
   const { teamId, userId, endpoint } = turn
   const usage = outOfUsageUntilReset(error) && {
     until: await getConversationBySessionId(turn.sessionId)
@@ -141,7 +139,7 @@ export async function requeueUnsent(
   // A send that never left the queue is counted where it waits, unless taken back.
   const waiting = Boolean(queued) && !turn.direct && !handedOff
 
-  await requeueTurnQueue(turn.userId, turn.sessionId, carried, queued, usage, waiting)
+  await requeueTurnQueue(turn.userId, turn.sessionId, carried, queued, { usage, waiting })
   steered.length = 0
   // A copy left behind still runs on the retry (turn-history), so a failed removal only shows it.
   await unstoreRequeuedMessages({
@@ -172,8 +170,8 @@ export type PreviewRunState = {
   /** Moves the turn onto the decider's stream; true when a new run took over. */
   onResume: (decision: PreviewDecision) => boolean
   consumeFrames: (consumer: PreviewFrameConsumer) => void
-  /** Closes the current run normally (turn-complete, done, finish). */
-  finish: () => void
+  /** Closes the current run: turn-complete, or `error` in its place, then done. */
+  finish: (error?: unknown) => void
   /** Drops the frame-bridge subscription without closing the run. */
   unbind: () => void
   /**
@@ -214,8 +212,9 @@ export function createPreviewRunState(args: {
   const emit = (frame: Record<string, unknown>) => {
     appendAgentRunFrame(current, `data: ${JSON.stringify({ ...frame, emittedAt: Date.now() })}\n\n`)
   }
-  const close = () => {
-    appendAgentRunTurnComplete(current)
+  const close = (error?: unknown) => {
+    if (error === undefined) appendAgentRunTurnComplete(current)
+    else appendAgentRunError(current, error)
     appendAgentRunDone(current)
     finishAgentRun(current)
   }
@@ -270,11 +269,11 @@ export function createPreviewRunState(args: {
 
       return true
     },
-    finish: () => {
+    finish: (error) => {
       if (current.done) return
       current.lastFinishReason = 'stop'
       unbind()
-      close()
+      close(error)
     },
     unbind: () => {
       unbind()

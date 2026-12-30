@@ -4,6 +4,7 @@ import ai.nuphos.android.R
 import ai.nuphos.android.data.BotGuestChat
 import ai.nuphos.android.data.BotGuestChatsApi
 import ai.nuphos.android.data.GuestChatMessage
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.chats.bubbleColor
 import ai.nuphos.android.ui.components.MarkdownText
 import ai.nuphos.android.ui.components.containsMarkdownTable
@@ -23,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -117,7 +117,7 @@ internal fun BotGuestTranscript(chat: BotGuestChat, bot: String, team: String, t
                 }
             }
             listed == null -> item {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { NuphosSpinner() }
             }
             listed.isEmpty() -> item { SummaryNote(stringResource(R.string.pins_no_messages)) }
             else -> items(listed.asReversed(), key = { it.index }) { GuestMessage(it, mine = it.sender?.id == bot, onLink) }
@@ -147,6 +147,6 @@ private fun GuestMessage(message: GuestChatMessage, mine: Boolean, onLink: (Stri
         shape = RoundedCornerShape(18.dp),
         color = bubbleColor(false, mine),
     ) {
-        Box(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) { MarkdownText(message.text, onLink = onLink, compact = true) }
+        Box(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) { MarkdownText(message.text, onLink = onLink, compact = true, ownBubble = mine) }
     }
 }

@@ -298,6 +298,20 @@ test('a runtime busy with work outside any backend turn leaves the queue alone',
   expect(await waiting()).toEqual(['wait'])
 })
 
+test('a requeue forgets an earlier wait on the computer unless this try made it', async () => {
+  const offlineSince = new Date(Date.now() - 61_000).toISOString()
+
+  await requeueTurnQueue(OWNER, SESSION, [{ ...human('carried'), offlineSince }], {
+    ...human('head'),
+    offlineSince,
+    attempts: 1,
+  })
+  const [head, carried] = await listPendingUserMessages(OWNER, SESSION)
+
+  expect(head?.attempts).toBe(2)
+  expect([head?.offlineSince, carried?.offlineSince]).toEqual([undefined, undefined])
+})
+
 test('a refused queued turn goes back to the front of the queue', async () => {
   const refused = human('refused')
 
@@ -311,7 +325,7 @@ test('a usage reset days away is looked at again within the hour, in case it com
   const before = Date.now()
 
   await requeueTurnQueue(OWNER, SESSION, [], human('limited'), {
-    until: new Date(before + 5 * 86_400_000).toISOString(),
+    usage: { until: new Date(before + 5 * 86_400_000).toISOString() },
   })
   const until = Date.parse((await listPendingUserMessages(OWNER, SESSION))[0]?.retryAfter ?? '')
 
@@ -322,7 +336,7 @@ test('a usage reset days away is looked at again within the hour, in case it com
 test('a usage-limit refusal marks the head as held, and its next ordinary refusal clears it', async () => {
   const until = new Date(Date.now() + 3_600_000).toISOString()
 
-  await requeueTurnQueue(OWNER, SESSION, [], human('limited'), { until })
+  await requeueTurnQueue(OWNER, SESSION, [], human('limited'), { usage: { until } })
   const [held] = await listPendingUserMessages(OWNER, SESSION)
 
   expect(held?.usageHold).toEqual({ until })
@@ -497,7 +511,7 @@ test('a turn that ends takes the send it ran, but not the one it put back counte
   expect(await waiting()).toEqual(['behind'])
 
   await queue(send)
-  await requeueTurnQueue(OWNER, SESSION, [], send, undefined, true)
+  await requeueTurnQueue(OWNER, SESSION, [], send, { waiting: true })
   await takeLaunched(OWNER, SESSION, send)
   expect((await listPendingUserMessages(OWNER, SESSION)).map((m) => [m.id, m.attempts])).toEqual([
     [send.id, 1],
@@ -1079,7 +1093,7 @@ test.skipIf(!realRedis)(
       const sent = await launch()
 
       // Refused while still listed: counted in place, ahead of what waited behind it.
-      await requeueTurnQueue(OWNER, session, [], sent, undefined, true)
+      await requeueTurnQueue(OWNER, session, [], sent, { waiting: true })
       expect(await stored()).toEqual([
         ['sent', 1],
         ['behind', undefined],
@@ -1097,7 +1111,7 @@ test.skipIf(!realRedis)(
       const head = await launch()
 
       await takePendingUserMessages(OWNER, session, [head])
-      await requeueTurnQueue(OWNER, session, [], head, undefined, true)
+      await requeueTurnQueue(OWNER, session, [], head, { waiting: true })
       expect(await stored()).toEqual([])
 
       // A requeue sets no expiry.
@@ -1485,6 +1499,37 @@ test('a queued turn whose agent is out of usage keeps the queue, and it runs onc
   }
 }, 10_000)
 
+test('a queued turn whose provider key is past its total limit fails once and is not tried again', async () => {
+  const session = 'total-limit-session'
+
+  installQueuedTurnStarter(startQueuedTurn)
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {
+      released++
+      sessionReleased(OWNER, session)
+    },
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      throw new OpenAbRpcError(
+        '**Internal Error** (code: -32603)\nInternal error: The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00',
+        -32603,
+      )
+    },
+  })
+  try {
+    await enqueuePendingUserMessage(OWNER, session, agent('wake'))
+    await expect(startQueuedTurn(OWNER, session)).rejects.toThrow('Key limit exceeded')
+    // Past the quick retries, which would try a requeued message again.
+    await new Promise((resolve) => setTimeout(resolve, 2_200))
+
+    expect(runs).toHaveLength(1)
+    expect(await listPendingUserMessages(OWNER, session)).toEqual([])
+  } finally {
+    await clearPendingUserMessages(OWNER, session)
+  }
+}, 10_000)
+
 test('a queued turn whose agent is out of usage waits for its reset, at most an hour, and a release still starts it', async () => {
   const session = 'usage-reset-session'
   const resetsAt = new Date(Date.now() + 20 * 60_000).toISOString()
@@ -1537,6 +1582,68 @@ test('a queued turn whose agent is out of usage waits for its reset, at most an 
     await clearPendingUserMessages(OWNER, session)
   }
 }, 10_000)
+
+test.each([
+  "Internal error: You've hit your weekly limit · resets Dec 31, 6am (UTC)",
+  "Internal error: Prompt is too long · automatic compaction failed: You've hit your weekly limit",
+])('a turn out of usage waits although a message is queued behind it: %s', async (notice) => {
+  const session = 'usage-behind-session'
+  // The refused turn looks its reset up before it puts its message back.
+  const resets = spyOn(runtimeCatalog, 'usageResetsAt').mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+
+    return undefined
+  })
+  let held = false
+
+  usageRuntime = 'claude-1'
+  installQueuedTurnStarter(startQueuedTurn)
+  installTurnRunner({
+    // Long enough for the refused turn to put its message back and let go of the claim.
+    hasActiveAgentRunForSession: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      return false
+    },
+    claimAgentRunForSession: async () => {
+      if (held) return null
+      held = true
+
+      return () => {
+        held = false
+        sessionReleased(OWNER, session)
+      }
+    },
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      // The run lets go first, while only the message behind it is in the queue.
+      sessionReleased(OWNER, session)
+      throw new OpenAbRpcError(`**Internal Error** (code: -32603)\n${notice}`, -32603)
+    },
+  })
+  try {
+    const refused = { ...agent('report'), attempts: 2 }
+    const behind = human('next')
+
+    await enqueuePendingUserMessage(OWNER, session, refused)
+    await enqueuePendingUserMessage(OWNER, session, behind)
+    await startQueuedTurn(OWNER, session)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    expect(runs).toHaveLength(1)
+    expect(launched).toEqual([])
+    const [head, next] = await listPendingUserMessages(OWNER, session)
+
+    expect(head).toMatchObject({ id: refused.id, attempts: 3 })
+    expect(Date.parse(head?.retryAfter ?? '')).toBeGreaterThan(Date.now())
+    expect(next?.id).toBe(behind.id)
+  } finally {
+    installQueuedTurnStarter(null)
+    resets.mockRestore()
+    usageRuntime = undefined
+    await clearPendingUserMessages(OWNER, session)
+  }
+})
 
 test('a send held for a sign-in waits while the ask is open, and runs as its sender once settled', async () => {
   signInRequest = {

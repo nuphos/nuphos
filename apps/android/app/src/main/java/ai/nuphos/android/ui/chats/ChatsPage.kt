@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
@@ -180,7 +181,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                 store.hasRuntimes == false -> RefreshableChatsState { ai.nuphos.android.ui.agent.FirstRuntimePrompt() }
                 showInitialLoading -> RefreshableChatsState {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = LocalMuted.current)
+                        NuphosSpinner(Modifier.size(24.dp), color = LocalMuted.current)
                         Text(
                             stringResource(R.string.chats_loading),
                             style = IosText.subheadline,
@@ -301,8 +302,8 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
             .testTag("chat-row:${chat.sessionId}").semantics {
                 contentDescription = listOfNotNull(title, if (typing) typingLabel else preview, unreadLabel.takeIf { unread }, openingLabel.takeIf { opening }).joinToString(", ")
             }
-            // The chevron's glyph ends 16dp from the edge, as on iOS: its icon box carries 7dp of its own.
-            .padding(top = 12.dp, bottom = 14.5.dp, end = 9.dp),
+            // No trailing chevron (as the iOS rows): the time and text end 16dp from the edge.
+            .padding(top = 12.dp, bottom = 14.5.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Held open when empty, so a state never moves the row.
@@ -326,17 +327,16 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
                 Text(title, Modifier.weight(1f).testTag("chat-title"), style = IosText.headline, color = heading,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
+                if (opening) {
+                    ai.nuphos.android.ui.components.NuphosSpinner(Modifier.size(14.dp).testTag("chat-opening"))
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(HistoryTime.stamp(chat.lastActiveAt), Modifier.testTag("chat-stamp:${chat.sessionId}"),
                     style = IosText.footnote.copy(fontFeatureSettings = "tnum"), color = stamp, maxLines = 1)
-                // The time and the chevron share the name's line, 11.2dp apart as on iOS: the icon box adds 7dp.
-                Box(Modifier.padding(start = 4.dp).size(20.dp), contentAlignment = Alignment.Center) {
-                    if (opening) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = stamp)
-                    else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp).testTag("chat-chevron"), tint = stamp)
-                }
             }
             // Two lines always held (even when empty or short), matching iOS `lineLimit(2, reservesSpace: true)`
             // so every row keeps one uniform pitch. As iMessage does, typing dots stand in for the post (#4508).
-            Box(Modifier.fillMaxWidth().padding(end = 7.dp).testTag("chat-preview:${chat.sessionId}")) {
+            Box(Modifier.fillMaxWidth().testTag("chat-preview:${chat.sessionId}")) {
                 Text(if (typing) "" else preview.orEmpty(), style = IosText.subheadline.copy(lineHeight = 22.sp),
                     color = heading.copy(alpha = 0.52f), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (typing) {

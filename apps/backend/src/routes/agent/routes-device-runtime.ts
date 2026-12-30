@@ -20,6 +20,7 @@ import { settlePendingResets } from '@/lib/agent/devices/pending-resets'
 import { presenceChanged } from '@/lib/agent/devices/presence-alerts'
 import { wakeMissedPosts } from '@/lib/agent/channel-missed-posts'
 import { deliverWaitingAnswersOn, onDevice } from '@/lib/agent/deliver-waiting-answers'
+import { stopRevokedTurns } from '@/lib/agent/devices/revoked-turns'
 import { getAgentDevice, isActiveTeamMember } from '@/lib/agent/devices/store'
 import { recordDeviceMetricSample } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { AppError } from '@/lib/errors'
@@ -27,6 +28,7 @@ import { requestOrigin } from '@/lib/request-origin'
 import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { agent, stillSignedIn } from './router'
 
@@ -88,8 +90,11 @@ export function defaultDependencies(): DeviceRuntimeRouteDependencies {
       connectionChanged: (userId, deviceId, online) => {
         void noteBoxPresence(userId, deviceId, getAgentDevice)
         void presenceChanged(userId, deviceId, online).catch(() => undefined)
-        if (online) void deliverWaitingAnswersOn(onDevice(userId, deviceId))
-        else void noteBoxEviction(userId, deviceId, getAgentDevice)
+        if (!online) return void noteBoxEviction(userId, deviceId, getAgentDevice)
+        void deliverWaitingAnswersOn(onDevice(userId, deviceId))
+        void stopRevokedTurns(userId, deviceId).catch((error: unknown) => {
+          logError('agent.revoked_turns.lookup_failed', error, { device_id: deviceId }, 'warn')
+        })
       },
       // The computer stayed connected: every agent on it can run again. Not on connect, since a
       // sleeping computer's dark wake drops again before its agents could answer.
@@ -170,7 +175,7 @@ export function runtimeTunnelEvents(
 export function createDeviceRuntimeRoutes(
   deps: DeviceRuntimeRouteDependencies = defaultDependencies(),
 ) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
   // A Box is no one's own computer: only its host, signed in with the Box's own device
   // credential (which the router admits on this tunnel alone), reaches its row here.
@@ -186,7 +191,7 @@ export function createDeviceRuntimeRoutes(
   }
 
   // Connecting only makes the computer reachable; only its owner can open streams on it.
-  routes.get('/devices/:deviceId/runtime-tunnel', zv('param', deviceParam), async (c) => {
+  routes.handle('agent.devices.runtimeTunnel.list', zv('param', deviceParam), async (c) => {
     const userId = c.get('userId')
     const { deviceId } = c.req.valid('param')
 
@@ -228,8 +233,8 @@ export function createDeviceRuntimeRoutes(
     )
   })
 
-  routes.get(
-    '/devices/:deviceId/runtime-activity',
+  routes.handle(
+    'agent.devices.runtimeActivity.list',
     zv('param', deviceParam),
     zv('query', activityQuery),
     async (c) => {
@@ -268,7 +273,7 @@ export function createDeviceRuntimeRoutes(
     },
   )
 
-  return routes
+  return routes.mount()
 }
 
 agent.route('/', createDeviceRuntimeRoutes())

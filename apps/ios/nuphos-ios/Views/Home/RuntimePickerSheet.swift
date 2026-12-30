@@ -249,7 +249,7 @@ struct SelectorBoxHeader: View {
 struct SelectorMetricsLine: View {
     let metrics: AgentDevice.Metrics
     private func part(_ title: String, _ value: Double) -> Text {
-        let tint: Color = value >= 95 ? Theme.attention : value >= 80 ? Theme.warning : Theme.muted
+        let tint: Color = Theme.usageTint(value) ?? Theme.muted
         return Text(verbatim: "\(title) \(Int(value.rounded()))%").foregroundStyle(tint)
     }
     var body: some View {
@@ -282,17 +282,17 @@ struct SelectorMeters: View {
 private struct SelectorMeter: View {
     let title: String
     let value: Double
-    private var tint: Color { value >= 95 ? Theme.attention : value >= 80 ? Theme.warning : Theme.link }
+    private var tint: Color? { Theme.usageTint(value) }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 3) {
                 Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.muted)
                 Spacer(minLength: 1)
                 Text("\(Int(value.rounded()))%").font(.system(size: 12, weight: .medium)).monospacedDigit()
-                    .foregroundStyle(value >= 80 ? tint : Theme.body)
+                    .foregroundStyle(tint ?? Theme.body)
             }
             Capsule().fill(Theme.hairline).frame(height: 3).overlay(alignment: .leading) {
-                GeometryReader { proxy in Capsule().fill(tint).frame(width: proxy.size.width * value / 100) }
+                GeometryReader { proxy in Capsule().fill(tint ?? Theme.link).frame(width: proxy.size.width * value / 100) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -319,11 +319,16 @@ struct SelectorAgentRow: View {
     }
 
     private var compactBody: some View {
-        HStack(spacing: 10) {
-            BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 16).frame(width: 28).foregroundStyle(Theme.heading)
-            Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
-            Spacer(minLength: 6)
-            compactTrailing
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 16).frame(width: 28).foregroundStyle(Theme.heading)
+                Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
+                Spacer(minLength: 6)
+                compactTrailing
+            }
+            if !updating, runtime.status == .active, let reason = runtime.local?.unavailableReason {
+                Text(reason).font(.system(size: 12)).foregroundStyle(Theme.muted).padding(.leading, 38)
+            }
         }
         .frame(minHeight: 32).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -334,6 +339,8 @@ struct SelectorAgentRow: View {
             Text("Updating…").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.status != .active {
             Text("Disabled").font(.system(size: 12)).foregroundStyle(Theme.muted)
+        } else if runtime.local?.unavailableReason != nil {
+            Text("Unavailable").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
@@ -367,6 +374,8 @@ struct SelectorAgentRow: View {
             Text("Updating…").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.status != .active {
             Text("Disabled").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
+        } else if let reason = runtime.local?.unavailableReason {
+            Text(verbatim: "\(String(localized: "Unavailable")) · \(reason)").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline · open Nuphos on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
@@ -409,7 +418,7 @@ struct ModelSettingsSheet: View {
                             Text(hint).font(.system(size: 13)).foregroundStyle(Theme.muted).listRowBackground(Color.clear)
                         }
                         if let error {
-                            Text(error).font(.system(size: 13)).foregroundStyle(.red).listRowBackground(Color.clear)
+                            Text(error).font(.system(size: 13)).foregroundStyle(Theme.danger).listRowBackground(Color.clear)
                             Button("Try again") { Task { await refresh() } }.disabled(saving)
                         }
                         ForEach(config.options) { option in
@@ -485,7 +494,7 @@ struct QuotaLine: View {
         } else if quota.needsSignIn {
             Text("\(Image("lucide-circle-alert")) Sign in required")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.warning)
+                .foregroundStyle(Theme.attention)
         }
     }
 }
@@ -524,12 +533,17 @@ struct QuotaGauge: View {
     }
 }
 
-extension RuntimeQuota.Window {
-    /// Amber from 80% used and red once spent, as on Desktop. The label
-    /// carries it too, since an empty bar has no fill left to colour.
-    var labelTint: Color? {
-        usedPercent >= 100 ? .red : usedPercent >= 80 ? Theme.warning : nil
+extension Theme {
+    /// Amber from 80% used and red from 95%, as on Desktop and Android, for quotas and a
+    /// computer's meters alike; nil below that.
+    static func usageTint(_ usedPercent: Double) -> Color? {
+        usedPercent >= 95 ? danger : usedPercent >= 80 ? warning : nil
     }
+}
+
+extension RuntimeQuota.Window {
+    /// The label carries it too, since an empty bar has no fill left to colour.
+    var labelTint: Color? { Theme.usageTint(usedPercent) }
 }
 
 extension View {

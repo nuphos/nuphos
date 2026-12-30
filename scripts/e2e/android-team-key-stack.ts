@@ -1,11 +1,12 @@
-// Android's TeamKeyFixtureDeviceTest, live: a real backend, with the Desktop app's vault code as the team's
-// other devices. Writes the test's arguments to `$E2E_ARTIFACTS/team-key.json`, then waits for the phone's
-// request, its approval of a teammate's computer and `$E2E_ARTIFACTS/phone-done`. No encryption is turned on.
+// The backend and other devices for Android's live TeamKeyFixtureDeviceTest, with the Desktop app's vault code.
+// `$E2E_ARTIFACTS/team-key.json` holds the test's arguments. Encryption goes on in this throwaway database only.
+// Create `$E2E_ARTIFACTS/phone-done` when the test ends.
+import { execFileSync } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { fingerprint, generateDeviceKey } from '../../apps/desktop/electron/vault/crypto.ts'
-import { sealField } from '../../apps/desktop/electron/vault/envelope.ts'
+import { openField, sealField } from '../../apps/desktop/electron/vault/envelope.ts'
 import {
   nextVersion,
   unwrapTeamKey,
@@ -13,9 +14,16 @@ import {
 } from '../../apps/desktop/electron/vault/team-key.ts'
 
 import { artifacts, freePorts, NO_REDIS, signInCode, spawn, stopAll, until } from './processes.ts'
+import { sealedComputer } from './sealed-computer.ts'
 import { initiateReplicaSet, startMongo } from './stack.ts'
 
 type Json = Record<string, any>
+
+const POST = 'The studio is booked for Friday.'
+const REPLY = 'Thanks, I will bring the drafts.'
+const ASK = 'Draft the launch note.'
+const ANSWER = 'The launch note is ready.'
+const DATABASE = 'nuphos_e2e_vault'
 
 const [mongoPort, freePort] = await freePorts(2)
 const mongoUri = startMongo(mongoPort!)
@@ -58,6 +66,31 @@ async function computer(who: Awaited<ReturnType<typeof person>>, name: string, t
   return { ...key, recipientId: String(recipient.id) }
 }
 
+/** How many documents of the whole database hold any of these words. */
+function documentsWith(words: string[]): number {
+  const script = `
+    import { MongoClient } from 'mongodb'
+    const [uri, name, ...words] = process.argv.slice(1)
+    const client = await new MongoClient(uri).connect()
+    let found = 0
+    let read = 0
+    for (const { name: collection } of await client.db(name).listCollections().toArray())
+      for await (const one of client.db(name).collection(collection).find()) {
+        read++
+        if (words.some((word) => JSON.stringify(one).includes(word))) found++
+      }
+    await client.close()
+    if (read === 0) throw new Error('The database is empty')
+    console.log(found)`
+
+  return Number(
+    execFileSync('bun', ['-e', script, mongoUri, DATABASE, ...words], {
+      cwd: resolve(import.meta.dirname, '../../apps/backend'),
+      timeout: 30_000,
+    }).toString(),
+  )
+}
+
 let failed = false
 
 try {
@@ -69,14 +102,20 @@ try {
       PORT: port,
       NUPHOS_JWT_SECRET: 'local-e2e-jwt-secret-not-a-production-credential',
       MONGODB_URI: mongoUri,
-      MONGODB_DB: 'nuphos_e2e_vault',
+      MONGODB_DB: DATABASE,
       ...NO_REDIS,
       NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
       NUPHOS_LOCAL_STACK: 'true',
+      NUPHOS_TEAM_ENCRYPTION_ENABLED: 'true',
       NUPHOS_BACKEND_URL: apiUrl,
     },
   })
-  await until('the backend to be ready', async () => (await fetch(`${apiUrl}/health/ready`)).ok)
+  // A busy CI Mac needs more than the usual minute to start it.
+  await until(
+    'the backend to be ready',
+    async () => (await fetch(`${apiUrl}/health/ready`)).ok,
+    180_000,
+  )
 
   const owner = await person('hiro')
   const teamId = String((await owner.call('POST', '/teams', { name: 'Acme' })).team.id)
@@ -99,6 +138,19 @@ try {
 
   await owner.call('POST', `${path}/versions`, { version: made.version, wraps: made.wraps })
 
+  const chat = String(
+    (await owner.call('POST', '/agent/channels', { teamId, title: 'Launch' })).sessionId,
+  )
+
+  await owner.call('POST', `/agent/conversations/${chat}/participants`, {
+    teamId,
+    userIds: [phone.id],
+  })
+
+  // The phone's user has a computer that already holds the key, for the turn the phone sends last.
+  const { key: held, version } = made
+  const macBook = await sealedComputer(phone, { apiUrl, teamId, key: held, version }, ANSWER)
+
   // What only a holder of this very key reads: the phone opens it to show it holds the key.
   const words = 'opened-on-the-phone'
   const at = { teamId, kind: 'message', recordId: 'team-key-check', field: 'text' } as const
@@ -111,6 +163,7 @@ try {
       userId: phone.id,
       teamId,
       words,
+      chat,
       sealed: sealField(made.key, made.version, at, words),
     }),
   )
@@ -157,14 +210,71 @@ try {
 
   if (!given.equals(made.key)) throw new Error('The teammate’s computer opened another key')
   console.log('PASS the teammate’s computer opens the key the phone gave it')
-  const { teams } = await owner.call('GET', '/teams')
+  await owner.call('POST', `/teams/${teamId}/encryption`)
+  console.log('PASS this test team is end-to-end encrypted')
 
-  if (teams[0].encryption.state !== 'off') throw new Error('Encryption was turned on')
-  console.log('PASS no encryption was turned on')
+  // The administrator's computer posts what its Desktop app would, and opens what the phone answers.
+  const inChat = { teamId, kind: 'message', recordId: chat, field: 'text' } as const
+  const posts = `/agent/conversations/${chat}`
+
+  await owner.call('POST', `${posts}/channel-messages`, {
+    teamId,
+    text: sealField(made.key, made.version, inChat, POST),
+  })
+  const text = (messages: Json[]) =>
+    messages.flatMap((m) => m.parts as Json[]).find((part) => part.type === 'text')?.text as
+      string | undefined
+  const answer = async () =>
+    text(
+      ((await owner.call('GET', `${posts}?teamId=${teamId}`)).messages as Json[]).filter(
+        (m) => m.metadata?.sender?.id === phone.id,
+      ),
+    )
+
+  await until('the phone to answer', answer, 300_000)
+  const opened = openField(() => made.key, inChat, (await answer())!)
+
+  if (opened !== REPLY) throw new Error('The computer opened something else')
+  console.log('PASS the administrator’s computer opens the phone’s answer')
+
+  // The phone then starts a Task on its user's computer. What the backend stored opens with the key.
+  const task = async () => {
+    const { conversations } = await phone.call('GET', `/agent/conversations?teamId=${teamId}`)
+    const recordId = (conversations as Json[]).find((one) => one.sessionId !== chat)
+      ?.sessionId as string
+
+    if (!recordId) return
+    const { messages } = await phone.call(
+      'GET',
+      `/agent/conversations/${recordId}?teamId=${teamId}`,
+    )
+    const of = (role: string) => text((messages as Json[]).filter((m) => m.role === role))
+
+    const said = of('assistant')
+
+    return said ? { at: { ...inChat, recordId }, asked: of('user')!, said } : undefined
+  }
+
+  await until('the computer to answer the phone’s Task', task, 300_000)
+  const turn = (await task())!
+
+  if (!macBook.asked.includes(ASK)) throw new Error('The computer’s agent was asked something else')
+  if (openField(() => made.key, turn.at, turn.asked) !== ASK)
+    throw new Error('Another turn is stored')
+  if (openField(() => made.key, turn.at, turn.said) !== ANSWER)
+    throw new Error('Another reply is stored')
+  console.log(
+    'PASS the phone’s turn is stored sealed, reaches the computer’s agent, and so is the reply',
+  )
+  const holding = documentsWith([POST, REPLY, ASK, ANSWER])
+
+  if (holding !== 0) throw new Error(`${String(holding)} documents hold the words`)
+  console.log('PASS no document in the database holds the words of the posts or the turn')
   // The phone still reads its page after the last check.
   const ended = join(artifacts, 'phone-done')
 
   await until(`the phone's test to end (${ended})`, async () => existsSync(ended), 600_000)
+  macBook.stop()
 } catch (error) {
   failed = true
   console.error('FAIL', error)

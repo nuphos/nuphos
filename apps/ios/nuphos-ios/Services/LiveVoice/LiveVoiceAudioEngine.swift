@@ -24,7 +24,8 @@ protocol LiveVoiceAudioController: AnyObject {
 /// - Voice processing (AEC) enabled on input when supported
 /// - 16 kHz 16-bit mono PCM capture sent in ~20 ms chunks
 /// - 24 kHz 16-bit mono PCM playback with instant barge-in flush on interruption
-/// - Ends cleanly on audio interruptions, route/configuration changes, and media service resets
+/// - Carries on after a route or configuration change, on the new hardware format
+/// - Ends cleanly on audio interruptions and media service resets
 final class LiveVoiceAudioEngine: LiveVoiceAudioController {
     enum Failure: LocalizedError {
         case invalidAudioFormat
@@ -34,7 +35,7 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         }
     }
 
-    private let engine = AVAudioEngine()
+    private let engine: AVAudioEngine
     private let playerNode = AVAudioPlayerNode()
     private let playbackFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32,
@@ -54,6 +55,11 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
 
     var isMuted: Bool = false {
         didSet { tapProcessor?.setMuted(isMuted) }
+    }
+
+    /// Tests pass an engine in manual rendering mode, which needs no audio hardware.
+    init(engine: AVAudioEngine = AVAudioEngine()) {
+        self.engine = engine
     }
 
     func start(
@@ -103,8 +109,33 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         })
         #endif
 
+        try? engine.inputNode.setVoiceProcessingEnabled(true)
+
+        // The engine stops itself and posts this when the hardware format changes: voice
+        // processing taking effect, or a headset switching to its call mode. Set it up again.
+        observers.append(NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.restartAfterConfigurationChange(onAudio: onAudio)
+            }
+        })
+
+        do {
+            try startEngine(onAudio: onAudio)
+        } catch {
+            stop()
+            throw error
+        }
+        started = true
+    }
+
+    /// Connects playback and the microphone in the current hardware format, then starts the engine.
+    private func startEngine(onAudio: @escaping @Sendable (Data) -> Void) throws {
         let inputNode = engine.inputNode
-        try? inputNode.setVoiceProcessingEnabled(true)
+        removeTap()
 
         if playerNode.engine == nil {
             engine.attach(playerNode)
@@ -113,7 +144,6 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
 
         let inputFormat = inputNode.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
-            stop()
             throw Failure.invalidAudioFormat
         }
 
@@ -130,27 +160,28 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         tapInstalled = true
 
         engine.prepare()
-        do {
-            try engine.start()
-        } catch {
-            stop()
-            throw error
-        }
+        try engine.start()
         playerNode.play()
-        started = true
+    }
 
-        // Observe route/format changes after engine start so AirPods/HFP switches tear down
-        // cleanly instead of leaving the socket open and charging minutes on a dead engine.
-        observers.append(NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange,
-            object: engine,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self, self.started else { return }
-                self.onInterrupted?()
-            }
-        })
+    /// Ends the call only if the engine cannot run again, so a dead engine never keeps the
+    /// socket open and charges minutes.
+    private func restartAfterConfigurationChange(onAudio: @escaping @Sendable (Data) -> Void) {
+        guard started else { return }
+        engine.stop()
+        // Audio queued for the old configuration is dropped.
+        clearOutput()
+        do {
+            try startEngine(onAudio: onAudio)
+        } catch {
+            onInterrupted?()
+        }
+    }
+
+    private func removeTap() {
+        guard tapInstalled else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        tapInstalled = false
     }
 
     func enqueueOutput(pcm24kInt16 data: Data) {
@@ -177,7 +208,7 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         pendingPlaybackBuffers += 1
         if !wasPlaying { onPlaybackChange?(true) }
 
-        if !playerNode.isPlaying { playerNode.play() }
+        if engine.isRunning, !playerNode.isPlaying { playerNode.play() }
         playerNode.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.playbackGeneration == gen else { return }
@@ -193,10 +224,8 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         playbackGeneration &+= 1
         let wasPlaying = pendingPlaybackBuffers > 0
         pendingPlaybackBuffers = 0
-        if playerNode.isPlaying {
-            playerNode.stop()
-        }
-        if started {
+        playerNode.stop()
+        if started, engine.isRunning {
             playerNode.play()
         }
         if wasPlaying {
@@ -215,10 +244,7 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
             NotificationCenter.default.removeObserver(observer)
         }
         observers.removeAll()
-        if tapInstalled {
-            engine.inputNode.removeTap(onBus: 0)
-            tapInstalled = false
-        }
+        removeTap()
         tapProcessor = nil
         playerNode.stop()
         engine.stop()

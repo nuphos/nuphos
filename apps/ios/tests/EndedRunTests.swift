@@ -78,6 +78,8 @@ private final class Backend: URLProtocol, @unchecked Sendable {
             """, "application/json")
             return
         }
+        // A resume first asks whether its team encrypts; this one does not.
+        if parts.dropLast().last == "teams" { return answer(url, 200, "{}", "application/json") }
         answer(url, 404, "{}", "application/json")
     }
     private static func read(_ stream: InputStream) -> Data {

@@ -12,6 +12,7 @@
     --color-slack-text: 215, 154, 221;
     /* The workspace sheet: inset from the desk, its corner, and its lift. */
     --sheet-inset: 8px;
+    --sheet-inset-top: var(--sheet-inset);
     --sheet-radius: 14px;
     --sheet-shadow:
       0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.2),
@@ -1223,23 +1224,16 @@
   /* The workspace-dock toggle is viewport-anchored so opening the dock never
      pushes it left. Whatever runs under it, the dock's tab strip or a header
      while the dock is closed, pads its right end by --dock-toggle-pad and so
-     stops 4px short of it. */
+     stops 4px short of it. On Windows and Linux it sits below the title strip,
+     so it needs no caption reserve. */
   :root {
     --dock-toggle-pad: calc(2.5rem + 4px);
-  }
-  html.platform-windows,
-  html.platform-linux {
-    --dock-toggle-pad: calc(var(--caption-reserve) + 2.5rem + 4px);
   }
   .workspace-dock-toggle {
     position: fixed;
     z-index: 40;
-    top: calc(8px + var(--sheet-inset));
+    top: calc(8px + var(--sheet-inset-top));
     right: calc(0.75rem + var(--sheet-inset));
-  }
-  html.platform-windows .workspace-dock-toggle,
-  html.platform-linux .workspace-dock-toggle {
-    right: calc(var(--caption-reserve) + 0.75rem + var(--sheet-inset));
   }
 
   /* Base UI marks its invisible outside-press backdrop (and what was open
@@ -2627,6 +2621,7 @@ html.light {
  */
 .workspace-content-surface {
   margin: var(--sheet-inset);
+  margin-top: var(--sheet-inset-top);
   border-radius: var(--sheet-radius);
   background-color: rgb(var(--color-surface-sheet));
   box-shadow: var(--sheet-shadow);
@@ -2644,6 +2639,29 @@ html.light {
 .desk-titlebar-row {
   height: calc(44px + var(--sheet-inset));
   padding-top: var(--sheet-inset);
+}
+/* The title-bar row of a page with no desk, such as sign-in. */
+.window-titlebar-row {
+  height: 44px;
+}
+/*
+ * Windows and Linux: the native caption buttons take a strip of the desk above
+ * the sheets (WindowTitleStrip), as tall as they are (TITLE_STRIP_H), level with
+ * the sidebar's header. A lone pane's sheet then starts right under the strip,
+ * keeping 1px for its edge; split panes are framed, so they keep the full inset.
+ */
+html.platform-windows,
+html.platform-linux {
+  --title-strip: 36px;
+}
+html.platform-windows :is(.desk-titlebar-row, .window-titlebar-row),
+html.platform-linux :is(.desk-titlebar-row, .window-titlebar-row) {
+  height: var(--title-strip);
+  padding-top: 0;
+}
+html.platform-windows [data-workspace-split-pane]:not([data-split-multiple]),
+html.platform-linux [data-workspace-split-pane]:not([data-split-multiple]) {
+  --sheet-inset-top: 1px;
 }
 /* Two sheets side by side share one desk gap instead of doubling it. */
 .workspace-content-surface--leading {
@@ -2786,8 +2804,9 @@ html:not(.light) .attachment-tile {
 /* `html` outweighs the dark outline above. */
 html .attachment-active .attachment-tile,
 .attachment-chip.attachment-active {
-  outline: 2px solid rgb(var(--color-data-1));
-  outline-offset: 0;
+  outline: 1px solid rgb(var(--color-data-1));
+  /* Inside the edge: the composer scrolls, so it clips anything drawn outside a chip. */
+  outline-offset: -1px;
 }
 .attachment-badge {
   position: absolute;
@@ -2838,6 +2857,10 @@ html .attachment-active .attachment-tile,
 /* The Task bubble is a strong fill in either theme: a gray wash stays visible on it. */
 html .user-message-bubble:not(.chat-bubble-mine) .attachment-chip {
   background: rgba(128, 128, 128, 0.32);
+}
+/* The data blue fades into that wash, and it is also the chip's focus cue: use the bubble's text. */
+html .user-message-bubble:not(.chat-bubble-mine) .attachment-chip.attachment-active {
+  outline-color: rgb(var(--color-text-primary));
 }
 html .user-message-bubble.chat-bubble-mine .attachment-chip {
   background: rgb(var(--color-surface-sheet, 255, 255, 255));

@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto'
 import { setImmediate } from 'node:timers/promises'
 import { crc32, inflateRawSync } from 'node:zlib'
 
+import { AppError } from '@/lib/errors'
 import { findSecrets } from '@/lib/secrets/scan'
 
-import { BUNDLE_LIMITS, botBundleSchema, bundlePath } from './manifest'
+import { checkFileReferences } from './files'
+import { BUNDLE_LIMITS, BUNDLE_VERSION, botBundleSchema, bundlePath } from './manifest'
 
 import type { BotBundle } from './manifest'
 
@@ -149,6 +151,21 @@ function decodeEntry(bytes: Buffer, entry: Entry, payloads: [number, number][]):
   return output
 }
 
+/** A bundle of a later version is named as such. Any other version is a broken bundle. */
+function checkVersion(parsed: unknown) {
+  if (!parsed || typeof parsed !== 'object') return
+  const { format, version } = parsed as { format?: unknown; version?: unknown }
+
+  if (format !== 'nuphos-bot-bundle' || typeof version !== 'number') return
+  if (!Number.isSafeInteger(version) || version <= BUNDLE_VERSION) return
+  throw new AppError(
+    400,
+    'unsupported_bundle_version',
+    `This file uses format version ${String(version)}, and this Nuphos server reads version ${String(BUNDLE_VERSION)}. Update the server, then import the file again.`,
+    { version, supported: BUNDLE_VERSION },
+  )
+}
+
 function manifestReferences(manifest: BotBundle, files: Map<string, Uint8Array>) {
   const declared = new Set(['manifest.json'])
 
@@ -214,9 +231,12 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
 
   checkSecret(text)
   const parsed: unknown = JSON.parse(text)
+
+  checkVersion(parsed)
   const result = botBundleSchema.safeParse(parsed)
 
-  if (!result.success) invalid('manifest does not match nuphos-bot-bundle version 1')
+  if (!result.success)
+    invalid(`manifest does not match nuphos-bot-bundle version ${String(BUNDLE_VERSION)}`)
   // Walk parsed strings separately: JSON escaping must not conceal a secret from the scanner.
   const strings: string[] = []
   const scan = (value: unknown): void => {
@@ -242,6 +262,7 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
     files.set(entry.name, data)
   }
   manifestReferences(result.data, files)
+  checkFileReferences(result.data)
   // Staging keeps the raw ZIP, so scan everything outside entry payloads too (comments,
   // extra fields, gaps). Payloads are scanned above once decoded.
   const outside: string[] = []

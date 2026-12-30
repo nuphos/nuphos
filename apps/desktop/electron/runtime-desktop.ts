@@ -42,10 +42,14 @@ export class RuntimeDesktopSessions {
     if (target.deviceId) url.searchParams.set('device', target.deviceId)
     url.searchParams.set('binary', '1')
 
-    let refused: number | undefined
-    const socket = dialBackend(url, { authorization: `Bearer ${account.token}` }, (status) => {
-      refused = status
-    })
+    let refused: { refused?: number; reason?: string } = {}
+    const socket = dialBackend(
+      url,
+      { authorization: `Bearer ${account.token}` },
+      (status, reason) => {
+        refused = { refused: status, reason }
+      },
+    )
 
     socket.binaryType = 'arraybuffer'
     const send = (event: RuntimeDesktopEvent) => {
@@ -63,7 +67,7 @@ export class RuntimeDesktopSessions {
     })
     socket.addEventListener('close', () => {
       this.close(owner, id)
-      send({ id, type: 'close', refused })
+      send({ id, type: 'close', ...refused })
     })
     socket.addEventListener('error', () => socket.close())
   }

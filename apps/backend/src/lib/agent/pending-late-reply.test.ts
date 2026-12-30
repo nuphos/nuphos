@@ -105,6 +105,30 @@ run('a late Redis reply', () => {
     expect(accepted).toBe(stored === 1)
   })
 
+  test('enqueue: a refused copy under a waiting id never removes the waiting one', async () => {
+    const pm = await import('./pending-messages')
+    const pq = await import('./pending-queue')
+    const first = {
+      ...pm.buildPendingUserMessage({ renderedText: 'first', source: 'app' }),
+      contentHash: 'first',
+    }
+
+    await pm.clearPendingUserMessages('u5', 's5')
+    expect(await pm.enqueuePendingUserMessage('u5', 's5', first)).toBe(true)
+    lateCommand = 'EVAL'
+    const accepted = await pm.enqueuePendingUserMessage('u5', 's5', {
+      ...first,
+      renderedText: 'second',
+      contentHash: 'second',
+    })
+
+    await new Promise((r) => setTimeout(r, DELAY_MS + 200))
+    const left = await pq.listPendingUserMessages('u5', 's5')
+
+    expect(accepted).toBe(false)
+    expect(left.map((message) => message.renderedText)).toEqual(['first'])
+  })
+
   // 0 delays the first reply (the read, or main's one script), 2 the removal of the message.
   test.each([0, 2])(
     'drain: the messages it removed are returned (late reply #%d)',

@@ -3,8 +3,8 @@ import { z } from 'zod'
 
 import { getSessionBypass } from './auto-mode/store'
 import { FACE_NAME } from './bot-avatars'
-import { faceUnavailable, pickableFaces } from './bot-faces'
-import { botInstructions } from './bot-instructions'
+import { FACE_REFUSED, faceRefusal, faceUnavailable } from './bot-faces'
+import { botInstructions, refusedRewrite } from './bot-instructions'
 import { createBot } from './bots'
 import {
   credentialSourceOf,
@@ -15,6 +15,7 @@ import {
   updateBotSelf,
 } from './db'
 import { getLiveTurn } from './live-turn'
+import { titleOf } from './title-schema'
 import { createCoordinationTools } from './tools-coordination'
 import { renameConversationTool } from './tools-rename'
 import { conversationSummary } from './tools-session-summary'
@@ -47,11 +48,7 @@ const CREATE_BOT_DESCRIPTION =
   'The Bot belongs to that person and is their 1:1 chat with it; it starts idle on their default agent, in your own permission mode. ' +
   'Pass instructions in the second person, drafted from what they asked for. Returns its session_id.'
 
-const FACE_REFUSED = ' A face this team cannot pick is refused with the list it can.'
-const faceRefusal = async (teamId: string | null | undefined, avatar?: string) => ({
-  error: `The face ${String(avatar)} is not available to this team. Pick one from available_faces.`,
-  available_faces: await pickableFaces(teamId),
-})
+const face = z.string().regex(FACE_NAME).optional()
 
 export function createSessionTools(
   userId: string,
@@ -189,12 +186,8 @@ export function createSessionTools(
       .describe(
         'Finish initial setup only after the person confirms your ongoing responsibilities. Include complete standing instructions. Answer or withdraw remaining setup questions first.',
       ),
-    name: z.string().trim().min(1).max(120).optional().describe('Your new name, 1–120 characters.'),
-    avatar: z
-      .string()
-      .regex(FACE_NAME)
-      .optional()
-      .describe(`Your new face, by name, such as 07-ada.${FACE_REFUSED}`),
+    name: titleOf(120).optional().describe('Your new name, 1–120 characters.'),
+    avatar: face.describe(`Your new face, by name, such as 07-ada.${FACE_REFUSED}`),
     instructions: botInstructions
       .optional()
       .describe('Your complete standing instructions, replacing the old ones. Empty clears them.'),
@@ -222,7 +215,12 @@ export function createSessionTools(
           (await getConversation(conversationId, userId, teamId))?.avatar !== avatar
         )
           return faceRefusal(teamId, avatar)
-        if (!(await updateBotSelf(conversationId, userId, teamId, update))) {
+        const saved = await updateBotSelf(conversationId, userId, teamId, update).catch(
+          refusedRewrite,
+        )
+
+        if (saved && 'error' in saved) return saved
+        if (!saved) {
           return {
             error:
               'The Bot could not be updated. It must belong to this person and team; finishing onboarding also requires active setup with no unanswered preference questions.',
@@ -236,12 +234,10 @@ export function createSessionTools(
   )
 
   const createBotShape = {
-    name: z.string().trim().min(1).max(120).describe('Its name, 1–120 characters.'),
-    avatar: z
-      .string()
-      .regex(FACE_NAME)
-      .optional()
-      .describe(`Its face, by name, such as 07-ada; one is picked otherwise.${FACE_REFUSED}`),
+    name: titleOf(120).describe('Its name, 1–120 characters.'),
+    avatar: face.describe(
+      `Its face, by name, such as 07-ada; one is picked otherwise.${FACE_REFUSED}`,
+    ),
     instructions: botInstructions
       .optional()
       .describe('Its standing instructions, in the second person.'),

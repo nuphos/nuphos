@@ -119,8 +119,8 @@ app.use('*', async (c, next) => {
   if (token) c.set('cliToken', token)
   await next()
 })
-app.route('/', channelRoutes)
-app.route('/', conversationParticipantsRoutes)
+app.route('/', channelRoutes.mount())
+app.route('/', conversationParticipantsRoutes.mount())
 app.onError(errorHandler)
 
 function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
@@ -216,6 +216,13 @@ describe('creating a channel', () => {
     }
 
     expect((await agentConversations().findOne({ sessionId: named.sessionId }))?.group).toBe(true)
+  })
+
+  test('takes a sealed name longer than one in words may be', async () => {
+    const title = `sealed-for:name:e2e1.1.${'A'.repeat(300)}`
+
+    expect((await send('POST', '/channels', { title })).status).toBe(201)
+    expect((await send('POST', '/channels', { title: `${title} x` })).status).toBe(400)
   })
 
   test('needs a short title, if any, and a team the caller belongs to', async () => {

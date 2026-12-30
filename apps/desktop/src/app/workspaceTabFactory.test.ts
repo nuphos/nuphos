@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { navigationFromAppPath } from '../lib/appRoutes.ts'
+
 import {
   createWorkspaceTab,
   createWorkspaceTabFromNavigation,
   retargetWorkspaceTabToNavigation,
   isFreshTeamTab,
   navigationSnapshot,
+  pageLocationForTab,
   restoreNavigation,
 } from './workspaceTabFactory.ts'
 
@@ -128,3 +131,29 @@ test('browser URL survives favorites, duplication and navigation restore', () =>
     undefined,
   )
 })
+
+const githubPage = '/teams/team/repository'
+const gitlabPage = '/teams/team/repository/gitlab'
+const linkTo = (path: string) => {
+  const navigation = navigationFromAppPath(path)
+
+  assert.ok(navigation)
+
+  return navigation
+}
+
+for (const [path, other] of [
+  [gitlabPage, githubPage],
+  [githubPage, gitlabPage],
+]) {
+  test(`a link to ${path} opens that page in a new tab`, () => {
+    assert.equal(pageLocationForTab(createWorkspaceTabFromNavigation(linkTo(path))).href, path)
+  })
+
+  test(`a link to ${path} opens that page in a tab showing ${other}`, () => {
+    const tab = restoreNavigation(createWorkspaceTab('team'), linkTo(other), 0)
+
+    assert.equal(pageLocationForTab(tab).href, other)
+    assert.equal(pageLocationForTab(retargetWorkspaceTabToNavigation(tab, linkTo(path))).href, path)
+  })
+}

@@ -108,8 +108,6 @@ shows only screens that really changed.
     run ends, and the laptop goes offline once its Bot is made.
   - The team's Box and Slack workspace live in the e2e stand-ins for instabox
     and Slack that the setup starts. Nothing reaches either service.
-  - The backend's sweep that archives idle conversations is off, as the seeded
-    ones are dated weeks before the run.
 - **State.** Every test shares one team, in both themes. A test fills in a
   form or opens a menu, but never saves or picks, so the next shot sees the
   team as seeded. The window's local storage, where the app keeps the chat it

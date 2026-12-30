@@ -151,25 +151,59 @@ async fn a_stop_the_agent_ignores_ends_it_after_a_grace() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     let (agent, tool) = (tmp.path().join("agent.pid"), tmp.path().join("tool.pid"));
 
+    // Nothing but the Stop itself: no cleanup pass runs here.
+    let stopped = std::time::Instant::now();
     pool.cancel_session("acp:session").await.expect("stop");
-    pool.cleanup_idle(3600).await;
     tokio::time::sleep(Duration::from_secs(5)).await;
-    pool.cancel_session("acp:session").await.expect("stop again");
-    pool.cleanup_idle(3600).await;
+    pool.cancel_session("acp:session")
+        .await
+        .expect("stop again");
     assert!(
         alive(&agent) && alive(&tool),
         "an agent still inside its grace after Stop must be left alone"
     );
 
-    let deadline = std::time::Instant::now() + Duration::from_secs(70);
-    while (alive(&agent) || alive(&tool)) && std::time::Instant::now() < deadline {
-        pool.cancel_session("acp:session").await.ok();
-        pool.cleanup_idle(3600).await;
-        tokio::time::sleep(Duration::from_secs(1)).await;
-    }
+    let left = Duration::from_secs(37).saturating_sub(stopped.elapsed());
     assert!(
-        !alive(&agent) && !alive(&tool),
-        "an agent that ignores Stop must end, with the process it started"
+        ended(&agent, &tool, left).await,
+        "an agent that ignores Stop must end, with the process it started, about 30 s after it"
     );
     turn.abort();
+}
+
+/// A turn that ends after Stop keeps its agent, also while a later turn is still going.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stopped_turn_that_ends_keeps_its_agent_for_the_next() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let pool = pool_with_session(tmp.path(), 3600).await;
+    let turn = |length: Duration| {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            pool.with_connection("acp:session", |conn| {
+                let activity = conn.activity_handle();
+                Box::pin(async move {
+                    activity.touch();
+                    activity.set_in_flight(true);
+                    tokio::time::sleep(length).await;
+                    activity.set_in_flight(false);
+                    Ok(())
+                })
+            })
+            .await
+        })
+    };
+    let (agent, tool) = (tmp.path().join("agent.pid"), tmp.path().join("tool.pid"));
+
+    let stopped = turn(Duration::from_secs(2));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    pool.cancel_session("acp:session").await.expect("stop");
+    stopped.await.expect("join").expect("stopped turn");
+
+    let next = turn(Duration::from_secs(60));
+    tokio::time::sleep(Duration::from_secs(33)).await;
+    assert!(
+        alive(&agent) && alive(&tool),
+        "Stop was for the turn that ended"
+    );
+    next.abort();
 }

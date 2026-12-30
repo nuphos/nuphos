@@ -56,16 +56,16 @@ function resetAnonymousIdentity(): void {
 // The client is only built once the app is ready (initMainAnalytics), after
 // fetch is routed through Chromium; a toggle before that only records it.
 let enabled = false
-let ready = false
+let appVersion = ''
 
 export function setMainAnalyticsEnabled(on: boolean): void {
   enabled = on
   if (client) void (on ? client.enable() : client.disable())
-  else if (on && ready) initMainAnalytics()
+  else if (on && appVersion) initMainAnalytics(appVersion)
 }
 
-export function initMainAnalytics(): void {
-  ready = true
+export function initMainAnalytics(version: string): void {
+  appVersion = version
   if (client || !KEY || !enabled) return
   client = new PostHog(KEY, {
     host: HOST,
@@ -138,7 +138,7 @@ export function captureMainException(error: unknown, properties?: Record<string,
     client?.captureException(
       redactedException(error),
       distinctId,
-      withTeam(redactedExceptionProperties(properties)),
+      withTeam({ current_version: appVersion, ...redactedExceptionProperties(properties) }),
     )
   } catch {
     // ignore

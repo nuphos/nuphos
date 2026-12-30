@@ -139,6 +139,8 @@ class ComposerAgentFixtureDeviceTest {
         val composer = compose.onNodeWithContentDescription("Ask Nuphos anything").fetchSemanticsNode().boundsInRoot
         assertTrue("Send must remain at the right edge", send.right >= composer.right - 12f)
         openRuntimeRow().performClick()
+        // The settings sheet collapses first, then the next sheet opens.
+        compose.waitUntil(5_000) { choices == 1 }
         assertEquals(1, choices)
         compose.onNodeWithContentDescription("Ask Nuphos anything").performTextInput("line one\nline two")
         compose.waitForIdle()

@@ -15,11 +15,13 @@ export type AtlasError = {
 // Electron's `ipcRenderer.invoke` wraps rejections with a prefix like
 // `Error invoking remote method 'atlas:foo': Error: ...`, so the sentinel
 // can be embedded mid-string — locate it with `indexOf`, not `startsWith`.
+// Without a sentinel, only that wrapper and a plain `Error:` are dropped: a name
+// such as `TimeoutError:` stays, because retryRead tells a timeout by it.
 export function parseAtlasError(e: unknown): AtlasError {
   const raw = e instanceof Error ? e.message : String(e)
   const idx = raw.indexOf(ATLAS_ERROR_SENTINEL)
 
-  if (idx === -1) return { message: raw }
+  if (idx === -1) return { message: withoutIpcWrapper(raw) || raw }
   try {
     const parsed = JSON.parse(raw.slice(idx + ATLAS_ERROR_SENTINEL.length)) as AtlasError
 
@@ -29,6 +31,30 @@ export function parseAtlasError(e: unknown): AtlasError {
   }
 
   return { message: raw }
+}
+
+// `ipcRenderer.invoke` rejections arrive as
+// `Error invoking remote method 'agent:foo': Error: <message>`. The group is the error's name.
+const IPC_WRAPPER = /^Error invoking remote method '[^']*':\s*([A-Za-z]*Error:\s*)?/
+
+/** The text without Electron's wrapper. A name other than a plain `Error:` stays. */
+export function withoutIpcWrapper(raw: string): string {
+  return raw
+    .replace(IPC_WRAPPER, '$1')
+    .replace(/^Error:\s*/i, '')
+    .trim()
+}
+
+/** The message a failed IPC call carried, without Electron's wrapper or the backend's
+ *  structured error encoding (a failed apply or status call arrives encoded). */
+export const ipcErrorMessage = (cause: unknown, fallback: string) => {
+  // Unwrapped before parsing, which would keep a name such as `TypeError:`.
+  const message =
+    cause instanceof Error
+      ? parseAtlasError(cause.message.replace(IPC_WRAPPER, '')).message.trim()
+      : ''
+
+  return message || fallback
 }
 
 // Transient network-layer failures: offline, DNS lookup failure, connection
@@ -72,7 +98,7 @@ function isRouteNotFound(parsed: AtlasError): boolean {
 }
 
 // The backend answers every schema refusal "Invalid input"; which field and why are in `details`.
-function withRefusedFields({ message, code, details }: AtlasError): string {
+export function withRefusedFields({ message, code, details }: AtlasError): string {
   if (code !== 'validation_error') return message
   const { formErrors = [], fieldErrors = {} } = (details ?? {}) as {
     formErrors?: string[]

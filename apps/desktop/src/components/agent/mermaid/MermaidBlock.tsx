@@ -118,7 +118,7 @@ export function MermaidBlock({ code, isIncomplete }: CustomRendererProps) {
         </div>
         <button
           type="button"
-          className="block w-full cursor-zoom-in overflow-hidden px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus"
+          className="block w-full cursor-zoom-in overflow-hidden px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus"
           aria-label={t('View fullscreen')}
           data-testid="mermaid-preview-button"
           onClick={() => setFullscreen(true)}
