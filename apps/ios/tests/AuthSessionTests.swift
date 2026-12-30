@@ -181,6 +181,25 @@ import Foundation
         try! await session.setAIConsent(accepted: false)
         precondition(TransferFiles.clears == clears + 1, "local files are cleared with the drafts")
         precondition(BotShareSuggestions.forgets == forgets + 1, "share suggestions are cleared with the drafts")
+
+        // The same choice made on another device.
+        AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: true) }
+        try! await session.setAIConsent(accepted: true)
+        LaunchCache.user = .init(user: session.user!, aiConsentVersion: AccountAPI.aiConsentVersion)
+        let kept = (ComposerDrafts.clears, TransferFiles.clears, BotShareSuggestions.forgets)
+        await session.loadAIConsent()
+        precondition(session.aiConsentAccepted && LaunchCache.user != nil
+            && (ComposerDrafts.clears, TransferFiles.clears, BotShareSuggestions.forgets) == kept, "an accepted answer keeps them")
+        AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: false) }
+        await session.loadAIConsent()
+        precondition(ComposerDrafts.clears == kept.0 + 1, "a loaded answer clears the drafts")
+        precondition(LaunchCache.user == nil, "a loaded answer clears the launch cache")
+        precondition(TransferFiles.clears == kept.1 + 1, "a loaded answer clears local files")
+        precondition(BotShareSuggestions.forgets == kept.2 + 1, "a loaded answer clears share suggestions")
+
+        // The answer after an update that shows a new notice: not agreed to yet, not turned off.
+        await session.loadAIConsent()
+        precondition(ComposerDrafts.clears == kept.0 + 1, "a notice not agreed to yet keeps the drafts")
         AccountAPI.consentReply = nil
         AccountAPI.sentConsent = nil
     }
