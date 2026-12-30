@@ -107,7 +107,10 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
     /** When the listing was last read: a snoozed question comes back with the first read after its time. */
     private var now by mutableStateOf(clock())
 
-    /** What the cards show: the listing, less what was answered or dismissed here. */
+    /** Original questions retained to quote alongside submitted chat answers. */
+    var answeredCards by mutableStateOf(emptyMap<String, BotQuestion>())
+        private set
+    /** The listing without questions answered or dismissed here. */
     val list: List<BotQuestion> get() = listed.filter { it.id !in answered }
 
     /** The Inbox's list, and its badge: [list] less what its owner snoozed until a time still to come. */
@@ -209,6 +212,7 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
      * [inInbox] tells the server it was given in the Inbox, which the chat's record of it says, as on iOS (#3548).
      */
     fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope, inInbox: Boolean = false) {
+        if (!inInbox) answeredCards = answeredCards + (question.id to question)
         answered = answered + question.id
         failures = failures - question.id
         val sent = if (inInbox && body is JsonValue.Obj) JsonValue.Obj(body.value + ("answeredIn" to JsonValue.Str("inbox"))) else body
@@ -218,6 +222,7 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                answeredCards = answeredCards - question.id
                 answered = answered - question.id
                 failures = failures + (question.id to ChannelSession.postFailureMessage(e))
             }

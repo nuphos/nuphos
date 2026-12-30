@@ -393,7 +393,7 @@ private fun formSendColors() = ButtonDefaults.buttonColors(
 
 /** A form's entries kept by [rememberSaveable]: three values each, which a Bundle holds. */
 @Suppress("UNCHECKED_CAST")
-private val formSaver = listSaver<SnapshotStateList<FormEntry>, Any>(
+internal val formSaver = listSaver<SnapshotStateList<FormEntry>, Any>(
     save = { entries -> entries.flatMap { listOf(ArrayList(it.picked), it.other, it.words) } },
     restore = { values ->
         values.chunked(3).map { (picked, other, words) ->

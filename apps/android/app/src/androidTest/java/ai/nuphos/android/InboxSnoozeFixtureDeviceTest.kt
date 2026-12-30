@@ -76,29 +76,28 @@ class InboxSnoozeFixtureDeviceTest {
         }
         compose.onNodeWithText("Ship release 4.2 to production?").assertIsDisplayed().performClick()
         capture("1-inbox-question")
-        compose.onNodeWithTag("bot-question-snooze").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Snooze").performClick()
         compose.onNodeWithText("Tomorrow, 9:00").assertIsDisplayed()
         capture("2-snooze-menu")
         compose.onNodeWithText("Tomorrow, 9:00").performClick()
         compose.waitUntil(5_000) { source.snoozed.isNotEmpty() }
         assertEquals("q-ship", source.snoozed.single().first)
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithTag("bot-question-dismiss").performClick()
-        compose.onNodeWithTag("bot-question-dismiss-reason").performTextInput("We deploy the docs from CI now.")
-        capture("3-dismiss-reason")
-        // The Dismiss pill puts the field away, as iOS's toggle does.
-        compose.onNodeWithTag("bot-question-dismiss").performClick()
-        compose.onNodeWithTag("inbox-back").performClick()
+        compose.onNodeWithTag("decision-sheet").assertDoesNotExist()
         capture("4-snoozed-section")
         compose.onNodeWithTag("inbox-unsnooze").performClick()
         compose.waitUntil(5_000) { source.snoozed.size == 2 }
         assertEquals(null, source.snoozed.last().second)
         compose.onNodeWithTag("inbox-snoozed").assertDoesNotExist()
-        // The reason typed before Cancel is still there.
         compose.onNodeWithText("Which region should the docs site deploy to?").performClick()
-        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
+        compose.onNodeWithTag("bot-question-dismiss-reason").performTextInput("We deploy the docs from CI now.")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
         compose.onNodeWithTag("bot-question-dismiss-reason").assertTextContains("We deploy the docs from CI now.")
-        // The reason is pinned at the bottom with the answers, above the keyboard (#3468).
+
         compose.onNodeWithTag("bot-question-dismiss-send").performClick()
         // Sent at once: nothing waits for an Undo.
         compose.waitUntil(1_000) { source.dismissed.isNotEmpty() }
@@ -120,7 +119,8 @@ class InboxSnoozeFixtureDeviceTest {
             }
         }
         compose.onNodeWithText("Ship release 4.2 to production?").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
         val reason = compose.onNodeWithTag("bot-question-dismiss-reason")
         reason.performTextInput("Shipped by hand")
         reason.performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
@@ -146,12 +146,13 @@ class InboxSnoozeFixtureDeviceTest {
         }
         // The masked field itself is SecretQuestionFixtureDeviceTest's; here, the card's own Snooze and Dismiss.
         compose.onNodeWithText("The rollout needs a deploy token.").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("bot-question-snooze").assertIsDisplayed()
+        compose.onNodeWithContentDescription("More actions").assertIsDisplayed()
         capture("7-inbox-secret")
-        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
         compose.onNodeWithTag("bot-question-dismiss-reason").performTextInput("Use the token already in CI")
         capture("8-inbox-secret-reason")
-        // The reason is pinned at the bottom with the answers, above the keyboard (#3468).
+
         compose.onNodeWithTag("bot-question-dismiss-send").performClick()
         compose.waitUntil(1_000) { source.dismissed.isNotEmpty() }
         // A dismissal with its reason, never a value.
@@ -180,7 +181,7 @@ class InboxSnoozeFixtureDeviceTest {
         capture("9-unsnooze-failed")
     }
 
-    @Test fun aBotsChatDismissesAtOnceWithoutAReason() {
+    @Test fun aBotsChatCanDismissWithoutAReason() {
         val source = Source()
         val session = ChannelSession("team", "chat-release", "Chat", source)
         runBlocking { session.refresh(force = true); session.refreshQuestions() }
@@ -188,15 +189,25 @@ class InboxSnoozeFixtureDeviceTest {
         compose.setContent {
             NuphosTheme {
                 androidx.compose.runtime.CompositionLocalProvider(ai.nuphos.android.ui.LocalAgentStore provides store) {
+                    val order = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
+                    val allowed = { true }
+                    val connect = ai.nuphos.android.ui.chats.rememberQuestionConnect(session.open, allowed)
                     ChannelTranscript(session, ChannelPost.items(session.posts, session.events, emptyList(), session.questions),
-                        viewerId = "me", onLink = {})
+                        viewerId = "me", onLink = {}, onDecision = { order.value = listOf(it) })
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    if (order.value.isNotEmpty()) ai.nuphos.android.ui.chats.ChatDecisions(
+                        session.open, session.open.waiting, session.questionsBotId, order.value,
+                        scope, allowed, connect, {}, {}) { order.value = emptyList() }
                 }
             }
         }
         compose.onNodeWithText("Ship release 4.2 to production?").assertIsDisplayed()
         compose.onNodeWithTag("bot-question-snooze").assertDoesNotExist()
         capture("6-bot-chat-dismiss")
-        compose.onAllNodesWithTag("bot-question-dismiss")[0].performClick()
+        compose.onAllNodesWithTag("chat.decision")[0].performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
+        compose.onNodeWithTag("bot-question-dismiss-send").performClick()
         compose.onNodeWithTag("bot-question-dismiss-reason").assertDoesNotExist()
         compose.waitUntil(5_000) { source.dismissed.isNotEmpty() }
         assertEquals(null, source.dismissed.single().second)

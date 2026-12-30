@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="decision_computer_turn">パソコンでの操作が必要です</string>
+    <string name="decision_secret_needed">シークレットが必要です</string>
+    <string name="decision_connection_needed">接続が必要です</string>
+    <string name="decision_computer">コンピュータ</string>
+    <string name="decision_secret">シークレット</string>
+    <string name="decision_connect">アカウントを接続</string>
+    <string name="decision_review">確認</string>
+    <string name="decision_question">質問</string>
+    <string name="decision_close">質問を閉じる</string>
+    <string name="decision_more">その他の操作</string>
+    <string name="decision_skip_login">ログインをスキップしてBotに返信</string>
+    <string name="decision_unsnooze">スヌーズを解除</string>
+    <string name="decision_confirm">この回答を送信しますか？</string>
+    <string name="decision_choose_any">複数選択可。</string>
+    <string name="decision_background">背景</string>
+    <string name="decision_attachments">添付ファイル</string>
+    <string name="decision_skip">スキップ</string>
+    <string name="decision_next">次へ</string>
+    <string name="decision_position">%1$d / %2$d</string>
+    <string name="decision_card">カード %1$d / %2$d</string>
+    <plurals name="decision_send_answers">
+        <item quantity="other">%1$d 件の回答を送信</item>
+    </plurals>
+    <plurals name="decision_selected">
+        <item quantity="other">次へ · %1$d 件選択中</item>
+    </plurals>
+    <plurals name="decision_review_group">
+        <item quantity="other">%1$d 件を確認</item>
+    </plurals>
+    <plurals name="decision_questions">
+        <item quantity="other">%1$d 件の質問</item>
+    </plurals>
+</resources>
