@@ -90,6 +90,9 @@ export const customRuntimeScenarios: Scenario[] = [
   },
   {
     name: 'a turn the program fails shows its own error and where its sign-in goes',
+    // The program refuses the turn on purpose.
+    expected:
+      /"event":"agent\.chat\.(request\.error|run\.error_frame_appended)".*Provider is not configured: acme-cloud/,
     run: async (page) => {
       await newTask(page)
       await page.getByRole('button', { name: /^Runtime:/ }).click()
