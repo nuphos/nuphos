@@ -99,7 +99,7 @@ export async function sweepFreeBoxes(nowMs = Date.now(), deps = defaultDeps): Pr
   if (!allowance || !config.box.instabox) return
   if (!(await claimRun('agent:free-box-sweep', SWEEP_MS - 5_000))) return
   // Teams with no running Box left are read too: a pause whose reading was missed would
-  // otherwise count as running for ever. A team's running Boxes replace its empty list.
+  // otherwise count as running until that sample expires. Running Boxes replace the empty list.
   const byTeam = new Map<string, RunningBox[]>([
     ...(await deps.lastReadRunning()).map((id): [string, RunningBox[]] => [id, []]),
     ...Map.groupBy(await deps.running(), (box) => box.teamId),
