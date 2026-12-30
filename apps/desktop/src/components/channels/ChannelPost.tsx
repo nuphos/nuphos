@@ -43,7 +43,7 @@ export type Links = {
 }
 
 /**
- * One post: yours on the right in a bubble a shade apart, everyone else's on
+ * One post: yours on the right in the same bubble as in a Task, everyone else's on
  * the left in one filled bubble, agent or person alike. The first post of a run carries the avatar and name; an agent's open its Bot details.
  */
 export function ChannelMessage({
@@ -178,7 +178,7 @@ export function ChannelMessage({
             <div className="relative max-w-full">
               <div
                 className={clsx(
-                  'user-message-bubble chat-bubble-mine max-w-full rounded-2xl rounded-tr-md px-3.5 py-2 break-words',
+                  'user-message-bubble max-w-full rounded-2xl rounded-tr-md px-3.5 py-2 break-words',
                   fresh && 't-bubble-in-mine',
                 )}
               >
