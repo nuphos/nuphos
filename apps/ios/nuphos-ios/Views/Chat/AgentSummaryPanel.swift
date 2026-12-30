@@ -32,8 +32,9 @@ struct AgentSummaryPanel: View {
     private var title: LocalizedStringKey { isBotDetails ? "Bot details" : "Task summary" }
     private var pending: [BotQuestion] {
         let ids = Set([session.sessionId] + children.map(\.sessionId))
-        // Needs your input, as the Inbox: a snoozed question waits on nobody till its time (#6646).
-        return questions?.waiting.filter { ids.contains($0.sessionId) } ?? []
+        // Needs your input, less the snoozed, which wait on nobody till their time (#6646). Not the Inbox's
+        // `waiting`: that may list another Task's card for the same computer screen instead of this one's.
+        return questions?.list.filter { ids.contains($0.sessionId) && !$0.request.isSnoozed(at: .now) } ?? []
     }
     private var changes: [SessionResource] {
         session.resources.filter { $0.provider == "github" || $0.provider == "linear" }
