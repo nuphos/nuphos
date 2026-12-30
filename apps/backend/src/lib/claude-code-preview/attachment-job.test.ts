@@ -69,35 +69,91 @@ test('a cloud run expires week-old secrets in the shared /tmp, never other attac
   }
 })
 
-test('preparing the same files again gives the same paths, so a retried message is unchanged', async () => {
+const retryWorkspace = async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'attachment-job-retry-'))
   const root = join(workspace, '.nuphos-attachments')
   const server = Bun.serve({ port: 0, fetch: () => new Response('notes') })
-  const prepare = async (object: string, signature: string) => {
+  const prepare = async (objects: string[], signature: string) => {
     const child = Bun.spawn([process.execPath, program, '--local-root', root], {
       stdin: new Blob([
         JSON.stringify({
-          files: [
-            { name: 'notes.txt', size: 5, url: `${server.url.href}${object}?sig=${signature}` },
-          ],
+          files: objects.map((object) => ({
+            name: 'notes.txt',
+            size: 5,
+            url: `${server.url.href}${object}?sig=${signature}`,
+          })),
         }),
       ]),
     })
     const { paths } = JSON.parse(await new Response(child.stdout).text()) as { paths: string[] }
 
-    return paths[0]!
+    return paths
+  }
+  const remove = async () => {
+    await server.stop(true)
+    await rm(workspace, { recursive: true, force: true })
+  }
+
+  return { root, prepare, remove }
+}
+
+test('a file prepared again keeps its path, whatever else comes with it', async () => {
+  const { root, prepare, remove } = await retryWorkspace()
+
+  try {
+    const [first] = await prepare(['one'], 'a')
+
+    await utimes(dirname(dirname(first!)), weekAndADayAgo, weekAndADayAgo)
+
+    const [again, other] = await prepare(['one', 'two'], 'b')
+
+    expect(again).toBe(first)
+    expect(other).not.toBe(first)
+    expect(await readdir(root)).toHaveLength(2)
+    expect((await stat(dirname(dirname(first!)))).mtimeMs).toBeGreaterThan(Date.now() - 60_000)
+  } finally {
+    await remove()
+  }
+})
+
+test('preparing again never removes what the agent edited or added', async () => {
+  const { prepare, remove } = await retryWorkspace()
+
+  try {
+    const [first] = await prepare(['one'], 'a')
+    const added = join(dirname(first!), 'added.txt')
+
+    await writeFile(added, 'added by the agent')
+    expect(await prepare(['one'], 'b')).toEqual([first!])
+    await writeFile(first!, 'edited by the agent')
+
+    const [fresh] = await prepare(['one'], 'c')
+
+    expect(fresh).not.toBe(first)
+    expect(await readFile(fresh!, 'utf8')).toBe('notes')
+    expect(await readFile(first!, 'utf8')).toBe('edited by the agent')
+    expect(await readFile(added, 'utf8')).toBe('added by the agent')
+  } finally {
+    await remove()
+  }
+})
+
+test('inline files keep their own folder', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'attachment-job-inline-'))
+  const root = join(workspace, '.nuphos-attachments')
+  const url = `data:application/octet-stream;base64,${Buffer.from('notes').toString('base64')}`
+  const prepare = (secret: boolean) => {
+    const result = spawnSync(process.execPath, [program, '--local-root', root], {
+      encoding: 'utf8',
+      input: JSON.stringify({ secret, files: [{ name: 'notes.txt', size: 5, url }] }),
+    })
+
+    return (JSON.parse(result.stdout) as { paths: string[] }).paths[0]
   }
 
   try {
-    const first = await prepare('one', 'a')
-
-    await writeFile(first, 'edited by the agent')
-    expect(await prepare('one', 'b')).toBe(first)
-    expect(await readFile(first, 'utf8')).toBe('notes')
-    expect(await prepare('two', 'a')).not.toBe(first)
-    expect(await readdir(root)).toHaveLength(2)
+    for (const secret of [true, false]) expect(prepare(secret)).not.toBe(prepare(secret))
   } finally {
-    await server.stop(true)
     await rm(workspace, { recursive: true, force: true })
   }
 })
