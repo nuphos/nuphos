@@ -154,6 +154,9 @@ export async function pruneInvalidCachedSkillDirs(scopeDir: string): Promise<num
 /** How many skill objects a sync fetches at once. One at a time, a cold cache took 15–30s. */
 const DOWNLOAD_CONCURRENCY = 16
 
+/** How long a request waits for a sync of a scope it has cached. A runtime gives its request 5s. */
+export const SYNC_WAIT_MS = 3_000
+
 /** One sync per scope at a time: concurrent requests on a cold pod share it. */
 const syncing = new Map<string, Promise<SkillSyncResult>>()
 
@@ -170,7 +173,14 @@ export async function syncScope(scope: string): Promise<SkillSyncResult> {
   let running = syncing.get(normalized)
 
   if (!running) {
-    running = runSync(normalized).finally(() => syncing.delete(normalized))
+    const started = Date.now()
+
+    running = runSync(normalized).finally(() => {
+      syncing.delete(normalized)
+      const ms = Date.now() - started
+
+      if (ms > SYNC_WAIT_MS) console.warn(`[skills] sync of ${normalized} took ${String(ms)}ms`)
+    })
     syncing.set(normalized, running)
   }
 
