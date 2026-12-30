@@ -8,7 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/interceptor/pkg/cc"
+	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
+	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 func TestLevelKeepsLevelSixAtTheStartingEstimate(t *testing.T) {
@@ -183,6 +186,89 @@ func TestAViewerGetsTheScreenAndItsInputComesOut(t *testing.T) {
 	_ = inW.Close()
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A viewer that reports a lost packet gets that packet again, not only a later keyframe.
+func TestALostPacketIsSentAgain(t *testing.T) {
+	a, err := api(make(chan cc.BandwidthEstimator, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, err := a.NewPeerConnection(webrtc.Configuration{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer host.Close()
+	viewer, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer viewer.Close()
+	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264}, "video", "screen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender, err := host.AddTrack(track)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The interceptors see the viewer's reports as they are read.
+	go func() {
+		for {
+			if _, _, err := sender.ReadRTCP(); err != nil {
+				return
+			}
+		}
+	}()
+	again := make(chan uint16, 1)
+	viewer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+		for {
+			packet, attributes, err := track.ReadRTP()
+			if err != nil {
+				return
+			}
+			if attributes.Get(webrtc.AttributeRtxSsrc) != nil {
+				again <- packet.SequenceNumber
+				return
+			}
+			_ = viewer.WriteRTCP([]rtcp.Packet{&rtcp.TransportLayerNack{
+				MediaSSRC: uint32(track.SSRC()), Nacks: rtcp.NackPairsFromSequenceNumbers([]uint16{packet.SequenceNumber}),
+			}})
+		}
+	})
+	// describe sets a description with all of its candidates on both ends.
+	describe := func(from, to *webrtc.PeerConnection, description webrtc.SessionDescription, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		gathered := webrtc.GatheringCompletePromise(from)
+		if err := from.SetLocalDescription(description); err != nil {
+			t.Fatal(err)
+		}
+		<-gathered
+		if err := to.SetRemoteDescription(*from.LocalDescription()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	offer, err := host.CreateOffer(nil)
+	describe(host, viewer, offer, err)
+	answer, err := viewer.CreateAnswer(nil)
+	describe(viewer, host, answer, err)
+
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case <-again:
+			return
+		case <-deadline:
+			t.Fatal("a packet the viewer reported lost was not sent again")
+		case <-time.After(33 * time.Millisecond):
+			if err := track.WriteSample(media.Sample{Data: []byte{0, 0, 0, 1, 0x65, 1, 2, 3}, Duration: frameSlack}); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
 
