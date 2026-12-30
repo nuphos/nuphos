@@ -72,6 +72,9 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     private let composerFrame = UILayoutGuide()
     private lazy var composerHeight = composerFrame.heightAnchor.constraint(equalToConstant: 0)
     private let composerContainer = ComposerContainer()
+    private var composerContent = AnyView(EmptyView())
+    /// From the header down to the keyboard: the most the composer can take without covering the header.
+    private var composerRoom: CGFloat = .infinity
     private let latestButton = UIButton(type: .system)
     private let topFade = CanvasFade()
     private let keyboardFill = UIView()
@@ -335,11 +338,13 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
 
     /// A draft lives in the page's state, so every keystroke arrives here.
     func setComposer(_ content: AnyView) {
+        composerContent = content
         composer.rootView = AnyView(content
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { [weak self] height in
                 self?.composerResized(to: height)
             }
+            .frame(maxHeight: composerRoom, alignment: .bottom)
             .frame(maxHeight: .infinity, alignment: .bottom))
     }
 
@@ -372,6 +377,11 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         super.viewDidLayoutSubviews()
         // The visible area and content change without a scroll, so the button follows every layout.
         defer { updateLatestButton() }
+        let room = max(0, composerFrame.layoutFrame.maxY - view.safeAreaInsets.top)
+        if room != composerRoom {
+            composerRoom = room
+            setComposer(composerContent)
+        }
         // The keyboard resizes the transcript from the bottom. A reader away from
         // the end moves the rows by the same distance, inside the keyboard's
         // animation, so the content rides up with the composer, as in Grok Bot.

@@ -74,7 +74,8 @@ export function EditableTitle({
       onBlur={finish}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.key === 'Enter') finish()
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229)
+          finish()
         if (e.key === 'Escape' && !isImeEscape(e.nativeEvent)) setDraft(null)
       }}
       aria-label={t('Title')}

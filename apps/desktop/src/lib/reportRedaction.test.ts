@@ -1,48 +1,38 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { MAX_REPORT_TEXT_LENGTH, sanitizeReportText } from './reportRedaction.ts'
-import { redactedException } from './secretRedaction.ts'
-
-test('non-strings report nothing', () => {
-  assert.equal(sanitizeReportText(undefined), undefined)
-  assert.equal(sanitizeReportText(null), undefined)
-  assert.equal(sanitizeReportText(42), undefined)
-})
+import { redactedException, redactMessage } from './secretRedaction.ts'
 
 test('bearer tokens and provider keys are redacted', () => {
-  assert.equal(
-    sanitizeReportText('failed: Bearer eyJhbGciOi.J9.abc-_~+/='),
-    'failed: Bearer [redacted]',
-  )
-  assert.equal(sanitizeReportText('token ghp_ABCdef0123456789'), 'token [redacted_key]')
-  assert.equal(sanitizeReportText('token xoxb-ABCdef0123456789'), 'token [redacted_key]')
-  assert.equal(sanitizeReportText('token nus_ABCdef0123456789'), 'token [redacted_key]')
-  assert.equal(sanitizeReportText('token nup_ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('failed: Bearer eyJhbGciOi.J9.abc-_~+/='), 'failed: Bearer [redacted]')
+  assert.equal(redactMessage('token ghp_ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token xoxb-ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token nus_ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token nup_ABCdef0123456789'), 'token [redacted_key]')
 })
 
 test('DevOps credentials are redacted', () => {
   assert.equal(
-    sanitizeReportText('AWS rejected AKIAIOSFODNN7EXAMPLE'),
+    redactMessage('AWS rejected AKIAIOSFODNN7EXAMPLE'),
     'AWS rejected [redacted_aws_access_key]',
   )
   assert.equal(
-    sanitizeReportText('Authorization: Basic dXNlcjpwYXNzd29yZA=='),
+    redactMessage('Authorization: Basic dXNlcjpwYXNzd29yZA=='),
     'Authorization: [redacted]',
   )
   assert.equal(
-    sanitizeReportText('JWT eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature123'),
+    redactMessage('JWT eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature123'),
     'JWT [redacted_jwt]',
   )
 })
 
 test('connection-string credentials are redacted', () => {
   assert.equal(
-    sanitizeReportText('mongodb://admin:p%40ssword@db.example.com/app'),
+    redactMessage('mongodb://admin:p%40ssword@db.example.com/app'),
     'mongodb://[redacted_credentials]@db.example.com/app',
   )
   assert.equal(
-    sanitizeReportText('postgresql://user:secret@localhost:5432/db'),
+    redactMessage('postgresql://user:secret@localhost:5432/db'),
     'postgresql://[redacted_credentials]@localhost:5432/db',
   )
 })
@@ -51,99 +41,87 @@ test('secret assignments are redacted while retaining their field name', () => {
   const passwordField = ['pass', 'word'].join('')
   const passphraseField = ['pass', 'phrase'].join('')
 
-  assert.equal(sanitizeReportText('password=hunter2'), 'password=[redacted]')
-  assert.equal(sanitizeReportText('token: kube-token-value'), 'token: [redacted]')
+  assert.equal(redactMessage('password=hunter2'), 'password=[redacted]')
+  assert.equal(redactMessage('token: kube-token-value'), 'token: [redacted]')
+  assert.equal(redactMessage('{"client_secret":"super-secret"}'), '{"client_secret":"[redacted]"}')
   assert.equal(
-    sanitizeReportText('{"client_secret":"super-secret"}'),
-    '{"client_secret":"[redacted]"}',
-  )
-  assert.equal(
-    sanitizeReportText('aws_secret_access_key = abc/123+secret'),
+    redactMessage('aws_secret_access_key = abc/123+secret'),
     'aws_secret_access_key = [redacted]',
   )
   assert.equal(
-    sanitizeReportText(`${passwordField}="correct horse battery staple"`),
+    redactMessage(`${passwordField}="correct horse battery staple"`),
+    `${passwordField}="[redacted]"`,
+  )
+  assert.equal(redactMessage(`${passphraseField}='two words'`), `${passphraseField}='[redacted]'`)
+  assert.equal(
+    redactMessage(String.raw`${passwordField}="correct\" horse battery staple"`),
     `${passwordField}="[redacted]"`,
   )
   assert.equal(
-    sanitizeReportText(`${passphraseField}='two words'`),
-    `${passphraseField}='[redacted]'`,
-  )
-  assert.equal(
-    sanitizeReportText(String.raw`${passwordField}="correct\" horse battery staple"`),
-    `${passwordField}="[redacted]"`,
-  )
-  assert.equal(
-    sanitizeReportText(`${passwordField}="unterminated secret\nrequest failed`),
+    redactMessage(`${passwordField}="unterminated secret\nrequest failed`),
     `${passwordField}="[redacted]\nrequest failed`,
   )
-  assert.equal(sanitizeReportText('status=failed'), 'status=failed')
+  assert.equal(redactMessage('status=failed'), 'status=failed')
 })
 
 test('resource and correlation identifiers remain useful for debugging', () => {
   assert.equal(
-    sanitizeReportText('Secret: default/my-tls-cert not found'),
+    redactMessage('Secret: default/my-tls-cert not found'),
     'Secret: default/my-tls-cert not found',
   )
   assert.equal(
-    sanitizeReportText('session_id=550e8400-e29b-41d4-a716'),
+    redactMessage('session_id=550e8400-e29b-41d4-a716'),
     'session_id=550e8400-e29b-41d4-a716',
   )
 })
 
 test('cloud account ids and ARNs are redacted from error text', () => {
   assert.equal(
-    sanitizeReportText('cloud account 123456789012 is not bound to this team'),
+    redactMessage('cloud account 123456789012 is not bound to this team'),
     'cloud account [redacted_id] is not bound to this team',
   )
   assert.equal(
-    sanitizeReportText('not authorized to assume arn:aws:iam::123456789012:role/Example-Role now'),
+    redactMessage('not authorized to assume arn:aws:iam::123456789012:role/Example-Role now'),
     'not authorized to assume [redacted_arn] now',
   )
-  assert.equal(sanitizeReportText('quota is 1234567890123'), 'quota is 1234567890123')
+  assert.equal(redactMessage('quota is 1234567890123'), 'quota is 1234567890123')
 })
 
 test('UUIDs and object ids are redacted from error text', () => {
   assert.equal(
-    sanitizeReportText('no team 550e8400-e29b-41d4-a716-446655440000 for you'),
+    redactMessage('no team 550e8400-e29b-41d4-a716-446655440000 for you'),
     'no team [redacted_id] for you',
   )
   assert.equal(
-    sanitizeReportText('connector 69e989027ab63e8d6a0ffcb6 missing'),
+    redactMessage('connector 69e989027ab63e8d6a0ffcb6 missing'),
     'connector [redacted_id] missing',
   )
 })
 
 test('file paths and request paths are redacted from error text', () => {
   assert.equal(
-    sanitizeReportText('ENOENT: no such file /home/alice/.kube/config'),
+    redactMessage('ENOENT: no such file /home/alice/.kube/config'),
     'ENOENT: no such file [redacted_path]',
   )
   assert.equal(
-    sanitizeReportText(String.raw`cannot read C:\Users\alice\kubeconfig`),
+    redactMessage(String.raw`cannot read C:\Users\alice\kubeconfig`),
     'cannot read [redacted_path]',
   )
+  assert.equal(redactMessage('GET /teams/acme/cloud-accounts failed'), 'GET [redacted_path] failed')
   assert.equal(
-    sanitizeReportText('GET /teams/acme/cloud-accounts failed'),
-    'GET [redacted_path] failed',
-  )
-  assert.equal(
-    sanitizeReportText('failed on and/or retry, see https://docs.example.com/guide/start'),
+    redactMessage('failed on and/or retry, see https://docs.example.com/guide/start'),
     'failed on and/or retry, see https://docs.example.com/guide/start',
   )
 })
 
 test('paths with spaces or non-ASCII names are redacted whole', () => {
-  assert.equal(sanitizeReportText("open '/Users/张三/.kube/config'"), "open '[redacted_path]'")
+  assert.equal(redactMessage("open '/Users/张三/.kube/config'"), "open '[redacted_path]'")
   assert.equal(
-    sanitizeReportText(String.raw`cannot read C:\Users\Jane Doe\kubeconfig`),
+    redactMessage(String.raw`cannot read C:\Users\Jane Doe\kubeconfig`),
     'cannot read [redacted_path]',
   )
-  assert.equal(sanitizeReportText('open /Users/Jane Doe/.kube/config'), 'open [redacted_path]')
-  assert.equal(
-    sanitizeReportText('open /Users/张三/.kube/config failed'),
-    'open [redacted_path] failed',
-  )
+  assert.equal(redactMessage('open /Users/Jane Doe/.kube/config'), 'open [redacted_path]')
+  assert.equal(redactMessage('open /Users/张三/.kube/config failed'), 'open [redacted_path] failed')
 })
 
 test('PEM private keys and their trailing content are redacted', () => {
@@ -153,14 +131,11 @@ test('PEM private keys and their trailing content are redacted', () => {
     '-----END PRIVATE KEY----- from disk',
   ].join('\n')
 
-  assert.equal(sanitizeReportText(pem), 'unable to load [redacted_private_key]')
+  assert.equal(redactMessage(pem), 'unable to load [redacted_private_key]')
 })
 
 test('an ordinary address is redacted whole', () => {
-  assert.equal(
-    sanitizeReportText('no mailbox for a.b@example.com'),
-    'no mailbox for [redacted_email]',
-  )
+  assert.equal(redactMessage('no mailbox for a.b@example.com'), 'no mailbox for [redacted_email]')
 })
 
 // The bound on the label-count quantifier exists only to keep the pattern from
@@ -172,7 +147,7 @@ test('deeply nested domains are redacted whole, not partially', () => {
   for (const labels of [8, 9, 12, 40, 127]) {
     const domain = Array.from({ length: labels }, (_, i) => `l${i}`).join('.')
     const address = `user@${domain}`
-    const out = sanitizeReportText(`connect failed for ${address}`)
+    const out = redactMessage(`connect failed for ${address}`)
 
     assert.equal(out, 'connect failed for [redacted_email]', `${labels} labels leaked: ${out}`)
     assert.ok(!out?.includes('l0'), `${labels} labels leaked a domain fragment: ${out}`)
@@ -183,38 +158,32 @@ test('single-character labels at the DNS length limit are redacted whole', () =>
   // 127 one-octet labels is the longest legal name (253 octets).
   const domain = Array.from({ length: 127 }, () => 'a').join('.')
 
-  assert.equal(sanitizeReportText(`x@${domain}`), '[redacted_email]')
+  assert.equal(redactMessage(`x@${domain}`), '[redacted_email]')
 })
 
 test('a maximum-length local part is redacted whole', () => {
   const local = 'a'.repeat(64)
 
-  assert.equal(sanitizeReportText(`${local}@example.com`), '[redacted_email]')
+  assert.equal(redactMessage(`${local}@example.com`), '[redacted_email]')
 })
 
 test('a maximum-length label is redacted whole', () => {
   const label = 'a'.repeat(63)
 
-  assert.equal(sanitizeReportText(`x@${label}.com`), '[redacted_email]')
-})
-
-test('reported text is capped', () => {
-  const out = sanitizeReportText('x'.repeat(MAX_REPORT_TEXT_LENGTH * 2))
-
-  assert.equal(out?.length, MAX_REPORT_TEXT_LENGTH)
+  assert.equal(redactMessage(`x@${label}.com`), '[redacted_email]')
 })
 
 test('local file URLs are redacted, web URLs are kept', () => {
   assert.equal(
-    sanitizeReportText('open failed from file:///Users/Jane Doe/app/main.js:1:2'),
+    redactMessage('open failed from file:///Users/Jane Doe/app/main.js:1:2'),
     'open failed from [redacted_path]',
   )
   assert.equal(
-    sanitizeReportText('load file:///C:/Users/Jane/app/main.js failed'),
+    redactMessage('load file:///C:/Users/Jane/app/main.js failed'),
     'load [redacted_path] failed',
   )
   assert.equal(
-    sanitizeReportText('GET https://app.example.test/home failed'),
+    redactMessage('GET https://app.example.test/home failed'),
     'GET https://app.example.test/home failed',
   )
 })
@@ -319,7 +288,7 @@ test('secrets and ids after an encoded line break, tab or color code are redacte
 test('a terminal code between a field and its value does not hide the value', () => {
   for (const text of ['password=\u001B[38;5;1mfake-hunter22', 'Bearer \u001B[31mfake-hunter22']) {
     assert.doesNotMatch(redactedException(new Error(text)).message, /hunter22/)
-    assert.doesNotMatch(sanitizeReportText(text), /hunter22/)
+    assert.doesNotMatch(redactMessage(text), /hunter22/)
   }
 })
 
@@ -409,7 +378,7 @@ test('a named field is redacted in JSON at any depth of encoding', () => {
       }
 
       for (const value of ['a1B2'.repeat(10), 'with "quotes" inside', 'ends with \\']) {
-        assert.equal(sanitizeReportText(encoded(value)), encoded('[redacted]'))
+        assert.equal(redactMessage(encoded(value)), encoded('[redacted]'))
       }
     }
   }
@@ -422,7 +391,7 @@ test('an assignment inside an already hidden value is still followed to its end'
     String.raw`token\": "a password="hidden99"`,
     String.raw`secret_key=\"a token='b\"c hidden99'`,
   ]) {
-    assert.doesNotMatch(sanitizeReportText(text), /hidden99/)
+    assert.doesNotMatch(redactMessage(text), /hidden99/)
   }
 })
 
@@ -432,7 +401,7 @@ test('a cut off encoded value ends where the string around it ends', () => {
 
   for (const rest of [String.raw`"token":"made\"up-tail","region":"kept"}`, `"status":401}`]) {
     assert.equal(
-      sanitizeReportText(cut + rest),
+      redactMessage(cut + rest),
       String.raw`{"error":"upstream said {\"token\":\"[redacted]",` +
         rest.replace(String.raw`made\"up-tail`, '[redacted]'),
     )
@@ -442,6 +411,6 @@ test('a cut off encoded value ends where the string around it ends', () => {
 test('a long run of assignments is redacted in linear time', () => {
   const started = performance.now()
 
-  assert.equal(sanitizeReportText('token='.repeat(20_000)).startsWith('token=[redacted]'), true)
+  assert.equal(redactMessage('token='.repeat(20_000)).startsWith('token=[redacted]'), true)
   assert.ok(performance.now() - started < 2_000)
 })

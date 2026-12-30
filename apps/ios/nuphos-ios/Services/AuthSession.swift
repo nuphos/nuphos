@@ -44,7 +44,10 @@ final class AuthSession {
 
     private(set) var sharingLoginID: UUID?
     private(set) var token: String?
-    private(set) var aiConsentAccepted = false
+    private(set) var aiConsentAccepted = false {
+        // Without a sign-in that shares data, nothing stays behind for the widget.
+        didSet { if !aiConsentAccepted { BotWidgetSnapshot.clear() } }
+    }
     private(set) var aiConsentVersion: String?
     private(set) var aiConsentError: String?
     /// A sign-in that needs the account's second factor: its challenge, and the
@@ -343,7 +346,6 @@ final class AuthSession {
         ComposerDrafts.clear()
         LaunchCache.clear()
         TransferFiles.clear()
-        BotWidgetSnapshot.clear()
     }
 
     func activatePush() async {
