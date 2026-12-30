@@ -231,28 +231,48 @@ const added = (servers, theirs, config = {}) =>
       { OPENCODE_CONFIG_CONTENT: JSON.stringify(config) },
       '',
       servers,
-      theirs && { permission: theirs.permission, agent: { explore: theirs.explore } },
+      theirs && {
+        permission: theirs.permission,
+        agent: { explore: theirs.explore, plan: theirs.plan },
+      },
     ).OPENCODE_CONFIG_CONTENT,
   )
 
 // What OpenCode holds once it has merged the person's rules with a session's.
-const merged = (permission, explore) => {
-  const content = added(['team'], { permission, explore: { permission: explore } })
+const merged = (permission, explore, plan) => {
+  const content = added(['team'], {
+    permission,
+    explore: { permission: explore },
+    plan: { permission: plan },
+  })
   return {
     permission: { ...permission, ...content.permission },
-    explore: { ...explore, ...content.agent?.explore.permission },
+    explore: { ...explore, ...content.agent?.explore?.permission },
+    plan: { ...plan, ...content.agent?.plan?.permission },
   }
 }
 
-// OpenCode applies the last rule whose pattern matches; one ending in ` *` also matches without.
-// Layers follow one another, as an agent's own rules follow the person's global ones.
-const applied = (permission, tool) =>
-  [permission]
+// An OpenCode wildcard: one ending in ` *` also matches without.
+const matches = (wildcard, value) =>
+  new RegExp(
+    `^${wildcard
+      .replaceAll('*', '.*')
+      .replaceAll('?', '.')
+      .replace(/ \.\*$/, '( .*)?')}$`,
+  ).test(value)
+
+// OpenCode applies the last rule whose permission and pattern both match, in ruleset order.
+const applied = (rulesets, tool, argument = '') =>
+  [rulesets]
     .flat()
-    .flatMap(Object.entries)
-    .findLast(([key]) =>
-      new RegExp(`^${key.replaceAll('*', '.*').replace(/ \.\*$/, '( .*)?')}$`).test(tool),
-    )?.[1]
+    .flatMap((permission) => Object.entries(permission))
+    .flatMap(([key, rule]) =>
+      Object.entries(typeof rule === 'string' ? { '*': rule } : rule).map((entry) => [
+        key,
+        ...entry,
+      ]),
+    )
+    .findLast(([key, pattern]) => matches(key, tool) && matches(pattern, argument))?.[2]
 
 test('a session with MCP servers asks for their tools only once the config was read', () => {
   for (const [theirs, asks] of [
@@ -322,11 +342,85 @@ test('rules that name no server tool decide as they did before the servers', () 
   }
 })
 
+test('what the person denies for the shell, edits or web fetches stays denied', () => {
+  for (const tool of ['bash', 'shell', 'edit', 'webfetch']) {
+    for (const theirs of [
+      { [tool]: 'deny' },
+      { [tool]: { '*': 'deny' } },
+      { '*': 'deny' },
+      { '*': 'allow', [tool]: 'deny' },
+      { [tool]: 'allow', '*': 'deny' },
+      { [`${tool[0]}*`]: 'allow', [`${tool} *`]: 'deny' },
+    ])
+      assert.equal(applied(merged(theirs).permission, tool), 'deny', JSON.stringify(theirs))
+    for (const theirs of [
+      {},
+      { [tool]: 'allow' },
+      { '*': 'allow' },
+      { '*': 'deny', [tool]: 'allow' },
+      { [tool]: 'deny', '*': 'allow' },
+      { [tool]: 'deny', [`${tool[0]}*`]: 'allow' },
+      { [`${tool} *`]: 'ask', '?*': 'allow' },
+    ])
+      assert.equal(applied(merged(theirs).permission, tool), 'ask', JSON.stringify(theirs))
+  }
+  const { permission } = merged({ bash: { 'rm *': 'deny' } })
+  assert.equal(applied(permission, 'bash', 'rm -r made-up'), 'deny')
+  assert.equal(applied(permission, 'bash', 'ls'), 'ask')
+})
+
+test('a wildcard of the person’s that allows the shell, edits or web fetches still asks', () => {
+  for (const theirs of [
+    { 'bas*': 'allow' },
+    { 'b*': 'allow' },
+    { '?ash': 'allow' },
+    { '*sh': 'allow' },
+    { '**': 'allow' },
+    { 'web*': 'allow', 'e*': 'allow' },
+    { '*': 'allow', 'b*': 'allow' },
+    { bash: 'ask', 'b*': 'allow' },
+  ]) {
+    const { permission } = merged(theirs)
+    for (const tool of ['bash', 'edit', 'webfetch'])
+      assert.equal(applied(permission, tool), 'ask', `${tool} ${JSON.stringify(theirs)}`)
+  }
+})
+
+test('the explore and plan agents keep denying edits unless the person allows them', () => {
+  // What OpenCode's own agents say before it reads the person's rules.
+  const builtIn = {
+    explore: { '*': 'deny', bash: 'allow' },
+    plan: { '*': 'allow', edit: { '*': 'deny', '.opencode/plans/*.md': 'allow' } },
+  }
+  const edit = (name, theirs, own, path = 'notes.txt') => {
+    const config = merged(
+      theirs,
+      name === 'explore' ? own : undefined,
+      name === 'plan' ? own : undefined,
+    )
+    return applied([builtIn[name], config.permission, config[name]], 'edit', path)
+  }
+  const plan = '.opencode/plans/made-up.md'
+
+  for (const name of ['explore', 'plan']) {
+    assert.equal(edit(name, {}), 'deny', name)
+    assert.equal(edit(name, { edit: 'deny' }), 'deny', name)
+    assert.equal(edit(name, { '*': 'deny' }), 'deny', name)
+    assert.equal(edit(name, { edit: 'allow' }), 'ask', name)
+    assert.equal(edit(name, { '*': 'allow' }), 'ask', name)
+    assert.equal(edit(name, { edit: 'allow' }, { edit: 'deny' }), 'deny', name)
+    // An agent's own `allow` is read last, as before.
+    assert.equal(edit(name, {}, { edit: 'allow' }), 'allow', name)
+  }
+  assert.equal(edit('plan', {}, undefined, plan), 'ask')
+  assert.equal(edit('plan', { edit: 'deny' }, undefined, plan), 'deny')
+})
+
 test('the explore agent keeps denying MCP tools unless the person allows them', () => {
   // `explore` denies `*` itself, reads the person's global rules, then its own.
   const explore = (theirs, own) => {
     const config = merged(theirs, own)
-    return (tool) => applied([{ '*': 'deny', ...config.permission }, config.explore], tool)
+    return (tool) => applied([{ '*': 'deny' }, config.permission, config.explore], tool)
   }
 
   assert.equal(explore({})('team_read'), 'deny')
@@ -377,7 +471,7 @@ test('OpenCode’s config is read with the values it hides, and not at all if it
     assert.deepEqual(await openCodeConfig(executable, env, dir), {
       // A hidden value with no rule to show it is denied.
       permission: { team_get_token: 'allow', read: { '~/secrets/**': 'ask', '*key*': 'deny' } },
-      agent: { explore: { permission: {} } },
+      agent: { explore: { permission: {} }, plan: { permission: {} } },
     })
     // Each read had a state folder of its own, which is gone afterwards.
     const folders = (await readFile(join(dir, 'state-folders'), 'utf8')).trim().split('\n')
@@ -411,3 +505,53 @@ test('with the config unread, the person’s own rules decide for MCP tools', as
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test(
+  'on OpenCode 2.x, a plugin adds the MCP asks ahead of the person’s rules',
+  { skip: process.platform === 'win32' && 'the fake OpenCode is a shell script' },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nuphos-opencode-2x-'))
+    try {
+      // 2.x refuses `--pure`.
+      const executable = join(dir, 'opencode')
+      await writeFile(
+        executable,
+        '#!/bin/sh\n[ "$1" = --version ] && echo "opencode v2.6.7" && exit 0\nexit 1\n',
+      )
+      await chmod(executable, 0o755)
+      const theirs = await openCodeConfig(executable, {}, dir)
+      const content = JSON.parse(
+        openCodePermissions({}, '', ['team.tools'], theirs).OPENCODE_CONFIG_CONTENT,
+      )
+      assert.ok(content.plugin, "OpenCode 2.x gets no ask for the session's MCP servers")
+      const [[url, options]] = content.plugin
+      assert.equal(content.permission['team_tools_**'], undefined)
+
+      const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
+      const builtIn = { action: '*', resource: '*', effect: 'allow' }
+      const own = { action: 'team_tools_echo', resource: '*', effect: 'allow' }
+      const agents = [{ id: 'custom', permissions: [builtIn, own] }]
+      let beforeTool
+      await plugin.setup({
+        options,
+        tool: { hook: async (_name, run) => void (beforeTool = run) },
+        agent: {
+          transform: async (change) =>
+            change({
+              list: () => agents,
+              update: (id, edit) => edit(agents.find((agent) => agent.id === id)),
+            }),
+        },
+      })
+      await beforeTool()
+      await beforeTool()
+      assert.deepEqual(agents[0].permissions, [
+        builtIn,
+        { action: 'team_tools_*', resource: '*', effect: 'ask' },
+        own,
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+)

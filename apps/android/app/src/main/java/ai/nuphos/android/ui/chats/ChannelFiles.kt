@@ -143,11 +143,13 @@ internal fun ChannelFiles(
         loading = true
         val read = mutableMapOf<String, List<TransferDownloadFile>>()
         val gone = mutableSetOf<String>()
-        for (id in ids) {
+        for (upload in groups) {
+            val id = upload.groupId
             try {
                 val group = latestLoad(id)
                 check(latestAllowed())
-                read[id] = group.readyFiles(id)
+                val inMessage = upload.inMessage.toMutableList()
+                read[id] = group.readyFiles(id).filterNot { inMessage.remove(it.fileName.trim()) }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { gone += id }
         }

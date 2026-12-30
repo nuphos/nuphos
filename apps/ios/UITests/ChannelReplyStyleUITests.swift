@@ -53,6 +53,8 @@ final class ChannelReplyStyleUITests: XCTestCase {
     }
 
     func testInboxAnswersAreTheAnswerersBubbles() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
         let inbox = { (request: String, question: String) -> [String: Any] in
             // As #3548 specifies: written by the server, from the person who answered.
             ["source": "nuphos", "replyTo": ["authorName": "Preview Bot", "text": question], "answeredIn": "inbox", "requestId": request]
@@ -63,7 +65,7 @@ final class ChannelReplyStyleUITests: XCTestCase {
              "metadata": ["version": 1, "sender": ["type": "system", "id": "nuphos:decision", "displayName": "Nuphos"],
                           "sentAt": "2026-11-03T09:00:00.000Z"],
              "createdAt": "2026-11-03T09:00:00.000Z"],
-            // Answered on the card in the chat: an answer post without the Inbox's line.
+            // An answer in chat quotes its question without an Inbox label.
             post("c0", "Tuesday", me, at: "09:10", extra: ["source": "nuphos", "requestId": "req-0",
                                                            "replyTo": ["authorName": "Preview Bot", "text": "Which day is the review?"]]),
             post("a1", "Friday", diana, at: "09:20", extra: inbox("req-1", "Which day works for the move?")),
@@ -89,8 +91,8 @@ final class ChannelReplyStyleUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Diana Prince answered: Rotate the key? → Yes"].waitForExistence(timeout: 5),
                       "The old record lost its line")
         XCTAssertTrue(app.staticTexts["Diana Prince"].exists, "The answerer's name is missing")
-        let inChat = app.buttons["Replying to Preview Bot: Which day is the review?"]
-        XCTAssertTrue(inChat.exists, "The answer given in the chat is not a reply bubble")
+        XCTAssertTrue(app.buttons["Replying to Preview Bot: Which day is the review?"].exists,
+                      "The recorded chat answer should quote its question")
         let dianasFirst = app.buttons["Replying to Preview Bot: Which day works for the move?"]
         let dianasLast = app.buttons["Replying to Preview Bot: Where should it go first?"]
         XCTAssertTrue(dianasFirst.exists && dianasLast.exists)

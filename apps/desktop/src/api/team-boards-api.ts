@@ -28,5 +28,9 @@ export const teamBoardsApi = {
   ) => window.api.teamBoardItemUpdate(teamId, boardId, itemId, version, data),
   teamBoardItemDelete: (teamId: string, boardId: string, itemId: string, version: number) =>
     window.api.teamBoardItemDelete(teamId, boardId, itemId, version),
+  teamBoardRunners: (teamId: string, boardId: string) =>
+    window.api.teamBoardRunners(teamId, boardId),
+  teamBoardRunnerRun: (teamId: string, boardId: string, runnerId: string) =>
+    window.api.teamBoardRunnerRun(teamId, boardId, runnerId),
   onTeamBoardChanges: (cb: (change: TeamBoardChange) => void) => window.api.onTeamBoardChanges(cb),
 }

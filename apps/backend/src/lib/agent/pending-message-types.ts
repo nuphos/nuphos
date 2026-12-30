@@ -32,6 +32,8 @@ export type PendingUserMessage = {
   renderedText: string
   source: string
   receivedAt: string
+  /** An app send's sender, text and attachments (sentContentHash). Absent on older entries. */
+  contentHash?: string
   /** Set for an app send: the turn it starts is a chat turn, never folded into another. */
   chat?: QueuedChatTurn
   /** Times a turn took this message and could not run it. */
@@ -53,13 +55,18 @@ export type PendingUserMessage = {
 // A resource wake-up is only "<event> on <PR>"; the session reads the PR itself.
 // One identical to a parked wake-up adds nothing, so it takes no slot. Distinct
 // events keep one each, and the parked one keeps its acknowledged id. An app
-// message keeps its client id, so a resent copy of one already waiting is the same.
+// message keeps its client id, so a resent copy of one already waiting is the same
+// (differentSend tells a different message under that id).
 export function wakeUpKey(message: PendingUserMessage): string {
   if (message.source === 'app') return `app ${message.id}`
   const url = message.source === 'agent.resource' ? message.metadata?.resourceUrl : undefined
 
   return url ? `${url} ${message.renderedText}` : ''
 }
+
+/** Another message under a waiting one's id. An entry without a hash cannot tell. */
+export const differentSend = (waiting: PendingUserMessage, sent: PendingUserMessage) =>
+  Boolean(waiting.contentHash && sent.contentHash && waiting.contentHash !== sent.contentHash)
 
 /** The usage limit holding the queue: its reset only when known, and none once it has passed. */
 export function usageHeld(head: PendingUserMessage | undefined) {

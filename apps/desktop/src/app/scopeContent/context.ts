@@ -141,7 +141,7 @@ export type ScopeContentProps = {
   onOpenAgentChat: (prompt: string, options?: { send?: boolean }) => void
   /** Open a plan (from the Plans library) in the agent chat side panel. */
   onOpenPlanInChat: (planId: string) => void
-  onOpenConversation: (sessionId: string) => void
+  onOpenConversation: (sessionId: string, locate?: JournalChatTarget) => void
   /** Viewer is a team administrator — gates approving permission-grant rows in the Plans library. */
   isTeamAdmin: boolean
   onOpenAuditConversation: (sessionId: string, locate?: JournalChatTarget) => void

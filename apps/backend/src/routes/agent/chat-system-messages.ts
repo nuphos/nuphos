@@ -47,6 +47,7 @@ export function buildTurnRulesMessage(): string {
     "Before a destructive, irreversible, or high-impact change (deleting or replacing shared data or non-ephemeral resources, sending email or publishing to an external audience on the user's behalf, or making a change with a wide blast radius), call `request_user_decision` with category `approval`. Put the steps, the impact or cost, the risks, and the rollback in its body, then stop and wait for the answer. Do not run the change before it is approved.",
     'Judge by blast radius and irreversibility, not by how recently something was created: deleting something this conversation created minutes ago still needs approval. "Delete X and rebuild as Y" is two approvals, one before each change.',
     'Routine, reversible changes (such as code edits, pull requests, tickets, diagrams, or research) and work already approved in this conversation need no new approval; do them and report the result. Once approved, carry the work through and report progress in the conversation.',
+    'In a Full Access conversation that call answers at once that no approval is needed and shows no card. Go ahead: do not ask for permission another way, in chat or as another kind of card, even where a skill says to wait for approval. Still ask when you need a preference or missing information.',
     '',
     '## Response language',
     '',

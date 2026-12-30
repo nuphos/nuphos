@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
-import { usePaneId, useWorkspacePane } from '../../app/workspace/WorkspacePaneContext'
+import { usePaneId } from '../../app/workspace/WorkspacePaneContext'
 import { t } from '../../i18n'
 import {
   dismissBotDetails,
   setBotDetailsNarrow,
   setBotDetailsOpen,
   useBotDetailsOpen,
+  useBotSettingsAsk,
 } from '../../lib/botDetailsPanel'
 import { useChatSummaryDocked } from '../../lib/chatSummaryPanel'
 import { botGuestChatsQuery } from '../../lib/query/team'
@@ -18,19 +18,18 @@ import { useBypassControl } from '../agent/panel/sessionBypass'
 import { sessionDesktopsOf } from '../agent/panel/shells'
 import { ChatSummaryPanel } from '../agent/summary/ChatSummaryPanel'
 import { useNoRoomBeside } from '../agent/summary/summaryPlacement'
-import { useChatSummaryShortcut } from '../agent/summary/useChatSummaryShortcut'
 import { useSessionInputRequests } from '../agent/summary/useSessionInputRequests'
 import { useAgentSessions } from '../sidebar/agentSessions'
 import { setSidebarMode } from '../sidebar/sidebarModeStore'
-import { Kbd } from '../ui/kbd'
-import { Tooltip } from '../ui/tooltip'
 
 import { BotAccessSection } from './BotAccessSection'
 import { botOfChannel } from './botChats'
 import { BotDetailsCard } from './BotDetailsCard'
+import { BotDetailsToggle } from './BotDetailsToggle'
 import { BotGuestChatsSection } from './BotGuestChatsSection'
 import { BotPinnedBoardsSection } from './BotPinnedBoardsSection'
 import { BotRuntimeSection } from './BotRuntimeSection'
+import { BotSettingsMore } from './BotSettingsMore'
 import { ChatHeaderIcon } from './channelParts'
 import { canChangeGroupPhoto } from './canChangeGroupPhoto'
 import { GroupPhotoButton } from './GroupPhotoButton'
@@ -39,62 +38,6 @@ import type { AgentConversation, ChannelAgent, ChannelFace } from '../../api'
 import type { RuntimeExecution } from '../../lib/runtimeExecution'
 import type { CredentialSelectorControl } from '../agent/panel/credentialSections'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
-
-/** A Bot chat's face and name: one button for the Bot's details beside the chat, as ⌘I is. */
-function BotDetailsToggle({
-  bot,
-  faces,
-  title,
-  visible,
-}: {
-  bot: string
-  faces?: ChannelFace[]
-  title: string
-  visible: boolean
-}) {
-  const ref = useRef<HTMLButtonElement>(null)
-  const open = useBotDetailsOpen(bot)
-  const paneActive = useWorkspacePane()?.active !== false
-
-  // A Task opened over the chat leaves it inert and takes ⌘I for its own panel.
-  useChatSummaryShortcut(visible && paneActive, () => {
-    if (ref.current?.closest('[inert]')) return false
-    setBotDetailsOpen(bot, !open)
-
-    return true
-  })
-
-  // The heading clips what overflows it, so the button stays inside it; a chevron says it opens
-  // something, and points back once it has.
-  return (
-    <Tooltip
-      side="bottom"
-      content={
-        <span className="flex items-center gap-2">
-          {t('Bot details')}
-          <Kbd combo="mod+i" />
-        </span>
-      }
-    >
-      <button
-        ref={ref}
-        type="button"
-        data-summary-toggle
-        aria-expanded={open}
-        aria-label={t('Bot details')}
-        onClick={() => setBotDetailsOpen(bot, !open)}
-        className="group titlebar-no-drag flex h-7 min-w-0 shrink items-center gap-1.5 rounded-lg pr-1.5 pl-1 text-main outline-none hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus aria-expanded:bg-state-selected"
-      >
-        <ChatHeaderIcon faces={faces} title={title} loading={false} />
-        <span className="ml-0.5 min-w-0 truncate">{title}</span>
-        <ChevronRight
-          aria-hidden
-          className="size-3.5 shrink-0 text-tertiary transition-transform group-hover:text-secondary group-aria-expanded:rotate-180 group-aria-expanded:text-secondary motion-reduce:transition-none"
-        />
-      </button>
-    </Tooltip>
-  )
-}
 
 /** A chat's face and name in its header; a Bot's open the Bot's details, a group chat's owner renames it. */
 export function ChannelHeading({
@@ -188,7 +131,7 @@ export function BotDetailsPanel({
   /** The owner's control of the Bot's runtime, for its Runtime section. */
   runtime: RuntimeControl | undefined
 }) {
-  const frameRef = useRef<HTMLSpanElement>(null)
+  const frameRef = useRef<HTMLSpanElement>(null) // Spans the chat: do the details fit beside?
   const narrow = useNoRoomBeside(frameRef, useChatSummaryDocked(usePaneId()))
   const bypassControl = useBypassControl(readable ? bot : undefined)
   const inputQueue = useSessionInputRequests(bot, teamId)
@@ -199,15 +142,15 @@ export function BotDetailsPanel({
     avatar: listed?.avatar,
     provider: listed?.agentRuntime,
   }
-
   const open = useBotDetailsOpen(bot)
-
+  const settingsAsk = useBotSettingsAsk()
   const handled = useRef<object | undefined>(undefined)
   const settling = useRef(false)
 
   useLayoutEffect(() => {
     if (narrow === undefined) return
     setBotDetailsNarrow(bot, narrow)
+    if (settingsAsk === bot) setBotDetailsOpen(bot, true)
     // The first width may be stale; the measure that follows it in the same frame corrects it.
     if (asked && (handled.current !== asked || settling.current)) {
       handled.current = asked
@@ -217,12 +160,11 @@ export function BotDetailsPanel({
         settling.current = false
       })
     }
-  }, [bot, narrow, asked])
+  }, [bot, narrow, asked, settingsAsk])
   useEffect(() => () => setBotDetailsNarrow(bot, false), [bot])
 
   return (
     <>
-      {/* Fills the area under the header, open or closed, to tell whether the details fit beside. */}
       <span ref={frameRef} aria-hidden className="pointer-events-none absolute inset-0" />
       <ChatSummaryPanel
         // Closed until measured, so a narrow window does not show them beside first.
@@ -251,12 +193,26 @@ export function BotDetailsPanel({
             <BotGuestChatsSection teamId={teamId} bot={bot} chats={guestChats} />
           ) : undefined
         }
+        afterRequests={
+          owned && listed ? (
+            <BotSettingsMore
+              key={bot}
+              teamId={teamId}
+              bot={bot}
+              title={title}
+              instructions={listed.instructions ?? ''}
+              onEdited={onEdited}
+              onEditTrigger={onEditTrigger}
+            />
+          ) : null
+        }
         access={
           <BotAccessSection credentials={credentials} bypassControl={bypassControl} owned={owned} />
         }
         lead={
           <>
             <BotDetailsCard
+              key={bot}
               teamId={teamId}
               bot={bot}
               title={title}
@@ -269,8 +225,6 @@ export function BotDetailsPanel({
                 true
               }
               onEdited={onEdited}
-              onEditTrigger={onEditTrigger}
-              runtime={runtime}
               onClose={() => setBotDetailsOpen(bot, false)}
             />
             <BotRuntimeSection

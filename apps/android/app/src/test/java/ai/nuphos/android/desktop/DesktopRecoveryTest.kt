@@ -90,6 +90,45 @@ class DesktopRecoveryTest {
             try { failedWithin(session,1500);assertEquals("Conversation desktop not found",session.error);assertEquals(0,relay.upgrades.get()) } finally {session.stop();scope.cancel()}
         }
     }
+    private val refusal="Screen Recording isn’t allowed for Nuphos yet."
+    private val refusedUpgrade="409 Conflict\r\nX-Nuphos-Refusal: Screen%20Recording%20isn%E2%80%99t%20allowed%20for%20Nuphos%20yet."
+    /** #8815: a waiting question's card already knows its display, so only the WebSocket can be refused. */
+    @Test fun aQuestionsScreenTheComputerRefusesSaysWhyOnItsFirstFailure()=runBlocking {
+        InputRelay().use { relay ->
+            relay.upgradeRefusal=refusedUpgrade
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+            val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,unreachable=unreachable,existingDisplay=1)
+            try { failedWithin(session,1500);assertEquals(refusal,session.error) } finally {session.stop();scope.cancel()}
+        }
+    }
+    private suspend fun failedAfterItsPicture(relay: InputRelay,existingDisplay: Int?,maxFailures: Int=2,refuse: () -> Unit): String? {
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+        val session=DesktopSession("synthetic","team","chat",scope,{true},OkHttpClient(),relay.url,DesktopTiming(maxFailures=maxFailures),unreachable=unreachable,existingDisplay=existingDisplay)
+        try {
+            session.start();withTimeout(3000){while(session.phase!=DesktopSession.Phase.Live)delay(10)}
+            refuse();relay.drop()
+            withTimeout(12_000){while(session.phase!=DesktopSession.Phase.Failed)delay(10)}
+            return session.error
+        } finally {session.stop();scope.cancel()}
+    }
+    @Test fun aQuestionsScreenRefusedAfterItsPictureSaysWhyOnceItsRetriesRunOut()=runBlocking {
+        InputRelay().use { relay ->
+            assertEquals(refusal,failedAfterItsPicture(relay,1,maxFailures=3) { relay.upgradeRefusal=refusedUpgrade })
+            // The drop and its two refusals: the first refusal did not end a desktop that was live.
+            assertEquals(2,relay.refusedUpgrades.get())
+        }
+    }
+    @Test fun aComputersScreenRefusedAfterItsPictureSaysWhyOnceItsRetriesRunOut()=runBlocking {
+        InputRelay().use { relay -> assertEquals(refusal,failedAfterItsPicture(relay,null) { relay.openRefusal=refusal }) }
+    }
+    @Test fun aRefusedOpenWithoutTheComputersReasonKeepsTheOfflineMessage()=runBlocking {
+        InputRelay().use { relay -> assertEquals(unreachable,failedAfterItsPicture(relay,null) { relay.openRefusal="" }) }
+    }
+    @Test fun aRefusedConnectionWithoutTheComputersReasonKeepsTheOfflineMessage()=runBlocking {
+        for(answer in listOf("409 Conflict","409 Conflict\r\nX-Nuphos-Refusal: %E2%8","404 Not Found\r\nX-Nuphos-Refusal: Conversation%20desktop%20not%20found")) InputRelay().use { relay ->
+            assertEquals(answer,unreachable,failedAfterItsPicture(relay,1) { relay.upgradeRefusal=answer })
+        }
+    }
     @Test fun scopedCancellationDuringHandshakeDoesNotBecomeATimeoutFailure()=runBlocking {
         SilentRelay(false).use {relay ->
             val allowed=AtomicBoolean(true);val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)

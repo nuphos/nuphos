@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { isAccountGone, isConversationUnavailable } from './api/errors.ts'
+import { isAccountGone, isConversationUnavailable, parseAtlasError } from './api/errors.ts'
 import { decideErrorToast, isNetworkError, isSessionRejected } from './api.ts'
 
 // Run with: pnpm test  (node --experimental-strip-types --test; Node >= 22.6)
@@ -75,6 +75,42 @@ test('isNetworkError does not swallow genuine application errors', () => {
 test('isNetworkError accepts non-Error inputs', () => {
   assert.equal(isNetworkError('Connect Timeout Error'), true)
   assert.equal(isNetworkError('plain business error'), false)
+})
+
+const ipc = (error: string) => `Error invoking remote method 'atlas:call': ${error}`
+
+test('an error without a backend payload reads without Electron’s wrapper', () => {
+  for (const [raw, message] of [
+    [ipc('Error: HTTP 502'), 'HTTP 502'],
+    [ipc('HTTP 502'), 'HTTP 502'],
+    ['Error: HTTP 502', 'HTTP 502'],
+    ['HTTP 502', 'HTTP 502'],
+    // Only a plain `Error:` goes: retryRead tells a timeout by its name.
+    [ipc('TimeoutError: The request took too long'), 'TimeoutError: The request took too long'],
+    [ipc('AccountChangedError: switched'), 'AccountChangedError: switched'],
+    // The words are only dropped in front.
+    [ipc('Error: Upload failed. Error: disk full'), 'Upload failed. Error: disk full'],
+    // Nothing would be left to read.
+    [ipc('Error: '), ipc('Error: ')],
+  ]) {
+    assert.deepEqual(parseAtlasError(new Error(raw)), { message }, raw)
+    assert.deepEqual(parseAtlasError(raw), { message }, raw)
+  }
+})
+
+test('a backend payload is returned as it was sent', () => {
+  const payload = { message: 'Error: Not allowed here', code: 'forbidden', details: { a: 1 } }
+
+  assert.deepEqual(parseAtlasError(new Error(sentinel(payload))), payload)
+  assert.deepEqual(parseAtlasError(new Error(ipc(`Error: ${sentinel(payload)}`))), payload)
+})
+
+test('a wrapped error without a code still shows no toast', () => {
+  for (const error of ['Error: HTTP 502', 'TimeoutError: The request took too long'])
+    assert.deepEqual(decideErrorToast(new Error(ipc(error))), {
+      action: 'suppress',
+      reason: 'unexpected_error',
+    })
 })
 
 // --- decideErrorToast: the whitelist gate behind toast.apiError -------------

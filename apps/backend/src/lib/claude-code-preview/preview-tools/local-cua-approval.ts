@@ -2,7 +2,7 @@
 // approval card that parks the turn like any other decision, so the answer
 // resumes the turn on the decider's stream. It waits as a runtime's own prompt does, so
 // the Bot chat, Slack and Discord answer it too.
-import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { getLocalActiveAgentRun, runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
@@ -17,13 +17,12 @@ import { unattendedDeniedText } from '../unattended-permission'
 
 import { onAnsweringStream } from './answering-stream'
 import { awaitDecisionOnce } from './decision-wait'
-import { mayTakeForeground } from './delivery-mode'
 
 import type { PreviewWait } from '../decision-waiter'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
 export type AppApprovalDeps = {
-  bypass: typeof getSessionBypass
+  bypass: typeof turnFullAccess
   publish: typeof publishPreviewFrame
   register: typeof registerPreviewWait
   await: typeof awaitDecisionOnce
@@ -44,7 +43,7 @@ export async function turnChannels(ctx: PreviewToolContext): Promise<string[]> {
 }
 
 const defaultDeps: AppApprovalDeps = {
-  bypass: (...args) => getSessionBypass(...args),
+  bypass: (...args) => turnFullAccess(...args),
   publish: publishPreviewFrame,
   register: registerPreviewWait,
   await: awaitDecisionOnce,
@@ -126,7 +125,7 @@ function approvalCard(
 }
 
 const fullAccess = (ctx: PreviewToolContext, deps: AppApprovalDeps) =>
-  deps.bypass(ctx.sessionId, ctx.conversationOwnerUserId ?? ctx.userId)
+  deps.bypass(ctx.sessionId, ctx.conversationOwnerUserId ?? ctx.userId, ctx.userId)
 
 export async function approveAppForComputerUse(
   ctx: PreviewToolContext,
@@ -159,25 +158,16 @@ export async function approveAppForComputerUse(
 }
 
 /** Why this call may not run, or undefined once it may: the bridge's rules, decided here. */
-const FOREGROUND_UNATTENDED =
-  'Not run: this local_cua call may take over the user’s screen, which needs their approval even under Full Access, and nobody is watching this automatic turn. Do the work with background calls, or ask the user in chat.'
-
 async function refusal(
   ctx: PreviewToolContext,
   name: string,
   args: Record<string, unknown>,
   deps: AppApprovalDeps,
 ): Promise<string | undefined> {
-  // Taking over the person's screen is asked about even under Full Access.
-  const foreground = name === 'local_cua' && mayTakeForeground(args)
-
-  if (!foreground && (await fullAccess(ctx, deps))) return undefined
+  if (await fullAccess(ctx, deps)) return undefined
   // Nobody is there to answer an automatic turn's card, except in the owner's own Bot chat.
   if (ctx.turnOrigin === 'trigger' && !(await deps.ownerBotChat(ctx)))
-    // Full Access would not help a foreground call, so the usual advice to turn it on is wrong.
-    return foreground
-      ? FOREGROUND_UNATTENDED
-      : unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
+    return unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
   const card = approvalCard(ctx, deps, { title: name, input: args })
 
   await card.publish({ type: 'tool-input-available', toolName: name, input: args })
@@ -188,7 +178,6 @@ async function refusal(
 /**
  * `module` with each tool approved before it runs unless `TOOL_APPROVAL` says otherwise, on
  * every runtime: Full Access runs it, an automatic turn is refused, anyone else is asked on a card.
- * A `local_cua` call that may take the foreground is not covered by Full Access.
  */
 export function approvedFirst(
   module: PreviewToolModule,

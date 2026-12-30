@@ -146,7 +146,15 @@ export function ChannelMessages({
 }) {
   const renderAgentLink = useAgentLinks(teamId, onOpenNuphosLink)
 
-  useOpenAtPost(channelId)
+  const replyToPost = (message: AgentPersistedMessage | undefined) => {
+    const reply = message && replyTo(message)
+
+    if (reply) onReply?.(reply)
+  }
+
+  useOpenAtPost(channelId, messages, (postId) =>
+    replyToPost(messages.find((message) => message.id === postId)),
+  )
   // A to-do or Inbox card a post names opens over the chat.
   const [sheet, setSheet] = useState<Entity | null>(null)
   const openTask = useCallback(
@@ -243,14 +251,7 @@ export function ChannelMessages({
                   ...(copyImage ? { copyImage } : {}),
                 })
               }}
-              onReply={
-                onReply &&
-                (() => {
-                  const reply = replyTo(message)
-
-                  if (reply) onReply(reply)
-                })
-              }
+              onReply={onReply && (() => replyToPost(message))}
             />
           </>
         ),

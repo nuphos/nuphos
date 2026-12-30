@@ -1,7 +1,8 @@
 name: iOS TestFlight status
 
 # Read-only: lists the newest iOS builds on App Store Connect with their
-# processing and Beta App Review state, so a release can be checked without a
+# processing and Beta App Review state, and the newest uploads with Apple's
+# errors, so a release can be checked without a
 # signed-in Mac. It changes nothing on App Store Connect. The table goes to the
 # run summary and to the log, which the API can read.
 
@@ -55,5 +56,15 @@ jobs:
                   $detail.externalBuildState, $detail.internalBuildState, .attributes.expired ]
               | "| " + (map(if . == null then "-" else tostring end) | join(" | ")) + " |"
             ' "$RUNNER_TEMP/builds.json"
+            echo
+            echo 'The 5 newest uploads. A build Apple refused while processing appears only here:'
+            echo
+            echo '| Version | Build | Uploaded | State |'
+            echo '| --- | --- | --- | --- |'
+            "$RUNNER_TEMP/asc" builds uploads list --app "$APP_ID" --platform IOS --sort=-uploadedDate --limit 5 \
+              --output json | jq -r '
+              .data[].attributes
+              | "| \(.cfBundleShortVersionString) | \(.cfBundleVersion) | \(.uploadedDate // .createdDate) | \(.state | tojson) |"
+            '
           } | tee -a "$GITHUB_STEP_SUMMARY"
           rm -f "$KEY_PATH"

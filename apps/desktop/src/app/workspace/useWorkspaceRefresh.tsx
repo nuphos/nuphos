@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 
 import { api } from '../../api'
+import { parseAtlasError } from '../../api/errors'
 import { sidebarBackTarget } from '../../app/sidebarBackTarget'
 
 import { selectActiveTab } from './store/workspaceState'
@@ -125,7 +126,7 @@ export function useWorkspaceRefresh(a: Args) {
 
           return
         }
-        const message = String(e instanceof Error ? e.message : e)
+        const { message } = parseAtlasError(e)
 
         updateTab(tab.id, (cur) =>
           cur.sshTerminal

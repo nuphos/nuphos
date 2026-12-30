@@ -265,7 +265,7 @@ describe.skipIf(!real)('Redis compare-and-set', () => {
   test('an open tab probing an unchanged session keeps its entry past the TTL', async () => {
     rememberRuntimeState('team-a', 'sess-a', snapshot as never, 'conv-a')
     await settle()
-    const stored = 'agent:runtime-state:v2:team-a:sess-a'
+    const stored = 'agent:runtime-state:v3:team-a:sess-a'
 
     // Stand in for most of the TTL having passed: one second left.
     await real?.expire(stored, 1)

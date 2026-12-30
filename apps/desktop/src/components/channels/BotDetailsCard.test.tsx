@@ -8,9 +8,10 @@ mock.module('../agent/AgentAvatar', () => ({
   AgentAvatar: ({ size }: { size: number }) =>
     createElement('span', { 'data-avatar-size': String(size) }),
 }))
-mock.module('../agent/EditBotDialog', () => ({
-  EditBotDialog: ({ runtime }: { runtime?: { value: { label: string } | null } }) =>
-    createElement('div', { role: 'dialog' }, 'Edit Bot dialog', runtime?.value?.label),
+mock.module('./BotSettingsFields', () => ({
+  BotSettingsFields: ({ title }: { title: string }) =>
+    createElement('div', { 'data-bot-settings': '' }, title),
+  BotPublicSetting: () => createElement('div', { 'data-bot-public': '' }),
 }))
 
 const dom = new Window()
@@ -61,36 +62,24 @@ async function render(props: Partial<Props>) {
   }
 }
 
-test("the card shows the Bot's face and name, with Edit Bot for its owner", async () => {
+test("the owner's card edits on the panel instead of opening a dialog", async () => {
   const card = await render({ onOpenTask: () => null, canOpenDesktop: true })
 
-  assert.ok(card.container.querySelector('[data-avatar-size="56"]'))
+  assert.ok(card.container.querySelector('[data-bot-settings]'))
   assert.match(card.container.textContent, /Scout/)
   // Where it runs is Bot details' Runtime section, not a line under the name.
   assert.doesNotMatch(card.container.textContent, /Claude Code/)
   assert.ok(card.button('Task'))
   assert.ok(card.button('Desktop'))
-  const edit = card.button('Edit Bot')
-
-  assert.ok(edit)
-  await act(async () => edit.click())
-  assert.match(card.container.textContent, /Edit Bot dialog/)
-  await card.unmount()
-})
-
-test("the owner's runtime control reaches Edit Bot, where the runtime is changed", async () => {
-  const card = await render({
-    runtime: { value: { id: 'r1', provider: 'claude-code', label: 'Studio Mac' } },
-  })
-
-  await act(async () => card.button('Edit Bot')?.click())
-  assert.match(card.container.textContent, /Edit Bot dialogStudio Mac/)
+  assert.ok(card.container.querySelector('[data-bot-public]'))
+  assert.equal(card.button('Edit Bot'), undefined)
   await card.unmount()
 })
 
 test("a teammate's Bot has no Edit Bot, and no Task or Desktop it may not open", async () => {
   const card = await render({ owned: false })
 
+  assert.equal(card.container.querySelector('[data-bot-public]'), null)
   assert.equal(card.button('Edit Bot'), undefined)
   assert.equal(card.button('Task'), undefined)
   assert.equal(card.button('Desktop'), undefined)

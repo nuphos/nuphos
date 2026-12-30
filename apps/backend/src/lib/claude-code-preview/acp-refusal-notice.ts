@@ -177,12 +177,20 @@ export function isRuntimeAuthRequired(error: unknown): boolean {
   return code === ACP_AUTH_REQUIRED_CODE && message.includes(ACP_AUTH_REQUIRED_MESSAGE)
 }
 
+/**
+ * No wait ends these: Anthropic holds the account until its holder verifies it, and an OpenRouter
+ * key past its total limit has no reset, unlike a daily, weekly or monthly one.
+ */
+export const NEVER_RESETS =
+  /^(?:(?:API Error: )?Your account can['’]t receive replies from Claude\b|(?:The model provider refused the request: )?(?:Key limit exceeded \(total limit\)|(?:This request requires more credits|Prompt tokens limit exceeded)\b.*\badjust the key['’]s total limit\b))/u
+
 export const RUNTIME_USAGE_EXHAUSTED_CODE = 'runtime_usage_exhausted'
 
-function usageExhaustedNotice(reason?: string): string {
+function usageExhaustedNotice(reason?: string, resets = true): string {
   const detail = reason ? ` (${reason})` : ''
+  const remedy = resets ? 'Add credits or wait for its allowance to reset' : 'Add credits'
 
-  return `This agent’s provider account has no usage left${detail}. Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.`
+  return `This agent’s provider account has no usage left${detail}. ${remedy}, or switch to another agent, then resend your message.`
 }
 
 /** The sentence a client shows for a provider that refuses to bill, or undefined. */
@@ -190,7 +198,9 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
   const notice = claudeNotice(error)
 
   if (notice && isUsageLimitNotice(notice)) {
-    return sanitizeUpstreamErrorText(notice) === notice ? notice : usageExhaustedNotice()
+    return sanitizeUpstreamErrorText(notice) === notice
+      ? notice
+      : usageExhaustedNotice(undefined, !NEVER_RESETS.test(notice))
   }
   // A caller may wrap the gateway's refusal, so its causes are read too.
   let match: RegExpExecArray | null = null

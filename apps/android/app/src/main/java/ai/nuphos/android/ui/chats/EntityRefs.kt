@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 
 // The Nuphos objects a post names (#6602), as iOS draws them: card rows under the post, chips
 // in its text, and the marks both wear.
@@ -369,19 +370,22 @@ private fun EntitySheetFrame(title: String, onDismiss: () -> Unit, footer: (@Com
 }
 
 /**
- * A to-do or Inbox card opened over the chat. An Inbox card still open is answered here; any
- * other shows as it is now.
+ * A to-do or Inbox card opened over the chat or an Inbox question. An Inbox card still open is
+ * answered here, through [inbox] when the Inbox opened it; any other shows as it is now.
  */
 @Composable
-internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, onOpenTask: (String) -> Unit, onLink: (String) -> Unit, onDismiss: () -> Unit) {
-    val questions = remember(token, teamId) { OpenQuestions(OpenQuestions.Api(token, teamId)) }
-    val scope = rememberCoroutineScope()
+internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, onOpenTask: (String) -> Unit, onLink: (String) -> Unit, inbox: Pair<OpenQuestions, CoroutineScope>? = null, onDismiss: () -> Unit) {
+    val questions = inbox?.first ?: remember(token, teamId) { OpenQuestions(OpenQuestions.Api(token, teamId)) }
+    // The Inbox's own scope outlives the sheet, so a refused answer still comes back with why.
+    val scope = inbox?.second ?: rememberCoroutineScope()
+    val inInbox = inbox != null
     val connect = rememberQuestionConnect(questions) { true }
     val session = entity.sessionId
     val question = questions.list.firstOrNull { it.sessionId == session && it.request.id == entity.ref.id }
     LaunchedEffect(entity) {
         if (entity.ref.kind != EntityRef.Kind.decision || entity.status != "pending" || session == null) return@LaunchedEffect
-        questions.refresh { rows -> BotQuestions.open(rows.filter { it.sessionId == session }) }
+        // The Inbox's list keeps every question; a sheet's own reads only this Task's.
+        if (inInbox) questions.refresh() else questions.refresh { rows -> BotQuestions.open(rows.filter { it.sessionId == session }) }
     }
     val title = stringResource(if (entity.ref.kind == EntityRef.Kind.todo) R.string.entity_todo else R.string.entity_inbox)
     EntitySheetFrame(title, onDismiss, footer = session?.let { id ->
@@ -393,8 +397,8 @@ internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, 
             BotQuestionCard(
                 question, showsFrom = false,
                 onOpen = { onDismiss(); onOpenTask(question.sessionId) },
-                onAnswer = { questions.answer(question, it, scope); onDismiss() },
-                onForm = { questions.answer(question, it, scope); onDismiss() },
+                onAnswer = { questions.answer(question, it, scope, inInbox); onDismiss() },
+                onForm = { questions.answer(question, it, scope, inInbox); onDismiss() },
                 failure = questions.failures[question.id],
                 onConnect = { connect(question) },
                 onDismiss = { reason -> questions.dismiss(question, reason, scope); onDismiss() },

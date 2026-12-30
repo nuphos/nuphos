@@ -41,6 +41,24 @@ function toSkillObject(obj: _Object): SkillS3Object | null {
   }
 }
 
+let kept: { options: string; client: S3Client } | undefined
+
+// Every sync lists the store, so reads keep their client and its connections for
+// as long as the configuration stays the same.
+function keptReader(options: Parameters<typeof makeS3Client>[0]): S3Client {
+  const key = JSON.stringify(options)
+
+  if (kept?.options !== key) {
+    // Turns wait on reads, so a server that stops answering has to fail them. No
+    // socket cap: reads stuck on the store must not keep the others waiting.
+    const client = makeS3Client({ ...options, idleTimeoutMs: 5_000, maxSockets: Infinity })
+
+    kept = { options: key, client }
+  }
+
+  return kept.client
+}
+
 export class SkillsS3Client {
   readonly bucket: string
   private readonly client: S3Client
@@ -68,13 +86,9 @@ export class SkillsS3Client {
       requestChecksumCalculation: 'WHEN_REQUIRED' as const,
     }
 
-    // Turns wait on reads, so a server that stops answering has to fail them. Writes
-    // have no limit: retrying a conditional write that was applied reports a conflict.
-    return new SkillsS3Client(
-      makeS3Client(options),
-      makeS3Client({ ...options, idleTimeoutMs: 5_000 }),
-      bucket,
-    )
+    // Writes have no time limit, since retrying a conditional write that was applied
+    // reports a conflict. So each gets a client, and a connection, of its own.
+    return new SkillsS3Client(makeS3Client(options), keptReader(options), bucket)
   }
 
   async listCommonPrefixes(prefix: string): Promise<string[]> {
