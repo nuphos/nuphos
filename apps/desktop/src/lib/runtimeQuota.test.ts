@@ -10,6 +10,7 @@ import {
   quotaSummary,
   quotaTone,
   quotaWindowTone,
+  tightestQuotaRow,
 } from './runtimeQuota.ts'
 
 import type { RuntimeQuota } from '../types/runtime.ts'
@@ -136,4 +137,15 @@ test('only the probe finding no sign-in reads as signed out', () => {
   assert.equal(quotaSignedOut({ ...signedOut, reason: 'Usage lookup failed' }), false)
   assert.equal(quotaSignedOut({ ...signedOut, available: true }), false)
   assert.equal(quotaSignedOut(undefined), false)
+})
+
+test('the tightest row is the tightest window a row shows, not one the tooltip keeps', () => {
+  const q = quota([
+    { id: 'five_hour', label: '5-hour', usedPercent: 0, resetsAt: null },
+    { id: 'seven_day', label: 'Weekly', usedPercent: 82, resetsAt: null },
+    { id: 'seven_day_opus', label: 'Weekly · Opus', usedPercent: 88, resetsAt: null },
+  ])
+
+  assert.equal(tightestQuotaRow(q)?.window.id, 'seven_day')
+  assert.equal(tightestQuotaRow(quota([], false)), undefined)
 })
