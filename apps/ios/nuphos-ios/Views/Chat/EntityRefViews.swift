@@ -406,7 +406,7 @@ struct EntitySheet: View {
         Group {
             if let decision {
                 InboxRoundSheet(inbox: questions, round: decision, openSource: { onOpenTask($0.sessionId) },
-                                inInbox: inInbox, open: open)
+                                inInbox: inInbox, linked: true, open: open)
             } else {
                 object.presentationDetents([.medium, .large])
             }

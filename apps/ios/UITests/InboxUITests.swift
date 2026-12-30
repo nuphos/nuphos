@@ -24,7 +24,7 @@ final class InboxUITests: XCTestCase {
         // An answer goes to the answer API; no message is sent.
         for (session, request) in [("agent-ops", "q-deploy"), ("agent-staging", "q-staging"),
                                    ("agent-ops", "q-rollout"), ("bot-release", "q-deploy"), ("bot-release", "q-notes"), ("bot-release", "q-blog"),
-                                   ("agent-avery", "q-sign-in"), ("agent-rollout", "q-today")] {
+                                   ("agent-avery", "q-sign-in"), ("agent-calendar", "q-calendar"), ("agent-rollout", "q-today")] {
             responses["POST /agent/conversations/\(session)/decisions/\(request)/answer"] = ["status": 200, "body": ["ok": true]]
         }
         // The asking conversations, opened by "From …" and "Other…".
@@ -244,6 +244,24 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 5), "The Inbox is not under it")
     }
 
+    /// The Inbox lists one card per computer screen, the oldest; a link to a newer one still opens that one, to be answered.
+    func testALinkedQuestionTheInboxDoesNotListOpens() throws {
+        let newer = signIn.merging(["id": "q-calendar", "question": "Sign in to calendar.northwind.example", "askedAt": "2026-11-03T09:42:00Z"]) { $1 }
+        try openObject("decision/q-calendar", among: [InboxUITests.row("agent-avery", "Avery", signIn),
+                                                      InboxUITests.row("agent-calendar", "Book the review", newer)])
+        let title = app.staticTexts.matching(NSPredicate(
+            format: "identifier == 'question.title' AND label == %@", "Sign in to calendar.northwind.example")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "The linked question did not open")
+        XCTAssertFalse(title.waitForNonExistence(timeout: 3), "The linked question closed by itself")
+        shot("inbox-linked-question-not-listed")
+        app.buttons["I'm done"].firstMatch.tap()
+        let body = try answerBody(session: "agent-calendar", request: "q-calendar")
+        XCTAssertEqual(body["choices"] as? [String], ["I'm done"])
+        XCTAssertEqual(body["answeredIn"] as? String, "inbox")
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "The answered question stayed open")
+        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 5), "The Inbox is not under it")
+    }
+
     /// The other objects open where a post's do, and one the viewer cannot see says only that.
     func testObjectsLinkedInAQuestionBodyOpen() throws {
         try openObject("todo/todo-notes")
@@ -264,11 +282,13 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars.staticTexts["Check the staging cluster"].waitForExistence(timeout: 15), "The linked Task did not open")
     }
 
-    /// Opens the deploy question from the Inbox and taps the link its body starts with, to the object at `path`.
-    private func openObject(_ path: String) throws {
+    /// Opens the deploy question from the Inbox and taps the link its body starts with, to the object at `path`. `others` ask too.
+    private func openObject(_ path: String, among others: [[String: Any]] = []) throws {
         responses["POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/entity-refs/resolve"] = ["status": 200, "body": ["refs": [
             ["kind": "decision", "id": "q-notes", "accessible": true, "title": "Which tone should the 1.4 release notes take?",
              "status": "pending", "target": ["sessionId": "bot-release"]],
+            ["kind": "decision", "id": "q-calendar", "accessible": true, "title": "Sign in to calendar.northwind.example",
+             "status": "pending", "target": ["sessionId": "agent-calendar"]],
             ["kind": "todo", "id": "todo-notes", "accessible": true, "title": "Ship the 1.4 release notes", "status": "open",
              "target": ["sessionId": "agent-ops"]],
             ["kind": "todo", "id": "todo-gone", "accessible": false],
@@ -285,7 +305,7 @@ final class InboxUITests: XCTestCase {
         var request = try XCTUnwrap((deploy["inputRequests"] as? [[String: Any]])?.first)
         request["body"] = "[This object](nuphos://\(path)) comes first."
         asking["inputRequests"] = [request]
-        try listQuestions([asking, notes])
+        try listQuestions([asking, notes] + others)
         app = launch(page: "inbox")
         openQuestion("Roll out 1.4 to production?")
         if !wideInbox {
