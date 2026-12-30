@@ -52,7 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,9 +82,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import ai.nuphos.android.R
 import ai.nuphos.android.data.OnboardingBotChat
-import ai.nuphos.android.session.OnboardingEvents
-import ai.nuphos.android.session.OnboardingEvents.Step
-import ai.nuphos.android.session.TourToolPicks
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.min
@@ -104,7 +100,7 @@ import kotlin.math.roundToLong
  * (iOS hides its back button, which also ends the swipe back).
  *
  * [token] is the signed-in session's; without one the claim page stays a preview. [onOpenBot] receives
- * the first Bot's chat once it is set up. [events] records how far the account gets; a preview has none.
+ * the first Bot's chat once it is set up.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,7 +111,6 @@ fun CloudOnboardingTour(
     startPage: Int = 0,
     token: String? = null,
     onOpenBot: (OnboardingBotChat) -> Unit = {},
-    events: OnboardingEvents? = null,
 ) {
     // The pages pushed after the first, as iOS's navigation path.
     var path by rememberSaveable { mutableStateOf((1..min(startPage, LAST_PAGE)).toList()) }
@@ -150,19 +145,14 @@ fun CloudOnboardingTour(
             label = "tour",
         ) { page ->
             // Composed anew each time it is shown, so coming back to a page plays it again.
-            LaunchedEffect(events) { events?.viewed(TOUR_STEPS[page]) }
             Box(Modifier.fillMaxSize().testTag("onboarding.page.$page")) {
                 when (page) {
-                    0 -> AppDemoPage(animate, next = { events?.completed(Step.Bots); path = path + 1 })
-                    1 -> ComputerPage(animate, next = { events?.completed(Step.Computer); path = path + 2 })
-                    2 -> ToolsPage(animate, toolPicks, onPicks = { toolPicks = it }, next = {
-                        if (TourToolPicks.keys(toolPicks).isEmpty()) events?.skipped(Step.Tools) else events?.completed(Step.Tools)
-                        path = path + 3
-                    })
-                    3 -> NotificationsPage(animate, next = { events?.completed(Step.Notifications); path = path + 4 },
-                        later = { events?.skipped(Step.Notifications); path = path + 4 })
+                    0 -> AppDemoPage(animate, next = { path = path + 1 })
+                    1 -> ComputerPage(animate, next = { path = path + 2 })
+                    2 -> ToolsPage(animate, toolPicks, onPicks = { toolPicks = it }, next = { path = path + 3 })
+                    3 -> NotificationsPage(animate, next = { path = path + 4 })
                     else -> ClaimPage(animate, token, toolPicks, startClaimed = claimed, onClaimed = { claimed = true },
-                        skip = onFinish, onFinish = onFinish, onOpenBot = onOpenBot, events = events)
+                        skip = onFinish, onFinish = onFinish, onOpenBot = onOpenBot)
                 }
             }
         }
@@ -171,9 +161,6 @@ fun CloudOnboardingTour(
 
 /** The index of the last page this build has. */
 internal const val LAST_PAGE = 4
-
-/** What each page is called in [OnboardingEvents]. The claim page goes on to the two steps after its own. */
-private val TOUR_STEPS = listOf(Step.Bots, Step.Computer, Step.Tools, Step.Notifications, Step.Claim)
 
 // MARK: - Shared pieces
 

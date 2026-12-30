@@ -106,9 +106,6 @@ import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.FreeComputerClaim
 import ai.nuphos.android.session.MobileOnboardingSwitch
-import ai.nuphos.android.session.OnboardingEvents
-import ai.nuphos.android.session.OnboardingEvents.Reason
-import ai.nuphos.android.session.OnboardingEvents.Step
 import ai.nuphos.android.session.TourToolPicks
 import ai.nuphos.android.ui.components.BotFace
 import kotlinx.coroutines.CancellationException
@@ -161,7 +158,6 @@ internal fun ClaimPage(
     skip: () -> Unit,
     onFinish: () -> Unit,
     onOpenBot: (OnboardingBotChat) -> Unit,
-    events: OnboardingEvents? = null,
 ) {
     fun m(motion: TourMotion) = if (animate) motion else TourMotion.None
     val scope = rememberCoroutineScope()
@@ -272,14 +268,11 @@ internal fun ClaimPage(
             try {
                 val template = withContext(Dispatchers.IO) { context.assets.open("NubieOnboarding.json").bufferedReader().use { it.readText() } }
                 val target = NubieOnboardingImport.run(token, team, runtimeNow, title, avatar, language, template, TourToolPicks.keys(toolPicks))
-                events?.completed(Step.CreateBot)
-                events?.finished()
                 onOpenBot(target)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 createError = e.message ?: Words(R.string.onboarding_claim_nubie_failed)
-                events?.failed(Step.CreateBot, Reason.of(e))
             } finally {
                 creating = false
             }
@@ -287,14 +280,12 @@ internal fun ClaimPage(
     }
 
     // Skip never creates a workspace or a Bot.
-    fun leave(step: Step = if (naming) Step.CreateBot else Step.Claim) {
-        events?.skipped(step)
+    fun leave() {
         jobs[0]?.cancel()
         skip()
     }
 
     fun beginNaming() {
-        events?.viewed(Step.CreateBot)
         jobs[1]?.cancel()
         val spring = m(TourMotion.Spring(0.55, 0.82))
         stickerMotion = spring; namingMotion = spring; phase = spring
@@ -309,13 +300,8 @@ internal fun ClaimPage(
                 if (claimError != null) return
                 // Still starting: into the app, and the computer keeps starting there.
                 if (slow && !ready) { leave(); return }
-                events?.completed(Step.Claim)
                 // Connecting an AI subscription comes before naming, and cannot be skipped.
-                if (token != null && teamId != null && runtime != null && aiRuntime == null) {
-                    events?.viewed(Step.ConnectAi)
-                    connectingAi = true
-                    return
-                }
+                if (token != null && teamId != null && runtime != null && aiRuntime == null) { connectingAi = true; return }
                 beginNaming()
             }
             else -> claim(
@@ -349,7 +335,6 @@ internal fun ClaimPage(
                     } catch (e: Exception) {
                         phase = TourMotion.None
                         claimError = e.message ?: Words(R.string.onboarding_claim_failed)
-                        events?.failed(Step.Claim, if (e is ClaimFailure) Reason.NoComputer else Reason.of(e))
                     }
                 },
                 walk = { walkAfterClaim(token, it, { primaryAction() }, { fieldFocus.requestFocus() }) },
@@ -650,9 +635,7 @@ internal fun ClaimPage(
     val team = teamId
     if (connectingAi && token != null && team != null && boxRuntime != null) {
         Box(Modifier.fillMaxSize()) {
-            ConnectAiPage(token, team, boxRuntime, onLeave = { connectingAi = false; leave(Step.ConnectAi) },
-                onFailure = { events?.failed(Step.ConnectAi, it) }) { connected ->
-                events?.completed(Step.ConnectAi)
+            ConnectAiPage(token, team, boxRuntime, onLeave = { connectingAi = false; leave() }) { connected ->
                 aiRuntime = connected
                 connectingAi = false
                 beginNaming()

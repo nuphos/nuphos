@@ -129,5 +129,5 @@
     <string name="account_danger_zone">危險區域</string>
     <string name="account_delete_account">刪除帳號</string>
     <string name="profile_usage_data">傳送使用資料</string>
-    <string name="profile_usage_data_help">使用資料讓 Nuphos 了解哪些功能被使用，但絕不包含你寫的內容。只在你使用 Nuphos Cloud 時傳送。這項設定儲存在這台裝置上。</string>
+    <string name="profile_usage_data_help">此設定儲存在這台裝置上。Nuphos Android 版目前不會傳送使用資料。</string>
 </resources>
