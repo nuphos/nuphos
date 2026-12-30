@@ -2,8 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:tes
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { runDueBoardRunners } from '@/lib/agent/board-runners'
 import { PanelExecError } from '@/lib/dashboards/exec/errors'
+import { runOnRuntime } from '@/lib/dashboards/exec/runtime-run'
 import { OUTPUT_SENTINEL } from '@/lib/dashboards/panel-output'
 import { dashboardPanelAgent, scriptCredentialSource } from '@/lib/dashboards/panel-principal'
 import { closeDb, connectDb } from '@/lib/db'
@@ -218,6 +220,64 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
       output: { blob },
       error: { kind: 'timeout' },
     })
+  })
+
+  test('a result over the output limit is refused by the runtime job, keeping the last one', async () => {
+    const board = await createBoard()
+    const { id } = await createRunner(board)
+
+    await run(board, id)
+    // Three bytes a character: over the limit in bytes, well under it in characters.
+    const value = '鑽'.repeat(Math.ceil(config.dashboards.maxOutputBytes / 3))
+
+    script = (job) =>
+      runOnRuntime({
+        ...job,
+        nuphosToken: 'token',
+        runtime: {
+          endpoint: { url: 'wss://rt.example/acp', authKey: 'k', runtimeId: 'rt', external: true },
+          client: {
+            supportsRuntimeJob: () => true,
+            runJob: () =>
+              Promise.resolve({
+                exitCode: 0,
+                stdout: `${OUTPUT_SENTINEL}${JSON.stringify({ value })}\n`,
+              }),
+          },
+        },
+      })
+    await run(board, id)
+
+    expect((await item(board, id)).data).toMatchObject({
+      output: { value: 42 },
+      error: { kind: 'oversize' },
+    })
+  })
+
+  test('a result the Board has no room for is reported, and the runner is free again', async () => {
+    const board = await createBoard()
+    const { id } = await createRunner(board)
+
+    await run(board, id)
+    const _id = new ObjectId(board.split('/').at(-1))
+    // Just under MongoDB's 16 MB document limit.
+    const filler = JSON.stringify({ text: 'x'.repeat(16_700_000) })
+
+    await boards().updateOne(
+      { _id },
+      { $push: { items: { id: 'filler', version: 1, dataJson: filler } } },
+    )
+    script = (job) => ({
+      output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ text: 'y'.repeat(200_000) })}\n`),
+      durationMs: 5,
+    })
+    await run(board, id)
+
+    expect((await item(board, id)).data).toMatchObject({
+      output: { value: 42 },
+      error: { kind: 'oversize' },
+    })
+    await run(board, id)
   })
 
   test('a failed run keeps the last output and records error.kind on the same item', async () => {

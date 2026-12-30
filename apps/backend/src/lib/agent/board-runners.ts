@@ -1,3 +1,5 @@
+import { MongoServerError } from 'mongodb'
+
 import { config } from '@/config'
 import { jsonDataSchema, MAX_ITEMS } from '@/lib/agent/board-item-schema'
 import { PanelExecError } from '@/lib/dashboards/exec/errors'
@@ -182,7 +184,15 @@ async function run(claimed: Claimed): Promise<void> {
     })
     dataJson = failureData(previous, err)
   }
-  await writeItem(claimed, dataJson)
+  try {
+    await writeItem(claimed, dataJson)
+  } catch (err) {
+    // Items share the Board's document, which MongoDB caps at 16 MB (BSONObjectTooLarge).
+    if (!(err instanceof MongoServerError && err.code === 10334)) throw err
+    const full = new PanelExecError('oversize', 'The Board has no room for this result')
+
+    await writeItem(claimed, failureData(previous, full))
+  }
 }
 
 /** Start a run in the background. False when the runner is gone or already running. */
