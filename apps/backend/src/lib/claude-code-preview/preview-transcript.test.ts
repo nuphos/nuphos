@@ -529,3 +529,15 @@ test('a signed-out runtime keeps the sign-in action in the transcript', () => {
     message: 'The turn was stopped before the agent finished.',
   })
 })
+
+test.each([
+  'turn failed: write failed: ENOSPC: no space left on device',
+  '**Internal Error** (code: -32603)\nInternal error',
+  'The Nuphos tools could not start: the bridge exited.',
+])('keeps the explanation Nuphos already has on a custom agent: %s', (message) => {
+  const error = new OpenAbRpcError(message, -32603)
+
+  expect(classifyPreviewInterruption(error, false, 'custom')).toEqual(
+    classifyPreviewInterruption(error, false),
+  )
+})

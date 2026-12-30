@@ -11,10 +11,7 @@ import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 function failureMessage(state: RuntimeExecution): string {
   const error = (state.lastOutcome as { error?: { message?: unknown } } | null | undefined)?.error
 
-  // Without openab's `**Internal Error** (code: N)` display wrapper.
-  return typeof error?.message === 'string'
-    ? error.message.replace(/^\*\*[^*\n]+\*\* \(code: -?\d+\)\n/u, '')
-    : ''
+  return typeof error?.message === 'string' ? error.message : ''
 }
 
 /**
@@ -31,15 +28,12 @@ export function failedReplyNotice(
 ): RuntimeControl['offlineAgent'] {
   if (!state || state.state === 'disconnected' || state.state === 'unsupported') return undefined
   if (chatRowIndicator(state, false) !== 'error') return undefined
-  const message = failureMessage(state)
-  const cause = failedReplyCause(message)
-  const ownWords =
-    owned &&
-    message !== '' &&
-    runtime?.value?.provider === 'custom' &&
-    (cause === 'other' || cause === 'auth')
+  const cause = failedReplyCause(failureMessage(state))
+  // The backend's `said`: the words of a failure only the owner's own program can explain.
+  const outcome = state.lastOutcome as { error?: { said?: string } | null } | null | undefined
+  const ownWords = owned && runtime?.value?.provider === 'custom' ? outcome?.error?.said : undefined
   const said = t('Couldn’t reply: {reason}', {
-    reason: ownWords ? message : failedReplyReason(cause),
+    reason: ownWords ?? failedReplyReason(cause),
   })
   const hint = t(
     'Each conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.',

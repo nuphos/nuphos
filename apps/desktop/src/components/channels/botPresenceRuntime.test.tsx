@@ -172,9 +172,11 @@ test('a resting, working or unreachable Bot gets no failure notice', () => {
 
 // A custom agent's program is the owner's own: only its words say what to fix.
 test("the owner of a Bot on a custom agent sees the program's error and where its sign-in goes", () => {
-  const state = failed(
-    '**Internal Error** (code: -32603)\nturn failed: Provider is not configured: acme-cloud',
-  )
+  const said = 'turn failed: Provider is not configured: acme-cloud'
+  const state = {
+    ...failed(said),
+    lastOutcome: { error: { message: `**Internal Error** (code: -32603)\n${said}`, said } },
+  } as never
   const runtime = (provider: string) => ({ value: { id: 'a', provider, label: 'A' } }) as never
   const custom =
     'Couldn’t reply: turn failed: Provider is not configured: acme-cloud\nEach conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.'
@@ -183,5 +185,6 @@ test("the owner of a Bot on a custom agent sees the program's error and where it
   assert.equal(failedReplyNotice(state, true, runtime('custom'))?.text, custom)
   assert.equal(failedReplyNotice(state, false, runtime('custom'))?.text, hidden)
   assert.equal(failedReplyNotice(state, true, runtime('claude-code'))?.text, hidden)
-  assert.equal(failedReplyNotice(failed(undefined), true, runtime('custom'))?.text, hidden)
+  // No `said`: a failure Nuphos explains itself, such as a full disk.
+  assert.equal(failedReplyNotice(failed(said), true, runtime('custom'))?.text, hidden)
 })
