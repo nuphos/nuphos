@@ -1,4 +1,4 @@
-// Our own scan for what secretlint's recommended preset does not cover: Nuphos
+// A secretlint rule for what the recommended preset does not cover: Nuphos
 // tokens, the loose key shapes we redact even when the preset's checksum or
 // parse validation would let a fake-looking one through, and (in contextual
 // mode) assignments, auth headers, CLI flags and the high-entropy sweep.
@@ -10,14 +10,17 @@
 // a part that can restart at each position of a long run (a key-name suffix,
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
-import { shannonEntropy } from './entropy.ts'
-import { namedKeys } from './named-keys.ts'
-import { PROVIDER_SHAPES } from './provider-shapes.ts'
-import { ASSIGNMENTS } from './secret-assignment.ts'
-import { arriving, atTokenStart, shapeRanges } from './token-start.ts'
+import { shannonEntropy } from './entropy'
+import { namedKeys } from './named-keys'
+import { PROVIDER_SHAPES } from './provider-shapes'
+import { ASSIGNMENTS } from './secret-assignment'
+import { arriving, atTokenStart, shapeRanges } from './token-start'
 
-import type { NuphosFinding, ShapesInText } from './shapes-in-text.ts'
-import type { Range, Shape, TokenShape } from './token-start.ts'
+import type { NuphosFinding, ShapesInText } from './shapes-in-text'
+import type { Range, Shape, TokenShape } from './token-start'
+import type { SecretLintRuleCreator, SecretLintSourceCode } from '@secretlint/types'
+
+export const NUPHOS_RULE_ID = '@nuphos/secretlint-rule-nuphos'
 
 export type NuphosRuleOptions = {
   /** Also report context-dependent secrets: assignments, headers, flags, entropy. */
@@ -28,6 +31,12 @@ export type NuphosRuleOptions = {
   unjoined?: boolean
   /** Remembers what was found in a text, for one that is read with and without names. */
   shapesIn?: ShapesInText
+}
+
+const messages = {
+  SECRET: {
+    en: (props: { kind: string }) => `found a secret (${props.kind})`,
+  },
 }
 
 // A capital or a digit tells a key from a class name such as `sk-admin-sidebar-navigation`.
@@ -91,20 +100,6 @@ const TOKEN_SHAPES: TokenShape[] = [
     kind: 'jwt',
     pattern: /(?<=-)eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/dg,
     arriving: arriving(['eyJ'], String.raw`[\w.-]`),
-  },
-  // The start of every JWT Nuphos signs, and of a skills token, is long enough to tell one inside
-  // a word too, and one whose last part is short. `eyJ` alone is not:
-  // `keyJsonParser.internal.parse` has it.
-  {
-    kind: 'jwt',
-    pattern: /eyJhbGciOi[A-Za-z0-9_-]{1,512}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/dg,
-    arriving: { ...arriving(['eyJhbGciOi'], String.raw`[\w.-]`), inWord: true },
-  },
-  // What a turn's agent reads its skills with.
-  {
-    kind: 'nuphos-token',
-    pattern: /nuphos-runtime-skills-v1\.[\w.-]+/dg,
-    arriving: { ...arriving(['nuphos-runtime-skills-v1.'], String.raw`[\w.-]`), inWord: true },
   },
   // Nuphos sign-in sessions (nus_) and CLI tokens (nup_).
   {
@@ -269,4 +264,25 @@ export function findNuphosSecrets(text: string, options: NuphosRuleOptions): Nup
   ).map((range) => ({ kind: 'high-entropy', range }))
 
   return [...findings, ...named, ...entropy]
+}
+
+export const nuphosSecretRule: SecretLintRuleCreator<NuphosRuleOptions> = {
+  messages,
+  meta: {
+    id: NUPHOS_RULE_ID,
+    recommended: false,
+    type: 'scanner',
+    supportedContentTypes: ['text'],
+  },
+  create(context, options) {
+    const t = context.createTranslator(messages)
+
+    return {
+      file(source: SecretLintSourceCode) {
+        for (const { kind, range } of findNuphosSecrets(source.content, options)) {
+          context.report({ message: t('SECRET', { kind }), range, data: { kind } })
+        }
+      },
+    }
+  },
 }
