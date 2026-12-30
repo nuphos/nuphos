@@ -114,7 +114,7 @@ struct RuntimePicker: View {
                                     SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: runtime.id == selectedId)
                                         .padding(.leading, 12)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(RuntimeRowStyle())
                                 .disabled(!ready(runtime))
                                 .accessibilityIdentifier("agent-\(runtime.id)")
                                 .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
@@ -298,6 +298,13 @@ private struct SelectorMeter: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) usage")
         .accessibilityValue("\(Int(value.rounded())) percent used")
+    }
+}
+
+/// `.plain` fades a disabled row as a whole, the reason it can't be picked too.
+private struct RuntimeRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
     }
 }
 
