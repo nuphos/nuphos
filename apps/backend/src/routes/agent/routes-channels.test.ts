@@ -628,6 +628,21 @@ describe('posting to a channel', () => {
     ])
   })
 
+  // A paste shows as a one-line chip, so nobody can see it is long (the old cap was 20,000).
+  test('takes whatever length a Task chat takes, and stores it whole', async () => {
+    const channelId = await createChannel()
+    const path = `/conversations/${channelId}/channel-messages`
+    const text = 'x'.repeat(1_000_000)
+
+    expect((await send('POST', path, { text })).status).toBe(201)
+    expect(appended).toMatchObject([{ messages: [{ parts: [{ type: 'text', text }] }] }])
+    const refused = await send('POST', path, { text: 'x'.repeat(12_000_001) })
+
+    expect(refused.status).toBe(413)
+    expect(await refused.text()).toContain('message_too_large')
+    expect(appended).toHaveLength(1)
+  })
+
   test('takes reply access, a channel and some text', async () => {
     const channelId = await createChannel()
 

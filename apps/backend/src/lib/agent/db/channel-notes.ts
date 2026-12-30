@@ -24,6 +24,16 @@ export const channelKind = (channel: Pick<AgentConversation, 'external'>) =>
 export const unansweredNotice = (channel: Pick<AgentConversation, 'sessionId' | 'external'>) =>
   `${channelNotice(channel)} Your last turn there ended without calling channel_post, so the post below still has no answer there: your turn's own text is never shown in the chat. Answer it with channel_post now. If it truly needs no answer, end the turn without posting.`
 
+/**
+ * A post's words as a notice carries them. The runtime refuses a prompt over 1 MiB, and a refused
+ * wake leaves its posts unread, so one long post would fail every later wake too: the agent
+ * reads it with channel_read instead.
+ */
+export const inlinePost = (words: string, index: number) =>
+  words.length > 20_000
+    ? `Too long to show here: call channel_read with before ${String(index + 1)} and limit 1 to read it whole.`
+    : words
+
 /** The chat whose wake notice a sender id is, if it is one. */
 export function noticeChannelId(senderId: string | undefined): string | undefined {
   if (!senderId) return undefined

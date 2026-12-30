@@ -47,6 +47,13 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
     for (const index of indexes(last)) seen.add(index)
     read += `\n${last}`
   }
+  // A post too long for the wake is named there, with how to read it.
+  for (const [, before] of read.matchAll(/call channel_read with before (\d+) and limit 1/g)) {
+    const args = { label: 'Read a long post', channelId, before: Number(before), limit: 1 }
+    const message = await call(sessionId, 'channel_read', args)
+
+    read += `\n${message.result?.content?.[0]?.text ?? ''}`
+  }
   const marker = (read.match(MARKER) ?? []).at(-1) ?? 'E2E_DELIVERY:missing'
 
   // #6258: history reads earlier posts without moving the read place, so a plain read still comes back empty.
