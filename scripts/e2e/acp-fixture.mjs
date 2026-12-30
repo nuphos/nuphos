@@ -38,7 +38,7 @@ import {
 import { discoveryFails, initialize, opening, updatedRule } from './fixture-session.mjs'
 import { reportWorking, steer } from './fixture-steering.mjs'
 import { pickOwnModel, retune } from './fixture-retune.mjs'
-import { refuse } from './fixture-turn-refusals.mjs'
+import { refuse, refuseOpening } from './fixture-turn-refusals.mjs'
 import { CLAUDE_TURN_QUOTA, CLAUDE_TURN_USAGE } from './fixture-usage.mjs'
 import { visualize } from './fixture-visualize.mjs'
 
@@ -229,11 +229,11 @@ async function answer(request) {
 
       if (discoveryFails(log)) throw new Error('The fixture cannot list its models yet')
       log({ event: 'opening' })
+      refuseOpening(log)
       // A slow agent start: the session does not open while this file exists.
       while (existsSync(process.env.E2E_HOLD_OPENING)) {
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
-
       setToolsServer(
         sessionId,
         request.params.mcpServers?.find(({ name }) => name === 'nuphos-tools'),
