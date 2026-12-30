@@ -1364,6 +1364,7 @@ describe('reading a channel', () => {
     expect(firstLine('- ~~old~~ new')).toBe('old new')
     expect(firstLine(`See [the run](https://x.y/${'a'.repeat(5_000)}) now`)).toBe('See the run')
     expect(firstLine('a'.repeat(5_000))).toBe('a'.repeat(200))
+    expect(firstLine('a]('.repeat(100_000))).toBe('a')
   })
 
   test('a message cannot close its own fence', async () => {
