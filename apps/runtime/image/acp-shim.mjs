@@ -13,7 +13,7 @@
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
 import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
@@ -31,6 +31,13 @@ import {
 } from './copilot-session.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { minimaxRegion } from './minimax-auth.mjs'
+import {
+  aliasMapFor,
+  aliasedServerName,
+  createMcpAliasStore,
+  NUPHOS_SERVER,
+  serversWithMcpAliases,
+} from './mcp-aliases.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import {
   allowOpenCode,
@@ -92,17 +99,17 @@ function customArgs(json) {
   }
 }
 
-// The name Grok or Oh My Pi has for our `nuphos-tools` server, new at every open: a server in the
-// user's own configuration can take the place of one with a name it knows.
-let nuphosTools
+// The last session opened without a store of its own, for a direct caller without a shim.
+// In the shim each session has its own aliases in the store `runShim` passes below.
+const fallbackMcpAliases = createMcpAliasStore()
 
-function renameNuphosTools(servers) {
-  nuphosTools = undefined
-  return servers.map((server) => {
-    if (server?.name !== 'nuphos-tools') return server
-    nuphosTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
-    return { ...server, name: nuphosTools }
-  })
+function nuphosMcpServers(servers, key, store) {
+  return serversWithMcpAliases(servers, NUPHOS_SERVER, key, store, fallbackMcpAliases)
+}
+
+function offersAliases(message, later, aliases) {
+  const input = typeof later === 'function' ? aliases : (later ?? aliases)
+  return aliasMapFor(input, message.params?.sessionId, fallbackMcpAliases)
 }
 
 // The calls that can answer the channel that woke an automatic turn.
@@ -111,12 +118,13 @@ const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
 // tool and nests its input where the backend does not read them. The channel tools are put
 // in the shape it reads.
-function grokChannelCall(message) {
+function grokChannelCall(message, aliases) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
+  const own = aliasedServerName(aliases, 'nuphos-tools')
   const tool =
-    nuphosTools &&
+    own &&
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
-    CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${nuphosTools}__${name}`)
+    CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${own}__${name}`)
   if (tool)
     Object.assign(call, {
       title: `mcp__nuphos-tools__${tool}`,
@@ -128,18 +136,19 @@ function grokChannelCall(message) {
 // Oh My Pi announces an MCP call as `mcp__<server>_<tool>`, dashes as underscores, and asks about
 // it by its id alone; one its shell runs it asks about as `<server>/<tool>`, under an `omp-side:`
 // id of its own. The channel tools are named here as the backend reads them.
-function ompChannelCall(message) {
+function ompChannelCall(message, aliases) {
   const call =
     message.method === 'session/request_permission'
       ? message.params.toolCall
       : message.params?.update?.sessionUpdate === 'tool_call' && message.params.update
+  const own = aliasedServerName(aliases, 'nuphos-tools')
   const tool =
-    nuphosTools &&
+    own &&
     call &&
     CHANNEL_TOOLS.find((name) =>
       call.name === undefined
-        ? call.toolCallId?.startsWith('omp-side:') && call.title === `${nuphosTools}/${name}`
-        : call.name === `mcp__${nuphosTools.replaceAll('-', '_')}_${name}`,
+        ? call.toolCallId?.startsWith('omp-side:') && call.title === `${own}/${name}`
+        : call.name === `mcp__${own.replaceAll('-', '_')}_${name}`,
     )
   if (tool) call.name = call.title = `mcp__nuphos-tools__${tool}`
   return message
@@ -180,8 +189,10 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
-    mcpServers: (_env, servers) => renameNuphosTools(servers),
-    offers: (message) => [grokChannelCall(message)],
+    mcpServers: (_env, servers, key, store) => nuphosMcpServers(servers, key, store),
+    offers: (message, later, aliases) => [
+      grokChannelCall(message, offersAliases(message, later, aliases)),
+    ],
   },
   antigravity: {
     name: 'Antigravity',
@@ -382,8 +393,8 @@ export const PROVIDERS = {
     instruct: null,
     serialPrompts: true,
     refuse: copilotRefusal,
-    mcpServers: (_env, servers) => copilotMcpServers(servers),
-    offers: (message, later) => copilotMcpNames(copilotOffers(message), later),
+    mcpServers: (_env, servers, key, store) => copilotMcpServers(servers, key, store),
+    offers: (message, later, aliases) => copilotMcpNames(copilotOffers(message), later, aliases),
     unsent: copilotHeldCalls,
   },
   omp: {
@@ -407,8 +418,10 @@ export const PROVIDERS = {
     // No system prompt parameter over ACP: the instructions lead the first prompt.
     instruct: null,
     serialPrompts: true,
-    mcpServers: (_env, servers) => renameNuphosTools(servers),
-    offers: (message) => [ompChannelCall(message)],
+    mcpServers: (_env, servers, key, store) => nuphosMcpServers(servers, key, store),
+    offers: (message, later, aliases) => [
+      ompChannelCall(message, offersAliases(message, later, aliases)),
+    ],
   },
   custom: {
     name: 'Custom agent',
@@ -781,6 +794,8 @@ export function runShim({
 }) {
   const spec = PROVIDERS[provider]
   if (!spec) throw new Error(`Unknown ACP provider: ${String(provider)}`)
+  // Each session's randomized `nuphos-*` names, so a later open keeps an earlier one's.
+  const mcpAliases = createMcpAliasStore()
   const initializeCache =
     spec.cachedInitialize && platform !== 'win32'
       ? openCodeInitializeCache(
@@ -1072,7 +1087,11 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
-      const messages = spec.offers?.(message, fromAgent) ?? [message]
+      const messages = spec.offers?.(
+        message,
+        fromAgent,
+        mcpAliases.resolve(message.params?.sessionId),
+      ) ?? [message]
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
@@ -1503,8 +1522,13 @@ export function runShim({
           message: `The Nuphos tools could not start: ${problem}. If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
         },
       })
+    // A loaded session knows its key; a new one gets a provisional key, bound to the
+    // id the agent gives it in `finishOpen`, so two new sessions cannot share a map.
+    const aliasKey = message.params?.sessionId ?? {}
     // An agent that has another name for a server gets the list the hook returns.
-    params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
+    params.mcpServers =
+      spec.mcpServers?.(agentEnvironment, params.mcpServers, aliasKey, mcpAliases) ??
+      params.mcpServers
     if (params.sessionId) opening.add(params.sessionId)
     const finishOpen = async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every
@@ -1521,6 +1545,7 @@ export function runShim({
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
+      if (sessionId) mcpAliases.rebind(aliasKey, sessionId)
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
       // A new session's first prompt can come before the agent reports it is connecting.
       if (spec.mcpReady && !params.sessionId && params.mcpServers.length) mcpWait(sessionId)
