@@ -183,7 +183,7 @@ function requestHandler(
 
     if (typeof desktop === 'string') return toolError(desktop)
 
-    return presentedByRuntime(options.publish, ctx, REQUEST, shown, async (toolCallId) => {
+    return presentedByRuntime(options.publish, ctx, REQUEST, async (toolCallId) => {
       const output = (await tool.execute!(shown, {
         toolCallId,
         messages: [],
