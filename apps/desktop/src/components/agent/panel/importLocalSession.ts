@@ -5,6 +5,7 @@ import { t } from '../../../i18n/index.ts'
 import { toast } from '../../ui/toast'
 
 import type { LocalAgentSessionInfo } from '../../../api'
+import type { PermissionMode } from '../../../lib/permissionMode'
 import type { RuntimeInstance } from '../../../types/runtime'
 
 /**
@@ -19,12 +20,13 @@ import type { RuntimeInstance } from '../../../types/runtime'
 export function useLocalSessionImport(args: {
   teamId?: string
   runtime?: RuntimeInstance | null
+  permissionMode: PermissionMode
   openConversation: (sessionId: string, titleHint?: string) => Promise<void>
 }): {
   importSession: ((session: LocalAgentSessionInfo, withChildren?: boolean) => void) | undefined
   importing: boolean
 } {
-  const { teamId, runtime, openConversation } = args
+  const { teamId, runtime, permissionMode, openConversation } = args
   const [importing, setImporting] = useState(false)
 
   const importSession = useCallback(
@@ -38,6 +40,7 @@ export function useLocalSessionImport(args: {
           teamId,
           runtimeId: runtime.id,
           agentRuntime: runtime.provider,
+          permissionMode,
           withChildren,
         })
         .then(async (result) => {
@@ -65,7 +68,7 @@ export function useLocalSessionImport(args: {
         })
         .finally(() => setImporting(false))
     },
-    [openConversation, runtime, teamId],
+    [openConversation, permissionMode, runtime, teamId],
   )
 
   return { importSession: teamId && runtime ? importSession : undefined, importing }

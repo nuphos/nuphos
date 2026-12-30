@@ -6,6 +6,8 @@ import kotlinx.serialization.json.*
 sealed interface ComputerPresence {
     data object Online : ComputerPresence
     data object Offline : ComputerPresence
+    /** The computer is connected, but the agent is not available on it. */
+    data class Unavailable(val reason: String) : ComputerPresence
     /** A paused Box: sending a message resumes it. */
     data class Paused(val label: String) : ComputerPresence
     /** A Box that is still coming up: it goes online by itself. */
@@ -15,6 +17,7 @@ sealed interface ComputerPresence {
         /** Only the device list says an offline Box is paused or starting. A runtime with no computer is online. */
         fun of(host: RuntimeHost?, devices: List<RuntimeDevice>): ComputerPresence {
             if (host?.online != false) return Online
+            host.unavailableReason?.let { return Unavailable(it) }
             val device = devices.firstOrNull { it.id == host.deviceId }
             return when (device?.box?.state) {
                 "paused" -> Paused(device.label)
@@ -41,7 +44,12 @@ data class RuntimeHost(
     val agentLabel: String? = null,
     val instanceId: String? = null,
     val box: Boolean = false,
-)
+    /** Why its agent cannot run, as the computer or Nuphos says it. */
+    val probeError: String? = null,
+) {
+    /** Set when the computer is connected but the agent is not available on it, so it is not offline. */
+    val unavailableReason: String? get() = probeError?.takeIf { online == false }
+}
 /** `box`: present only for a Box. */
 data class RuntimeDevice(val id: String, val label: String, val online: Boolean, val box: Box?,
     val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null,

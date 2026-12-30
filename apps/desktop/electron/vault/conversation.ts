@@ -3,6 +3,7 @@
 // A conversation's text is bound to its team and session, as computers seal agent replies: it
 // opens in no other team or conversation, though nothing stops reordering within one.
 
+import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
@@ -19,10 +20,10 @@ import {
   sealName,
 } from './envelope.ts'
 import { teamKeys } from './team.ts'
-import { answered } from './turn-frames.ts'
+import { answered, given } from './turn-seal.ts'
 
 import type { Place } from './envelope.ts'
-import type { Seal } from './turn-frames.ts'
+import type { Seal } from './turn-seal.ts'
 
 const place = (teamId: string, sessionId: string, key?: string): Place =>
   key === 'title'
@@ -94,15 +95,17 @@ export async function sealMessages(
   if (!sealing) return messages
   const seal: Seal = (text, field) =>
     sealField(sealing.key, sealing.version, place(sealing.teamId, sessionId, field), text)
+  // An agent may print a key by mistake; what a person wrote reaches the agent as they wrote it.
+  const redacted: Seal = (text, field) => seal(redactTokenShapesSync(text), field)
 
   return messages.map((message) => {
-    const { parts } = message as { parts?: unknown[] }
+    const { parts, role } = message as { parts?: unknown[]; role?: unknown }
 
     if (!Array.isArray(parts)) return message
 
     return {
       ...(message as object),
-      parts: parts.map((part) => sealPart(part, seal)),
+      parts: parts.map((part) => sealPart(part, role === 'assistant' ? redacted : seal)),
     }
   })
 }
@@ -138,12 +141,12 @@ const WORDS = new Map<unknown, string>([
 
 /**
  * A part's conversation text sealed: its own, a steer's the transcript keeps, or what a tool
- * answered, as the computer that ran the tool sealed it. What a memory says is left out: the
- * server keeps that itself.
+ * was given and answered, as the computer that ran the tool sealed it. What a memory says is left
+ * out: the server keeps that itself.
  */
 function sealPart(sent: unknown, seal: Seal) {
   const { memories: _memories, labels: _labels, ...part } = sent as Record<string, unknown>
-  const { type, output, errorText } = part
+  const { type, input, output, errorText } = part
   const data = part.data as { text?: unknown } | undefined
   const field = WORDS.get(type)
   const words = field && part[field]
@@ -151,9 +154,10 @@ function sealPart(sent: unknown, seal: Seal) {
   if (field && typeof words === 'string') return { ...part, [field]: seal(words, 'text') }
   if (type === 'data-steering' && typeof data?.text === 'string')
     return { ...part, data: { ...data, text: seal(data.text, 'text') } }
-  if (output !== undefined || errorText !== undefined)
+  if (input !== undefined || output !== undefined || errorText !== undefined)
     return {
       ...part,
+      ...(input !== undefined && { input: given(input, seal) }),
       ...(output !== undefined && { output: answered(output, seal) }),
       ...(errorText !== undefined && { errorText: answered(errorText, seal) }),
     }

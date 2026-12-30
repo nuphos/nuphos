@@ -1,17 +1,17 @@
-// #6248: the runtime menu, the composer chip and Bot details show a runtime's 5-hour and weekly
-// usage on a line each. A made-up computer reports six agents' usage to the real backend and Desktop.
+// #6248: the composer chip and Bot details show a runtime's 5-hour and weekly usage on a line
+// each. A made-up computer reports six agents' usage to the real backend and Desktop.
 import { openBotChat } from '../channel-quotes.ts'
 import { computerWithUsage, pickRuntime } from '../channel-helpers.ts'
 import { artifacts } from '../processes.ts'
-import { newTask, pickInRow, setBotDetails } from '../ui.ts'
+import { newTask, openModelChip, pickAgent, pickInRow, setBotDetails } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 import type { Scenario } from '../ui.ts'
 
 const COMPUTER = 'Studio Mac'
 
-function check(name: string, ok: boolean, detail: unknown) {
+export function check(name: string, ok: boolean, detail: unknown) {
   if (!ok) throw new Error(`${name}: ${JSON.stringify(detail)}`)
 }
 
@@ -21,8 +21,30 @@ const light = (page: Page) =>
     document.documentElement.classList.add('light')
   })
 
+/** How a menu's group label is drawn: its colour, size, weight, letter spacing and case. */
+export const labelStyle = (label: Locator) =>
+  label.evaluate((el) => {
+    const { color, fontSize, fontWeight, letterSpacing, textTransform } = getComputedStyle(el)
+
+    return [color, fontSize, fontWeight, letterSpacing, textTransform].join(' ')
+  })
+
+/** The same for the model picker's first group of models, on the fixture agent, which has some. */
+export async function modelLabelStyle(page: Page) {
+  await pickAgent(page, 'E2E fixture agent')
+  await openModelChip(page)
+  const menu = page.getByRole('menu')
+  const group = menu.getByRole('group').filter({ has: page.getByRole('menuitemcheckbox') })
+  const style = await labelStyle(group.first().locator(':scope > :first-child'))
+
+  await page.keyboard.press('Escape')
+  await menu.first().waitFor({ state: 'hidden', timeout: 5_000 })
+
+  return style
+}
+
 const scenario: Scenario = {
-  name: 'the runtime menu, chip and Bot details show the 5-hour and weekly usage on a line each',
+  name: 'the chip and Bot details show the 5-hour and weekly usage on a line each',
   run: async (page, stack) => {
     await light(page)
     const forget = await computerWithUsage(stack, COMPUTER, undefined, undefined, claude, agents)
@@ -74,44 +96,8 @@ const scenario: Scenario = {
       const text = (await submenu.textContent()) ?? ''
       const box = await submenu.boundingBox()
 
-      check('Claude Code: 5h 100%, Week 18%', /5h.*100%.*Week.*18%/u.test(text), text)
-      check('Codex: 5h 62%, Week 0%', /5h.*62%.*Week.*0%/u.test(text), text)
-      check('OpenCode Go: Roll 90%, Week 75%', /Roll.*90%.*Week.*75%/u.test(text), text)
-      check(
-        'Antigravity: its tightest 5h and Week windows, named by model',
-        /5h Claude & GPT.*0%.*Week Gemini.*85%/u.test(text),
-        text,
-      )
-      check('Grok: Month 55%', /Month.*55%/u.test(text), text)
       check('the Opus window stays out of the lines', !/12%/u.test(text), text)
-      const menuGauge = await submenu.getByRole('progressbar').first().boundingBox()
-
-      check('the menu gauges have a width', (menuGauge?.width ?? 0) > 20, menuGauge)
-      const aligned = await submenu.evaluate((root) => {
-        const edge = root.getBoundingClientRect().right
-        const bars = [...root.querySelectorAll('[role="progressbar"]')].map((el) =>
-          el.getBoundingClientRect(),
-        )
-        const resets = [...root.querySelectorAll('svg.lucide-rotate-cw')].map(
-          (el) => el.parentElement?.getBoundingClientRect().right ?? 0,
-        )
-
-        return {
-          sameGauge: bars.every(
-            (r) =>
-              Math.round(r.left) === Math.round(bars[0].left) &&
-              Math.round(r.width) === Math.round(bars[0].width),
-          ),
-          resetsInside: resets.every((right) => right <= edge),
-        }
-      })
-
-      check(
-        'every runtime shares one gauge column and no reset overflows',
-        aligned.sameGauge && aligned.resetsInside,
-        aligned,
-      )
-      check('a scoped runtime widens the submenu to 368', Math.round(box?.width ?? 0) === 368, box)
+      check('the submenu is 368 wide', Math.round(box?.width ?? 0) === 368, box)
       await page.screenshot({ path: `${artifacts}/usage-rows-menu-light.png` })
 
       await pickInRow(page, COMPUTER, /^Claude Code/)

@@ -177,13 +177,20 @@ jobs:
               - 'apps/runtime/image/antigravity-status.mjs'
               - '.bun-version'
               - '.github/workflows/ci.yml'
-            # electron main imports these program texts from the backend.
+            # electron main imports these program texts, and what redacts a sealed turn's keys, from
+            # the backend.
             desktop:
               - 'apps/desktop/**'
               - 'packages/design-tokens/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/backend/src/lib/claude-code-preview/runtime-file-program.ts'
               - 'apps/backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
+              - 'apps/backend/src/lib/claude-code-preview/streamed-keys.ts'
+              - 'apps/backend/src/lib/claude-code-preview/fail-closed-text.ts'
+              - 'apps/backend/src/lib/claude-code-preview/streamed-key-shapes.ts'
+              - 'apps/backend/src/lib/claude-code-preview/text-owners.ts'
+              - 'apps/backend/src/lib/identity/encryption.ts'
+              - 'apps/backend/src/lib/secrets/**'
               # The local runtime bundles most of the runtime image (apps/runtime/README.md).
               - 'apps/runtime/image/**'
               - '.github/workflows/ci.yml'
@@ -465,7 +472,7 @@ jobs:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios-suites
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,7 +1,7 @@
 // KEY=value / key: value / {"key":"value"} whose name smells like a secret, also in JSON encoded
 // again, where backslashes precede the quotes, and in a URL carried inside another, where the `=`
 // is percent-encoded.
-import type { Shape } from './token-start'
+import type { Shape } from './token-start.ts'
 
 // The name and the `=` or `:` after it. `auth(?!ors?(?![\w-]))` exempts "author"/"authors" only as
 // the WHOLE key (git and gh output is full of them), so "author-key" still matches. `sig`,

@@ -9,6 +9,8 @@ import Foundation
         await aLateConsentCannotGrantAnotherAccount()
         await anOlderNoticeFromTheBackendStillLetsTheUserAgree()
         await localFilesAreClearedWithTheDrafts()
+        await theWidgetIsClearedWithTheDrafts()
+        await aChoiceMadeWhileLoadingStands()
         await aLateRefreshCannotOverwriteAnotherAccount()
         await expiredSelectionKeepsOtherAccounts()
         await addingAndCancelingPreservesTheOriginalSession()
@@ -175,8 +177,54 @@ import Foundation
         await signIn(session, as: "alice")
         AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: false) }
         let clears = TransferFiles.clears
+        let forgets = BotShareSuggestions.forgets
         try! await session.setAIConsent(accepted: false)
         precondition(TransferFiles.clears == clears + 1, "local files are cleared with the drafts")
+        precondition(BotShareSuggestions.forgets == forgets + 1, "share suggestions are cleared with the drafts")
+        AccountAPI.consentReply = nil
+        AccountAPI.sentConsent = nil
+    }
+
+    private static func aChoiceMadeWhileLoadingStands() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        for choice in [false, true] {
+            let session = AuthSession()
+            await signIn(session, as: "alice")
+            AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: !choice) }
+            await session.loadAIConsent()
+            var answer: CheckedContinuation<AccountAPI.Consent, Error>?
+            AccountAPI.consentReply = { _ in try await withCheckedThrowingContinuation { answer = $0 } }
+            let loading = Task { await session.loadAIConsent() }
+            while answer == nil { await Task.yield() }
+            AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: choice) }
+            try! await session.setAIConsent(accepted: choice)
+            answer!.resume(returning: .init(version: AccountAPI.aiConsentVersion, accepted: !choice))
+            await loading.value
+            precondition(session.aiConsentAccepted == choice, "the choice stands: \(choice)")
+        }
+        AccountAPI.consentReply = nil
+        AccountAPI.sentConsent = nil
+    }
+
+    private static let widgetBots = [BotWidgetSnapshot.Bot(teamId: "t", sessionId: "ada", botId: "ada", name: "Ada", avatar: nil,
+                                                           avatarBackground: nil, runtime: nil, lastActiveAt: .distantPast, lastMessage: "Done", state: .read)]
+
+    /// Permission withdrawn in the app, then an answer that says it was withdrawn elsewhere.
+    private static func theWidgetIsClearedWithTheDrafts() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        let session = AuthSession()
+        await signIn(session, as: "alice")
+        BotWidgetSnapshot.write(bots: widgetBots)
+        await session.loadAIConsent()
+        precondition(session.aiConsentAccepted && BotWidgetSnapshot.load()?.bots == widgetBots, "sharing data keeps the widget's Bots")
+        AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: false) }
+        try! await session.setAIConsent(accepted: false)
+        precondition(BotWidgetSnapshot.load() == nil, "the widget is cleared with the drafts")
+        BotWidgetSnapshot.write(bots: widgetBots)
+        await session.loadAIConsent()
+        precondition(BotWidgetSnapshot.load() == nil, "an answer without permission clears the widget")
         AccountAPI.consentReply = nil
         AccountAPI.sentConsent = nil
     }
@@ -434,11 +482,13 @@ import Foundation
 
     private static func aRejectedSavedAccountSignsOut() async {
         let (session, reply) = await relaunch(as: "alice")
+        BotWidgetSnapshot.write(bots: widgetBots)
         await reply(.failure(NuphosAPI.Failure.unauthorized))
         precondition(session.state == .signedOut(error: "This account's session expired. Sign in again."))
         precondition(session.token == nil)
         precondition(session.savedAccounts.accounts.first?.token == nil, "the rejected token must be forgotten")
         precondition(LaunchCache.user == nil, "a rejected account's cache must go")
+        precondition(BotWidgetSnapshot.load() == nil, "a rejected account's widget is cleared")
     }
 
     private static func anotherAccountsCacheIsNotShown() async {

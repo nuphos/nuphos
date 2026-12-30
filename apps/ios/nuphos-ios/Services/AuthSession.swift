@@ -32,7 +32,10 @@ final class AuthSession {
     }
     private(set) var sharingLoginID: UUID?
     private(set) var token: String?
-    private(set) var aiConsentAccepted = false
+    private(set) var aiConsentAccepted = false {
+        // Without a sign-in that shares data, nothing stays behind for the widget.
+        didSet { if !aiConsentAccepted { BotWidgetSnapshot.clear() } }
+    }
     private(set) var aiConsentVersion: String?
     private(set) var aiConsentError: String?
     /// A sign-in that needs the account's second factor: its challenge, and the
@@ -331,7 +334,6 @@ final class AuthSession {
         ComposerDrafts.clear()
         LaunchCache.clear()
         TransferFiles.clear()
-        BotWidgetSnapshot.clear()
     }
 
     func activatePush() async {
@@ -383,9 +385,11 @@ final class AuthSession {
         aiConsentError = nil
         guard let token else { return }
         let expected = generation
+        let before = aiConsentAccepted
         do {
             let result: AccountAPI.Consent = try await AccountAPI.request("ai-consent", token: token)
-            guard generation == expected, self.token == token else { return }
+            // A choice made while this was loading is newer than its answer.
+            guard generation == expected, self.token == token, aiConsentAccepted == before else { return }
             aiConsentVersion = result.version
             aiConsentAccepted = result.accepted
         } catch { if generation == expected, !Task.isCancelled { aiConsentError = error.localizedDescription } }
@@ -404,6 +408,7 @@ final class AuthSession {
             ComposerDrafts.clear()
             LaunchCache.clear()
             TransferFiles.clear()
+            BotShareSuggestions.forgetAll()
         }
     }
 

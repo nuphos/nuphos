@@ -9,6 +9,7 @@ enum LocalAgentTests {
         readsDevicesFromTheCatalog()
         groupsOwnComputersApartFromCloud()
         listsAnOfflineComputerLastAsOneRow()
+        saysAnAbsentAgentIsUnavailableNotOffline()
         describesAComputersAgent()
         saysWhereToSignInBeyondTheComputer()
         detectsALocalAgentWhileItsComputerIsOffline()
@@ -78,7 +79,7 @@ enum LocalAgentTests {
         if RuntimeInstance.devicesToRead(runtime, runtimes: store.runtimes, error: nil) != nil {
             await store.loadAgentDevices(metrics: false)
         }
-        let ask = ChatRow.failed.signInAsk(error: AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription, runtimeId: runtime,
+        let ask = ChatRow.failed(error: AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription).signInAsk(error: AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription, runtimeId: runtime,
                                            runtimes: store.runtimes, devices: store.agentDevicesLoaded ? store.agentDevices : nil,
                                            isAdministrator: false)
         #expect(ask == nil, "Someone who manages the computer signs it in")
@@ -111,7 +112,7 @@ enum LocalAgentTests {
         let runtimes = [RuntimeInstance(id: runtime, provider: .claudeCode, label: "Claude Code", status: .active, kind: "local",
                                         local: .init(ownerUserId: "u2", deviceId: "dev1", deviceLabel: "Studio Mac", signedIn: false))]
         func ask(_ access: String, error: String? = AgentChatAPI.Conflict.runtimeLoginRequired.errorDescription) -> String? {
-            ChatRow.failed.signInAsk(error: error, runtimeId: runtime, runtimes: runtimes,
+            ChatRow.failed(error: error).signInAsk(error: error, runtimeId: runtime, runtimes: runtimes,
                                      devices: [AgentDevice(deviceId: "dev1", label: "Studio Mac", access: access, box: nil, metricsStatus: nil, metrics: nil)],
                                      isAdministrator: false)
         }
@@ -316,6 +317,15 @@ enum LocalAgentTests {
         #expect(boxes.map(\.id) == ["device:mac", "runtime:rt_1", "device:studio"])
         #expect(boxes.map(\.offline) == [false, false, true])
         #expect(boxes[2].agents.count == 2)
+    }
+
+    /// #8830: the computer is connected, so neither the chat, the picker nor removal calls it offline.
+    private static func saysAnAbsentAgentIsUnavailableNotOffline() {
+        let gone = agent(#"{"id":"local_u1_studio_grok","provider":"grok","label":"Studio Mac · Grok","status":"active","kind":"local","local":{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false,"probeError":"Grok Build is not installed on this computer."}}"#)
+        let presence = ComputerPresence.of(gone.local, devices: [])
+        #expect(presence != .offline && presence != .online)
+        #expect(SelectorBox.picker([gone], devices: []).map(\.offline) == [false])
+        #expect(!RuntimeRemoval.description(for: gone).contains("is offline"))
     }
 
     private static func detectsALocalAgentWhileItsComputerIsOffline() {

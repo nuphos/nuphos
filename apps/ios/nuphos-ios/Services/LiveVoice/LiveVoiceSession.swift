@@ -48,6 +48,8 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
 
     func endCall(callId: String, usage: [String: Double]?) async {
         var request = Self.makeRequest(token: token, teamId: teamId, path: "voice-calls/\(callId)/end", method: "POST")
+        // A call can always be ended.
+        request.setValue(nil, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = 10
         if let usage, !usage.isEmpty {
             request.httpBody = try? JSONSerialization.data(withJSONObject: ["usage": usage])
@@ -66,6 +68,7 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
             "nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")",
             forHTTPHeaderField: "x-atlas-client"
         )
+        request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         if method != "GET" {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
         }

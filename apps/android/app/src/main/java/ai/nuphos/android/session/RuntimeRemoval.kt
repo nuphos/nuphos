@@ -40,7 +40,7 @@ object RuntimeRemoval {
         if (!hasInstance && !local.box && runtime.provider in linkedLogin) {
             return Copy(R.string.agent_remove_local_linked_body, listOf(runtime.label, device, device))
         }
-        if (local.online == false) {
+        if (local.online == false && local.probeError == null) {
             return Copy(R.string.agent_remove_local_offline_body, listOf(device, device))
         }
         if (hasInstance || !local.box) {

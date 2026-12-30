@@ -1130,7 +1130,8 @@ final class AgentStore {
         session.userId = userId
         recentSessions.insert(session, at: 0)
         // A session still streaming stays, or reopening it would build a second one following the same run.
-        if recentSessions.count > 20, let oldest = recentSessions.lastIndex(where: { !$0.streaming }) {
+        // So does one with a message that is only here.
+        if recentSessions.count > 20, let oldest = recentSessions.lastIndex(where: { !$0.streaming && !$0.holdsUnsent }) {
             recentSessions.remove(at: oldest)
         }
         Task { await session.load() }

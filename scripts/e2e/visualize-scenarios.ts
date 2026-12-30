@@ -145,8 +145,18 @@ export const visualizeScenarios: Scenario[] = [
       if (await page.getByText('Mermaid Error').count())
         throw new Error('Broken Mermaid fence showed an error banner')
 
-      await preview.evaluate((node) => node.scrollIntoView({ block: 'center' }))
-      await page.waitForTimeout(150)
+      // The chat follows its newest message and can take this scroll back while the reply is
+      // still settling, which would send the wheel below to whatever covers the diagram.
+      await until('the Mermaid diagram stays under the pointer', async () => {
+        await preview.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+        await page.waitForTimeout(500)
+
+        return preview.evaluate((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+
+          return node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        })
+      })
       const before = await readMermaidScroll(preview)
 
       if (!before) throw new Error('Chat viewport around the Mermaid diagram is not scrollable')

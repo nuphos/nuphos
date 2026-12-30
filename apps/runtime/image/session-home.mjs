@@ -407,10 +407,10 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
     return Boolean(disk) && taken / (taken + disk.bavail) > 0.8
   }
   const underPressure = options.diskFull ?? (await diskFull())
-  // <sha256(session)>[.<sha256(actor)>], or one a reclaim left set aside.
-  const homeName = /^[0-9a-f]{64}(\.[0-9a-f]{64})?(\.reclaim-\d+-[0-9a-f-]+)?$/
+  // <sha256(session)>[.g-<epoch>][.<sha256(actor)>], or one a reclaim left set aside.
+  const homeName = /^[0-9a-f]{64}(\.g-[1-9][0-9]*)?(\.[0-9a-f]{64})?(\.reclaim-\d+-[0-9a-f-]+)?$/
   // What a trim moved out: already judged rebuildable, so removed at once.
-  const trimmedName = /^[0-9a-f]{64}(\.[0-9a-f]{64})?\.trim-\d+-[0-9a-f-]+$/
+  const trimmedName = /^[0-9a-f]{64}(\.g-[1-9][0-9]*)?(\.[0-9a-f]{64})?\.trim-\d+-[0-9a-f-]+$/
   const removed = []
   for (const entry of await fs.readdir(root, { withFileTypes: true }).catch(() => [])) {
     if (entry.isDirectory() && trimmedName.test(entry.name))

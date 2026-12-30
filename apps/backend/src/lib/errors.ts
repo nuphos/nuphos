@@ -3,7 +3,7 @@ import { routePath } from 'hono/route'
 import { ZodError } from 'zod'
 
 import { cloudErrorResponse } from '@/lib/cloud-errors'
-import { errorTelemetryProperties, logError } from '@/lib/observability'
+import { logError } from '@/lib/observability'
 import { captureException } from '@/lib/posthog'
 
 import type { Context, ErrorHandler, NotFoundHandler } from 'hono'
@@ -170,10 +170,6 @@ function captureHttpError(err: unknown, c: Context, status: number, code: string
     source: 'http.request',
     distinctId: typeof userId === 'string' ? userId : undefined,
     context: c,
-    properties: {
-      ...errorTelemetryProperties(err),
-      status,
-      error_code: code,
-    },
+    properties: { status, error_code: code },
   })
 }

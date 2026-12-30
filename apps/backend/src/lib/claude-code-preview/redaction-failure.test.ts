@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import * as observability from '@/lib/observability'
-import * as scan from '@/lib/secrets/scan'
+import * as scan from '@/lib/secrets/scan-sync'
 import * as values from '@/lib/secrets/scan-value'
 import { body } from '@/lib/secrets/terminal-codes.fixture'
 
