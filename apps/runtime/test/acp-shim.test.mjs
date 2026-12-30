@@ -2562,6 +2562,11 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     return void setTimeout(() => say({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } }), 5)
   }
   add('assistant', text.includes('use a tool') ? [{ type: 'tool' }] : [{ type: 'step-start' }])
+  const status = Number(/fail (\\d+)/.exec(text)?.[1])
+  if (status) {
+    history.at(-1).info.error = { name: 'APIError', data: { statusCode: status } }
+    return say({ jsonrpc: '2.0', id: m.id, error: { code: -32603, message: 'Internal error: refused', data: { errorName: 'APIError' } } })
+  }
   open = m.id
 })
 `
@@ -2607,6 +2612,20 @@ test('a refused opencode turn that ran a tool keeps its history', async () => {
 
   assert.equal(sent.length, 2)
   assert.match(sent[0], /use a tool$/u)
+})
+
+test('a prompt OpenCode fails with a 402 or 429 leaves no copies in its history', async () => {
+  const sent = await refusedThenRead(['fail 402', 'fail 429', 'fail 402'])
+
+  assert.equal(sent.length, 1, 'only the prompt that was not refused')
+  assert.match(sent[0], /Be Nuphos\.[\s\S]*history$/u, 'the instructions lead it again')
+})
+
+test('a prompt OpenCode fails for another reason stays in its history', async () => {
+  const sent = await refusedThenRead(['fail 400'])
+
+  assert.equal(sent.length, 2)
+  assert.match(sent[0], /fail 400$/u)
 })
 
 test('an opencode turn that answers is left alone', async () => {

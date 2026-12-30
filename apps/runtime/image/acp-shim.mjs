@@ -867,6 +867,7 @@ export function runShim({
   const refused = new Map()
   // Refused prompts still to be taken out of the agent's history once it answers the cancel.
   const forgetting = new Set()
+  const checkedReplies = new WeakSet()
   // When the agent last sent anything for each session.
   const heard = new Map()
   const activityVersion = new Map()
@@ -1260,14 +1261,23 @@ export function runShim({
         }
       }
     }
-    if (message.method === undefined && forgetting.has(message.id)) {
+    // A refusal this process cancelled the turn for, or one OpenCode failed it with.
+    if (
+      message.method === undefined &&
+      spec.refusal &&
+      prompts.has(message.id) &&
+      !checkedReplies.has(message) &&
+      (forgetting.has(message.id) || message.error?.data?.errorName === 'APIError')
+    ) {
       const promptSession = prompts.get(message.id)
-      forgetting.delete(message.id)
+      const cancelled = forgetting.delete(message.id)
+      checkedReplies.add(message)
       return void forgetOpenCodePrompt(
         agentEndpoint,
         promptSession,
         sessionDirectories.get(promptSession),
         timings.get(promptSession)?.sentAt,
+        cancelled,
       ).then((forgotten) => {
         // The history is as it was before the prompt. The empty context a refused turn reports
         // is no compaction, and must not hide the next one.
