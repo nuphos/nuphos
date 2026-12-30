@@ -26,7 +26,10 @@ Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,
 })
 
+const actual = await import('../../api')
+
 mock.module('../../api', () => ({
+  ...actual,
   api: {
     agentGetConversation: async () => ({
       messages: [

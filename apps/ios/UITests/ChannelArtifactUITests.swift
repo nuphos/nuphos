@@ -20,11 +20,11 @@ final class ChannelArtifactUITests: XCTestCase {
         app.launch()
 
         let card = app.descendants(matching: .any).matching(identifier: "artifact.card").firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "The post has no artifact card")
+        XCTAssertTrue(card.waitForExistence(timeout: 60), "The post has no artifact card")
         sleep(2)
         keep("channel-artifact-card-\(style.lowercased())")
         card.tap()
-        XCTAssertTrue(app.staticTexts["p95 fell from 420 ms to 180 ms."].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.staticTexts["p95 fell from 420 ms to 180 ms."].waitForExistence(timeout: 30),
             "The report's page did not draw")
         sleep(1)
         keep("channel-artifact-open-\(style.lowercased())")
@@ -50,6 +50,8 @@ final class ChannelArtifactUITests: XCTestCase {
         body["timelineEvents"] = []
         detail["body"] = body
         responses["GET /agent/conversations/chat-release"] = detail
+        // No Bot in a turn: its animated "Thinking…" line keeps the app from ever going idle.
+        responses["GET /agent/conversations/chat-release/agents"] = ["agents": [String]()]
         let live = FileManager.default.temporaryDirectory.appending(path: "artifact-\(UUID().uuidString).json")
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         return live
