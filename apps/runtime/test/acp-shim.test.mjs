@@ -3511,3 +3511,39 @@ test('uses host HOME for session homes while pinning provider config to NUPHOS_A
     await rm(root, { recursive: true, force: true })
   }
 })
+
+// Hermes 0.23.1 sends why a turn failed as ordinary reply text, then fails it with no reason.
+const FAILING_HERMES = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method !== 'session/prompt')
+    return write({ id: m.id, result: m.method === 'session/new' ? { sessionId: 's1' } : {} })
+  const text = 'The provider rate-limited every attempt.\\n\\nProvider said: HTTP 429: slow down'
+  write({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } })
+  write({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'admitted_turn_failed' } } })
+})
+`
+
+test('a failed Hermes turn answers with the reason Hermes gave', async () => {
+  await withShim(
+    'hermes',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const answer = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+
+      assert.deepEqual(answer.error, {
+        code: -32603,
+        message:
+          'Internal error: The provider rate-limited every attempt. Provider said: HTTP 429: slow down',
+      })
+    },
+    FAILING_HERMES,
+  )
+})
