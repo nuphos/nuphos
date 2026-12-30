@@ -576,3 +576,47 @@ for (const method of ['remove', 'adopt'] as const)
     await controller.instanceRequest({ method: 'reset', provider: 'claude-code' })
     assert.deepEqual(Object.keys(controller.status().agents), ['claude-code'])
   })
+
+for (const stuck of ['stop', 'check'] as const)
+  test(`removing an agent added back during a removal's ${stuck} removes it again`, async (t) => {
+    let held: Promise<void> | undefined
+    const { start, root, hold } = box(t, false, (deps) => ({
+      ...deps,
+      // Holds the next check only.
+      probeCli: async (...args) => {
+        const wait = held
+
+        held = undefined
+        await wait
+
+        return deps.probeCli(...args)
+      },
+    }))
+    const dir = path.join(root, 'users', 'alice')
+
+    writeOwnAgents(dir, ['codex'])
+    const controller = await start()
+    const request = (method: 'remove' | 'adopt') =>
+      controller.instanceRequest({ method, provider: 'codex' })
+    const { until, open } = gate()
+
+    if (stuck === 'stop') hold.stop = until
+    else held = until
+    const reached = async (state: () => boolean | undefined) => {
+      while (!state()) await tick()
+    }
+    const first = request('remove')
+
+    if (stuck === 'check') await reached(() => held === undefined)
+    const added = request('adopt')
+
+    await reached(() => controller.state().agents.codex.adopted)
+    const second = request('remove')
+
+    hold.stop = undefined
+    open()
+    await Promise.all([first, added, second])
+
+    assert.deepEqual(readOwnAgents(dir), { agents: [], removed: ['codex'] })
+    assert.deepEqual(Object.keys(controller.status().agents), [])
+  })

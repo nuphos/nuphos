@@ -6,7 +6,7 @@ import { LoaderCircle as LoaderCircleIcon } from 'lucide-react'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { useRequiredKubeContext } from '../hooks/useKubeContext'
 import { useTheme } from '../hooks/useTheme'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
@@ -153,7 +153,7 @@ export function ExecTerminalView({ start, label, sessionKey }: ExecTerminalProps
         })
         .catch((e: unknown) => {
           if (disposed) return
-          const message = e instanceof Error ? e.message : String(e)
+          const message = parseAtlasError(e).message
 
           setStatus('error')
           terminal.writeln(`\r\n\x1b[31mFailed to open terminal: ${message}\x1b[0m`)

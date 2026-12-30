@@ -8,6 +8,7 @@ import Foundation
         await newIdentityWaitsForPushCleanup()
         await aLateConsentCannotGrantAnotherAccount()
         await anOlderNoticeFromTheBackendStillLetsTheUserAgree()
+        await localFilesAreClearedWithTheDrafts()
         await aLateRefreshCannotOverwriteAnotherAccount()
         await expiredSelectionKeepsOtherAccounts()
         await addingAndCancelingPreservesTheOriginalSession()
@@ -163,6 +164,19 @@ import Foundation
         try! await session.setAIConsent(accepted: true)
         precondition(AccountAPI.sentConsent?["version"] as? String == older)
         precondition(session.aiConsentAccepted)
+        AccountAPI.consentReply = nil
+        AccountAPI.sentConsent = nil
+    }
+
+    private static func localFilesAreClearedWithTheDrafts() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        let session = AuthSession()
+        await signIn(session, as: "alice")
+        AccountAPI.consentReply = { _ in .init(version: AccountAPI.aiConsentVersion, accepted: false) }
+        let clears = TransferFiles.clears
+        try! await session.setAIConsent(accepted: false)
+        precondition(TransferFiles.clears == clears + 1, "local files are cleared with the drafts")
         AccountAPI.consentReply = nil
         AccountAPI.sentConsent = nil
     }

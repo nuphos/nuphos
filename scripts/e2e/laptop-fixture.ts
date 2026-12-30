@@ -43,8 +43,8 @@ export async function laptopOnline(
     restoreFails?: boolean
     /** The host adds agents of its own, as Desktop 0.125.0 and later do. */
     agentInstances?: boolean
-    /** The agents the host says it has added, each signed in. */
-    instances?: { provider: string; label: string }[]
+    /** The agents the host says it has added, each signed in unless it says otherwise. */
+    instances?: { provider: string; label: string; signedOut?: boolean }[]
     /** Every message the computer is sent, for checking what reached it. */
     heard?: string[]
     /** The host opens each stream the backend asks for and answers nothing on it, so what is sent on one is heard. */
@@ -81,11 +81,11 @@ export async function laptopOnline(
         app,
         cliVersion,
         agentInstances,
-        instances: instances?.map((instance) => ({
+        instances: instances?.map(({ signedOut, ...instance }) => ({
           ...instance,
           instanceId: randomUUID(),
           state: 'ready',
-          cli: { installed: true, loggedIn: true },
+          cli: { installed: true, loggedIn: !signedOut },
         })),
         agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } },
       },

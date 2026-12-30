@@ -14,7 +14,7 @@ import { teams } from '@/lib/identity/shared'
 
 import { assertFreeAllowance } from './box-free'
 import { accountSizes, boxConnection } from './box-instabox-account'
-import { QUICK_TIMEOUT_MS, connection, unavailable } from './box-instabox-client'
+import { CREATE_TIMEOUT_MS, QUICK_TIMEOUT_MS, connection, unavailable } from './box-instabox-client'
 import { assertWithinLimit, isRunning, runningVcpus } from './box-vcpu'
 import { teamOrderingVcpus } from './store'
 
@@ -83,9 +83,19 @@ export async function boxSize(vcpus?: number, box?: BoxAccountRef): Promise<BoxS
   return size
 }
 
+/**
+ * How long a Box without its machine counts as being ordered. The margin covers the requests
+ * and retries made before the SDK starts its own wait of CREATE_TIMEOUT_MS.
+ */
+export const ORDERING_MS = CREATE_TIMEOUT_MS + 5 * 60_000
+
 /** vCPUs the team's running Boxes use, Boxes still being ordered included. */
 export async function teamBoxUsage(teamId: string) {
-  const [machines, ordering] = await Promise.all([teamMachines(teamId), teamOrderingVcpus(teamId)])
+  const orderedSince = new Date(Date.now() - ORDERING_MS)
+  const [machines, ordering] = await Promise.all([
+    teamMachines(teamId),
+    teamOrderingVcpus(teamId, orderedSince),
+  ])
 
   return { machines, usedVcpus: runningVcpus(machines) + ordering }
 }

@@ -37,8 +37,9 @@ test('members-list', async ({ app, shot }) => {
 test('computer-sharing', async ({ app, shot }) => {
   await openComputers(app)
   await computer(app, scene.server.label)
-    .getByRole('button', { name: t('Share') })
+    .getByRole('button', { name: t('Manage {name}', { name: scene.server.label }) })
     .click()
+  await app.getByRole('menuitem', { name: t('Manage access…') }).click()
   const dialog = app.getByRole('dialog', {
     name: t('Share {device}', { device: scene.server.label }),
   })
@@ -117,9 +118,8 @@ test('runtime-offline', async ({ app, shot }) => {
 // docs: runtimes/usage-and-fallback, the runtime a runtime falls back to.
 test('runtime-fallback-card', async ({ app, shot }) => {
   await openComputers(app)
-  await computer(app, scene.server.label)
-    .getByRole('button', { name: t('Open {label} details', { label: 'Codex' }) })
-    .click()
+  await computer(app, scene.server.label).locator('button.desk-runtimes').click()
+  await app.getByRole('menuitem', { name: 'Codex', exact: true }).click()
   const details = app.getByRole('region', { name: `Codex in ${scene.server.label}` })
 
   await expect(details.getByRole('button', { name: start('Runtime: {label}') })).toHaveText(

@@ -138,7 +138,6 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('archiving cleans Task Triggers i
       messageCount: 0,
       createdAt: now,
       lastActiveAt: now,
-      archiveRestoredAt: cutoff,
       archiveTriggersPendingAt: cutoff,
       triggerArchiveEpoch: 1,
     })

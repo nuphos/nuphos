@@ -3,9 +3,9 @@
 // shapes. No upper length unless a shape can restart inside itself. Kinds are the preset
 // rules' names.
 
-import { arriving, atTokenStart, opened } from './token-start'
+import { arriving, atTokenStart, opened } from './token-start.ts'
 
-import type { TokenShape } from './token-start'
+import type { TokenShape } from './token-start.ts'
 
 type Provider = [
   kind: string,

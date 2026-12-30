@@ -37,18 +37,12 @@ class RefusedSteeringTest {
     private val device by lazy { LaunchChats(folder.newFolder("launch-chats")) }
 
     @Before fun setup() { AiAccess.activate("fixture-steer"); AiAccess.grant("fixture-steer") }
-    /** Waits for every chat to stop: one may still write to the device, and comes back to the main thread for it. */
     @After fun cleanup() {
         AiAccess.revoke()
-        val until = System.nanoTime() + 10_000_000_000
-        for (work in opened) {
-            work.cancel()
-            while (!work.isCompleted) {
-                check(System.nanoTime() < until) { "a chat did not stop" }
-                clock?.runCurrent(); Thread.sleep(1)
-            }
-        }
+        opened.forEach { it.cancel() }
+        clock?.runCurrent()
         Dispatchers.resetMain()
+        assertTrue("a chat still works off the test clock", opened.all { it.isCompleted })
     }
     private val opened = mutableListOf<Job>()
     private var clock: TestCoroutineScheduler? = null
@@ -117,14 +111,14 @@ class RefusedSteeringTest {
         val chat = ChatSession("fixture-steer", "team", "chat", readBypass = { _, _ -> false }, aiAllowed = { true },
             readDetail = { _, _, _ -> server.detail() }, readEvents = server::answer,
             readBefore = { _, _, _, index -> server.before(index) },
-            steerRuntime = { _, _, _, text -> server.steer(text) }, writeTranscript = { _, _, _, _, _, _ -> null }, kept = device)
+            steerRuntime = { _, _, _, text -> server.steer(text) }, writeTranscript = { _, _, _, _, _, _ -> null }, kept = device,
+            // Writes to the device run on the test's clock too: a real thread would let it run past them.
+            ioDispatcher = StandardTestDispatcher(testScheduler))
         opened += (ChatSession::class.java.getDeclaredField("scope").apply { isAccessible = true }.get(chat) as CoroutineScope).coroutineContext.job
         val queue: suspend () -> AgentChatApi.Queue = { server.queue() }
         ServerQueueStore::class.java.getDeclaredField("read").apply { isAccessible = true }.set(chat.serverQueue, queue)
         chat.activateQueue { true }
-        // A write to the device takes real time, and the clock here must not run on meanwhile.
-        val load = launch(Dispatchers.Main) { chat.load() }
-        while (!load.isCompleted) { runCurrent(); Thread.sleep(1) }
+        launch(Dispatchers.Main) { chat.load() }
         settle()
         return chat
     }
@@ -138,11 +132,7 @@ class RefusedSteeringTest {
     /** The chat is on screen for this long, and reads the server as it does there. */
     private fun TestScope.onScreen(chat: ChatSession, millis: Long) {
         val reads = launch(Dispatchers.Main) { chat.pollWhileIdle() }
-        repeat((millis / 1_000).toInt()) {
-            advanceTimeBy(1_000); runCurrent()
-            // The same for each read here.
-            while (reads.children.any()) { while (reads.children.any()) Thread.sleep(1); Thread.sleep(1); runCurrent() }
-        }
+        advanceTimeBy(millis); runCurrent()
         reads.cancel(); runCurrent()
     }
     private fun relaunch(chat: ChatSession) { chat.disposeForConsent(); AiAccess.activate("fixture-steer"); AiAccess.grant("fixture-steer") }

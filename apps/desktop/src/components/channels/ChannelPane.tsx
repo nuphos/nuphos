@@ -221,6 +221,7 @@ export function ChannelPane({
                       extraRows={[...questions.rows, ...approvals, ...cards]}
                       hideTyping={liveVoice.callActive}
                       voiceTranscriptHeld={liveVoice.deferredCount > 0}
+                      scrolledUp={jump !== null}
                       onReply={
                         detail.readOnly
                           ? undefined

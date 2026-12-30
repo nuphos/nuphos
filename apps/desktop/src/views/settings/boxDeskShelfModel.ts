@@ -14,3 +14,9 @@ export function shelfEdges(row: { scrollLeft: number; clientWidth: number; scrol
 /** What the row's observers follow: how many machines it holds. Every metrics poll re-renders it
  * with new elements for the same machines, and that must not tear the observers down. */
 export const shelfWatchKey = (children: ReactNode) => Children.count(children)
+
+/** This computer first; the others keep their order. */
+export const hereFirst = <T>(machines: T[], isHere: (machine: T) => boolean) => [
+  ...machines.filter(isHere),
+  ...machines.filter((machine) => !isHere(machine)),
+]

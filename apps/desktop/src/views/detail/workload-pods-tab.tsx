@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { useRequiredKubeContext } from '../../hooks/useKubeContext'
 import { t } from '../../i18n'
 import { PodsView } from '../PodsView'
@@ -39,7 +39,7 @@ export function WorkloadPodsTab({
     api
       .getWorkloadSelector(context, kind, namespace, name)
       .then((sel) => !cancelled && setSelector(sel))
-      .catch((e: unknown) => !cancelled && setError(String(e)))
+      .catch((e: unknown) => !cancelled && setError(parseAtlasError(e).message))
 
     return () => {
       cancelled = true

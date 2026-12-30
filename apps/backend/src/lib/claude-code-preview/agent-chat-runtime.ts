@@ -70,9 +70,14 @@ export const runClaudeCodePreviewPrompt = (args: Omit<PromptTurnArgs, 'onPromptS
   const onPromptSend = () => {
     promptSent = true
   }
-  const turn = promptTurn({ ...args, onPromptSend }).catch((error: unknown) => {
+  const turn = promptTurn({ ...args, onPromptSend }).catch(async (error: unknown) => {
     // Once sent, the runtime may be running it: sending it again could run it twice.
-    throw promptSent || cancels(args.signal) ? error : lostBeforePrompt(error)
+    if (promptSent || cancels(args.signal)) throw error
+    // Losing computer access fails preparation in whatever way comes first: that is a stop.
+    // A failed read leaves the failure as it was, so a queued message is still sent again.
+    if (await isTurnRevoked(args.conversationId, args.turnKey).catch(() => false))
+      return { stopReason: 'cancelled', unsent: true as const }
+    throw lostBeforePrompt(error)
   })
 
   return noteTurnSignIn(args.teamId, args.endpoint.runtimeId, turn)

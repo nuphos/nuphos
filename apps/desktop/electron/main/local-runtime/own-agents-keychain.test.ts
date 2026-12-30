@@ -47,6 +47,7 @@ function setup(t: TestContext) {
   let refreshes = 0
   let refreshError: Error | undefined
   let held: Promise<void> | undefined
+  let stopped: Promise<unknown> = Promise.resolve()
   const agents = new OwnAgents(
     {
       dataDir: () => root,
@@ -62,8 +63,15 @@ function setup(t: TestContext) {
 
         return held ?? Promise.resolve()
       },
-      whileStopped: async <T>(_provider: unknown, work: () => Promise<T> | T) => work(),
-      state: () => ({ agents: {} }),
+      // One at a time, as the controller runs them.
+      whileStopped: <T>(_provider: unknown, work: () => Promise<T> | T) => {
+        const run = stopped.then(work)
+
+        stopped = run.catch(() => null)
+
+        return run
+      },
+      state: () => ({ agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } } }),
     } as unknown as OwnAgentHost,
   )
 
@@ -79,6 +87,16 @@ function setup(t: TestContext) {
       let release = () => {}
 
       held = new Promise((resolve) => {
+        release = resolve
+      })
+
+      return release
+    },
+    /** Keeps the work of a stop asked for from now on waiting until released. */
+    holdStop: () => {
+      let release = () => {}
+
+      stopped = new Promise<void>((resolve) => {
         release = resolve
       })
 
@@ -167,4 +185,29 @@ test('a removal still running for one person does not answer for the next', asyn
   release()
   await Promise.all([first, second])
   assert.deepEqual(readOwnAgents(bob), { agents: [], removed: ['claude-code'] })
+})
+
+test('a removal that fails does not list the agent again over a later one', async (t) => {
+  const { agents, dir, holdStop } = setup(t)
+
+  writeOwnAgents(dir, ['claude-code'])
+  await agents.load('alice')
+  exitCode = 44
+  failures = 1
+  const release = holdStop()
+  const first = agents.request('remove', 'claude-code', 'alice')
+  const added = agents.request('adopt', 'claude-code', 'alice')
+
+  while (!agents.has('claude-code')) await new Promise((resolve) => setImmediate(resolve))
+  const second = agents.request('remove', 'claude-code', 'alice')
+
+  release()
+  const results = await Promise.allSettled([first, added, second])
+
+  assert.deepEqual(
+    results.map((result) => result.status),
+    ['rejected', 'fulfilled', 'fulfilled'],
+  )
+  assert.deepEqual(readOwnAgents(dir), { agents: [], removed: ['claude-code'] })
+  assert.equal(agents.has('claude-code'), false)
 })
