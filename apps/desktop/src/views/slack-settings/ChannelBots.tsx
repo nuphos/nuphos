@@ -44,10 +44,7 @@ export function ChannelBots({
     return <div className="mt-2 text-[11.5px] text-tertiary">{t('No Bot answers here yet.')}</div>
   const options = theirs
     ? [botOption(theirs)]
-    : [
-        ...myBots.map(botOption),
-        ...(bot ? [{ value: NONE, label: t('No Bot') }] : []),
-      ]
+    : [...myBots.map(botOption), ...(bot ? [{ value: NONE, label: t('No Bot') }] : [])]
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">

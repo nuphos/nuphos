@@ -96,7 +96,11 @@ export function AppSelect({
           >
             {() => (
               <>
-                {selected?.icon && <span className="flex flex-shrink-0">{selected.icon}</span>}
+                {selected?.icon && (
+                  <span aria-hidden className="flex flex-shrink-0">
+                    {selected.icon}
+                  </span>
+                )}
                 {/* The box is trimmed to the baseline, so clip only sideways: descenders stay whole. */}
                 <span
                   className={clsx(
@@ -153,7 +157,11 @@ export function AppSelect({
                         <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
                       </SelectPrimitive.ItemIndicator>
                     </span>
-                    {option.icon && <span className="flex flex-shrink-0">{option.icon}</span>}
+                    {option.icon && (
+                      <span aria-hidden className="flex flex-shrink-0">
+                        {option.icon}
+                      </span>
+                    )}
                     <span className="min-w-0 flex-1">
                       <SelectPrimitive.ItemText>
                         <span className="block truncate">{option.label}</span>
