@@ -127,7 +127,7 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
   assert.equal(failedReplyNotice(failed('x'), false)?.kind, 'failed')
 })
 
-test("the Bot's owner picks another runtime from the notice, unless the chat is too long", () => {
+test("the Bot's owner picks another runtime from the notice, also when the chat is too long", () => {
   let opened = 0
   const here = { id: 'a', provider: 'codex' as const, label: 'A' }
   const runtime = {
@@ -143,7 +143,7 @@ test("the Bot's owner picks another runtime from the notice, unless the chat is 
 
   assert.equal(notice('Authentication required')?.pickRuntime, true)
   assert.equal(notice('Authentication required', false)?.pickRuntime, undefined)
-  assert.equal(notice('prompt is too long')?.pickRuntime, undefined)
+  assert.equal(notice('prompt is too long')?.pickRuntime, true)
   // Nothing to move to: the button leads to where one is added.
   const alone = notice('Authentication required', true, { ...runtime, options: [instance('a')] })
 

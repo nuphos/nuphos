@@ -34,8 +34,7 @@ export function failedReplyNotice(
     action: null,
   }
 
-  // Too long a conversation is not the runtime's fault: another one would fail it too.
-  if (!owned || !runtime?.onSelect || cause === 'context_too_long') return notice
+  if (!owned || !runtime?.onSelect) return notice
   const elsewhere = runtime.options?.some(
     (instance) => instance.id !== runtime.value?.id && !instance.deletion && usable(instance),
   )
