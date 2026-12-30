@@ -15,6 +15,7 @@ import { trustedAvatarURL } from '../../lib/avatarUrl'
 import { botAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import { botAvatarFile, botAvatarName } from '../../lib/botAvatars'
 import { takeBotFaceAsk, useBotFaceAsk } from '../../lib/botDetailsPanel'
+import { isImeEnter } from '../../lib/imeEnter'
 import { queryClient } from '../../lib/query/client'
 import { queryKeys } from '../../lib/query/keys'
 import { uploadBotAvatar } from '../../lib/uploadBotAvatar'
@@ -166,7 +167,7 @@ export function BotSettingsFields({
                 skipNameSave.current = true
                 event.currentTarget.blur()
               }
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              if (event.key === 'Enter' && !isImeEnter(event.nativeEvent)) {
                 event.preventDefault()
                 event.currentTarget.blur()
               }

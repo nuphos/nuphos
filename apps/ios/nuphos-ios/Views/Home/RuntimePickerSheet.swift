@@ -30,7 +30,7 @@ struct RuntimePicker: View {
     @State private var managing = false
     @State private var pendingLocal: RuntimeInstance?
 
-    private var selectedId: String? { session == nil ? store.newConversationRuntime?.id : session?.runtimeId }
+    private var selectedId: String? { session == nil ? store.newConversationRuntime?.id : session?.runtimeId ?? session?.runtime?.id }
     /// Whether a runtime can take a turn now: not an offline computer or one waiting for a sign-in.
     private func ready(_ runtime: RuntimeInstance) -> Bool {
         runtime.isSelectable && runtime.local?.online != false && store.quotas[runtime.id]?.needsSignIn != true
@@ -113,9 +113,8 @@ struct RuntimePicker: View {
                                 Button { select(runtime) } label: {
                                     SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: runtime.id == selectedId)
                                         .padding(.leading, 12)
-                                        .opacity(ready(runtime) ? 1 : 0.45)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(RuntimeRowStyle())
                                 .disabled(!ready(runtime))
                                 .accessibilityIdentifier("agent-\(runtime.id)")
                                 .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
@@ -150,7 +149,7 @@ struct RuntimePicker: View {
     }
     private func select(_ runtime: RuntimeInstance) {
         if let session {
-            if runtime.id == session.runtimeId { dismiss() }
+            if runtime.id == selectedId { dismiss() }
             else if runtime.tier == .myComputers { pendingLocal = runtime }
             else { onMove(runtime); dismiss() }
         } else { store.selectRuntime(runtime); dismiss() }
@@ -302,6 +301,13 @@ private struct SelectorMeter: View {
     }
 }
 
+/// `.plain` fades a disabled row as a whole, the reason it can't be picked too.
+private struct RuntimeRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
+    }
+}
+
 struct SelectorAgentRow: View {
     let runtime: RuntimeInstance
     let quota: RuntimeQuota?
@@ -310,6 +316,7 @@ struct SelectorAgentRow: View {
     var updating = false
     /// One line: the name, and its status or quota in small type at the end.
     var compact = false
+    @Environment(\.isEnabled) private var isEnabled
     /// Stands in for the runtime's own name, as a computer's name does when it has only this runtime.
     private var name: String { SelectorBox.agentName(runtime) }
     @ScaledMetric(relativeTo: .subheadline) private var titleSize = 16.0
@@ -356,8 +363,11 @@ struct SelectorAgentRow: View {
     private var fullBody: some View {
         HStack(spacing: 12) {
             BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 20).frame(width: 28).foregroundStyle(Theme.heading)
+                .opacity(isEnabled ? 1 : 0.45)
             VStack(alignment: .leading, spacing: 5) {
+                // A row that can't be picked dims its name, not the reason under it.
                 Text(name).font(.system(size: titleSize, weight: .medium)).foregroundStyle(Theme.heading).fixedSize(horizontal: false, vertical: true)
+                    .opacity(isEnabled ? 1 : 0.45)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { details }
                     VStack(alignment: .leading, spacing: 2) { details }

@@ -12,7 +12,7 @@ import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-syn
 import { SEALED, envelopes, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, frameSealed, parse, stateSealed, terminalAnswers } from './turn-frames.ts'
-import { ended, heldReply } from './turn-reply.ts'
+import { ended, endsReply, heldReply, isShown } from './turn-reply.ts'
 import { at, openOne, sealer } from './turn-seal.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -243,7 +243,7 @@ function sealedSocket(
       const { message, turn } = found
       const { sessionId, update } = message.params ?? {}
 
-      replies.get(String(sessionId))?.before(ended(update?.snapshot))
+      replies.get(String(sessionId))?.before(endsReply(update), isShown(message))
 
       return deliver(frameSealed(answering(steering(message, turn)), sealer(turn)))
     }

@@ -3,6 +3,7 @@ import { Loader2, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 import { InputGroup, InputGroupInput } from '../ui/input-group'
 
 import { PersonFace } from './PersonFace'
@@ -54,7 +55,7 @@ export function TeammatePicker({
   }
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && query && shown[0]) {
+    if (event.key === 'Enter' && !isImeEnter(event.nativeEvent) && query && shown[0]) {
       event.preventDefault()
       toggle(shown[0])
     } else if (event.key === 'Backspace' && !query && picked.length > 0) {

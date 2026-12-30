@@ -17,6 +17,8 @@ import type {
 } from '../../../../desktop/electron/main/local-runtime/tunnel-streams.ts'
 
 const READ = 'mcp__nuphos-tools__channel_read'
+const POST = 'mcp__nuphos-tools__channel_post'
+const REACT = 'mcp__nuphos-tools__message_react'
 const EXEC = 'mcp__nuphos-tools__local_exec'
 const channel = { channelId: 'woke-1' }
 const meta = (toolName: string) => ({ _meta: { claudeCode: { toolName } } })
@@ -106,10 +108,19 @@ async function decide(toolCall: Call, announced?: Call) {
   return allowed
 }
 
-const titles = [READ, EXEC, 'Bash', 'MCP Tool channel_read', 'mcp.nuphos-tools.channel_read', 'Hi']
+const titles = [
+  READ,
+  POST,
+  REACT,
+  EXEC,
+  'Bash',
+  'MCP Tool channel_read',
+  'mcp.nuphos-tools.channel_read',
+  'Hi',
+]
 const names: Call[] = [
   {},
-  ...[READ, EXEC, 'Bash', 'call_mcp_tool'].flatMap((name) => [
+  ...[READ, POST, REACT, EXEC, 'Bash', 'call_mcp_tool'].flatMap((name) => [
     { name },
     meta(name),
     { name, ...meta(name) },

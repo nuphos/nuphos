@@ -37,6 +37,12 @@ data class TeamBoardItem(val id: String, val version: Int, val data: JsonValue =
 data class TeamBoardFolder(val id: String, val name: String = "", val position: Double? = null)
 
 @Serializable
+data class TeamBoardRunner(val id: String, val running: Boolean = false)
+
+@Serializable
+internal data class TeamBoardRunnersEnvelope(val runners: List<TeamBoardRunner> = emptyList())
+
+@Serializable
 internal data class TeamBoardsEnvelope(val boards: List<TeamBoardSummary> = emptyList())
 
 @Serializable
