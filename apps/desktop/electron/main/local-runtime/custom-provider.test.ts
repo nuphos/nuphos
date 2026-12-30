@@ -70,10 +70,13 @@ test('a pasted endpoint URL is read as its base URL, also when already saved', (
       parseCustomProvider({ baseUrl: `https://gw.example.com/v1${endpoint}` }).baseUrl,
       'https://gw.example.com/v1',
     )
-  assert.equal(
-    parseCustomProvider({ baseUrl: 'https://gw.example.com/responses-proxy/v1' }).baseUrl,
+  for (const baseUrl of [
     'https://gw.example.com/responses-proxy/v1',
-  )
+    'https://gw.example.com/v1?next=/responses',
+    'https://responses',
+    'https://chat/completions',
+  ])
+    assert.equal(parseCustomProvider({ baseUrl }).baseUrl, baseUrl)
 
   // Saved as it was pasted, before the endpoint was cut off.
   mkdirSync(dir, { recursive: true })
