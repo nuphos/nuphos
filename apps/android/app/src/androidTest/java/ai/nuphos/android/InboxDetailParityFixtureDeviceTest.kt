@@ -11,6 +11,7 @@ import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import ai.nuphos.android.ui.home.AdaptiveHomePanes
 import ai.nuphos.android.ui.inbox.InboxDecision
@@ -152,9 +153,10 @@ class InboxDetailParityFixtureDeviceTest {
         runBlocking { inbox.refresh() }
         val store = ai.nuphos.android.session.AgentStore("synthetic-no-credentials", inst.targetContext)
         val wide = mutableStateOf(true)
+        val auth = (inst.targetContext.applicationContext as NuphosApplication).authSession
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
-                CompositionLocalProvider(LocalAgentStore provides store) {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                     val nav = rememberNavController()
                     val selection = rememberInboxSelection(inbox)
                     AdaptiveHomePanes(wide.value, showingDetail = false,
