@@ -171,10 +171,10 @@ Docker's restart policy keeps it running.
 
   </Step>
   <Step title="Sign in to the coding tool">
-    Once the container appears under **Settings → Computers**, open the
-    runtimes list on its card, select the runtime (such as **Claude Code**) and
-    choose **Sign in** to sign in from Nuphos — or for Claude Code, choose **Use a token from Vault** (see
-    [Add a runtime](/runtimes/overview#add-a-runtime)). Because the joined
+    Once the container appears under **Settings → Computers**, choose **+** on
+    its card, choose the coding tool (such as **Claude Code**) and follow the
+    sign-in. For Claude Code, you can choose **Use a token from Vault** instead
+    (see [Add a runtime](/runtimes/overview#add-a-runtime)). Because the joined
     container stores each runtime's login inside its own isolated directory on
     the `nuphos-runtime-home` volume (`CLAUDE_CONFIG_DIR` for Claude Code), a
     plain `docker exec … claude auth login` writes to the container's default

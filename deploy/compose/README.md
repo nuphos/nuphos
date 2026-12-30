@@ -13,7 +13,7 @@ All data lives in local volumes and **never touches production Mongo, Redis or S
 
 Mongo sits only on the internal `data` network, reachable by services on that network. The `runtime`, which executes agent code, is not on that network.
 
-The runtime joins your team as a computer with a one-time token, like any server (see [Connect the runtime](#connect-the-runtime)). It signs in to Claude itself, once; the login lives on its `runtime-home` volume. It publishes no port.
+The runtime joins your team as a computer with a one-time token, like any server (see [Connect the runtime](#connect-the-runtime)). You sign it in to Claude once, from Settings → Computers; the login lives on its `runtime-home` volume. It publishes no port.
 
 This page covers the full stack with no dev server. `bun run dev` at the repository root reuses the same service definitions through `docker-compose.dev.yml`: it starts only `mongo`, `rustfs` and `runtime` (compose project `nuphos-dev`, with volumes separate from this stack), publishes Mongo on `127.0.0.1`, runs the backend on the host with hot reload, and starts the runtime unjoined: create a token in Settings → Computers and run `bun run dev:join <token>` to join it to the team. Stop one stack before starting the other, since both bind RustFS to port 9000 (`bun run dev:stop` stops the dev one). See the root README.
 
@@ -121,13 +121,9 @@ The `runtime` service starts `nuphos agent --join`, so it appears under Settings
 
    Leave the token in `.env`. The runtime saves its own credential on the `runtime-home` volume the first time and uses that on later starts; the token itself is single use. With no token set, the runtime discards that credential and starts unjoined (serving its setup console on port 8080, which is not published). `NUPHOS_API_URL` defaults to `http://backend:3000`, the address the runtime reaches inside the compose network (the URL `join-token` prints is for hosts outside it).
 
-3. Sign the runtime in to Claude once, with:
+3. Add Claude Code and sign in. In Settings → Computers, choose **+** on the new computer's card, then **Claude Code**, and follow the sign-in.
 
-   ```sh
-   docker compose exec runtime claude auth login
-   ```
-
-   The login is stored in `/home/node/.claude/.credentials.json` on the `runtime-home` volume, so it survives restarts. An operator may instead set `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) on the `runtime` service.
+   The login is stored on the `runtime-home` volume, so it survives restarts. Running `claude auth login` inside the container does not sign the runtime in: that login goes to a folder the runtime does not read.
 
 Cloud and database CLIs are not baked into the image: the runtime installs each one the first time the agent needs it, into the `runtime-home` volume, so later uses and restarts skip the download.
 
@@ -163,7 +159,7 @@ TEAM=$(curl -s -X POST localhost:3000/teams -H "authorization: Bearer $TOKEN" \
 curl -s localhost:3000/teams/$TEAM/agent-runtimes -H "authorization: Bearer $TOKEN" | jq
 ```
 
-After joining the runtime, the last request lists it with `kind: "local"`.
+After you join the runtime and add Claude Code, the last request lists it with `kind: "local"`.
 
 ## File transfers (optional)
 
