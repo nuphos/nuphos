@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import { byCodeUnit } from '@/lib/agent/sort-order'
 
+import { withCacheDirectories } from './cache-snapshot'
 import { collectSkillFiles, getBuiltinSkillsDirectory } from './inject'
 import { safeJoinUnder } from './safe-path'
 import {
@@ -12,6 +13,7 @@ import {
   getSkillsCacheRoot,
   isSkillsStoreConfigured,
   syncScope,
+  readScopeManifest,
 } from './sync'
 
 const FINGERPRINT_FILE = '.merge-fingerprint'
@@ -90,12 +92,17 @@ async function hashBuiltinSkills(): Promise<string> {
   return hash.digest('hex')
 }
 
-async function buildFingerprint(teamId: string | null | undefined): Promise<MergeFingerprint> {
+async function buildFingerprint(
+  teamId: string | null | undefined,
+  directories: [string, string?],
+): Promise<MergeFingerprint> {
   return {
     version: 2,
     builtin: await builtinRevision(),
-    global: await getScopeSyncRevision('global'),
-    team: teamId ? await getScopeSyncRevision(`teams/${teamId}`) : null,
+    global: (await readScopeManifest('global', directories[0]))?.syncedAt ?? null,
+    team: teamId
+      ? ((await readScopeManifest(`teams/${teamId}`, directories[1]))?.syncedAt ?? null)
+      : null,
   }
 }
 
@@ -148,10 +155,9 @@ async function copySkillTree(
 
 async function overlayScopeSkills(
   destRoot: string,
-  scope: string,
+  scopeDir: string,
   builtinNames: Set<string>,
 ): Promise<string[]> {
-  const scopeDir = getScopeCacheDir(scope)
   const names = (await listCachedSkillNames(scopeDir)).filter((name) => !builtinNames.has(name))
 
   for (const name of names) {
@@ -171,8 +177,8 @@ async function treeSkillNames(dir: string): Promise<string[]> {
 }
 
 async function materializeMergeTree(
-  teamId: string | null | undefined,
   outDir: string,
+  directories: [string, string?],
 ): Promise<MergedSkillsResult> {
   const builtinNames = await treeSkillNames(getBuiltinSkillsDirectory())
 
@@ -183,8 +189,10 @@ async function materializeMergeTree(
   }
 
   const reservedNames = new Set(builtinNames)
-  const globalNames = await overlayScopeSkills(outDir, 'global', reservedNames)
-  const teamNames = teamId ? await overlayScopeSkills(outDir, `teams/${teamId}`, reservedNames) : []
+  const globalNames = await overlayScopeSkills(outDir, directories[0], reservedNames)
+  const teamNames = directories[1]
+    ? await overlayScopeSkills(outDir, directories[1], reservedNames)
+    : []
 
   return {
     directory: outDir,
@@ -206,7 +214,21 @@ async function materializeMergeTree(
 export async function materializeMergedSkillsDir(
   teamId?: string | null,
 ): Promise<MergedSkillsResult> {
-  const fingerprint = JSON.stringify(await buildFingerprint(teamId))
+  const directories: [string, string?] = [getScopeCacheDir('global')]
+
+  if (teamId) directories[1] = getScopeCacheDir(`teams/${teamId}`)
+
+  return withCacheDirectories(
+    directories.filter((dir): dir is string => dir !== undefined),
+    () => materializeSnapshot(teamId, directories),
+  )
+}
+
+async function materializeSnapshot(
+  teamId: string | null | undefined,
+  directories: [string, string?],
+): Promise<MergedSkillsResult> {
+  const fingerprint = JSON.stringify(await buildFingerprint(teamId, directories))
   const outDir = mergeOutputDir(teamId, fingerprint)
   const stored = await readStoredFingerprint(outDir)
 
@@ -222,7 +244,7 @@ export async function materializeMergedSkillsDir(
   const tmp = await fs.mkdtemp(path.join(mergedRoot(), '.build-'))
 
   try {
-    const result = await materializeMergeTree(teamId, tmp)
+    const result = await materializeMergeTree(tmp, directories)
 
     await fs.writeFile(fingerprintPath(tmp), fingerprint, 'utf8')
     // A tree whose recorded inputs don't match its name was tampered with; replace it.
