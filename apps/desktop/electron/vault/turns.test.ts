@@ -1070,6 +1070,28 @@ test('what a tool is given leaves sealed, but for the chat it acts on and the to
   assert.deepEqual(JSON.parse((reopen(left[4]) as any).answers), given[4]!.answers)
 })
 
+test('provider keys are redacted from the names of a tool’s fields too', async () => {
+  const { out, reply, ask } = setup()
+  const fields = { [AWS_ID]: 'on', env: [{ [AWS_ID]: { [AWS_ID]: 2 } }] }
+  const shown = '[REDACTED:aws-access-key-id]'
+  const call = { sessionUpdate: 'tool_call', toolCallId: 't', kind: 'other' }
+
+  await ask(prompt(seal('go')))
+  reply(session({ ...call, rawInput: { channelId: 'chat-1', ...fields } }))
+  reply(session({ ...call, rawInput: { server: 's', tool: AWS_ID, arguments: fields } }))
+  reply(session({ ...call, rawOutput: fields, content: [{ type: 'content', content: fields }] }))
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(AWS_ID))
+  const [plain, wrapped, answer] = out.map((frame) => update(frame) as any)
+
+  assert.equal(plain.rawInput.channelId, 'chat-1')
+  assert.equal(open(plain.rawInput[shown]), 'on')
+  assert.equal(plain.rawInput.env[0][shown][shown], 2)
+  assert.equal(open(wrapped.rawInput.tool), shown)
+  assert.equal(open(wrapped.rawInput.arguments[shown]), 'on')
+  assert.equal(open(answer.rawOutput[shown]), 'on')
+  assert.equal(open(answer.content[0].content[shown]), 'on')
+})
+
 test('an approval request leaves with its call sealed and its options by their kinds', async () => {
   const { out, reply, ask } = setup()
   const rawInput = { command: 'tail launch.log', description: 'Watch the launch' }
