@@ -124,16 +124,14 @@ struct ChatComposerBar<Controls: View>: View {
             }
 
             if expanded, mentionCount > 0 {
-                Group {
-                    // With a chat's people in it the list can be longer than a Task's, and seven rows reach under
-                    // the header of a small iPhone, so past six it scrolls.
-                    if !mentionMembers.isEmpty, mentionCount > 6 {
-                        ScrollView { mentionList }.frame(height: mentionRowHeight * 5.5)
-                    } else {
-                        mentionList
-                    }
+                // Scrolls when it is taller than the room under the header, as at a large text size.
+                ViewThatFits(in: .vertical) {
+                    mentionList
+                    ScrollView { mentionList }
                 }
-                    .transition(.opacity)
+                // With a chat's people in it the list can be longer than a Task's, so past six rows it always scrolls.
+                .frame(maxHeight: !mentionMembers.isEmpty && mentionCount > 6 ? mentionRowHeight * 5.5 : nil)
+                .transition(.opacity)
             }
 
             HStack(spacing: 8) {
