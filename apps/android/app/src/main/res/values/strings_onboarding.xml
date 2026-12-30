@@ -142,14 +142,14 @@
     <string name="onboarding_ai_plan_pi">A model provider’s API key or sign-in</string>
     <string name="onboarding_ai_plan_cursor">Cursor account</string>
     <string name="onboarding_ai_plan_codebuddy">CodeBuddy account</string>
-    <string name="onboarding_ai_plan_minimax">MiniMax global account</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax account</string>
     <string name="onboarding_ai_plan_copilot">GitHub Copilot plan</string>
     <string name="onboarding_ai_plan_omp">A model provider’s API key or sign-in</string>
     <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
     <string name="onboarding_ai_preparing">Getting your computer ready…</string>
     <string name="onboarding_ai_retry">Try again</string>
     <string name="onboarding_ai_nosub_title">AI subscriptions</string>
-    <string name="onboarding_ai_nosub_detail">Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. Once you have a subscription, come back here to connect it.</string>
+    <string name="onboarding_ai_nosub_detail">Your Bots can start with OpenCode on your free computer, which includes limited free AI usage. To use your own subscription, sign in from Computers &amp; runtimes once you have one.</string>
     <string name="onboarding_ai_nosub_free">Start with free OpenCode</string>
     <string name="onboarding_ai_nosub_back">Back</string>
     <string name="onboarding_ai_gpt_title">Turn on device code sign-in first</string>

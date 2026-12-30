@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.inbox
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.graphics.Color
 import ai.nuphos.android.R
@@ -9,6 +10,7 @@ import ai.nuphos.android.model.HistoryTime
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.ui.chat.AskedSecretCard
 import ai.nuphos.android.ui.chats.DismissReason
+import ai.nuphos.android.ui.chats.QuestionBox
 import ai.nuphos.android.ui.chats.QuestionBodyFull
 import ai.nuphos.android.ui.chats.QuestionFiles
 import ai.nuphos.android.ui.chats.QuestionFormBody
@@ -105,21 +107,22 @@ internal fun InboxQuestionDetail(
     val replies = cardReplies(question)
     val choices = form != null || (replies != null && secret == null)
     val instant = form == null && choices
-    var dismissing by rememberSaveable(question.id) { mutableStateOf(false) }
+    var box by rememberSaveable(question.id, question.request.question, replies) { mutableStateOf<QuestionBox?>(null) }
+    val dismissing = box == QuestionBox.Reason
     var reason by rememberSaveable(question.id) { mutableStateOf("") }
     val entries = rememberFormEntries(question.id, form.orEmpty())
     // One recording at a time on the page; a question corrected under its id starts over, as its words do. Never for a credential.
     val voice = remember(question.id, question.request.question, replies, form) { VoiceTurn() }
         .takeIf { question.request.category != "credential" }
     val open = { voice?.cancel(); onOpen() }
-    val asides: @Composable () -> Unit = { SetAside(onDismiss, true, onSnooze, dismissing) { dismissing = !dismissing } }
+    val asides: @Composable () -> Unit = { SetAside(onDismiss, onSnooze, dismissing) { box = QuestionBox.Reason.takeUnless { dismissing } } }
     val reasonField: @Composable () -> Unit = {
         if (dismissing) DismissReason(reason, { reason = it }, onDismiss, Modifier.padding(top = DetailMetrics.reasonTop).bleed(4.dp))
     }
     val answers: @Composable () -> Unit = {
         if (replies != null && secret == null && form == null) {
             QuestionOptions(question.id, DecisionQuestion(question.request.question, replies.map { it.second }),
-                question.typed, true, onAnswer, asides, voice = voice)
+                question.typed, true, onAnswer, box, { box = it }, asides, voice = voice)
             reasonField()
         }
     }
@@ -157,7 +160,7 @@ internal fun InboxQuestionDetail(
         if (choices) Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
             .padding(start = DetailMetrics.margin, end = DetailMetrics.margin, top = DetailMetrics.barTop)) {
             if (form != null) {
-                QuestionFormFooter(entries, onForm, asides)
+                QuestionFormFooter(entries, onForm, asides, voice = voice)
                 reasonField()
             } else answers()
             // The bottom bar rests on the canvas down to the screen's edge, 16 above it as the scroll's end; a pill's touch
@@ -205,7 +208,7 @@ private fun DetailComputer(question: BotQuestion) {
 private fun ConnectButton(question: BotQuestion, onConnect: () -> Unit) {
     val own = question.personalCredentials?.map(::ownCredentialName)
         ?.foldIndexed("") { index, all, name -> if (index == 0) name else stringResource(R.string.chats_question_credentials_and, all, name) }
-    Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).background(MaterialTheme.colorScheme.onSurface, CircleShape)
+    Box(Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface)
         .clickable(onClick = onConnect).testTag("bot-question-connect"), contentAlignment = Alignment.Center) {
         Text(own?.let { stringResource(R.string.chats_question_use_own, it) } ?: stringResource(R.string.chats_question_choose_credentials),
             Modifier.padding(horizontal = 20.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,

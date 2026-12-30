@@ -20,6 +20,7 @@ import { settlePendingResets } from '@/lib/agent/devices/pending-resets'
 import { presenceChanged } from '@/lib/agent/devices/presence-alerts'
 import { wakeMissedPosts } from '@/lib/agent/channel-missed-posts'
 import { deliverWaitingAnswersOn, onDevice } from '@/lib/agent/deliver-waiting-answers'
+import { stopRevokedTurns } from '@/lib/agent/devices/revoked-turns'
 import { getAgentDevice, isActiveTeamMember } from '@/lib/agent/devices/store'
 import { recordDeviceMetricSample } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { AppError } from '@/lib/errors'
@@ -89,8 +90,11 @@ export function defaultDependencies(): DeviceRuntimeRouteDependencies {
       connectionChanged: (userId, deviceId, online) => {
         void noteBoxPresence(userId, deviceId, getAgentDevice)
         void presenceChanged(userId, deviceId, online).catch(() => undefined)
-        if (online) void deliverWaitingAnswersOn(onDevice(userId, deviceId))
-        else void noteBoxEviction(userId, deviceId, getAgentDevice)
+        if (!online) return void noteBoxEviction(userId, deviceId, getAgentDevice)
+        void deliverWaitingAnswersOn(onDevice(userId, deviceId))
+        void stopRevokedTurns(userId, deviceId).catch((error: unknown) => {
+          logError('agent.revoked_turns.lookup_failed', error, { device_id: deviceId }, 'warn')
+        })
       },
       // The computer stayed connected: every agent on it can run again. Not on connect, since a
       // sleeping computer's dark wake drops again before its agents could answer.

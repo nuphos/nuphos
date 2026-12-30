@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { t } from '../../../i18n'
@@ -11,10 +12,16 @@ export function FoldedList<T>({
   items,
   previewCount,
   renderRow,
+  chevron = false,
+  // The rows' inset, so the text starts under their icons.
+  moreClassName = '-mx-1.5',
 }: {
   items: T[]
   previewCount: number
   renderRow: (item: T) => ReactNode
+  /** Points the way the list folds, beside the label. */
+  chevron?: boolean
+  moreClassName?: string
 }) {
   const id = useId()
   const [expanded, setExpanded] = useState(false)
@@ -34,11 +41,17 @@ export function FoldedList<T>({
           type="button"
           aria-controls={id}
           aria-expanded={expanded}
-          // The rows' inset, so the text starts under their icons.
-          className={`-mx-1.5 mt-1 self-start rounded-md px-1.5 py-1 text-xs text-secondary hover:bg-state-hover ${focusRingClass}`}
+          className={`${moreClassName} mt-1 inline-flex items-center gap-1 self-start rounded-md px-1.5 py-1 text-xs text-secondary hover:bg-state-hover ${focusRingClass}`}
           onClick={() => setExpanded(!expanded)}
         >
           {label}
+          {chevron && (
+            <ChevronDown
+              aria-hidden
+              className={`h-3.5 w-3.5 ${expanded ? 'rotate-180' : ''}`}
+              strokeWidth={1.8}
+            />
+          )}
         </button>
       )}
     </>

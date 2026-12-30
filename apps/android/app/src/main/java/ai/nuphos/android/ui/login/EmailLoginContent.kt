@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.login
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import androidx.compose.ui.draw.clip
+import ai.nuphos.android.ui.components.NuphosSpinner
 import androidx.activity.compose.BackHandler
 import ai.nuphos.android.ui.theme.BodyDark
 import ai.nuphos.android.ui.theme.BodyLight
@@ -163,7 +167,8 @@ internal fun EmailLoginContent(
     val palette = loginPalette()
     if (codeScreen) {
         BackHandler { leaveCodeScreen() }
-        Column(modifier.fillMaxSize().background(palette.canvas).systemBarsPadding().imePadding()) {
+        // The bar buttons float over this screen: their band is left out of the scroll, so nothing slides under them.
+        Column(modifier.fillMaxSize().background(palette.canvas).systemBarsPadding().imePadding().padding(top = LoginMetrics.ToolbarInset)) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(
                 Modifier.widthIn(max = LoginMetrics.ContentMaxWidth).fillMaxWidth().padding(LoginMetrics.SectionSpacing),
@@ -175,7 +180,7 @@ internal fun EmailLoginContent(
                     val differentEmail = stringResource(R.string.shell_use_different_email)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(sentEmail, style = LoginText.BodyMedium, color = palette.heading, modifier = Modifier.weight(1f, fill = false))
-                        TextButton(onClick = { leaveCodeScreen() }, enabled = !sending,
+                        NuphosTextButton(onClick = { leaveCodeScreen() }, enabled = !sending,
                             contentPadding = PaddingValues(horizontal = 8.dp),
                             colors = ButtonDefaults.textButtonColors(contentColor = palette.label),
                             modifier = Modifier.heightIn(min = LoginMetrics.TouchTarget).semantics { contentDescription = differentEmail }) {
@@ -195,7 +200,7 @@ internal fun EmailLoginContent(
                     Text(stringResource(R.string.shell_no_code), style = LoginText.Footnote, color = body)
                     if (seconds > 0) Text(stringResource(R.string.shell_resend_code_in, seconds), style = LoginText.Footnote,
                         color = body, modifier = Modifier.heightIn(min = LoginMetrics.TouchTarget).wrapContentHeight(Alignment.CenterVertically))
-                    else TextButton(onClick = { send() }, enabled = !waiting, modifier = Modifier.heightIn(min = LoginMetrics.TouchTarget),
+                    else NuphosTextButton(onClick = { send() }, enabled = !waiting, modifier = Modifier.heightIn(min = LoginMetrics.TouchTarget),
                         colors = ButtonDefaults.textButtonColors(contentColor = palette.label)) {
                         Text(stringResource(R.string.shell_resend_code), style = LoginText.Footnote.copy(fontWeight = FontWeight.SemiBold))
                     }
@@ -222,7 +227,7 @@ internal fun EmailLoginContent(
         onPasswordSubmit(cleanEmail, credential)
     }
     // As on iOS, the content is at least as tall as the screen: the header stays on top and the form sits at the bottom.
-    BoxWithConstraints(modifier.fillMaxSize().background(palette.canvas).systemBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(modifier.fillMaxSize().background(palette.canvas).systemBarsPadding().imePadding().padding(top = LoginMetrics.ToolbarInset), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = LoginMetrics.ContentMaxWidth).fillMaxWidth().verticalScroll(rememberScrollState())
             .heightIn(min = maxHeight).padding(LoginMetrics.SectionSpacing),
             verticalArrangement = Arrangement.SpaceBetween) {
@@ -246,7 +251,7 @@ internal fun EmailLoginContent(
                     if (!usePassword && seconds > 0 && sentEmail != cleanEmail)
                         Text(stringResource(R.string.shell_request_code_in, seconds), style = LoginText.Footnote, color = palette.body,
                             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                    TextButton(onClick = { usePassword = !usePassword; password = ""; clearFeedback() }, enabled = !waiting,
+                    NuphosTextButton(onClick = { usePassword = !usePassword; password = ""; clearFeedback() }, enabled = !waiting,
                         colors = ButtonDefaults.textButtonColors(contentColor = palette.body),
                         modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = LoginMetrics.TouchTarget)) {
                         Text(stringResource(if (usePassword) R.string.shell_use_email_code else R.string.shell_use_password), style = LoginText.Subheadline)
@@ -311,12 +316,12 @@ private fun LoginField(
 @Composable
 private fun PrimaryAction(text: String, enabled: Boolean, waiting: Boolean, onClick: () -> Unit) {
     val palette = loginPalette()
-    Button(onClick = onClick, enabled = enabled, shape = LoginMetrics.ButtonShape,
+    NuphosFilledButton(onClick = onClick, enabled = enabled, shape = LoginMetrics.ButtonShape,
         colors = palette.filledButton(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = LoginMetrics.PrimaryHeight)) {
         if (waiting) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+            NuphosSpinner(Modifier.size(20.dp), color = LocalContentColor.current)
             Spacer(Modifier.width(8.dp))
         }
         Text(text, style = LoginText.Button)
@@ -392,12 +397,14 @@ internal object LoginMetrics {
     /** The navigation bar the header sits under: 44 point glass buttons, 16 from the edges. */
     val ToolbarButton = 44.dp
     val ToolbarMargin = 16.dp
+    /** Android's status bar ends right at its clock, unlike an iPhone's taller safe area. */
+    val ToolbarTop = 8.dp
     val ToolbarIcon = 16.dp
     /**
      * iOS's content starts under the inline navigation bar of LoginView.swift's `NavigationStack`, which is 54 points tall on
      * iPhone (its 44 point buttons plus the bar's own 10), measured on an iPhone 18 Pro running iOS 27.2.
      */
-    val ToolbarInset = 54.dp
+    val ToolbarInset = 56.dp
 }
 
 /** `Theme.swift`'s Nuphos Design System colours, light and dark, so the sign-in form shows the same fills and inks as iOS. */
@@ -424,7 +431,7 @@ else LoginPalette(false, CanvasLight, SurfaceLight, BubbleLight, BrandLight, Bod
 @Composable
 internal fun LoginToolbarButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = loginPalette()
-    Box(modifier.size(LoginMetrics.ToolbarButton)
+    Box(modifier.size(LoginMetrics.ToolbarButton).clip(CircleShape)
         .background(if (palette.dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.05f), CircleShape)
         .border(0.5.dp, palette.label.copy(alpha = 0.08f), CircleShape)
         .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = description },

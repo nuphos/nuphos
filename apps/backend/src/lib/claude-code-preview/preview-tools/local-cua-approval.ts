@@ -2,7 +2,7 @@
 // approval card that parks the turn like any other decision, so the answer
 // resumes the turn on the decider's stream. It waits as a runtime's own prompt does, so
 // the Bot chat, Slack and Discord answer it too.
-import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { getLocalActiveAgentRun, runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
@@ -22,7 +22,7 @@ import type { PreviewWait } from '../decision-waiter'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
 export type AppApprovalDeps = {
-  bypass: typeof getSessionBypass
+  bypass: typeof turnFullAccess
   publish: typeof publishPreviewFrame
   register: typeof registerPreviewWait
   await: typeof awaitDecisionOnce
@@ -43,7 +43,7 @@ export async function turnChannels(ctx: PreviewToolContext): Promise<string[]> {
 }
 
 const defaultDeps: AppApprovalDeps = {
-  bypass: (...args) => getSessionBypass(...args),
+  bypass: (...args) => turnFullAccess(...args),
   publish: publishPreviewFrame,
   register: registerPreviewWait,
   await: awaitDecisionOnce,
@@ -125,7 +125,7 @@ function approvalCard(
 }
 
 const fullAccess = (ctx: PreviewToolContext, deps: AppApprovalDeps) =>
-  deps.bypass(ctx.sessionId, ctx.conversationOwnerUserId ?? ctx.userId)
+  deps.bypass(ctx.sessionId, ctx.conversationOwnerUserId ?? ctx.userId, ctx.userId)
 
 export async function approveAppForComputerUse(
   ctx: PreviewToolContext,

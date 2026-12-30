@@ -11,6 +11,10 @@ import { createRouter } from '@/routes/registry/router'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { AdminVars } from '@/routes/admin/auth'
 
+const TEAM_ID = '66c0a1b2c3d4e5f6a7b8c9d0'
+// The store matches a Box's team id exactly, so an id in another case finds none.
+const teamsWithBoxes = new Set(['team-with-boxes', 'team-missing', TEAM_ID])
+
 // What deleting a team did: teams marked deleted, machines killed and rows removed.
 const deletedTeams: string[] = []
 const killed: string[] = []
@@ -28,6 +32,7 @@ useIdentity({
 useAgentDeviceStore({
   listTeamBoxes: async (teamId) => {
     if (teamId === 'team-boxes-unreadable') throw new Error('store unavailable')
+    if (!teamsWithBoxes.has(teamId)) return []
 
     return [
       { userId: 'owner-1', deviceId: 'box-a' },
@@ -82,6 +87,14 @@ describe('DELETE /admin/directory/teams/:id', () => {
 
     expect(response.status).toBe(204)
     expect(deletedTeams).toEqual(['team-with-boxes'])
+    expect(killed).toEqual(['owner-1/box-a', 'member-2/box-b'])
+    expect(removed).toEqual(['owner-1/box-a', 'member-2/box-b'])
+  })
+
+  test('a team id in uppercase still deletes the team’s Boxes', async () => {
+    const response = await deleteTeam(TEAM_ID.toUpperCase())
+
+    expect(response.status).toBe(204)
     expect(killed).toEqual(['owner-1/box-a', 'member-2/box-b'])
     expect(removed).toEqual(['owner-1/box-a', 'member-2/box-b'])
   })

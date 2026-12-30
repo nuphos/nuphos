@@ -3,6 +3,7 @@ import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
+import { NEVER_RESETS } from './acp-refusal-notice'
 import { CodexTurnFailedError, withoutFailureNotice } from './codex-turn-failure'
 import { hostUpdateHint } from './host-minimum-version'
 import { agentHostAway } from './openab-acp-connect'
@@ -21,12 +22,9 @@ export const refusal = (label: string) => new AppError(409, 'runtime_not_accepti
 export const isRuntimeRefusal = (error: unknown) =>
   error instanceof AppError && error.code === 'runtime_not_accepting_message'
 
-/** Anthropic holds the account until its holder verifies it: no wait ends that. */
-const VERIFICATION_HOLD = /^(?:API Error: )?Your account can['’]t receive replies from Claude\b/u
-
-/** Out of usage that the allowance resetting ends, unlike an account held for verification. */
+/** Out of usage that the allowance resetting ends. */
 export const outOfUsageUntilReset = (error: unknown) =>
-  Boolean(runtimeUsageExhaustedMessage(error)) && !VERIFICATION_HOLD.test(claudeNotice(error) ?? '')
+  Boolean(runtimeUsageExhaustedMessage(error)) && !NEVER_RESETS.test(claudeNotice(error) ?? '')
 
 /**
  * The provider's own words behind an adapter's refusal: Codex reports them as a failed

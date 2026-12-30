@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.login
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import android.app.LocaleManager
 import android.os.LocaleList
 import androidx.activity.compose.BackHandler
@@ -34,14 +38,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -177,11 +178,15 @@ internal fun OnboardingWelcome(onSignIn: () -> Unit, onUseOwnServer: () -> Unit,
         } else {
             // A wide screen (a folding phone open, or a tablet on its side) leaves more room for the copy.
             val share = if (wide) (if (safeHeight < 600.dp) 0.46f else 0.58f) else 0.70f
-            // The art runs edge to edge, under the status bar too.
-            OnboardingLongTable(reduceMotion, Modifier.fillMaxWidth().height(safeHeight * share + top).align(Alignment.TopStart))
-            Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 480.dp).fillMaxWidth()
-                .padding(start = 28.dp, end = 28.dp, bottom = 8.dp + bottom)) {
-                Copy(); Actions(onSignIn, onUseOwnServer)
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The art takes its share, or less when large text on a short screen needs the room, so
+                // the tagline never lands on its fade. It runs edge to edge, under the status bar too.
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    OnboardingLongTable(reduceMotion, Modifier.fillMaxWidth().height(safeHeight * share + top))
+                }
+                Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 8.dp + bottom)) {
+                    Copy(); Actions(onSignIn, onUseOwnServer)
+                }
             }
         }
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = top + 8.dp, start = 24.dp + start, end = 24.dp + end),
@@ -207,11 +212,11 @@ private fun Copy() {
 private fun Actions(onSignIn: () -> Unit, onUseOwnServer: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // The page's fixed ink and paper, as the art stays light in dark mode.
-        Button(onClick = onSignIn, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        NuphosFilledButton(onClick = onSignIn, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Mist)) {
-            Text(stringResource(R.string.welcome_sign_in), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.welcome_sign_in), fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         }
-        TextButton(onClick = onUseOwnServer, modifier = Modifier.heightIn(min = 44.dp)) {
+        NuphosTextButton(onClick = onUseOwnServer, modifier = Modifier.heightIn(min = 44.dp)) {
             Text(stringResource(R.string.welcome_own_server), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Ink.copy(alpha = 0.7f))
         }
     }
@@ -232,13 +237,16 @@ private fun LanguageMenu() {
     val label = stringResource(R.string.welcome_language)
     var open by remember { mutableStateOf(false) }
     Box {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
-            TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 44.dp).semantics { contentDescription = label },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                Icon(Icons.Outlined.Language, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(languages.first { it.first == current }.second, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
+        Row(
+            Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface)
+                .clickable(role = Role.Button) { open = true }
+                .heightIn(min = 44.dp).padding(horizontal = 14.dp).semantics(mergeDescendants = true) { contentDescription = label },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Language, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.width(6.dp))
+            Text(languages.first { it.first == current }.second, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface)
         }
         NuphosMenu(open, onDismissRequest = { open = false }) {
             languages.forEach { (code, name, tag) ->

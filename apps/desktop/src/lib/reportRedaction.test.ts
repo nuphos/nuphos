@@ -291,7 +291,19 @@ test('secrets and ids after an encoded line break, tab or color code are redacte
   ]
 
   for (const [text, secret] of cases) {
-    for (const lead of ['\\n', '\\t', '\\r\\n', '\u001B[31m', '\u001B[0;1m']) {
+    for (const lead of [
+      '\\n',
+      '\\t',
+      '\\r\\n',
+      '\u001B[31m',
+      '\u001B[0;1m',
+      '\u001B[m',
+      '\u001B[0;m',
+      '\u001B[38:5:1m',
+      '\u009B31m',
+      '\u001B[K',
+      '\u001B(B',
+    ]) {
       let encoded = `failed:${lead}${text}`
 
       for (let depth = 0; depth < 3; depth += 1) {
@@ -301,6 +313,47 @@ test('secrets and ids after an encoded line break, tab or color code are redacte
         encoded = JSON.stringify(encoded)
       }
     }
+  }
+})
+
+test('a terminal code between a field and its value does not hide the value', () => {
+  for (const text of ['password=\u001B[38;5;1mfake-hunter22', 'Bearer \u001B[31mfake-hunter22']) {
+    assert.doesNotMatch(redactedException(new Error(text)).message, /hunter22/)
+    assert.doesNotMatch(sanitizeReportText(text), /hunter22/)
+  }
+})
+
+test('a folder name that reads as a written escape stays part of its path', () => {
+  const { message } = redactedException(new Error('open D:\\echo\\jdoe.txt'))
+
+  assert.doesNotMatch(message, /jdoe/)
+})
+
+const shownMessage = (text: string) => redactedException(new Error(text)).message
+
+test('text that only looks like a terminal code is shown as written', () => {
+  for (const text of ['pattern ^[Pp]ath', 'a\\x0fb', 'list\\e[0]', 'tail \u000F x']) {
+    assert.equal(shownMessage(text), text)
+    assert.equal(shownMessage(`${text} token=fake-hunter22`), `${text} token=[redacted]`)
+  }
+})
+
+test('color codes stay when there is nothing more to mask without them', () => {
+  const text = '\u001B[31mfailed\u001B[0m to start'
+
+  assert.equal(shownMessage(text), text)
+})
+
+test('a color sequence without its escape character does not hide a field', () => {
+  for (const lead of ['[31m', '[m', '[0;1m', '[;m']) {
+    assert.doesNotMatch(shownMessage(`${lead}token=fake-hunter22`), /hunter22/)
+  }
+})
+
+test('a terminal code inside a value does not leave part of it readable', () => {
+  for (const code of ['\u001B[31m', '\\u001b[0m', '[0m']) {
+    assert.doesNotMatch(shownMessage(`token=fake${code}hunter22`), /hunter22/)
+    assert.doesNotMatch(shownMessage(`postgres://u:fake${code}hunter22@db.invalid/x`), /hunter22/)
   }
 })
 

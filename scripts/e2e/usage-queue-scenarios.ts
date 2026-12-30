@@ -158,8 +158,8 @@ export const usageQueueScenarios: Scenario[] = [
     },
   },
   {
-    // A spent provider key (OpenRouter's "Key limit exceeded") is out of usage, so the queue holds it.
-    name: 'a spent provider key holds the queued message instead of failing it',
+    // An OpenRouter key past its total limit never resets, so a queued message fails once.
+    name: 'a provider key past its total limit fails the queued message once',
     run: async (page, stack) => {
       const release = join(artifacts, 'release')
 
@@ -171,17 +171,25 @@ export const usageQueueScenarios: Scenario[] = [
         await until('the agent to start the turn ahead', async () =>
           agentEvents(stack).includes('start E2E_DELIVERY:key-ahead'),
         )
-        await send(page, 'Spent key E2E_KEY_LIMIT E2E_DELIVERY:key-held')
+        await send(page, 'Spent key E2E_KEY_LIMIT E2E_DELIVERY:key-spent')
         await page.getByText('Runs after the turn ahead').waitFor()
         writeFileSync(release, '')
         await until('the queued message to be refused for the key limit', async () =>
-          agentEvents(stack).includes('start E2E_DELIVERY:key-held'),
+          agentEvents(stack).includes('start E2E_DELIVERY:key-spent'),
         )
-        await page.getByText(/^Out of usage\. These run when usage resets/).waitFor()
-        await page.screenshot({ path: `${artifacts}/key-limit-held-queue.png` })
-        if (await page.getByText('Request failed').isVisible())
-          throw new Error('A message refused for a spent key shows as a failed request')
-        await page.getByRole('button', { name: 'Take back' }).click()
+        await page
+          .getByText(/Key limit exceeded \(total limit\)/)
+          .first()
+          .waitFor()
+        await new Promise((resolve) => setTimeout(resolve, 8_000))
+        await page.screenshot({ path: `${artifacts}/key-total-limit-failed.png` })
+        if (await page.getByText(/^Out of usage\. These run when usage resets/).isVisible())
+          throw new Error('A message refused for a total key limit waits for a reset')
+        const tries = agentLog(stack).filter(
+          (entry) => entry.event === 'start' && entry.marker === 'E2E_DELIVERY:key-spent',
+        ).length
+
+        if (tries !== 1) throw new Error(`A spent key was tried ${String(tries)} times`)
       } finally {
         rmSync(release, { force: true })
       }

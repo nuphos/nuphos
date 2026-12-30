@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosTapIcon
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -38,7 +39,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -272,4 +272,4 @@ private fun ClearOfKeyboard(content: @Composable () -> Unit) {
 
 @Composable
 private fun PanelButton(icon: ImageVector, label: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
-    IconButton(onClick, Modifier.size(40.dp).testTag(tag), enabled = enabled) { Icon(icon, stringResource(label), Modifier.size(20.dp)) }
+    NuphosTapIcon(onClick, Modifier.size(40.dp).testTag(tag), enabled = enabled) { Icon(icon, stringResource(label), Modifier.size(20.dp)) }

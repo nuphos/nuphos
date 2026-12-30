@@ -290,7 +290,8 @@ class TaskComposerParityDeviceTest {
 
         // A row that opens something closes the popover first.
         compose.onNodeWithTag("composer-setting-runtime").performClick()
-        assertEquals(1, runtimeTaps)
+        // It opens once the sheet has slid away.
+        compose.waitUntil(5_000) { runtimeTaps == 1 }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("composer-setting-runtime").fetchSemanticsNodes().isEmpty() }
     }
 

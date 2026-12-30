@@ -16,10 +16,9 @@ if (process.env.NUPHOS_ADOPT_FD === '3') {
     if (end < 0) return
     // Without the answer the shim restarts the agent under the session's env instead.
     try {
-      const { env, cwd } = JSON.parse(buffer.slice(0, end))
+      const env = JSON.parse(buffer.slice(0, end))
       for (const key of Object.keys(process.env)) if (!(key in env)) delete process.env[key]
       Object.assign(process.env, env)
-      if (cwd) process.chdir(cwd)
       channel.end('ok\n')
     } catch {
       channel.destroy()

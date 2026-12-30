@@ -5,17 +5,20 @@ import { randomBytes } from 'node:crypto'
 import {
   accessSync,
   constants,
+  existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, dirname, isAbsolute, join } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import { cmdShell } from './cmd-shell.mjs'
@@ -47,7 +50,12 @@ import { cmdShell } from './cmd-shell.mjs'
 // built-in `explore` and `plan` agents deny some tools in rules read before the person's, so
 // they are told those denials again. Where the config cannot be read, the shell, edits, web
 // fetches and Nuphos tools still ask, and no rules are added for the servers, so the person's
-// own rules decide.
+// own rules decide. 2.x never shows its config that way, so there a plugin adds the servers'
+// asks ahead of the person's rules.
+
+// A directory beside this module: 2.x loads no plugin given as a file.
+const MCP_ASK_PLUGIN = new URL('opencode-mcp-ask', import.meta.url).href
+
 const RULES = {
   bash: 'ask',
   shell: 'ask',
@@ -81,9 +89,11 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   }
   const { ...permission } =
     typeof config.permission === 'string' ? { '*': config.permission } : (config.permission ?? {})
-  const prefixes = (theirs ? mcpServers : [])
+  const external = mcpServers
     .map((name) => `${name.replace(/[^\w-]/g, '_')}_`)
     .filter((prefix) => !(`${prefix}*` in RULES))
+  const byPlugin = theirs?.asksByPlugin
+  const prefixes = theirs && !byPlugin ? external : []
   const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
   for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
@@ -98,8 +108,15 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     }
     permission.skill = skill
   }
-  const content = theirs ? afterServerAsks(config, permission, prefixes, theirs) : undefined
-  return { OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, permission }) }
+  const content =
+    theirs && !byPlugin ? afterServerAsks(config, permission, prefixes, theirs) : undefined
+  const plugin =
+    byPlugin && external.length
+      ? { plugin: [...(config.plugin ?? []), [MCP_ASK_PLUGIN, { prefixes: external }]] }
+      : {}
+  return {
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, ...plugin, permission }),
+  }
 }
 
 // A rule with every `allow` turned into `ask`. A `deny` stays.
@@ -233,10 +250,10 @@ const expanded = (pattern, home) => pattern.replace(/^(~(?=$|\/)|\$HOME)/, () =>
 export async function openCodeConfig(executable, env, cwd) {
   // The command can exit while OpenCode is still installing plugin packages and leave the locks
   // in its state folder, which the session would then wait for. Each read gets its own folder.
-  const read = async (...args) => {
+  const run = async (args) => {
     const state = await mkdtemp(join(tmpdir(), 'nuphos-opencode-state-'))
     try {
-      const launch = cmdShell(executable, ['debug', ...args, '--pure'])
+      const launch = cmdShell(executable, args)
       const { stdout } = await promisify(execFile)(launch.file, launch.args, {
         cwd,
         env: { ...env, XDG_STATE_HOME: state },
@@ -246,11 +263,12 @@ export async function openCodeConfig(executable, env, cwd) {
         maxBuffer: 16 * 1024 * 1024,
         windowsHide: true,
       })
-      return JSON.parse(stdout)
+      return stdout
     } finally {
       await rm(state, { recursive: true, force: true }).catch(() => {})
     }
   }
+  const read = async (...args) => JSON.parse(await run(['debug', ...args, '--pure']))
   try {
     const config = await read('config')
     let rules
@@ -284,9 +302,95 @@ export async function openCodeConfig(executable, env, cwd) {
       permission: await actions(config.agent?.[name]?.permission),
     })
     return {
+      ...(config.model && { model: config.model }),
+      ...(config.default_agent && { default_agent: config.default_agent }),
       permission: await actions(config.permission),
       agent: { explore: await agent('explore'), plan: await agent('plan') },
     }
+  } catch {
+    // 2.x has no `--pure`.
+    const version = await run(['--version']).catch(() => '')
+    return /(?:^|\s)v?2\.\d/.test(version) ? { asksByPlugin: true } : undefined
+  }
+}
+
+// What OpenCode itself writes into a project's `.opencode`; none of it runs anything.
+const OPENCODE_WRITES = new Set([
+  '.gitignore',
+  'bun.lock',
+  'node_modules',
+  'package.json',
+  'package-lock.json',
+  'plans',
+])
+
+const entries = (directory) => {
+  try {
+    return readdirSync(directory)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Whether `directory` or a folder above it has OpenCode settings of its own, which can run
+ * programs. The `.opencode` in `home` is the person's own, loaded for every folder.
+ */
+export function openCodeProjectConfig(directory, home) {
+  const own = [home, realPath(home)]
+  const has = (at) => {
+    if (['opencode.json', 'opencode.jsonc'].some((name) => existsSync(join(at, name)))) return true
+    if (
+      !own.includes(at) &&
+      entries(join(at, '.opencode')).some((name) => !OPENCODE_WRITES.has(name))
+    )
+      return true
+    return dirname(at) !== at && has(dirname(at))
+  }
+  // OpenCode reads the folders above where a link leads, not only those above the link.
+  return has(resolve(directory)) || has(realPath(directory))
+}
+
+const realPath = (path) => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+// The folder a conversation's person allowed OpenCode's project settings in, by session.
+const approvalFile = (home, sessionId) =>
+  join(home, '.local', 'share', 'nuphos', 'opencode-allowed', basename(sessionId))
+
+export function openCodeAllowed(home, sessionId, directory) {
+  try {
+    return readFileSync(approvalFile(home, sessionId), 'utf8') === realPath(directory)
+  } catch {
+    return false
+  }
+}
+
+export function allowOpenCode(home, sessionId, directory) {
+  const file = approvalFile(home, sessionId)
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  writeFileSync(file, realPath(directory), { mode: 0o600 })
+}
+
+/**
+ * The model a session opened on while nobody had named one, kept by session. The backend stores
+ * what a session reports and sends it back, which would read as a choice over the folder's own.
+ * `null` forgets it; no `model` reads it.
+ */
+export function openCodeUnchosenModel(home, sessionId, model) {
+  const file = join(home, '.local', 'share', 'nuphos', 'opencode-unchosen', basename(sessionId))
+  if (model === null) return rmSync(file, { force: true })
+  if (model) {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    return writeFileSync(file, model, { mode: 0o600 })
+  }
+  try {
+    return readFileSync(file, 'utf8')
   } catch {
     return undefined
   }

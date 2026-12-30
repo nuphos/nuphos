@@ -65,26 +65,21 @@ export async function consumeBackgroundWorkLost(
 }
 
 /**
- * What Nuphos prompts with ahead of the user's own words, once this turn knows
- * whether its inner session is new and what became of the conversation's
- * background work. The mark is consumed here; the runtime can still refuse the
- * prompt, so `putBack` collects how to restore it for the resend.
+ * What Nuphos prompts with ahead of the user's own words, given what became of
+ * the conversation's earlier inner session, returned with that loss. The mark is consumed here; the
+ * runtime can still refuse the prompt, so `putBack` collects how to restore it
+ * for the resend.
  */
 export async function backgroundWorkPrompt(
   session: TeamSession,
-  fresh: boolean,
   args: { message: string; freshSessionMessage?: (uncertain?: boolean) => string },
   putBack: (() => Promise<unknown>)[] = [],
-): Promise<string> {
+): Promise<{ lost: BackgroundWorkLoss | null; message: string }> {
   const lost = await consumeBackgroundWorkLost(session)
-  // The resend finds the session already open, so a new one must be on record too.
-  const reason = fresh ? 'session_lost' : lost
 
-  if (reason) putBack.push(() => markBackgroundWorkLost(session, reason))
+  if (lost) putBack.push(() => markBackgroundWorkLost(session, lost))
 
-  if (!args.freshSessionMessage || !(fresh || lost)) return args.message
+  if (!args.freshSessionMessage || !lost) return { lost, message: args.message }
 
-  // A session this turn had to create is confirmed new, whatever a pending
-  // mark only suspected.
-  return args.freshSessionMessage(!fresh && lost === 'unreachable')
+  return { lost, message: args.freshSessionMessage(lost === 'unreachable') }
 }

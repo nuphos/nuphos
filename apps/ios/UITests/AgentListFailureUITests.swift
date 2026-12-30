@@ -127,7 +127,9 @@ final class AgentListFailureUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// The write fails only after the workspace has changed.
+    /// The write fails only after the workspace has changed. The delay leaves a slow runner
+    /// room to switch: a failure that arrives first closes the Account sheet under the tap.
+    /// Keep it below the request's 30 s timeout.
     private func assertNoStaleFailure(switches: Int) throws {
         var teams = try XCTUnwrap(responses["GET /teams"] as? [String: Any])
         var body = try XCTUnwrap(teams["body"] as? [String: Any])
@@ -136,11 +138,11 @@ final class AgentListFailureUITests: XCTestCase {
         body["teams"] = list
         teams["body"] = body
         responses["GET /teams"] = teams
-        responses[watch] = ["status": 500, "body": ["error": ["message": "Too late"]], "delayMs": 15000]
+        responses[watch] = ["status": 500, "body": ["error": ["message": "Too late"]], "delayMs": 25000]
         launch()
         try unwatch()
         for _ in 0..<switches { switchWorkspace() }
-        XCTAssertFalse(app.alerts["Couldn't update task"].waitForExistence(timeout: 22), "A failure from the last workspace showed")
+        XCTAssertFalse(app.alerts["Couldn't update task"].waitForExistence(timeout: 32), "A failure from the last workspace showed")
     }
 
     private func switchWorkspace() {

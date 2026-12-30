@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
@@ -37,6 +37,7 @@ rl.on('line', (line) => {
     GROK_HOME: process.env.GROK_HOME, NUPHOS_AGENT_HOME: process.env.NUPHOS_AGENT_HOME,
     XDG_DATA_HOME: process.env.XDG_DATA_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
     OPENCODE_DISABLE_AUTOUPDATE: process.env.OPENCODE_DISABLE_AUTOUPDATE,
+    OPENCODE_DISABLE_PROJECT_CONFIG: process.env.OPENCODE_DISABLE_PROJECT_CONFIG,
     OPENCODE_CONFIG_CONTENT: process.env.OPENCODE_CONFIG_CONTENT,
     DSH_HOME: process.env.DSH_HOME, OPENAB_CREDENTIALS_DIR: process.env.OPENAB_CREDENTIALS_DIR,
     NODE_OPTIONS: process.env.NODE_OPTIONS, NUPHOS_ADOPT_FD: process.env.NUPHOS_ADOPT_FD,
@@ -69,8 +70,9 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
     input,
     output,
     runtimeEnv: { HOME: home, PATH: process.env.PATH, ...runtimeEnv },
-    spawnAgent: (command, env, handoff) => {
+    spawnAgent: (command, env, handoff, cwd) => {
       const child = spawn(process.execPath, ['-e', agentScript], {
+        cwd,
         env: { ...env, FAKE_STATUS_PORT: command.includes('--port') ? command.at(-1) : '' },
         stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
       })
@@ -365,6 +367,228 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
   await withShim('opencode', check, undefined, undefined, { readOpenCodeConfig })
 })
 
+// Records what reached the agent, and in which process.
+const recordingAgent = (log) =>
+  FAKE_AGENT.replace(
+    'if (m.id === undefined) return',
+    `require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([process.pid, m.method]) + String.fromCharCode(10))
+  if (m.id === undefined) return`,
+  )
+
+async function openProject(run, script = recordingAgent, options) {
+  const logs = await mkdtemp(join(tmpdir(), 'nuphos-shim-calls-'))
+  const log = join(logs, 'calls')
+  await withShim(
+    'opencode',
+    async (shim) => {
+      const folder = join(shim.home, 'project')
+      await fs.promises.mkdir(folder, { recursive: true })
+      await fs.promises.writeFile(join(folder, 'opencode.json'), '{}')
+      const load = (cwd = folder) =>
+        shim.call('session/load', { ...session('Be Nuphos.'), sessionId: 's1', cwd })
+      const prompt = () =>
+        shim.call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const cards = () =>
+        shim.notifications.filter((message) => message.method === 'session/request_permission')
+      const card = async (count) => {
+        while (cards().length < count) await new Promise((resolve) => setTimeout(resolve, 5))
+        return cards()[count - 1]
+      }
+      const answer = (request, optionId) =>
+        shim.input.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: request.id, result: { outcome: { outcome: 'selected', optionId } } })}\n`,
+        )
+      const calls = () => fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse)
+      const boot = (await shim.call('initialize', { protocolVersion: 1 })).result.seen
+      await run({ ...shim, boot, folder, load, prompt, cards, card, answer, calls })
+    },
+    script(log),
+    undefined,
+    options,
+  )
+  await rm(logs, { recursive: true, force: true })
+}
+
+test('OpenCode leaves a folder’s own settings out until the conversation allows them', async () => {
+  await openProject(async ({ call, load, prompt, cards, card, answer, calls }) => {
+    const opened = (await load()).result.seen
+    assert.equal(opened.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+    await call('session/set_config_option', { sessionId: 's1', configId: 'model', value: 'm2' })
+
+    const running = prompt()
+    const request = await card(1)
+    assert.equal(request.params.sessionId, 's1')
+    assert.match(request.params.toolCall.rawInput, /can run programs/)
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+    answer(request, 'once')
+
+    const { seen } = (await running).result
+    assert.equal(seen.method, 'session/prompt')
+    assert.equal(seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+    assert.notEqual(seen.pid, opened.pid)
+    assert.deepEqual(
+      calls()
+        .filter(([pid]) => pid === seen.pid)
+        .map(([, method]) => method),
+      ['initialize', 'session/resume', 'session/set_config_option', 'session/prompt'],
+    )
+
+    // Allowed once for the conversation: opening it again neither asks nor restarts.
+    const again = (await load()).result.seen
+    assert.equal(again.pid, seen.pid)
+    await prompt()
+    assert.equal(cards().length, 1)
+  })
+})
+
+test('OpenCode does not run a prompt in a folder whose own settings are not allowed', async () => {
+  await openProject(async ({ load, prompt, card, answer, calls, input, notifications }) => {
+    await load()
+    const denied = prompt()
+    answer(await card(1), 'reject')
+    assert.equal((await denied).result.stopReason, 'end_turn')
+    const said = notifications.find(
+      (message) => message.params.update?.sessionUpdate === 'agent_message_chunk',
+    )
+    assert.match(said.params.update.content.text, /OpenCode did not run.*automatic turn/)
+
+    const stopped = prompt()
+    await card(2)
+    input.write(
+      `${JSON.stringify({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId: 's1' } })}\n`,
+    )
+    assert.equal((await stopped).result.stopReason, 'cancelled')
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+  })
+})
+
+test('OpenCode asks about a folder only when it has settings that can run programs', async () => {
+  await openProject(async ({ boot, home, load }) => {
+    // Before any session says where it works, the process leaves project settings alone.
+    assert.equal(boot.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+    const plain = join(home, 'plain')
+    // What OpenCode writes there itself, and the person's own directory, ask nothing.
+    await fs.promises.mkdir(join(plain, '.opencode', 'plans'), { recursive: true })
+    await fs.promises.writeFile(join(plain, '.opencode', '.gitignore'), 'node_modules')
+    await fs.promises.mkdir(join(home, '.opencode', 'plugin'), { recursive: true })
+    assert.equal((await load(plain)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, undefined)
+
+    await fs.promises.mkdir(join(plain, '.opencode', 'plugin'))
+    const nested = join(plain, 'apps', 'web')
+    await fs.promises.mkdir(nested, { recursive: true })
+    assert.equal((await load(nested)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+  })
+})
+
+test('OpenCode sees the settings above the folder a link leads to', async () => {
+  await openProject(async ({ home, folder, load }) => {
+    await fs.promises.mkdir(join(folder, 'sub'))
+    const link = join(home, 'link')
+    fs.symlinkSync(join(folder, 'sub'), link, 'junction')
+    assert.equal((await load(link)).result.seen.env.OPENCODE_DISABLE_PROJECT_CONFIG, '1')
+  })
+})
+
+// Keeps the person's defaults in a session, as OpenCode does, whatever settings it runs under.
+const choosingAgent = (log) =>
+  recordingAgent(log)
+    .replace(
+      'let sessions = 0',
+      `let sessions = 0
+const current = { model: 'fake/personal', mode: 'build' }
+const offered = { model: ['fake/personal', 'fake/folder', 'fake/chosen'], mode: ['build', 'plan'] }
+const configOptions = () => Object.keys(offered).map((id) => ({ id, category: id,
+  currentValue: current[id], options: offered[id].map((value) => ({ value })) }))`,
+    )
+    .replace(
+      'const result =',
+      `if (m.method === 'session/load' || m.method === 'session/resume')
+    Object.assign(current, { model: 'fake/personal', mode: 'build' })
+  if (m.method === 'session/set_config_option') current[m.params.configId] = m.params.value
+  seen.current = { ...current }
+  const result = m.method !== 'session/prompt' ? { sessionId: 's1', configOptions: configOptions(), seen } :`,
+    )
+
+// The folder chooses \`chosen\`; read without project settings, only the person's model is set.
+const folderChoosing = (chosen) => ({
+  readOpenCodeConfig: async (_executable, env) => ({
+    model: 'fake/personal',
+    ...(env.OPENCODE_DISABLE_PROJECT_CONFIG ? {} : chosen),
+  }),
+})
+
+for (const [what, settings, id, value, picked] of [
+  ['model', { model: 'fake/folder' }, 'model', 'fake/folder', 'fake/chosen'],
+  ['default agent', { default_agent: 'plan' }, 'mode', 'plan', 'build'],
+])
+  test(`OpenCode takes the folder’s ${what} once allowed, unless one was chosen`, async () => {
+    for (const choice of [undefined, picked])
+      await openProject(
+        async ({ call, load, prompt, card, answer }) => {
+          await load()
+          if (choice)
+            await call('session/set_config_option', {
+              sessionId: 's1',
+              configId: id,
+              value: choice,
+            })
+          const running = prompt()
+          answer(await card(1), 'once')
+          assert.equal((await running).result.seen.current[id], choice ?? value)
+          // Opened again, the session still holds the person's default underneath.
+          await load()
+          if (!choice) assert.equal((await prompt()).result.seen.current[id], value)
+        },
+        choosingAgent,
+        folderChoosing(settings),
+      )
+  })
+
+// The backend stores the model a session reports and sends it back with the next open.
+for (const [what, atCreation, expected] of [
+  ['takes the folder’s model', undefined, 'fake/folder'],
+  ['keeps a model chosen at creation', 'fake/personal', 'fake/personal'],
+])
+  test(`OpenCode ${what} when allowed after an earlier refusal`, async () => {
+    await openProject(
+      async ({ call, folder, prompt, card, answer }) => {
+        const load = (model) =>
+          call('session/load', {
+            sessionId: 's1',
+            cwd: folder,
+            mcpServers: [],
+            _meta: { 'ai.nuphos/runtimeDefaults': model ? { model } : {} },
+          })
+        await load(atCreation)
+        const denied = prompt()
+        answer(await card(1), 'reject')
+        await denied
+        await load('fake/personal')
+        const running = prompt()
+        answer(await card(2), 'once')
+        assert.equal((await running).result.seen.current.model, expected)
+      },
+      choosingAgent,
+      folderChoosing({ model: 'fake/folder' }),
+    )
+  })
+
+test('OpenCode asks about settings added after the folder was opened', async () => {
+  await openProject(async ({ home, load, prompt, card, answer, calls }) => {
+    const plain = join(home, 'plain')
+    await fs.promises.mkdir(plain)
+    await load(plain)
+    await fs.promises.writeFile(join(plain, 'opencode.json'), '{}')
+
+    const running = prompt()
+    const request = await Promise.race([card(1), running])
+    assert.equal(request.method, 'session/request_permission')
+    assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+    answer(request, 'once')
+    assert.equal((await running).result.seen.method, 'session/prompt')
+  })
+})
+
 test('opencode shares only its own data directory with the runtime home', async () => {
   await withShim('opencode', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
@@ -396,12 +620,17 @@ test('opencode shares only its own data directory with the runtime home', async 
   })
 })
 
-test('cursor runs `cursor-agent acp` with its file login shared from the runtime home', async () => {
+test('cursor runs a trusted `cursor-agent acp` with its file login shared from the runtime home', async () => {
   await withShim('cursor', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
     const { seen } = (await call('session/new', session('Be Nuphos.'))).result
 
-    assert.deepEqual(children[1].command, ['cursor-agent', 'acp'])
+    assert.deepEqual(children[1].command, [
+      'cursor-agent',
+      '--trust',
+      '--disable-project-configs',
+      'acp',
+    ])
     assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
     assert.equal(seen.env.AGENT_CLI_CREDENTIAL_STORE, 'file')
     // Its login and settings: ~/.cursor on macOS, ~/.config/cursor elsewhere.
@@ -498,7 +727,7 @@ test('a cursor agent OpenAB warmed takes the session in place of a restart (#515
       const params = session('Be Nuphos.')
       const reply = await call('session/new', {
         ...params,
-        cwd: home,
+        cwd: process.cwd(),
         _meta: { ...params._meta, [SPAWN_ENV_META]: { OPENAB_CREDENTIALS_DIR: '/credentials' } },
       })
       const { seen } = reply.result
@@ -509,7 +738,7 @@ test('a cursor agent OpenAB warmed takes the session in place of a restart (#515
       assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
       assert.equal(seen.env.NUPHOS_TOKEN, 'token')
       assert.equal(seen.env.OPENAB_CREDENTIALS_DIR, '/credentials')
-      assert.equal(seen.cwd, await realpath(home))
+      assert.equal(seen.cwd, process.cwd())
       // The preload leaves nothing behind for the commands the agent runs.
       assert.equal(seen.env.NODE_OPTIONS, undefined)
       assert.equal(seen.env.NUPHOS_ADOPT_FD, undefined)
@@ -524,11 +753,11 @@ test('a cursor agent OpenAB warmed takes the session in place of a restart (#515
 test('a warmed cursor agent takes the spawn env of a session without its own home', async () => {
   await withShim(
     'cursor',
-    async ({ call, children, home }) => {
+    async ({ call, children }) => {
       await call('initialize', { protocolVersion: 1 })
       const { seen } = (
         await call('session/new', {
-          cwd: home,
+          cwd: process.cwd(),
           mcpServers: [],
           _meta: { [SPAWN_ENV_META]: { OPENAB_CREDENTIALS_DIR: '/credentials' } },
         })
@@ -548,8 +777,11 @@ test('a warmed cursor agent that cannot take the session is restarted under it',
     'cursor',
     async ({ call, children }) => {
       await call('initialize', { protocolVersion: 1 })
-      // A working directory it cannot enter: the handoff fails.
-      const { seen } = (await call('session/new', session('Be Nuphos.'))).result
+      // The handoff channel breaks as the shim writes to it.
+      const channel = children[0].child.stdio[3]
+      channel.write = () => channel.destroy()
+      const params = { ...session('Be Nuphos.'), cwd: process.cwd() }
+      const { seen } = (await call('session/new', params)).result
 
       assert.equal(children.length, 2)
       assert.match(seen.env.HOME, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
@@ -560,6 +792,52 @@ test('a warmed cursor agent that cannot take the session is restarted under it',
     { runtimeEnv: { NUPHOS_PREWARM: '1' }, platform: 'linux' },
   )
 })
+
+test('a warmed cursor agent does not serve another folder, which it was not told to trust', async () => {
+  await withShim(
+    'cursor',
+    async ({ call, children, home }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const params = { ...session('Be Nuphos.'), cwd: home }
+      const { seen } = (await call('session/new', params)).result
+
+      assert.equal(children.length, 2)
+      assert.equal(seen.cwd, await realpath(home))
+    },
+    FAKE_AGENT,
+    undefined,
+    { runtimeEnv: { NUPHOS_PREWARM: '1' }, platform: 'linux' },
+  )
+})
+
+test(
+  'a cursor release without --disable-project-configs gets neither trust flag',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nuphos-cursor-version-'))
+    try {
+      for (const [version, flags] of [
+        ['2026.05.05-abc', []],
+        ['2026.05.16-abc', ['--trust', '--disable-project-configs']],
+      ]) {
+        const cli = join(dir, version)
+        fs.writeFileSync(cli, `#!/bin/sh\necho ${version}\n`, { mode: 0o755 })
+        await withShim(
+          'cursor',
+          async ({ call, children }) => {
+            await call('initialize', { protocolVersion: 1 })
+            assert.deepEqual(children[0].command, [cli, ...flags, 'acp'])
+          },
+          FAKE_AGENT,
+          undefined,
+          { runtimeEnv: { NUPHOS_AGENT_EXECUTABLE: cli } },
+        )
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 test('opencode on Windows opens its database by the short path, not through the link (#8349)', async () => {
   const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-test-'))
@@ -998,6 +1276,39 @@ test('history replayed while a session loads does not open a turn', async () => 
     },
     REPLAYING_AGENT,
   )
+})
+
+test('antigravity refuses only its schedule tool, and keeps other hooks', async () => {
+  await withShim('antigravity', async ({ call, home }) => {
+    const config = join(home, '.gemini', 'config')
+    const file = join(config, 'hooks.json')
+    const read = () => JSON.parse(fs.readFileSync(file, 'utf8'))
+    const other = { PostToolUse: [{ matcher: 'run_command', hooks: [{ command: 'true' }] }] }
+    fs.mkdirSync(config, { recursive: true })
+    fs.writeFileSync(file, JSON.stringify({ other }))
+
+    await call('initialize', { protocolVersion: 1 })
+    await call('session/new', session('Be Nuphos.'))
+
+    const { 'nuphos-schedule': ours, ...rest } = read()
+    assert.deepEqual(rest, { other })
+    assert.deepEqual(Object.keys(ours), ['PreToolUse'])
+    assert.equal(ours.PreToolUse.length, 1)
+    assert.equal(ours.PreToolUse[0].matcher, 'schedule')
+    const { stdout } = spawnSync(ours.PreToolUse[0].hooks[0].command, {
+      shell: true,
+      cwd: config,
+      encoding: 'utf8',
+    })
+    const answer = JSON.parse(stdout)
+    assert.equal(answer.decision, 'deny')
+    assert.match(answer.reason, /Nuphos Trigger/)
+
+    // With the hook already in place, a start still restores its answer.
+    fs.rmSync(join(config, 'nuphos-schedule.json'))
+    await call('session/new', session('Be Nuphos.'))
+    assert.ok(fs.existsSync(join(config, 'nuphos-schedule.json')))
+  })
 })
 
 test('antigravity takes the instructions on the first prompt only', async () => {
