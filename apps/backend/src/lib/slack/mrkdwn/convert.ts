@@ -14,8 +14,8 @@ const PAIRING_LIMIT = 2_000_000
 const OPENER = /^(?:\*+[^\s*]|_+[^\s_]|~+[^\s~])/
 const WORD_END = /[\p{L}\p{N}]$/u
 
-// Pairs emphasis markers up to PAIRING_LIMIT; past it they stay as written.
-// Links, code and mentions are read the same either way.
+// Pairs emphasis markers up to PAIRING_LIMIT; past it the whole message is sent
+// as written, through the fallback in `toSlackMrkdwn`.
 class BoundedTokenizer extends Tokenizer {
   private read = 0
 
@@ -27,7 +27,7 @@ class BoundedTokenizer extends Tokenizer {
     find: () => T | undefined,
   ): T | undefined {
     if (!OPENER.test(src) || (src.startsWith('_') && WORD_END.test(prevChar))) return find()
-    if (this.read >= PAIRING_LIMIT) return undefined
+    if (this.read >= PAIRING_LIMIT) throw new Error('emphasis pairing limit reached')
     this.read += src.length
     const token = find()
 

@@ -344,20 +344,24 @@ describe('toSlackMrkdwn — fail-safe', () => {
   })
 })
 
-// Synthetic stand-in for the reported message: same shape (mention, CJK prose
-// with full-width punctuation, a bullet list with bold leads, bold mid-sentence,
-// several inline links in one paragraph), none of its content or identifiers.
 describe('toSlackMrkdwn — unpaired markers', () => {
   const rest = '**bold** <@U123> [docs](https://example.com)'
 
   test.each(['*a ', '_a ', '~~a ', '***a ', '*_a ', '**a* '])(
-    'many %p in one paragraph leave later markers as written, and links and mentions work',
+    'a message with many %p is sent as written',
     (unit) => {
-      expect(toSlackMrkdwn(unit.repeat(4_000) + rest)).toEndWith(
-        '**bold** <@U123> <https://example.com|docs>',
+      expect(toSlackMrkdwn(unit.repeat(4_000) + rest)).toBe(
+        `${unit.repeat(4_000)}**bold** &lt;@U123&gt; [docs](https://example.com)`,
       )
     },
   )
+
+  test.each([
+    ['**https://e.co/x**`<@U2>`', '**https://e.co/x**`&lt;@U2&gt;`'],
+    ['**https://e.co/x**\\<@U2>', '**https://e.co/x**\\&lt;@U2&gt;'],
+  ])('a bold link after many markers: %p', (text, expected) => {
+    expect(toSlackMrkdwn('*a '.repeat(6_000) + text)).toEndWith(expected)
+  })
 
   test('a long post with ordinary formatting is converted to its end', () => {
     const line = 'Set **name** and *kind* in `a_b`, 2 * 3, ~~old~~, get_user_name.\n'
@@ -369,6 +373,9 @@ describe('toSlackMrkdwn — unpaired markers', () => {
   })
 })
 
+// Synthetic stand-in for the reported message: same shape (mention, CJK prose
+// with full-width punctuation, a bullet list with bold leads, bold mid-sentence,
+// several inline links in one paragraph), none of its content or identifiers.
 describe('toSlackMrkdwn — reported-message regression fixture', () => {
   const SOURCE = [
     '可以，<@U123ABC>。把檔案丟進這個 thread（PDF / Markdown 都行）我就能接手，流程大致是：',
