@@ -3,9 +3,12 @@
 // Node refuses to spawn that way (EINVAL). The turn is a teammate's in Desktop's own directory
 // layout, whose database link is longer than the path Windows allows by default (#8349), and the
 // conversation last ran on a runtime that was since removed, so its links lead nowhere.
+// The model is a stub on this computer: a live free model fails the check once its quota is used up.
 // Usage: node windows-npm-opencode-turn.ts <agent-cli-find module> <acp-shim.mjs>
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
@@ -23,7 +26,28 @@ const cli = findAgentCli('opencode', process.env)
 console.log(`findAgentCli: ${cli}`)
 if (!cli || cli.toLowerCase().endsWith('.cmd')) throw new Error('no spawnable OpenCode found')
 
-// Desktop's shimEnv: an empty home of its own, so no login; OpenCode's free models need none.
+// An OpenAI-compatible model that always answers pong.
+const model = createServer((request, response) => {
+  if (!request.url?.endsWith('/chat/completions')) return void response.writeHead(404).end()
+  const chunk = (delta: object, finishReason: string | null) =>
+    `data: ${JSON.stringify({
+      id: 'stub',
+      object: 'chat.completion.chunk',
+      created: 0,
+      model: 'pong',
+      choices: [{ index: 0, delta, finish_reason: finishReason }],
+    })}\n\n`
+
+  response.writeHead(200, { 'content-type': 'text/event-stream' })
+  response.end(
+    `${chunk({ role: 'assistant', content: 'pong' }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`,
+  )
+})
+
+await new Promise<void>((resolve) => model.listen(0, '127.0.0.1', resolve))
+const { port } = model.address() as AddressInfo
+
+// Desktop's shimEnv: an empty home of its own, so no login.
 const home = mkdtempSync(path.join(os.tmpdir(), 'nuphos-opencode-home-'))
 const openabHome = path.join(home, 'users', '0'.repeat(24), 'openab-home-opencode')
 
@@ -41,7 +65,16 @@ const shim = spawn(process.execPath, [path.resolve(shimPath), 'opencode'], {
     USERPROFILE: openabHome,
     NUPHOS_AGENT_EXECUTABLE: cli,
     NUPHOS_AGENT_HOME: home,
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({ model: process.env.OPENCODE_MODEL }),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({
+      model: 'stub/pong',
+      provider: {
+        stub: {
+          npm: '@ai-sdk/openai-compatible',
+          options: { baseURL: `http://127.0.0.1:${port}/v1`, apiKey: 'stub' },
+          models: { pong: {} },
+        },
+      },
+    }),
   },
   stdio: ['pipe', 'pipe', 'inherit'],
   windowsHide: true,
@@ -100,6 +133,9 @@ const { stopReason } = await request('session/prompt', {
 
 clearTimeout(timer)
 shim.kill()
+model.close()
+model.closeAllConnections()
 console.log(`stopReason: ${stopReason}\nreply: ${reply}`)
-if (stopReason !== 'end_turn' || !reply.trim()) throw new Error('the first turn did not finish')
+if (stopReason !== 'end_turn' || reply.trim() !== 'pong')
+  throw new Error('the first turn did not finish')
 console.log('the first turn finished')
