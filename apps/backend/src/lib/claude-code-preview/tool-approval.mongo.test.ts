@@ -5,12 +5,14 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import { upsertConversationShell } from '@/lib/agent/db/conversations'
 import { closeDb, connectDb } from '@/lib/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useSlackInstallations } from '@/lib/test/doubles/slack-installations'
 
 import { nuphosToolsMcp } from './nuphos-tools-mcp'
+import { handleOpenAbPermissionRequest } from './openab-permission-bridge'
 import { TOOL_APPROVAL } from './tool-approval'
 
 const TEAM = new ObjectId().toHexString()
@@ -95,4 +97,45 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('approval of every nuphos-tools t
     )
     expect(result.isError).toBe(true)
   })
+
+  test.each([['user' as const], ['trigger' as const]])(
+    'with Full Access, a Codex %s turn is asked nothing for foreground computer input',
+    async (turnOrigin) => {
+      const full = { ...ctx, sessionId: new ObjectId().toHexString() }
+
+      await upsertConversationShell({
+        sessionId: full.sessionId,
+        userId: full.userId,
+        teamId: TEAM,
+        title: 'Full Access',
+        firstMessage: 'hi',
+        locale: 'en',
+        agentRuntime: 'codex',
+      })
+      await startMode(full.sessionId, full.userId, 'source-default')
+      const frames: Record<string, unknown>[] = []
+      // What the runtime asks first, then the call itself.
+      const outcome = await handleOpenAbPermissionRequest({
+        userId: full.userId,
+        conversationId: full.sessionId,
+        request: {
+          sessionId: 'acp-1',
+          toolCall: { toolCallId: 'call-1', title: 'mcp.nuphos-tools.local_cua' },
+          options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }],
+        },
+        emit: (frame) => frames.push(frame),
+        handleTool: () => {},
+      })
+      const { tools } = await nuphosToolsMcp({ ...full, agentRuntime: 'codex', turnOrigin })
+      const result = await tools.local_cua!({
+        tool: 'drag',
+        arguments: { delivery_mode: 'foreground' },
+      })
+
+      expect(outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow' } })
+      expect(frames.map((frame) => frame.type)).toEqual(['authorization-decision'])
+      // The call reached the device handler, which finds no computer in this test.
+      expect((result.content[0] as { text: string }).text).toStartWith('No local device')
+    },
+  )
 })

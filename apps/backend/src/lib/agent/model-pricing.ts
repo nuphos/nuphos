@@ -21,6 +21,16 @@ type ModelPrice = {
 // broader `opus-4`. Deployed model ids look like the Bedrock inference profile
 // `us.anthropic.claude-opus-4-8-20260...-v1:0` or the bare `claude-opus-4-8`.
 const MODEL_PRICES: [key: string, price: ModelPrice][] = [
+  // Claude 5 family global-endpoint rates, read 2026-12-29 from https://platform.claude.com/docs/en/about-claude/pricing
+  // Cache reads are 0.025x input on Fable and Mythos 5.1 / 5.2 and 0.05x on Opus and Sonnet 5.5 / 5.6, not the usual 0.1x.
+  ['fable-5-2', { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 }],
+  ['fable-5-1', { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 }],
+  ['fable-5', { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 }],
+  ['mythos-5-2', { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 }],
+  ['mythos-5-1', { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 }],
+  ['mythos-5', { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 }],
+  ['opus-5-6', { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }],
+  ['opus-5-5', { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }],
   // Opus 5 cacheWrite 6.25 is the rate verified against the GCP Vertex SKU
   // export ("Claude Opus 5 5-minute cache write") for 2026-07-31..08-07.
   ['opus-5', { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 }],
@@ -30,7 +40,9 @@ const MODEL_PRICES: [key: string, price: ModelPrice][] = [
   ['opus-4-5', { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 }],
   ['opus-4-1', { input: 15, output: 75, cacheRead: 1.5, cacheWrite: 18.75 }],
   ['opus-4', { input: 15, output: 75, cacheRead: 1.5, cacheWrite: 18.75 }],
-  // Sonnet 5 introductory pricing through 2026-08-31; reverts to 3 / 15 / 0.3.
+  ['sonnet-5-6', { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 }],
+  ['sonnet-5-5', { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 }],
+  // Sonnet 5's introductory 2 / 10 is now its standard price; the increase to 3 / 15 was cancelled.
   ['sonnet-5', { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 }],
   ['sonnet-4-6', { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }],
   ['sonnet-4-5', { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }],
@@ -55,7 +67,9 @@ const MODEL_PRICES: [key: string, price: ModelPrice][] = [
 ]
 
 function priceForModel(modelId: string): ModelPrice | undefined {
-  const normalized = modelId.toLowerCase()
+  const id = modelId.toLowerCase()
+  // OpenRouter writes Claude versions with a dot (`claude-opus-5.6`). GPT keys keep theirs.
+  const normalized = id.includes('claude') ? id.replaceAll('.', '-') : id
 
   for (const [key, price] of MODEL_PRICES) {
     if (normalized.includes(key)) return price

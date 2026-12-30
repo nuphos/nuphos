@@ -527,6 +527,7 @@ test('provider idle cannot close a runtime-owned continuation before its final b
   })
   h.emit({ kind: 'text', text: 'The final ghp_e2eFakeSai' })
   h.emit({ kind: 'status', status: 'idle' })
+  h.emit({ kind: 'complete' })
   h.emit({ kind: 'text', text: 'd0e2eFakeSaid0e2eFakeSaid0 result.' })
   h.emit({
     kind: 'agent',
@@ -534,6 +535,23 @@ test('provider idle cannot close a runtime-owned continuation before its final b
   })
   await Bun.sleep(0)
   expect(seen).toEqual(['status', 'The final ', '[REDACTED:github-token] result.', 'complete'])
+})
+
+test('a usage frame the observer ignores does not split a key', async () => {
+  const seen: string[] = []
+
+  setClaudeCodeAutonomousUpdateHandler((event) => {
+    seen.push(event.update.kind === 'text' ? event.update.text : event.update.kind)
+  })
+  const h = sessionHarness()
+
+  h.emit({ kind: 'status', status: 'active' })
+  h.emit({ kind: 'text', text: 'said ghp_e2eFakeSaid0e2eFakeSai' })
+  h.emit({ kind: 'complete' })
+  h.emit({ kind: 'text', text: 'd0e2eFakeSaid0, end' })
+  h.emit({ kind: 'status', status: 'idle' })
+  await Bun.sleep(0)
+  expect(seen).toEqual(['status', 'said ', '[REDACTED:github-token], end', 'complete'])
 })
 
 test('each closed autonomous segment logs the frame that closed it', async () => {

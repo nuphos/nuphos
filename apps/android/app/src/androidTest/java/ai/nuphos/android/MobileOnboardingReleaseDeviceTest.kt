@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -68,6 +69,9 @@ class MobileOnboardingReleaseDeviceTest {
     @Volatile private var boxState = "running"
     @Volatile private var applied = APPLIED
     @Volatile private var devicePolls = 0
+    /** Claiming makes the account's team, as the backend does; an applied import makes its Bot. */
+    @Volatile private var teamMade = false
+    @Volatile private var botMade = false
     /** How many reads of the face list fail before it is answered, the faces it lists, and how the face change is answered. */
     @Volatile private var facesFailures = 0
     @Volatile private var facesListed = PICKABLE
@@ -138,9 +142,10 @@ class MobileOnboardingReleaseDeviceTest {
 
     /** The backend routes the onboarding uses, with fictional data. */
     private fun answer(method: String, path: String, token: String): Pair<Int, String> = when ("$method $path") {
-        "GET teams" -> 200 to (if (token.startsWith("team-")) """{"teams":[{"id":"6650c0ffee0000000000000a","name":"Hooli","isOwner":true}]}""" else """{"teams":[]}""")
+        "GET teams" -> 200 to (if (teamMade) """{"teams":[{"id":"$NEW_TEAM","name":"My workspace","isOwner":true}]}""" else if (token.startsWith("team-")) """{"teams":[{"id":"6650c0ffee0000000000000a","name":"Hooli","isOwner":true}]}""" else """{"teams":[]}""")
         "GET invitations" -> 200 to (if (token.startsWith("invited-")) """{"invitations":[{"id":"inv"}]}""" else """{"invitations":[]}""")
-        "POST teams" -> 201 to """{"team":{"id":"$NEW_TEAM","name":"My workspace","isOwner":true,"role":"ADMINISTRATOR"}}"""
+        "POST teams" -> (201 to """{"team":{"id":"$NEW_TEAM","name":"My workspace","isOwner":true,"role":"ADMINISTRATOR"}}""").also { teamMade = true }
+        "GET agent/conversations" -> 200 to (if (botMade) """{"conversations":[{"sessionId":"bot-1","title":"Ada"}]}""" else """{"conversations":[]}""")
         // The Box is listed first while it starts, then with OpenCode on it.
         "GET agent/devices" -> 200 to (++devicePolls).let { poll ->
             val state = if (boxState == "running" && poll == 1) "starting" else boxState
@@ -154,7 +159,7 @@ class MobileOnboardingReleaseDeviceTest {
             else 200 to facesListed.joinToString(",", "{\"faces\":[", "]}") { "\"$it\"" }
         "PATCH agent/conversations/bot-1/avatar" -> avatarStatus to (if (avatarStatus == 200) "{}" else """{"error":"That avatar is not available"}""")
         "POST agent/bot-imports/preview" -> 200 to """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"staged"}]}"""
-        "POST agent/bot-imports/batch-1/apply" -> 200 to applied
+        "POST agent/bot-imports/batch-1/apply" -> (200 to applied).also { if (applied == APPLIED) botMade = true }
         "PATCH agent/conversations/bot-1/title" -> 200 to """{"title":"Ada"}"""
         else -> 200 to "{}"
     }
@@ -297,14 +302,18 @@ class MobileOnboardingReleaseDeviceTest {
     }
 
     /** Claimed and named "Ada", with Create the next tap. */
-    private fun claimAndName() {
+    private fun claimAndName(free: Boolean = false) {
         claim()
         // The play takes about fourteen seconds; the computer is polled meanwhile.
         compose.waitUntil(60_000) { enabledButton(app.getString(R.string.onboarding_continue)) }
         compose.onNodeWithTag("onboarding.next").performClick()
         // The Box already has a signed-in runtime, so the required AI step shows it as connected.
         compose.waitUntil(30_000) { count("onboarding.ai.continue") > 0 }
-        compose.onNodeWithTag("onboarding.ai.continue").performClick()
+        if (free) {
+            compose.onNodeWithText(app.getString(R.string.onboarding_ai_connect_another)).performClick()
+            compose.onNodeWithTag("onboarding.ai.none").performScrollTo().performClick()
+            compose.onNodeWithTag("onboarding.ai.nosub.free").assertExists("Someone without a subscription has no way on").performClick()
+        } else compose.onNodeWithTag("onboarding.ai.continue").performClick()
         compose.waitUntil(5_000) { enabledButton(app.getString(R.string.onboarding_claim_create)) }
         compose.onNodeWithTag("onboarding.claim.name").performClick().performTextInput("Ada")
     }
@@ -421,6 +430,68 @@ class MobileOnboardingReleaseDeviceTest {
         compose.waitUntil(20_000) { homeShown() }
         assertFalse(botShown())
         assertTrue("Continue while the Box was starting reached the Bot import: $requests", requests.none { "bot-imports" in it || "agent/conversations" in it })
+    }
+
+    /**
+     * Claiming makes the account's team, so an app closed before the first Bot has one when it opens
+     * again. It returns to the free computer until the onboarding is finished, not to an empty Home.
+     */
+    @Test fun reopeningAfterTheClaimReturnsToTheFreeComputerUntilFinished() {
+        boxState = "creating"
+        claim()
+        compose.waitUntil(30_000) { teamMade }
+        relaunch()
+        val starting = app.getString(R.string.onboarding_claim_title_starting)
+        assertTrue("reopening after the claim left the onboarding for a Home with no Bots: $requests",
+            waitFor(never = ::homeShown) { compose.onAllNodes(hasText(starting)).fetchSemanticsNodes().isNotEmpty() })
+        compose.onNodeWithTag("onboarding.page.4").assertExists()
+        assertEquals("the claimed computer offers a way back into the tour", 0, count("onboarding.back"))
+        assertEquals("the resumed claim made a second workspace: $requests", 1, requests.count { it == "POST teams" })
+        assertEquals("teamId=$NEW_TEAM&limit=1&sort=activity&scope=mine&archived=exclude&bots=true", sent.getValue("GET agent/conversations").first)
+
+        // Once the Bot is made the onboarding is finished, so the next launch goes Home without asking.
+        devicePolls = 0
+        boxState = "running"
+        compose.waitUntil(60_000) { enabledButton(app.getString(R.string.onboarding_continue)) }
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(30_000) { count("onboarding.ai.continue") > 0 }
+        compose.onNodeWithTag("onboarding.ai.continue").performClick()
+        compose.waitUntil(5_000) { enabledButton(app.getString(R.string.onboarding_claim_create)) }
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(30_000) { botShown() }
+        val reads = requests.size
+        relaunch()
+        compose.waitForIdle()
+        assertTrue("a finished onboarding opened again", homeShown())
+        assertEquals("a finished onboarding was checked again: $requests", reads, requests.size)
+    }
+
+    /** Without a subscription the first Bot runs on the free computer's own OpenCode (#8508). */
+    @Test fun withoutASubscriptionTheFirstBotUsesTheFreeOpenCode() {
+        claimAndName(free = true)
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(30_000) { botShown() }
+        for (route in listOf("POST agent/bot-imports/preview", "POST agent/bot-imports/batch-1/apply")) {
+            val query = sent.getValue(route).first
+            for (item in listOf("teamId=$NEW_TEAM", "runtimeId=rt-opencode", "agentRuntime=opencode")) assertTrue("$route lacks $item: $query", item in query)
+        }
+    }
+
+    @Test fun aFirstBotThatFailsCanBeSkipped() {
+        applied = """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"failed","error":"The fixture refused this import."}]}"""
+        claimAndName()
+        compose.onNodeWithTag("onboarding.next").performClick()
+        compose.waitUntil(30_000) { count("onboarding.claim.error") > 0 }
+        // The computer is already theirs, so it is not "I'll use my own computer" any more.
+        val skip = hasTestTag("onboarding.claim.skip") and hasText(app.getString(R.string.onboarding_skip)) and isEnabled()
+        val offered = runCatching { compose.waitUntil(5_000) { compose.onAllNodes(skip).fetchSemanticsNodes().isNotEmpty() } }.isSuccess
+        assertTrue("a first Bot that could not be created left no way out", offered)
+        compose.onNode(skip).performClick()
+        compose.waitUntil(20_000) { homeShown() }
+        assertFalse(botShown())
+        relaunch()
+        compose.waitForIdle()
+        assertTrue("a skipped first Bot opened the onboarding again", homeShown())
     }
 
     @Test fun anImportThatFailsShowsWhyAndCreateCanBeRetried() = importFailsThenRetries(

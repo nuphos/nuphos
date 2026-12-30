@@ -2,7 +2,7 @@
 // #4354); one moved to another agent on that computer keeps it (#5465). All fictional, on a stack of
 // its own: restarting its backend for the sweep touches no other scenario.
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { nuphosSessionHomeEnv } from '../../apps/runtime/image/session-home.mjs'
@@ -158,6 +158,12 @@ try {
   // A process a turn left running, as a dev server or an agent's children: archiving ends the
   // archived Task's, not another Task's.
   const archivedLeftover = leftover(target.home)
+  // As Go leaves its module cache; the sweep has to remove it too.
+  const module = join(target.home, 'go', 'pkg', 'mod', 'example@v1')
+
+  mkdirSync(module, { recursive: true })
+  writeFileSync(join(module, 'main.go'), '')
+  chmodSync(module, 0o555)
   const otherLeftover = leftover(control.home)
 
   // Work done on Claude Code, then the Task moves to Codex on the same computer (#5465).

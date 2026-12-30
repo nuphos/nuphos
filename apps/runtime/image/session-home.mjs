@@ -240,7 +240,8 @@ function nuphosKeepSessionHome(root, home) {
 
 // Self-contained (its source is run as the sweep process): removes the direct
 // children of `root` named like a session home that no process uses and
-// where nothing in the tree changed within `idleMs`.
+// where nothing in the tree changed within `idleMs`. Under disk pressure it
+// also removes rebuildable directories from homes idle for `trimIdleMs`.
 export async function nuphosSweepSessionHomes(root, options = {}) {
   const fs = await import('node:fs/promises')
   const path = await import('node:path')
@@ -248,6 +249,7 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
   const { execFile } = await import('node:child_process')
   const { randomUUID } = await import('node:crypto')
   const { now = Date.now(), idleMs = 7 * 24 * 60 * 60 * 1000, pauseMs = 20 } = options
+  const { trimIdleMs = 6 * 60 * 60 * 1000 } = options
   const cutoff = now - idleMs
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   try {
@@ -295,14 +297,14 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
   // Everything removed must sit on the root's own filesystem: a home holding
   // a mount (bind mount, volume, disk image, network share) is kept whole.
   const dev = (await fs.lstat(root).catch(() => null))?.dev
-  // True when anything in the tree changed after the cutoff, cannot be read,
+  // True when anything in the tree changed after `since`, cannot be read,
   // or is on another filesystem.
-  const fresh = async (dir) => {
+  const fresh = async (dir, since = cutoff) => {
     for (const stack = [dir]; stack.length;) {
       const at = stack.pop()
       const stat = await fs.lstat(at).catch(() => null)
       if (!stat) continue
-      if (stat.mtimeMs > cutoff || stat.dev !== dev) return true
+      if (stat.mtimeMs > since || stat.dev !== dev) return true
       if (!stat.isDirectory()) continue
       const names = await fs.readdir(at).catch(() => null)
       if (!names) return true
@@ -324,16 +326,104 @@ export async function nuphosSweepSessionHomes(root, options = {}) {
     } else await fs.unlink(at)
     if (++count % 200 === 0) await sleep(pauseMs)
   }
+  // On a disk over 80% full, a home idle for 6 hours also loses what can be
+  // downloaded or built again. Checkouts, credentials and other files stay.
+  const caches = ['.npm/_cacache', '.bun/install/cache', '.cargo/registry'].concat(
+    ['electron', 'electron-builder', 'puppeteer', 'yarn', 'node'].map((name) => `.cache/${name}`),
+  )
+  const lockfiles = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb']
+  // Cargo's `target`, by the signature of https://bford.info/cachedir/ it writes there.
+  // Python environments and installed tools carry that signature too, so it is not enough.
+  const cargoTarget = async (dir) =>
+    (await fs.readFile(path.join(dir, 'CACHEDIR.TAG'), 'utf8').catch(() => '')).startsWith(
+      'Signature: 8a477f597d28d172789f06886806bc55',
+    )
+  // True when a checkout sits at or below `dir`, or part of it cannot be listed.
+  const holdsCheckout = async (dir) => {
+    for (const stack = [dir]; stack.length;) {
+      const at = stack.pop()
+      const entries = await fs.readdir(at, { withFileTypes: true }).catch(() => null)
+      if (!entries || entries.some((entry) => entry.name === '.git')) return true
+      for (const entry of entries) if (entry.isDirectory()) stack.push(path.join(at, entry.name))
+    }
+    return false
+  }
+  // False for anything a checkout tracks, and when git cannot say.
+  const untracked = async (home, dir) => {
+    for (let at = path.dirname(dir); at.startsWith(home); at = path.dirname(at)) {
+      if (!(await fs.lstat(path.join(at, '.git')).catch(() => null))) continue
+      const git = ['-c', 'core.fsmonitor=false', '-C', path.dirname(dir), 'ls-files', '-z']
+      return (await run('git', [...git, '--', path.basename(dir)])) === ''
+    }
+    return true
+  }
+  const rebuildable = async (home) => {
+    const found = []
+    for (const stack = [home]; stack.length;) {
+      const at = stack.pop()
+      const entries = await fs.readdir(at, { withFileTypes: true }).catch(() => [])
+      const files = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name))
+      for (const entry of entries) {
+        if (!entry.isDirectory() || entry.name === '.git') continue
+        const child = path.join(at, entry.name)
+        const relative = path.relative(home, child)
+        // Dot directories hold what tools installed for themselves (`bun add -g` and
+        // `yarn global add` leave a lockfile there too): only the listed caches go.
+        const project = !relative.startsWith('.')
+        if (caches.includes(relative)) found.push(child)
+        else if (
+          project &&
+          entry.name === 'target' &&
+          files.has('Cargo.toml') &&
+          (await cargoTarget(child))
+        )
+          found.push(child)
+        else if (entry.name !== 'node_modules') stack.push(child)
+        else if (project && lockfiles.some((name) => files.has(name))) found.push(child)
+      }
+    }
+    return found
+  }
+  const trim = async (home) => {
+    const idleSince = now - trimIdleMs
+    if ((await fresh(home, idleSince)) || used(await processes(), home, home)) return
+    for (const dir of await rebuildable(home)) {
+      // A session opening this home touches it.
+      if ((await fs.lstat(home)).mtimeMs > idleSince) return
+      if ((await holdsCheckout(dir)) || !(await untracked(home, dir))) continue
+      // Moved out under a name of its own, so the next sweep finishes a removal cut
+      // short. The parent keeps its age, or trimming would restart the week.
+      const parent = path.dirname(dir)
+      const { atime, mtime } = await fs.lstat(parent)
+      const aside = `${home}.trim-${Date.now()}-${randomUUID()}`
+      await fs.rename(dir, aside)
+      await fs.utimes(parent, atime, mtime)
+      await remove(aside)
+    }
+  }
+  const diskFull = async () => {
+    const disk = await fs.statfs(root).catch(() => null)
+    const taken = disk && disk.blocks - disk.bfree
+    return Boolean(disk) && taken / (taken + disk.bavail) > 0.8
+  }
+  const underPressure = options.diskFull ?? (await diskFull())
   // <sha256(session)>[.<sha256(actor)>], or one a reclaim left set aside.
   const homeName = /^[0-9a-f]{64}(\.[0-9a-f]{64})?(\.reclaim-\d+-[0-9a-f-]+)?$/
+  // What a trim moved out: already judged rebuildable, so removed at once.
+  const trimmedName = /^[0-9a-f]{64}(\.[0-9a-f]{64})?\.trim-\d+-[0-9a-f-]+$/
   const removed = []
   for (const entry of await fs.readdir(root, { withFileTypes: true }).catch(() => [])) {
+    if (entry.isDirectory() && trimmedName.test(entry.name))
+      await remove(path.join(root, entry.name)).catch(() => {})
     // Dirent types come from lstat, so a symlink named like a home is skipped.
     if (!entry.isDirectory() || !homeName.test(entry.name)) continue
     const dir = path.join(root, entry.name)
     const home = path.join(root, entry.name.replace(/\.reclaim-.*$/, ''))
     try {
-      if ((await fresh(dir)) || used(await processes(), dir, home)) continue
+      if ((await fresh(dir)) || used(await processes(), dir, home)) {
+        if (underPressure && dir === home) await trim(home)
+        continue
+      }
       // Set aside, then look again: a session that starts now gets a fresh
       // home, and one that started during the scan keeps this one.
       const aside = dir === home ? `${home}.reclaim-${Date.now()}-${randomUUID()}` : dir

@@ -5,7 +5,7 @@ import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 
-import { date, money, planDetail, statusTone } from './billingPresentation'
+import { atVcpuLimit, date, money, planDetail, statusTone } from './billingPresentation'
 import { BOX_PLANS } from './boxPresentation'
 
 import type { OpenBilling } from './billing'
@@ -69,6 +69,7 @@ export function BillingButton({
     </Button>
   )
 }
+/** Red once the plan is used up; amber while only the next computer doesn't fit. */
 export function LimitCallout({
   billing,
   isAdmin,
@@ -84,10 +85,23 @@ export function LimitCallout({
   admin: string | null
 }) {
   const next = BOX_PLANS.find(({ vcpus }) => vcpus > (usage.limitVcpus ?? 0))
+  const atLimit = atVcpuLimit(usage.usedVcpus, usage.limitVcpus)
 
   return (
-    <section className="flex flex-col gap-2.5 rounded-[10px] border border-warning/35 bg-warning/[0.08] p-4 text-[13px]">
-      <p className="flex items-center gap-2 font-semibold text-warning">
+    <section
+      className={clsx(
+        'flex flex-col gap-2.5 rounded-[10px] border p-4 text-[13px]',
+        atLimit
+          ? 'border-status-danger/35 bg-status-danger/[0.08]'
+          : 'border-warning/35 bg-warning/[0.08]',
+      )}
+    >
+      <p
+        className={clsx(
+          'flex items-center gap-2 font-semibold',
+          atLimit ? 'text-status-danger' : 'text-warning',
+        )}
+      >
         <AlertTriangle size={16} />
         {message}
       </p>
@@ -142,13 +156,20 @@ export function InUse({
 }) {
   const used = usage.usedVcpus ?? 0
   const limit = usage.limitVcpus ?? 0
+  const atLimit = atVcpuLimit(usage.usedVcpus, usage.limitVcpus)
 
   return (
     <>
       <div className="flex items-center justify-between text-[13px]">
         <h2 className="font-semibold text-main">{t('In use now')}</h2>
         <span className="text-tertiary">
-          <span className={clsx('font-semibold', blocked ? 'text-warning' : 'text-main')}>
+          <span
+            className={clsx(
+              'font-semibold',
+              atLimit && 'text-status-danger',
+              !atLimit && (blocked ? 'text-warning' : 'text-main'),
+            )}
+          >
             {usage.usedVcpus ?? '—'}
           </span>{' '}
           {t('of {limit} vCPU running', { limit })}
@@ -156,7 +177,11 @@ export function InUse({
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
         <div
-          className={clsx('h-full rounded-full', blocked ? 'bg-warning' : 'bg-action-primary')}
+          className={clsx(
+            'h-full rounded-full',
+            atLimit && 'bg-status-danger',
+            !atLimit && (blocked ? 'bg-warning' : 'bg-action-primary'),
+          )}
           style={{ width: `${String(Math.min(100, limit ? (used / limit) * 100 : 0))}%` }}
         />
       </div>

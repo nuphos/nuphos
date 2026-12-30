@@ -200,11 +200,11 @@ function errorResponseSummary(error: Record<string, unknown>): Record<string, Pr
       const status = nested.status
       const message = nested.message ?? parsed.message
 
-      if (typeof code === 'string') summary.provider_error_code = truncate(code, 200)
-      if (typeof status === 'string') summary.provider_error_status = truncate(status, 200)
-      if (typeof message === 'string') summary.provider_error_message = truncate(message)
+      if (typeof code === 'string') summary.provider_error_code = code
+      if (typeof status === 'string') summary.provider_error_status = status
+      if (typeof message === 'string') summary.provider_error_message = message
     } else {
-      summary.provider_response_body = truncate(responseBody)
+      summary.provider_response_body = responseBody
     }
   }
   const responseHeaders = error.responseHeaders
@@ -222,13 +222,13 @@ function safeUrl(value: unknown): string | undefined {
 
     return `${url.origin}${url.pathname}`
   } catch {
-    return truncate(value, 500)
+    return value
   }
 }
 
 export function normalizeError(error: unknown): Record<string, Primitive> {
   if (error == null) return { error_message: 'Unknown error' }
-  if (typeof error === 'string') return { error_message: truncate(error) }
+  if (typeof error === 'string') return { error_message: error }
 
   const record = isRecord(error) ? error : {}
   const name = error instanceof Error ? error.name : record.name
@@ -238,13 +238,12 @@ export function normalizeError(error: unknown): Record<string, Primitive> {
   const cause = record.cause
 
   const normalized: Record<string, Primitive> = {
-    error_name: typeof name === 'string' ? truncate(name, 200) : 'Error',
-    error_message:
-      typeof message === 'string' && message ? truncate(message) : truncate(describeUnknown(error)),
+    error_name: typeof name === 'string' ? name : 'Error',
+    error_message: typeof message === 'string' && message ? message : describeUnknown(error),
   }
 
   if (error instanceof Error && typeof error.stack === 'string') {
-    normalized.error_stack = truncate(error.stack, 4_000)
+    normalized.error_stack = error.stack
   }
 
   const status =
@@ -272,13 +271,12 @@ export function normalizeError(error: unknown): Record<string, Primitive> {
   if (url) normalized.provider_url = url
 
   if (typeof record.retryable === 'boolean') normalized.retryable = record.retryable
-  if (typeof record.code === 'string') normalized.provider_error_code = truncate(record.code, 200)
+  if (typeof record.code === 'string') normalized.provider_error_code = record.code
   // An unreachable runtime names itself, so a log tells which computer was offline.
   const details = isRecord(record.details) ? record.details : undefined
 
-  if (typeof details?.runtimeId === 'string')
-    normalized.runtime_id = truncate(details.runtimeId, 200)
-  if (typeof details?.deviceId === 'string') normalized.device_id = truncate(details.deviceId, 200)
+  if (typeof details?.runtimeId === 'string') normalized.runtime_id = details.runtimeId
+  if (typeof details?.deviceId === 'string') normalized.device_id = details.deviceId
 
   Object.assign(normalized, errorResponseSummary(record))
 
@@ -287,9 +285,9 @@ export function normalizeError(error: unknown): Record<string, Primitive> {
     const causeCode = cause.code
     const causeMessage = cause.message
 
-    if (typeof causeName === 'string') normalized.cause_name = truncate(causeName, 200)
-    if (typeof causeCode === 'string') normalized.cause_code = truncate(causeCode, 200)
-    if (typeof causeMessage === 'string') normalized.cause_message = truncate(causeMessage)
+    if (typeof causeName === 'string') normalized.cause_name = causeName
+    if (typeof causeCode === 'string') normalized.cause_code = causeCode
+    if (typeof causeMessage === 'string') normalized.cause_message = causeMessage
   }
 
   return normalized

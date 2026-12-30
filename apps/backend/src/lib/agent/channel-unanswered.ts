@@ -128,6 +128,8 @@ async function remindOne(agent: AgentConversation, channelId: string, start: Sta
       targetSessionId: sessionId,
       messageId: randomUUID(),
       locale: agent.metadata?.locale ?? 'en-US',
+      // It may answer there unattended, as the wake it follows could.
+      speaksIn: channelId,
     },
     agent,
     `${unansweredNotice(channel)}\n\n${post}`,

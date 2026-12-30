@@ -502,12 +502,13 @@ final class TableView: PlatformView {
             // A resize then moves one view per column and none of the cells,
             // which AppKit would otherwise resize, re-constrain and redraw.
             let contentWidth = cells.map { $0.size.width + $0.accessoryWidth }.max() ?? 0
-            columnViews[column].applyFrame(CGRect(
+            let columnFrame = CGRect(
                 x: x + layoutMetrics.horizontalCellPadding + Self.offset(of: alignment, in: textWidth - contentWidth),
                 y: 0,
                 width: contentWidth,
                 height: y,
-            ))
+            )
+            columnViews[column].applyFrame(columnFrame)
             for (row, placement) in cells.enumerated() {
                 let space = contentWidth - placement.accessoryWidth - placement.size.width
                 placement.cell.applyFrame(CGRect(
@@ -517,6 +518,14 @@ final class TableView: PlatformView {
                     ),
                     size: placement.size,
                 ))
+                #if canImport(UIKit)
+                    placement.cell.gridCell = CGRect(
+                        x: x - columnFrame.minX,
+                        y: rowOffsets[row],
+                        width: columnWidth,
+                        height: heights[row],
+                    )
+                #endif
             }
             x += columnWidth
         }
@@ -531,9 +540,12 @@ final class TableView: PlatformView {
         }
     }
 
-    /// Keeps Copy Table and Expand within VoiceOver's reach without a title bar.
-    private func updateAccessibilityActions() {
+    /// Has VoiceOver read the cells row by row, where the view tree holds them
+    /// by column, and keeps Copy Table and Expand within its reach without a
+    /// title bar.
+    private func updateAccessibility() {
         #if canImport(UIKit)
+            cellContainer.accessibilityElements = cellViews
             let actions = offersMenu ? [
                 UIAccessibilityCustomAction(name: TableTitleText.copyTable) { [weak self] _ in
                     self?.copyTable()
@@ -583,7 +595,7 @@ final class TableView: PlatformView {
             metrics: layoutMetrics,
         )
         updateSelectionGroup()
-        updateAccessibilityActions()
+        updateAccessibility()
 
         widths = cellManager.widths
         heights = cellManager.heights

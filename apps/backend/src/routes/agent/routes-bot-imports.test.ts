@@ -17,6 +17,7 @@ const caller = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 let member = true
 let reads = 0
 let writes = 0
+let stored: Record<string, unknown> | null = null
 let online = true
 let defaultFails = false
 let ownRuntimes = true
@@ -86,7 +87,7 @@ useDb({
       findOne: async () => {
         reads++
 
-        return null
+        return stored
       },
       updateOne: async () => {
         writes++
@@ -96,7 +97,7 @@ useDb({
     }),
   }),
 })
-const app = new Hono().route('/agent', agent)
+const app = new Hono().route('/agent', agent.mount())
 
 app.onError(errorHandler)
 beforeEach(() => {
@@ -108,6 +109,7 @@ beforeEach(() => {
   placed.length = 0
   reads = 0
   writes = 0
+  stored = null
   signedInAs = {}
 })
 const query = `?teamId=${teamId}&runtimeId=fixture&agentRuntime=codex`
@@ -180,7 +182,7 @@ test.each(['fullAccess', 'permissionMode'])('an apply cannot ask for %s', async 
 })
 
 test('import auth does not gate sibling /agent routes such as device runtime tunnels', async () => {
-  const shared = new Hono().route('/agent', agent).route(
+  const shared = new Hono().route('/agent', agent.mount()).route(
     '/agent',
     new Hono().get('/devices/d/runtime-tunnel', (c) => c.text('tunnel')),
   )
@@ -269,4 +271,38 @@ test('a ZIP over 100 MB is refused with 413, and one of exactly 100 MB reaches t
   expect(exact.status).toBe(400)
   expect(reads).toBe(0)
   expect(writes).toBe(0)
+})
+
+test('the export instructions download as a skill file', async () => {
+  const response = await app.request('/agent/bot-imports/export-skill', {
+    headers: { authorization: 'Bearer fixture' },
+  })
+
+  expect(response.status).toBe(200)
+  expect(response.headers.get('content-disposition')).toBe('attachment; filename="SKILL.md"')
+  expect(await response.text()).toContain('name: grok-bot-export')
+})
+
+test('a staged import is read without a change, and discarded on its own path', async () => {
+  stored = {
+    id: 'b1',
+    teamId,
+    userId: caller,
+    runtimeId: 'fixture',
+    agentRuntime: 'codex',
+    manifest: { bots: [], chats: [] },
+    items: [],
+  }
+  const call = (path: string, method: string) =>
+    app.request(`/agent/bot-imports/${path}${query}`, {
+      method,
+      headers: { authorization: 'Bearer fixture' },
+    })
+  const read = await call('b1', 'GET')
+
+  expect(read.status).toBe(200)
+  expect(await read.json()).toMatchObject({ id: 'b1', running: false })
+  expect(writes).toBe(0)
+  expect((await call('b1/stage', 'DELETE')).status).toBe(204)
+  expect(writes).toBe(1)
 })

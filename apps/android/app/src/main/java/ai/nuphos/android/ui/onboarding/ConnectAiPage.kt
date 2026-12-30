@@ -74,7 +74,7 @@ internal object OnboardingAi {
      * Hidden from the list until their sign-in works from a phone. Their renderers, strings and tests stay;
      * removing a provider from this set is all it takes to list it again.
      */
-    val hiddenOnMobile = setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax", "copilot", "omp")
+    val hiddenOnMobile = setOf("hermes", "pi", "cursor", "dsh", "minimax", "copilot", "omp")
 
     val providers = NewRuntime.providers - "opencode" - hiddenOnMobile
 
@@ -115,9 +115,10 @@ internal object OnboardingAi {
 private enum class AiStage { List, NoSubscription, ChatGptGuide }
 
 /**
- * Connects an AI subscription on the claimed Box, as iOS: required, with no skip. A provider's sign-in
- * is the one Runtimes already has ([RuntimeSetupSheet]) on a new runtime added to the Box. [onConnected]
- * receives the runtime that signed in, which the first Bot then uses.
+ * Connects an AI subscription on the claimed Box, as iOS: required, with no skip. Someone without a
+ * subscription completes the step with the free computer itself, whose OpenCode ([box]) needs no sign-in.
+ * A provider's sign-in is the one Runtimes already has ([RuntimeSetupSheet]) on a new runtime added to
+ * the Box. [onConnected] receives the runtime that completed the step, which the first Bot then uses.
  */
 @Composable
 internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onLeave: () -> Unit, onConnected: (AgentRuntime) -> Unit) {
@@ -184,7 +185,9 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
                     current != null && stage == AiStage.List -> Connected(current,
                         onContinue = { onConnected(current) },
                         onAnother = { already = null })
-                    stage == AiStage.NoSubscription -> NoSubscription(onBack = { stage = AiStage.List })
+                    stage == AiStage.NoSubscription -> NoSubscription(
+                        onFree = { onConnected(box) },
+                        onBack = { stage = AiStage.List })
                     stage == AiStage.ChatGptGuide -> ChatGptGuide(
                         onOpen = { uri.openUri(OnboardingAi.CHATGPT_SETTINGS_URL) },
                         onCopyNote = {
@@ -302,13 +305,16 @@ private fun Connected(runtime: AgentRuntime, onContinue: () -> Unit, onAnother: 
     }
 }
 
-/** Information only, with no link to a provider: Google Play's Payments policy. */
+/** The way on without a subscription. No link to a provider: Google Play's Payments policy. */
 @Composable
-private fun NoSubscription(onBack: () -> Unit) {
+private fun NoSubscription(onFree: () -> Unit, onBack: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.testTag("onboarding.ai.nosub")) {
         TourHeader(stringResource(R.string.onboarding_ai_nosub_title), stringResource(R.string.onboarding_ai_nosub_detail))
         Spacer(Modifier.size(4.dp))
-        PrimaryButton(stringResource(R.string.onboarding_ai_nosub_back), onBack, Modifier.testTag("onboarding.ai.nosub.back"))
+        PrimaryButton(stringResource(R.string.onboarding_ai_nosub_free), onFree, Modifier.testTag("onboarding.ai.nosub.free"))
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().testTag("onboarding.ai.nosub.back")) {
+            Text(stringResource(R.string.onboarding_ai_nosub_back), color = TourColors.muted)
+        }
     }
 }
 

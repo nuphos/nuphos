@@ -251,6 +251,130 @@ test('a Windows path inside a sentence is redacted in a key and in encoded JSON'
   }
 })
 
+test('a path at the start of a line or after a tab is redacted in encoded text', () => {
+  const paths = [
+    '/Users/jdoe/app/main.js',
+    '/home/jdoe/app/main.js',
+    '/var/lib/jdoe/data',
+    'file:///Users/jdoe/app/main.js',
+    'C:\\Users\\jdoe\\app\\main.js',
+    'D:\\work\\jdoe\\main.js',
+  ]
+
+  for (const path of paths) {
+    for (const lead of ['\n', '\t', '\r\n']) {
+      let text = `failed:${lead}${path}`
+
+      for (let depth = 0; depth < 3; depth += 1) {
+        text = JSON.stringify(text)
+        assert.doesNotMatch(redactedException(new Error(text)).message, /jdoe/)
+      }
+    }
+  }
+})
+
+test('secrets and ids after an encoded line break, tab or color code are redacted', () => {
+  // Made-up values; the second of each pair is what must not be sent.
+  const cases = [
+    ['password=fake-hunter22', 'hunter22'],
+    ['token: fake-hunter22', 'hunter22'],
+    ['Authorization: fake-credential', 'fake-credential'],
+    ['Bearer fake.bearer.value', 'bearer.value'],
+    ['Basic ZmFrZTpmYWtlZmFrZQ==', 'ZmFrZTpm'],
+    ['AKIAFAKEFAKEFAKE1234', 'FAKEFAKE'],
+    ['eyJmYWtlZmFrZQ.ZmFrZWZha2U.ZmFrZXNpZw', 'ZmFrZXNp'],
+    ['sk-fakefakefake123', 'fakefake'],
+    ['postgres://fake:hunter22@db.invalid/x', 'hunter22'],
+    ['arn:aws:iam::123456789012:role/fake-role', 'fake-role'],
+    ['01234567-89ab-cdef-0123-456789abcdef', '89ab-cdef'],
+    ['0123456789abcdef01234567', '89abcdef'],
+  ]
+
+  for (const [text, secret] of cases) {
+    for (const lead of [
+      '\\n',
+      '\\t',
+      '\\r\\n',
+      '\u001B[31m',
+      '\u001B[0;1m',
+      '\u001B[m',
+      '\u001B[0;m',
+      '\u001B[38:5:1m',
+      '\u009B31m',
+      '\u001B[K',
+      '\u001B(B',
+    ]) {
+      let encoded = `failed:${lead}${text}`
+
+      for (let depth = 0; depth < 3; depth += 1) {
+        const { message } = redactedException(new Error(encoded))
+
+        assert.ok(!message.includes(secret), message)
+        encoded = JSON.stringify(encoded)
+      }
+    }
+  }
+})
+
+test('a terminal code between a field and its value does not hide the value', () => {
+  for (const text of ['password=\u001B[38;5;1mfake-hunter22', 'Bearer \u001B[31mfake-hunter22']) {
+    assert.doesNotMatch(redactedException(new Error(text)).message, /hunter22/)
+    assert.doesNotMatch(sanitizeReportText(text), /hunter22/)
+  }
+})
+
+test('a folder name that reads as a written escape stays part of its path', () => {
+  const { message } = redactedException(new Error('open D:\\echo\\jdoe.txt'))
+
+  assert.doesNotMatch(message, /jdoe/)
+})
+
+const shownMessage = (text: string) => redactedException(new Error(text)).message
+
+test('text that only looks like a terminal code is shown as written', () => {
+  for (const text of ['pattern ^[Pp]ath', 'a\\x0fb', 'list\\e[0]', 'tail \u000F x']) {
+    assert.equal(shownMessage(text), text)
+    assert.equal(shownMessage(`${text} token=fake-hunter22`), `${text} token=[redacted]`)
+  }
+})
+
+test('color codes stay when there is nothing more to mask without them', () => {
+  const text = '\u001B[31mfailed\u001B[0m to start'
+
+  assert.equal(shownMessage(text), text)
+})
+
+test('a color sequence without its escape character does not hide a field', () => {
+  for (const lead of ['[31m', '[m', '[0;1m', '[;m']) {
+    assert.doesNotMatch(shownMessage(`${lead}token=fake-hunter22`), /hunter22/)
+  }
+})
+
+test('a terminal code inside a value does not leave part of it readable', () => {
+  for (const code of ['\u001B[31m', '\\u001b[0m', '[0m']) {
+    assert.doesNotMatch(shownMessage(`token=fake${code}hunter22`), /hunter22/)
+    assert.doesNotMatch(shownMessage(`postgres://u:fake${code}hunter22@db.invalid/x`), /hunter22/)
+  }
+})
+
+test('a path after a terminal color code is redacted', () => {
+  const paths = [
+    '/Users/jdoe/app/main.js',
+    '/var/lib/jdoe/data',
+    'file:///Users/jdoe/app/main.js',
+    'D:\\work\\jdoe\\main.js',
+  ]
+
+  for (const path of paths) {
+    let text = `failed: \u001B[31m${path}`
+
+    for (let depth = 0; depth < 3; depth += 1) {
+      assert.doesNotMatch(redactedException(new Error(text)).message, /jdoe/)
+      text = JSON.stringify(text)
+    }
+  }
+})
+
 test('a thrown non-Error value keeps the rest of its JSON, and its fallback', () => {
   const value = { password: 'hunter2', at: new Date(0), count: 2, account: 123456789012 }
   const cyclic: Record<string, unknown> = {}

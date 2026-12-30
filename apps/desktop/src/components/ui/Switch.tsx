@@ -32,8 +32,9 @@ export function Switch({
     >
       <span
         className={clsx(
-          'inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
-          checked ? 'translate-x-[18px]' : 'translate-x-0.5',
+          'inline-block h-4 w-4 rounded-full shadow-sm transition-transform',
+          // The on track is ink, near white in dark, so its thumb takes the sheet color.
+          checked ? 'translate-x-[18px] bg-surface-sheet' : 'translate-x-0.5 bg-white',
         )}
       />
     </button>

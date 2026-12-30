@@ -72,10 +72,12 @@ struct NewBoxTests {
         #expect(!NewBox.resumable(state: "creating"))
 
         #expect(NewBox.deletePath(deviceId: "box-1") == "agent/devices/box-1")
-        #expect(NewBox.deletable(isBox: true, access: "owner"))
-        #expect(!NewBox.deletable(isBox: true, access: "manage"), "only its owner deletes a Box")
-        #expect(!NewBox.deletable(isBox: true, access: "use"))
-        #expect(!NewBox.deletable(isBox: true, access: nil))
-        #expect(!NewBox.deletable(isBox: false, access: "owner"), "a personal computer is not deleted here")
+        #expect(NewBox.deletable(isBox: true, canDelete: true, access: "use"), "an administrator deletes any Box of the team")
+        #expect(!NewBox.deletable(isBox: true, canDelete: false, access: "manage"))
+        #expect(!NewBox.deletable(isBox: false, canDelete: true, access: "owner"), "a personal computer is not deleted here")
+        // A backend from before `canDelete` lets its owner.
+        #expect(NewBox.deletable(isBox: true, canDelete: nil, access: "owner"))
+        #expect(!NewBox.deletable(isBox: true, canDelete: nil, access: "use"))
+        #expect(!NewBox.deletable(isBox: true, canDelete: nil, access: nil))
     }
 }

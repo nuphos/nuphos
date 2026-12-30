@@ -3,8 +3,8 @@ import { z } from 'zod'
 
 import { getSessionBypass } from './auto-mode/store'
 import { FACE_NAME } from './bot-avatars'
-import { faceUnavailable, pickableFaces } from './bot-faces'
-import { botInstructions } from './bot-instructions'
+import { FACE_REFUSED, faceRefusal, faceUnavailable } from './bot-faces'
+import { botInstructions, refusedRewrite } from './bot-instructions'
 import { createBot } from './bots'
 import {
   credentialSourceOf,
@@ -49,11 +49,6 @@ const CREATE_BOT_DESCRIPTION =
   'Pass instructions in the second person, drafted from what they asked for. Returns its session_id.'
 
 const face = z.string().regex(FACE_NAME).optional()
-const FACE_REFUSED = ' A face this team cannot pick is refused with the list it can.'
-const faceRefusal = async (teamId: string | null | undefined, avatar?: string) => ({
-  error: `The face ${String(avatar)} is not available to this team. Pick one from available_faces.`,
-  available_faces: await pickableFaces(teamId),
-})
 
 export function createSessionTools(
   userId: string,
@@ -220,7 +215,12 @@ export function createSessionTools(
           (await getConversation(conversationId, userId, teamId))?.avatar !== avatar
         )
           return faceRefusal(teamId, avatar)
-        if (!(await updateBotSelf(conversationId, userId, teamId, update))) {
+        const saved = await updateBotSelf(conversationId, userId, teamId, update).catch(
+          refusedRewrite,
+        )
+
+        if (saved && 'error' in saved) return saved
+        if (!saved) {
           return {
             error:
               'The Bot could not be updated. It must belong to this person and team; finishing onboarding also requires active setup with no unanswered preference questions.',

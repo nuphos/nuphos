@@ -81,7 +81,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('persisted Bot onboarding', () =>
     expect(await updateBotSelf('complete', userId, teamId, { botOnboarding: 'completed' })).toBe(
       false,
     )
-    expect(await updateBotSelf('complete', userId, teamId, update)).toBe(true)
+    expect(await updateBotSelf('complete', userId, teamId, update)).toEqual(update)
     expect(await agentConversations().findOne({ sessionId: 'complete', teamId })).toMatchObject(
       update,
     )
@@ -103,12 +103,33 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('persisted Bot onboarding', () =>
     await seed('plain', { instructions: 'Starter.' })
     expect(
       await updateBotSelf('keeps-persona', userId, teamId, { instructions: 'You are tt.' }),
-    ).toBe(true)
-    expect(await updateBotSelf('plain', userId, teamId, { instructions: 'You are tt.' })).toBe(true)
+    ).toBeTruthy()
+    expect(
+      await updateBotSelf('plain', userId, teamId, { instructions: 'You are tt.' }),
+    ).toBeTruthy()
     const saved = async (sessionId: string) =>
       (await agentConversations().findOne({ sessionId }))?.instructions
 
     expect(await saved('keeps-persona')).toBe(`You are tt.\n\n${section}`)
     expect(await saved('plain')).toBe('You are tt.')
+  })
+
+  test('a rewrite that does not fit beside the kept personality is refused (#8484)', async () => {
+    const section = botPersonaInstructions('coach')
+    const previous = `Starter.\n\n${section}`
+    const room = 8000 - section.length - 2
+    const rewrite = (length: number) =>
+      updateBotSelf('limit-persona', userId, teamId, { instructions: 'x'.repeat(length) })
+    const saved = async () =>
+      (await agentConversations().findOne({ sessionId: 'limit-persona' }))?.instructions
+
+    await seed('limit-persona', { instructions: previous })
+    await expect(rewrite(room + 1)).rejects.toMatchObject({
+      status: 400,
+      details: { limit: 8000, length: 8001, overBy: 1 },
+    })
+    expect(await saved()).toBe(previous)
+    expect(await rewrite(room)).toBeTruthy()
+    expect(await saved()).toHaveLength(8000)
   })
 })

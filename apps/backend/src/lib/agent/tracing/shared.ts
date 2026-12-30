@@ -8,10 +8,9 @@ import { getTracer } from '@/otel/api'
 
 import type { Attributes, Context as OtelContext } from '@opentelemetry/api'
 
-export const otelEnabled = config.otel.enabled && config.otel.traces.enabled
+export const otelEnabled = () => config.otel.enabled && config.otel.traces.enabled
 
-// Lightweight span surface so callers do not have to know which tracing sinks
-// are enabled. The implementation can write MongoDB, OTel, or both.
+// Lightweight span surface so callers do not have to know whether OTel is enabled.
 export type SpanLike = {
   export: () => Promise<string>
   end: () => number
@@ -74,7 +73,7 @@ export function lookupOtelParent(exported: string | undefined): OtelContext | un
 
 // A home directory, with either slash, also JSON-escaped, and the user name under it. A name with
 // spaces counts when a separator follows it.
-const HOME = /(?:\/(?:Users|home)|:[\\/]+Users)[\\/]+/
+const HOME = /[\\/](?:Users|home)[\\/]+/
 const USER = /(?:[\w.-]{1,64}(?: [\w.-]{1,64}){1,2}(?=[\\/])|[^\\/\s"':,;)]+)/
 const HOME_USER = new RegExp(`(${HOME.source})${USER.source}`, 'g')
 const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w.-]{1,253}\.[A-Za-z]{2,24}/g
@@ -134,6 +133,12 @@ export function errorForOtel(error: unknown): Error {
 
   err.name = withoutPersonal(redactSecretsSync(safe.name ?? 'Error'))
   if (safe.stack) err.stack = withoutPersonal(redactSecretsSync(safe.stack))
+  // The SDK takes an exception's type from its code, such as ECONNREFUSED.
+  const code = (error as { code?: unknown } | null | undefined)?.code
+
+  if (typeof code === 'string' || typeof code === 'number') {
+    Object.assign(err, { code: withoutPersonal(redactSecretsSync(String(code))) })
+  }
 
   return err
 }

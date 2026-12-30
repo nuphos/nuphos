@@ -12,6 +12,7 @@ import {
 import { t } from '../../../i18n'
 
 import { reachabilityCopy } from './agentBannerCopy'
+import { creditTone } from './creditNotice'
 import { runtimeGoneText } from './runtimeControlSignOut'
 
 import type { BannerCopy, BannerFixes } from './agentBannerCopy'
@@ -67,6 +68,15 @@ export const BANNER = {
 } as const
 
 export type BannerKind = keyof typeof BANNER
+
+/** A state's look. Nearly spent credit is red like its own bar by then, though not used up. */
+export function bannerLook(kind: BannerKind, notice: ComputerNotice | null) {
+  const nearlySpent =
+    kind === 'creditLow' && notice?.kind === 'creditLow' && creditTone(notice) === 'danger'
+
+  return BANNER[nearlySpent ? 'creditOut' : kind]
+}
+
 /**
  * Said about the agent itself: it cannot take a message, or (`failed`) its last reply failed.
  * The other kinds only say something about its computer.
