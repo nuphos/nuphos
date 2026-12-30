@@ -2565,7 +2565,8 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   const status = Number(/fail (\\d+)/.exec(text)?.[1])
   if (status) {
     history.at(-1).info.error = { name: 'APIError', data: { statusCode: status } }
-    return say({ jsonrpc: '2.0', id: m.id, error: { code: -32603, message: 'Internal error: refused', data: { errorName: 'APIError' } } })
+    // Not in the millisecond the next prompt is sent in.
+    return void setTimeout(() => say({ jsonrpc: '2.0', id: m.id, error: { code: -32603, message: 'Internal error: refused', data: { errorName: 'APIError' } } }), 5)
   }
   open = m.id
 })
@@ -2577,8 +2578,11 @@ const refusedThenRead = async (prompts) => {
     async ({ call }) => {
       await call('initialize', { protocolVersion: 1 })
       await call('session/new', session('Be Nuphos.'))
-      const say = (text) =>
-        call('session/prompt', { sessionId: 'ses_1', prompt: [{ type: 'text', text }] })
+      const say = (blocks) =>
+        call('session/prompt', {
+          sessionId: 'ses_1',
+          prompt: [blocks].flat().map((text) => ({ type: 'text', text })),
+        })
       for (const text of prompts) {
         const reply = await say(text)
         if (/answer|compact/u.test(text)) assert.equal(reply.result.stopReason, 'end_turn')
@@ -2634,6 +2638,14 @@ test('a refused prompt stays in OpenCode’s history when a different one follow
     assert.equal(sent.length, 3)
     assert.match(sent[0], new RegExp(`${prompt}$`, 'u'))
   }
+})
+
+test('a refused prompt stays when the next try lacks what led it', async () => {
+  const again = 'fail 402'
+  const sent = await refusedThenRead([['HISTORY', again], again, again])
+
+  assert.equal(sent.length, 3, 'the one with the history, the last try and the answered one')
+  assert.match(sent[0], /HISTORY fail 402$/u)
 })
 
 test('a prompt sent again after another failure stays in OpenCode’s history', async () => {

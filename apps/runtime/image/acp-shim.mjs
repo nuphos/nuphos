@@ -867,8 +867,8 @@ export function runShim({
   const refused = new Map()
   // Refused prompts still to be taken out of the agent's history once it answers the cancel.
   const forgetting = new Set()
-  // Prompts OpenCode failed, taken out of its history only if the same one is sent again:
-  // nothing else brings a prompt back.
+  // Prompts OpenCode failed, taken out of its history only once another prompt carries all of
+  // one: nothing else brings it back, and the history or updates ahead of it are sent once.
   const failedPrompts = new Map()
   // When the agent last sent anything for each session.
   const heard = new Map()
@@ -1895,11 +1895,12 @@ export function runShim({
     }
     const failed = failedPrompts.get(sessionId)
     // Awaited here, so that a Stop sent meanwhile still follows the prompt.
-    if (failed?.words === promptWords(message)) await forgetPrompt(sessionId, failed)
+    const blocks = failed && promptBlocks(message)
+    if (failed?.blocks.every((block) => blocks.includes(block)))
+      await forgetPrompt(sessionId, failed)
     sendPrompt(message)
   }
-  // The sender's own words are the last block; what comes before them can differ between tries.
-  const promptWords = (message) => JSON.stringify(message.params.prompt.at(-1))
+  const promptBlocks = (message) => message.params.prompt.map((block) => JSON.stringify(block))
   const forgetPrompt = async (sessionId, { since, cancelled, text, used }) => {
     const forgotten = await forgetOpenCodePrompt(
       agentEndpoint,
@@ -1938,7 +1939,7 @@ export function runShim({
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
     promptStart.set(sessionId, {
-      words: promptWords(message),
+      blocks: promptBlocks(message),
       text,
       used: contextUsed.get(sessionId),
     })
