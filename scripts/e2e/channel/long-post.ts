@@ -34,7 +34,10 @@ export default {
         new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
       )
     }, log)
-    await page.getByText(/^Pasted text/).last().waitFor()
+    await page
+      .getByText(/^Pasted text/)
+      .last()
+      .waitFor()
     await page.keyboard.press('Enter')
     await transcriptPost(page, `POSTED ${MARKER}`).waitFor({ timeout: 90_000 })
     assert.equal(await page.getByText('Could not send the message').count(), 0)
