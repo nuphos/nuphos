@@ -6,6 +6,8 @@ export type TeamBoardSummary = {
   /** The Bot the board belongs to, when it was made for one. */
   botId: string | null
   folderId?: string | null
+  /** How many runners it has; absent from a server that does not count them. */
+  runnerCount?: number
   createdAt: string
   updatedAt: string
 }

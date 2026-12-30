@@ -89,7 +89,7 @@ async function verifyMermaidTheme(
 
 export const visualizeScenarios: Scenario[] = [
   {
-    name: 'a visualization runs inline, inserts on a click, and cannot navigate or open a window',
+    name: 'a visualization runs inline, inserts from its button, and cannot navigate or open a window',
     run: async (page) => {
       const { hits, server, port } = await listen()
 
@@ -111,12 +111,12 @@ export const visualizeScenarios: Scenario[] = [
             ),
           )
 
-        // The reply ends scrolled to its foot, so the click first scrolls the chart back into
-        // view, and a click before its frame is painted there reaches the window instead (#6556).
-        await until('Insert fills the composer', async () => {
-          if (await filled()) return true
-          await insert.click()
-        })
+        // Pressed from the keyboard, which goes to the focused frame. A mouse click is routed by
+        // screen position, and in CI it has missed the frame for a whole minute (#9127).
+        // The trial click still fails if something covers the button.
+        await insert.click({ trial: true })
+        await insert.press('Enter')
+        await until('Insert fills the composer', filled)
         // Long enough for the refresh, the renamed frame's timer and the click to have run.
         await page.waitForTimeout(3000)
         await page.screenshot({ path: `${artifacts}/visualize.png` })
@@ -145,8 +145,18 @@ export const visualizeScenarios: Scenario[] = [
       if (await page.getByText('Mermaid Error').count())
         throw new Error('Broken Mermaid fence showed an error banner')
 
-      await preview.evaluate((node) => node.scrollIntoView({ block: 'center' }))
-      await page.waitForTimeout(150)
+      // The chat follows its newest message and can take this scroll back while the reply is
+      // still settling, which would send the wheel below to whatever covers the diagram.
+      await until('the Mermaid diagram stays under the pointer', async () => {
+        await preview.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+        await page.waitForTimeout(500)
+
+        return preview.evaluate((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+
+          return node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+        })
+      })
       const before = await readMermaidScroll(preview)
 
       if (!before) throw new Error('Chat viewport around the Mermaid diagram is not scrollable')

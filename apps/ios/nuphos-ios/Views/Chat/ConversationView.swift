@@ -675,16 +675,17 @@ struct ConversationView: View {
             if let sending = session.sending {
                 SendingBubble(submission: sending.submission, progress: sending.progress, onCancel: session.cancelSending)
             }
-        case .failed:
+        case .failed(let error):
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed,
-                             ask: signInAskRow(for: row))
+                FailedBubble(submission: submission, reason: ComputerPresence.of(conversationRuntime?.local, devices: nil).reword(error), onRetry: session.retryFailed, onEdit: session.editFailed,
+                             ask: signInAskRow(for: row),
+                             onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(error ?? "") ? { showRuntimes = true } : nil)
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
             HintRow(
                 text: text, isError: isError,
-                onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(text) ? { showRuntimes = true } : nil,
+                onSwitchRuntime: session.canManage && (id == "runtime-offline" || AgentChatAPI.switchRuntimeErrors.contains(text)) ? { showRuntimes = true } : nil,
                 ask: signInAskRow(for: row),
                 onRetry: session.failedTurn?.rowId == id ? { session.retryFailedTurn() } : nil,
                 copyText: isError ? ChatRow.failureReport(rowId: id, in: session.messages) : nil
@@ -957,6 +958,8 @@ struct FailedBubble: View {
     let onEdit: () -> Void
     /// Set when the message was refused because the agent is signed out and someone else can sign it in.
     var ask: HintRow.Ask? = nil
+    /// Set when another runtime is the way past the refusal.
+    var onSwitchRuntime: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
@@ -991,6 +994,9 @@ struct FailedBubble: View {
                     .font(Theme.Text.caption)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.trailing)
+            }
+            if let onSwitchRuntime {
+                SwitchRuntimeButton(action: onSwitchRuntime)
             }
             if let status = ask?.status {
                 Text(status)

@@ -1,6 +1,6 @@
 // PEM private keys in text that arrives in pieces.
 
-import { opened } from './token-start'
+import { opened } from './token-start.ts'
 
 export const MAX_PEM_CHARS = 16_384
 export const PEM_BEGIN = '-----BEGIN '

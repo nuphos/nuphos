@@ -21,8 +21,7 @@ export function consumePreviewToolPresentation(
   log: ReturnType<typeof createPreviewToolLog>,
   frame: Record<string, unknown>,
 ): boolean {
-  // A marked frame belongs to the runtime's own ACP call: the transcript stores that
-  // call's id, so the handler's id never becomes a card a client could keep beside it.
+  // Replicas on an older version still mark the handler's own frames during a rolling upgrade.
   const marked =
     frame[TOOL_PRESENTATION] === 'runtime' &&
     ['tool-input-available', 'tool-output-available', 'tool-output-error'].includes(

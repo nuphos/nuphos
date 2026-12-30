@@ -5,7 +5,7 @@ import Testing
 
 enum PastedFileTests {
     @Test static func run() async {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pasted-file-\(UUID().uuidString)")
         try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         // The clipboard hands over temp files with no extension.
         let png = dir.appendingPathComponent("pasteboard-item")

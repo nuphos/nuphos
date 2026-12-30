@@ -20,9 +20,10 @@ enum FileExporter {
         #if canImport(UIKit)
             guard let presenter = view.topPresentingViewController else { return }
             // One staging folder, emptied on each export: the picker copies
-            // the file out, so nothing staged before is still needed.
+            // the file out, so nothing staged before is still needed. It is in
+            // the folder where the app keeps its other local files.
             let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("MarkdownViewExport", isDirectory: true)
+                .appendingPathComponent("local-files/MarkdownViewExport", isDirectory: true)
             do {
                 try? FileManager.default.removeItem(at: directory)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

@@ -129,15 +129,20 @@ export function pickOf(options: SessionConfigOption[]): RuntimeDefaults {
   return Object.fromEntries(options.map((option) => [option.kind, option.currentValue]))
 }
 
-/** A session's settings: those it started with, overridden by any change it confirmed. */
+/**
+ * A session's settings: what it last reported, or what it started with until it has, then any
+ * queued change. A setting it no longer lists is not sent again: a runtime before 0.1.73
+ * refuses the whole turn over one it does not offer.
+ */
 export function storedPick(attachment?: {
   runtimeDefaults?: RuntimeDefaults
   sessionConfig?: SessionConfigOption[]
   pendingSessionConfig?: RuntimeDefaults
 }): RuntimeDefaults {
+  const reported = attachment?.sessionConfig
+
   return {
-    ...attachment?.runtimeDefaults,
-    ...pickOf(attachment?.sessionConfig ?? []),
+    ...(reported?.length ? pickOf(reported) : attachment?.runtimeDefaults),
     ...attachment?.pendingSessionConfig,
   }
 }

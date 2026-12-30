@@ -151,12 +151,11 @@ describe('archived conversation listing', () => {
 })
 
 describe('restoreArchivedConversation', () => {
-  test('only touches a conversation that is archived, and stamps the restore', async () => {
+  test('only touches a conversation that is archived, and unsets the archive', async () => {
     expect(await restoreArchivedConversation('sess-1', { source: 'turn', userId: 'u' })).toBe(true)
     expect(lastUpdate?.filter).toEqual({ sessionId: 'sess-1', archivedAt: { $exists: true } })
     expect(lastUpdate?.update).toMatchObject({
       $unset: { archivedAt: '' },
-      $set: { archiveRestoredAt: expect.any(Date) },
     })
   })
 })

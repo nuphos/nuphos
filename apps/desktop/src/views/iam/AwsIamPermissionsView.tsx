@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { KeyRound, ShieldCheck } from 'lucide-react'
 
+import { parseAtlasError } from '../../api'
 import { BindingAccessSection } from '../../components/BindingAccess'
 import { SectionHeader } from '../../components/SectionHeader'
 import { t } from '../../i18n'
@@ -42,7 +43,7 @@ export function AwsIamPermissionsView({
     refetchInterval: useTabPollMs(),
   })
   const visibleData = query.data ?? null
-  const error = query.error?.message ?? null
+  const error = query.error ? parseAtlasError(query.error).message : null
   const loading = query.isPending
 
   useRefreshKey(query, refreshKey, onLoading)

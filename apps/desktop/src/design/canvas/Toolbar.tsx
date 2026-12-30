@@ -25,6 +25,7 @@ import { useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../components/ui/menu'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 import { isImeEscape } from '../../lib/imeEscape'
 import { FRAME_PRESETS } from '../schema'
 
@@ -109,7 +110,7 @@ export function Toolbar(p: ToolbarProps) {
               if (next && next !== p.name) p.onRename(next)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur()
+              if (e.key === 'Enter' && !isImeEnter(e.nativeEvent)) e.currentTarget.blur()
               if (e.key === 'Escape' && !isImeEscape(e.nativeEvent)) setDraftName(null)
               e.stopPropagation()
             }}
