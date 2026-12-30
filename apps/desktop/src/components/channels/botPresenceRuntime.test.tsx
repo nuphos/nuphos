@@ -32,6 +32,10 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
     ],
     ['API Error: Unable to connect to API (ECONNRESET)', 'Couldn’t reach the model provider'],
     [
+      'API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)',
+      'Couldn’t reach the model provider',
+    ],
+    [
       '**Internal Error** (code: -32603)\nInternal error: Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly.\n> {"errorName":"APIError","service":"session"}',
       'Couldn’t reach the model provider',
     ],
