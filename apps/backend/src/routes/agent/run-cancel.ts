@@ -59,9 +59,13 @@ export async function stopConversationTurn(
     void leaveMeeting(conversation.meeting.botId).catch((error: unknown) => {
       logError('meeting.leave_failed', error, { session_id: sessionId })
     })
+  // Recorded before anything is asked to stop, so a message taken back from the runtime later
+  // stays unsent. A write that fails never holds the Stop back.
+  await markConversationStopped(userId, sessionId).catch((error: unknown) => {
+    logError('agent.stop.record_failed', error, { session_id: sessionId })
+  })
   const runStopped = await cancelSessionRun(userId, sessionId)
 
-  await markConversationStopped(userId, sessionId)
   try {
     await cancelConversationRuntime(conversation)
 

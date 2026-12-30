@@ -2,7 +2,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
-import { logEvent } from '@/lib/observability'
+import { logError, logEvent } from '@/lib/observability'
 
 import { remindUnanswered } from './channel-unanswered'
 import { conversationStoppedSince } from './db'
@@ -61,7 +61,14 @@ export async function lostTurn(data: {
     (await session.client.reclaimPrompt(session.openabSessionId, data.lost.id).catch(() => false))
   ) {
     // One stopped while the runtime was away stays unsent, with nothing to tell.
-    const stopped = await conversationStoppedSince(data.targetSessionId, data.lost.sentAt)
+    const stopped = await conversationStoppedSince(data.targetSessionId, data.lost.sentAt).catch(
+      (error: unknown) => {
+        logError('agent.chat.stop_record_unread', error, { session_id: data.targetSessionId })
+      },
+    )
+
+    // Not knowing whether it was stopped, say it was cut off rather than send it.
+    if (stopped === undefined) return LOST_TURN
 
     return stopped ? undefined : NEVER_DELIVERED
   }

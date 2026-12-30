@@ -17,7 +17,7 @@ useRedis({ redisEnabled: () => false, withRedis: async () => null })
 let stoppedAt: Date | undefined
 const said: unknown[] = []
 
-useAgentDb({
+const stubDb = useAgentDb({
   unstoreRequeuedMessages: async () => {},
   appendConversationMessages: async (data) => {
     said.push(data)
@@ -157,4 +157,15 @@ test('an earlier Stop does not hold back a later send', async () => {
   const { waiting, id } = await stopped('conv-lost-stopped-earlier', 'before the send')
 
   expect(waiting).toEqual([id])
+})
+
+test('a send whose Stop record cannot be read is said as cut off, not sent', async () => {
+  stubDb({
+    conversationStoppedSince: async () => {
+      throw new Error('read failed')
+    },
+  })
+
+  expect((await stopped('conv-lost-unread', 'before the send')).waiting).toEqual([])
+  expect(JSON.stringify(said)).toContain('This message was cut off')
 })
