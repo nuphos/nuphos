@@ -11,6 +11,7 @@ import {
   AGENT_SLICE,
   OpenabProcess,
   agentScope,
+  agentScopeOptions,
   openabCommand,
   stopStaleOpenab,
 } from './openab-process.ts'
@@ -167,12 +168,13 @@ test(
   },
 )
 
-test("a Box runs openab in the memory-capped agents cgroup, keeping openab's own args", () => {
-  assert.deepEqual(openabCommand('/b/openab', '/l/openab.toml', false), [
+test("openab runs in the memory-capped agents cgroup, keeping openab's own args", async () => {
+  assert.deepEqual(openabCommand('/b/openab', '/l/openab.toml'), [
     '/b/openab',
     ['run', '-c', '/l/openab.toml'],
   ])
-  const [command, args] = openabCommand('/b/openab', '/l/openab.toml', true)
+  const options = await agentScopeOptions(async () => true)
+  const [command, args] = openabCommand('/b/openab', '/l/openab.toml', options)
 
   assert.equal(command, '/usr/bin/systemd-run')
   assert.ok(args.includes(`--slice=${AGENT_SLICE}`))
@@ -184,6 +186,22 @@ test("a Box runs openab in the memory-capped agents cgroup, keeping openab's own
   assert.notEqual(agentScope('/l/openab.toml'), agentScope('/m/openab.toml'))
   // stopStaleOpenab finds a stale run by this suffix; `--scope` execs openab in place.
   assert.ok(args.join(' ').endsWith('openab run -c /l/openab.toml'))
+})
+
+test('a systemd that rejects OOMPolicy on a scope still caps agents, without it', async () => {
+  const before253 = await agentScopeOptions(
+    async (_, args) => !args.includes('--property=OOMPolicy=continue'),
+  )
+
+  assert.ok(before253?.includes(`--slice=${AGENT_SLICE}`))
+  assert.ok(!before253?.includes('--property=OOMPolicy=continue'))
+})
+
+test('agents run uncapped when no scope can be started', async () => {
+  assert.equal(
+    await agentScopeOptions(async (command) => command === '/usr/bin/systemctl'),
+    undefined,
+  )
 })
 
 // #5019: a stuck process made `ps` take seconds; the host sent no frames meanwhile and the

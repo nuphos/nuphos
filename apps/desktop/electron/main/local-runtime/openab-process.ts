@@ -108,52 +108,57 @@ export async function stopStaleOpenab(configPath: string): Promise<void> {
  * Needs the user's systemd manager; without it agents run as before.
  */
 export const AGENT_SLICE = 'nuphos-agents.slice'
-let agentSlice: Promise<boolean> | undefined
+let agentSlice: Promise<string[] | undefined> | undefined
 
 /** What `systemctl --user` and `systemd-run --user` need to reach the user's manager. */
 const systemdUserEnv = (): Record<string, string> | undefined =>
   process.env.XDG_RUNTIME_DIR ? { XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR } : undefined
 
-/** Remembers only success, so a miss (the user manager not up yet) is retried next start. */
-async function capAgentMemory(): Promise<boolean> {
-  agentSlice ??= new Promise((resolve) => {
-    const env = systemdUserEnv()
-
-    if (!env) {
-      resolve(false)
-
-      return
-    }
-    execFile(
-      '/usr/bin/systemctl',
-      ['--user', 'set-property', '--runtime', AGENT_SLICE, 'MemoryMax=85%'],
-      { timeout: 5_000, env },
-      (error) => {
-        resolve(!error)
-      },
-    )
+const succeeds = (command: string, args: string[]): Promise<boolean> =>
+  new Promise((resolve) => {
+    execFile(command, args, { timeout: 5_000, env: systemdUserEnv() }, (error) => {
+      resolve(!error)
+    })
   })
-  const capped = await agentSlice
 
-  if (!capped) agentSlice = undefined
-
-  return capped
-}
-
-/**
- * OOMPolicy=continue: the kernel kills only the process that ran the slice out of memory;
- * the default `stop` then stops the scope with openab and every session in it.
- * TimeoutStopSec: a leftover ignoring SIGTERM is killed after openab's grace, not 90 s.
- */
+/** TimeoutStopSec: a leftover ignoring SIGTERM is killed after openab's grace, not 90 s. */
 const AGENT_SCOPE = [
   '--user',
   '--scope',
   '--quiet',
   '--collect',
   `--slice=${AGENT_SLICE}`,
-  '--property=OOMPolicy=continue',
   `--property=TimeoutStopSec=${String(STOP_GRACE_MS / 1000)}`,
 ]
+
+/**
+ * The `systemd-run` options openab starts under, tried on `/bin/true` first; undefined
+ * runs it uncapped. OOMPolicy=continue: the kernel kills only the process that ran the
+ * slice out of memory; the default `stop` then stops the scope with openab and every
+ * session in it. Before systemd 253 a scope rejects the property and is never stopped
+ * over an OOM kill, so it goes without.
+ */
+export async function agentScopeOptions(run = succeeds): Promise<string[] | undefined> {
+  const cap = ['--user', 'set-property', '--runtime', AGENT_SLICE, 'MemoryMax=85%']
+
+  if (!(await run('/usr/bin/systemctl', cap))) return undefined
+
+  for (const options of [[...AGENT_SCOPE, '--property=OOMPolicy=continue'], AGENT_SCOPE])
+    if (await run('/usr/bin/systemd-run', [...options, '--', '/bin/true'])) return options
+
+  return undefined
+}
+
+/** Remembers only success, so a miss (the user manager not up yet) is retried next start. */
+async function capAgentMemory(): Promise<string[] | undefined> {
+  if (!systemdUserEnv()) return undefined
+  agentSlice ??= agentScopeOptions()
+  const options = await agentSlice
+
+  if (!options) agentSlice = undefined
+
+  return options
+}
 
 /**
  * One scope per config. A daemon a tool started (`ssh-agent -s`, a `--fork`ed dbus)
@@ -176,12 +181,14 @@ const stopAgentScope = (configPath: string): Promise<void> =>
 export function openabCommand(
   openab: string,
   configPath: string,
-  capped: boolean,
+  options?: string[],
 ): [string, string[]] {
   const args = ['run', '-c', configPath]
-  const scope = [...AGENT_SCOPE, `--unit=${agentScope(configPath)}`]
 
-  return capped ? ['/usr/bin/systemd-run', [...scope, '--', openab, ...args]] : [openab, args]
+  if (!options) return [openab, args]
+  const scope = [...options, `--unit=${agentScope(configPath)}`]
+
+  return ['/usr/bin/systemd-run', [...scope, '--', openab, ...args]]
 }
 
 /** One openab + adapter process tree on a fresh loopback port and a fresh key. */
@@ -210,14 +217,15 @@ export class OpenabProcess {
       mkdirSync(dir, { recursive: true, mode: 0o700 })
     writeFileSync(configPath, openabConfigToml(launch), { mode: 0o600 })
     writeZshenv(launch)
-    const capped = process.platform === 'linux' && (await capAgentMemory())
+    const scopeOptions = process.platform === 'linux' ? await capAgentMemory() : undefined
+    const capped = scopeOptions !== undefined
 
     if (capped) await stopAgentScope(configPath)
     // No await from here until its error handler: a log that fails would exit the host.
     const log = createWriteStream(path.join(options.logDir, 'openab.log'), { flags: 'a' })
 
     log.write(`\n=== ${new Date().toISOString()} openab on 127.0.0.1:${String(port)} ===\n`)
-    const [command, args] = openabCommand(options.bundle.openab, configPath, capped)
+    const [command, args] = openabCommand(options.bundle.openab, configPath, scopeOptions)
     const child = spawn(command, args, {
       env: { ...openabEnv(launch), ...(capped ? systemdUserEnv() : {}) },
       cwd: options.workspace,
