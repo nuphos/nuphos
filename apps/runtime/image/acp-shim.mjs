@@ -277,10 +277,16 @@ export const PROVIDERS = {
       return { ...env, ...openCodePermissions(runtimeEnv, hidden, mcpServers, theirs) }
     },
     // OpenCode keeps its login (auth.json) and its sessions in XDG_DATA_HOME/opencode,
-    // and provider settings such as Bedrock's region in XDG_CONFIG_HOME/opencode. Only
-    // those directories are shared with the runtime home; the rest of the XDG
+    // provider settings such as Bedrock's region in XDG_CONFIG_HOME/opencode, and the
+    // packages it downloads in XDG_CACHE_HOME/opencode. A session waits for its
+    // config's plugins, so a conversation with its own cache needs npm again. Only
+    // these directories are shared with the runtime home; the rest of the XDG
     // directories stays the conversation's own, as for every other tool.
-    shared: [join('.local', 'share', 'opencode'), join('.config', 'opencode')],
+    shared: [
+      join('.local', 'share', 'opencode'),
+      join('.config', 'opencode'),
+      join('.cache', 'opencode'),
+    ],
     // No system prompt parameter over ACP: the instructions lead the first prompt.
     instruct: null,
     // A prompt sent while a turn runs joins that turn instead of starting its own.

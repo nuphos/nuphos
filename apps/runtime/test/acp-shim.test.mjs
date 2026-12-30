@@ -589,7 +589,7 @@ test('OpenCode asks about settings added after the folder was opened', async () 
   })
 })
 
-test('opencode shares only its own data directory with the runtime home', async () => {
+test('opencode shares only its own directories with the runtime home', async () => {
   await withShim('opencode', async ({ call, children, home }) => {
     await call('initialize', { protocolVersion: 1 })
     const { seen } = (await call('session/new', session('Be Nuphos.'))).result
@@ -614,6 +614,11 @@ test('opencode shares only its own data directory with the runtime home', async 
     assert.equal(
       await realpath(join(seen.env.XDG_CONFIG_HOME, 'opencode')),
       await realpath(join(home, '.config', 'opencode')),
+    )
+    // The packages it downloaded too, so a new conversation does not wait for npm again.
+    assert.equal(
+      await realpath(join(seen.env.HOME, '.cache', 'opencode')),
+      await realpath(join(home, '.cache', 'opencode')),
     )
     assert.equal(seen.env.OPENCODE_DISABLE_AUTOUPDATE, '1')
     assert.equal(seen.params._meta.rules, undefined)
@@ -879,8 +884,8 @@ test('a link the OS refuses never fails the turn, and Windows gets a junction', 
       ])
 
       assert.match(reply.result?.seen?.env.HOME ?? '', /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
-      // OpenCode's two links and Gradle's caches.
-      assert.equal(links.length, 3)
+      // OpenCode's three links and Gradle's caches.
+      assert.equal(links.length, 4)
       // Node makes a junction from this on Windows and ignores it elsewhere.
       for (const args of links) assert.equal(args[2], 'junction')
     })
