@@ -50,7 +50,7 @@ import {
   openCodeTurnEvent,
   openCodeUnchosenModel,
 } from './opencode-session.mjs'
-import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
+import { piAgentDir, piTurnError, redactKeys, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
 import { nuphosSessionHomeEnv } from './session-home.mjs'
@@ -756,10 +756,9 @@ function openCodeLoggedCause(line) {
   const tail = field.slice(at + '(cause: '.length)
   if (at < 0 || tail.length > 1000 || tail.includes('\\n')) return
 
-  return /^(\w*Error: .+?)[)\]]+$/u
-    .exec(tail)?.[1]
-    .slice(0, 300)
-    .replace(/\\(["\\])/gu, '$1')
+  const named = /^(\w*Error: .+?)[)\]]+$/u.exec(tail)?.[1]
+  // Masked before the cut, which could leave the start of a key.
+  return named && redactKeys(named.replace(/\\(["\\])/gu, '$1')).slice(0, 300)
 }
 
 export function runShim({

@@ -180,11 +180,12 @@ test('a session whose Nuphos tools cannot start fails to open, saying why', asyn
 
 test('a failed OpenCode session call says what OpenCode logged', async (t) => {
   // As `opencode acp` 1.19.6 logs a write its database refused, shortened; the second line
-  // names no cause.
+  // names no cause, the third one names a URL.
   const failed = String.raw`timestamp=2026-01-01T00:00:00.000Z level=ERROR run=1 message=failed ref=err_1 error="EffectDrizzleQueryError: Failed query: insert into \"session\" (\"id\") values (?)\nparams: made-up value`
   const logged = [
     `timestamp=2026-01-01T00:00:00.000Z level=INFO run=1 message=opening\n${failed}${String.raw` (cause: Cause([Fail(effect/sql/SqlError: Failed to execute statement (cause: effect/sql/SqlError/ConstraintError: Failed to execute statement (cause: SQLiteError: no \"session\" today)))]))" cause="EffectDrizzleQueryError: Failed query\n    at x"`}`,
     `${failed}" cause="EffectDrizzleQueryError"`,
+    `${failed} (cause: APIError: refused https://person:made-up-pass@x.test/v1?key=made-up-key)" cause="APIError"`,
   ]
   // As it answers then.
   const agent = `
@@ -215,6 +216,8 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       const open = () => call('session/new', { cwd: home, mcpServers: [] })
       const named = await open()
       const unnamed = await open()
+      const withUrl = await open()
+      const masked = 'APIError: refused https://[redacted]@x.test/v1?key=[redacted]'
 
       assert.equal(
         named.error.message,
@@ -222,9 +225,13 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       )
       assert.deepEqual(named.error.data, { service: 'session' })
       assert.equal(unnamed.error.message, 'Internal error: OpenCode service failure')
+      assert.equal(withUrl.error.message, `Internal error: OpenCode service failure: ${masked}`)
       assert.deepEqual(
         written.filter((chunk) => /OpenCode|timestamp=|made-up/u.test(chunk)),
-        ['acp-shim: OpenCode error: SQLiteError: no "session" today\n'],
+        [
+          'acp-shim: OpenCode error: SQLiteError: no "session" today\n',
+          `acp-shim: OpenCode error: ${masked}\n`,
+        ],
       )
     },
     agent,
