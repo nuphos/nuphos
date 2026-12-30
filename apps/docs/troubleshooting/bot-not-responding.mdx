@@ -39,7 +39,7 @@ The tag tells you where to look.
 | **Online**        | Green  | The Bot can answer now.                                                                                                       | —                                                 |
 | **Busy**          | Green  | The Bot is working. It reads your message during or right after its current work.                                             | —                                                 |
 | **Needs sign-in** | Orange | The runtime on the owner's computer is signed out.                                                                            | The owner signs in again.                         |
-| **Out of usage**  | Orange | The runtime used up its plan's usage. Messages wait until the usage resets. A limit that never resets fails the turn instead. | The owner waits for the reset or sets a fallback. |
+| **Out of usage**  | Red    | The runtime used up its plan's usage. Messages wait until the usage resets. A limit that never resets fails the turn instead. | The owner waits for the reset or sets a fallback. |
 | **Offline**       | Red    | Nuphos can't reach the computer. It is off, asleep, offline, or restarting for an update.                                     | The owner wakes or reconnects the computer.       |
 | **Unavailable**   | Red    | The owner left the team, or the runtime the Bot uses was removed.                                                             | The owner, or a new Bot.                          |
 
@@ -47,7 +47,7 @@ The tag tells you where to look.
 
 {/* shot: bot-presence-needs-sign-in — A Bot in a member list tagged Needs sign-in with an orange dot */}
 
-{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with a red dot */}
 
 {/* shot: bot-presence-unavailable — A Bot in a member list tagged Unavailable with a red dot */}
 
