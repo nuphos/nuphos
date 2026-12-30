@@ -385,9 +385,11 @@ final class AuthSession {
         aiConsentError = nil
         guard let token else { return }
         let expected = generation
+        let before = aiConsentAccepted
         do {
             let result: AccountAPI.Consent = try await AccountAPI.request("ai-consent", token: token)
-            guard generation == expected, self.token == token else { return }
+            // A choice made while this was loading is newer than its answer.
+            guard generation == expected, self.token == token, aiConsentAccepted == before else { return }
             aiConsentVersion = result.version
             aiConsentAccepted = result.accepted
         } catch { if generation == expected, !Task.isCancelled { aiConsentError = error.localizedDescription } }
@@ -406,6 +408,7 @@ final class AuthSession {
             ComposerDrafts.clear()
             LaunchCache.clear()
             TransferFiles.clear()
+            BotShareSuggestions.forgetAll()
         }
     }
 
