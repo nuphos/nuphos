@@ -74,7 +74,12 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
       const child = spawn(process.execPath, ['-e', agentScript], {
         cwd,
         env: { ...env, FAKE_STATUS_PORT: command.includes('--port') ? command.at(-1) : '' },
-        stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
+        stdio: [
+          'pipe',
+          'pipe',
+          provider === 'opencode' ? 'pipe' : 'inherit',
+          ...(handoff ? ['pipe'] : []),
+        ],
       })
       children.push({ command, child })
       return child
@@ -170,6 +175,40 @@ test('a session whose Nuphos tools cannot start fails to open, saying why', asyn
     FAKE_AGENT,
     undefined,
     { runtimeEnv: { OPENAB_CREDENTIALS_DIR: '/credentials' } },
+  )
+})
+
+test('a failed OpenCode session call says what OpenCode logged', async () => {
+  // As `opencode acp` 1.x answers when it cannot write its database.
+  const locked = `
+    require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+      const { id, method } = JSON.parse(line)
+      const reply = (body) => console.log(JSON.stringify({ jsonrpc: '2.0', id, ...body }))
+      if (method !== 'session/new') return reply({ result: {} })
+      console.error('timestamp=2026-01-01T00:00:00.000Z level=ERROR run=1 message=failed error="SqlError: database is locked" cause="SqlError\\n    at x"')
+      setTimeout(() => reply({ error: {
+        code: -32603,
+        message: 'Internal error: OpenCode service failure',
+        data: { service: 'session' },
+      } }), 200)
+    })
+  `
+
+  await withShim(
+    'opencode',
+    async ({ call, home }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/new', { cwd: home, mcpServers: [] })
+
+      assert.equal(
+        reply.error.message,
+        'Internal error: OpenCode service failure: SqlError: database is locked',
+      )
+      assert.deepEqual(reply.error.data, { service: 'session' })
+    },
+    locked,
+    undefined,
+    { readOpenCodeConfig: async () => undefined },
   )
 })
 
