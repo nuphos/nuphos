@@ -21,10 +21,16 @@ struct InboxPage: View {
 
     @State private var round: InboxRound?
     @State private var pendingLink: URL?
+    @State private var opening: OpeningEntity?
     @Environment(\.openURL) private var openURL
 
     private func open(_ url: URL) {
-        if !PushNotifications.shared.open(url) { openURL(url) }
+        if let ref = EntityRef(url: url) { opening = .link(ref) }
+        else if !PushNotifications.shared.open(url) { openURL(url) }
+    }
+
+    private func open(task id: String) {
+        if let teamId = inbox?.teamId, let url = SessionLink.url(teamId: teamId, sessionId: id) { open(url) }
     }
 
     /// Between a group and the screen's edge.
@@ -45,7 +51,8 @@ struct InboxPage: View {
                     InboxRoundSheet(inbox: inbox, round: lap) { pendingLink = $0 }
                 }
             }
-            .onChange(of: inbox?.teamId) { _, _ in round = nil; sourceOrder = [] }
+            .opensEntity($opening, questions: inbox, inInbox: true, onOpenTask: open(task:), onLink: open(_:))
+            .onChange(of: inbox?.teamId) { _, _ in round = nil; opening = nil; sourceOrder = [] }
             .sheet(isPresented: $showWorkspaceSetup) { WorkspaceSetupSheet() }
     }
 

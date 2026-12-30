@@ -264,21 +264,15 @@ final class ChannelSession {
         entitiesRead = .now
         for start in stride(from: 0, to: refs.count, by: 50) {
             let batch = Array(refs[start..<min(start + 50, refs.count)])
-            let body = JSONValue.object(["refs": .array(batch.map { .object(["kind": .string($0.kind.rawValue), "id": .string($0.id)]) })])
-            guard let read: Resolved = try? await WorkspaceAPI.request("teams/\(teamId)/entity-refs/resolve",
-                                                                     token: token, method: "POST", body: body) else {
+            guard let read = await questions.resolve(batch) else {
                 // A failed read keeps what was read before; one never read shows as unavailable, as on the
                 // desktop, until the read 30 s on.
                 if !Task.isCancelled { for ref in batch where entities[ref] == nil { entities[ref] = .unavailable(ref) } }
                 continue
             }
-            let found = Dictionary(read.refs.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
-            // One the answer leaves out is one the viewer cannot see.
-            for ref in batch { entities[ref] = found[ref] ?? .unavailable(ref) }
+            entities.merge(read) { $1 }
         }
     }
-
-    private struct Resolved: Decodable { let refs: [ResolvedEntity] }
 
     /// A file posted here, with fresh links, for anyone who can read the chat.
     func transferGroup(_ groupId: String) async throws -> TransferDownloadGroup {
