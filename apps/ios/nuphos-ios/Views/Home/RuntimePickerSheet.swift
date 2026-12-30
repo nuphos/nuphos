@@ -30,7 +30,7 @@ struct RuntimePicker: View {
     @State private var managing = false
     @State private var pendingLocal: RuntimeInstance?
 
-    private var selectedId: String? { session == nil ? store.newConversationRuntime?.id : session?.runtimeId }
+    private var selectedId: String? { session == nil ? store.newConversationRuntime?.id : session?.runtimeId ?? session?.runtime?.id }
     /// Whether a runtime can take a turn now: not an offline computer or one waiting for a sign-in.
     private func ready(_ runtime: RuntimeInstance) -> Bool {
         runtime.isSelectable && runtime.local?.online != false && store.quotas[runtime.id]?.needsSignIn != true
@@ -149,7 +149,7 @@ struct RuntimePicker: View {
     }
     private func select(_ runtime: RuntimeInstance) {
         if let session {
-            if runtime.id == session.runtimeId { dismiss() }
+            if runtime.id == selectedId { dismiss() }
             else if runtime.tier == .myComputers { pendingLocal = runtime }
             else { onMove(runtime); dismiss() }
         } else { store.selectRuntime(runtime); dismiss() }

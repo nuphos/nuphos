@@ -69,7 +69,7 @@ final class ChatSession {
     private(set) var runtimeId: String? {
         didSet {
             // The runtime it left is no longer why anything failed, whoever moved it.
-            if let oldValue, oldValue != runtimeId, AgentChatAPI.switchRuntimeErrors.contains(error ?? "") { error = nil }
+            if oldValue != runtimeId, AgentChatAPI.switchRuntimeErrors.contains(error ?? "") { error = nil }
         }
     }
     private(set) var runtimeLabel: String?
@@ -809,6 +809,14 @@ final class ChatSession {
     /// Moves this conversation to another agent, carrying its history.
     func move(to target: RuntimeInstance) async throws {
         guard canManage else { throw NuphosAPI.Failure.http(403, message: "Only the task owner can move it.") }
+        // The server has no conversation yet (its first message was refused): the next send binds it.
+        if isNew && !isBot {
+            runtime = target
+            initialSessionConfig = nil
+            initialModelTitle = nil
+            if AgentChatAPI.switchRuntimeErrors.contains(error ?? "") { error = nil }
+            return
+        }
         let moved = try await AgentChatAPI.moveRuntime(token: token, teamId: teamId, sessionId: sessionId, runtimeId: target.id)
         runtimeId = moved.runtimeId
         runtimeLabel = moved.runtimeLabel
