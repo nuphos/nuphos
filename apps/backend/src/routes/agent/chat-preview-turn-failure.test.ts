@@ -7,6 +7,7 @@ import {
   OpenAbConnectionLostError,
   OpenAbRpcError,
 } from '@/lib/claude-code-preview/openab-acp-errors'
+import { lostBeforePrompt } from '@/lib/claude-code-preview/turn-diagnostics'
 import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useChatPreviewPrepare } from '@/lib/test/doubles/chat-preview-prepare'
@@ -185,7 +186,9 @@ test('a connection closed for lost computer access is shown as stopped', async (
   ] as const) {
     for (const admitted of [true, false]) {
       revoked = marked
-      cause = new OpenAbConnectionLostError(reason, admitted)
+      const lost = new OpenAbConnectionLostError(reason, admitted)
+
+      cause = admitted ? lost : (lostBeforePrompt(lost) as Error)
       const run = createAgentRun('user-failure', 'session-failure', `run-${marked}-${admitted}`)
 
       try {

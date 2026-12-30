@@ -49,14 +49,17 @@ export function stopOnAccessRemoval<T extends { unsent?: boolean; stopReason?: s
       return result
     },
     async (error: unknown) => {
+      // A connection lost before the prompt arrives wrapped, as an agent host away.
+      const lost = error instanceof Error && error.cause ? error.cause : error
+
       if (
-        !(error instanceof OpenAbConnectionLostError) ||
-        (error.reason !== ACCESS_REMOVED_REASON && !(await isTurnRevoked(sessionId, turnKey)))
+        !(lost instanceof OpenAbConnectionLostError) ||
+        (lost.reason !== ACCESS_REMOVED_REASON && !(await isTurnRevoked(sessionId, turnKey)))
       )
         throw error
       state.current().abortController.abort()
 
-      return { stopReason: 'cancelled', unsent: !error.admitted }
+      return { stopReason: 'cancelled', unsent: !lost.admitted }
     },
   )
 }
