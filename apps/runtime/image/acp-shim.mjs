@@ -1258,11 +1258,13 @@ export function runShim({
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
       // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent.
-      if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said)
-        message.error = {
-          code: message.error.code,
-          message: `Internal error: ${timing.said.trim().replace(/\s+/gu, ' ')}`,
-        }
+      // It goes in `details`, so the message does not repeat the reply under it.
+      const why =
+        message.error?.data?.details === 'admitted_turn_failed' && timing?.said?.trim().slice(-1000)
+      if (why) {
+        message.error = { ...message.error, data: { details: why } }
+        timing.error ??= { message: why.slice(0, 300) }
+      }
       if (timing) {
         if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
         else if (message.error && !timing.error)

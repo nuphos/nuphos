@@ -3512,37 +3512,44 @@ test('uses host HOME for session homes while pinning provider config to NUPHOS_A
   }
 })
 
-// Hermes 0.23.1 sends why a turn failed as ordinary reply text, then fails it with no reason.
+// Hermes 0.23.1 streams why a turn failed as reply text, after any partial answer, then fails it with
+// no reason. The prompt stands for a partial answer resent in the same chunk as the reason.
 const FAILING_HERMES = `
 const rl = require('node:readline').createInterface({ input: process.stdin })
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
+const say = (text) => write({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } })
 rl.on('line', (line) => {
   const m = JSON.parse(line)
   if (m.id === undefined) return
   if (m.method !== 'session/prompt')
     return write({ id: m.id, result: m.method === 'session/new' ? { sessionId: 's1' } : {} })
-  const text = 'The provider rate-limited every attempt.\\n\\nProvider said: HTTP 429: slow down'
-  write({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } })
+  say('Half an ')
+  say('answer.')
+  say(m.params.prompt.at(-1).text + '\\n\\nThe provider rate-limited every attempt.\\n\\nProvider said: HTTP 429: slow down')
   write({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'admitted_turn_failed' } } })
 })
 `
 
-test('a failed Hermes turn answers with the reason Hermes gave', async () => {
+test('a failed Hermes turn carries the reason Hermes gave, capped, in its details', async () => {
+  const reason = 'The provider rate-limited every attempt.\n\nProvider said: HTTP 429: slow down'
+
   await withShim(
     'hermes',
     async ({ call }) => {
       await call('initialize', { protocolVersion: 1 })
       await call('session/new', session(''))
-      const answer = await call('session/prompt', {
-        sessionId: 's1',
-        prompt: [{ type: 'text', text: 'hi' }],
-      })
+      for (const partial of ['.', 'x'.repeat(2000)]) {
+        const answer = await call('session/prompt', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: partial }],
+        })
 
-      assert.deepEqual(answer.error, {
-        code: -32603,
-        message:
-          'Internal error: The provider rate-limited every attempt. Provider said: HTTP 429: slow down',
-      })
+        assert.deepEqual(answer.error, {
+          code: -32603,
+          message: 'Internal error',
+          data: { details: `${partial}\n\n${reason}`.slice(-1000) },
+        })
+      }
     },
     FAILING_HERMES,
   )
