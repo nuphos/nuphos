@@ -715,6 +715,7 @@ test.each([
   '{"name":"AWS_SECRET_ACCESS_KEY","value":"',
   '- name: AWS_SECRET_ACCESS_KEY\n  value: ',
   'deploy --secret-access-key ',
+  `"name": "AWS_SECRET_ACCESS_KEY",\n${' '.repeat(80)}"value": "`,
 ])('a value after %j is replaced however it is split', (name) => {
   const whole = `${name}${body(44)} done`
   const shown = `${name}[REDACTED:aws-secret] done`

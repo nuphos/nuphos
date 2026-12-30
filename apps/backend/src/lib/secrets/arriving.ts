@@ -109,8 +109,13 @@ function endingFrom(text: string, { char, back, gap }: Ending): number {
 
   while (run > 0 && char(text.charCodeAt(run - 1))) run--
   while (run > 0 && gap?.test(text[run - 1] ?? '')) run--
+  // A run of blanks, such as a deep indent, counts as one character.
+  for (let left = back; left > 0 && run > 0; left--) {
+    run--
+    while (run > 0 && /\s\s/.test(text.slice(run - 1, run + 1))) run--
+  }
 
-  return Math.max(0, run - back)
+  return run
 }
 
 /**

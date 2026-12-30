@@ -51,6 +51,9 @@ test.each(SPELLINGS)('a value still arriving is held after its name: %s', (name)
   expect(redactArrivingShapes(shown + VALUE.slice(0, 20), false).pending).toBe(shown.length)
 })
 
+// Further than the text kept in front of a value, as in a manifest printed as JSON.
+const INDENT = ' '.repeat(80)
+
 const TEXTS: [string, (value: string) => string][] = [
   ['JSON', (value) => `{"awsSecretAccessKey":"${value}"}`],
   ['a JSON pair', (value) => `{"name":"AWS_SECRET_ACCESS_KEY","value":"${value}"}`],
@@ -63,6 +66,10 @@ const TEXTS: [string, (value: string) => string][] = [
   ['quoted YAML', (value) => `- name: "AWS_SECRET_ACCESS_KEY"\n  value: "${value}"`],
   ['a flag', (value) => `deploy --secret-access-key ${value}`],
   ['a space', (value) => `aws configure set aws_secret_access_key ${value}`],
+  [
+    'a deeply indented pair',
+    (value) => `${INDENT}"name": "AWS_SECRET_ACCESS_KEY",\n${INDENT}"value": "${value}"`,
+  ],
 ]
 
 test.each(TEXTS)('a value is read after its name in text: %s', (_, holding) => {
