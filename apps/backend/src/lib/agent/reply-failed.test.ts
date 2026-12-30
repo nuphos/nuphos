@@ -1,22 +1,31 @@
 import { describe, expect, spyOn, test } from 'bun:test'
+import { ObjectId } from 'mongodb'
 
 import * as localRuntimes from '@/lib/claude-code-preview/local-runtime-catalog'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import * as runtimeQuota from '@/lib/claude-code-preview/runtime-quota'
 import { AppError } from '@/lib/errors'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
+import { useSlackAgentBot } from '@/lib/test/doubles/slack-agent-bot'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
+import { serializeConversationList } from '@/routes/agent/conversations-list-view'
 
-import { usageHolds } from './bot-presence'
+import { withPresence } from './channel-agent-presence'
+import { postChannelMessage } from './channel-chat'
 import { agentConversations } from './db'
-import { clearSpent } from './db/participants'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 
 import type * as dbActual from '@/lib/db'
 
 const memory = portabilityDb()
 
-useDb({ db: (() => memory) as unknown as typeof dbActual.db })
+useDb({ db: () => memory })
+useIdentity({ getTeamMembers: async () => [] })
+// The in-memory store has no bulkWrite, and these posts are not read back.
+useAgentDb({ appendConversationMessages: async () => true })
+useSlackAgentBot({ getSlackAgentThreadsBySessionIds: async () => [] })
 
 const signedOut = () => new AppError(409, 'runtime_login_required', 'Sign the agent in again.')
 const offline = () => new AppError(409, 'runtime_offline', 'The computer is offline.')
@@ -133,27 +142,58 @@ describe('a Bot refused for an allowance no reset gives back (#8995)', () => {
       `**Internal Error** (code: -32603)\nInternal error: The model provider refused the request: ${notice}`,
       -32603,
     )
-  const held = (bot: string) => usageHolds([{ userId: 'owner', sessionId: bot }])
+
+  const teamId = 'a'.repeat(24)
+  const ownerId = 'b'.repeat(24)
+
+  /** The Bot as its chat's header and its row in the Bots list show it. */
+  async function presences(bot: string) {
+    const chat = { teamId, sessionId: `${bot}-channel` }
+    const [header] = await withPresence(chat, [{ sessionId: bot, ownerId }], { id: ownerId })
+    const [row] = await serializeConversationList(
+      [{ sessionId: bot, userId: ownerId, teamId, avatar: 'fox' }] as never,
+      { id: ownerId } as never,
+      teamId,
+      'en',
+    )
+
+    return [header, row as typeof header].map((shown) => {
+      const presence = shown?.presence
+
+      return presence?.state === 'offline' ? presence.reason : presence?.state
+    })
+  }
 
   async function failedIn(bot: string, error: Error) {
+    await memory.collection('teams').insertOne({
+      _id: new ObjectId(teamId),
+      members: [{ userId: new ObjectId(ownerId) }],
+    })
     await seed(bot)
     await agentConversations().updateOne(
       { sessionId: `${bot}-channel` },
-      { $set: { kind: 'channel', agentSessionIds: [bot] } },
+      { $set: { kind: 'channel', agentSessionIds: [bot], teamId } },
     )
+    await agentConversations().updateOne({ sessionId: bot }, { $set: { userId: ownerId, teamId } })
     await noteReplyFailed(`${bot}-channel`, bot, error)
   }
 
   test('reads as out of usage until it replies again', async () => {
     await failedIn('bot-spent', refused('Key limit exceeded (total limit): $1.00 of $1.00'))
-    expect(await held('bot-spent')).toEqual([{}])
+    expect(await presences('bot-spent')).toEqual(['usage_limit', 'usage_limit'])
 
-    await clearSpent('bot-spent')
-    expect(await held('bot-spent')).toEqual([undefined])
+    const channel = await agentConversations().findOne({ sessionId: 'bot-spent-channel' })
+
+    await postChannelMessage(
+      channel!,
+      { id: 'reply', text: 'Back.', metadata: {} } as never,
+      'bot-spent',
+    )
+    expect(await presences('bot-spent')).toEqual(['online', 'online'])
   })
 
   test('is left to its queue hold when the limit resets', async () => {
     await failedIn('bot-daily', refused('Key limit exceeded (daily limit): $1.00 of $1.00'))
-    expect(await held('bot-daily')).toEqual([undefined])
+    expect(await presences('bot-daily')).toEqual(['online', 'online'])
   })
 })

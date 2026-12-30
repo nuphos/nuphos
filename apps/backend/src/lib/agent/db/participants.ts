@@ -55,7 +55,11 @@ const spentRecord = { kind: 'agent_reply_failed', cause: 'usage_limit' } as cons
 export async function spentAgents(agentIds: string[]): Promise<Set<string>> {
   if (agentIds.length === 0) return new Set()
   const chats = await agentConversations()
-    .find({ kind: 'channel', agentSessionIds: { $in: agentIds } })
+    .find({
+      kind: 'channel',
+      agentSessionIds: { $in: agentIds },
+      timelineEvents: { $elemMatch: spentRecord },
+    })
     .project<Pick<AgentConversation, 'timelineEvents'>>({ _id: 0, timelineEvents: 1 })
     .toArray()
 
