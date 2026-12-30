@@ -89,6 +89,8 @@ class PostHogClient(
             preloadFeatureFlags = false
             sendFeatureFlagEvent = false
             setDefaultPersonProperties = false
+            // PostHog adds no city or other place worked out from the IP address.
+            disableGeoIp = true
             errorTrackingConfig.autoCapture = false
             errorTrackingConfig.captureNativeCrashes = false
             // Every event names a signed-in account, as the identified ones iOS sends.

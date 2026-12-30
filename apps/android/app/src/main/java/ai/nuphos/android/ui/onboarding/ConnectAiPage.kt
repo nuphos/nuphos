@@ -12,6 +12,7 @@ import ai.nuphos.android.data.RuntimeTransport
 import ai.nuphos.android.model.RuntimeIdentity
 import ai.nuphos.android.session.NewRuntime
 import ai.nuphos.android.session.NewRuntimeStore
+import ai.nuphos.android.session.OnboardingEvents.Reason
 import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.session.RuntimeSetupStore
 import ai.nuphos.android.ui.LocalAuthSession
@@ -119,9 +120,18 @@ private enum class AiStage { List, NoSubscription, ChatGptGuide }
  * subscription completes the step with the free computer itself, whose OpenCode ([box]) needs no sign-in.
  * A provider's sign-in is the one Runtimes already has ([RuntimeSetupSheet]) on a new runtime added to
  * the Box. [onConnected] receives the runtime that completed the step, which the first Bot then uses.
+ * [onFailure] hears why the Box could not take a subscription, when the page says so, and why a provider's
+ * sign-in failed: [Reason.Other] when the provider ended it.
  */
 @Composable
-internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onLeave: () -> Unit, onConnected: (AgentRuntime) -> Unit) {
+internal fun ConnectAiPage(
+    token: String,
+    teamId: String,
+    box: AgentRuntime,
+    onLeave: () -> Unit,
+    onFailure: (Reason) -> Unit = {},
+    onConnected: (AgentRuntime) -> Unit,
+) {
     val auth = LocalAuthSession.current
     val account = auth.user?.id ?: return
     val scope = rememberCoroutineScope()
@@ -150,18 +160,24 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
         var misses = 0
         while (true) {
             var why = R.string.onboarding_ai_error_not_ready
+            var reason = Reason.NoComputer
             try {
                 reload()
                 if (device?.canAddRuntime == true) break
             } catch (e: CancellationException) {
                 throw e
             } catch (e: NuphosApi.Failure.Unauthorized) {
+                onFailure(Reason.Unauthorized)
                 expired(); return@LaunchedEffect
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 why = R.string.onboarding_ai_error_unreachable
+                reason = Reason.of(e)
             }
             // About 15 seconds of trying, then say why instead of spinning; keep trying quietly.
-            if (++misses >= 5) problem = why
+            if (++misses >= 5) {
+                if (problem == null) onFailure(reason)
+                problem = why
+            }
             delay(3000)
         }
         problem = null
@@ -225,12 +241,12 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
     if (chosen != null && dev != null) key(chosen, attempt) {
         val holder = remember { arrayOfNulls<NewRuntimeStore>(1) }
         val creation = remember {
-            NewRuntimeStore(api, scope, dev, { runtimes.filter { it.local?.deviceId == dev.id } }, { true }, expired) {
+            NewRuntimeStore(api, scope, dev, { runtimes.filter { it.local?.deviceId == dev.id } }, { true }, expired, finished = {
                 // `complete` is only reached once the sheet confirmed the sign-in, so keep that result as is.
                 val made = holder[0]?.runtime
                 provider = null
                 if (made != null) onConnected(made.copy(signedIn = true))
-            }.also { holder[0] = it }
+            }, createFailed = { onFailure(Reason.of(it)) }).also { holder[0] = it }
         }
         LaunchedEffect(creation) {
             creation.choose(chosen)
@@ -250,7 +266,8 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
                 }
             } }
             val setup = remember { RuntimeSetupStore(transport, scope, { true }, { false }, selection, expired,
-                loginAllowed = { row -> row.local?.deviceId == dev.id && dev.canAddRuntime }, useSelectedRuntime = false) }
+                loginAllowed = { row -> row.local?.deviceId == dev.id && dev.canAddRuntime }, useSelectedRuntime = false,
+                signInFailed = { error -> onFailure(if (error == null) Reason.Other else Reason.of(error)) }) }
             DisposableEffect(setup) { onDispose { setup.close(); selection.invalidate() } }
             RuntimeSetupSheet(setup, onDismiss = creation::cancel, initialManaging = true, initialSignInRuntimeId = runtime.id,
                 inventoryMode = true, devices = listOf(dev), dismissEnabled = !creation.busy, externalError = creation.error,

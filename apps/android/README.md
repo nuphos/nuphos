@@ -712,13 +712,15 @@ so there is no key to configure.
 PostHog Android is pinned to 4.4.0. Automatic lifecycle, screen, deep link, tap, push, survey,
 replay, feature flag and crash capture are off, and a filter drops any event whose name does
 not start with `onboarding_`. The SDK is not started before the first event. When it starts it
-reads the project's remote settings once, which sends no event.
+reads the project's remote settings once, which sends no event. GeoIP lookup is off: each event
+asks PostHog not to work out a place from the IP address.
 
 - `onboarding_step_viewed`, `onboarding_step_completed`, `onboarding_step_skipped`,
   `onboarding_step_failed`: `step` is `ai_consent`, `bots`, `computer`, `tools`,
   `notifications`, `claim`, `connect_ai` or `create_bot`. A view counts once per run of the
   consent page or the tour. Skipping covers Not now, Skip, Later, continuing while the
-  computer still starts (`claim`), and leaving without an AI subscription (`connect_ai`).
+  computer still starts (`claim`), and starting with the free OpenCode or leaving without an
+  AI subscription (`connect_ai`).
   Failures add `reason`: `no_computer`, `network`, `unauthorized`, `rejected` (any other 4xx),
   `server_error` (5xx), `invalid_response` or `other`. A provider sign-in that fails is
   `connect_ai`: the kind of error when starting it or sending its code failed, `other` when the
@@ -726,9 +728,12 @@ reads the project's remote settings once, which sends no event.
   reads and a sign-in the person cancels are not failures.
 - `onboarding_completed`: the first Bot is created.
 
-Names and meanings are those of iOS (`apps/ios/README.md`), except `connect_ai`, a step iOS
-does not have. All events carry `platform=android` and `client=nuphos-android`. They never
-carry Bot names, faces, picked tools, team names or error text.
+Names and meanings are those of iOS (`apps/ios/README.md`), except in `connect_ai`: only Android
+records failures of this step, and a skip when the person leaves because the computer isn't ready
+or can't be reached.
+
+All events carry `platform=android` and `client=nuphos-android`. They never carry Bot names,
+faces, picked tools, team names or error text.
 
 The SDK adds these on its own, when it can read them:
 

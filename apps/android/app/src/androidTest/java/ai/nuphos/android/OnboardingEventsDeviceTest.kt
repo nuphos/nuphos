@@ -148,8 +148,9 @@ class OnboardingEventsDeviceTest {
         compose.activity.setContent { NuphosTheme { CompositionLocalProvider(LocalAuthSession provides auth) { content() } } }
     }
 
-    private fun tour(startPage: Int) = show {
-        CloudOnboardingTour(more = {}, onFinish = {}, startPage = startPage, token = "synthetic-onboarding-events", events = events)
+    private fun tour(startPage: Int, resuming: Boolean = false) = show {
+        CloudOnboardingTour(more = {}, onFinish = {}, startPage = startPage, token = "synthetic-onboarding-events",
+            resuming = resuming, events = events)
     }
 
     private fun waitFor(tag: String, timeout: Long = 30_000) =
@@ -240,6 +241,51 @@ class OnboardingEventsDeviceTest {
             "step_viewed connect_ai", "step_completed connect_ai",
             "step_viewed create_bot", "step_failed create_bot server_error",
             "step_completed create_bot", "completed",
+        )
+    }
+
+    @Test fun aResumedRunRecordsFromTheClaimOn() {
+        tour(startPage = 0, resuming = true)
+        // Already claimed: the computer comes up without a tap.
+        waitForText(R.string.onboarding_claim_title_ready)
+        assertSent("step_viewed claim")
+        tap("onboarding.next")
+        waitFor("onboarding.ai.continue")
+        assertSent("step_viewed claim", "step_completed claim", "step_viewed connect_ai")
+    }
+
+    @Test fun leavingAfterTheFirstBotFailedSkipsTheBot() {
+        tour(startPage = 4)
+        waitForText(R.string.onboarding_claim_claim)
+        tap("onboarding.next")
+        waitForText(R.string.onboarding_claim_title_ready)
+        tap("onboarding.next")
+        tap("onboarding.ai.continue")
+        waitForText(R.string.onboarding_claim_create)
+        tap("onboarding.next")
+        waitForSent(6)
+        tap("onboarding.claim.skip")
+        assertSent(
+            "step_viewed claim", "step_completed claim",
+            "step_viewed connect_ai", "step_completed connect_ai",
+            "step_viewed create_bot", "step_failed create_bot server_error", "step_skipped create_bot",
+        )
+    }
+
+    @Test fun startingWithTheFreeModelSkipsTheAiStepOnce() {
+        signedInCodex = false
+        tour(startPage = 4)
+        waitForText(R.string.onboarding_claim_claim)
+        tap("onboarding.next")
+        waitForText(R.string.onboarding_claim_title_ready)
+        tap("onboarding.next")
+        waitFor("onboarding.ai.none")
+        compose.onNodeWithTag("onboarding.ai.none").performScrollTo().performClick()
+        tap("onboarding.ai.nosub.free")
+        waitForText(R.string.onboarding_claim_create)
+        assertSent(
+            "step_viewed claim", "step_completed claim",
+            "step_viewed connect_ai", "step_skipped connect_ai", "step_viewed create_bot",
         )
     }
 

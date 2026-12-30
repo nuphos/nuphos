@@ -102,6 +102,7 @@ class PostHogClientDeviceTest {
                 preloadFeatureFlags = shipping.preloadFeatureFlags
                 sendFeatureFlagEvent = shipping.sendFeatureFlagEvent
                 setDefaultPersonProperties = shipping.setDefaultPersonProperties
+                disableGeoIp = shipping.disableGeoIp
                 errorTrackingConfig.autoCapture = shipping.errorTrackingConfig.autoCapture
                 errorTrackingConfig.captureNativeCrashes = shipping.errorTrackingConfig.captureNativeCrashes
                 personProfiles = shipping.personProfiles
@@ -143,6 +144,8 @@ class PostHogClientDeviceTest {
         assertEquals(listOf("onboarding_step_viewed" to "user-1", "onboarding_step_completed" to "user-2"),
             events().map { it["event"]!!.jsonPrimitive.content to it["distinct_id"]!!.jsonPrimitive.content })
         assertEquals("bots", events().first()["properties"]!!.jsonObject["step"]!!.jsonPrimitive.content)
+        assertEquals("Each event asks PostHog for no GeoIP lookup", listOf("true", "true"),
+            events().map { it["properties"]!!.jsonObject["\$geoip_disable"]?.jsonPrimitive?.content })
         // The SDK reads its remote settings once; there is no feature flag, replay or survey request.
         assertEquals(emptyList<String>(), sent().filterNot { it == EVENTS })
     }

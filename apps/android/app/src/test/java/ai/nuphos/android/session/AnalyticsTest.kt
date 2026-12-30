@@ -89,6 +89,7 @@ class AnalyticsTest {
             "native crashes" to config.errorTrackingConfig.captureNativeCrashes,
         )
         assertEquals(emptySet<String>(), sources.filterValues { it }.keys)
+        assertTrue("GeoIP is on", config.disableGeoIp)
         assertEquals(PersonProfiles.ALWAYS, config.personProfiles)
         assertEquals("https://us.i.posthog.com", config.host)
     }
