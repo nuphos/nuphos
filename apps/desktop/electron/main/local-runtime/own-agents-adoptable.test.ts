@@ -7,8 +7,8 @@ import { test } from 'node:test'
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { LocalRuntimeController } from './controller.ts'
+import { homeLogin } from './home-login.ts'
 import { OWN_SIGN_IN_PROVIDERS, ownerLoginFiles } from './owner-login.ts'
-import { homeLogin } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -69,7 +69,7 @@ async function adoptable(
           ? existsSync(path.join(agentHome, name === 'codex' ? 'auth.json' : '.credentials.json'))
           : ((await homeLogin(name, agentHome)) ?? true),
     }),
-    readUsage: async () => undefined,
+    readUsage: async () => {},
     readCliCache: () => ({}),
     writeCliCache() {},
     prepareAgentHome,

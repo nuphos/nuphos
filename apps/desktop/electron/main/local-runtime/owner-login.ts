@@ -15,7 +15,8 @@ import path from 'node:path'
 import { MINIMAX_LOGIN_FILES } from '../../../../runtime/image/minimax-auth.mjs'
 import { dumpYaml, loadYaml } from '../../../src/lib/yaml.ts'
 
-import { LOGIN_FILE, namesHermesProvider } from './providers.ts'
+import { namesHermesProvider } from './home-login.ts'
+import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
