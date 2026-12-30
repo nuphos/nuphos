@@ -107,10 +107,8 @@ export class OwnAgents {
   private readonly host: OwnAgentHost
   private readonly fixed: boolean
   private userId: string | null = null
-  /**
-   * A provider that is not listed is only read, so the app can offer the computer's own sign-in.
-   * `fixed`: an added agent's controller, which lists its one provider.
-   */
+  /** A provider that is not listed is only read, so the app can offer the computer's own sign-in.
+   *  `fixed`: an added agent's controller, which lists its one provider. */
   constructor(
     deps: LocalRuntimeControllerDeps,
     host: OwnAgentHost,
@@ -224,8 +222,9 @@ export class OwnAgents {
     const pending = this.listed.has(provider) ? undefined : this.removals.get(key)
 
     if (pending) return pending
-    const running: Promise<void> = this.remove(provider, userId).finally(
-      () => this.removals.get(key) === running && this.removals.delete(key),
+    const latest = (): boolean => this.removals.get(key) === running
+    const running: Promise<void> = this.remove(provider, userId, latest).finally(
+      () => latest() && this.removals.delete(key),
     )
 
     this.removals.set(key, running)
@@ -234,7 +233,7 @@ export class OwnAgents {
   }
 
   /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
-  private async remove(provider: LocalAgentProvider, userId: string) {
+  private async remove(provider: LocalAgentProvider, userId: string, latest: () => boolean) {
     const dir = userDir(this.deps.dataDir(), userId)
 
     // Unlisted before the stop: the backend does not save a later status that differs only in its
@@ -242,11 +241,11 @@ export class OwnAgents {
     const wasListed = this.listed.delete(provider)
 
     await this.stoppedThenRefresh(provider, async () => {
-      // First, and it can fail: then the agent is listed again, with all its files.
+      // First, and it can fail: then the agent keeps its files, listed unless removed again since.
       try {
         await deleteOwnKeychainEntry(provider, path.join(dir, agentHomeName(provider)))
       } catch (error) {
-        if (wasListed) this.listed.add(provider)
+        if (wasListed && latest()) this.listed.add(provider)
         // A removal of another agent may have saved the list without this one.
         this.save(userId)
         throw error

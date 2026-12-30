@@ -602,12 +602,15 @@ for (const stuck of ['stop', 'check'] as const)
 
     if (stuck === 'stop') hold.stop = until
     else held = until
+    const reached = async (state: () => boolean | undefined) => {
+      while (!state()) await tick()
+    }
     const first = request('remove')
 
-    await tick()
+    if (stuck === 'check') await reached(() => held === undefined)
     const added = request('adopt')
 
-    await tick()
+    await reached(() => controller.state().agents.codex.adopted)
     const second = request('remove')
 
     hold.stop = undefined
