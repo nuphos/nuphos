@@ -75,6 +75,7 @@ export const RUNTIME_SOURCES = [
   'omp-login.mjs',
   'reply-images.mjs',
   'reply-image-stream.mjs',
+  'mcp-aliases.mjs',
   'mcp-bridge-config.mjs',
   'mcp-http-bridge.mjs',
   'runtime-guard.sh',
