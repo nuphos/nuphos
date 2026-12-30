@@ -12,6 +12,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.*
+import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.LocalAgentStore
