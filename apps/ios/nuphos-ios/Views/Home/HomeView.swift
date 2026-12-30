@@ -193,6 +193,8 @@ struct HomeView: View {
                             showNewTask = false
                         }))
                         .readableWidth()
+                        // Its room comes before the welcome's, so a long `@` list scrolls only when the page is full.
+                        .layoutPriority(1)
                     }
                     .background(Theme.chatCanvas)
                     .navigationTitle("New Task")
@@ -271,7 +273,7 @@ struct HomeView: View {
                     InboxQuestionView(inbox: inbox, question: question)
                         .id(question.id)
                 } else if page == .boards, let boards, let boardId = boards.selectedId {
-                    TeamBoardDetailView(store: boards, boardId: boardId, wide: sizeClass == .regular)
+                    TeamBoardDetailView(store: boards, boardId: boardId, wide: sizeClass == .regular, canEdit: store?.selectedTeam?.canEdit == true)
                         .id("\(boards.teamId):\(boardId)")
                 } else {
                     Theme.canvas.ignoresSafeArea()

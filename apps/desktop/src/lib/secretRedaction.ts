@@ -182,7 +182,8 @@ export const redactMessage = (value: string) =>
   redactPastCodes(value, (text) => redactIdentifiers(redactSecrets(text)))
 
 const MAX_CAUSE_DEPTH = 5
-const STACK_FRAME = /^\s+at /
+const NO_MESSAGE = 'Message not reported'
+const STACK_FRAME = /^\s+at .*(?::\d+:\d+\)?|\((?:native|<anonymous>)\))$/
 
 // A string is redacted before JSON escaping, which would otherwise hide a
 // Windows path (`\\`) or a path at the start of a line (`\n`) from the caller's
@@ -207,42 +208,48 @@ function describeUnknown(value: unknown): string {
   return String(value)
 }
 
-// V8 starts a stack with `name: message` (the message may span lines), then one
-// `    at ...` line per frame. The header is rebuilt from the redacted message;
-// the frames keep their file paths but still pass through secret redaction.
-// Frames are looked for only after the original message, so a message line
-// that starts with `    at ` is not taken for a frame.
-function redactedStack(stack: unknown, message: string, header: string): string | undefined {
-  if (typeof stack !== 'string') return undefined
-  const messageAt = message ? stack.indexOf(message) : -1
-  const lines = stack.slice(messageAt === -1 ? 0 : messageAt + message.length).split('\n')
-  const firstFrame = lines.findIndex((line) => STACK_FRAME.test(line))
-
-  if (firstFrame === -1) return header
-
-  const frames = lines.slice(firstFrame).map((line) => redactSecrets(line, { stackFrame: true }))
-
-  return [header, ...frames].join('\n')
-}
-
-/**
- * PostHog builds `$exception_list` from the error's own message, stack and
- * cause chain, none of which pass through the redaction applied to event
- * properties. Hand it a redacted copy instead, as the backend does since
- * nuphos/nuphos#7688. The copy keeps the name, so issues still group by type;
- * the caller's error is left untouched.
- */
-export function redactedException(error: unknown, depth = 0): Error {
+/** What was thrown as an `Error` whose message has secrets and identifiers replaced. */
+export function redactedException(error: unknown): Error {
   if (!(error instanceof Error)) return new Error(redactMessage(describeUnknown(error)))
 
   const copy = new Error(redactMessage(error.message))
 
   copy.name = error.name
-  const header = copy.message ? `${copy.name}: ${copy.message}` : copy.name
 
-  copy.stack = redactedStack(error.stack, error.message, header)
+  return copy
+}
+
+// The folders of a file on this computer: a `file://` URL or an absolute path
+// in a stack frame. The app's own `app://` and dev server URLs do not match.
+const FRAME_LOCATION = String.raw`(?<=\bat (?:async )?|\()`
+const LOCAL_ROOT = String.raw`(?:file:\/\/|\/|\\\\|[a-z]:[\\/])`
+const FILE_AND_LINE = String.raw`(?=[^\\/]*:\d+:\d+\)?$)`
+const LOCAL_FOLDERS = new RegExp(`${FRAME_LOCATION}${LOCAL_ROOT}.*[\\\\/]${FILE_AND_LINE}`, 'i')
+
+/**
+ * What Error Tracking gets of a thrown value: its type, its stack frames and
+ * the same for its causes. PostHog would otherwise read the message, which can
+ * quote a command, a path, a host or a server's answer.
+ */
+export function reportedException(error: unknown, depth = 0): Error {
+  if (!(error instanceof Error)) return new Error('Non-Error value thrown')
+
+  const copy = new Error(NO_MESSAGE)
+  const stack = typeof error.stack === 'string' ? error.stack : ''
+  // Where the header ends. A message changed after the stack was read is not in
+  // it, and then no line can be told apart from the old message.
+  const header = error.message || `${error.name}\n`
+  const headerAt = stack.indexOf(header)
+  const afterHeader = headerAt === -1 ? '' : stack.slice(headerAt + header.length)
+  const frames = afterHeader
+    .split('\n')
+    .filter((line) => STACK_FRAME.test(line))
+    .map((line) => redactSecrets(line.replace(LOCAL_FOLDERS, ''), { stackFrame: true }))
+
+  copy.name = error.name
+  copy.stack = [error.name, ...frames].join('\n')
   if (error.cause != null && depth < MAX_CAUSE_DEPTH) {
-    copy.cause = redactedException(error.cause, depth + 1)
+    copy.cause = reportedException(error.cause, depth + 1)
   }
 
   return copy

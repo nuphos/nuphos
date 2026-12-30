@@ -19,20 +19,9 @@ import { Hint, Hints, QuestionField, ROUND, SURFACE } from './pointParts'
 import type { AskableBot } from '../../dashboards/askBot'
 import type { SentInto } from './pointTarget'
 import type { LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
 
 // The cards around the question: reading it back before it goes, what stopped it, and where it
 // went.
-
-/** The question's chip: where it goes, with a picture of it. */
-function targetLabel(icon: ReactNode, name: string) {
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      {icon}
-      <span className="truncate">{name}</span>
-    </span>
-  )
-}
 
 /**
  * One floating row under the spot: what was pictured, the question, where it goes and Send,
@@ -62,26 +51,22 @@ export function ConfirmCard({
   onTarget: (target: string) => void
   onSend: () => void
 }) {
-  const icon = 'size-4 shrink-0 text-tertiary'
+  const icon = 'size-4 text-tertiary'
   const targets = [
-    { value: 'new', label: targetLabel(<Plus className={icon} />, t('New task')) },
+    { value: 'new', label: t('New task'), icon: <Plus className={icon} /> },
     ...(task === null
       ? []
       : [
           {
             value: 'current',
-            label: targetLabel(
-              <MessageSquare className={icon} />,
-              task ? t('Current task · {title}', { title: task }) : t('Current task'),
-            ),
+            label: task ? t('Current task · {title}', { title: task }) : t('Current task'),
+            icon: <MessageSquare className={icon} />,
           },
         ]),
     ...(bots ?? []).map((bot) => ({
       value: bot.id,
-      label: targetLabel(
-        <AgentAvatar agentId={bot.id} avatar={bot.avatar} size={18} showBadge={false} />,
-        bot.name,
-      ),
+      label: bot.name,
+      icon: <AgentAvatar agentId={bot.id} avatar={bot.avatar} size={18} showBadge={false} />,
     })),
   ]
 

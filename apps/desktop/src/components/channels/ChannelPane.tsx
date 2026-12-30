@@ -11,6 +11,7 @@ import { Composer } from '../agent/panel/Composer'
 import { composerDraftKey } from '../agent/panel/composerDrafts'
 import { FileDropZone } from '../agent/panel/FileDropZone'
 import { JumpToLatestButton } from '../agent/panel/JumpToLatestButton'
+import { RuntimeMoveConfirm } from '../agent/panel/RuntimeMoveConfirm'
 import { useConversationRead } from '../agent/panel/useConversationRead'
 import {
   VisualizePromptContext,
@@ -91,9 +92,8 @@ export function ChannelPane({
   const preparingFirstReply = runtimeTurnActive(botState)
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
   const lent = { manage: onOpenAgentSettings, agents, id: channelId, title, detail, chat }
-  const controls = useBotComposerControls([teamId, bot, botOwned, user, refresh, lent], openBot)
-  // An agent's visualizations and follow-up chips seed this chat's composer.
-  // So does a page that opens this chat to ask something, such as a dashboard panel.
+  const controls = useBotComposerControls([teamId, bot, botOwned, user, refresh, lent])
+  // An agent's visualizations and chips seed this composer, as does a page opening it to ask.
   const asked = useChannelSeed(channelId)
   const prompt = useLocalPromptSeed(
     restore ?? asked,
@@ -287,6 +287,7 @@ export function ChannelPane({
             runtime={controls.runtime}
           />
         )}
+        <RuntimeMoveConfirm confirm={controls.moveConfirm} />
         {!bot && (
           <GroupBotDetails
             {...{ teamId, user, agents, refresh, named, onOpenSession, onOpenTask }}

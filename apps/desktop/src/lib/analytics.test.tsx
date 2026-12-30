@@ -144,23 +144,17 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   assert.ok(names().includes('renderer_error'))
   assert.ok(!names().includes('$exception'), JSON.stringify(names()))
 
-  // An unbound cloud account page: the identifiers in the backend's error text
-  // stay out of the event.
-  analytics.trackError({
-    source: 'toast',
-    phase: 'api_error',
-    message: 'Cloud account unavailable',
-    description: 'account 123456789012 is not bound; arn:aws:iam::123456789012:role/Example',
-  })
+  // What the failure says is not sent, only where it happened and its type.
+  analytics.trackError(
+    { source: 'toast', phase: 'fallback', message: 'Made-up title', description: 'made-up detail' },
+    new TypeError('made-up cause'),
+  )
   await settle()
   const rendererErrors = events.filter((event) => event.event === 'renderer_error')
 
   assert.equal(rendererErrors.length, 2)
-  assert.ok(
-    !JSON.stringify(rendererErrors).includes('123456789012'),
-    JSON.stringify(rendererErrors),
-  )
-  assert.match(JSON.stringify(rendererErrors.at(-1)), /account \[redacted_id\] is not bound/)
+  assert.doesNotMatch(JSON.stringify(rendererErrors), /Request failed|[Mm]ade-up/)
+  assert.match(JSON.stringify(rendererErrors.at(-1)), /"cause_type":"TypeError"/)
 
   // Debugging telemetry skips person processing; product events keep it.
   analytics.track('agent_end_effects_deferred', { stream_id: 'st1' })
@@ -185,12 +179,10 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   assert.deepEqual(requests, [])
 })
 
-test('a captured exception leaves the app with its message and stack redacted', async () => {
+test('a captured exception leaves the app without what its message quotes', async () => {
   const analytics = await import('./analytics')
   const posthog = (await import('posthog-js')).default as PostHog
   const exceptions: { properties?: Record<string, unknown> }[] = []
-  // A fake key built at runtime, so no key-shaped literal sits in the source.
-  const fakeKey = `sk-${'fake0123'.repeat(6)}`
 
   usage = true
   changed(true)
@@ -199,47 +191,26 @@ test('a captured exception leaves the app with its message and stack redacted', 
     if (event.event === '$exception') exceptions.push(event)
   })
 
-  const error = new Error(`Missing environment variable: \`${fakeKey}\``)
+  // Made-up content of the kind an error message quotes.
+  const quoted = 'Command failed: cd /Users/fake-user/fake-project && deploy fake-host.example.test'
+  const error = new TypeError(quoted, { cause: new Error(quoted) })
 
   analytics.captureRendererException(error, { kind: 'window_error' })
   await settle()
 
   assert.equal(exceptions.length, 1)
-  const exceptionList = JSON.stringify(exceptions[0].properties?.$exception_list)
-
-  assert.ok(exceptionList.includes('[redacted_key]'), exceptionList)
-  assert.ok(!JSON.stringify(exceptions).includes(fakeKey), exceptionList)
-  // The caller's error is left as it was.
-  assert.ok(error.message.includes(fakeKey))
-})
-
-test('a captured exception leaves the app without identifiers or local paths', async () => {
-  const analytics = await import('./analytics')
-  const posthog = (await import('posthog-js')).default as PostHog
-  const exceptions: { properties?: Record<string, unknown> }[] = []
-
-  usage = true
-  changed(true)
-  await settle()
-  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
-    if (event.event === '$exception') exceptions.push(event)
-  })
-
-  const detail =
-    'role arn:aws:iam::123456789012:role/demo in 123456789012, ' +
-    'open /Users/jane/secret/config.json from file:///Users/jane/app/main.js'
-
-  analytics.captureRendererException(new Error(detail, { cause: new Error(detail) }))
-  await settle()
-
-  assert.equal(exceptions.length, 1)
-  const list = exceptions[0].properties?.$exception_list as { value: string }[]
-  const redacted = 'role [redacted_arn] in [redacted_id], open [redacted_path] from [redacted_path]'
+  const list = exceptions[0].properties?.$exception_list as { type: string; value: string }[]
 
   assert.deepEqual(
-    list.map(({ value }) => value),
-    [redacted, redacted],
+    list.map(({ type, value }) => ({ type, value })),
+    [
+      { type: 'TypeError', value: 'Message not reported' },
+      { type: 'Error', value: 'Message not reported' },
+    ],
   )
+  assert.doesNotMatch(JSON.stringify(exceptions), /fake-/)
+  // The caller's error is left as it was.
+  assert.equal(error.message, quoted)
 })
 
 // Raises the app's own window events on a mounted error boundary, and returns
@@ -272,38 +243,21 @@ async function sentByErrorBoundary(raised: { type: string; props: Record<string,
   return sentExceptions
 }
 
-test('a promise rejected with an object is redacted as the same object thrown is', async () => {
-  const value = {
-    detail: 'read C:\\Users\\jane\\.kube\\config failed',
-    log: 'open failed\n/Users/jane/secret/config.json',
-    nested: [{ account: 'in 123456789012' }],
-  }
-  const [thrown, rejected] = await sentByErrorBoundary([
-    { type: 'error', props: { error: value } },
-    { type: 'unhandledrejection', props: { reason: value } },
-  ])
-
-  assert.deepEqual(rejected, {
-    type: 'Error',
-    value:
-      '{"detail":"read [redacted_path] failed","log":"open failed\\n[redacted_path]",' +
-      '"nested":[{"account":"in [redacted_id]"}]}',
-  })
-  assert.deepEqual(rejected, thrown)
-})
-
-test('a promise rejected with an error, a string or nothing keeps its type and message', async () => {
-  const reasons = [new TypeError('not a function'), 'plain text', null, undefined]
+test('a rejection or window error sends its type, never what it carried', async () => {
+  const value = { detail: 'read C:\\Users\\fake-user\\.kube\\config failed' }
+  const reasons = [new TypeError('fake-host.example.test'), value, 'fake text', null]
 
   assert.deepEqual(
-    await sentByErrorBoundary(
-      reasons.map((reason) => ({ type: 'unhandledrejection', props: { reason } })),
-    ),
+    await sentByErrorBoundary([
+      { type: 'error', props: { error: value } },
+      ...reasons.map((reason) => ({ type: 'unhandledrejection', props: { reason } })),
+    ]),
     [
-      { type: 'TypeError', value: 'not a function' },
-      { type: 'Error', value: 'plain text' },
-      { type: 'Error', value: 'Unhandled promise rejection' },
-      { type: 'Error', value: 'Unhandled promise rejection' },
+      { type: 'Error', value: 'Non-Error value thrown' },
+      { type: 'TypeError', value: 'Message not reported' },
+      { type: 'Error', value: 'Non-Error value thrown' },
+      { type: 'Error', value: 'Non-Error value thrown' },
+      { type: 'Error', value: 'Message not reported' },
     ],
   )
 })

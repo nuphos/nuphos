@@ -242,6 +242,22 @@ class InboxQuestionLinksFixtureDeviceTest {
         assertLinkStayedInTheChat()
     }
 
+    @Test fun aTaskSummaryListsItsOwnCardForAScreenAnotherTaskAskedForFirst() {
+        fun ask(task: String, hour: Int, more: String = "") = """{"sessionId":"$task","teamId":"$team","title":"Check the $task","messageCount":2,
+            "createdAt":"2026-12-04T07:00:00Z","lastActiveAt":"2026-12-04T09:00:00Z","isOwner":true,"readOnly":false,
+            "inputRequests":[{"id":"q-$task","category":"computer","question":"Sign in to the example $task","askedAt":"2026-12-04T0$hour:00:00Z",
+            "desktop":{"deviceId":"mac","display":1,"title":"Northwind Mac"},"status":"open"$more}]}"""
+        listing = """{"conversations":[${ask("mail", 8)},${ask("calendar", 9)},
+            ${ask("files", 9, more = ""","snoozedUntil":"2099-01-01T00:00:00Z"""")}],"parents":[],"hasMore":false}"""
+        signIn()
+        val files = AgentConversation(sessionId = "files", title = "Check the files", isOwner = true, parentSessionId = "calendar")
+        val session = ChatSession(token, team, sessionId = "calendar", title = "Check the calendar")
+        show { TaskSummarySheet(session, token, listOf(files), allowed = { true }, onOpen = {}, onDismiss = {}, onLink = {}) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Sign in to the example calendar").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sign in to the example mail").assertDoesNotExist()
+        compose.onNodeWithText("Sign in to the example files").assertDoesNotExist()
+    }
+
     @Test fun aMarkdownPageHandsItsLinksToTheChat() {
         val card = ToolCard.Artifact("notes-page", "Release notes", "markdown", "# Release notes\n\nDrafted in [the docs chat]($link).")
         show { ToolCardView(card, onLink = { handled += it }) }

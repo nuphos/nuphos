@@ -5,6 +5,7 @@ import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.ChannelAgent
+import ai.nuphos.android.model.ComputerDesktop
 import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.session.OpenQuestions
@@ -40,6 +41,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -189,6 +192,22 @@ class InboxListParityFixtureDeviceTest {
         assertEquals("14 inside a card 16 from the edge", px(30.dp), row.left - page.left, 1f)
         compose.onNodeWithText("Tag the release now?").assertIsDisplayed()
         compose.onNodeWithTag("inbox-unsnooze").assertIsDisplayed()
+    }
+
+    @Test fun tasksAskingForOneScreenListOneCard() {
+        fun ask(task: String, at: String) = AgentConversation(sessionId = task, title = "Check the $task", isOwner = true, agentRuntime = "codex",
+            inputRequests = listOf(InputRequest("q-$task", "computer", "Sign in to the example $task", askedAt = at,
+                desktop = ComputerDesktop("mac", 1, "Northwind Mac"))))
+        val inbox = show(listOf(ask("calendar", "2026-11-17T09:05:00Z"), ask("mail", "2026-11-17T09:00:00Z")))
+        assertEquals("Rows for the one screen", 1, all("inbox-question").size)
+        compose.onNodeWithText("Sign in to the example mail").assertIsDisplayed()
+        val scope = MainScope()
+        try {
+            compose.runOnIdle { inbox.answer(inbox.waiting.single(), "Done.", scope, inInbox = true) }
+            compose.waitForIdle()
+            compose.onNodeWithText("Sign in to the example calendar").assertDoesNotExist()
+            compose.onNodeWithTag("inbox.empty").assertIsDisplayed()
+        } finally { scope.cancel() }
     }
 
     @Test fun anEmptyInboxIsThePageEmptyState() {

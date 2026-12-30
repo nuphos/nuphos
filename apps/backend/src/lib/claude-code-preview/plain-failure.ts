@@ -23,7 +23,7 @@ const OPENCODE_START_COLLISION_MESSAGE =
  * the agent's CLI gives up when even compacting the history would not fit.
  */
 const CONTEXT_TOO_LONG =
-  /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|conversation history too large to compact/iu
+  /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|too large to compact/iu
 /**
  * How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI;
  * OpenCode Go's region block (`This model is not available in your country`, relayed by
@@ -84,6 +84,10 @@ const said = (error: unknown, pattern: RegExp) => {
 
   return false
 }
+
+/** Either way Codex's lookup of the ChatGPT account's workspace fails. */
+export const codexAccountLookupFailed = (error: unknown) =>
+  said(error, /\bworkspace routing discovery (?:failed|timed out)\b/u)
 
 /**
  * A failure the user's own setup caused: a conversation too long for the model, a model the

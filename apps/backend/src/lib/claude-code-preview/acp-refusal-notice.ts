@@ -102,9 +102,12 @@ const CREDITS_EXHAUSTED =
 const CLAUDE_SUBSCRIPTION_INACTIVE = /^Claude Code can['’]t use your Claude subscription\b/u
 const SUBSCRIPTION_INACTIVE_KIND = /(?:^|\n)> \{[^\n]*"errorKind":"oauth_org_not_allowed"/u
 const SUBSCRIPTION_RENEW_URL = /\bPay or renew at (https:\/\/[^\s)]+)/u
+/** Codex's API key, project or organization at its configured spend limit. */
+const CODEX_SPEND_LIMIT = /^Your API (?:key|project|organization) has reached its spend limit\b/u
 const isAuthNotice = (n: string) =>
   CLAUDE_AUTH_FAILED.test(n) || CLAUDE_SUBSCRIPTION_INACTIVE.test(n)
-const isUsageLimitNotice = (n: string) => CLAUDE_USAGE_LIMIT.test(n) || CREDITS_EXHAUSTED.test(n)
+const isUsageLimitNotice = (n: string) =>
+  CLAUDE_USAGE_LIMIT.test(n) || CREDITS_EXHAUSTED.test(n) || CODEX_SPEND_LIMIT.test(n)
 const isProductStateNotice = (n: string) => isUsageLimitNotice(n) || isAuthNotice(n)
 
 /**
@@ -153,6 +156,16 @@ export function subscriptionRenewUrl(error: unknown): string | undefined {
     : undefined
 }
 
+/**
+ * The provider's own words behind an adapter's refusal: codex-acp reports them as a failed turn,
+ * with a lead of its own when compacting, every other agent as the notice after `Internal error: `.
+ * codex-acp also ends some refused turns with `end_turn`, which CodexTurnFailedError carries.
+ */
+export const providerNotice = (error: unknown): string | undefined =>
+  error instanceof Error && error.name === 'CodexTurnFailedError'
+    ? error.message.replace(/^Error running remote compact task: /u, '')
+    : claudeNotice(error)
+
 /** Why the agent stopped and the three ways out, for a Claude plan that has lapsed. */
 function subscriptionRenewSentence(renewUrl: string, consequence = ''): string {
   return `This agent’s Claude plan has ended or has a payment past due${consequence}. Renew it at ${renewUrl}, sign it in with another account, or switch to another runtime`
@@ -196,7 +209,7 @@ function usageExhaustedNotice(reason?: string, resets = true): string {
 
 /** The sentence a client shows for a provider that refuses to bill, or undefined. */
 export function runtimeUsageExhaustedMessage(error: unknown): string | undefined {
-  const notice = claudeNotice(error)
+  const notice = providerNotice(error)
 
   if (notice && isUsageLimitNotice(notice)) {
     return sanitizeUpstreamErrorText(notice) === notice

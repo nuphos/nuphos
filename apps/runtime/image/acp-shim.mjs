@@ -52,6 +52,7 @@ import {
 } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
+import { nuphosProxyFetch } from './reply-images.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
 import { nuphosSessionHomeEnv } from './session-home.mjs'
 
@@ -290,6 +291,10 @@ export const PROVIDERS = {
     // Its `initialize` answer is kept, so only the session's own process starts: see
     // openCodeInitializeCache.
     cachedInitialize: true,
+    // OpenCode connects a session's MCP servers before it opens the session. 2.x connects them
+    // one at a time, so each one that never answers holds the session about 30 s more; 1.x is
+    // held about 60 s however many there are. See silentMcpServers.
+    probeMcp: true,
   },
   hermes: {
     name: 'Hermes Agent',
@@ -682,15 +687,52 @@ export function failedMcpServer(error, servers) {
   )
 }
 
+// The HTTP MCP servers that leave a handshake unanswered for `timeoutMs`. Any answer, an error
+// too, and any quicker failure keep a server: the agent is done with those at once.
+async function silentMcpServers(servers, timeoutMs) {
+  const body = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'nuphos', version: '1' },
+    },
+  })
+  const silent = await Promise.all(
+    servers.map(async (server) => {
+      if (!server.url) return
+      const signal = AbortSignal.timeout(timeoutMs)
+      const headers = {
+        ...Object.fromEntries((server.headers ?? []).map(({ name, value }) => [name, value])),
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      }
+      try {
+        // The server's own first response is the answer: no redirect is followed, no body read.
+        const response = await nuphosProxyFetch(server.url, {
+          method: 'POST',
+          headers,
+          body,
+          signal,
+          redirect: 'manual',
+        })
+        await response.body?.cancel()
+      } catch {
+        if (signal.aborted) return server
+      }
+    }),
+  )
+  return silent.filter(Boolean)
+}
+
 // Worded and listed as the backend's MCP server notices (appendMcpServerNotices).
-function mcpServerNotice(prompt, names) {
+function mcpServerNotice(prompt, names, why) {
   const block = [
     '## Custom MCP servers',
     '',
-    ...names.map(
-      (name) =>
-        `- ${name} was not added: it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.`,
-    ),
+    ...names.map((name) => `- ${name} was not added: ${why}`),
   ].join('\n')
   return prompt ? `${prompt}\n\n${block}` : block
 }
@@ -764,6 +806,9 @@ export function runShim({
   // the agent has sent nothing for the session for `refusalQuietMs`.
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
+  // How long an MCP server has to answer before a `probeMcp` agent's session opens without it:
+  // the agent's own limit, so none it would have connected is left out.
+  mcpSilentMs = 30_000,
   readOpenCodeRefusal = openCodeRefusal,
   // OpenCode's merged config for a session's directory (spec.prepare).
   readOpenCodeConfig = openCodeConfig,
@@ -1167,6 +1212,7 @@ export function runShim({
       const now = Date.now()
       const status = message.params.update.status
       if (kind === 'tool_call' && timing.firstToolCallAt === undefined) timing.firstToolCallAt = now
+      if (kind === 'agent_message_chunk') timing.said = message.params.update.content?.text
       if (
         (kind === 'tool_call' || kind === 'tool_call_update') &&
         status === 'in_progress' &&
@@ -1256,6 +1302,14 @@ export function runShim({
       refused.delete(message.id)
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
+      // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent. Only
+      // the provider's status goes in the error: the rest is reply text, which may hold the answer.
+      if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said) {
+        const status = /^Provider said: (HTTP \d{3})\b/mu.exec(timing.said)?.[1]
+        const at = status ? ` (${status})` : ''
+        const details = `Hermes could not finish this turn${at}. Its reply says why.`
+        message.error = { ...message.error, data: { details } }
+      }
       if (timing) {
         if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
         else if (message.error && !timing.error)
@@ -1505,6 +1559,15 @@ export function runShim({
       })
     // An agent that has another name for a server gets the list the hook returns.
     params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
+    const silent = spec.probeMcp ? await silentMcpServers(params.mcpServers, mcpSilentMs) : []
+    if (silent.length) {
+      params.mcpServers = params.mcpServers.filter((server) => !silent.includes(server))
+      text = mcpServerNotice(
+        text,
+        silent.map((server) => server.name),
+        'it did not answer when the session opened. OpenCode connects MCP servers before it opens a session, so waiting for it would hold the session up.',
+      )
+    }
     if (params.sessionId) opening.add(params.sessionId)
     const finishOpen = async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every
@@ -1516,7 +1579,12 @@ export function runShim({
         dropped.push(failed.name)
         reply = { ...(await call(message.method, params)), id: message.id }
       }
-      if (dropped.length) text = mcpServerNotice(text, dropped)
+      if (dropped.length)
+        text = mcpServerNotice(
+          text,
+          dropped,
+          'it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.',
+        )
       opening.delete(params.sessionId)
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.

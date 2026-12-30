@@ -632,6 +632,62 @@ test('a token whose first characters two other frames split does not show', asyn
   }
 })
 
+test('an update people do not see changes nothing in the reply around it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const quiet = [
+    { sessionUpdate: 'runtime_state', snapshot: { state: 'active' } },
+    { sessionUpdate: 'usage_update', used: 5, size: 9 },
+    {
+      sessionUpdate: 'session_info_update',
+      _meta: { codex: { threadStatus: { type: 'active' } } },
+    },
+    // An agent's own idle state and result do not end a reply either.
+    { sessionUpdate: 'session_info_update', _meta: { codex: { threadStatus: { type: 'idle' } } } },
+    { sessionUpdate: 'usage_update', _meta: { '_claude/origin': { kind: 'task-notification' } } },
+  ]
+  const replyWith = async (cut: number, between: (reply: (message: object) => void) => void) => {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk(`token a${JWT.slice(0, cut)}`))
+    between(reply)
+    reply(chunk(`${JWT.slice(cut)} done`))
+    reply(ending)
+
+    return said(out)
+  }
+
+  for (let cut = 1; cut < JWT.length; cut++) {
+    const paused = await replyWith(cut, () => t.mock.timers.tick(100))
+
+    assert.match(paused, /\[REDACTED:jwt\] done$/)
+    for (const update of quiet)
+      assert.equal(
+        await replyWith(cut, (reply) =>
+          reply({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update } }),
+        ),
+        paused,
+        `${JSON.stringify(update)} after ${cut} characters`,
+      )
+  }
+})
+
+test('an update that ends a reply comes after the last of its text', async () => {
+  const ends = [
+    { sessionUpdate: 'openab_session_interrupted' },
+    { sessionUpdate: 'runtime_state', snapshot: { state: 'idle' } },
+  ]
+
+  for (const last of ends) {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk('all done, ghp_unfinished'))
+    reply({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update: last } })
+    assert.equal(said(out.slice(0, -1)), 'all done, ghp_unfinished', last.sessionUpdate)
+  }
+})
+
 test('a first character sent before another frame is not sent again', async () => {
   const { out, reply, ask } = setup()
   const pieces = ['take one', ' e', 'y', 'e on n', 'uphos-', 'free']
@@ -1112,6 +1168,28 @@ test('what a tool is given leaves sealed, but for the chat it acts on and the to
   assert.deepEqual([left[2].ServerName, left[2].ToolName], ['nuphos-tools', 'todos'])
   assert.deepEqual(reopen(left.slice(0, 4)), given.slice(0, 4))
   assert.deepEqual(JSON.parse((reopen(left[4]) as any).answers), given[4]!.answers)
+})
+
+test('provider keys are redacted from the names of a tool’s fields too', async () => {
+  const { out, reply, ask } = setup()
+  const fields = { [AWS_ID]: 'on', env: [{ [AWS_ID]: { [AWS_ID]: 2 } }] }
+  const shown = '[REDACTED:aws-access-key-id]'
+  const call = { sessionUpdate: 'tool_call', toolCallId: 't', kind: 'other' }
+
+  await ask(prompt(seal('go')))
+  reply(session({ ...call, rawInput: { channelId: 'chat-1', ...fields } }))
+  reply(session({ ...call, rawInput: { server: 's', tool: AWS_ID, arguments: fields } }))
+  reply(session({ ...call, rawOutput: fields, content: [{ type: 'content', content: fields }] }))
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(AWS_ID))
+  const [plain, wrapped, answer] = out.map((frame) => update(frame) as any)
+
+  assert.equal(plain.rawInput.channelId, 'chat-1')
+  assert.equal(open(plain.rawInput[shown]), 'on')
+  assert.equal(plain.rawInput.env[0][shown][shown], 2)
+  assert.equal(open(wrapped.rawInput.tool), shown)
+  assert.equal(open(wrapped.rawInput.arguments[shown]), 'on')
+  assert.equal(open(answer.rawOutput[shown]), 'on')
+  assert.equal(open(answer.content[0].content[shown]), 'on')
 })
 
 test('an approval request leaves with its call sealed and its options by their kinds', async () => {

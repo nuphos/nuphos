@@ -10,7 +10,9 @@ import type { ReactNode } from 'react'
 
 export type AppSelectOption = {
   value: string
-  label: ReactNode
+  /** Text only: it is trimmed to its letters to center them, so a picture goes in `icon`. */
+  label: string
+  icon?: ReactNode
   description?: ReactNode
   disabled?: boolean
 }
@@ -90,18 +92,26 @@ export function AppSelect({
         >
           <SelectPrimitive.Value
             placeholder={placeholder}
-            className={clsx('min-w-0 flex-1', capCenterClass)}
+            className="flex min-w-0 flex-1 items-center gap-2"
           >
             {() => (
-              // The box is trimmed to the baseline, so clip only sideways: descenders stay whole.
-              <span
-                className={clsx(
-                  'block min-w-0 flex-1 overflow-x-clip text-ellipsis whitespace-nowrap',
-                  !selected && 'text-tertiary',
+              <>
+                {selected?.icon && (
+                  <span aria-hidden className="flex flex-shrink-0">
+                    {selected.icon}
+                  </span>
                 )}
-              >
-                {selected?.label ?? placeholder}
-              </span>
+                {/* The box is trimmed to the baseline, so clip only sideways: descenders stay whole. */}
+                <span
+                  className={clsx(
+                    'block min-w-0 flex-1 overflow-x-clip text-ellipsis whitespace-nowrap',
+                    capCenterClass,
+                    !selected && 'text-tertiary',
+                  )}
+                >
+                  {selected?.label ?? placeholder}
+                </span>
+              </>
             )}
           </SelectPrimitive.Value>
           <SelectPrimitive.Icon className="flex h-4 w-4 flex-shrink-0 items-center justify-center text-tertiary">
@@ -147,6 +157,11 @@ export function AppSelect({
                         <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
                       </SelectPrimitive.ItemIndicator>
                     </span>
+                    {option.icon && (
+                      <span aria-hidden className="flex flex-shrink-0">
+                        {option.icon}
+                      </span>
+                    )}
                     <span className="min-w-0 flex-1">
                       <SelectPrimitive.ItemText>
                         <span className="block truncate">{option.label}</span>
