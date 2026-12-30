@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -71,30 +73,48 @@ func read(r io.Reader, frames chan<- frame) {
 
 // A viewer takes no candidate before the offer, and the Desktop one gives up on WebRTC then.
 func TestTheOfferComesBeforeAnyCandidate(t *testing.T) {
-	// Which came first was up to chance, a few times in a hundred.
-	for i := 0; i < 200; i++ {
-		inR, inW := io.Pipe()
-		outR, outW := io.Pipe()
-		done := make(chan error, 1)
-		go func() { done <- run(inR, outW, func() {}, "") }()
-		frames := make(chan frame, 64)
-		go read(outR, frames)
-		write(t, inW, 'c', []byte(`[]`))
-		for f := range frames {
-			if bytes.Contains(f.payload, []byte(`"kind":"candidate"`)) {
-				t.Fatalf("a candidate came before the offer, in connection %d", i+1)
-			}
-			if bytes.Contains(f.payload, []byte(`"kind":"offer"`)) {
-				break
-			}
-		}
+	// Which came first was up to chance, a few times in a hundred, so many connections are opened.
+	var group sync.WaitGroup
+	var early atomic.Int32
+	const at, each = 16, 60
+	for i := 0; i < at; i++ {
+		group.Add(1)
 		go func() {
-			for range frames {
+			defer group.Done()
+			for j := 0; j < each; j++ {
+				if !offerFirst() {
+					early.Add(1)
+				}
 			}
 		}()
-		_ = inW.Close()
-		<-done
 	}
+	group.Wait()
+	if n := early.Load(); n != 0 {
+		t.Fatalf("a candidate came before the offer in %d of %d connections", n, at*each)
+	}
+}
+
+func offerFirst() bool {
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	go func() {
+		_ = run(inR, outW, func() {}, "")
+		_ = outW.Close()
+	}()
+	frames := make(chan frame, 64)
+	go read(outR, frames)
+	go func() { _, _ = inW.Write([]byte{0, 0, 0, 3, 'c', '[', ']'}) }()
+	first := false
+	for f := range frames {
+		first = bytes.Contains(f.payload, []byte(`"kind":"offer"`))
+		if first || bytes.Contains(f.payload, []byte(`"kind":"candidate"`)) {
+			break
+		}
+	}
+	_ = inW.Close()
+	for range frames {
+	}
+	return first
 }
 
 // A viewer made with Pion as a browser would: it answers the offer, plays the track, and clicks.
