@@ -31,10 +31,6 @@ export function failedReplyNotice(
   return {
     kind: 'failed',
     text: t('Couldn’t reply: {reason}', { reason: failedReplyReason(cause) }),
-    // Too long a conversation is not the runtime's fault: another one would fail it too.
-    action:
-      owned && openDetails && cause !== 'context_too_long'
-        ? { label: t('Switch runtime'), run: openDetails }
-        : null,
+    action: owned && openDetails ? { label: t('Switch runtime'), run: openDetails } : null,
   }
 }
