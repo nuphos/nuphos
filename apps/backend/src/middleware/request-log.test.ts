@@ -87,3 +87,11 @@ test('an MCP tool call logs which tool it was', async () => {
   expect(lines[0]).toMatchObject({ path: '/mcp-tools', tool_name: 'meeting_join' })
   expect(lines[1]?.tool_name).toBeUndefined()
 })
+
+test('the logged path follows the same rule as a trace', async () => {
+  const lines: Record<string, unknown>[] = []
+
+  await buildApp(lines).request('/push/devices/fakeValue0123456789', { method: 'DELETE' })
+
+  expect(lines[0]).toMatchObject({ path: '/push/devices/***' })
+})

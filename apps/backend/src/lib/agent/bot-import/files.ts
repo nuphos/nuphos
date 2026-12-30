@@ -28,13 +28,13 @@ export function importedFileReferences(
     throw new AppError(
       400,
       'missing_file_reference',
-      'Instructions or a schedule prompt name a file that is not in the export. Add the file or remove the "{{file:" text, then export again.',
+      'Instructions or a schedule prompt names a file that is not in the export. Add the file or remove the "{{file:" text, then export again.',
     )
   if (rendered.length > BOT_LIMITS.instructionChars)
     throw new AppError(
       400,
       'import_text_too_long',
-      `Instructions or a schedule prompt are longer than ${String(BOT_LIMITS.instructionChars)} characters with their file paths filled in. Shorten them, then export again.`,
+      `Instructions or a schedule prompt exceeds ${BOT_LIMITS.instructionChars.toLocaleString('en-US')} characters once file paths are filled in. Shorten it, then export again.`,
       { length: rendered.length, limit: BOT_LIMITS.instructionChars },
     )
 
@@ -64,8 +64,11 @@ export async function importBotFiles(
     sessionId: item.sessionId,
   }
 
-  for (const file of source.files) {
-    if (item.deliveredFiles?.includes(file.path)) continue
+  // Sent in order, so a count says which arrived once the cleanup has cleared their names.
+  const delivered = Math.max(item.deliveredCount ?? 0, item.deliveredFiles?.length ?? 0)
+
+  for (const [index, file] of source.files.entries()) {
+    if (index < delivered) continue
     await save(item)
     const bytes = archive.files.get(file.path)
 
@@ -113,6 +116,7 @@ export async function importBotFiles(
       sha256: createHash('sha256').update(bytes).digest('hex'),
     })
     item.deliveredFiles = [...(item.deliveredFiles ?? []), file.path]
+    item.deliveredCount = index + 1
     await save(item)
   }
 }

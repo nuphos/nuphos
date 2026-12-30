@@ -58,8 +58,11 @@ export type ConversationPreviewContext = {
   /** Exact active chat turn; MCP requests use it to durably join tool memory
    * activity back to the turn accumulator across backend replicas. */
   activeTurnKey?: string
-  /** Who sent that turn; in a shared conversation, not always its owner. */
+  /** Who sent the latest turn; in a shared conversation, not always its owner. Kept after the
+   * turn ends: what it left running is still theirs. */
   activeTurnUserId?: string
+  /** A cancel for work left by someone who lost the computer was delivered. */
+  revokedStopAt?: Date
   /** Origin of that active turn; conversation-principal writes that must come
    * from a live user (e.g. Instructions) require `user`. */
   activeTurnOrigin?: AgentSessionOrigin
@@ -85,6 +88,8 @@ export type AgentConversation = ConversationTaskState & {
   avatarBackground?: string
   /** A Bot any teammate may find and bring into a chat. Absent = private, as Bots made before #5683 are. */
   public?: boolean
+  /** Boards the owner pinned to a Bot's details, in the order pinned. Absent = none. */
+  pinnedBoardIds?: string[]
   botTemplate?: {
     templateId: string
     version: string
@@ -130,6 +135,8 @@ export type AgentConversation = ConversationTaskState & {
   // Native Mongo parent reference. Legacy vendor fields stay stored but unused.
   conversationTraceParent?: string
   credentialAccess?: AgentCredentialAccess
+  // Keys of the personal accounts it was given (accountKeyOf). Only grows, never sent to clients; absent = not recorded.
+  personalHeld?: { v: 1; accounts: string[] }
   // Execution runtime is chosen once when the conversation is created and is
   // changed only by an explicit move. Team settings are defaults for NEW conversations;
   // they must never migrate an existing conversation between agent engines.

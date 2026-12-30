@@ -27,6 +27,8 @@ export type PresenceLocale = (typeof PRESENCE_LOCALES)[number]
 const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   en: {
     computer_offline: 'The computer this Bot runs on is asleep or disconnected.',
+    agent_unavailable:
+      'The computer this Bot runs on is connected, but its agent is not available there.',
     sign_in_required: 'This Bot is signed out on its computer.',
     usage_limit: 'This Bot ran out of usage.',
     runtime_deleted: 'This Bot’s runtime was deleted.',
@@ -35,6 +37,7 @@ const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   },
   'zh-TW': {
     computer_offline: '這個 Bot 所在的電腦已休眠或中斷連線。',
+    agent_unavailable: '這個 Bot 所在的電腦已連線，但上面的 Agent 無法使用。',
     sign_in_required: '這個 Bot 在它的電腦上已登出。',
     usage_limit: '這個 Bot 的用量已用完。',
     runtime_deleted: '這個 Bot 的執行環境已被刪除。',
@@ -43,6 +46,7 @@ const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   },
   'zh-CN': {
     computer_offline: '这个 Bot 所在的电脑已休眠或断开连接。',
+    agent_unavailable: '这个 Bot 所在的电脑已连接，但上面的 Agent 无法使用。',
     sign_in_required: '这个 Bot 在它的电脑上已退出登录。',
     usage_limit: '这个 Bot 的用量已用完。',
     runtime_deleted: '这个 Bot 的运行环境已被删除。',
@@ -51,6 +55,8 @@ const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   },
   ja: {
     computer_offline: 'この Bot が動作しているコンピューターがスリープ中か、接続が切れています。',
+    agent_unavailable:
+      'この Bot が動作しているコンピューターは接続されていますが、エージェントを利用できません。',
     sign_in_required: 'この Bot はコンピューター上でサインアウトしています。',
     usage_limit: 'この Bot は使用量の上限に達しました。',
     runtime_deleted: 'この Bot のランタイムは削除されました。',
@@ -59,6 +65,7 @@ const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   },
   ko: {
     computer_offline: '이 Bot이 실행되는 컴퓨터가 절전 모드이거나 연결이 끊겼습니다.',
+    agent_unavailable: '이 Bot이 실행되는 컴퓨터는 연결되어 있지만 에이전트를 사용할 수 없습니다.',
     sign_in_required: '이 Bot이 컴퓨터에서 로그아웃되었습니다.',
     usage_limit: '이 Bot의 사용량이 소진되었습니다.',
     runtime_deleted: '이 Bot의 런타임이 삭제되었습니다.',
@@ -67,6 +74,8 @@ const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   },
   th: {
     computer_offline: 'คอมพิวเตอร์ที่ Bot นี้ทำงานอยู่กำลังพักเครื่องหรือขาดการเชื่อมต่อ',
+    agent_unavailable:
+      'คอมพิวเตอร์ที่ Bot นี้ทำงานอยู่เชื่อมต่ออยู่ แต่เอเจนต์บนเครื่องใช้งานไม่ได้',
     sign_in_required: 'Bot นี้ออกจากระบบบนคอมพิวเตอร์ของตัวเองแล้ว',
     usage_limit: 'Bot นี้ใช้งานครบโควตาแล้ว',
     runtime_deleted: 'รันไทม์ของ Bot นี้ถูกลบแล้ว',
@@ -75,6 +84,8 @@ const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   },
   id: {
     computer_offline: 'Komputer tempat Bot ini berjalan sedang tidur atau terputus.',
+    agent_unavailable:
+      'Komputer tempat Bot ini berjalan tersambung, tetapi agennya tidak tersedia di sana.',
     sign_in_required: 'Bot ini sudah keluar di komputernya.',
     usage_limit: 'Kuota Bot ini habis.',
     runtime_deleted: 'Runtime Bot ini telah dihapus.',
@@ -83,6 +94,8 @@ const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   },
   es: {
     computer_offline: 'El ordenador donde se ejecuta este Bot está en reposo o desconectado.',
+    agent_unavailable:
+      'El ordenador donde se ejecuta este Bot está conectado, pero su agente no está disponible.',
     sign_in_required: 'Este Bot cerró sesión en su ordenador.',
     usage_limit: 'Este Bot se quedó sin uso disponible.',
     runtime_deleted: 'El entorno de ejecución de este Bot se eliminó.',
@@ -91,6 +104,8 @@ const MESSAGES: Record<PresenceLocale, Record<BotOfflineReason, string>> = {
   },
   fr: {
     computer_offline: 'L’ordinateur sur lequel tourne ce Bot est en veille ou déconnecté.',
+    agent_unavailable:
+      'L’ordinateur sur lequel tourne ce Bot est connecté, mais son agent n’y est pas disponible.',
     sign_in_required: 'Ce Bot est déconnecté de son ordinateur.',
     usage_limit: 'Ce Bot a épuisé son quota.',
     runtime_deleted: 'L’environnement d’exécution de ce Bot a été supprimé.',

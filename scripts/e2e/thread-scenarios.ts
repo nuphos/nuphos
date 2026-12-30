@@ -227,7 +227,7 @@ export const threadModeScenario: Scenario = {
     await page.getByRole('button', { name: /^Deny/ }).click()
     await until('the thread to finish', async () => has('finish E2E_DELIVERY:thread-again'))
     // #4602: finished, read and no longer open, the thread stays under its Task past the
-    // session list's 4 s poll, and the Task's fold hides it and brings it back.
+    // session list's 10 s poll, and the Task's fold hides it and brings it back.
     await newTask(page)
     const tasks = page.getByRole('tabpanel', { name: 'Tasks' })
     const thread = tasks.locator('[data-sidebar-row]').filter({ hasText: 'E2E thread' }).first()
@@ -237,7 +237,7 @@ export const threadModeScenario: Scenario = {
         document.documentElement.classList.add('light')
       })
 
-    await page.waitForTimeout(5_000)
+    await page.waitForTimeout(12_000)
     if (!(await thread.isVisible())) throw new Error('The finished thread left the Tasks list')
     await light()
     await thread.scrollIntoViewIfNeeded()

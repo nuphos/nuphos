@@ -24,6 +24,40 @@ function respond(body: unknown, status = 200) {
 }
 
 describe('Plaud OAuth', () => {
+  test('does not follow a redirect from the token endpoint', async () => {
+    const received: string[] = []
+    const elsewhere = Bun.serve({
+      port: 0,
+      fetch: async (req) => {
+        received.push(await req.text())
+
+        return Response.json({ access_token: 'a' })
+      },
+    })
+    const upstream = Bun.serve({
+      port: 0,
+      fetch: () => Response.redirect(elsewhere.url.href, 307),
+    })
+
+    globalThis.fetch = ((_url: string, init?: RequestInit) =>
+      realFetch(upstream.url, init)) as unknown as typeof fetch
+
+    try {
+      const exchange = exchangePlaudCode({
+        clientId: 'c',
+        redirectUri: 'https://api.example.com/plaud-app/callback',
+        code: 'code',
+        codeVerifier: 'verifier',
+      })
+
+      await expect(exchange).rejects.toThrow('Plaud /token is unreachable')
+      expect(received).toEqual([])
+    } finally {
+      await upstream.stop(true)
+      await elsewhere.stop(true)
+    }
+  })
+
   test('registers a public PKCE client for the callback', async () => {
     respond({ client_id: 'signed-client' })
 

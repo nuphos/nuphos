@@ -1,4 +1,5 @@
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
+import { claudeSignInEnv } from './claude-keychain.ts'
 import { agentCliEnv } from './config.ts'
 import { USAGE_SAMPLE_MS, USAGE_SIGN_IN_FLOOR_MS } from './controller-types.ts'
 
@@ -77,12 +78,15 @@ export function createUsageSampler(
         return deps.readUsage(
           provider,
           agentHome
-            ? agentCliEnv({
-                provider,
-                env,
-                agentHome,
-                cliPath: agent.cli && agent.cli.installed ? agent.cli.path : '',
-              })
+            ? claudeSignInEnv(
+                agent.cli?.version,
+                agentCliEnv({
+                  provider,
+                  env,
+                  agentHome,
+                  cliPath: agent.cli && agent.cli.installed ? agent.cli.path : '',
+                }),
+              )
             : env,
         )
       })

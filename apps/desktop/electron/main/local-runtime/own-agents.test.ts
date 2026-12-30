@@ -10,6 +10,7 @@ import { withCustomAgentStatus } from './custom-agent.ts'
 import { localProviders } from './custom-provider-local.ts'
 import { ownsMachine } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
+import { readOwnAgents } from './own-agents.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { KeyStore } from './custom-provider.ts'
@@ -153,6 +154,28 @@ test('a Box removes its own agents for good, also across a restart', async (t) =
   assert.equal(existsSync(path.join(owner, 'auth.json')), false)
   await controller.shutdown()
   assert.deepEqual(listed(await start()), [])
+})
+
+test('no status sent while an agent is removed still lists it', async (t) => {
+  const sent: (string[] | undefined)[] = []
+  const { start } = box(t, false, (deps) => ({
+    ...deps,
+    createTunnel: (...args) => ({
+      ...deps.createTunnel(...args),
+      sendStatus: () => {
+        sent.push(args[1]().agentInventory)
+      },
+    }),
+  }))
+  const controller = await start()
+
+  sent.length = 0
+  await controller.instanceRequest({ method: 'remove', provider: 'codex' })
+  assert.ok(sent.length > 0)
+  assert.deepEqual(
+    sent.filter((inventory) => inventory?.includes('codex')),
+    [],
+  )
 })
 
 test('a person’s computer removes its own agents for good and keeps its CLI logins', async (t) => {
@@ -456,4 +479,58 @@ test('a saved custom ACP is listed, and removing it removes its runtime', async 
   // A program this computer cannot run is named, and not saved.
   await assert.rejects(setAgent({ command: path.join(root, 'missing') }), /can’t run .*missing/u)
   assert.equal(listed(controller).includes('custom'), false)
+})
+
+// nuphos/nuphos#8737: `nuphos agent` set up first, given its model provider afterwards.
+for (const [provider, variables] of [
+  ['codex', { OPENAI_API_KEY: 'k' }],
+  ['claude-code', { ANTHROPIC_API_KEY: 'k' }],
+] as const) {
+  test(`a provider set after the first start lists ${provider}, until it is removed`, async (t) => {
+    const env: NodeJS.ProcessEnv = {}
+    const { start, listed, root, owner, claudeLogin } = box(t, false, (deps) =>
+      withHostProvider(env, deps, () => {}),
+    )
+
+    rmSync(path.join(owner, 'auth.json'))
+    rmSync(claudeLogin)
+    const first = await start()
+
+    assert.deepEqual(listed(first), [])
+    await first.shutdown()
+    Object.assign(env, variables)
+    const second = await start()
+
+    assert.deepEqual(listed(second), [provider])
+    assert.deepEqual(await second.instanceRequest({ method: 'remove', provider }), {})
+    await second.shutdown()
+    const third = await start()
+
+    assert.deepEqual(listed(third), [])
+    // Listed again by choice, it is no longer held as removed.
+    assert.deepEqual(await third.instanceRequest({ method: 'adopt', provider }), {})
+    await third.shutdown()
+    assert.deepEqual(listed(await start()), [provider])
+    assert.deepEqual(readOwnAgents(path.join(root, 'users', 'alice')), {
+      agents: [provider],
+      removed: [],
+    })
+  })
+}
+
+test('a removal is still held after a later start saves the list again', async (t) => {
+  const { start, listed, owner, claudeLogin } = box(t, false, (deps) =>
+    withHostProvider({ OPENAI_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' }, deps, () => {}),
+  )
+
+  rmSync(path.join(owner, 'auth.json'))
+  rmSync(claudeLogin)
+  for (const provider of ['codex', 'claude-code']) {
+    const controller = await start()
+
+    await controller.instanceRequest({ method: 'remove', provider })
+    await controller.shutdown()
+  }
+
+  assert.deepEqual(listed(await start()), [])
 })

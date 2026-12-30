@@ -61,8 +61,10 @@ class NuphosApplication : Application() {
         getSharedPreferences("nuphos.backend", MODE_PRIVATE).getString("origin", null)?.let {
             runCatching { ai.nuphos.android.data.BackendOrigin.select(it) }
         }
+        ai.nuphos.android.data.dropAttachmentCopies(cacheDir, filesDir)
         // Text drafts live in memory only, like iOS; delete the file earlier versions saved them in.
         deleteSharedPreferences(ai.nuphos.android.session.ComposerDrafts.LEGACY_PREFERENCES)
+        ai.nuphos.android.session.LaunchChats.cache(this).dropPartialWaiting()
         shareDraftStore = ai.nuphos.android.data.ShareDraftStore(java.io.File(noBackupFilesDir, "share-drafts-v1"))
         incomingShares = ai.nuphos.android.session.IncomingShares(shareDraftStore,
             beforeLoad = { java.io.File(filesDir, "incoming-share-attachments").deleteRecursively() },
@@ -72,7 +74,9 @@ class NuphosApplication : Application() {
         localNotifications = ai.nuphos.android.notifications.LocalNotifications(this, { authSession.user?.id }, { authSession.aiAllowed })
         pushNotifications = ai.nuphos.android.notifications.PushNotifications(this)
         ai.nuphos.android.session.AiAccess.onRevoked = { pushNotifications.reset(clearPending = false); incomingShares.identityReset() }
+        ai.nuphos.android.vault.TeamKeys.install(this)
         authSession.onIdentityReset = {
+            ai.nuphos.android.vault.TeamKeys.identityReset()
             // The phone's own runtime never keeps serving the previous account (#6328).
             ai.nuphos.android.phone.PhoneRuntime.identityReset()
             pushNotifications.reset()
@@ -84,7 +88,7 @@ class NuphosApplication : Application() {
             // The Bot widgets show Sign in to Nuphos, never the last account's posts (#5803).
             ai.nuphos.android.widget.BotWidgets.clear(this)
             // Downloaded attachments must not outlive the account that could read them.
-            cacheDir.listFiles { file -> file.name.startsWith("transfer-") }?.forEach { it.deleteRecursively() }
+            ai.nuphos.android.data.dropAttachmentCopies(cacheDir, filesDir)
         }
         authSession.awaitIdentityCleanup = { incomingShares.awaitIdle() }
         authSession.beforeSessionEnd = { pushNotifications.awaitUnregistered() }

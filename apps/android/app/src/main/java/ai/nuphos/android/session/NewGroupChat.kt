@@ -42,6 +42,8 @@ class NewGroupChat(private val transport: Transport, private val viewerId: Strin
     val alone get() = members != null && teammateBots?.isEmpty() == true && bots.isEmpty() && others.isEmpty()
     fun bots(query: String) = bots.filter { matches(query, it.displayTitle) }
     fun teammateBots(query: String) = teammateBots.orEmpty().filter { matches(query, it.name, it.ownerEmail) }
+    /** A teammate's Bot is among the picks, whether or not a search still lists it. */
+    val teammateBotPicked get() = teammateBots.orEmpty().any { it.sessionId in picked }
     fun people(query: String) = others.filter { matches(query, it.displayName, it.email) }
 
     /** Who could be added is read once; a failed read leaves the viewer's Bots, so the chat can still be made. */

@@ -337,3 +337,54 @@ test('Nuphos tools startup failure keeps its reason in both stream errors and sa
     message: 'The turn was stopped before the agent finished.',
   })
 })
+
+const VALUE = 'Zq7rT2mK9wX4pL8v'
+
+test('the sentence a client shows for a failed turn is masked', () => {
+  const error = new Error('upstream refused the request', {
+    cause: new Error(`client_secret=${VALUE}`),
+  })
+  const { errorText } = agentStreamErrorFrame(error, undefined)
+
+  expect(errorText).toContain('upstream refused the request')
+  expect(errorText).not.toContain(VALUE)
+  expect(failureLine(new Error(`request failed: token=${VALUE}`))).not.toContain(VALUE)
+})
+
+test('the stored copy of the agent’s own reason is masked too', () => {
+  const error = new OpenAbRpcError(
+    `**Internal Error** (code: -32603)\nInternal error: proxy refused password=${VALUE}`,
+    -32603,
+  )
+  const part = turnInterruptedPart('id', classifyPreviewInterruption(error, false))
+
+  expect(part.message).toContain('proxy refused')
+  expect(part.message).not.toContain(VALUE)
+})
+
+test.each([
+  'unexpected status 401 Unauthorized: Incorrect API key provided.',
+  'max_tokens: 200000 > 64000, which is the maximum allowed number of output tokens',
+  'invalid token: expired, sign in again',
+  'refresh token: expired',
+])('a word or a number after a secret-sounding name stays readable: %s', (sentence) => {
+  const { errorText } = agentStreamErrorFrame(new Error(sentence), undefined)
+
+  expect(errorText).toContain(sentence)
+  expect(failureLine(new Error(sentence))).toContain(sentence)
+})
+
+test('a long run of letters after a colon and a space is masked', () => {
+  const value = 'qzmvtkwrplxbnghdfjsycaue'
+
+  expect(failureLine(new Error(`request failed: client_secret: ${value}`))).not.toContain(value)
+})
+
+test.each(['password=letmein', 'client_secret=482913'])(
+  'a word or a number assigned with "=" is masked: %s',
+  (assignment) => {
+    const value = assignment.slice(assignment.indexOf('=') + 1)
+
+    expect(failureLine(new Error(`request failed: ${assignment}`))).not.toContain(value)
+  },
+)

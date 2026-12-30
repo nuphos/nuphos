@@ -63,7 +63,7 @@ async function ask(request: Payload, announced: Payload[] = [], channelIds?: str
         : {}),
     },
     {
-      getSessionBypass: async () => false,
+      turnFullAccess: async () => false,
       inOwnerBotChat: async () => false,
       registerWait: async (args) => {
         asked = true

@@ -1,7 +1,7 @@
 import { Plus as PlusIcon, CheckCircle2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Age } from '../../components/Age'
 import { CloudLogo } from '../../components/CloudLogo'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -52,7 +52,7 @@ export function BindingsList({
       })
       .catch((e: unknown) => {
         if (req !== reqRef.current) return
-        setError(String(e instanceof Error ? e.message : e))
+        setError(parseAtlasError(e).message)
       })
   }, [teamId])
 

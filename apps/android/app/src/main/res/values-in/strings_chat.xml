@@ -224,4 +224,6 @@
     <string name="chat_link_unopenable">Tidak dapat membuka tautan</string>
     <string name="chat_guest_chats">Obrolan rekan tim</string>
     <string name="chat_guest_unknown_sender">Tidak diketahui</string>
+    <string name="chat_bot_edit_photo">Foto</string>
+    <string name="chat_bot_edit_photo_failed">Tidak dapat memperbarui foto</string>
 </resources>

@@ -54,6 +54,26 @@ struct TableLayoutMetrics: Equatable {
 }
 
 #if canImport(UIKit) || canImport(AppKit)
+    /// The text of one table cell, as large as that text.
+    final class TableCellLabel: LTXAnimatableLabel {
+        #if canImport(UIKit)
+            /// The whole cell this text sits in, in the superview's coordinates.
+            var gridCell: CGRect = .zero
+
+            /// Without text the label has no size, and VoiceOver would find
+            /// nothing there: it is given the whole cell instead. The label
+            /// itself stays empty, so a long press there still opens the
+            /// table's menu.
+            override var accessibilityFrame: CGRect {
+                get {
+                    guard bounds.isEmpty, let superview, let screen = window?.screen else { return super.accessibilityFrame }
+                    return superview.convert(gridCell, to: screen.coordinateSpace)
+                }
+                set { super.accessibilityFrame = newValue }
+            }
+        #endif
+    }
+
     @MainActor
     final class TableViewCellManager {
         /// What a cell was last styled and measured from.
@@ -90,7 +110,7 @@ struct TableLayoutMetrics: Equatable {
         /// Each an `LTXAnimatableLabel`, so a streaming document can fade in
         /// the text a cell grows by. Without an animator, which is how they
         /// are made, they draw exactly as a `MarkdownTextLabelView` does.
-        private(set) var cells: [TextLabelView] = []
+        private(set) var cells: [TableCellLabel] = []
         /// Called with every cell made, after it joins its column and before
         /// it shows any text.
         var prepareCell: ((LTXAnimatableLabel) -> Void)?
@@ -212,14 +232,15 @@ struct TableLayoutMetrics: Equatable {
             metrics: TableLayoutMetrics,
             in containerView: PlatformView,
         ) -> CGSize {
-            let cell: TextLabelView
+            let cell: TableCellLabel
             var newCell: LTXAnimatableLabel?
 
             if index >= cells.count {
-                let made = LTXAnimatableLabel()
+                let made = TableCellLabel()
                 made.lineRenderer = InlineCodeLineRenderer()
                 #if canImport(UIKit)
                     made.backgroundColor = .clear
+                    made.isAccessibilityElement = true
                 #elseif canImport(AppKit)
                     made.wantsLayer = true
                     made.layer?.backgroundColor = NSColor.clear.cgColor
@@ -268,6 +289,12 @@ struct TableLayoutMetrics: Equatable {
             if !cell.attributedText.isEqual(to: styledText) {
                 cell.attributedText = styledText
             }
+            #if canImport(UIKit)
+                // The label draws its own text, so UIKit has none to read out.
+                // A kept cell can move into or out of the header row.
+                cell.accessibilityLabel = TableExport.plainText(styledText)
+                cell.accessibilityTraits = isHeader ? [.staticText, .header] : .staticText
+            #endif
             let size = calculateCellSize(for: cell, accessoryWidth: accessoryWidth, metrics: metrics)
             records[index] = CellRecord(
                 source: attributedText.copy() as? NSAttributedString ?? attributedText,

@@ -1,7 +1,8 @@
+import clsx from 'clsx'
 import { ArrowLeft, Download, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { downloadArtifact } from '../components/agent/artifacts/artifactActions'
 import { AppAlertDialog } from '../components/ui/alert-dialog'
 import { Button } from '../components/ui/button'
@@ -28,7 +29,7 @@ export function TeamBoardView({
   onBack: () => void
 }) {
   const { resolved: theme } = useTheme()
-  const { board, items } = useTeamBoard(teamId, boardId)
+  const { board, items, runners } = useTeamBoard(teamId, boardId, canEdit)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -57,6 +58,30 @@ export function TeamBoardView({
         </div>
       </div>
     )
+  }
+
+  const scripts = (canEdit ? runners.data : undefined) ?? []
+  const running = scripts.some((runner) => runner.running)
+
+  /** Reads the board again and starts its runners; each result arrives as an item change. */
+  const reload = async () => {
+    const started = Promise.allSettled(
+      scripts
+        .filter((runner) => !runner.running)
+        .map((runner) => api.teamBoardRunnerRun(teamId, boardId, runner.id)),
+    )
+
+    void board.refetch()
+    void items.refetch()
+    const failed = (await started).find(
+      (result) =>
+        result.status === 'rejected' &&
+        // Someone else, or its schedule, started it first.
+        parseAtlasError(result.reason).code !== 'board_runner_running',
+    )
+
+    if (failed?.status === 'rejected') toast.apiError(t('Refresh failed'), failed.reason)
+    if (canEdit) await runners.refetch()
   }
 
   const exportBoard = async () => {
@@ -93,10 +118,11 @@ export function TeamBoardView({
           className="min-w-0 flex-1 truncate text-[13px] font-medium text-main"
         />
         <IconButton
-          label={t('Reload')}
-          icon={<RefreshCw />}
+          label={scripts.length ? t('Refresh data') : t('Reload')}
+          icon={<RefreshCw className={clsx(running && 'animate-spin')} />}
           size="sm"
-          onClick={() => void Promise.all([board.refetch(), items.refetch()])}
+          aria-busy={running}
+          onClick={() => void reload()}
         />
         <IconButton
           label={t('Export')}

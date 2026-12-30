@@ -37,8 +37,8 @@ const FORM = 'box-agent-setup-form'
  * signed in: made pending when the settings are confirmed, and removed again unless the
  * sign-in succeeds. `onDone` gets its runtime id when it does. An OpenCode on this computer may
  * take a provider of its own instead, which saved there stands in for the sign-in. On this
- * computer, the sign-in its own Claude Code or Codex CLI has is one way to sign in: it lists that
- * agent again instead (#6501).
+ * computer, the sign-in the provider's own CLI has is one way to sign in: it lists that agent
+ * again instead (#6501).
  */
 export function BoxAgentSetup({
   teamId,

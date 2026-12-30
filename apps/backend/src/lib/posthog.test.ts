@@ -1,11 +1,13 @@
 // Error Tracking builds `$exception_list` from the error object itself, so its
 // message, stack and cause must be redacted before they reach the SDK.
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from 'bun:test'
+import { Hono } from 'hono'
 import { PostHog } from 'posthog-node'
 
 import { config } from '@/config'
 import { CodexTurnFailedError } from '@/lib/claude-code-preview/codex-turn-failure'
-import { captureException } from '@/lib/posthog'
+import { errorHandler } from '@/lib/errors'
+import { capture, captureException } from '@/lib/posthog'
 
 const sent: unknown[] = []
 const apiKey = config.posthog.apiKey
@@ -137,4 +139,27 @@ test('a cyclic cause chain reaches PostHog bounded', () => {
   }
   expect(chain).toHaveLength(6)
   for (const error of chain) expect(error.message).not.toContain(keys.legacy)
+})
+
+test('reports record the request path by the same rule as a trace', async () => {
+  const events = spyOn(PostHog.prototype, 'capture').mockImplementation(() => null)
+  const error = spyOn(console, 'error').mockImplementation(() => null)
+  const app = new Hono()
+
+  spy.mockClear()
+  app.onError(errorHandler)
+  app.delete('/push/devices/:token', (c) => {
+    capture('device_removed', { context: c })
+    throw new Error('boom')
+  })
+
+  try {
+    await app.request('/push/devices/fakeValue0123456789', { method: 'DELETE' })
+
+    expect(spy.mock.calls[0]?.[2]).toMatchObject({ path: '/push/devices/***' })
+    expect(events.mock.calls[0]?.[0]).toMatchObject({ properties: { path: '/push/devices/***' } })
+  } finally {
+    events.mockRestore()
+    error.mockRestore()
+  }
 })

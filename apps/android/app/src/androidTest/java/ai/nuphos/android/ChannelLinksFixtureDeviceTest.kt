@@ -60,6 +60,7 @@ class ChannelLinksFixtureDeviceTest {
     private val conversation get() = "${NuphosWeb.SITE_URL}/teams/${team.id}/agent/other-chat"
     private val elsewhere get() = "${NuphosWeb.SITE_URL}/teams/bbbbbbbbbbbbbbbbbbbbbbbb/agent/locked-chat"
     private val opened = CopyOnWriteArrayList<String>()
+    private var linkColor = androidx.compose.ui.graphics.Color.Unspecified
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
     private lateinit var tokens: TokenStore
@@ -133,6 +134,7 @@ class ChannelLinksFixtureDeviceTest {
         val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
         compose.setContent {
             NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("darkTheme") == "true") {
+                linkColor = NuphosTheme.colors.textLink
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth, LocalUriHandler provides browser) {
                     val nav = rememberNavController()
                     NavHost(nav, startDestination = "channel/chat-a") {
@@ -190,16 +192,16 @@ class ChannelLinksFixtureDeviceTest {
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText("the other chat", substring = true, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
-        val words = layouts.single().layoutInput.style.color
         val inSentence = layouts.single().layoutInput.text.let { it.getLinkAnnotations(0, it.length) }.single().item.styles?.style
         layouts.clear()
         compose.onNodeWithText("the release notes", substring = true, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
         val web = layouts.single().layoutInput.text.let { it.getLinkAnnotations(0, it.length) }.single().item.styles?.style
-        // Both are medium; the conversation link takes the words' colour, since its mark says what it is.
+        // Both are medium and in the link colour, as on iOS.
         assertEquals(FontWeight.Medium, inSentence?.fontWeight)
         assertEquals(FontWeight.Medium, web?.fontWeight)
-        assertEquals(words, inSentence?.color)
+        assertEquals(linkColor, inSentence?.color)
+        assertEquals(linkColor, web?.color)
         compose.onNodeWithTag("conversation-link-row:other-chat").assertExists()
         compose.onNodeWithText("Accuracy review").assertExists()
         compose.onNodeWithText("Both reviews are running:", substring = true).assertExists()

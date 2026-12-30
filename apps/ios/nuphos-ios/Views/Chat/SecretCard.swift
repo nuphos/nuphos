@@ -9,15 +9,34 @@ struct AskedSecretCard: View {
     let part: ChatPart.ToolPart
     let teamId: String
     var onSaved: (() -> Void)?
+    /// In the question's sheet: its heading, over the field, with the button pinned below.
+    var sheetHeader: AnyView?
     @State private var session: ChatSession?
 
     var body: some View {
         if let session, session.loaded {
-            SecretCard(part: part, reply: nil, session: session, onSaved: onSaved)
+            SecretCard(part: part, reply: nil, session: session, onSaved: onSaved, sheetHeader: sheetHeader)
         } else {
-            // An empty view runs no task, so this stands in until the conversation has loaded.
-            Color.clear.frame(height: 0)
-                .task { if session == nil { session = store.session(sessionId: question.sessionId, title: question.title, teamId: teamId) } }
+            Group {
+                if let sheetHeader {
+                    QuestionSheetPage {
+                        VStack(alignment: .leading, spacing: 14) {
+                            sheetHeader
+                            if let error = session?.loadError {
+                                Text(error).font(Theme.Text.caption).foregroundStyle(.red)
+                            } else {
+                                ProgressView().frame(maxWidth: .infinity, minHeight: 52)
+                            }
+                        }
+                    } action: {
+                        Button("Send secret") {}.buttonStyle(QuestionButtonStyle()).disabled(true)
+                    }
+                } else {
+                    // An empty view runs no task, so this stands in until the conversation has loaded.
+                    Color.clear.frame(height: 0)
+                }
+            }
+            .task { if session == nil { session = store.session(sessionId: question.sessionId, title: question.title, teamId: teamId) } }
         }
     }
 }
@@ -33,6 +52,8 @@ struct SecretCard: View {
     let session: ChatSession
     /// The value reached the runtime from this card.
     var onSaved: (() -> Void)?
+    /// In the question's sheet: its heading, over the field, with the button pinned below.
+    var sheetHeader: AnyView?
 
     private enum Phase { case idle, saving, sent, failed(String) }
 
@@ -40,6 +61,7 @@ struct SecretCard: View {
     @State private var values: [String] = []
     @State private var revealed = false
     @State private var phase = Phase.idle
+    @FocusState private var typing: Bool
 
     private var name: String { part.secretRequest?.name ?? "" }
     private var reason: String { part.secretRequest?.reason ?? "" }
@@ -76,10 +98,96 @@ struct SecretCard: View {
             line("lock.fill", forConnector ? "\(subject) sealed for the connector." : "\(subject) saved on the task's runtime.")
         } else if reply != nil {
             line("lock.slash", "\(subject) request closed. Ask here to request it again.")
+        } else if let sheetHeader {
+            sheet(sheetHeader)
         } else {
             card
         }
     }
+
+    // MARK: - In the sheet
+
+    private func sheet(_ header: AnyView) -> some View {
+        QuestionSheetPage {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                VStack(alignment: .leading, spacing: 8) {
+                    if let fields {
+                        if let site { Text("Details needed for \(site)").font(.system(size: 14, weight: .semibold)) }
+                        ForEach(Array(fields.enumerated()), id: \.offset) { index, field in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(field.label).font(.system(size: 13)).foregroundStyle(Theme.body)
+                                sheetInput(index, label: field.label, last: index == fields.count - 1)
+                            }
+                        }
+                        reveal(shown: "Hide values", hidden: "Reveal values").frame(minHeight: 44)
+                    } else {
+                        (Text("Secret needed: ") + Text(name).font(Theme.Text.mono(.subheadline)).fontWeight(.semibold))
+                            .font(.system(size: 14, weight: .semibold))
+                        sheetInput(0, label: name, last: true)
+                    }
+                }
+                .foregroundStyle(Theme.heading)
+                .disabled(blocked != nil)
+                .padding(.top, 16)
+                if case .failed(let message) = phase {
+                    Text(message).font(Theme.Text.caption).foregroundStyle(.red).padding(.top, 10)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    LucideIcon("lock", size: 14).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                    Text(blocked ?? note).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
+                .padding(.top, 10)
+                .accessibilityElement(children: .combine)
+            }
+        } action: {
+            Button(action: submit) {
+                if saving { Text("Saving…") } else if fields == nil { Text("Send secret") } else { Text("Send securely") }
+            }
+            .buttonStyle(QuestionButtonStyle())
+            .disabled(!ready)
+            .accessibilityIdentifier("question.send")
+        }
+    }
+
+    /// The sheet's field, masked until revealed. "Reveal" sits in the field of a single secret.
+    private func sheetInput(_ index: Int, label: String, last: Bool) -> some View {
+        HStack(spacing: 8) {
+            Group {
+                if revealed {
+                    TextField("", text: value(index), prompt: Text("Paste the value"))
+                } else {
+                    SecureField("", text: value(index), prompt: Text("Paste the value"))
+                }
+            }
+            .font(Theme.Text.mono(.callout))
+            .autocorrectionDisabled()
+            #if canImport(UIKit)
+            .textInputAutocapitalization(.never)
+            #endif
+            .submitLabel(last ? .send : .next)
+            .onSubmit { if last { submit() } }
+            .focused($typing)
+            .accessibilityLabel(label)
+            if fields == nil { reveal(shown: "Hide", hidden: "Reveal").frame(minHeight: 44) }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 52)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(typing && fields == nil ? Theme.heading : Theme.hairline, lineWidth: typing && fields == nil ? 1.5 : 1))
+    }
+
+    private func reveal(shown: LocalizedStringKey, hidden: LocalizedStringKey) -> some View {
+        Button { revealed.toggle() } label: { Text(revealed ? shown : hidden).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.body)
+    }
+
+    // MARK: - In the transcript
 
     /// The answered card: one line, no field.
     private func line(_ symbol: String, _ text: LocalizedStringKey) -> some View {

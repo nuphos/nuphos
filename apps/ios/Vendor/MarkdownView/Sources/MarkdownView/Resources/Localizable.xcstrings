@@ -89,6 +89,28 @@
         }
       }
     },
+    "Sorted ascending" : {
+      "comment" : "VoiceOver value of the header a table is sorted by, smallest first.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已按升序排列"
+          }
+        }
+      }
+    },
+    "Sorted descending" : {
+      "comment" : "VoiceOver value of the header a table is sorted by, largest first.",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已按降序排列"
+          }
+        }
+      }
+    },
     "Table" : {
       "comment" : "Title of a table's bar.",
       "localizations" : {

@@ -641,3 +641,41 @@ test('an end-to-end encrypted team takes a listed option and a bare dismissal', 
   await dismissDecision({ ...inSealedTeam(), reason: '' })
   expect(turns).toHaveLength(2)
 })
+
+test("a Bot token's answer is not its owner's own, on the card or in the chat", async () => {
+  const bot = { type: 'agent' as const, id: 'k1', displayName: 'Scribe token' }
+
+  await answerDecision({
+    conversation: ask({ channelId: 'chan-1' }),
+    requestId: 'q1',
+    answer: { text: 'yes' },
+    actor: { id: 'owner', displayName: bot.displayName, sentBy: bot },
+    teamId: 't1',
+    byAgent: true,
+  })
+
+  expect(turns[0]!.text).toContain('not the owner')
+  expect(turns[0]!.text).not.toContain('it is their own answer')
+  expect(channelRecords[0]!.messages[0]).toMatchObject({ metadata: { sender: bot } })
+})
+
+test('sealed words reach the asker as sent, and other conversations with the asker’s name', async () => {
+  const sealed = `e2e1.1.${'A'.repeat(80)}`
+  const named = `sealed-for:bot:${sealed}`
+
+  await answerDecision({
+    conversation: ask({ channelId: 'chan-1', about: ['reviewer'] }),
+    requestId: 'q1',
+    answer: { text: sealed },
+    actor,
+    teamId: 't1',
+  })
+  await dismissDecision({ ...inSealedTeam(), reason: sealed })
+
+  expect(turns.map(({ session }) => session)).toEqual(['bot', 'reviewer', 'bot'])
+  expect(turns[0]!.text).toContain(`- Which regions? → ${sealed}\n`)
+  expect(turns[1]!.text).toContain(`- Which regions? → ${named}\n`)
+  // Quoted, so it opens as JSON text there.
+  expect(turns[2]!.text).toContain(`Reason: "${named}"\n`)
+  expect(channelRecords[0]!.messages[0]!.parts).toEqual([{ type: 'text', text: named }])
+})

@@ -51,6 +51,21 @@ describe('providerCostUsd', () => {
     expect(cost).toBeCloseTo((10_000 * 1 + 2_000 * 5) / 1e6, 10)
   })
 
+  test('Gemini 4 models are priced at Google’s published Standard rates', () => {
+    // 1M uncached input + 1M cached input + 1M output, per model.
+    const cost = (modelId: string) =>
+      providerCostUsd({
+        modelId,
+        inputTokens: 2_000_000,
+        cachedInputTokens: 1_000_000,
+        outputTokens: 1_000_000,
+      })
+
+    expect(cost('gemini-4-carbon')).toBeCloseTo(4 + 0.2 + 20, 10)
+    expect(cost('gemini-4-neon')).toBeCloseTo(3 + 0.15 + 15, 10)
+    expect(cost('gemini-4-hydrogen')).toBeCloseTo(1.5 + 0.075 + 7.5, 10)
+  })
+
   test('Codex models are priced at OpenAI’s published Standard rates', () => {
     // 1M uncached input + 1M cached input + 1M output, per model.
     const cost = (modelId: string) =>
@@ -68,6 +83,57 @@ describe('providerCostUsd', () => {
     expect(cost('gpt-6.3-astra')).toBeCloseTo(8 + 0.4 + 40, 6)
     expect(cost('gpt-6.1-terra')).toBeCloseTo(1 + 0.05 + 5, 6)
     expect(cost('gpt-6-luna')).toBeCloseTo(0.1 + 0.01 + 0.5, 6)
+  })
+
+  // Rates: https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-29.
+  test.each([
+    ['claude-fable-5-2', 8, 40, 0.2, 10],
+    ['claude-fable-5-1', 10, 50, 0.25, 12.5],
+    ['claude-fable-5', 10, 50, 1, 12.5],
+    ['claude-mythos-5-2', 8, 40, 0.2, 10],
+    ['claude-mythos-5-1', 10, 50, 0.25, 12.5],
+    ['claude-mythos-5', 10, 50, 1, 12.5],
+    ['claude-opus-5-6', 4, 20, 0.2, 5],
+    ['claude-opus-5-5', 4, 20, 0.2, 5],
+    ['claude-opus-5', 5, 25, 0.5, 6.25],
+    ['claude-sonnet-5-6', 2, 10, 0.1, 2.5],
+    ['claude-sonnet-5-5', 2, 10, 0.1, 2.5],
+    ['claude-sonnet-5', 2, 10, 0.2, 2.5],
+  ])('%s is priced at Anthropic’s published rates', (bareId, input, output, read, write) => {
+    const million = 1_000_000
+
+    // The bare id, then the Bedrock model id and its inference profile forms.
+    for (const prefix of ['', 'anthropic.', 'global.anthropic.', 'us.anthropic.']) {
+      const modelId = `${prefix}${bareId}`
+      const rates = [
+        providerCostUsd({ modelId, inputTokens: million }),
+        providerCostUsd({ modelId, outputTokens: million }),
+        providerCostUsd({ modelId, inputTokens: million, cachedInputTokens: million }),
+        providerCostUsd({ modelId, inputTokens: million, cacheWriteTokens: million }),
+      ]
+
+      expect({ modelId, rates }).toEqual({ modelId, rates: [input, output, read, write] })
+    }
+  })
+
+  test.each([
+    ['openrouter/anthropic/claude-opus-5.6', 'claude-opus-5-6'],
+    ['openrouter/anthropic/claude-opus-4.5', 'claude-opus-4-5'],
+    ['anthropic/claude-sonnet-5.5', 'claude-sonnet-5-5'],
+    ['anthropic/claude-fable-5.2', 'claude-fable-5-2'],
+    ['claude-mythos-5.1', 'claude-mythos-5-1'],
+    ['claude-haiku-4.5', 'claude-haiku-4-5'],
+  ])('%s is priced like %s', (dotted, dashed) => {
+    const usage = {
+      inputTokens: 4_000_000,
+      cachedInputTokens: 1_000_000,
+      cacheWriteTokens: 1_000_000,
+      outputTokens: 1_000_000,
+    }
+    const expected = providerCostUsd({ modelId: dashed, ...usage })
+
+    expect(expected).toBeDefined()
+    expect(providerCostUsd({ modelId: dotted, ...usage })).toBe(expected)
   })
 
   test('unknown model returns undefined, not 0', () => {

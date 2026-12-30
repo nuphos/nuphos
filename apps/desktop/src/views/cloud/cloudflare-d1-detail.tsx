@@ -1,7 +1,7 @@
 import { Play as PlayIcon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError, withRefusedFields } from '../../api'
 import { Table } from '../../components/Table'
 import { Button } from '../../components/ui/button'
 import { UiIcon } from '../../components/ui/ui-icon'
@@ -54,7 +54,7 @@ export function CloudflareD1DatabaseDetailView({
       setResult(res)
       reloadTables()
     } catch (e) {
-      setError(String(e instanceof Error ? e.message : e))
+      setError(withRefusedFields(parseAtlasError(e)))
     } finally {
       setRunning(false)
     }

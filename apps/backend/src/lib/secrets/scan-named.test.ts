@@ -65,3 +65,21 @@ test('in an encrypted team, ciphertext under a secret field is left as it is', (
     SecretAccessKey: '[REDACTED:aws-secret]',
   })
 })
+
+test('each value in a list under a secret field is replaced', () => {
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+  const value = { SecretAccessKey: [NAMED, [NAMED], sealed], Regions: ['us-east-1'] }
+
+  expect(redactTokenShapesIn(value, true)).toEqual({
+    SecretAccessKey: ['[REDACTED:aws-secret]', ['[REDACTED:aws-secret]'], sealed],
+    Regions: ['us-east-1'],
+  })
+})
+
+test('a key shape in a property name is replaced', () => {
+  const key = ['ghp', 'abcdefghijklmnopqrstuvwxyz0123'].join('_')
+
+  expect(redactTokenShapesIn({ input: { [key]: 'ok' } })).toEqual({
+    input: { '[REDACTED:github-token]': 'ok' },
+  })
+})

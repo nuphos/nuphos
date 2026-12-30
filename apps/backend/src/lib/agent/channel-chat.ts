@@ -11,7 +11,7 @@ import { guestOf } from './db/bot-guests'
 import { speakingBot } from './db/bot-membership'
 import { channelNotice } from './db/channel-notes'
 import { chatName, isChannel } from './db/channels'
-import { clearReplyFailed } from './db/participants'
+import { clearReplyFailed, clearSpent } from './db/participants'
 import { bumpConversationActivity } from './db/read-state'
 import { agentConversations } from './db/shared'
 import { notePost } from './mentions'
@@ -58,6 +58,7 @@ export async function postChannelMessage(
   if (authorSessionId) {
     // It replied: its couldn't-reply record no longer says how it is.
     await clearReplyFailed(channel.sessionId, authorSessionId)
+    await clearSpent(authorSessionId)
     await agentConversations().updateOne(
       { sessionId: turnSessionId },
       { $addToSet: { channelWakes: channel.sessionId } },

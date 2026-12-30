@@ -4,13 +4,14 @@ import ai.nuphos.android.ui.components.MarkdownSpacing
 import ai.nuphos.android.ui.components.markdownGapBefore
 import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The block gaps iOS AssistantMarkdown sets (theme 22/24/12, bubbleTheme 8/4/4). */
+/** The block gaps iOS AssistantMarkdown sets (16/20/6 on the page, 8/12/4 in a bubble). */
 class MarkdownSpacingTest {
     private fun parse(text: String) = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(text)
 
@@ -23,7 +24,7 @@ class MarkdownSpacingTest {
     @Test fun firstBlockHasNoGapAndParagraphsAreAParagraphApart() {
         val text = "One\n\nTwo\n\nThree"
         assertEquals(listOf(0, 8, 8), gaps(text, MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Bubble))
-        assertEquals(listOf(0, 22, 22), gaps(text, MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Chat))
+        assertEquals(listOf(0, 16, 16), gaps(text, MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Chat))
     }
 
     @Test fun leadingBlankLinesDoNotCountAsABlock() {
@@ -32,8 +33,8 @@ class MarkdownSpacingTest {
 
     @Test fun headingTakesTheLargerOfParagraphAndHeadingGap() {
         val text = "Here is the plan:\n\n**x**\n\n### Saturday\n\nText"
-        assertEquals(listOf(8), gaps(text, MarkdownElementTypes.ATX_3, MarkdownSpacing.Bubble))
-        assertEquals(listOf(24), gaps(text, MarkdownElementTypes.ATX_3, MarkdownSpacing.Chat))
+        assertEquals(listOf(12), gaps(text, MarkdownElementTypes.ATX_3, MarkdownSpacing.Bubble))
+        assertEquals(listOf(20), gaps(text, MarkdownElementTypes.ATX_3, MarkdownSpacing.Chat))
     }
 
     @Test fun headingAtTheTopHasNoGap() {
@@ -50,6 +51,16 @@ class MarkdownSpacingTest {
 
     @Test fun blockAfterAListIsAParagraphBelowIt() {
         val text = "- a\n- b\n\nAfter"
-        assertEquals(listOf(0, 0, 22), gaps(text, MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Chat))
+        assertEquals(listOf(0, 0, 16), gaps(text, MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Chat))
+    }
+
+    @Test fun whatFollowsAHeadingSitsCloseUnderIt() {
+        assertEquals(listOf(8), gaps("## Plan\n\nText", MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Chat))
+    }
+
+    @Test fun aDividerKeepsTheSameGapAboveAndBelow() {
+        val text = "Before\n\n---\n\nAfter"
+        assertEquals(listOf(11), gaps(text, MarkdownElementTypes.PARAGRAPH, MarkdownSpacing.Chat).drop(1))
+        assertEquals(listOf(11), gaps(text, MarkdownTokenTypes.HORIZONTAL_RULE, MarkdownSpacing.Chat))
     }
 }

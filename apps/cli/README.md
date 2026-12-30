@@ -62,6 +62,8 @@ nuphos agents "Claude Code" --login   # sign a Cloud runtime in again
 
 Rent a computer from Nuphos or connect your own in Nuphos. Signing in
 opens the provider's page; paste the code it shows back into the terminal.
+An agent that asks questions first, such as OpenCode, asks them there too: pick
+from the list by number or name, and type a key without it being shown.
 
 Every TUI action is also a command that needs no terminal, for scripts and
 other agents. `--json` prints machine-readable output.
@@ -318,7 +320,7 @@ keychain; the CLI script only signs, verifies, and submits the binary for notari
 Both macOS architectures are signed with identifier `ai.nuphos.cli`, Team ID
 `6T873K59LQ`, hardened runtime, and a secure timestamp before packaging and hashing.
 Signing or notarization failure blocks publication. Linux binaries remain unsigned.
-Only macOS builds require the environment's release approval; Linux builds do not.
+Only macOS builds use this environment; Linux builds do not.
 
 The stable designated requirement lets Keychain recognize signed CLI updates.
 An upgrade from an older unsigned CLI can still require a one-time authorization.

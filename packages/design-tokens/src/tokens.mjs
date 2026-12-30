@@ -32,13 +32,13 @@ export const themes = {
 
     // Lines belong to controls only; areas are separated by surfaces, not dividers.
     'line.control': '#E2DFDA',
-    'line.focus': '#69645D',
+    'line.focus': '#8B867E',
 
     // The primary action is ink: no separate brand color competes with content.
     'action.primary': '#1C1A17',
 
     'status.success': '#2B7346',
-    'status.warning': '#A04606',
+    'status.warning': '#7A5A00',
     'status.danger': '#B91C1C',
     // Something needs the person's attention: unread counts, waiting questions.
     'status.attention': '#B83A0A',
@@ -74,7 +74,7 @@ export const themes = {
     'text.link': '#7C9CCB',
 
     'line.control': '#33312E',
-    'line.focus': '#A09C95',
+    'line.focus': '#7D7972',
 
     'action.primary': '#F2F0EC',
 

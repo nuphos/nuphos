@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
+import { glideTo } from './glideTo.ts'
+
 import type { RailTurn } from './railTurns'
 import type { RefObject } from 'react'
 
@@ -7,8 +9,6 @@ import type { RefObject } from 'react'
 // turn scrolled just past the header stops lighting its tick.
 const VIEW_INSET = 16
 const JUMP_OFFSET = 16
-// Gives up on the post-jump correction if the scroll never reports its end.
-const SETTLE_TIMEOUT_MS = 1000
 const NONE: ReadonlySet<string> = new Set()
 
 function findMessage(root: HTMLElement, id: string): HTMLElement | null {
@@ -87,41 +87,11 @@ export function useTurnRail(
       const el = root && findMessage(root, id)
 
       if (!root || !el) return
-      const align = () => {
-        const offset = el.getBoundingClientRect().top - root.getBoundingClientRect().top
-
-        root.scrollTo({ top: root.scrollTop + offset - JUMP_OFFSET, behavior: 'instant' })
-      }
-      const distance =
-        el.getBoundingClientRect().top - root.getBoundingClientRect().top - JUMP_OFFSET
-
       onBeforeJump()
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(distance) < 1) {
-        align()
-        // Deferred messages swap their placeholder height for the real one
-        // once they paint, which shifts the target; settle on the next frame.
-        requestAnimationFrame(align)
-
-        return
-      }
-      // The same shift happens while gliding past deferred messages, so land
-      // on the target once the scroll stops, unless the reader took over:
-      // any wheel, touch, key or click (Jump to latest, the scrollbar, another
-      // tick) drops the correction.
-      const intents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
-      const done = (event: Event) => {
-        window.clearTimeout(timer)
-        root.removeEventListener('scrollend', done)
-        for (const intent of intents) window.removeEventListener(intent, done, true)
-        if (event.type === 'scrollend') align()
-      }
-      const timer = window.setTimeout(() => done(new Event('scrollend')), SETTLE_TIMEOUT_MS)
-
-      root.addEventListener('scrollend', done)
-      for (const intent of intents) {
-        window.addEventListener(intent, done, { capture: true, passive: true })
-      }
-      root.scrollTo({ top: root.scrollTop + distance, behavior: 'smooth' })
+      glideTo(
+        root,
+        () => el.getBoundingClientRect().top - root.getBoundingClientRect().top - JUMP_OFFSET,
+      )
     },
     [onBeforeJump, scrollRef],
   )

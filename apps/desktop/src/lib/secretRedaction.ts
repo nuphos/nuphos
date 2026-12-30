@@ -6,6 +6,9 @@
 // Under-redacting is a privacy bug, so the patterns are exercised directly in
 // reportRedaction.test.ts and through both capture paths in the analytics tests.
 
+import { scanQuoted, unquotedEnd } from './secretValueEnd.ts'
+import { redactPastCodes } from './withoutTerminalCodes.ts'
+
 // `sonarjs/super-linear-regex` wants every quantifier bounded, so the email
 // pattern spells out the protocol maxima rather than convenience numbers — a
 // bound below the real maximum would match an address only partially and leave
@@ -21,10 +24,17 @@ const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){1,127}/g
 const EMAIL_IN_FRAME =
   /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,126}\.[A-Z]{2,63}\b/gi
 
+// Encoded `\n`, `\r`, `\t` and color codes end in a letter that hides where a word starts.
+const AFTER_ESCAPE = String.raw`(?<=\\[nrt]|\[[\d;]{0,16}m)`
+const atStart = (rule: RegExp) =>
+  new RegExp(String.raw`(?:\b|${AFTER_ESCAPE})${rule.source}`, rule.flags)
+
 const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----[\s\S]{0,65536}/g
-const CONNECTION_CREDENTIALS = /\b([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi
+const CONNECTION_CREDENTIALS = atStart(
+  /([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi,
+)
 // Any number of backslashes may precede a quote, as in JSON encoded again.
-const SECRET_FIELD_PREFIX = /\b([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)/gi
+const SECRET_FIELD_PREFIX = atStart(/([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)/gi)
 const OPENING_QUOTE = /\\*["']/y
 const SECRET_FIELDS = new Set([
   'access_token',
@@ -44,40 +54,12 @@ const SECRET_FIELDS = new Set([
   'token',
 ])
 
-// Where the value that `opening` starts at `start` ends: after its closing quote,
-// or else at the end of the line.
-function scanQuoted(value: string, start: number, opening: string) {
-  const quote = opening.at(-1)
-  const depth = opening.length - 1
-  let backslashes = 0
-  let end = start + opening.length
+// In `\ntoken=` the `n`, or in `[mtoken=` the `m`, reads as part of the field's name.
+function isSecretField(field: string, before: string | undefined) {
+  const name = field.toLowerCase().replaceAll('-', '_')
+  const escaped = /^(\\[nrt]|[[;]m)/.test(`${before}${name}`)
 
-  while (end < value.length && value[end] !== '\n' && value[end] !== '\r') {
-    const character = value[end]
-
-    end += 1
-    // The closing quote has as many backslashes as the opening one, after
-    // any literal backslashes that end the value.
-    if (character === quote && backslashes % (2 * (depth + 1)) === depth) {
-      return { end, closed: true }
-    }
-    // With fewer backslashes than the opening one, the quote ends the string
-    // around the value, so the value was cut off before it.
-    if (character === quote && backslashes < depth) {
-      return { end: end - 1 - backslashes, closed: false }
-    }
-    backslashes = character === '\\' ? backslashes + 1 : 0
-  }
-
-  return { end, closed: false }
-}
-
-function unquotedEnd(value: string, start: number) {
-  let end = start
-
-  while (end < value.length && !/[\s"',;&}\]]/.test(value[end])) end += 1
-
-  return end
+  return SECRET_FIELDS.has(name) || (escaped && SECRET_FIELDS.has(name.slice(1)))
 }
 
 function redactSecretAssignments(value: string): string {
@@ -85,10 +67,7 @@ function redactSecretAssignments(value: string): string {
   let copiedUntil = 0
 
   for (const match of value.matchAll(SECRET_FIELD_PREFIX)) {
-    const field = match[1]
-    const normalizedField = field.toLowerCase().replaceAll('-', '_')
-
-    if (!SECRET_FIELDS.has(normalizedField)) continue
+    if (!isSecretField(match[1], value[match.index - 1])) continue
 
     const valueStart = match.index + match[0].length
 
@@ -129,16 +108,16 @@ export function redactSecrets(value: string, options: RedactSecretsOptions = {})
   const specificallyRedacted = value
     .replace(PRIVATE_KEY, '[redacted_private_key]')
     .replace(CONNECTION_CREDENTIALS, '$1[redacted_credentials]@')
-    .replace(/\bAuthorization\s*[:=]\s*[^\r\n,;]{1,4096}/gi, 'Authorization: [redacted]')
-    .replace(/\bBearer\s+[a-z0-9._~+/=-]+/gi, 'Bearer [redacted]')
-    .replace(/\bBasic\s+[a-z0-9+/=]{8,}/gi, 'Basic [redacted]')
-    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '[redacted_aws_access_key]')
+    .replace(atStart(/Authorization\s*[:=]\s*[^\r\n,;]{1,4096}/gi), 'Authorization: [redacted]')
+    .replace(atStart(/Bearer\s+[a-z0-9._~+/=-]+/gi), 'Bearer [redacted]')
+    .replace(atStart(/Basic\s+[a-z0-9+/=]{8,}/gi), 'Basic [redacted]')
+    .replace(atStart(/(?:AKIA|ASIA)[A-Z0-9]{16}\b/g), '[redacted_aws_access_key]')
     .replace(
-      /\beyJ[A-Za-z0-9_-]{5,2048}\.[A-Za-z0-9_-]{1,4096}\.[A-Za-z0-9_-]{1,4096}\b/g,
+      atStart(/eyJ[A-Za-z0-9_-]{5,2048}\.[A-Za-z0-9_-]{1,4096}\.[A-Za-z0-9_-]{1,4096}\b/g),
       '[redacted_jwt]',
     )
     .replace(
-      /\b(?:sk|phc|ghp|gho|glpat|xox[a-z]|nup|nus)[-_][A-Za-z0-9_-]{8,}\b/g,
+      atStart(/(?:sk|phc|ghp|gho|glpat|xox[a-z]|nup|nus)[-_][A-Za-z0-9_-]{8,}\b/g),
       '[redacted_key]',
     )
 
@@ -159,19 +138,29 @@ export function redactSecrets(value: string, options: RedactSecretsOptions = {})
 //     segments, or a Windows drive path. Segments take any letter or digit,
 //     not only ASCII. A path in quotes is taken whole, and a name under a
 //     home directory may hold spaces (up to three words), as `Jane Doe` does.
-//   - `file://` URL: a local path, which a packaged app's stack and errors use.
-//     Web URLs are left alone.
-const ARN = /\barn:aws[a-z-]{0,16}:[a-z0-9-]{1,32}:[a-z0-9-]{0,32}:\d{0,12}:[^\s"',;)]{1,256}/g
+//     A Windows separator may be several backslashes, as in JSON encoded again.
+//   - `file://` URL: a local path, as in a packaged app's stack. Web URLs stay.
+const ARN = atStart(
+  /arn:aws[a-z-]{0,16}:[a-z0-9-]{1,32}:[a-z0-9-]{0,32}:\d{0,12}:[^\s"',;)]{1,256}/g,
+)
 const ACCOUNT_ID = /(?<![\d-])\d{12}(?![\d-])/g
-const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi
-const OBJECT_ID = /\b[0-9a-f]{24}\b/gi
+const UUID = atStart(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi)
+const OBJECT_ID = atStart(/[0-9a-f]{24}\b/gi)
 const QUOTED_PATH = /(["'])(?:\/|[a-z]:\\)[^"'\n]{1,512}\1/giu
-const HOME_PATH =
-  /(?<![\p{L}\p{N}_.:/-])(?:\/(?:Users|home)\/|[a-z]:\\Users\\)[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}[/\\][^\s"']{0,512}/giu
-const UNIX_PATH = /(?<![\p{L}\p{N}_.:/-])(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
-const FILE_URL =
-  /\bfile:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/[\p{L}\p{N}_.@+~-]{1,64}(?: [\p{L}\p{N}_.@+~-]{1,64}){0,2}(?=\/))?[^\s"'<>]{0,1024}/giu
-const WINDOWS_PATH = /\b[a-z]:\\(?:[^\\\s"']{1,128}\\){0,32}[^\\\s"']{1,128}/giu
+// A file or folder name, and a user's folder name, which may hold spaces.
+const SEGMENT = String.raw`[\p{L}\p{N}_.@+~-]{1,64}`
+const USER_NAME = `${SEGMENT}(?: ${SEGMENT}){0,2}`
+const HOME_PATH = new RegExp(
+  String.raw`(?:(?<![\p{L}\p{N}_.:/-])|${AFTER_ESCAPE})(?:\/(?:Users|home)\/|[a-z]:\\{1,32}Users\\{1,32})${USER_NAME}[/\\][^\s"']{0,512}`,
+  'giu',
+)
+const UNIX_PATH =
+  /(?:(?<![\p{L}\p{N}_.:/-])|(?<=\\[nrt]|\[[\d;]{0,16}m))(?:\/[\p{L}\p{N}_.@+~-]{1,128}){2,32}/gu
+const FILE_URL = new RegExp(
+  String.raw`(?:\b|${AFTER_ESCAPE})file:\/\/(?:\/(?:[a-z]:\/)?(?:Users|home)\/${USER_NAME}(?=\/))?[^\s"'<>]{0,1024}`,
+  'giu',
+)
+const WINDOWS_PATH = atStart(/[a-z]:\\{1,32}(?:[^\\\s"']{1,128}\\{1,32}){0,32}[^\\\s"']{1,128}/giu)
 
 /** Text with cloud ids and local paths replaced by placeholders. */
 export function redactIdentifiers(value: string): string {
@@ -189,7 +178,8 @@ export function redactIdentifiers(value: string): string {
 
 // A message is free text that can name the user's resources. Stack frames are
 // not treated this way: their paths are what locates the failure in the code.
-const redactMessage = (value: string) => redactIdentifiers(redactSecrets(value))
+export const redactMessage = (value: string) =>
+  redactPastCodes(value, (text) => redactIdentifiers(redactSecrets(text)))
 
 const MAX_CAUSE_DEPTH = 5
 const STACK_FRAME = /^\s+at /

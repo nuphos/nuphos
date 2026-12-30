@@ -1,5 +1,14 @@
 package ai.nuphos.android.ui.chats
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
+import ai.nuphos.android.ui.components.AttachmentBadge
+import ai.nuphos.android.ui.components.AttachmentRefState
+import ai.nuphos.android.model.AttachmentRef
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -83,6 +92,10 @@ internal fun ChannelFiles(
     loadGroup: suspend (String) -> TransferDownloadGroup,
     allowed: () -> Boolean,
     downloads: TransferDownloads,
+    /** The message's references, when its words point at these files. */
+    refs: AttachmentRefState? = null,
+    /** Where these files' names start among [AttachmentRefState.names]. */
+    refOffset: Int = 0,
 ) {
     if (groups.isEmpty()) return
     val ids = groups.map { it.groupId }
@@ -130,11 +143,13 @@ internal fun ChannelFiles(
         loading = true
         val read = mutableMapOf<String, List<TransferDownloadFile>>()
         val gone = mutableSetOf<String>()
-        for (id in ids) {
+        for (upload in groups) {
+            val id = upload.groupId
             try {
                 val group = latestLoad(id)
                 check(latestAllowed())
-                read[id] = group.readyFiles(id)
+                val inMessage = upload.inMessage.toMutableList()
+                read[id] = group.readyFiles(id).filterNot { inMessage.remove(it.fileName.trim()) }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { gone += id }
         }
@@ -226,17 +241,35 @@ internal fun ChannelFiles(
         }
     }
     val idle = busy == null && pendingSave == null
+    // A file's reference is that of its name in its upload, so a group that can't be read doesn't renumber the rest.
+    val refByKey = remember(refs, files) {
+        if (refs == null) return@remember emptyMap()
+        var index = refOffset
+        buildMap {
+            groups.forEach { group ->
+                val unclaimed = loaded[group.groupId].orEmpty().toMutableList()
+                group.names.forEach { name ->
+                    val file = unclaimed.firstOrNull { it.fileName == name }
+                    val ref = refs.refs.getOrNull(index++)
+                    if (file != null) {
+                        unclaimed -= file
+                        if (ref != null) put(PostFile(group.groupId, file).key, ref)
+                    }
+                }
+            }
+        }
+    }
     Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.testTag("channel-files")) {
         val lone = files.lone
-        if (lone != null) LoneImage(lone, loader, mine) { pager = 0 }
+        if (lone != null) LoneImage(lone, loader, mine, refs, refByKey[lone.key]) { pager = 0 }
         else if (files.media.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
                 files.media.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
                         row.forEach { file ->
                             // A video opens in the viewer with the post's images, as on iOS.
-                            Tile(file, loader, frames, busy == file.key) { if (idle) pager = files.media.indexOf(file) }
+                            Tile(file, loader, frames, busy == file.key, refs, refByKey[file.key]) { if (idle) pager = files.media.indexOf(file) }
                         }
                     }
                 }
@@ -266,13 +299,14 @@ internal fun ChannelFiles(
 }
 
 @Composable
-private fun LoneImage(file: PostFile, loader: MessageImageLoader, mine: Boolean, onOpen: () -> Unit) {
+private fun LoneImage(file: PostFile, loader: MessageImageLoader, mine: Boolean, refs: AttachmentRefState?, ref: AttachmentRef?, onOpen: () -> Unit) {
     val load by imageLoad(file.key, 1024, loader)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(10.dp)
+    Referenced(refs, ref, load, onOpen)
     // The frame takes the image's shape, with its longer side at LONE, so there's no empty band around a wide one.
     Box(Modifier.widthIn(max = LONE), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-        val open = Modifier.clip(shape).border(1.dp, MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .clickable(onClickLabel = stringResource(R.string.chats_file_open, file.file.fileName), onClick = onOpen)
+        val open = Modifier.clip(shape).tileEdge(shape)
+            .clickable(refs?.let { state -> ref?.let(state::presses) }, LocalIndication.current, onClickLabel = stringResource(R.string.chats_file_open, file.file.fileName), onClick = onOpen)
         when (val result = load) {
             is ImageLoad.Ready -> {
                 val ratio = result.bitmap.width.toFloat() / result.bitmap.height.coerceAtLeast(1)
@@ -282,24 +316,43 @@ private fun LoneImage(file: PostFile, loader: MessageImageLoader, mine: Boolean,
             }
             else -> Box(open.size(LONE * 0.75f, LONE).background(MaterialTheme.colorScheme.surfaceContainerHigh))
         }
+        if (ref != null && refs != null && ref in refs.referenced) AttachmentBadge(ref.number, Modifier.align(Alignment.TopStart))
     }
 }
 
 private const val FRAME = "#frame"
 
 @Composable
-private fun Tile(file: PostFile, loader: MessageImageLoader, frames: MessageImageLoader, busy: Boolean, onOpen: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+private fun Tile(file: PostFile, loader: MessageImageLoader, frames: MessageImageLoader, busy: Boolean, refs: AttachmentRefState?, ref: AttachmentRef?, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
     Box(Modifier.size(TILE).clip(shape).background(if (file.file.isVideo) Color.Black else MaterialTheme.colorScheme.surfaceContainerHigh)
-        .border(1.dp, MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-        .clickable(onClickLabel = stringResource(R.string.chats_file_open, file.file.fileName), onClick = onOpen)
+        .tileEdge(shape)
+        .clickable(refs?.let { state -> ref?.let(state::presses) }, LocalIndication.current, onClickLabel = stringResource(R.string.chats_file_open, file.file.fileName), onClick = onOpen)
         .semantics { contentDescription = file.file.fileName }, contentAlignment = Alignment.Center) {
         val load by imageLoad(if (file.file.isImage) file.key else file.key + FRAME, 256, if (file.file.isImage) loader else frames)
+        Referenced(refs, ref, load, onOpen)
         (load as? ImageLoad.Ready)?.let { Image(it.bitmap, null, Modifier.fillMaxSize().testTag(if (file.file.isVideo) "video-frame" else "image-thumb"), contentScale = ContentScale.Crop) }
         if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         else if (file.file.isVideo) Box(Modifier.size(28.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.PlayArrow, null, Modifier.size(16.dp), tint = Color.White)
         }
+        if (ref != null && refs != null && ref in refs.referenced) AttachmentBadge(ref.number, Modifier.align(Alignment.TopStart))
+    }
+}
+
+/** A tile has no border, but a hairline on dark, where its picture can melt into the page. */
+@Composable
+private fun Modifier.tileEdge(shape: Shape): Modifier =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) border(Dp.Hairline, MaterialTheme.colorScheme.surfaceContainerHigh, shape) else this
+
+/** Hands a tile's picture and its viewer to the chip that points at it. */
+@Composable
+private fun Referenced(refs: AttachmentRefState?, ref: AttachmentRef?, load: ImageLoad, onOpen: () -> Unit) {
+    if (refs == null || ref == null) return
+    val open by rememberUpdatedState(onOpen)
+    SideEffect {
+        (load as? ImageLoad.Ready)?.let { refs.thumbnails[ref] = it.bitmap }
+        refs.offer(ref) { open() }
     }
 }
 

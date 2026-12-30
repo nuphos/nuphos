@@ -19,6 +19,7 @@ import type { BotBundleArchive } from './archive'
 
 // Imported after the doubles above register, so operations binds to them.
 const { importOperations } = await import('./operations')
+const { skillInstallNames } = await import('./bot-parts')
 
 const TEAM = '0123456789abcdef01234567'
 const owner = { userId: 'alice', teamId: TEAM, runtimeId: 'runtime', agentRuntime: 'codex' }
@@ -46,6 +47,8 @@ const photoUrl = (hash: string) =>
   `${config.auth.publicBaseUrl}${hostedAvatarPath(BOT_ID.toHexString(), hash.repeat(64))}`
 let failOn: 'none' | 'trigger' | 'skill' | 'member' = 'none'
 let skillUndoFails = false
+// Holds the schedules of one Bot until `release`, then refuses them.
+let held: { sessionId: string; reached: () => void; release: Promise<void> } | undefined
 
 useAgentDb({
   getConversationBySessionId: (sessionId) => {
@@ -154,22 +157,30 @@ useSkillStoreService({
     return Promise.resolve({ revision: 'r2' })
   },
 })
+const triggerId = (sessionId: string, name: string) => `trigger-${sessionId}-${name}`
+
 useTriggerService({
-  createTrigger: (input, _actor, onExisting) => {
-    const id = `trigger-${input.name}`
+  createTrigger: async (input, _actor, onExisting) => {
+    const id = triggerId(input.targetSessionId, input.name)
+
+    if (held?.sessionId === input.targetSessionId) {
+      held.reached()
+      await held.release
+      throw new Error('quota')
+    }
 
     // Like the real one: a known dedupeKey answers with the Trigger made before.
     if (stored.triggers.has(id)) {
       onExisting?.()
 
-      return Promise.resolve({ id, name: input.name })
+      return { id, name: input.name }
     }
     // The second schedule fails, once the first one exists.
-    if (failOn === 'trigger' && stored.triggers.size) return Promise.reject(new Error('quota'))
+    if (failOn === 'trigger' && stored.triggers.size) throw new Error('quota')
 
     stored.triggers.set(id, input.targetSessionId)
 
-    return Promise.resolve({ id, name: input.name })
+    return { id, name: input.name }
   },
   deleteTrigger: (id) => {
     stored.triggers.delete(id)
@@ -182,6 +193,7 @@ beforeEach(() => {
   for (const kept of Object.values(stored)) kept.clear()
   failOn = 'none'
   skillUndoFails = false
+  held = undefined
 })
 
 const sizes = () => Object.fromEntries(Object.entries(stored).map(([name, of]) => [name, of.size]))
@@ -241,6 +253,16 @@ function importOf(instructions = 'Write cited briefs.', copyId?: string) {
   }
 }
 
+test('skills from the file belong to the imported Bot', async () => {
+  const { item, apply } = importOf()
+
+  await apply()
+
+  expect([...stored.skills]).toEqual([
+    `teams/${TEAM}/users/alice/bots/${item.sessionId}/skills/notes/SKILL.md`,
+  ])
+})
+
 test('applying the same import again makes no second Bot and no second skill', async () => {
   const { apply } = importOf()
 
@@ -249,6 +271,17 @@ test('applying the same import again makes no second Bot and no second skill', a
 
   await apply()
   expect({ sizes: sizes(), skills: [...stored.skills] }).toEqual(once)
+})
+
+test('only a skill name Nuphos uses itself changes', () => {
+  const names = skillInstallNames(['notes', 'github', 'imported-github', 'plan'], ['github'])
+
+  expect(Object.fromEntries(names)).toEqual({
+    notes: 'notes',
+    github: 'imported-github-2',
+    'imported-github': 'imported-github',
+    plan: 'imported-plan',
+  })
 })
 
 test.each(['trigger', 'skill'] as const)(
@@ -275,7 +308,7 @@ test('a retry that fails on a complete Bot keeps what the first apply made', asy
   // Its owner has picked another photo and removed one schedule since.
   bot.avatar = photoUrl('b')
   stored.photos.add(photoUrl('b'))
-  stored.triggers.delete('trigger-weekly')
+  stored.triggers.delete(triggerId(item.sessionId, 'weekly'))
   const before = { sizes: sizes(), skills: [...stored.skills], photos: [...stored.photos] }
 
   failOn = 'trigger'
@@ -290,7 +323,7 @@ test('a retry that fails puts back the face the Bot had', async () => {
   await apply()
   stored.conversations.get(item.sessionId)!.avatar = '03-ada'
   stored.photos.clear()
-  stored.triggers.delete('trigger-weekly')
+  stored.triggers.delete(triggerId(item.sessionId, 'weekly'))
 
   failOn = 'trigger'
   await expect(apply()).rejects.toThrow('A schedule could not be imported')
@@ -306,6 +339,36 @@ test('a second copy that fails keeps the skills of the first', async () => {
   failOn = 'trigger'
   await expect(importOf(undefined, 'copy').apply()).rejects.toThrow()
   expect([...stored.skills]).toEqual(skills)
+})
+
+test('two copies applied at once: the first one fails, the second keeps everything', async () => {
+  const first = importOf(undefined, 'first')
+  const second = importOf(undefined, 'second')
+  const reached = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+
+  held = {
+    sessionId: first.item.sessionId,
+    reached: reached.resolve,
+    release: release.promise,
+  }
+  const failing = first.apply()
+
+  // The first copy has written its skills and waits on its schedules.
+  await reached.promise
+  expect(stored.skills.size).toBe(1)
+  await second.apply()
+  release.resolve()
+  await expect(failing).rejects.toThrow()
+
+  expect([...stored.conversations.keys()]).toEqual([
+    second.item.sessionId,
+    second.item.privateChatId!,
+  ])
+  expect([...stored.skills]).toEqual([
+    `teams/${TEAM}/users/alice/bots/${second.item.sessionId}/skills/notes/SKILL.md`,
+  ])
+  expect([...stored.triggers.values()]).toEqual([second.item.sessionId, second.item.sessionId])
 })
 
 test('instructions that cannot be filled in fail before anything is made', async () => {

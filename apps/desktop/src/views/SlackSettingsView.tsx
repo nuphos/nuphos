@@ -158,7 +158,7 @@ export function SlackSettingsView({
         </div>
       </div>
       {tokenRevoked && (
-        <div className="mb-4 text-[12.5px] text-status-warning">
+        <div className="mb-4 text-[12.5px] text-status-attention">
           {t(
             "Slack no longer accepts this installation's token — it was likely revoked or the app was removed from the workspace. Reinstall to restore the bot.",
           )}

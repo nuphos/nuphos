@@ -1,8 +1,10 @@
 import { AppError } from '@/lib/errors'
+import { redactSentenceSync } from '@/lib/secrets/sentence'
 
 import {
   OpenAbRpcError,
   runtimeUsageExhaustedMessage,
+  sanitizeUpstreamErrorText,
   isRuntimeAuthRequired,
   RUNTIME_AUTH_REQUIRED_MESSAGE,
   subscriptionRenewMessage,
@@ -12,6 +14,10 @@ import {
 import type { AcpAdapterError } from './acp-refusal-notice'
 
 export * from './acp-refusal-notice'
+
+/** Upstream error text as a person may be shown it, or have it stored: secrets masked. */
+export const shownErrorText = (text: string): string =>
+  redactSentenceSync(sanitizeUpstreamErrorText(text))
 
 /** The runtime transport closed under in-flight calls, with the close reason when one was given. */
 export class OpenAbConnectionLostError extends Error {
@@ -120,13 +126,20 @@ export async function retrySessionPromptWhenBusy<T>(
   }
 }
 
-export function cancelSession(socket: SessionSocket, sessionId: string): boolean {
+export function cancelSession(
+  socket: SessionSocket,
+  sessionId: string,
+  stopBackground = false,
+): boolean {
   try {
     socket.send(
       JSON.stringify({
         jsonrpc: '2.0',
         method: 'session/cancel',
-        params: { sessionId },
+        params: {
+          sessionId,
+          ...(stopBackground ? { _meta: { 'dev.openab/stopBackground': true } } : {}),
+        },
       }),
     )
 

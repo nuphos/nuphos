@@ -20,6 +20,16 @@ export type TeamMcpServer = {
   updatedAt: string
 }
 
+/** Why the saved headers could not read the server's tool list. */
+export type McpConnectionFailure = {
+  ok: false
+  reason: 'rejected' | 'http' | 'timeout' | 'blocked' | 'unreachable' | 'invalid_response'
+  status?: number
+  offersSignIn?: boolean
+}
+
+export type McpConnectionCheck = { ok: true } | McpConnectionFailure
+
 export type McpServerHeaderInput = {
   name: string
   /** Omit to keep the stored encrypted value when editing. */

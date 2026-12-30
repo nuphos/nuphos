@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { AppError } from '@/lib/errors'
+import { sealedFor } from '@/lib/identity/encryption'
 import { logError } from '@/lib/observability'
 
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
@@ -105,7 +106,9 @@ export function answerNotice(
     ...(body ? [`${asker ? 'Context the asker gave' : 'Context you gave'}: ${body}`] : []),
     ...(request.options?.length ? [`Options: ${request.options.join(' | ')}`] : []),
     'Answer:',
-    ...answerLines(request, answer).map((line) => `- ${line}`),
+    ...answerLines(request, answer).map(
+      (line) => `- ${asker ? sealedFor(asker.sessionId, line) : line}`,
+    ),
     ...(request.about?.length ? [`About: ${request.about.join(', ')}`] : []),
     nextStep(who, asker),
   ].join('\n')
@@ -208,7 +211,7 @@ export async function dismissDecision(args: {
     actor,
     [
       `Your question (requestId ${request.id}) was dismissed by ${by}: no answer is coming.`,
-      ...(reason ? [`Reason: ${JSON.stringify(reason)}`] : []),
+      ...(reason ? [`Reason: ${JSON.stringify(sealedFor(conversation.sessionId, reason))}`] : []),
       `Question: ${request.question}`,
       'Carry on without it as far as you can and say what you assumed. Do not ask it again unless something has changed.',
     ].join('\n'),

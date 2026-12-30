@@ -120,7 +120,6 @@
     <string name="shell_clear">清除</string>
     <string name="shell_technical_details">技術詳細資料</string>
     <string name="shell_hide_technical_details">隱藏技術詳細資料</string>
-    <string name="shell_table_swipe_hint">左右滑動以查看更多欄位</string>
     <string name="shell_status_proposed">已提議</string>
     <string name="shell_status_approved">已核准</string>
     <string name="shell_status_executing">執行中</string>

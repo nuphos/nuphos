@@ -100,6 +100,26 @@ test('inactive workspace tabs and collapsed panels leave it unread', async () =>
   assert.equal(server.get('inactive')!.readSeq, 1)
 })
 
+test('a chat not read to its newest post stays unread until it is', async () => {
+  reset()
+  newTurn('behind')
+  useConversationRead('behind', true, false)
+  await settle()
+  assert.equal(isUnread('behind'), true)
+  assert.equal(server.get('behind')!.readSeq, 0)
+  assert.deepEqual(visibleSessions, ['behind'], 'still on screen')
+  windowEvents.dispatchEvent(new Event('focus'))
+  newTurn('behind')
+  await settle()
+  assert.equal(server.get('behind')!.readSeq, 0, 'neither focus nor a new post reads it')
+  cleanup?.()
+  useConversationRead('behind', true, true)
+  await settle()
+  assert.equal(isUnread('behind'), false)
+  assert.equal(server.get('behind')!.readSeq, 2)
+  reset()
+})
+
 test('returning focus marks read without a streaming transition', async () => {
   reset()
   focused = false
