@@ -280,7 +280,7 @@ enum ChannelPostTests {
             (#"{"state":"busy"}"#, .ready, "Busy"),
             (#"{"state":"offline","reason":"computer_offline"}"#, .down, "Offline"),
             (#"{"state":"offline","reason":"sign_in_required"}"#, .waiting, "Needs sign-in"),
-            (#"{"state":"offline","reason":"usage_limit","resetsAt":"2026-11-23T00:00:00Z"}"#, .waiting, "Out of usage"),
+            (#"{"state":"offline","reason":"usage_limit","resetsAt":"2026-11-23T00:00:00Z"}"#, .down, "Out of usage"),
             (#"{"state":"offline","reason":"runtime_deleted"}"#, .down, "Unavailable"),
         ]
         for (json, tone, word) in cases {
@@ -295,6 +295,11 @@ enum ChannelPostTests {
         #expect(BotPresence.offlineStrip([online, away], botId: "atlas") == nil)
         #expect(BotPresence.offlineStrip([away], botId: "scribe")?.hasPrefix("The computer running this runtime is offline") == true)
         #expect(BotPresence.offlineStrip([online, agent("x", cases[3].0)], botId: "x") == nil)
+
+        // #8830: a connected computer without the agent says why, in the backend's words.
+        let gone = agent("quill", #"{"state":"offline","reason":"agent_unavailable","message":"Codex is not installed on this computer."}"#)
+        #expect(BotPresence.offlineStrip([gone], botId: "quill") == "Codex is not installed on this computer.")
+        #expect(BotPresence.offlineStrip([gone], botId: nil) == nil)
     }
 
     /// #7214: the backend words why; a backend older than that gets one plain sentence.

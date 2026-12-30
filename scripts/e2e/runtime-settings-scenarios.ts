@@ -102,8 +102,8 @@ export const runtimeSettingsScenarios: Scenario[] = [
           ),
         )
         await openComputers(page)
-        // Signed out, its tile reads "Open Codex · Sign in details".
-        const card = await openCodexCard(page, /^Open Codex\b/u, 'Sign in with Codex')
+        // Signed out, its row reads "Codex · Sign in".
+        const card = await openCodexCard(page, /^Codex\b/u, 'Sign in with Codex')
 
         // Account or key: the key one, a turned-down key first.
         await card.getByRole('button', { name: 'Sign in with Codex' }).click()
@@ -147,7 +147,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         await test(base, 'The provider turned down this key.')
         await shot(page, 'runtime-settings-5-test-key')
         await card.getByLabel('API key', { exact: true }).fill('sk-e2e-provider')
-        await test(`${base}/chat/completions`, /Codex needs the OpenAI Responses API/u)
+        await test(new URL('/chat-only', base).href, /Codex needs the OpenAI Responses API/u)
         await shot(page, 'runtime-settings-6-test-api')
         await test(silent, /Couldn’t reach/u)
         await card.getByRole('button', { name: 'Save anyway' }).waitFor()

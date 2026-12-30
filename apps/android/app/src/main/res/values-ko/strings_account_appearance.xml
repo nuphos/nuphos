@@ -6,4 +6,8 @@
     <string name="account_integrations">연동 서비스</string>
     <string name="account_connectors">커넥터</string>
     <string name="account_signed_in_accounts">로그인된 계정</string>
+    <string name="account_theme">테마</string>
+    <string name="account_theme_system">시스템</string>
+    <string name="account_theme_light">라이트</string>
+    <string name="account_theme_dark">다크</string>
 </resources>

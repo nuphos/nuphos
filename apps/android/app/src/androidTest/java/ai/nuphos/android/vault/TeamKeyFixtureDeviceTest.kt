@@ -39,7 +39,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -263,11 +267,19 @@ class TeamKeyFixtureDeviceTest {
         compose.waitForIdle()
     }
 
+    /** The header floats over the page, so what comes first has to start under its back button. */
+    private fun assertBelowHeader(first: SemanticsNodeInteraction) {
+        val header = compose.onNodeWithTag("account-page-back").getUnclippedBoundsInRoot()
+        val top = first.getUnclippedBoundsInRoot().top
+        assertTrue("starts at $top, the header ends at ${header.bottom}", top >= header.bottom)
+    }
+
     @Test fun aTeamWithoutAKeySaysWhereItIsMade() {
         state = TeamKeyState(emptyList(), emptyList())
         open("ADMINISTRATOR")
         awaitText(str(R.string.team_key_none_admin))
         compose.onNodeWithText(str(R.string.team_key_request)).assertDoesNotExist()
+        assertBelowHeader(compose.onNodeWithTag("team-key-page").onChildren()[0])
         shot("0-no-key")
     }
 

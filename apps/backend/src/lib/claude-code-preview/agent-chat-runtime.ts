@@ -1,7 +1,6 @@
-import { getConversationPreviewAttachment } from '@/lib/agent/db'
+import { getConversationPreviewAttachment, isTurnRevoked } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { instructionsUpdate } from '@/lib/instructions/prompt'
-import { RunHandoff } from '@/lib/lifecycle'
 
 import { registry } from './agent-chat-registry'
 import {
@@ -12,7 +11,7 @@ import { backgroundWorkPrompt, markBackgroundWorkLost } from './background-work'
 import { e2eTurn } from './e2e-turn'
 import { openConversationSession } from './open-conversation-session'
 import { pendingTurnDefaults } from './own-session-config'
-import { promptFailure } from './prompt-failure'
+import { promptFailure, resendIfAccountUnchecked } from './prompt-failure'
 import { redactedPromptUpdates } from './redacted-prompt-updates'
 import { retractedPrompt } from './retracted-notice'
 import { materializeRuntimeAttachments } from './runtime-attachments'
@@ -34,7 +33,7 @@ import {
   RUNTIME_CWD,
 } from './team-openab-runtime'
 import { renewTurnCredentials } from './turn-credential-renewal'
-import { lostBeforePrompt, probeFailure } from './turn-diagnostics'
+import { cancels, lostBeforePrompt, probeFailure } from './turn-diagnostics'
 
 import type { PromptTurnArgs } from './prompt-turn-args'
 import type { TeamSession } from './team-openab-runtime'
@@ -54,9 +53,6 @@ export type {
 export { resolveConversationChatRuntime } from './conversation-chat-route'
 export type { ConversationChatRuntime } from './conversation-chat-route'
 
-// A handoff lets go of the stream only; the runtime keeps running the turn.
-const cancels = (signal: AbortSignal) => signal.aborted && !(signal.reason instanceof RunHandoff)
-
 export {
   SESSION_CONTEXT_REFRESH_MS,
   previewSessionPrincipalChanged,
@@ -74,9 +70,14 @@ export const runClaudeCodePreviewPrompt = (args: Omit<PromptTurnArgs, 'onPromptS
   const onPromptSend = () => {
     promptSent = true
   }
-  const turn = promptTurn({ ...args, onPromptSend }).catch((error: unknown) => {
+  const turn = promptTurn({ ...args, onPromptSend }).catch(async (error: unknown) => {
     // Once sent, the runtime may be running it: sending it again could run it twice.
-    throw promptSent || cancels(args.signal) ? error : lostBeforePrompt(error)
+    if (promptSent || cancels(args.signal)) throw error
+    // Losing computer access fails preparation in whatever way comes first: that is a stop.
+    // A failed read leaves the failure as it was, so a queued message is still sent again.
+    if (await isTurnRevoked(args.conversationId, args.turnKey).catch(() => false))
+      return { stopReason: 'cancelled', unsent: true as const }
+    throw lostBeforePrompt(error)
   })
 
   return noteTurnSignIn(args.teamId, args.endpoint.runtimeId, turn)
@@ -210,7 +211,8 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
       args.attachments ?? [],
     )
 
-    if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
+    if (activeTurn.cancelled || (await isTurnRevoked(args.conversationId, args.turnKey)))
+      return { stopReason: 'cancelled', unsent: true }
     const update = await instructionsUpdate(args.teamId, args.userId, args.conversationId, fresh)
     const putBack: (() => Promise<unknown>)[] = []
     const work = await backgroundWorkPrompt(session, args, putBack)
@@ -247,8 +249,8 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
     // A refusal or transport failure does not grant authority to cancel or
     // replace the runtime session. Its snapshot remains the lifecycle source.
     args.onPromptSend()
-    const result = await client
-      .prompt(
+    const send = () =>
+      client.prompt(
         session.openabSessionId,
         args.text,
         text.onTextDelta,
@@ -266,6 +268,13 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
         attachments,
         lead,
       )
+    const mayResend = async () => {
+      // A Stop can land during this lookup, so its flag is read after it.
+      const revoked = await isTurnRevoked(args.conversationId, args.turnKey)
+
+      return !revoked && !activeTurn.cancelled && !text.acted()
+    }
+    const result = await resendIfAccountUnchecked(send, mayResend, session)
       .catch(async (error: unknown) => {
         throw await promptFailure(error, session, nextContext.runtime.defaults, putBack)
       })

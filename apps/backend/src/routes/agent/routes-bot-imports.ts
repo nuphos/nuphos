@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { Hono } from 'hono'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { withBotImportAdmission } from '@/lib/agent/bot-import/admission'
 import { applyImportBatch, assertImportSelection } from '@/lib/agent/bot-import/batch'
 import { BUNDLE_LIMITS } from '@/lib/agent/bot-import/manifest'
@@ -168,7 +169,12 @@ botImportRoutes.handle('agent.botImports.apply.create', (c) =>
         enableSchedules: parsed.data.enableSchedules,
       })
       const archive = await readStagedBotBundle(claimed.batch)
-      const operations = importOperations(claimed.batch, archive, claimed.save)
+      const operations = importOperations(
+        claimed.batch,
+        archive,
+        claimed.save,
+        fullAccessFrom(c.get('principal')),
+      )
 
       await applyImportBatch(claimed.batch, owner, parsed.data, operations)
 

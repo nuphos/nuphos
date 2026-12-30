@@ -675,16 +675,17 @@ struct ConversationView: View {
             if let sending = session.sending {
                 SendingBubble(submission: sending.submission, progress: sending.progress, onCancel: session.cancelSending)
             }
-        case .failed:
+        case .failed(let error):
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, reason: session.error, onRetry: session.retryFailed, onEdit: session.editFailed,
-                             ask: signInAskRow(for: row))
+                FailedBubble(submission: submission, reason: ComputerPresence.of(conversationRuntime?.local, devices: nil).reword(error), onRetry: session.retryFailed, onEdit: session.editFailed,
+                             ask: signInAskRow(for: row),
+                             onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(error ?? "") ? { showRuntimes = true } : nil)
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
             HintRow(
                 text: text, isError: isError,
-                onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(text) ? { showRuntimes = true } : nil,
+                onSwitchRuntime: session.canManage && (id == "runtime-offline" || AgentChatAPI.switchRuntimeErrors.contains(text)) ? { showRuntimes = true } : nil,
                 ask: signInAskRow(for: row),
                 onRetry: session.failedTurn?.rowId == id ? { session.retryFailedTurn() } : nil,
                 copyText: isError ? ChatRow.failureReport(rowId: id, in: session.messages) : nil
@@ -718,7 +719,7 @@ struct UserBubble: View {
     @State private var photos: [URL] = []
 
     private var attachments: AttachmentRefs {
-        AttachmentRefs(inlineImages: images.count, groups: transfers.map { $0.files.map(\.fileName) })
+        AttachmentRefs(photos: images.count, transfers: transfers)
     }
 
     #if canImport(UIKit)
@@ -729,8 +730,7 @@ struct UserBubble: View {
     private func inlineThumbnails(_ referenced: Set<AttachmentRefs.Ref>) -> [AttachmentRefs.Ref: AttachmentImage] {
         var found: [AttachmentRefs.Ref: AttachmentImage] = [:]
         #if canImport(UIKit)
-        for ref in referenced where ref.kind == .image && ref.number <= images.count {
-            let url = images[ref.number - 1]
+        for (ref, url) in zip(attachments.inlineRefs, images) where referenced.contains(ref) {
             // Decoding on every body evaluation would repeat while scrolling.
             if let cached = Self.thumbnailCache.object(forKey: url as NSString) {
                 found[ref] = cached
@@ -750,11 +750,9 @@ struct UserBubble: View {
 
     /// Shows the inline photos in the pager, starting at `index`.
     private func openPhoto(_ index: Int) {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "sent-photos", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let urls: [URL?] = images.enumerated().map { offset, url in
             guard let data = Self.data(url) else { return nil }
-            let file = folder.appending(path: "\(data.hashValue)-\(offset).jpg")
+            let file = TransferFiles.localFile("\(data.hashValue)-\(offset)", extension: "jpg")
             return (try? data.write(to: file)) != nil ? file : nil
         }
         guard urls.indices.contains(index), let start = urls[index] else { return }
@@ -764,7 +762,7 @@ struct UserBubble: View {
 
     private func openReference(_ url: URL) {
         guard let ref = AttachmentRefs.Ref(url: url) else { return }
-        if ref.kind == .image, ref.number <= images.count { openPhoto(ref.number - 1) } else { openingRef = ref }
+        if let index = attachments.inlineRefs.firstIndex(of: ref) { openPhoto(index) } else { openingRef = ref }
     }
 
     var body: some View {
@@ -785,10 +783,11 @@ struct UserBubble: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(Array(images.enumerated()), id: \.offset) { index, url in
+                            let ref = attachments.inlineRefs[index]
                             Button { openPhoto(index) } label: {
                                 DataURLImage(url: url)
                                     .frame(width: 84, height: 84)
-                                    .modifier(AttachmentTileShape(badge: referenced.contains(.init(.image, index + 1)) ? index + 1 : nil))
+                                    .modifier(AttachmentTileShape(badge: referenced.contains(ref) ? ref.number : nil))
                             }
                             .buttonStyle(.plain)
                         }
@@ -799,10 +798,14 @@ struct UserBubble: View {
             }
             if let session {
                 ForEach(Array(transfers.enumerated()), id: \.element.groupId) { index, transfer in
-                    TransferCard(groupId: transfer.groupId, fromUser: true, session: session, names: transfer.files.map(\.fileName))
-                        .referencing(AttachmentReferences(refs: attachments, groups: index..<index + 1, referenced: referenced,
-                                                          opening: $openingRef) { thumbnails[$0] = $1 },
-                                     sizes: transfer.sizes)
+                    // Nothing is left to draw when the message shows every file itself.
+                    if transfer.shownInline.isEmpty || !transfer.cardFiles.isEmpty {
+                        TransferCard(groupId: transfer.groupId, fromUser: true, session: session, names: transfer.cardFiles.map(\.fileName),
+                                     shownInline: transfer.shownInline)
+                            .referencing(AttachmentReferences(refs: attachments, groups: index..<index + 1, referenced: referenced,
+                                                              opening: $openingRef) { thumbnails[$0] = $1 },
+                                         sizes: transfer.sizes)
+                    }
                 }
             }
             if !text.isEmpty {
@@ -955,6 +958,8 @@ struct FailedBubble: View {
     let onEdit: () -> Void
     /// Set when the message was refused because the agent is signed out and someone else can sign it in.
     var ask: HintRow.Ask? = nil
+    /// Set when another runtime is the way past the refusal.
+    var onSwitchRuntime: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
@@ -989,6 +994,9 @@ struct FailedBubble: View {
                     .font(Theme.Text.caption)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.trailing)
+            }
+            if let onSwitchRuntime {
+                SwitchRuntimeButton(action: onSwitchRuntime)
             }
             if let status = ask?.status {
                 Text(status)

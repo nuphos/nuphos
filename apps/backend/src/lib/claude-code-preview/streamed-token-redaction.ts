@@ -3,6 +3,7 @@ import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
 
 import { failClosed } from './fail-closed-text'
 import { previewTextMetadata } from './preview-text-metadata'
+import { logRedactionFailure } from './redaction-failure'
 import {
   afterLastToken,
   cutOffToken,
@@ -175,10 +176,10 @@ function heldBack(emit: EmitText): TextStream {
 }
 
 /** Signed tokens first, so each keeps its own marker, then every other known key shape. */
-const withoutKeys = (emit: EmitText) => failClosed(checkedForKeys, emit)
+const withoutKeys = (emit: EmitText) => failClosed(checkedForKeys, emit, logRedactionFailure)
 
 function checkedForKeys(emit: EmitText): TextStream {
-  const shapes = streamedKeyShapes(emit)
+  const shapes = streamedKeyShapes(emit, logRedactionFailure)
   const signed = heldBack(shapes.push)
 
   return {

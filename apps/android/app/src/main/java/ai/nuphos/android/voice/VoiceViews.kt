@@ -1,5 +1,11 @@
 package ai.nuphos.android.voice
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.Box
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosTapIcon
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalChatCanvas
@@ -18,14 +24,10 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
+import ai.nuphos.android.ui.components.NuphosDisc
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,11 +49,11 @@ import androidx.compose.ui.unit.dp
 /** The mic beside the field, an iOS `micButton` (ChatComposerBar.swift:393-409): 34, a 17 Lucide glyph in `Theme.body`. */
 @Composable
 fun VoiceMic(enabled: Boolean, taskComposer: Boolean, onClick: () -> Unit) {
-    IconButton(
+    NuphosTapIcon(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.size(34.dp),
-        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
+        tint = MaterialTheme.colorScheme.secondary,
     ) {
         Icon(
             // iOS draws Lucide `mic` in every composer (ChatComposerBar.swift:412).
@@ -65,17 +67,13 @@ fun VoiceMic(enabled: Boolean, taskComposer: Boolean, onClick: () -> Unit) {
 /** One of the recording bar's 34 discs (ChatComposerBar.swift:412-460). */
 @Composable
 private fun VoiceDisc(icon: Painter, taskComposer: Boolean, label: String, enabled: Boolean, container: Color, content: Color, onClick: () -> Unit) {
-    FilledIconButton(
+    NuphosDisc(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.size(34.dp),
         shape = CircleShape,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = container,
-            contentColor = content,
-            disabledContainerColor = container.copy(alpha = container.alpha * 0.5f),
-            disabledContentColor = content.copy(alpha = 0.5f),
-        ),
+        container = if (enabled) container else container.copy(alpha = container.alpha * 0.5f),
+        ink = if (enabled) content else content.copy(alpha = 0.5f),
     ) {
         Icon(icon, label, Modifier.size(if (taskComposer) 14.dp else 15.dp))
     }
@@ -110,7 +108,7 @@ fun VoiceRecordingBar(input: VoiceInput, canSend: Boolean = false, taskComposer:
             input::cancel,
         )
         if (input.phase == VoiceInput.Phase.Transcribing || input.phase == VoiceInput.Phase.Checking) {
-            CircularProgressIndicator(Modifier.size(16.dp), color = muted, strokeWidth = 2.dp)
+            NuphosSpinner(Modifier.size(16.dp), color = muted)
             // iOS shows only the spinner while it checks access.
             if (input.phase == VoiceInput.Phase.Checking) Spacer(Modifier.weight(1f))
             else Text(stringResource(R.string.shell_voice_transcribing), Modifier.weight(1f), style = IosText.subheadline, color = muted)
@@ -168,13 +166,28 @@ fun VoiceSettingsField(services: VoiceServices) {
     var prompt by remember { mutableStateOf(runCatching { services.settings.prompt }.getOrDefault(DEFAULT_WHISPER_PROMPT)) }
     var error by remember { mutableStateOf<String?>(null) }
     val saveFailed = stringResource(R.string.shell_voice_prompt_save_failed)
-    androidx.compose.material3.TextField(value = prompt, onValueChange = {
-        prompt = it
-        runCatching { services.settings.prompt = it }.onFailure { error = saveFailed }
-    }, label = { Text(stringResource(R.string.shell_voice_prompt)) }, modifier = Modifier.fillMaxWidth(),
-        colors = androidx.compose.material3.TextFieldDefaults.colors(focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
-    if (prompt != DEFAULT_WHISPER_PROMPT) TextButton(onClick = {
+    // iOS: a plain field in the group, two to six lines, with the label only while it is empty.
+    val label = stringResource(R.string.shell_voice_prompt)
+    val ink = MaterialTheme.colorScheme.onSurface
+    androidx.compose.foundation.text.BasicTextField(
+        value = prompt,
+        onValueChange = {
+            prompt = it
+            runCatching { services.settings.prompt = it }.onFailure { error = saveFailed }
+        },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("voice-prompt").semantics { contentDescription = label },
+        textStyle = ai.nuphos.android.ui.theme.IosText.body.copy(color = ink),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(ink),
+        minLines = 2,
+        maxLines = 6,
+        decorationBox = { field ->
+            Box {
+                if (prompt.isEmpty()) Text(label, style = ai.nuphos.android.ui.theme.IosText.body, color = ai.nuphos.android.ui.theme.LocalMuted.current)
+                field()
+            }
+        },
+    )
+    if (prompt != DEFAULT_WHISPER_PROMPT) NuphosTextButton(onClick = {
         runCatching { services.settings.prompt = DEFAULT_WHISPER_PROMPT }.onSuccess { prompt = DEFAULT_WHISPER_PROMPT }
             .onFailure { error = saveFailed }
     }) { Text(stringResource(R.string.shell_voice_reset_prompt)) }

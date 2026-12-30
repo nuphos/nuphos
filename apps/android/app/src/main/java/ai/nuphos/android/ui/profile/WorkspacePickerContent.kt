@@ -62,11 +62,14 @@ internal fun WorkspacePickerContent(
     onSelect: (Team) -> Unit,
     onCreate: () -> Unit,
 ) {
+    val topInset = ai.nuphos.android.ui.components.LocalNuphosSheetTopInset.current
     LazyColumn(
         Modifier.fillMaxWidth().heightIn(max = 520.dp).testTag("team-switcher"),
         // `.padding(.horizontal, 12)` and `.padding(.vertical, 20)` around a `VStack` padded 6 more at its ends.
-        contentPadding = PaddingValues(horizontal = TeamPickerMetrics.OUTER_HORIZONTAL.dp,
-            vertical = (TeamPickerMetrics.OUTER_VERTICAL + TeamPickerMetrics.STACK_VERTICAL).dp),
+        contentPadding = PaddingValues(
+            start = TeamPickerMetrics.OUTER_HORIZONTAL.dp, end = TeamPickerMetrics.OUTER_HORIZONTAL.dp,
+            top = (TeamPickerMetrics.OUTER_VERTICAL + TeamPickerMetrics.STACK_VERTICAL).dp + topInset,
+            bottom = (TeamPickerMetrics.OUTER_VERTICAL + TeamPickerMetrics.STACK_VERTICAL).dp),
     ) {
         if (teams.isEmpty()) item {
             Text(stringResource(R.string.profile_workspace_none), Modifier.padding(horizontal = TeamPickerMetrics.ROW_HORIZONTAL.dp, vertical = 16.dp),

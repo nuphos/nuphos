@@ -174,30 +174,34 @@ impl Api {
         Ok(v["conversations"].as_array().cloned().unwrap_or_default())
     }
 
+    /// Every unarchived conversation in `scope`, for the Task list.
+    pub async fn all_conversations(&self, team: &str, scope: &str) -> Result<Vec<Value>, ApiError> {
+        Ok(self.conversation_pages(&[("teamId", team), ("scope", scope)], usize::MAX).await?.0)
+    }
+
     /// My Bots in the team: conversations with an avatar, newest activity first.
-    /// Follows `nextCursor` for up to `BOT_PAGES` pages; the flag says more remain.
+    /// Reads up to `BOT_PAGES` pages; the flag says more remain.
     pub async fn bots(&self, team: &str) -> Result<(Vec<Value>, bool), ApiError> {
         const BOT_PAGES: usize = 10;
-        let mut bots = Vec::new();
+        self.conversation_pages(&[("teamId", team), ("scope", "mine"), ("bots", "true")], BOT_PAGES).await
+    }
+
+    /// Follows `nextCursor` for up to `pages` pages; the flag says more remain.
+    async fn conversation_pages(&self, filter: &[(&str, &str)], pages: usize) -> Result<(Vec<Value>, bool), ApiError> {
+        let mut conversations = Vec::new();
         let mut cursor: Option<String> = None;
-        for _ in 0..BOT_PAGES {
-            let mut query = vec![
-                ("teamId", team),
-                ("limit", "100"),
-                ("scope", "mine"),
-                ("sort", "activity"),
-                ("archived", "exclude"),
-                ("bots", "true"),
-            ];
+        for _ in 0..pages {
+            let mut query = vec![("limit", "100"), ("sort", "activity"), ("archived", "exclude")];
+            query.extend_from_slice(filter);
             query.extend(cursor.as_deref().map(|c| ("cursor", c)));
             let v = self.call(Method::GET, "/agent/conversations", &query, None).await?;
-            bots.extend(v["conversations"].as_array().cloned().unwrap_or_default());
+            conversations.extend(v["conversations"].as_array().cloned().unwrap_or_default());
             match v["nextCursor"].as_str().filter(|_| v["hasMore"] == true) {
                 Some(next) => cursor = Some(next.to_string()),
-                None => return Ok((bots, false)),
+                None => return Ok((conversations, false)),
             }
         }
-        Ok((bots, true))
+        Ok((conversations, true))
     }
 
     /// Creates a Bot: `{ sessionId, title, avatar }`.

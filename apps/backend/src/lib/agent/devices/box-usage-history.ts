@@ -49,6 +49,20 @@ async function readBoxUsage(teamId: string): Promise<BoxUsageReading> {
   return { usedVcpus, limitVcpus: limit ?? null }
 }
 
+/** The teams whose last reading says a Box of theirs is running. */
+export async function teamsLastReadRunning(): Promise<string[]> {
+  const rows = await samples()
+    .aggregate<{ _id: string }>([
+      // The team index read backwards, so only each team's newest sample is fetched.
+      { $sort: { teamId: -1, at: -1 } },
+      { $group: { _id: '$teamId', usedVcpus: { $first: '$usedVcpus' } } },
+      { $match: { usedVcpus: { $gt: 0 } } },
+    ])
+    .toArray()
+
+  return rows.map((row) => row._id)
+}
+
 /** Records the team's current use; never fails its caller. */
 export function noteBoxUsage(teamId: string): void {
   if (!config.box.instabox) return // only the deployment's account is metered

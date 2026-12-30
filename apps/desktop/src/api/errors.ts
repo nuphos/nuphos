@@ -175,6 +175,8 @@ export function isNetworkError(e: unknown): boolean {
 
   return (
     raw.includes('fetch failed') ||
+    // The main process's wording for an unanswered Kubernetes request.
+    raw.includes("can't reach this cluster's api server") ||
     raw.includes('backend request failed') ||
     raw.includes('failed to fetch') ||
     raw.includes('networkerror when attempting to fetch resource') ||

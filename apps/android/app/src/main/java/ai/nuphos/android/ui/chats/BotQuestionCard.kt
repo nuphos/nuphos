@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosTonalButton
 import ai.nuphos.android.ui.chat.AskedSecretCard
 import ai.nuphos.android.voice.VoiceMic
 import ai.nuphos.android.voice.VoiceRecordingBar
@@ -29,11 +31,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.remember
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -168,7 +167,7 @@ internal fun BotQuestionCard(
                         else {
                             val own = question.personalCredentials?.map(::ownCredentialName)
                                 ?.foldIndexed("") { index, all, name -> if (index == 0) name else stringResource(R.string.chats_question_credentials_and, all, name) }
-                            OutlinedButton(onClick = onConnect, modifier = Modifier.testTag("bot-question-connect")) {
+                            NuphosTonalButton(onClick = onConnect, modifier = Modifier.testTag("bot-question-connect")) {
                                 Text(own?.let { stringResource(R.string.chats_question_use_own, it) } ?: stringResource(R.string.chats_question_choose_credentials))
                             }
                         }
@@ -347,7 +346,7 @@ internal fun QuestionFormFooter(entries: SnapshotStateList<FormEntry>, onForm: (
         asides()
         Spacer(Modifier.weight(1f))
         // Disabled, it counts what is left on the sunken fill; a tap on it does nothing.
-        Button(
+        NuphosFilledButton(
             onClick = send,
             enabled = ready,
             modifier = Modifier.heightIn(min = 44.dp).testTag("bot-question-send"),
@@ -394,7 +393,7 @@ private fun formSendColors() = ButtonDefaults.buttonColors(
 
 /** A form's entries kept by [rememberSaveable]: three values each, which a Bundle holds. */
 @Suppress("UNCHECKED_CAST")
-private val formSaver = listSaver<SnapshotStateList<FormEntry>, Any>(
+internal val formSaver = listSaver<SnapshotStateList<FormEntry>, Any>(
     save = { entries -> entries.flatMap { listOf(ArrayList(it.picked), it.other, it.words) } },
     restore = { values ->
         values.chunked(3).map { (picked, other, words) ->

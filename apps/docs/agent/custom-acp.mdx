@@ -15,7 +15,7 @@ for it.
 ## Add one
 
 1. Open the desktop app on the computer that should run the program.
-2. On that computer's tile, open the **+** menu and choose **Custom ACP**.
+2. On that computer's card, open the **+** menu and choose **Custom ACP**.
 3. Fill in the form and choose **Save**.
 
 The item shows only on the computer the app runs on. A computer holds one
@@ -34,7 +34,9 @@ For a program started as `/usr/local/bin/my-agent --acp`, enter
 
 <Note>
   The program starts with an empty home folder, so it does not see your own
-  configuration files. Pass any key it needs as an environment variable.
+  configuration files. Pass any key it needs as an environment variable, or, if
+  the program has a variable for its config folder, set that to the folder's full
+  path. When a turn fails, you see the program's own error.
 </Note>
 
 ## Safety
@@ -47,8 +49,8 @@ For a program started as `/usr/local/bin/my-agent --acp`, enter
 
 ## Use it
 
-After you save, the program appears on the computer's tile like any other
-runtime. Pick it when you start a task or set it as an agent's runtime. For
+After you save, the program appears in the runtimes list on the computer's card like
+any other runtime. Pick it when you start a task or set it as an agent's runtime. For
 Nuphos's 13 built-in runtimes (Claude Code, Codex, Grok Build, Antigravity,
 OpenCode, Hermes Agent, DeepSeek Harness, Pi, Cursor, CodeBuddy, MiniMax Code,
 GitHub Copilot and Oh My Pi), see [Supported runtimes](/runtimes/overview#supported-runtimes).

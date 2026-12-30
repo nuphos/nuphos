@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.outsetHorizontally
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
@@ -351,21 +353,23 @@ private fun EntityChip(entity: ResolvedEntity?, words: String, onLink: () -> Uni
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EntitySheetFrame(title: String, onDismiss: () -> Unit, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background,
-        dragHandle = {
-            Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
-        },
+        dragHandle = null,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-            NuphosSheetHeader(title, modifier = Modifier.padding(bottom = 8.dp), actions = {
-                NuphosSheetTextAction(stringResource(R.string.done), onDismiss, Modifier.testTag("entity.sheet.done"), emphasized = true)
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = {
+
+            NuphosSheetHeader(title, actions = {
+                NuphosSheetTextAction(stringResource(R.string.done), ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), Modifier.testTag("entity.sheet.done"), emphasized = true)
             })
+}) {
+Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Column(content = content)
             footer?.invoke()
         }
+}
     }
 }
 

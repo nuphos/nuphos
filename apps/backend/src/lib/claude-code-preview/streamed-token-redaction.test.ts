@@ -632,6 +632,23 @@ test('a token split around a tool call is caught wherever it is split', () => {
       }
 })
 
+test.each(['my chat', 'chat.1', '對話'])('a skills token for conversation %j is caught', (id) => {
+  const next = mintRuntimeSkillsToken('t1', 'u1', undefined, id)
+
+  for (const kind of ['text', 'thought'] as const)
+    for (const update of Object.values(between))
+      for (let at = 1; at < next.length; at++) {
+        const { live, emitted } = collect()
+
+        live.deliver(say[kind](`see ${next.slice(0, at)}`))
+        live.deliver(update)
+        live.deliver(say[kind](`${next.slice(at)} done`))
+        live.flush()
+        expect(emitted()).not.toContain(next.slice(-12))
+        expect(emitted().replaceAll(/[<>]/gu, '')).toEndWith(' done')
+      }
+})
+
 test.each(['', '.', '-', '_'])('a token with %j before it is caught in a split run', (by) => {
   for (const kind of ['text', 'thought'] as const)
     for (const first of [token, skills])

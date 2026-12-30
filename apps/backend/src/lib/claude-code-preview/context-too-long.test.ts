@@ -36,6 +36,11 @@ const overflows = {
     '**Internal Error** (code: -32603)\nInternal error: Conversation history too large to compact',
     -32603,
   ),
+  // The same, when the history stays too large even with media stripped.
+  strippedCompaction: new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: Session too large to compact - context exceeds model limit even after stripping media',
+    -32603,
+  ),
   codex: new CodexTurnFailedError(
     "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.",
   ),

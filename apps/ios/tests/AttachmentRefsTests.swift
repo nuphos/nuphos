@@ -24,6 +24,15 @@ enum AttachmentRefsTests {
         let matched = refs.refs(for: [(id: "x", name: "a.png"), (id: "y", name: "notes.pdf"), (id: "z", name: "Video.mov")], groups: 0..<1)
         check(matched == ["x": AttachmentRefs.Ref(.image, 2), "z": video], "downloads match their references")
         check(refs.refs(for: [(id: "w", name: "b.JPG")], groups: 1..<2) == ["w": image3], "a later group")
+        // A photo sent inside the message and as an upload takes the upload's place in the order.
+        let mixed = AttachmentRefs(inlineImages: 1, uploads: [[("plan.png", nil), ("garden.jpg", 0), ("roof.jpg", nil)]])
+        check(mixed.inlineRefs == [.init(.image, 2)], "the photo is numbered where it was sent")
+        check(mixed.uploads.map(\.ref) == [.init(.image, 1), .init(.image, 3)], "the other files keep their own places")
+        check(mixed.referenced(in: "[Image #3] [Image #4]") == [.init(.image, 3)], "the copy adds no number")
+        let twins = AttachmentRefs(inlineImages: 2, uploads: [[("Photo.jpg", 0), ("plan.png", nil)], [("Photo.jpg", 1)]])
+        check(twins.inlineRefs == [.init(.image, 1), .init(.image, 3)], "two photos of one name each keep their place")
+        let alone = AttachmentRefs(inlineImages: 2, uploads: [[("plan.png", nil), ("garden.jpg", 1)]])
+        check(alone.inlineRefs == [.init(.image, 1), .init(.image, 3)], "a photo with no upload is still numbered first")
         print("AttachmentRefsTests passed")
     }
 }

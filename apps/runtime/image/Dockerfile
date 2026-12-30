@@ -140,7 +140,8 @@ ENV OPENAB_AGENT_COMMAND="node /opt/acp-shim.mjs opencode" \
 # Hermes Agent speaks ACP itself too, but ships no binaries and its PyPI package is stale:
 # the tagged source installs from its own uv.lock, on the only Python it supports (3.14),
 # with the uv build Hermes's own installer pins. On-demand installs stay off: they build
-# a second environment, without ACP, and every later start moves to it.
+# a second environment, without ACP, and every later start moves to it. So a provider's
+# SDK comes in here: Anthropic, and the others that speak its API, need `anthropic`.
 FROM common AS hermes
 # The sign-in's provider list, regenerated from the pinned Hermes below and compared.
 COPY hermes-providers.py /tmp/hermes-providers.py
@@ -167,7 +168,7 @@ RUN arch=$(uname -m) \
  && cd /opt/hermes \
  && UV_NO_CONFIG=1 UV_CACHE_DIR=/tmp/uv-cache UV_PYTHON_INSTALL_DIR=/opt/hermes-python \
       UV_PROJECT_ENVIRONMENT=/opt/hermes/.venv \
-      /tmp/uv sync --frozen --no-dev --extra acp --python 3.14.8 --compile-bytecode \
+      /tmp/uv sync --frozen --no-dev --extra acp --extra anthropic --python 3.14.8 --compile-bytecode \
  && rm -rf /tmp/uv /tmp/uv.tar.gz /tmp/hermes.tar.gz /tmp/uv-cache \
  && chmod -R a+rX /opt/hermes /opt/hermes-python \
  && ln -s /opt/hermes/.venv/bin/hermes /usr/local/bin/hermes \
@@ -209,7 +210,7 @@ COPY --from=openab /usr/local/bin/openab /usr/local/bin/openab
 
 # The `nuphos agent` host from that CLI release. A container given NUPHOS_JOIN_TOKEN runs
 # it instead of openab and joins Nuphos as a computer, like any other (runtime-start.sh).
-ARG NUPHOS_AGENT_VERSION=0.37.2
+ARG NUPHOS_AGENT_VERSION=0.43.3
 RUN arch=$(case "$(dpkg --print-architecture)" in amd64) echo x64 ;; *) dpkg --print-architecture ;; esac) \
  && asset="nuphos-agent-linux-${arch}.tar.gz" \
  && base="https://github.com/nuphos/nuphos/releases/download/cli-v${NUPHOS_AGENT_VERSION}" \
@@ -292,8 +293,9 @@ RUN install -d -o node -g node -m 755 /workspace
 
 COPY --chmod=755 runtime-start.sh /usr/local/bin/nuphos-runtime-start
 WORKDIR /home/node
+# A joined container runs the agent host, which starts openab only once it has an agent.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD pgrep -x openab || exit 1
+  CMD pgrep -x openab || pgrep -f '[h]ost.mjs' || exit 1
 # In the entrypoint so a replaced command still runs it.
 ENTRYPOINT ["tini", "--", "/usr/local/bin/nuphos-runtime-start"]
 CMD ["openab", "run", "-c", "/etc/openab/config.toml"]

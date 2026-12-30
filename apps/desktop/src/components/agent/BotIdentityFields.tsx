@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { t } from '../../i18n'
 import { botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
+import { isImeEnter } from '../../lib/imeEnter'
 import { Field } from '../../views/settings/shared'
 import { inputClasses } from '../../views/settings/styles'
 import { Modal } from '../Modal'
@@ -92,7 +93,7 @@ export function BotIdentityFields({
           onChange={(event) => onNameChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Escape') event.stopPropagation()
-            if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
+            if (event.key === 'Enter' && isImeEnter(event.nativeEvent)) event.preventDefault()
           }}
           className={inputClasses}
         />

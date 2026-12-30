@@ -733,6 +733,8 @@ struct TransferUpload: Equatable, Sendable {
     struct File: Equatable, Sendable {
         var fileName: String
         var size: Int?
+        /// Which of the message's own photos this file is a copy of: the message shows that one.
+        var photo: Int?
     }
 
     var groupId: String
@@ -791,5 +793,26 @@ struct TransferUpload: Equatable, Sendable {
                 ])
             }),
         ])))
+    }
+}
+
+extension TransferUpload {
+    /// The files the message does not show itself: what its card draws.
+    var cardFiles: [File] { files.filter { $0.photo == nil } }
+    /// Names of the group's files that the message shows itself, so its card leaves them out.
+    var shownInline: [String] { files.filter { $0.photo != nil }.map(\.fileName) }
+}
+
+/// Names of the photos a message holds. Each stands for one uploaded file of that name.
+struct PhotoNames {
+    private var left: [String?]
+
+    init(_ names: [String?]) { left = names.map { $0?.trimmingCharacters(in: .whitespacesAndNewlines) } }
+
+    /// Which photo the file is, if one of its name is left.
+    mutating func take(_ fileName: String) -> Int? {
+        guard let index = left.firstIndex(of: fileName.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+        left[index] = nil
+        return index
     }
 }

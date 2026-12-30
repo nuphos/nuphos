@@ -602,8 +602,11 @@ struct ChannelView: View {
                 chatAgentIds: Set(channel.agents.map(\.sessionId)),
                 refresh: {
                     async let sessions: Void = store.loadMentionableSessions(teamId: channel.teamId)
+                    let people = try? await listMentionable()
+                    // Focusing the composer cancels the read before it and starts another, which lists them.
+                    guard !Task.isCancelled else { return }
                     // A failed read keeps who was listed, and never holds back the Bots.
-                    mentionable = (try? await listMentionable()) ?? mentionable ?? []
+                    mentionable = people ?? mentionable ?? []
                     await sessions
                 }
             ),

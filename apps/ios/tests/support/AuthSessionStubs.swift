@@ -102,7 +102,8 @@ enum TransferFiles {
 }
 
 enum ComposerDrafts {
-    static func clear() {}
+    nonisolated(unsafe) static var clears = 0
+    static func clear() { clears += 1 }
 }
 
 enum NuphosWeb {

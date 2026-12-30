@@ -85,9 +85,9 @@ export function redactLastTokens(original: string): string {
 }
 
 const encoded = (part: string) => /^[\w-]*$/u.test(part)
-// What a skills token names: a team's id, and a member's.
+// What a skills token names: a team's id, then a member's and a conversation's, which may be any text.
 const encodedIds = (part: string) =>
-  encoded(part) && /^[\w:-]*$/u.test(Buffer.from(part, 'base64url').toString('latin1'))
+  encoded(part) && /^[\w-]*(?::|$)/u.test(Buffer.from(part, 'base64url').toString('latin1'))
 
 type TokenKind = {
   start: string

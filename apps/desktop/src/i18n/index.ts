@@ -55,14 +55,6 @@ export const locale: Locale = detectLocale()
 
 if (typeof document !== 'undefined') document.documentElement.lang = locale
 
-// Shown text back to the English an English user would see, so error reports
-// match across locales.
-const sources = new Map<string, string>()
-
-export function sourceText(shown: string): string {
-  return sources.get(shown) ?? shown
-}
-
 /**
  * Translates English UI text; `{name}` placeholders are filled from `vars`. A
  * `|context` suffix tells apart the same English word used two ways (the
@@ -70,17 +62,10 @@ export function sourceText(shown: string): string {
  */
 export function t(text: string, vars?: Record<string, string | number>): string {
   const english = englishText(text)
-  const fill = (s: string, map?: (v: string) => string) => fillText(s, vars, map)
 
-  if (locale === 'en') return fill(english)
-  const out = fill(MESSAGES[locale][text] ?? english)
+  if (locale === 'en') return fillText(english, vars)
 
-  // A Map keeps insertion order, so the first key is the oldest.
-  if (sources.size >= 5000) sources.delete(sources.keys().next().value!)
-  // A value that is itself translated text goes back to English too.
-  sources.set(out, fill(english, sourceText))
-
-  return out
+  return fillText(MESSAGES[locale][text] ?? english, vars)
 }
 
 /** Text is read once at startup, so switching reloads every open window. */

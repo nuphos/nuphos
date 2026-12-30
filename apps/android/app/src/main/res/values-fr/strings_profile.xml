@@ -81,7 +81,6 @@
     <string name="profile_withdraw_confirm">Retirer</string>
     <string name="profile_group_accounts">Comptes</string>
     <string name="profile_group_app_icon">Icône de l’app</string>
-    <string name="profile_group_privacy">Confidentialité</string>
     <string name="profile_withdraw_action">Retirer le consentement au partage avec l’IA</string>
     <string name="profile_ai_sharing_off">Le partage de données avec l’IA est désactivé. Fermez Compte pour lire l’avis.</string>
     <string name="profile_edit_image_unreadable">Impossible de lire cette image.</string>
@@ -118,13 +117,10 @@
         <item quantity="many">%1$d autres appareils déconnectés.</item>
         <item quantity="other">%1$d autres appareils déconnectés.</item>
     </plurals>
-    <plurals name="profile_two_factor_recovery_codes_left">
-        <item quantity="one">%1$d code de récupération restant</item>
-        <item quantity="many">%1$d codes de récupération restants</item>
-        <item quantity="other">%1$d codes de récupération restants</item>
-    </plurals>
-    <string name="account_danger_zone">Zone de danger</string>
     <string name="account_delete_account">Supprimer le compte</string>
     <string name="profile_usage_data">Envoyer les données d’utilisation</string>
     <string name="profile_usage_data_help">Ce réglage est enregistré sur cet appareil. Nuphos pour Android n’envoie pas encore de données d’utilisation.</string>
+    <string name="profile_two_factor_status">Statut</string>
+    <string name="profile_two_factor_recovery_codes_label">Codes de récupération restants</string>
+    <string name="profile_edit_photo_footer">Sans photo, vos initiales sont affichées.</string>
 </resources>

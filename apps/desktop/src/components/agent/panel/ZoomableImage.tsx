@@ -1,7 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
 
-import { t } from '../../../i18n'
-
 import { findThumbnail, flyImage } from './imageFlight'
 
 import type { ImageZoom } from './useImageZoom'
@@ -87,15 +85,10 @@ export function ZoomableImage({
   return (
     <div
       ref={attachViewport}
-      role="region"
-      aria-label={t('Image viewport')}
-      tabIndex={0}
-      className="h-full w-full overflow-auto overscroll-contain outline-none focus-visible:ring-1 focus-visible:ring-line-focus group-data-[ending-style]/viewer:ring-0"
+      // Keeps Chromium from making the scroller a tab stop of its own once its content overflows.
+      tabIndex={-1}
+      className="h-full w-full overflow-auto overscroll-contain outline-none"
       style={{ touchAction: 'none', cursor: enlarged ? 'zoom-out' : 'zoom-in' }}
-      onKeyDown={(event) => {
-        if (event.target === event.currentTarget && zoom.handleViewportKey(event))
-          event.preventDefault()
-      }}
       onPointerDown={(event) => {
         if (event.button !== 0) return
         if (!pointers.current.size) {
@@ -105,7 +98,6 @@ export function ZoomableImage({
         if (enlarged || event.pointerType === 'touch') {
           pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
         }
-        event.currentTarget.focus()
       }}
       onPointerMove={(event) => {
         const previous = pointers.current.get(event.pointerId)

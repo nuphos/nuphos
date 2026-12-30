@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.home
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.defaultMinSize
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosCloseButton
 import ai.nuphos.android.ui.components.NuphosAddButton
 import ai.nuphos.android.ui.components.NuphosAlertDialog
@@ -8,7 +13,6 @@ import ai.nuphos.android.ui.components.NuphosScaffold
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -49,20 +53,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import ai.nuphos.android.ui.components.NuphosMenu
 import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -135,7 +135,6 @@ import ai.nuphos.android.ui.connectors.ConnectorsPage
 import ai.nuphos.android.ui.connectors.rememberConnectorsNavigation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.material3.Badge
 import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
@@ -432,7 +431,7 @@ fun HomeRoute(
                                 ConnectorsPage(connectors) { catalog ->
                                     Column(Modifier.fillMaxSize()) {
                                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            TextButton(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.chat_back)) }
+                                            NuphosTextButton(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.chat_back)) }
                                             Text(stringResource(R.string.shell_page_connectors), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                                             ConnectedEntry(connectors)
                                         }
@@ -449,13 +448,13 @@ fun HomeRoute(
                         composable(BOARD_ROUTE) { entry ->
                             val id = entry.arguments?.getString("boardId").orEmpty()
                             if (boards == null) SplashScreen()
-                            else key(id) { TeamBoardScreen(boards, id, wide, onBack = { nav.popBackStack() }) }
+                            else key(id) { TeamBoardScreen(boards, id, wide, canEdit = agentStore.selectedTeam?.canEdit == true, onBack = { nav.popBackStack() }) }
                         }
                     }
                 },
             )
             if (openingLink != null || openingNotification != null)
-                CircularProgressIndicator(Modifier.align(Alignment.Center))
+                NuphosSpinner(Modifier.align(Alignment.Center))
         }
     }
 }
@@ -485,8 +484,6 @@ internal fun HomeScreen(
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)
     val unavailablePage = HomePage.unavailableRoute(page)
-    // The Inbox's open question, told by its page, so the Home bar steps aside for the detail's own.
-    var inboxDetail by remember { mutableStateOf(false) }
     // As iOS `HomeView`: a conversation opened from the Inbox (a tapped push, or the detail's arrow) leaves the Inbox
     // for Bots, or Tasks, under it, so Back lands on a list and the question is closed.
     val openedId = nav.currentBackStackEntryAsState().value?.arguments?.getString("id")
@@ -625,8 +622,8 @@ internal fun HomeScreen(
     }
     // The Bots and Tasks lists sit on the surface, as on iOS.
     val canvas = if (current == HomePage.Chats || current == HomePage.Agent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
-    // The lists run under the top bar and the tab bar, which blur them, as iOS's navigation bar and floating tab
-    // bar do (NuphosScrollUnder.kt carries the basis).
+    // The lists run under the top bar, which fades them, and the tab bar, which blurs them as iOS's floating tab
+    // bar does (NuphosScrollUnder.kt carries the basis).
     val backdrop = rememberNuphosBackdropState()
     NuphosScaffold(
         containerColor = canvas,
@@ -635,9 +632,9 @@ internal fun HomeScreen(
             HomeNavigationBar(current, unreadTasks, inboxCount, backdrop, canvas, ::selectPage)
         },
         topBar = {
-            // The Inbox's question is a page of its own, with its own bar, as iOS pushes it over this one.
-            if (!(current == HomePage.Inbox && inboxDetail)) CenterAlignedTopAppBar(
-                modifier = Modifier.nuphosBackdropEdgeFade(backdrop, canvas, NuphosFadeEdge.Top),
+            CenterAlignedTopAppBar(
+                // The same fade as a chat's and a sheet's header.
+                modifier = Modifier.drawBehind { drawRect(ai.nuphos.android.ui.components.nuphosSoftTopEdge(canvas)) },
                 // As iOS (HomeView.swift, #7238): Account sits top-left in its own glass circle and Home has no team
                 // title. The current team is shown and switched in the Account sheet's Team section.
                 navigationIcon = {
@@ -756,10 +753,11 @@ internal fun HomeScreen(
             } else if (unavailablePage) {
                 Column(Modifier.weight(1f).fillMaxWidth().padding(chrome).padding(24.dp), verticalArrangement = Arrangement.Center) {
                     Text(stringResource(R.string.shell_page_gone), style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { page = HomePage.Agent.route }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.shell_back_to_tasks)) }
+                    NuphosFilledButton(onClick = { page = HomePage.Agent.route }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.shell_back_to_tasks)) }
                 }
             } else {
-                AnimatedContent(current, modifier = Modifier.weight(1f), label = "page") { dest ->
+                Box(Modifier.weight(1f), propagateMinConstraints = true) { key(current) {
+                    val dest = current
                     when (dest) {
                         HomePage.Chats -> ai.nuphos.android.ui.chats.ChatsPage(nav, selectedSessionId, active = listVisible)
                         HomePage.Agent -> CompositionLocalProvider(LocalNewTaskRequest provides { showNewTask = true }) {
@@ -770,7 +768,7 @@ internal fun HomeScreen(
                             val team = store.selectedTeam?.id
                             ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
                                 AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                            }, onDetail = { inboxDetail = it })
+                            })
                         }
                         HomePage.Boards -> TeamBoardsPage(boards, canEdit = store.selectedTeam?.canEdit == true, wide = wide,
                             selectedId = selectedBoardId, detailEmpty = detailEmpty) { id ->
@@ -778,7 +776,7 @@ internal fun HomeScreen(
                             nav.navigate("board/${android.net.Uri.encode(id)}") { popUpTo("home"); launchSingleTop = true }
                         }
                     }
-                }
+                } }
             }
         }
         }
@@ -831,14 +829,14 @@ internal fun HomeScreen(
     if (showRuntimes) {
         var addingComputer by remember { mutableStateOf(false) }
         // iOS's plain `.sheet` on the canvas: no grabber, starting right under the status bar.
-        ModalBottomSheet(onDismissRequest = { showRuntimes = false; store.refreshRuntimes() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            modifier = Modifier.statusBarsPadding(), dragHandle = null, containerColor = MaterialTheme.colorScheme.background) {
+        ai.nuphos.android.ui.components.NuphosModalBottomSheet(onDismissRequest = { showRuntimes = false; store.refreshRuntimes() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            dragHandle = null, containerColor = MaterialTheme.colorScheme.background) {
             // The inline bar (HomeView.swift, RuntimesPage.swift): the title centred, 17 semibold, Close (`x`) as the
             // cancellation action and Add computer (`plus`) as the primary action, both 16dp Lucide glyphs.
             NuphosSheetHeader(
                 title = stringResource(R.string.home_toolbar_runtimes),
                 leading = {
-                    NuphosCloseButton(onClick = { showRuntimes = false; store.refreshRuntimes() }, contentDescription = stringResource(R.string.home_toolbar_close_workspace),
+                    NuphosCloseButton(onClick = ai.nuphos.android.ui.components.rememberAnimatedDismiss({ showRuntimes = false; store.refreshRuntimes() }), contentDescription = stringResource(R.string.home_toolbar_close_workspace),
                         modifier = Modifier.testTag("home-runtimes-close"))
                 },
                 actions = {
@@ -849,7 +847,7 @@ internal fun HomeScreen(
                     }
                 },
             )
-            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false })
+            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false)
         }
     }
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }
@@ -895,7 +893,7 @@ internal object HomeChromeMetrics {
     const val TAB_LABEL_SIZE = 10
     const val TAB_ICON_LABEL_SPACING = 2
     const val ACTION_ICON_SIZE = 16
-    const val ACCOUNT_AVATAR_SIZE = 24
+    const val ACCOUNT_AVATAR_SIZE = 36
     const val TAB_ICON_SIZE = 24
 }
 
@@ -1023,15 +1021,16 @@ private fun HomeTabIcon(
     BadgedBox(
         badge = {
             if (count > 0 && badgeDescription != null) {
-                Badge(
-                    modifier = Modifier
+                Box(
+                    Modifier.defaultMinSize(minWidth = 16.dp, minHeight = 16.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.error).padding(horizontal = 4.dp)
                         .testTag(badgeTag)
                         .semantics { contentDescription = badgeDescription },
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "$count",
+                        color = MaterialTheme.colorScheme.onError,
                         style = IosText.caption2,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

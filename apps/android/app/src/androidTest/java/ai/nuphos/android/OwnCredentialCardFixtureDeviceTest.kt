@@ -11,6 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import ai.nuphos.android.ui.chats.ChatDecisions
+import ai.nuphos.android.ui.chats.rememberQuestionConnect
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.hasText
@@ -157,6 +162,7 @@ class OwnCredentialCardFixtureDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(asked)).fetchSemanticsNodes().isNotEmpty() }
         capture("own-gmail-1-card")
 
+        compose.onNodeWithTag("chat.decision").performClick()
         compose.onNodeWithTag("bot-question-connect").performClick()
         compose.waitUntil(15_000) {
             browser.hits == 1 || compose.onAllNodesWithTag("bot-question-failure").fetchSemanticsNodes().isNotEmpty()
@@ -186,8 +192,14 @@ class OwnCredentialCardFixtureDeviceTest {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalConnectorsStore provides connectors) {
                     NuphosTheme(darkTheme = false) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            val selected = remember { mutableStateOf(emptyList<String>()) }
+                            val scope = rememberCoroutineScope()
                             ChannelTranscript(session, ChannelPost.items(session.posts, session.events, emptyList(), session.questions),
-                                viewerId = "me", onLink = {})
+                                viewerId = "me", onLink = {}, onDecision = { selected.value = listOf(it) })
+                            if (selected.value.isNotEmpty()) {
+                                ChatDecisions(session.open, session.questions, session.questionsBotId, selected.value,
+                                    scope, { true }, rememberQuestionConnect(session.open) { true }, {}, {}) { selected.value = emptyList() }
+                            }
                         }
                     }
                 }

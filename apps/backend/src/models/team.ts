@@ -228,6 +228,7 @@ export type HomeLayout = {
     statuses: string[]
   }[]
   panels: { dashboardId: string; panelId: string }[]
+  runners?: { boardId: string; itemId: string }[]
   /** Metric cards, each with its own range and scope. Absent on layouts saved before them. */
   metrics?: { id: string; kind: HomeMetricKind; range: '1d' | '7d' | '30d'; scope: 'me' | 'team' }[]
   grid?: { i: string; x: number; y: number; w: number; h: number }[]

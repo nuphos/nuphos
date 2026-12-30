@@ -44,7 +44,7 @@ struct BotPresence: Codable, Hashable, Sendable {
         case ("busy", _): (.ready, String(localized: "Busy"))
         case (_, "computer_offline"): (.down, String(localized: "Offline"))
         case (_, "sign_in_required"): (.waiting, String(localized: "Needs sign-in"))
-        case (_, "usage_limit"): (.waiting, String(localized: "Out of usage"))
+        case (_, "usage_limit"): (.down, String(localized: "Out of usage"))
         default: (.down, String(localized: "Unavailable"))
         }
     }
@@ -64,12 +64,15 @@ struct BotPresence: Codable, Hashable, Sendable {
     }
 
     /// The line above the composer while a Bot's own chat has its computer away, said as its
-    /// Task does. A group chat says nothing: its Bots list shows whether each can reply, and
+    /// Task does, or its agent not available on a connected one, in the backend's words. A group chat says nothing: its Bots list shows whether each can reply, and
     /// only a Bot's owner can bring it back.
     static func offlineStrip(_ agents: [ChannelAgent], botId: String?) -> String? {
-        guard agents.contains(where: { $0.sessionId == botId && $0.presence?.state == "offline" && $0.presence?.reason == "computer_offline" })
-        else { return nil }
-        return String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
+        guard let presence = agents.first(where: { $0.sessionId == botId })?.presence, presence.state == "offline" else { return nil }
+        switch presence.reason {
+        case "computer_offline": return String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
+        case "agent_unavailable": return presence.note()
+        default: return nil
+        }
     }
 }
 

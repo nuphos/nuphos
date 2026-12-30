@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.members
 
+import ai.nuphos.android.ui.components.NuphosTextButton
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -48,7 +49,7 @@ fun RoleSummary(role: String?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Text(stringResource(summary), Modifier.testTag("role-summary"), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = { runCatching { uri.openUri(TEAM_ROLES_DOCS_URL) } }, contentPadding = PaddingValues(0.dp),
+        NuphosTextButton(onClick = { runCatching { uri.openUri(TEAM_ROLES_DOCS_URL) } }, contentPadding = PaddingValues(0.dp),
             modifier = Modifier.heightIn(min = 44.dp).testTag("role-learn-more")) {
             Text(stringResource(R.string.team_role_learn_more), style = MaterialTheme.typography.bodySmall)
         }

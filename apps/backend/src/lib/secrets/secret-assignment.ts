@@ -1,13 +1,14 @@
 // KEY=value / key: value / {"key":"value"} whose name smells like a secret, also in JSON encoded
 // again, where backslashes precede the quotes, and in a URL carried inside another, where the `=`
 // is percent-encoded.
-import type { Shape } from './token-start'
+import type { Shape } from './token-start.ts'
 
 // The name and the `=` or `:` after it. `auth(?!ors?(?![\w-]))` exempts "author"/"authors" only as
-// the WHOLE key (git and gh output is full of them), so "author-key" still matches.
+// the WHOLE key (git and gh output is full of them), so "author-key" still matches. `sig`,
+// `signature` and `ticket` must end the name, so "ticketId" and "design" stay readable.
 const SECRET_NAME =
   // eslint-disable-next-line sonarjs/regex-complexity -- every way under the threshold drops key names or value forms this rule must cover, and a missed assignment welds a live credential into WORM storage
-  /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}(?:\\{0,64}["'])?\s*(?:[=:]|%(?:25){0,3}3D)\s*(?:\\{1,64}")?(?!Bearer\b|Basic\b|\[REDACTED|\\+["'])/
+  /(?:(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth(?!ors?(?![\w-])))[\w-]{0,64}|(?:signature|ticket|(?<![a-z0-9])sig)(?![\w-]))(?:\\{0,64}["'])?\]?\s*(?:[=:]|%(?:25){0,3}3D)\s*(?:\\{1,64}")?(?!Bearer\b|Basic\b|\[REDACTED|\\+["'])/
 
 // Neither is tried except after a name.
 const VALUES = [

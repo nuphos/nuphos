@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 
 import { agentMessages } from '@/lib/agent/db'
 import { parseMessageMetadata } from '@/lib/agent/message-metadata'
+import { assertMessageFits } from '@/lib/agent/message-size'
 import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
 import { hasQueuedTranscriptMessage, takePendingUserMessages } from '@/lib/agent/pending-queue'
 import { sessionReleased } from '@/lib/agent/session-released'
@@ -81,9 +82,6 @@ export function messageText(message: UIMessage): string {
 
 // A queued id is shown to everyone in the conversation and removed by value.
 const QUEUED_ID = /^[\w-]{1,128}$/
-// What a direct send can store: its message becomes one Mongo document, capped
-// at 16 MB. A waiting message (inline photos included) sits in Redis until then.
-const MAX_QUEUED_MESSAGE_CHARS = 12_000_000
 
 /**
  * The session claim when the message runs now, 'queued' when it waits. Null
@@ -106,8 +104,7 @@ export async function admitQueueableChat(
   if (conversation?.claudeCodePreview && args.snapshot?.schemaVersion !== 2 && !waits) return null
   if (!QUEUED_ID.test(message.id))
     throw new AppError(400, 'invalid_request', 'A message id may use letters, digits, - and _')
-  if (JSON.stringify(message).length > MAX_QUEUED_MESSAGE_CHARS)
-    throw new AppError(413, 'message_too_large', 'This message is too large to send')
+  assertMessageFits(message)
   if (conversation && args.context.decisionReplyTo)
     await assertDecisionUnanswered(conversation, args.context.decisionReplyTo, message.id)
   const owner = args.runOwnerUserId

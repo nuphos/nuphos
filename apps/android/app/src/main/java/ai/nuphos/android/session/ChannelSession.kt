@@ -43,6 +43,8 @@ class ChannelSession(
     title: String,
     private val transport: Transport,
     private val kept: LaunchChats.Login? = null,
+    /** False for a read ahead of the chat being opened, which only replaces what the device keeps. */
+    openKept: Boolean = true,
 ) {
     interface Transport : OpenQuestions.Source {
         suspend fun detail(tail: Int): AgentConversationDetail
@@ -174,6 +176,9 @@ class ChannelSession(
     private var markedSeq: Long? = null
         private set
     private var revision: List<Any?>? = null
+    /** How many messages the chat had at the read it shows; null until it shows one. */
+    var messageCount: Int? = null
+        private set
 
     /** Posts shown at once, until the chat returns them under the same id. */
     var sending by mutableStateOf<List<ChannelPost>>(emptyList())
@@ -393,11 +398,15 @@ class ChannelSession(
         }
     }
 
+    private var readsStarted = 0L
+    private var lastApplied = 0L
+
     /**
      * Who is here, then the full read when the chat changed: `force` reads it anyway, and without
      * `probe` only a pushed change does. False if it could not read.
      */
     suspend fun refresh(force: Boolean = false, probe: Boolean = true): Boolean {
+        val ticket = ++readsStarted
         try {
             coroutineScope {
                 // Presence changes without a post: a computer coming back changes only this list.
@@ -413,9 +422,13 @@ class ChannelSession(
                 if (changed) {
                     val detail = transport.detail(TAIL)
                     val present = listed.await()
-                    apply(detail, present)
-                    fromDevice = false
-                    keep(detail, present)
+                    // The chat list reads a chat too: a read older than the one shown is dropped, however late it lands.
+                    if (ticket > lastApplied) {
+                        lastApplied = ticket
+                        apply(detail, present)
+                        fromDevice = false
+                        keep(detail, present)
+                    }
                 }
                 else listed.await().let { if (it != agents) agents = it }
             }
@@ -447,12 +460,9 @@ class ChannelSession(
         }
     }
 
-    /**
-     * True from leaving the screen until this poll's first good read on return. Only that read
-     * counts: one that failed brought nothing, and another caller's may predate what arrived.
-     */
-    var returning by mutableStateOf(false)
-        private set
+    private var polls = 0
+    /** The chat reads itself while it is on screen. */
+    val onScreen get() = polls > 0
 
     /** Why the open chat is read again: the poll's tick, a pushed change, or the change stream coming up or going down. */
     private enum class Wake { TICK, CHANGED, UP, DOWN }
@@ -466,6 +476,7 @@ class ChannelSession(
      * missed some); it polls only while the stream is down. Its questions are polled either way.
      */
     suspend fun poll() {
+        polls++
         try {
             coroutineScope {
                 val wakes = Channel<Wake>(Channel.UNLIMITED)
@@ -474,15 +485,15 @@ class ChannelSession(
                 var pushed = false
                 // One read at a time, so an older read never lands over a newer one.
                 for (wake in wakes) when (wake) {
-                    Wake.UP -> { pushed = true; if (refresh(force = true)) returning = false }
+                    Wake.UP -> { pushed = true; refresh(force = true) }
                     Wake.DOWN -> pushed = false
-                    Wake.CHANGED -> { changePending.set(false); if (refresh(force = true)) returning = false }
+                    Wake.CHANGED -> { changePending.set(false); refresh(force = true) }
                     // A pushed chat's posts are read only when it changes; who is here still is.
-                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions(); resolveEntities() }
+                    Wake.TICK -> { refresh(force = !loaded, probe = !pushed); refreshQuestions(); resolveEntities() }
                 }
             }
         } finally {
-            returning = true
+            polls--
         }
     }
 
@@ -592,6 +603,7 @@ class ChannelSession(
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces
         groupPhoto = detail.groupPhoto
+        messageCount = detail.messageCount
         botId = detail.botId
         questionsBotId = detail.questionsBotId ?: detail.botId
         if (fresh) {
@@ -603,7 +615,7 @@ class ChannelSession(
     }
 
     // Last, once every property above holds its first value.
-    init { openOnKept() }
+    init { if (openKept) openOnKept() }
 
     companion object {
         /** How often a waking computer is asked whether it is up, and how many times: about 90 s, as iOS. Tests shorten them. */

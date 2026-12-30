@@ -59,7 +59,7 @@ export function registerAdminDirectoryRoutes(router: AdminRouter) {
   // Support, after confirming who is asking: the user lost both their
   // authenticator and their recovery codes.
   router.handle('admin.directory.users.mfaReset.create', async (c) => {
-    const userId = c.req.param('id')
+    const userId = c.req.param('id').toLowerCase()
 
     if (!ObjectId.isValid(userId)) throw new AppError(404, 'not_found', 'User not found')
     const reset = await resetMfaForSupport(userId)
@@ -74,7 +74,8 @@ export function registerAdminDirectoryRoutes(router: AdminRouter) {
   })
 
   router.handle('admin.directory.teams.delete', async (c) => {
-    const teamId = c.req.param('id')
+    // Boxes store the id in lowercase and are matched exactly; the team is found in either case.
+    const teamId = c.req.param('id').toLowerCase()
     const result = await deleteTeamWithBoxes(teamId, () =>
       deleteTeamForAdmin(teamId, stopTeamTurns),
     )
