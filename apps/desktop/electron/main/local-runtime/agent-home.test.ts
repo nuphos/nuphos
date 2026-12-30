@@ -391,6 +391,31 @@ for (const [provider, files] of Object.entries(OWNER_LOGINS)) {
   })
 }
 
+test('the computer’s own Hermes takes the terminal’s provider with its login, and is signed in only with one', async (t) => {
+  const f = ownerLogins(t, ['.hermes/auth.json'])
+  const dir = path.join(f.dir, 'own')
+  const home = path.join(dir, 'hermes-home')
+  const config = () => readFileSync(path.join(home, '.hermes', 'config.yaml'), 'utf8')
+
+  // A terminal login with no provider chosen: Hermes would fail its first turn.
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(await homeLogin('hermes', home), false)
+
+  writeFileSync(
+    path.join(f.owner, '.hermes', 'config.yaml'),
+    'model:\r\n  provider: openai-codex\r\n  default: gpt-5.5\r\nterminal:\r\n  backend: local\r\n',
+  )
+  writeFileSync(path.join(home, '.hermes', 'config.yaml'), 'model:\n  default: old\nmemory: {}\n')
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(config(), 'model:\n  provider: openai-codex\n  default: gpt-5.5\nmemory: {}\n')
+  assert.equal(await homeLogin('hermes', home), true)
+
+  // A provider this home already has is its own.
+  writeFileSync(path.join(home, '.hermes', 'config.yaml'), 'model:\n  provider: anthropic\n')
+  prepareAgentHome('hermes', dir, f.dir, f.env)
+  assert.equal(config(), 'model:\n  provider: anthropic\n')
+})
+
 const DSH_PROFILE = '.dsh/profiles/acp/cordis.patch.yml'
 const DSH_TERMINAL_LOGINS = {
   'api-key': 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-test\n',

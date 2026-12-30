@@ -11,9 +11,10 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
+import { modelBlock } from '../../../../runtime/image/hermes-session.mjs'
 import { MINIMAX_LOGIN_FILES } from '../../../../runtime/image/minimax-auth.mjs'
 
-import { LOGIN_FILE } from './providers.ts'
+import { LOGIN_FILE, namesHermesProvider } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -65,6 +66,7 @@ export function linkOwnerLogin(
   const ownerHome = env.HOME ?? os.homedir()
 
   if (lstatSync(path.join(home, OWNER_LOGIN_OFF), { throwIfNoEntry: false })) return
+  if (provider === 'hermes') importOwnerHermesModel(home, env)
   for (const file of ownerLoginFiles(provider)) {
     try {
       const link = path.join(home, file)
@@ -168,6 +170,33 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
     } catch {
       // Not writable: Pi still runs, asking for a sign-in.
     }
+  }
+}
+
+/**
+ * Gives the computer's own Hermes the model and provider chosen in the user's terminal: the linked
+ * login does not carry them, and Hermes runs no turn without them. A home that names a provider
+ * keeps its own.
+ */
+function importOwnerHermesModel(home: string, env: NodeJS.ProcessEnv): void {
+  const read = (dir: string) => {
+    try {
+      return readFileSync(path.join(dir, '.hermes', 'config.yaml'), 'utf8').replace(/\r\n/g, '\n')
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? '' : undefined
+    }
+  }
+  const own = read(home)
+  const model = modelBlock(read(env.HOME ?? os.homedir()) ?? '')
+
+  if (own === undefined || namesHermesProvider(own) || !namesHermesProvider(model)) return
+  try {
+    mkdirSync(path.join(home, '.hermes'), { recursive: true, mode: 0o700 })
+    const rest = own.replace(modelBlock(own), () => '').replace(/^\n+/, '')
+
+    writeFileSync(path.join(home, '.hermes', 'config.yaml'), `${model}\n${rest}`, { mode: 0o600 })
+  } catch {
+    // Not writable: Hermes reads as signed out.
   }
 }
 

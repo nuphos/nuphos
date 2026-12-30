@@ -16,6 +16,7 @@ import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 /** A made-up login, in the shape the CLIs whose file is read, not just found, write it. */
 const LOGIN: Partial<Record<LocalAgentProvider, string>> = {
   dsh: 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: made-up\n',
+  hermes: '{"credential_pool":{"openrouter":[{"made":"up"}]}}',
   minimax: '{"status":"authenticated"}',
 }
 

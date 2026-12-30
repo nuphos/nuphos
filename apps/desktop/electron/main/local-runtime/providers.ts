@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import { copilotSignedIn } from '../../../../runtime/image/copilot-auth.mjs'
 import { DSH_PROFILE_PATCH, dshSignedIn } from '../../../../runtime/image/dsh-auth.mjs'
+import { modelBlock } from '../../../../runtime/image/hermes-session.mjs'
 import { minimaxRegion } from '../../../../runtime/image/minimax-auth.mjs'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
@@ -89,6 +90,34 @@ export const LOGIN_FILE: Partial<Record<LocalAgentProvider, string>> = {
   copilot: '.copilot/config.json',
 }
 
+/** Whether a Hermes config's model block names a provider; `auto` names none. */
+export const namesHermesProvider = (config: string) => {
+  const line = /^[ \t]+provider:(.*)$/mu.exec(modelBlock(config))?.[1] ?? ''
+  const value = line.replace(/#.*|["']/gu, '').trim()
+
+  return value !== '' && value !== 'auto'
+}
+
+/** Hermes keeps the chosen provider in its config, not with the login: without one, only an
+ *  OpenRouter key is found on its own, and every other turn fails with no model provider set. */
+async function hermesSignedIn(agentHome: string): Promise<boolean> {
+  const read = (file: string) =>
+    readFile(path.join(agentHome, '.hermes', file), 'utf8').catch(() => '')
+  const auth = await read('auth.json')
+
+  if (auth.length <= 2) return false
+  if (namesHermesProvider(await read('config.yaml'))) return true
+  try {
+    const { credential_pool: pool } = JSON.parse(auth) as {
+      credential_pool?: { openrouter?: unknown[] }
+    }
+
+    return Boolean(pool?.openrouter?.length)
+  } catch {
+    return false
+  }
+}
+
 /** Whether the agent's home holds its login; undefined for an agent its CLI reports on. */
 export async function homeLogin(
   provider: LocalAgentProvider,
@@ -100,6 +129,8 @@ export async function homeLogin(
 
   if (!file) return undefined
   const full = path.join(agentHome, file)
+
+  if (provider === 'hermes') return hermesSignedIn(agentHome)
 
   // Copilot's config.json also holds trusted folders and plugins: only an account is a login.
   if (provider === 'copilot') return copilotSignedIn(await readFile(full, 'utf8').catch(() => ''))
