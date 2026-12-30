@@ -185,7 +185,6 @@ jobs:
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/backend/src/lib/claude-code-preview/runtime-file-program.ts'
               - 'apps/backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
-              - 'apps/backend/src/lib/claude-code-preview/openab-update-meta.ts'
               - 'apps/backend/src/lib/claude-code-preview/streamed-keys.ts'
               - 'apps/backend/src/lib/claude-code-preview/fail-closed-text.ts'
               - 'apps/backend/src/lib/claude-code-preview/streamed-key-shapes.ts'

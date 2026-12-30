@@ -597,6 +597,9 @@ test('an update people do not see changes nothing in the reply around it', async
       sessionUpdate: 'session_info_update',
       _meta: { codex: { threadStatus: { type: 'active' } } },
     },
+    // An agent's own idle state and result do not end a reply either.
+    { sessionUpdate: 'session_info_update', _meta: { codex: { threadStatus: { type: 'idle' } } } },
+    { sessionUpdate: 'usage_update', _meta: { '_claude/origin': { kind: 'task-notification' } } },
   ]
   const replyWith = async (cut: number, between: (reply: (message: object) => void) => void) => {
     const { out, reply, ask } = setup()
@@ -620,7 +623,7 @@ test('an update people do not see changes nothing in the reply around it', async
           reply({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update } }),
         ),
         paused,
-        `${update.sessionUpdate} after ${cut} characters`,
+        `${JSON.stringify(update)} after ${cut} characters`,
       )
   }
 })
@@ -628,8 +631,7 @@ test('an update people do not see changes nothing in the reply around it', async
 test('an update that ends a reply comes after the last of its text', async () => {
   const ends = [
     { sessionUpdate: 'openab_session_interrupted' },
-    { sessionUpdate: 'usage_update', _meta: { '_claude/origin': { kind: 'task-notification' } } },
-    { sessionUpdate: 'session_info_update', _meta: { codex: { threadStatus: { type: 'idle' } } } },
+    { sessionUpdate: 'runtime_state', snapshot: { state: 'idle' } },
   ]
 
   for (const last of ends) {

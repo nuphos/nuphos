@@ -3,10 +3,6 @@
 // no longer find them. As the backend does in a plaintext reply, messages and thoughts are read
 // apart, and what may be the start of a key waits for the rest of it until the turn ends.
 
-import {
-  autonomousResultOrigin,
-  runtimeThreadStatus,
-} from '../../../backend/src/lib/claude-code-preview/openab-update-meta.ts'
 import { streamedKeyShapes } from '../../../backend/src/lib/claude-code-preview/streamed-keys.ts'
 
 import { record } from './turn-seal.ts'
@@ -25,19 +21,12 @@ export function ended(state: unknown) {
   return ENDED.has(String(name)) || ENDED_PHASES.has(String(phase))
 }
 
-/** Whether no more of the reply follows an update, read as the backend reads it. */
-export function endsReply(update: Fields = {}) {
-  switch (update.sessionUpdate) {
-    case 'openab_session_interrupted':
-      return true
-    case 'usage_update':
-      return autonomousResultOrigin(update) !== null
-    case 'session_info_update':
-      return (runtimeThreadStatus(update) ?? 'active') !== 'active'
-    default:
-      return ended(update.snapshot)
-  }
-}
+/**
+ * Whether no more of the reply follows an update. As in the backend, only the runtime says so: an
+ * agent's own idle status or usage can come before the last of its text.
+ */
+export const endsReply = (update: Fields = {}) =>
+  update.sessionUpdate === 'openab_session_interrupted' || ended(update.snapshot)
 
 /** The updates people see between two pieces of a reply; a state or a count is not one. */
 const SHOWN = new Set(['tool_call', 'tool_call_update', 'steering_message'])
