@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,6 +72,52 @@ func read(r io.Reader, frames chan<- frame) {
 		}
 		frames <- frame{head[4], payload}
 	}
+}
+
+// A viewer takes no candidate before the offer, and the Desktop one gives up on WebRTC then.
+func TestTheOfferComesBeforeAnyCandidate(t *testing.T) {
+	// Which came first was up to chance, a few times in a hundred, so many connections are opened.
+	var group sync.WaitGroup
+	var early atomic.Int32
+	const at, each = 16, 60
+	for i := 0; i < at; i++ {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			for j := 0; j < each; j++ {
+				if !offerFirst() {
+					early.Add(1)
+				}
+			}
+		}()
+	}
+	group.Wait()
+	if n := early.Load(); n != 0 {
+		t.Fatalf("a candidate came before the offer in %d of %d connections", n, at*each)
+	}
+}
+
+func offerFirst() bool {
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	go func() {
+		_ = run(inR, outW, func() {}, "")
+		_ = outW.Close()
+	}()
+	frames := make(chan frame, 64)
+	go read(outR, frames)
+	go func() { _, _ = inW.Write([]byte{0, 0, 0, 3, 'c', '[', ']'}) }()
+	first := false
+	for f := range frames {
+		first = bytes.Contains(f.payload, []byte(`"kind":"offer"`))
+		if first || bytes.Contains(f.payload, []byte(`"kind":"candidate"`)) {
+			break
+		}
+	}
+	_ = inW.Close()
+	for range frames {
+	}
+	return first
 }
 
 // A viewer made with Pion as a browser would: it answers the offer, plays the track, and clicks.
@@ -165,11 +213,12 @@ func TestAViewerGetsTheScreenAndItsInputComesOut(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
+					// Before setting it starts gathering: rtc-host takes no candidate before the answer.
+					data, _ := json.Marshal(map[string]string{"kind": "answer", "sdp": answer.SDP})
+					write(t, inW, 's', data)
 					if err := viewer.SetLocalDescription(answer); err != nil {
 						t.Fatal(err)
 					}
-					data, _ := json.Marshal(map[string]string{"kind": "answer", "sdp": answer.SDP})
-					write(t, inW, 's', data)
 				case text.RTC.Kind == "candidate":
 					if err := viewer.AddICECandidate(*text.RTC.Candidate); err != nil {
 						t.Fatal(err)
