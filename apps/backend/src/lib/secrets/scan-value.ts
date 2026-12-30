@@ -1,11 +1,15 @@
 import { SEALED_TEXT } from '@/lib/identity/encryption'
 
-import { AWS_SECRET_NAMES } from './aws-secret-names'
 import { redactTokenShapesSync } from './scan'
 
-// An AWS secret has no shape of its own, so its field is read together with its name.
-const AWS_SECRET_FIELD = new RegExp(`^(?:${AWS_SECRET_NAMES.join('|')})$`, 'i')
-const nameBefore = (field?: string) => (field ? `${field}=` : '')
+// An AWS secret has no shape of its own, so its field is read together with its name, spelled
+// with or without `aws`, underscores or dashes.
+const AWS_SECRET_FIELD = /^(?:aws[-_]?)?(secret[-_]?access[-_]?key|session[-_]?token)$/i
+const nameBefore = (field = '') => {
+  const name = AWS_SECRET_FIELD.exec(field)?.[1]
+
+  return name ? `${name.replace(/[-_]/g, '')}=` : ''
+}
 
 // A field may be named by its key, or by the `name` or `key` beside its `value`.
 const secretField = (object: Record<string, unknown>, key: string) => {

@@ -4,7 +4,6 @@
 import { endsSealed } from '@/lib/identity/encryption'
 
 import { MAX_PEM_CHARS, PEM_BEGIN, pemGoesOn, pemStart } from './arriving-pem'
-import { AWS_SECRET_NAMES } from './aws-secret-names'
 import { ARRIVING_TOKENS } from './nuphos-rule'
 import { findTokenShapesSync, replaceFindings } from './scan'
 import { mergeFindings } from './scan-merge'
@@ -39,10 +38,16 @@ function charsIn(set: RegExp) {
   return (code: number) => has[code] === true
 }
 
+const VALUE_NAMES = [
+  'aws_secret_access_key',
+  'secretaccesskey',
+  'aws_session_token',
+  'sessiontoken',
+]
 // Only the value is held: the name in front of it is not secret.
 const NAMED_VALUE = atTokenStart(
   new RegExp(
-    String.raw`(?:${AWS_SECRET_NAMES.join('|')})\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]*)$`,
+    String.raw`(?:${VALUE_NAMES.join('|')})\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]*)$`,
     'dgi',
   ),
 )
@@ -70,7 +75,7 @@ const NAME_ENDING: Ending = {
   ...NAMED_ENDING,
   pattern: atTokenStart(
     new RegExp(
-      String.raw`(?:(?:${AWS_SECRET_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?)?|${opened(AWS_SECRET_NAMES, '')})$`,
+      String.raw`(?:(?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?)?|${opened(VALUE_NAMES, '')})$`,
       'gi',
     ),
   ),
@@ -79,7 +84,7 @@ const NAME_ENDING: Ending = {
 // begin in the value of the first, so a match takes no characters.
 const NAME_SO_FAR = atTokenStart(
   new RegExp(
-    String.raw`(?=((?:${AWS_SECRET_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?[a-z0-9/+=]*)?|(?:${opened(AWS_SECRET_NAMES, '')})$))`,
+    String.raw`(?=((?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$))`,
     'gi',
   ),
 )
