@@ -5,8 +5,6 @@ import Foundation
 /// would miss each time.
 enum TransferFiles {
     static let defaultRoot = FileManager.default.temporaryDirectory.appending(path: "downloads")
-    /// Files picked, pasted or opened here. Beside the downloads, so `trim` never takes one from a draft.
-    nonisolated static let localFolder = FileManager.default.temporaryDirectory.appending(path: "local-files", directoryHint: .isDirectory)
 
     /// Local copies of `wanted`. Files already on disk open from there without
     /// reading `links`; only missing ones need freshly signed links. `tapped`,
@@ -42,32 +40,9 @@ enum TransferFiles {
         return locals
     }
 
-    /// How many times the copies were dropped: a copy asked for before the last drop must not land after it.
-    private(set) static var clears = 0
-
     /// Drops every copy, so files do not outlive the account that could read them.
-    static func clear(_ copies: [URL] = [defaultRoot, localFolder] + looseCopies()) {
-        clears += 1
-        for copy in copies { try? FileManager.default.removeItem(at: copy) }
-    }
-
-    /// Copies kept directly in the temporary folder. Not on a Mac, where other apps share that folder.
-    private static func looseCopies() -> [URL] {
-        #if targetEnvironment(macCatalyst)
-        return []
-        #else
-        let found = try? FileManager.default.contentsOfDirectory(at: .temporaryDirectory, includingPropertiesForKeys: nil)
-        return (found ?? []).filter {
-            let name = $0.deletingPathExtension().lastPathComponent
-            return ["sent-photos", "MarkdownViewExport"].contains(name) || UUID(uuidString: name) != nil
-        }
-        #endif
-    }
-
-    /// Where to write a file that `clear` drops with the rest.
-    nonisolated static func localFile(_ name: String = UUID().uuidString, extension ext: String) -> URL {
-        try? FileManager.default.createDirectory(at: localFolder, withIntermediateDirectories: true)
-        return localFolder.appendingPathComponent(name).appendingPathExtension(ext)
+    static func clear(_ root: URL = defaultRoot) {
+        try? FileManager.default.removeItem(at: root)
     }
 
     /// Where `file`'s copy lives, whether or not it has been fetched yet.
