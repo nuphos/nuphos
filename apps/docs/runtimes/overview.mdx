@@ -26,8 +26,8 @@ list.
 
 All three appear together in **Settings → Computers**. Open it with
 **Computers & runtimes** in the avatar menu, or press **⌘⇧E** (**Ctrl+Shift+E**
-on Windows and Linux). Each computer has a card that lists its runtimes and
-their status.
+on Windows and Linux). Each computer has a card: the runtimes button on it lists
+every runtime by name, and says which ones need attention.
 
 <Frame caption="Settings → Computers lists each computer, its status, and its installed runtimes.">
   <img className="block dark:hidden" src="/images/shots/computers-overview-light.avif" alt="The Settings → Computers page showing Ada's MacBook (Offline), Studio server (Running), and a computer from Nuphos (Running)" />
@@ -55,7 +55,7 @@ replace that account.
 | [**Pi**](/runtimes/pi) *(Preview)* | A model provider (API key or OAuth) | Yes | Yes (Node.js 22.19+) |
 | [**Cursor**](/runtimes/cursor) *(Preview)* | Cursor account | Yes | macOS and Linux only |
 | [**CodeBuddy**](/runtimes/codebuddy) *(Preview)* | CodeBuddy account | Yes | macOS and Linux only |
-| [**MiniMax Code**](/runtimes/minimax) *(Preview)* | MiniMax account (global) | Yes | macOS and Linux only (Node.js 22.19–22.x or 24–26) |
+| [**MiniMax Code**](/runtimes/minimax) *(Preview)* | MiniMax account (global or China) | Yes | macOS and Linux only (Node.js 22.19–22.x or 24–26) |
 | [**GitHub Copilot**](/runtimes/copilot) *(Preview)* | GitHub account with a Copilot plan | Yes | macOS and Linux only |
 | [**Oh My Pi**](/runtimes/omp) *(Preview)* | A model provider (API key, or Claude, ChatGPT or GitHub Copilot account) | Yes | Yes |
 
@@ -114,6 +114,9 @@ You'll know it worked when the runtime on the computer's card shows **Online**.
 If it shows **Sign in required**, open the runtime's **⋯** menu and choose
 **Sign in**. If the whole computer is offline, check that it is turned on
 and that Nuphos is running there.
+
+If it shows **Unavailable**, the computer is connected but the agent is not
+running there. The runtime's details and missed Trigger notices say why.
 
 ## Share your computer with teammates
 

@@ -60,3 +60,21 @@ export function latestFailure(tab: Pick<Tab, 'messages'> | null | undefined) {
     ? reply.parts.findLast((part) => part.type === 'turn-interrupted')
     : undefined
 }
+
+/**
+ * Why the latest reply failed, while it is still about the Task's runtime. A Task that moved
+ * afterwards (fallback or by hand) keeps the line until its next reply, but what the cause
+ * offers to repair would be the new runtime, which did not fail.
+ */
+export function failureCause(tab: Pick<Tab, 'messages' | 'timelineEvents'> | null | undefined) {
+  const failure = latestFailure(tab)
+
+  if (!failure) return undefined
+  // Both stamps are the server's; the reply's own `createdAt` may still be the client's.
+  const failedAt = Date.parse(failure.createdAt)
+  const moved = tab?.timelineEvents?.some(
+    (event) => event.kind === 'runtime_moved' && Date.parse(event.at) >= failedAt,
+  )
+
+  return moved ? undefined : failure.cause
+}

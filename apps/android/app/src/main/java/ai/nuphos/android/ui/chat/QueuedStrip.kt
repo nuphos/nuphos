@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.R
 import ai.nuphos.android.data.AgentChatApi
 import ai.nuphos.android.ui.theme.IosText
@@ -19,12 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -188,8 +188,8 @@ private fun QueuedRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     val steer = stringResource(R.string.composer_send_into_turn)
-                    if (item.steering) CircularProgressIndicator(Modifier.size(12.dp).semantics { contentDescription = steer },
-                        color = LocalContentColor.current, strokeWidth = 1.5.dp)
+                    if (item.steering) NuphosSpinner(Modifier.size(12.dp).semantics { contentDescription = steer },
+                        color = LocalContentColor.current)
                     else Icon(painterResource(R.drawable.composer_lucide_corner_down_right), contentDescription = steer,
                         modifier = Modifier.size(QueuedStripMetrics.glyph))
                 }
@@ -216,7 +216,7 @@ internal fun ColumnScope.QueueNotices(queue: ai.nuphos.android.session.ServerQue
     queue.error?.let { problem ->
         Column(Modifier.padding(horizontal = QueuedStripMetrics.headerInset).testTag("queued-strip-error")) {
             Text(problem, color = MaterialTheme.colorScheme.error, style = IosText.footnote)
-            TextButton(onClick = onRefresh, enabled = queue.busy.isEmpty()) { Text(stringResource(R.string.composer_refresh_queue)) }
+            NuphosTextButton(onClick = onRefresh, enabled = queue.busy.isEmpty()) { Text(stringResource(R.string.composer_refresh_queue)) }
         }
     }
     queue.recoveredText?.let { text ->
@@ -227,7 +227,7 @@ internal fun ColumnScope.QueueNotices(queue: ai.nuphos.android.session.ServerQue
                 val queuedAttachment = stringResource(R.string.composer_queued_attachment)
                 Text(text.files.joinToString(", ") { it.filename ?: queuedAttachment }, style = IosText.footnote)
             }
-            TextButton(onClick = onRestore) { Text(stringResource(R.string.composer_restore_draft)) }
+            NuphosTextButton(onClick = onRestore) { Text(stringResource(R.string.composer_restore_draft)) }
         }
     }
 }

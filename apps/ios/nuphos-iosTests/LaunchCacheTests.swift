@@ -66,10 +66,11 @@ enum LaunchCacheTests {
         LaunchCache.clear()
         defer { LaunchCache.clear() }
         let read = Data(#"{"messages":[]}"#.utf8)
-        LaunchCache.storeChat(read, as: "ses_1", token: "alice")
+        LaunchCache.settle(["team"], token: "alice")
+        LaunchCache.storeChat(read, as: "ses_1", team: "team", token: "alice")
         #expect(LaunchCache.chat("ses_1", token: "alice") == read)
         #expect(LaunchCache.chat("ses_1", token: "bob") == nil, "another account must not open on this read")
-        for i in 0..<(LaunchCache.chatLimit + 5) { LaunchCache.storeChat(read, as: "more_\(i)", token: "alice") }
+        for i in 0..<(LaunchCache.chatLimit + 5) { LaunchCache.storeChat(read, as: "more_\(i)", team: "team", token: "alice") }
         let kept = (0..<(LaunchCache.chatLimit + 5)).filter { LaunchCache.chat("more_\($0)", token: "alice") != nil }
         #expect(kept.count <= LaunchCache.chatLimit, "kept \(kept.count) chats")
         LaunchCache.clear()

@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosCheckbox
 import ai.nuphos.android.ui.components.NuphosListRow
 import ai.nuphos.android.ui.components.NuphosSwitch
@@ -9,7 +11,6 @@ import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
@@ -36,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +63,9 @@ fun CredentialPickerSheet(
     /** An integration question's providers: only the credentials that answer it are offered. */
     providers: List<String>? = null,
     onConfirm: (() -> Unit)? = null,
+    /** Shown as a page of the Composer settings sheet: no sheet of its own, Back handled by the host. */
+    embedded: Boolean = false,
+    onBack: (() -> Unit)? = null,
 ) {
     val store = LocalAgentStore.current
     // Observe the immutable catalog projection in the sheet's owner. A result
@@ -87,7 +90,8 @@ fun CredentialPickerSheet(
     LaunchedEffect(store, store.workspaceRevision) { store.loadCredentialOptions(force = true) }
     // An integration question picks one credential to connect: no All there, as on iOS (#6101).
     val allSwitches = providers == null
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
+    EmbeddableSheet(embedded, onDismiss) {
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { Column {
         if (computersOnly) {
             val allSelected = catalog?.let(selection::containsAllComputers) == true
             // All has nothing to pick: the list and Select all show once the switch is off.
@@ -100,13 +104,20 @@ fun CredentialPickerSheet(
             NuphosSheetHeader(
                 title = stringResource(R.string.composer_computers),
                 titleModifier = Modifier.testTag("credential-picker-title"),
-                leading = if (!listHidden && catalog != null && !catalog.isEmpty) ({
+                leading = if (embedded && onBack != null) ({ ai.nuphos.android.ui.components.NuphosBackButton(onBack, stringResource(R.string.chat_back)) })
+                else if (!listHidden && catalog != null && !catalog.isEmpty) ({
                     NuphosSheetTextAction(bulkLabel, bulkAction, Modifier.testTag("computer-picker-bulk"))
                 }) else null,
                 actions = {
                     NuphosSheetTextAction(stringResource(R.string.done), onConfirm ?: onDismiss, Modifier.testTag("computer-picker-done"), emphasized = true)
                 },
             )
+            // iOS keeps bulk selection in the list, so the page's bar holds only Back and Done.
+            if (embedded && !listHidden && catalog != null && !catalog.isEmpty) {
+                NuphosTextButton(modifier = Modifier.padding(horizontal = 8.dp), onClick = bulkAction) {
+                    Text(bulkLabel, modifier = Modifier.testTag("computer-picker-bulk"))
+                }
+            }
         } else {
         NuphosSheetHeader(
             title = when {
@@ -116,12 +127,13 @@ fun CredentialPickerSheet(
             },
             titleModifier = Modifier.testTag("credential-picker-title"),
             modifier = Modifier.testTag("credential-picker-actions"),
-            leading = if (onConfirm != null) ({ NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss) }) else null,
-            actions = { NuphosSheetTextAction(stringResource(R.string.done), onConfirm ?: onDismiss, emphasized = true) },
+            leading = if (embedded && onBack != null) ({ ai.nuphos.android.ui.components.NuphosBackButton(onBack, stringResource(R.string.chat_back)) })
+                else if (onConfirm != null) ({ NuphosSheetTextAction(stringResource(R.string.cancel), ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss)) }) else null,
+            actions = { NuphosSheetTextAction(stringResource(R.string.done), onConfirm ?: ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), emphasized = true) },
         )
         run {
             val hasAny = if (credentialsOnly) selection.allCredentials || selection.count(devices = false) > 0 else !selection.isEmpty
-            if (hasAny && catalog != null && !catalog.isEmpty) TextButton(modifier = Modifier.padding(horizontal = 8.dp), onClick = {
+            if (hasAny && catalog != null && !catalog.isEmpty) NuphosTextButton(modifier = Modifier.padding(horizontal = 8.dp), onClick = {
                 onSelectionChange(when {
                     computersOnly -> selection.clearComputers()
                     credentialsOnly -> selection.clearCredentials()
@@ -130,6 +142,7 @@ fun CredentialPickerSheet(
             }) { Text(stringResource(R.string.composer_clear)) }
         }
         }
+} }) {
         when {
             catalog == null && error != null -> Column(Modifier.padding(24.dp)) {
                 Text(error, color = MaterialTheme.colorScheme.error)
@@ -140,10 +153,9 @@ fun CredentialPickerSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                CircularProgressIndicator(
+                NuphosSpinner(
                     modifier = Modifier.size(20.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    strokeWidth = 2.dp,
                 )
                 Text(
                     stringResource(when {
@@ -185,7 +197,7 @@ fun CredentialPickerSheet(
                     textAlign = TextAlign.Center,
                 )
             }
-            else -> LazyColumn {
+            else -> LazyColumn(contentPadding = ai.nuphos.android.ui.components.nuphosSheetContentPadding()) {
                 if (allSwitches) item { AllSwitch(devices = computersOnly, selection, catalog, onSelectionChange, card = computersOnly) }
                 catalog.sections.forEach { section ->
                     val devices = section.provider.optionsKey == "devices"
@@ -234,6 +246,7 @@ fun CredentialPickerSheet(
                 }
             }
         }
+}
     }
 }
 
@@ -291,10 +304,10 @@ fun PermissionModeSheet(
     onSelect: (PermissionMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss) {
         NuphosSheetHeader(
             title = stringResource(R.string.composer_permission_mode),
-            actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) },
+            onClose = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), closeContentDescription = stringResource(R.string.shell_close),
         )
         PermissionMode.entries.forEach { option ->
             NuphosListRow(
@@ -306,4 +319,13 @@ fun PermissionModeSheet(
             )
         }
     }
+}
+
+
+/** A bottom sheet, or just its content when it is a page of another sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun EmbeddableSheet(embedded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    if (embedded) Column(Modifier.fillMaxWidth(), content = content)
+    else ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background, content = content)
 }

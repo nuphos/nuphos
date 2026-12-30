@@ -39,7 +39,7 @@ struct PastedFile: Sendable {
         // Unnamed (a copied image, say), the source is a temp file named by a hash.
         var name = name ?? "Pasted"
         if (name as NSString).pathExtension.isEmpty, !ext.isEmpty { name += "." + ext }
-        let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
+        let dest = TransferFiles.localFile(extension: ext)
         guard (try? FileManager.default.copyItem(at: source, to: dest)) != nil else { return nil }
         return PastedFile(url: dest, type: type, name: name)
     }

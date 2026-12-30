@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
 import ai.nuphos.android.R
 import ai.nuphos.android.readaloud.ReadAloud
 import ai.nuphos.android.ui.theme.IosColor
@@ -20,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -200,7 +200,7 @@ private fun ReadAloudNotice(notice: ReadAloud.Notice, modifier: Modifier) {
             Text(text, style = IosText.subheadline, color = MaterialTheme.colorScheme.onSurface,
                 textAlign = if (install) TextAlign.Start else TextAlign.Center,
                 modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite })
-            if (install) TextButton(onClick = { ReadAloud.notice = null; ReadAloud.openVoiceInstaller(context) },
+            if (install) NuphosTextButton(onClick = { ReadAloud.notice = null; ReadAloud.openVoiceInstaller(context) },
                 modifier = Modifier.testTag("read-aloud-get-voices")) { Text(stringResource(R.string.read_aloud_get_voices)) }
         }
     }

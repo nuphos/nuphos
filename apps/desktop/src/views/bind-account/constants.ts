@@ -76,8 +76,6 @@ export const ALIYUN_OIDC_PROVIDER_ARN_PATTERN = /^acs:ram::\d+:oidc-provider\/.+
 export const TENCENT_ROLE_ARN_PATTERN = /^qcs::cam::uin\/\d+:roleName\/.+$/
 
 export function errorMessage(e: unknown): string {
-  // parseAtlasError unwraps the __ATLAS_API_ERROR__ sentinel the main process
-  // wraps API failures in (returning the backend's clean message); the replace
-  // strips the Electron IPC prefix from any plain, non-sentinel error.
-  return parseAtlasError(e).message.replace(/^Error invoking remote method '[^']+':\s*/i, '')
+  // The backend's own message for an API failure; Electron's IPC wrapper is dropped from any other.
+  return parseAtlasError(e).message
 }

@@ -11,17 +11,17 @@ See the [Glossary](/concepts) for the other terms on this page.
 
 ## Check what the runtime says
 
-Every runtime shows its state on its computer's card.
+While a computer is online, its card lists its runtimes and shows the state of each.
 
 <Steps>
   <Step title="Open Settings">
     In Nuphos, open **Settings**.
   </Step>
   <Step title="Open Computers">
-    Choose **Computers**. Each computer has a card with its runtimes on it.
+    Choose **Computers**. An online computer's card has a button that says how many runtimes it has. If a card has no button, the computer is offline or paused, or it has no runtime yet. For an offline or paused computer, see [The computer is offline](#the-computer-is-offline).
   </Step>
   <Step title="Find the runtime">
-    Find the runtime your Bot uses. A greyed-out icon means the runtime can't work right now. Hover over it to read why.
+    Click that button to list the runtimes by name, and find the one your Bot uses. A greyed-out row means the runtime can't work right now, and says why next to its name.
   </Step>
 </Steps>
 
@@ -30,7 +30,7 @@ Every runtime shows its state on its computer's card.
 | **Online** | The runtime is ready. | Nothing. |
 | **Connecting…** or **Starting…** | Nuphos is still reaching the computer. A new computer from Nuphos can take about a minute. | Wait a minute, then look again. |
 | **Offline** or **Unreachable** | Nuphos can't reach that computer. | Follow [The computer is offline](#the-computer-is-offline). |
-| **Sign in required**, or a greyed-out icon that reads **Sign in** | The runtime is installed, but its sign-in expired or was never done. | Follow [The runtime needs you to sign in](#the-runtime-needs-you-to-sign-in). |
+| **Sign in required**, or a greyed-out row that reads **Sign in** | The runtime is installed, but its sign-in expired or was never done. | Follow [The runtime needs you to sign in](#the-runtime-needs-you-to-sign-in). |
 | **Disabled** | An Admin turned off a hosted or external team runtime (a computer's own runtimes have no disabled state — they are added or removed). | Ask an Admin to choose **Enable runtime**. |
 
 ## The computer is offline
@@ -55,7 +55,7 @@ What to check depends on the kind of computer.
   </Step>
 </Steps>
 
-You'll know it worked when the runtime's icon is no longer greyed out and it reads **Online**.
+You'll know it worked when the runtime's row is no longer greyed out and its details read **Online**.
 
 <Note>
   If the computer belongs to a teammate, only they can bring it back online. Ask them to check it.
@@ -67,7 +67,7 @@ Sign-ins can expire, or the model provider can revoke them. Sign in again from t
 
 <Steps>
   <Step title="Open the runtime">
-    In **Settings** → **Computers**, select the greyed-out runtime icon on the computer's card.
+    In **Settings** → **Computers**, open the runtimes list on the computer's card and select the greyed-out runtime.
   </Step>
   <Step title="Start the sign-in">
     Choose **Sign in**. You can also open the runtime's **⋯** menu and choose **Sign in** there.
@@ -79,7 +79,7 @@ Sign-ins can expire, or the model provider can revoke them. Sign in again from t
 
 {/* shot: runtime-sign-in-again — A runtime's details with the Sign in button and the ⋯ menu open on Sign in */}
 
-You'll know it worked when Nuphos says the runtime **is now signed in** and its icon reads **Online**.
+You'll know it worked when Nuphos says the runtime **is now signed in** and its details read **Online**.
 
 <Note>
   A hosted or external team runtime (not tied to a single computer) can show **Not signed in. Ask a team administrator to sign it in.** Only an Admin can sign in that runtime. Send them a link to this page.
@@ -98,7 +98,7 @@ Whether Nuphos reuses your terminal's `agy` sign-in depends on the runtime and o
 
 For full Antigravity setup — including CLI version `1.5.26+`, binary discovery (**Locate…**), **Sign in in a terminal**, Gemini Enterprise, **Gemini API key**, **Google Cloud**, mobile sign-in, and Docker instructions — see the dedicated [Antigravity runtime guide](/runtimes/antigravity).
 
-## "The Nuphos tools could not start"
+## The Nuphos tools could not start
 
 Before a conversation opens, the runtime checks that it can reach Nuphos to list its tools.
 When it can't, the conversation doesn't open and shows **The Nuphos tools could not start**, followed by the reason.
@@ -125,6 +125,8 @@ The Nuphos tools use the same settings as the rest of the runtime:
     ```
 
     Then quit and reopen the Nuphos app.
+
+    On Windows, the app doesn't read a shell startup file. It reads these variables from the environment it starts with, so set them as Windows user environment variables instead. Then right-click the Nuphos icon in the notification area, select **Quit Nuphos**, and open the app again. Closing the window doesn't quit the app.
   </Accordion>
   <Accordion title="On your own server">
     Set them in the shell on the server, then run `nuphos agent` again:

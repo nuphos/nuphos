@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 
 import { agentMessages } from '@/lib/agent/db'
 import { parseMessageMetadata } from '@/lib/agent/message-metadata'
+import { assertMessageFits } from '@/lib/agent/message-size'
 import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
 import { hasQueuedTranscriptMessage, takePendingUserMessages } from '@/lib/agent/pending-queue'
 import { sessionReleased } from '@/lib/agent/session-released'
@@ -14,6 +15,7 @@ import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/agent-
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
+import { assertQueued } from './assert-queued'
 import { launchAcceptedChatTurn } from './chat-post-run'
 import { buildSlackBoundTurnPlan, findSlackBoundThread } from './chat-slack-bound'
 import { assertDecisionUnanswered, decisionReplyOf } from './decision-reply'
@@ -38,6 +40,8 @@ export type QueueableChat = {
   streamId: string
   readOnlyResume: boolean
   clientView: UIMessage[]
+  /** Of what the client sent, before the stored copy replaced a known id's parts. */
+  contentHash?: string
   snapshot: SessionExecutionState | undefined
   context: Omit<QueuedChatTurn, 'streamId' | 'message' | 'credentialAccess'>
   credentialAccess: AgentCredentialAccess | undefined
@@ -78,9 +82,6 @@ export function messageText(message: UIMessage): string {
 
 // A queued id is shown to everyone in the conversation and removed by value.
 const QUEUED_ID = /^[\w-]{1,128}$/
-// What a direct send can store: its message becomes one Mongo document, capped
-// at 16 MB. A waiting message (inline photos included) sits in Redis until then.
-const MAX_QUEUED_MESSAGE_CHARS = 12_000_000
 
 /**
  * The session claim when the message runs now, 'queued' when it waits. Null
@@ -103,8 +104,7 @@ export async function admitQueueableChat(
   if (conversation?.claudeCodePreview && args.snapshot?.schemaVersion !== 2 && !waits) return null
   if (!QUEUED_ID.test(message.id))
     throw new AppError(400, 'invalid_request', 'A message id may use letters, digits, - and _')
-  if (JSON.stringify(message).length > MAX_QUEUED_MESSAGE_CHARS)
-    throw new AppError(413, 'message_too_large', 'This message is too large to send')
+  assertMessageFits(message)
   if (conversation && args.context.decisionReplyTo)
     await assertDecisionUnanswered(conversation, args.context.decisionReplyTo, message.id)
   const owner = args.runOwnerUserId
@@ -124,6 +124,7 @@ export async function admitQueueableChat(
       metadata: parseMessageMetadata(message.metadata),
     }),
     id: message.id,
+    ...(args.contentHash ? { contentHash: args.contentHash } : {}),
     ...(args.byAgent ? { byAgent: true as const } : {}),
     chat: {
       ...args.context,
@@ -143,12 +144,7 @@ export async function admitQueueableChat(
   // Letting go of the claim starts the queue; otherwise nudge it ourselves.
   if (release) release()
   else sessionReleased(owner, sessionId)
-  if (!queued)
-    throw new AppError(
-      503,
-      'message_queue_unavailable',
-      'Could not queue this message. Send it again.',
-    )
+  assertQueued(queued)
   logEvent('info', 'agent.chat.queued', {
     user_id: args.userId,
     session_id: sessionId,

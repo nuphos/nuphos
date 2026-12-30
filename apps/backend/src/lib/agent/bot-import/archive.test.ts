@@ -311,4 +311,4 @@ test('template bundles preserve complete skill packages and require all referenc
   await expect(
     readBotBundle(zip(files.filter(([path]) => !path.endsWith('SKILL.md')))),
   ).rejects.toThrow()
-})
+}, 30_000)

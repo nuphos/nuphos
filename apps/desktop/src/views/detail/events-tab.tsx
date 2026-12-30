@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Age } from '../../components/Age'
 import { useRequiredKubeContext } from '../../hooks/useKubeContext'
 import { t } from '../../i18n'
@@ -52,7 +52,7 @@ export function EventsTab({ target, refreshKey }: { target: DetailTarget; refres
       })
       .catch((e: unknown) => {
         if (cancelled) return
-        setError(String(e))
+        setError(parseAtlasError(e).message)
         setLoading(false)
       })
 

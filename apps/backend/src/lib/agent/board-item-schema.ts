@@ -14,7 +14,8 @@ function validJson(value: unknown, depth = 0): boolean {
 }
 
 export const ITEM_DATA_BYTES = 16_384
-export const itemDataSchema = z
+/** A JSON object, serialized. No size limit: a runner's result is already bounded by its run. */
+export const jsonDataSchema = z
   .custom<Record<string, unknown>>(
     (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
     'Expected a JSON object',
@@ -24,7 +25,11 @@ export const itemDataSchema = z
     'Item data contains an invalid value or exceeds the nesting limit',
   )
   .transform((value) => JSON.stringify(value))
-  .refine((json) => Buffer.byteLength(json) <= ITEM_DATA_BYTES, 'Item data must fit within 16 KiB')
+/** What people, pages and agents may write into an item. */
+export const itemDataSchema = jsonDataSchema.refine(
+  (json) => Buffer.byteLength(json) <= ITEM_DATA_BYTES,
+  'Item data must fit within 16 KiB',
+)
 const itemVersion = z
   .number()
   .int()

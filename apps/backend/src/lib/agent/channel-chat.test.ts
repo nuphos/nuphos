@@ -853,11 +853,13 @@ describe('a person’s post a turn ended without answering', () => {
   test('a reminder reaches the Bot as a Nuphos notice', async () => {
     await oneToOne()
     const senders: (string | undefined)[] = []
+    const speaksIn: (string[] | undefined)[] = []
 
     installTurnRunner({
       claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
-      runAgentForTrigger: async ({ messages }) => {
+      runAgentForTrigger: async ({ messages, channelIds }) => {
         senders.push(parseMessageMetadata(messages.at(-1)?.metadata)?.sender.id)
+        speaksIn.push(channelIds)
 
         return { status: 'completed', finishReason: 'stop' }
       },
@@ -865,6 +867,8 @@ describe('a person’s post a turn ended without answering', () => {
     await say('Is the deploy done?')
     await settle()
     expect(senders[1]).toBe('nuphos:channel-reminder:channel')
+    // Its turn may answer there with nobody to approve it, as the wake's could.
+    expect(speaksIn[1]).toEqual(['channel'])
     expect(resourceInstructions(senders[1]!)).toStartWith('Nuphos notice')
   })
 
@@ -1358,6 +1362,9 @@ describe('reading a channel', () => {
     expect(firstLine('```ts\nconst a = 1\n```')).toBe('const a = 1')
     expect(firstLine('## See [the run](https://x.y) > now')).toBe('See the run > now')
     expect(firstLine('- ~~old~~ new')).toBe('old new')
+    expect(firstLine(`See [the run](https://x.y/${'a'.repeat(5_000)}) now`)).toBe('See the run')
+    expect(firstLine('a'.repeat(5_000))).toBe('a'.repeat(200))
+    expect(firstLine('a]('.repeat(100_000))).toBe('a')
   })
 
   test('a message cannot close its own fence', async () => {

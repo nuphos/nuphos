@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="decision_computer_turn">輪到你操作電腦</string>
+    <string name="decision_secret_needed">需要密鑰</string>
+    <string name="decision_connection_needed">需要連接帳號</string>
+    <string name="decision_computer">電腦</string>
+    <string name="decision_secret">密鑰</string>
+    <string name="decision_connect">連接帳號</string>
+    <string name="decision_review">確認答案</string>
+    <string name="decision_question">問題</string>
+    <string name="decision_close">關閉問題</string>
+    <string name="decision_more">更多動作</string>
+    <string name="decision_skip_login">略過登入並回覆 Bot</string>
+    <string name="decision_unsnooze">取消稍後提醒</string>
+    <string name="decision_confirm">送出這些答案？</string>
+    <string name="decision_choose_any">可複選。</string>
+    <string name="decision_background">背景說明</string>
+    <string name="decision_attachments">附件</string>
+    <string name="decision_skip">略過</string>
+    <string name="decision_next">下一題</string>
+    <string name="decision_position">第 %1$d 題，共 %2$d 題</string>
+    <string name="decision_card">第 %1$d 張，共 %2$d 張</string>
+    <plurals name="decision_send_answers">
+        <item quantity="other">送出 %1$d 個答案</item>
+    </plurals>
+    <plurals name="decision_selected">
+        <item quantity="other">下一題 · 已選 %1$d 項</item>
+    </plurals>
+    <plurals name="decision_review_group">
+        <item quantity="other">查看 %1$d 張</item>
+    </plurals>
+    <plurals name="decision_questions">
+        <item quantity="other">%1$d 題</item>
+    </plurals>
+</resources>

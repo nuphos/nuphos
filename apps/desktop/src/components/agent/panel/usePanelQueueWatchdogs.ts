@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react'
 import { api } from '../../../api'
 import { parseAtlasError } from '../../../api/errors'
 import { t } from '../../../i18n/index.ts'
+import { isImeEscape } from '../../../lib/imeEscape'
 import { runtimeAllows } from '../../../lib/runtimeExecution'
 import { toast } from '../../ui/toast'
 
@@ -140,7 +141,7 @@ export function usePanelQueueWatchdogs({
   useEffect(() => {
     if (!runtimeAllows(activeTab?.runtimeState, 'cancel')) return
     function onEsc(event: globalThis.KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+      if (event.key !== 'Escape' || isImeEscape(event) || event.defaultPrevented) return
       if (!panelRootRef.current?.contains(document.activeElement)) return
       event.preventDefault()
       stopActive()

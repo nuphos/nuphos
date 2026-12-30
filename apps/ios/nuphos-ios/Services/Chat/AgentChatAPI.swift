@@ -53,7 +53,7 @@ enum AgentChatAPI {
         let message = ChatMessage(role: .user, parts: [.text(.init(text: text, state: .done))])
         let request = try chatRequest(token: token, body: .init(
             id: sessionId, teamId: teamId, messages: [message], streamId: UUID().uuidString.lowercased()))
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let (bytes, response) = try await URLSession.shared.bytes(for: TeamTextTransport.sealed(request))
         bytes.task.cancel()
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw NuphosAPI.Failure.invalidResponse
@@ -77,18 +77,15 @@ enum AgentChatAPI {
         return AbortStatus(rawValue: json["status"]?.stringValue ?? "") ?? .local
     }
 
-    /// Why a transcript PUT was accepted without being stored.
-    enum TranscriptSkip: String { case serverAuthoritative = "server_authoritative", slackBound = "slack_bound" }
-
     /// `PUT /agent/conversations/:id/transcript` — delete-absent sync.
     /// Throws `Conflict.transcriptOutOfSync(storedMessageCount:)` on 409.
-    /// Returns the skip reason when the server owns this transcript.
+    /// Returns whether it was stored: the server can accept a transcript and skip it.
     @discardableResult
     static func putTranscript(
         token: String, teamId: String, sessionId: String,
         title: String, messages: [ChatMessage], baseIndex: Int?,
         agentRuntime: String? = nil, runtimeId: String? = nil
-    ) async throws -> TranscriptSkip? {
+    ) async throws -> Bool {
         struct Body: Encodable {
             var title: String
             var messages: [ChatMessage]
@@ -106,7 +103,7 @@ enum AgentChatAPI {
             query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: body
         )
         let json = try? JSONDecoder().decode(JSONValue.self, from: data)
-        return json?["skipped"]?.stringValue.flatMap(TranscriptSkip.init)
+        return json?["skipped"] == nil
     }
 
     struct PushDevice: Encodable {
@@ -665,7 +662,7 @@ enum AgentChatAPI {
             if path.hasSuffix("/transcript") { try ChatPayload.check(data) }
             request.httpBody = data
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw NuphosAPI.Failure.invalidResponse }
         switch http.statusCode {
         case 200..<300: return data

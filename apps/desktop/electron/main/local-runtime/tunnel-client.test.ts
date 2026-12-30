@@ -203,6 +203,24 @@ test('a backend restart or dropped network reconnects with backoff', (t) => {
   client.stop()
 })
 
+test('a failed dial that fires no close event still ends, without the silence wait', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { backend, backends, runtimes, frames, client } = setup()
+
+  // Node 22 before 22.24 fires only `error`, with the socket still CONNECTING.
+  backend().emit('error')
+  t.mock.timers.tick(500)
+  assert.equal(backends.length, 2)
+
+  backend().emit('open')
+  backend().emit('message', {
+    data: JSON.stringify({ t: 'open', s: 's1', purpose: 'transport', provider: 'claude-code' }),
+  })
+  runtimes[0]?.socket.emit('error')
+  assert.deepEqual(frames().at(-1), { t: 'close', s: 's1' })
+  client.stop()
+})
+
 test('a state listener that throws on disconnect does not stop the redial', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const warn = t.mock.method(console, 'warn', () => {})

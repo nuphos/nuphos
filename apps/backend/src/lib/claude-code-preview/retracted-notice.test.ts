@@ -27,7 +27,7 @@ test('the next prompt in the same session is told once to disregard the taken-ba
   expect(await retractedPrompt(session, false)).toBe('')
 })
 
-test('a fresh session rebuilt from the transcript never saw it, so says nothing', async () => {
+test('a session that lost the earlier turns never saw it, so says nothing', async () => {
   expect(await retractedPrompt(session, true)).toBe('')
   expect(marked).toBe(false)
 })

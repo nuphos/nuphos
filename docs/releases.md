@@ -44,9 +44,8 @@ published; retry the same tag to finish it.
 Before the first release, a repository administrator must configure the
 `desktop-release` GitHub Environment:
 
-- Require maintainer approval, prevent self-review, and disable administrator
-  bypass. Allow deployments from the `main` branch only. CLI builds reuse this
-  environment for Developer ID signing.
+- Allow deployments from the `main` branch only and disable administrator
+  bypass. CLI builds reuse this environment for Developer ID signing.
 - Store `MAC_CERTS` (base64 Developer ID certificate), `MAC_CERTS_PASSWORD`,
   `APPLE_API_KEY_BASE64` (base64 App Store Connect `.p8` key), `APPLE_API_KEY_ID`,
   `APPLE_API_ISSUER`, and `APPLE_TEAM_ID` as Environment secrets.
@@ -79,8 +78,8 @@ GitHub Release records the image reference and digest with automatically generat
 release notes. Backend releases do not replace the Desktop latest release. The Dockerfile copies only application source,
 locked production dependencies and scripts, not deployment configuration.
 
-Configure the `backend-release` Environment with maintainer approval, no
-self-review or administrator bypass, and deployments from the `main` branch only.
+Configure the `backend-release` Environment with deployments from the `main`
+branch only and no administrator bypass.
 The image signature names `release-backend.yml@refs/heads/main` and carries the
 release commit as its `commit` annotation; verify both before deploying.
 GitHub packages are private by default on first publication: an administrator
@@ -98,12 +97,13 @@ managed independently.
 uploads it to TestFlight, and adds it to the **External Beta** group, which
 submits it for Beta App Review. The build number is the run's UTC minute
 (`YYYYMMDDHHMM`), so it keeps increasing past builds uploaded before this
-workflow existed. A build that is still processing after 30 minutes is left for
-a maintainer to attach by hand.
+workflow existed. If the build is not processed after 30 minutes, the run fails
+and prints Apple's state for the upload. Once the build is processed, run the
+workflow again with `build` set to its number and the same `review` setting.
 
 To see where the newest builds stand, run `ios-testflight-status.yml` from
 `main`. It is read-only and lists each build's processing and Beta App Review
-state in the run summary.
+state in the run summary, and the newest uploads with the errors Apple gave.
 
 Once the build is processed, the workflow also submits the version for App
 Store review, released automatically after approval, and publishes an
@@ -111,9 +111,8 @@ Store review, released automatically after approval, and publishes an
 notes, so update it in the version-only PR. The new App Store version copies the
 remaining metadata from the live version.
 
-Configure the `ios-release` Environment with maintainer approval, no self-review
-or administrator bypass, and deployments from the `main` branch only. Store these as
-Environment secrets:
+Configure the `ios-release` Environment with deployments from the `main` branch
+only and no administrator bypass. Store these as Environment secrets:
 
 - `APPLE_API_KEY_BASE64` (base64 App Store Connect `.p8` key), `APPLE_API_KEY_ID`
   and `APPLE_API_ISSUER`.

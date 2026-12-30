@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosTapIcon
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -112,9 +114,8 @@ internal fun ViewerBar(place: ViewerPlace, zoom: ViewerZoomState?, export: Image
 
 @Composable
 private fun BarButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled,
-        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurface,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .38f))) {
+    NuphosTapIcon(onClick = onClick, enabled = enabled,
+        tint = MaterialTheme.colorScheme.onSurface) {
         Icon(icon, label)
     }
 }
@@ -144,7 +145,7 @@ private fun FileMenu(place: ViewerPlace, export: ImageExport?, counted: Boolean,
         return
     }
     Box {
-        TextButton(onClick = { open = true },
+        NuphosTextButton(onClick = { open = true },
             contentPadding = if (roomy) PaddingValues(start = 12.dp, end = 4.dp) else PaddingValues(start = 8.dp, end = 0.dp),
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             modifier = Modifier.semantics {
@@ -196,7 +197,7 @@ private fun ZoomControls(zoom: ViewerZoomState, roomy: Boolean) {
             BarButton(Icons.Outlined.Add, zoomIn, enabled = ViewerZoom.canZoomIn(level, fit)) { zoom.zoomIn() }
         }
         Box {
-            TextButton(onClick = { open = true }, contentPadding = PaddingValues(start = if (roomy) 8.dp else 4.dp, end = 0.dp),
+            NuphosTextButton(onClick = { open = true }, contentPadding = PaddingValues(start = if (roomy) 8.dp else 4.dp, end = 0.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 // As wide as the % and its arrow, not a text button's usual 58dp, so the file name keeps the room.
                 modifier = Modifier.widthIn(min = 48.dp).semantics { contentDescription = description; stateDescription = percent }) {

@@ -1,3 +1,10 @@
+import { AUTO_SCROLL_BOTTOM_THRESHOLD } from '../agent/panel/model.ts'
+
+/** Whether a chat's scroller shows its newest post, or is close enough to it. */
+export function nearBottom({ scrollHeight, scrollTop, clientHeight }: HTMLElement): boolean {
+  return scrollHeight - scrollTop - clientHeight <= AUTO_SCROLL_BOTTOM_THRESHOLD
+}
+
 /**
  * Whether the view still follows the bottom after a scroll: near the bottom it
  * does; away from it, only if the reader did not move up. Content growing below

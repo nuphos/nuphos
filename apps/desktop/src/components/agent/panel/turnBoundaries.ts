@@ -4,7 +4,9 @@ import type { Part } from './parts.ts'
 /** Stored messages with nothing to show stay in tab.messages to keep their
  * conversation index, but are not drawn. An autonomous turn shows its header
  * before any output. */
-export function isShownMessage(message: Message): boolean {
+export function isShownMessage(
+  message: Pick<Message, 'turnOrigin'> & { parts: readonly unknown[] },
+): boolean {
   return message.parts.length > 0 || message.turnOrigin === 'autonomous'
 }
 

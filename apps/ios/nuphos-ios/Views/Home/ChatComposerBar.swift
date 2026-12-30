@@ -49,6 +49,10 @@ struct ChatComposerBar<Controls: View>: View {
     @State private var voice = VoiceInput()
     /// The `@Title`s picked into the draft, and the links they are sent as.
     @State private var mentionLinks: [String: URL] = [:]
+    /// The people picked into the draft, in order; one deleted from the text is not sent.
+    @State private var mentionPeople: [ComposerMention] = []
+    /// A mention row's height, at the reader's text size.
+    @ScaledMetric(relativeTo: .subheadline) private var mentionRowHeight: CGFloat = 36
     /// The field's height, animated toward the hidden text's.
     @State private var fieldHeight: CGFloat?
     #if canImport(UIKit)
@@ -74,9 +78,13 @@ struct ChatComposerBar<Controls: View>: View {
     private var expanded: Bool { focused || hasPayload }
     private var hasControls: Bool { Controls.self != EmptyView.self }
     private var mentionQuery: String? { mentions == nil ? nil : SessionMention.query(in: text) }
-    /// Nothing until the sessions are listed, so the list never opens part-filled.
+    private var mentionMembers: [TeamMember] {
+        guard let query = mentionQuery, mentions?.sessions != nil, let people = mentions?.people else { return [] }
+        return SessionMention.people(people, matching: query)
+    }
+    /// Nothing until the people and sessions are listed, so the list never opens part-filled.
     private var mentionResults: [any MentionTarget] {
-        guard let query = mentionQuery, let sessions = mentions?.sessions else { return [] }
+        guard let query = mentionQuery, mentions?.people != nil, let sessions = mentions?.sessions else { return [] }
         return SessionMention.sessions(sessions, matching: query)
     }
     private var mentionDevices: [CredentialCatalog.Item] {
@@ -115,9 +123,15 @@ struct ChatComposerBar<Controls: View>: View {
                 .accessibilityHidden(!expanded)
             }
 
-            if expanded, !mentionResults.isEmpty || !mentionDevices.isEmpty {
-                mentionList
-                    .transition(.opacity)
+            if expanded, mentionCount > 0 {
+                // Scrolls when it is taller than the room under the header, as at a large text size.
+                ViewThatFits(in: .vertical) {
+                    mentionList
+                    ScrollView { mentionList }
+                }
+                // With a chat's people in it the list can be longer than a Task's, so past six rows it always scrolls.
+                .frame(maxHeight: !mentionMembers.isEmpty && mentionCount > 6 ? mentionRowHeight * 5.5 : nil)
+                .transition(.opacity)
             }
 
             HStack(spacing: 8) {
@@ -178,11 +192,11 @@ struct ChatComposerBar<Controls: View>: View {
         .animation(.snappy(duration: 0.25), value: attachments)
         .animation(.easeOut(duration: 0.15), value: isStreaming)
         .animation(.snappy(duration: 0.25), value: dictation == nil)
-        .animation(.snappy(duration: 0.25), value: mentionResults.map(\.sessionId))
+        .animation(.snappy(duration: 0.25), value: mentionMembers.map(\.id) + mentionResults.map(\.sessionId))
         // Listed as the composer appears and again on each focus, so a failed listing is retried
         // and new Bots and Tasks show up before the next `@`.
         .task(id: "\(mentions?.teamId ?? "")|\(focused)") {
-            if focused || mentions?.sessions == nil { await mentions?.refresh() }
+            if focused || mentions?.sessions == nil || mentions?.people == nil { await mentions?.refresh() }
         }
         .onDisappear(perform: voice.cancel)
         .sensoryFeedback(.impact(weight: .light), trigger: sends)
@@ -340,6 +354,7 @@ struct ChatComposerBar<Controls: View>: View {
             guard requested, let submission = editRequest.wrappedValue else { return }
             text = [submission.text, text].filter { !$0.isEmpty }.joined(separator: "\n\n")
             attachments.insert(contentsOf: submission.attachments, at: 0)
+            mentionPeople.insert(contentsOf: submission.mentions, at: 0)
             editRequest.wrappedValue = nil
             focused = true
         }
@@ -348,8 +363,21 @@ struct ChatComposerBar<Controls: View>: View {
 
     // MARK: Mentions
 
+    private var mentionCount: Int { mentionMembers.count + mentionDevices.count + mentionResults.count }
+
     private var mentionList: some View {
         VStack(alignment: .leading, spacing: 0) {
+            ForEach(mentionMembers) { person in
+                let name = person.name.isEmpty ? person.email : person.name
+                mentionRow(title: name, detail: name == person.email ? nil : person.email) {
+                    mentionPeople = mentionedPeople + [ComposerMention(id: person.id, name: name)]
+                    // Sent as the name, dropping a link an earlier pick gave it.
+                    mentionLinks["@" + name] = nil
+                    text = SessionMention.insert("@" + name, into: text)
+                } icon: {
+                    AvatarView(user: person.asUser, size: 20)
+                }
+            }
             ForEach(mentionDevices) { device in
                 mentionRow(title: device.label) {
                     text = SessionMention.insert("@" + device.label, into: text)
@@ -362,14 +390,14 @@ struct ChatComposerBar<Controls: View>: View {
             }
             ForEach(mentionResults, id: \.sessionId) { conversation in
                 // A Bot wears its face, a Task its runtime mark, as everywhere else.
-                mentionRow(title: conversation.displayTitle, runtime: conversation.agentRuntime.map { RuntimeInstance.Provider.name($0) }) { pickMention(conversation) } icon: {
+                mentionRow(title: conversation.displayTitle, detail: conversation.agentRuntime.map { RuntimeInstance.Provider.name($0) }) { pickMention(conversation) } icon: {
                     AgentAvatar(agentId: conversation.sessionId, runtime: conversation.agentRuntime, size: 20)
                 }
             }
         }
     }
 
-    private func mentionRow<Icon: View>(title: String, runtime: String? = nil, action: @escaping () -> Void,
+    private func mentionRow<Icon: View>(title: String, detail: String? = nil, action: @escaping () -> Void,
                                         @ViewBuilder icon: () -> Icon) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
@@ -379,8 +407,8 @@ struct ChatComposerBar<Controls: View>: View {
                     .foregroundStyle(Theme.heading)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                if let runtime {
-                    Text(runtime)
+                if let detail {
+                    Text(detail)
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.muted)
                         .lineLimit(1)
@@ -392,7 +420,13 @@ struct ChatComposerBar<Controls: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityValue(runtime ?? "")
+        .accessibilityValue(detail ?? "")
+    }
+
+    /// The people the draft mentions as it stands.
+    private var mentionedPeople: [ComposerMention] {
+        let bots = (mentions?.sessions ?? []).filter { mentions?.chatAgentIds.contains($0.sessionId) == true }.map(\.title)
+        return SessionMention.mentioned(in: text, picked: mentionPeople, others: mentionLinks.keys.map { String($0.dropFirst()) } + bots)
     }
 
     private func pickMention(_ conversation: any MentionTarget) {
@@ -401,6 +435,7 @@ struct ChatComposerBar<Controls: View>: View {
         guard link != nil || source.chatAgentIds.contains(conversation.sessionId) else { return }
         let name = "@" + (conversation.title.isEmpty ? conversation.sessionId : conversation.title)
         // The chat's own agent goes as the name, dropping a link an earlier pick gave it.
+        mentionPeople = mentionedPeople
         mentionLinks[name] = link
         text = SessionMention.insert(name, into: text)
     }
@@ -579,7 +614,8 @@ struct ChatComposerBar<Controls: View>: View {
 
     private func send(keepingFocus: Bool = false) {
         guard !preparingSubmission, canSend, hasPayload, allowsAttachments || attachments.isEmpty else { return }
-        let draft = ComposerSubmission(text: SessionMention.expand(text, links: mentionLinks).trimmingCharacters(in: .whitespacesAndNewlines), attachments: attachments)
+        let draft = ComposerSubmission(text: SessionMention.expand(text, links: mentionLinks, picked: mentionPeople).trimmingCharacters(in: .whitespacesAndNewlines),
+                                       attachments: attachments, mentions: mentionedPeople)
         preparingSubmission = true
         Task {
             defer { preparingSubmission = false }
@@ -607,6 +643,7 @@ struct ChatComposerBar<Controls: View>: View {
                 guard canSend, allowsAttachments || submission.attachments.isEmpty else { return }
                 text = ""
                 mentionLinks = [:]
+                mentionPeople = []
                 attachments.removeAll { attachment in draft.attachments.contains { $0.id == attachment.id } }
                 focused = keepingFocus
                 sends += 1

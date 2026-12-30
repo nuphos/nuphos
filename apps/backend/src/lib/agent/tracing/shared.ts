@@ -73,7 +73,7 @@ export function lookupOtelParent(exported: string | undefined): OtelContext | un
 
 // A home directory, with either slash, also JSON-escaped, and the user name under it. A name with
 // spaces counts when a separator follows it.
-const HOME = /(?:\/(?:Users|home)|:[\\/]+Users)[\\/]+/
+const HOME = /[\\/](?:Users|home)[\\/]+/
 const USER = /(?:[\w.-]{1,64}(?: [\w.-]{1,64}){1,2}(?=[\\/])|[^\\/\s"':,;)]+)/
 const HOME_USER = new RegExp(`(${HOME.source})${USER.source}`, 'g')
 const EMAIL = /(?<![\w.+-])[\w.+-]{1,64}@[\w.-]{1,253}\.[A-Za-z]{2,24}/g

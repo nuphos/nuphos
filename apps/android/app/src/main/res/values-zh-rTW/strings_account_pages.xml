@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_preferences">偏好設定</string>
+    <string name="account_security_privacy">安全與隱私</string>
+    <string name="account_data_sharing">資料分享</string>
+</resources>

@@ -6,18 +6,19 @@ import type { SlackChannelBot, SlackChannelMapping } from '../../types'
 
 const NONE = 'none'
 
-function BotFace({ bot }: { bot: SlackChannelBot }) {
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
+function botOption(bot: SlackChannelBot) {
+  return {
+    value: bot.sessionId,
+    label: bot.title || 'Bot',
+    icon: (
       <img
         src={botAvatarUrl(bot.sessionId, bot.avatar)}
         alt=""
-        className="h-4 w-4 flex-shrink-0 rounded-full"
+        className="h-4 w-4 rounded-full"
         draggable={false}
       />
-      <span className="truncate">{bot.title || 'Bot'}</span>
-    </span>
-  )
+    ),
+  }
 }
 
 /**
@@ -42,11 +43,8 @@ export function ChannelBots({
   if (!bot && myBots.length === 0)
     return <div className="mt-2 text-[11.5px] text-tertiary">{t('No Bot answers here yet.')}</div>
   const options = theirs
-    ? [{ value: theirs.sessionId, label: <BotFace bot={theirs} /> }]
-    : [
-        ...myBots.map((mine) => ({ value: mine.sessionId, label: <BotFace bot={mine} /> })),
-        ...(bot ? [{ value: NONE, label: t('No Bot') }] : []),
-      ]
+    ? [botOption(theirs)]
+    : [...myBots.map(botOption), ...(bot ? [{ value: NONE, label: t('No Bot') }] : [])]
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">

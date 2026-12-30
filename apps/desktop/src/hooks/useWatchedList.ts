@@ -1,6 +1,6 @@
 import { useEffect, useInsertionEffect, useRef, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { toast } from '../components/ui/toast'
 import { t } from '../i18n'
 import { reportFrontendError } from '../lib/frontendErrorReporter'
@@ -259,7 +259,7 @@ export function useWatchedList<T>({
       })
       .catch((e: unknown) => {
         if (cancelled) return
-        setError(String(e instanceof Error ? e.message : e))
+        setError(parseAtlasError(e).message)
         setStreamStatus('disconnected')
         setLoading(false)
       })

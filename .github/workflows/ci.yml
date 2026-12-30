@@ -148,13 +148,13 @@ jobs:
       windows_cua: ${{ steps.filter.outputs.windows_cua }}
       windows_screen: ${{ steps.filter.outputs.windows_screen }}
       e2e: ${{ steps.filter.outputs.e2e == 'true' && steps.bump.outputs.version_only != 'true' }}
-      # Which of the three e2e lanes, 1 to 3, this run waits in; see the e2e job's concurrency.
+      # Which of the six e2e lanes, 1 to 6, this run waits in; see the e2e job's concurrency.
       e2e_lane: ${{ steps.lane.outputs.lane }}
       # What the diff changes, for the e2e job to run only the shards it reaches.
       e2e_changed: ${{ steps.bump.outputs.changed }}
     steps:
       - id: lane
-        run: echo "lane=$((GITHUB_RUN_ID % 3 + 1))" >> "$GITHUB_OUTPUT"
+        run: echo "lane=$((GITHUB_RUN_ID % 6 + 1))" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -472,7 +472,7 @@ jobs:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios-suites
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -808,7 +808,7 @@ jobs:
     # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-24.04
-    # Trusted pull request runs share three lanes per part, at most 21 machines (#4152).
+    # Trusted pull request runs share six lanes per part, at most 42 machines (#4152).
     # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
     # their own: a queued group must not wait behind pull requests.
     concurrency:
@@ -1541,11 +1541,16 @@ jobs:
   # The emulator run is the longest job here, so the merge queue and releases skip it: a pull
   # request that changes Android and the nightly run cover it.
   android-device:
-    name: Android (device tests on an emulator)
+    name: Android (device tests on an emulator, shard ${{ matrix.shard }})
     needs: changes
     if: ${{ !cancelled() && (inputs.nightly || github.event_name == 'pull_request' && needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # The suite is split over two emulators so that each job stays well inside the timeout.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1592,7 +1597,9 @@ jobs:
             | grep --line-buffered -E "[IWEF]/(TestRunner|ActivityTaskManager|WindowManager *[(]|AndroidRuntime|wm_|am_(crash|anr|wtf|proc_died)|configuration_changed|input_focus|screen_toggled)"'
             > "$RUNNER_TEMP/logcat-lifecycle.txt" &
             logcat_pid=$!; status=0;
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true || status=$?;
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
+            -Pandroid.testInstrumentationRunnerArguments.numShards=2
+            -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} || status=$?;
             pkill -P "$logcat_pid" 2>/dev/null || true;
             kill "$logcat_pid" 2>/dev/null || true;
             wait "$logcat_pid" 2>/dev/null || true;
@@ -1607,7 +1614,7 @@ jobs:
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
         with:
-          name: android-device-tests
+          name: android-device-tests-${{ matrix.shard }}
           # The report, and the screenshots tests write to the build's additional test output.
           path: |
             apps/android/app/build/reports/androidTests

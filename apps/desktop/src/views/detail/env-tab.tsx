@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Table } from '../../components/Table'
 import { useRequiredKubeContext } from '../../hooks/useKubeContext'
 import { t } from '../../i18n'
@@ -116,7 +116,7 @@ export function DeploymentEnvTab({
         if (cached) {
           console.warn('[workload-env] refresh failed; keeping cached data:', String(e))
         } else {
-          setError(String(e instanceof Error ? e.message : e))
+          setError(parseAtlasError(e).message)
         }
       })
 
@@ -145,7 +145,7 @@ export function DeploymentEnvTab({
       })
       .catch((e: unknown) => {
         if (cancelled) return
-        const error = String(e instanceof Error ? e.message : e)
+        const error = parseAtlasError(e).message
 
         setActionNotice(t('Could not load ConfigMap/Secret choices: {error}', { error }))
       })
@@ -211,7 +211,7 @@ export function DeploymentEnvTab({
         normalizedEnvDraft(selectedDraft),
       )
     } catch (e) {
-      setActionError(String(e instanceof Error ? e.message : e))
+      setActionError(parseAtlasError(e).message)
       setSavingKey(null)
 
       return

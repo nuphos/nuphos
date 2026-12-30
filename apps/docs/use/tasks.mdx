@@ -72,7 +72,7 @@ You see each step the agent takes in the chat as it works.
 - **Answer it:** when the agent needs a decision, a card waits under **Needs your input** in the chat and in your [Inbox](/use/inbox).
 - **Stop it:** select **Stop**. Stopping doesn’t undo commands that already ran.
 
-Risky actions wait for your approval — see [Approvals](/use/approvals).
+Risky actions wait for your approval unless the conversation is in Full Access — see [Approvals](/use/approvals).
 
 ## Call a Task by voice
 
@@ -200,21 +200,22 @@ When you archive a Task:
 
 Archiving a Bot also archives your direct chats with it. Unarchive either one to bring both back.
 
-### Tasks left idle
+### Unused Task folders
 
-By default, Nuphos archives a Task on its own when nobody has used it for a week. Its Triggers and its folder on the computer are cleaned up the same way. After you unarchive a Task, the idle clock starts over.
+On Linux and macOS computers, including ones you host yourself, the runtime removes a Task folder that has gone unused for seven days, including the files saved in it and its CLI logins. Folders you picked for a Task aren't touched.
 
-Bots aren’t archived for being idle, unless nobody ever sent them a message.
+### When the computer's disk is nearly full
 
-If you [run your own Nuphos server](/developers/self-host), set `AGENT_AUTO_ARCHIVE_IDLE_DAYS` on the backend to change how many idle days it waits. The default is 7, 0 turns it off, and the most is 365. With Helm, add it to `backend.extraEnv`. Docker Compose and Railway don't pass it on from `.env`, so add it to the `backend` service in `docker-compose.yml` or `.railway/railway.ts`.
+On Linux and macOS computers, including ones you host yourself, a runtime frees space while its disk is more than 80% full. From a Task folder that no process has used or changed for 6 hours, it removes what can be downloaded or built again: `node_modules` next to a lockfile, Cargo's `target` next to a `Cargo.toml`, and the download caches of npm, Bun, Cargo, Yarn, Electron, Puppeteer and Node.js. Tools installed globally and anything else inside hidden folders stay, apart from those caches. Directories that hold a git checkout or files git tracks stay, as do your other files and logins.
+
+Edits you made by hand inside a removed directory are lost. To carry on, ask the agent to install or build again, which needs the package registry to be reachable. Folders you picked for a Task aren't touched.
 
 ### Unarchive a Task or Bot
 
 <Steps>
   <Step title="Open Archived">
     Select **Archived** in the sidebar, or open **Settings** → **Archived**.
-    It lists the Bots and Tasks you archived, and those Nuphos archived for
-    being idle.
+    It lists the Bots and Tasks you archived.
   </Step>
   <Step title="Unarchive it">
     Select **Unarchive Task** next to the Task, or **Unarchive Bot** next to

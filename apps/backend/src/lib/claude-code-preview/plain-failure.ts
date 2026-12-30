@@ -12,6 +12,8 @@ export const AGENT_CLI_UNSTARTABLE_MESSAGE =
   "This runtime couldn't start on its computer. Switch this Bot to another runtime, or reinstall it there from its official installer, then resend your message."
 export const COMPACTION_THRASH_MESSAGE =
   'The agent stopped because its context kept filling up again right after being summarized, usually because of very large files or tool results. Ask it to read them in smaller parts, or start a new Task.'
+const CODEX_ACCOUNT_UNCHECKED_MESSAGE =
+  "Codex couldn't check your ChatGPT account. Resend your message. If it keeps failing, check this computer's network, proxy or VPN, and whether Codex works there on its own."
 const OPENCODE_START_COLLISION_MESSAGE =
   "OpenCode couldn't start, usually because several OpenCode sessions on this computer started at once and collided while preparing its local data. Resend your message; it usually works the second time. If it keeps failing, update OpenCode on that computer or switch this Bot to another runtime."
 
@@ -21,7 +23,7 @@ const OPENCODE_START_COLLISION_MESSAGE =
  * the agent's CLI gives up when even compacting the history would not fit.
  */
 const CONTEXT_TOO_LONG =
-  /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|conversation history too large to compact/iu
+  /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|too large to compact/iu
 /**
  * How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI;
  * OpenCode Go's region block (`This model is not available in your country`, relayed by
@@ -39,6 +41,12 @@ const MODEL_UNAVAILABLE =
  */
 const PROVIDER_UNREACHABLE =
   /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)|workspace routing discovery timed out)\b/u
+/**
+ * Codex could not look up the ChatGPT account before the turn. It drops the reason: ChatGPT may
+ * be unreachable or may have refused the request, so this is neither PROVIDER_UNREACHABLE nor a
+ * sign-in to renew.
+ */
+const CODEX_ACCOUNT_UNCHECKED = /\bworkspace routing discovery failed\b/u
 /**
  * Node's refusal to start the agent's CLI: missing, not executable, not a program (npm's
  * placeholder claude.exe before its postinstall ran, which Windows reports as UNKNOWN), or a
@@ -77,6 +85,10 @@ const said = (error: unknown, pattern: RegExp) => {
   return false
 }
 
+/** Either way Codex's lookup of the ChatGPT account's workspace fails. */
+export const codexAccountLookupFailed = (error: unknown) =>
+  said(error, /\bworkspace routing discovery (?:failed|timed out)\b/u)
+
 /**
  * A failure the user's own setup caused: a conversation too long for the model, a model the
  * endpoint does not serve, an agent CLI that cannot start, or a computer that cannot reach
@@ -101,6 +113,7 @@ export function plainTurnFailure(error: unknown): string | undefined {
   if (setup) return USER_SETUP_MESSAGE[setup]
   if (said(error, COMPACTION_THRASH)) return COMPACTION_THRASH_MESSAGE
   if (said(error, OPENCODE_START_COLLISION)) return OPENCODE_START_COLLISION_MESSAGE
+  if (said(error, CODEX_ACCOUNT_UNCHECKED)) return CODEX_ACCOUNT_UNCHECKED_MESSAGE
 
   // attachmentFailure's message already names the file and what to change.
   return error instanceof AppError && error.code === 'attachment_failed'

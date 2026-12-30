@@ -123,10 +123,10 @@ export async function personalSkillBundle(
   userId: string,
   botSessionId?: string,
 ): Promise<SkillBundle> {
-  const personal = await scopeBundle(personalSkillsScope(teamId, userId))
-
-  if (!botSessionId) return personal
-  const own = await botSkillBundle(teamId, userId, botSessionId)
+  const [personal, own] = await Promise.all([
+    scopeBundle(personalSkillsScope(teamId, userId)),
+    botSessionId ? botSkillBundle(teamId, userId, botSessionId) : null,
+  ])
 
   // Most Bots have no skills of their own, and then hold the personal bundle as it is.
   if (!own) return personal
@@ -145,13 +145,24 @@ export async function personalSkillBundle(
   return { revision: both(personal.revision, own.revision), read }
 }
 
-/** The skills that belong to `botSessionId`, or null when it has none. */
+/**
+ * The skills that belong to `botSessionId`, or null when it has none. With `maxWaitMs`, the
+ * cached ones when storage takes longer than that, or null when no sync has finished yet: the
+ * cache can then hold only some of them.
+ */
 export async function botSkillBundle(
   teamId: string,
   userId: string,
   botSessionId: string,
+  maxWaitMs?: number,
 ): Promise<SkillBundle | null> {
-  const own = await scopeBundle(botSkillsScope(teamId, userId, botSessionId))
+  const scope = botSkillsScope(teamId, userId, botSessionId)
+
+  await syncWithin(scope, maxWaitMs)
+  if (maxWaitMs !== undefined && isSkillsStoreConfigured()) {
+    if ((await getScopeSyncRevision(scope)) === null) return null
+  }
+  const own = await cachedBundle(scope)
 
   return own.revision === revisionOf([]) ? null : own
 }
@@ -160,14 +171,24 @@ const both = (personal: string, own: string) =>
   createHash('sha256').update(`${personal}:${own}`).digest('hex')
 
 async function scopeBundle(scope: string): Promise<SkillBundle> {
-  if (isSkillsStoreConfigured()) {
-    try {
-      await syncScope(scope)
-    } catch {
-      // Serve the last cached revision when the store is transiently unavailable.
-    }
-  }
+  await syncWithin(scope)
 
+  return cachedBundle(scope)
+}
+
+async function syncWithin(scope: string, maxWaitMs?: number): Promise<void> {
+  if (!isSkillsStoreConfigured()) return
+  try {
+    const synced = syncScope(scope)
+
+    // The sync goes on after the wait. The race also takes its later failure.
+    await (maxWaitMs === undefined ? synced : Promise.race([synced, Bun.sleep(maxWaitMs)]))
+  } catch {
+    // Serve the last cached revision when the store is transiently unavailable.
+  }
+}
+
+async function cachedBundle(scope: string): Promise<SkillBundle> {
   return bundleOf(
     `personal:${scope}`,
     String(await getScopeSyncRevision(scope)),

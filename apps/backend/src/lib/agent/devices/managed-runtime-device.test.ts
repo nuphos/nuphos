@@ -51,7 +51,7 @@ describe('the device a managed runtime joins as', () => {
     })
 
     expect((await listTeamBoxes('team-1')).map((device) => device.deviceId)).toEqual(['box-device'])
-    expect(await teamOrderingVcpus('team-1')).toBe(2)
+    expect(await teamOrderingVcpus('team-1', new Date(0))).toBe(2)
   })
 
   test('is claimed once by the join token minted for it', async () => {

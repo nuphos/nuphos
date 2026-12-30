@@ -12,15 +12,15 @@
 // - The team's skills, the runtime defaults and the MCP credential bridge, exactly as
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { lstatSync, mkdirSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
 import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { providerEnv } from './antigravity-provider.mjs'
+import { providerEnv, refuseSchedule } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
 import {
   copilotHeldCalls,
@@ -30,8 +30,11 @@ import {
   copilotRefusal,
 } from './copilot-session.mjs'
 import { hermesProfile } from './hermes-session.mjs'
+import { minimaxRegion } from './minimax-auth.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import {
+  allowOpenCode,
+  openCodeAllowed,
   openCodeBuild,
   openCodeConfig,
   openCodeEndpoint,
@@ -41,12 +44,15 @@ import {
   openCodePermissionReply,
   openCodeInitializeCache,
   openCodePermissions,
+  openCodeProjectConfig,
   openCodeRefusal,
   forgetOpenCodePrompt,
   openCodeTurnEvent,
+  openCodeUnchosenModel,
 } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
+import { nuphosProxyFetch } from './reply-images.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
 import { nuphosSessionHomeEnv } from './session-home.mjs'
 
@@ -140,6 +146,23 @@ function ompChannelCall(message) {
   return message
 }
 
+// Cursor refuses a folder it was not told to trust, and ACP has no way to ask. --trust also loads
+// that folder's hooks and MCP servers; its .cursor/cli.json permissions stay off. Releases before
+// 2026.05.16 have no --disable-project-configs, and no trust check either: they get neither.
+function cursorTrustFlags(env) {
+  const launch = cmdShell(env.NUPHOS_AGENT_EXECUTABLE || 'cursor-agent', ['--version'])
+  const { stdout } = spawnSync(launch.file, launch.args, {
+    env,
+    shell: launch.shell,
+    encoding: 'utf8',
+    timeout: 10_000,
+    windowsHide: true,
+  })
+  const version = /^\d{4}\.\d\d\.\d\d/.exec(stdout ?? '')?.[0]
+
+  return version && version < '2026.05.16' ? [] : ['--trust', '--disable-project-configs']
+}
+
 export const PROVIDERS = {
   grok: {
     name: 'Grok Build',
@@ -174,14 +197,17 @@ export const PROVIDERS = {
     toolSchemas: (env) => join(env.NUPHOS_AGENT_HOME, '.gemini', 'antigravity-cli', 'mcp'),
     // A Gemini API key or Google Cloud project the sign-in saved reaches only this process;
     // what the runtime's own environment sets wins.
-    home: (runtimeHome, _session, runtimeEnv) => ({
-      NUPHOS_AGENT_HOME: runtimeHome,
-      ...Object.fromEntries(
-        Object.entries(providerEnv(runtimeHome, runtimeEnv)).filter(
-          ([key]) => runtimeEnv[key] === undefined,
+    home: (runtimeHome, _session, runtimeEnv) => {
+      refuseSchedule(runtimeHome)
+      return {
+        NUPHOS_AGENT_HOME: runtimeHome,
+        ...Object.fromEntries(
+          Object.entries(providerEnv(runtimeHome, runtimeEnv)).filter(
+            ([key]) => runtimeEnv[key] === undefined,
+          ),
         ),
-      ),
-    }),
+      }
+    },
     // Reuse the existing first-prompt instruction path.
     instruct: null,
     // Keep separate Nuphos turns separate: native ACP treats overlapping prompts as steering.
@@ -193,20 +219,54 @@ export const PROVIDERS = {
   opencode: {
     name: 'OpenCode',
     command: ['opencode', 'acp'],
-    home: (providerHome, sessionHome, env, session, mcpServers) => ({
+    home: (providerHome, sessionHome, env, session, opened) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // Until the conversation allows the folder's own OpenCode settings.
+      ...(opened && !opened.ask ? {} : { OPENCODE_DISABLE_PROJECT_CONFIG: '1' }),
       // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
       // link in a conversation's home is often longer, so name the file it leads to (#8349).
       ...(process.platform === 'win32' && sessionHome && !env.OPENCODE_DB
         ? { OPENCODE_DB: join(providerHome, '.local', 'share', 'opencode', 'opencode.db') }
         : {}),
-      ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS, mcpServers),
+      ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS, opened?.mcpServers),
     }),
-    // The hidden skills and the MCP servers' rules are read when OpenCode starts: another list
-    // needs another process, and so does another directory, whose config the rules follow.
-    boundTo: (session, mcpServers, cwd) =>
-      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', mcpServers, mcpServers.length && cwd]),
-    // The servers' rules are written after the person's, so those are read first.
+    // What a session opens with that OpenCode only reads when it starts, so another value needs
+    // another process: the MCP servers' rules, the project settings and the hidden skills.
+    opened: (params, providerHome) => {
+      const cwd = params?.cwd ?? process.cwd()
+      return {
+        mcpServers: (params?.mcpServers ?? []).map((server) => server.name).sort(),
+        // The folder to ask about before the session's first prompt.
+        ask:
+          openCodeProjectConfig(cwd, providerHome) &&
+          !openCodeAllowed(providerHome, params?.sessionId ?? '', cwd)
+            ? cwd
+            : undefined,
+      }
+    },
+    allow: allowOpenCode,
+    unchosenModel: openCodeUnchosenModel,
+    // What an allowed folder's own settings choose. A session OpenCode opened before they were
+    // allowed keeps the person's defaults, so these are set on it each time it opens.
+    folderDefaults: async (env, { providerHome, runtimeEnv, cwd, readConfig }) => {
+      if (!openCodeProjectConfig(cwd, providerHome)) return undefined
+      const read = (extra) =>
+        readConfig(
+          env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
+          { ...env, OPENCODE_CONFIG_CONTENT: runtimeEnv.OPENCODE_CONFIG_CONTENT ?? '', ...extra },
+          cwd,
+        )
+      const [folder, person] = await Promise.all([
+        read(),
+        read({ OPENCODE_DISABLE_PROJECT_CONFIG: '1' }),
+      ])
+      const set = (key) => (folder?.[key] === person?.[key] ? undefined : folder?.[key])
+      return { model: set('model'), mode: set('default_agent') }
+    },
+    // Another directory needs another process too: its config the rules follow.
+    boundTo: (session, opened, cwd) =>
+      JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', opened, cwd]),
+    // The rules that ask are written after the person's, so those are read first.
     prepare: async (env, { runtimeEnv, session, mcpServers, cwd, readConfig }) => {
       const theirs = await readConfig(
         env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
@@ -231,6 +291,10 @@ export const PROVIDERS = {
     // Its `initialize` answer is kept, so only the session's own process starts: see
     // openCodeInitializeCache.
     cachedInitialize: true,
+    // OpenCode connects a session's MCP servers before it opens the session. 2.x connects them
+    // one at a time, so each one that never answers holds the session about 30 s more; 1.x is
+    // held about 60 s however many there are. See silentMcpServers.
+    probeMcp: true,
   },
   hermes: {
     name: 'Hermes Agent',
@@ -259,7 +323,7 @@ export const PROVIDERS = {
   cursor: {
     name: 'Cursor',
     // `cursor-agent`, not its shorter name `agent`, which other CLIs also install.
-    command: ['cursor-agent', 'acp'],
+    command: (env) => ['cursor-agent', ...cursorTrustFlags(env), 'acp'],
     // Its login as a file (cursor-login.mjs), not in a keychain every home shares.
     home: () => ({ AGENT_CLI_CREDENTIAL_STORE: 'file' }),
     // The login and settings: ~/.cursor on macOS, ~/.config/cursor elsewhere.
@@ -291,7 +355,12 @@ export const PROVIDERS = {
   minimax: {
     name: 'MiniMax Code',
     command: ['mcode', 'acp'],
-    home: () => ({}),
+    // The signed-in region: by itself the CLI may take the other one.
+    home: (providerHome) => {
+      const region = minimaxRegion(providerHome)
+
+      return region ? { MAVIS_REGION: region } : {}
+    },
     // Its login and sessions (minimax-login.mjs), under the OS home.
     shared: ['.minimax'],
     instruct: null,
@@ -397,8 +466,10 @@ export function sessionContext(params) {
   return context && typeof context === 'object' ? context : undefined
 }
 
-export function agentEnv(provider, context, runtimeEnv = process.env, mcpServers = []) {
-  const providerHome = runtimeEnv.NUPHOS_AGENT_HOME || runtimeEnv.HOME || homedir()
+const agentHome = (runtimeEnv) => runtimeEnv.NUPHOS_AGENT_HOME || runtimeEnv.HOME || homedir()
+
+export function agentEnv(provider, context, runtimeEnv = process.env, opened) {
+  const providerHome = agentHome(runtimeEnv)
   const env = Object.fromEntries(
     Object.entries(context?.env ?? {}).filter(
       ([key, value]) => SESSION_ENV.has(key) && typeof value === 'string',
@@ -421,7 +492,7 @@ export function agentEnv(provider, context, runtimeEnv = process.env, mcpServers
       sessionHome.NUPHOS_SESSION_HOME,
       runtimeEnv,
       context?.env,
-      mcpServers,
+      opened,
     ),
   }
 }
@@ -429,15 +500,19 @@ export function agentEnv(provider, context, runtimeEnv = process.env, mcpServers
 /** Links `path` in the conversation's home to the same path in the runtime's home. */
 function shareFromRuntimeHome(path, sessionHome, runtimeHome) {
   const link = join(sessionHome, path)
-  mkdirSync(join(runtimeHome, path), { recursive: true, mode: 0o700 })
+  const target = join(runtimeHome, path)
+  mkdirSync(target, { recursive: true, mode: 0o700 })
   mkdirSync(dirname(link), { recursive: true, mode: 0o700 })
+  const existing = lstatSync(link, { throwIfNoEntry: false })
+  if (existing && !existing.isSymbolicLink()) return // The conversation's own directory.
   try {
-    lstatSync(link)
-    return
-  } catch {}
+    if (realpathSync(link) === realpathSync(target)) return
+  } catch {} // Not linked yet, or the runtime it led to was removed.
   try {
+    // The conversation last ran on another runtime of this agent, with its own login.
+    if (existing) unlinkSync(link)
     // A junction on Windows, where a symlink needs Developer Mode or an administrator.
-    symlinkSync(join(runtimeHome, path), link, 'junction')
+    symlinkSync(target, link, 'junction')
   } catch (error) {
     // Unshared, the agent starts without the runtime's login there; the turn still runs.
     process.stderr.write(
@@ -612,15 +687,52 @@ export function failedMcpServer(error, servers) {
   )
 }
 
+// The HTTP MCP servers that leave a handshake unanswered for `timeoutMs`. Any answer, an error
+// too, and any quicker failure keep a server: the agent is done with those at once.
+async function silentMcpServers(servers, timeoutMs) {
+  const body = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'nuphos', version: '1' },
+    },
+  })
+  const silent = await Promise.all(
+    servers.map(async (server) => {
+      if (!server.url) return
+      const signal = AbortSignal.timeout(timeoutMs)
+      const headers = {
+        ...Object.fromEntries((server.headers ?? []).map(({ name, value }) => [name, value])),
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      }
+      try {
+        // The server's own first response is the answer: no redirect is followed, no body read.
+        const response = await nuphosProxyFetch(server.url, {
+          method: 'POST',
+          headers,
+          body,
+          signal,
+          redirect: 'manual',
+        })
+        await response.body?.cancel()
+      } catch {
+        if (signal.aborted) return server
+      }
+    }),
+  )
+  return silent.filter(Boolean)
+}
+
 // Worded and listed as the backend's MCP server notices (appendMcpServerNotices).
-function mcpServerNotice(prompt, names) {
+function mcpServerNotice(prompt, names, why) {
   const block = [
     '## Custom MCP servers',
     '',
-    ...names.map(
-      (name) =>
-        `- ${name} was not added: it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.`,
-    ),
+    ...names.map((name) => `- ${name} was not added: ${why}`),
   ].join('\n')
   return prompt ? `${prompt}\n\n${block}` : block
 }
@@ -674,10 +786,11 @@ export function runShim({
   input = process.stdin,
   output = process.stdout,
   runtimeEnv = process.env,
-  spawnAgent = (command, env, handoff) => {
+  spawnAgent = (command, env, handoff, cwd) => {
     const launch = cmdShell(command[0], command.slice(1))
 
     return spawn(launch.file, launch.args, {
+      cwd,
       env,
       stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
       shell: launch.shell,
@@ -693,6 +806,9 @@ export function runShim({
   // the agent has sent nothing for the session for `refusalQuietMs`.
   refusalPollMs = 1500,
   refusalQuietMs = 15_000,
+  // How long an MCP server has to answer before a `probeMcp` agent's session opens without it:
+  // the agent's own limit, so none it would have connected is left out.
+  mcpSilentMs = 30_000,
   readOpenCodeRefusal = openCodeRefusal,
   // OpenCode's merged config for a session's directory (spec.prepare).
   readOpenCodeConfig = openCodeConfig,
@@ -894,6 +1010,8 @@ export function runShim({
   let nextId = 0
   // A warm agent's channel for the session's env (agent-adopt.mjs), until a session takes it.
   let handoff
+  // Where the agent starts, when that is not the folder this process started in.
+  let folder
   // The throwaway session that warms it: true until the agent names it. Its updates are dropped.
   let warmSession
   let warming
@@ -936,6 +1054,7 @@ export function runShim({
           }
         : env,
       warm,
+      folder,
     )
     handoff = warm ? child.stdio[3] : undefined
     agent = child
@@ -1093,6 +1212,7 @@ export function runShim({
       const now = Date.now()
       const status = message.params.update.status
       if (kind === 'tool_call' && timing.firstToolCallAt === undefined) timing.firstToolCallAt = now
+      if (kind === 'agent_message_chunk') timing.said = message.params.update.content?.text
       if (
         (kind === 'tool_call' || kind === 'tool_call_update') &&
         status === 'in_progress' &&
@@ -1182,6 +1302,14 @@ export function runShim({
       refused.delete(message.id)
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
+      // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent. Only
+      // the provider's status goes in the error: the rest is reply text, which may hold the answer.
+      if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said) {
+        const status = /^Provider said: (HTTP \d{3})\b/mu.exec(timing.said)?.[1]
+        const at = status ? ` (${status})` : ''
+        const details = `Hermes could not finish this turn${at}. Its reply says why.`
+        message.error = { ...message.error, data: { details } }
+      }
       if (timing) {
         if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
         else if (message.error && !timing.error)
@@ -1354,8 +1482,8 @@ export function runShim({
     if (initializeIt && initialize) await request('initialize', initialize.params)
   }
 
-  // Gives the warm agent the session's env and cwd; false when it cannot take them.
-  const adopt = async (env, cwd) => {
+  // Gives the warm agent the session's env; false when it cannot take it.
+  const adopt = async (env) => {
     const channel = handoff
     handoff = undefined
     if (!channel) return false
@@ -1369,40 +1497,41 @@ export function runShim({
       })
       channel.on('error', () => {})
       channel.once('close', () => resolve(false))
-      channel.write(`${JSON.stringify({ env, cwd })}\n`)
+      channel.write(`${JSON.stringify(env)}\n`)
     })
   }
 
-  const openSession = async (message) => {
+  const openSession = async (message, settle) => {
+    const answer = settle ?? write
     const context = sessionContext(message.params)
     const { [SPAWN_ENV_META]: spawnEnv, ...openMeta } = message.params?._meta ?? {}
     // This process's own, which its credential bridge and skill sync read.
     if (spawnEnv) Object.assign(runtimeEnv, spawnEnv)
-    const servers = spec.boundTo
-      ? (message.params?.mcpServers ?? []).map((server) => server.name).sort()
-      : []
+    const opened = spec.opened?.(message.params, agentHome(runtimeEnv))
     const env =
-      context?.env || spawnEnv || servers.length
-        ? agentEnv(provider, context, runtimeEnv, servers)
+      context?.env || spawnEnv || opened
+        ? agentEnv(provider, context, runtimeEnv, opened)
         : undefined
     const cwd = message.params?.cwd
-    const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env, servers, cwd) ?? ''}`
+    const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env, opened, cwd) ?? ''}`
     if (env && (spawnEnv || bound !== boundHome)) {
       // The agent runs under the runtime's own env (a warmed one under the pool's), or
       // the previous actor's when a teammate now acts in the conversation; restart it
       // under this one's before it opens the session. The client already holds the
       // initialize answer.
       boundHome = bound
-      const ready = servers.length
+      const ready = spec.prepare
         ? await spec.prepare(env, {
             runtimeEnv,
             session: context?.env,
-            mcpServers: servers,
+            mcpServers: opened.mcpServers,
             cwd,
             readConfig: readOpenCodeConfig,
           })
         : env
-      if (!(await adopt(ready, cwd))) {
+      // Cursor trusts only the folder it started in: a warm agent cannot serve another one.
+      if (handoff && cwd && cwd !== process.cwd()) folder = cwd
+      if (folder || !(await adopt(ready))) {
         await start(ready)
         if (restarting) await restarting
         if (initialize) await request('initialize', initialize.params)
@@ -1420,7 +1549,7 @@ export function runShim({
     }
     const problem = await nuphosToolsProblem(params.mcpServers)
     if (problem)
-      return write({
+      return answer({
         jsonrpc: '2.0',
         id: message.id,
         error: {
@@ -1430,8 +1559,17 @@ export function runShim({
       })
     // An agent that has another name for a server gets the list the hook returns.
     params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
+    const silent = spec.probeMcp ? await silentMcpServers(params.mcpServers, mcpSilentMs) : []
+    if (silent.length) {
+      params.mcpServers = params.mcpServers.filter((server) => !silent.includes(server))
+      text = mcpServerNotice(
+        text,
+        silent.map((server) => server.name),
+        'it did not answer when the session opened. OpenCode connects MCP servers before it opens a session, so waiting for it would hold the session up.',
+      )
+    }
     if (params.sessionId) opening.add(params.sessionId)
-    transforms.set(message.id, async (reply) => {
+    const finishOpen = async (reply) => {
       // Opened again without each failed server in turn, which the instructions then name. Every
       // open drops one custom server, so there are at most as many as the session has.
       const dropped = []
@@ -1441,7 +1579,12 @@ export function runShim({
         dropped.push(failed.name)
         reply = { ...(await call(message.method, params)), id: message.id }
       }
-      if (dropped.length) text = mcpServerNotice(text, dropped)
+      if (dropped.length)
+        text = mcpServerNotice(
+          text,
+          dropped,
+          'it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.',
+        )
       opening.delete(params.sessionId)
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
@@ -1460,15 +1603,149 @@ export function runShim({
       const agentApi = {
         setSessionConfigOption: (options) => request('session/set_config_option', options),
       }
+      const folder =
+        opened && !opened.ask
+          ? await spec.folderDefaults?.(env, {
+              providerHome: agentHome(runtimeEnv),
+              runtimeEnv,
+              cwd,
+              readConfig: readOpenCodeConfig,
+            })
+          : undefined
+      // The conversation's own settings win over the folder's. A model that nobody chose and
+      // that only came back from the session's own report is not one of them.
+      const given = params._meta?.['ai.nuphos/runtimeDefaults']
+      const echoed =
+        folder?.model && given?.model === spec.unchosenModel(agentHome(runtimeEnv), sessionId)
+      const defaults = { ...folder, ...given, ...(echoed && { model: folder.model }) }
       const result = await nuphosApplyRuntimeDefaults(
         agentApi,
-        { ...params, sessionId },
+        { ...params, sessionId, _meta: { ...params._meta, 'ai.nuphos/runtimeDefaults': defaults } },
         reply.result,
       )
       rememberModel(sessionId, result?.configOptions)
+      if (opened && !given?.model)
+        spec.unchosenModel(agentHome(runtimeEnv), sessionId, currentModel(result?.configOptions))
+      if (opened)
+        folders.set(sessionId, {
+          message,
+          directory: opened.ask,
+          configOptions: result?.configOptions,
+          chosen: folders.get(sessionId)?.chosen ?? new Map(),
+          prompts: [],
+        })
       return { ...reply, result }
-    })
+    }
+    if (settle) internal.set(message.id, (reply) => void finishOpen(reply).then(settle))
+    else transforms.set(message.id, finishOpen)
     send({ ...message, params })
+  }
+
+  // How each session of an agent that reads settings from its folder was opened. `directory` is
+  // set while the conversation has not allowed the folder's own settings: prompts wait for a
+  // permission card and are never sent on until then, because OpenCode loads the folder's
+  // plugins on a prompt even with its project config disabled.
+  const folders = new Map()
+  const askProjectSettings = (sessionId, session, prompt) => {
+    session.prompts.push(prompt)
+    if (session.asked) return
+    session.asked = `nuphos-shim-${String(++nextId)}`
+    write(sessionState(sessionId, 'active'))
+    write({
+      jsonrpc: '2.0',
+      id: session.asked,
+      method: 'session/request_permission',
+      params: {
+        sessionId,
+        toolCall: {
+          toolCallId: session.asked,
+          title: "Use this folder's OpenCode settings",
+          kind: 'other',
+          rawInput: `This folder has its own OpenCode settings, which can run programs on this computer. Without your approval, OpenCode cannot be used in this folder in this conversation.\n\nFolder: ${session.directory}`,
+        },
+        options: [
+          { optionId: 'once', name: 'Allow', kind: 'allow_once' },
+          { optionId: 'reject', name: 'Deny', kind: 'reject_once' },
+        ],
+      },
+    })
+  }
+  // Answers the prompts that waited without running them.
+  const turnAway = (sessionId, session, stopReason, text) => {
+    session.asked = undefined
+    for (const prompt of session.prompts.splice(0)) {
+      if (text)
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId,
+            update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
+          },
+        })
+      write({ jsonrpc: '2.0', id: prompt.id, result: { stopReason } })
+    }
+    write(sessionState(sessionId, 'idle'))
+  }
+  // Restarts the agent for what the folder holds now, and opens the session again in it.
+  const reopen = async (sessionId, { message, chosen }) => {
+    const reply = await new Promise((settle, reject) =>
+      openSession(
+        {
+          ...message,
+          id: `nuphos-shim-${String(++nextId)}`,
+          method: 'session/resume',
+          params: { ...message.params, sessionId },
+        },
+        settle,
+      ).catch(reject),
+    )
+    if (reply.error) throw new Error(reply.error.message)
+    let { configOptions } = reply.result
+    // A new process starts from its own defaults, not from what this conversation chose.
+    for (const [configId, value] of chosen)
+      ({ configOptions } = await request('session/set_config_option', {
+        sessionId,
+        configId,
+        value,
+      }))
+    rememberModel(sessionId, configOptions)
+    // The folder's settings can change what there is to choose from.
+    if (configOptions)
+      write({
+        jsonrpc: '2.0',
+        method: 'session/update',
+        params: { sessionId, update: { sessionUpdate: 'config_option_update', configOptions } },
+      })
+  }
+  const runWaiting = (sessionId, session) => {
+    const [first, ...rest] = session.prompts.splice(0)
+    if (rest.length) queued.set(sessionId, rest)
+    sendPrompt(first)
+  }
+  const answerProjectSettings = async (sessionId, session, optionId) => {
+    session.asked = undefined
+    if (optionId !== 'once')
+      return turnAway(
+        sessionId,
+        session,
+        'end_turn',
+        // Only an automatic turn answers `reject`: nobody could see the card. A person's Deny
+        // arrives as a cancelled request.
+        optionId === 'reject'
+          ? "OpenCode did not run, because this folder's own OpenCode settings were not approved in this automatic turn. To let it run, send a message in this conversation and approve the request."
+          : "OpenCode did not run, because this folder's own OpenCode settings were not allowed. Your next message asks again.",
+      )
+    try {
+      spec.allow(agentHome(runtimeEnv), sessionId, session.directory)
+      await reopen(sessionId, session)
+      runWaiting(sessionId, session)
+    } catch (error) {
+      folders.set(sessionId, session)
+      for (const prompt of session.prompts.splice(0))
+        write({ jsonrpc: '2.0', id: prompt.id, error: { code: -32603, message: error.message } })
+      write(sessionState(sessionId, 'idle'))
+    }
   }
 
   const handle = async (message) => {
@@ -1479,6 +1756,10 @@ export function runShim({
       subagentAsks.delete(message.id)
       return void answerSubagent(asked, message.result?.outcome?.optionId)
     }
+    if (message.method === undefined)
+      for (const [sessionId, session] of folders)
+        if (session.asked === message.id)
+          return answerProjectSettings(sessionId, session, message.result?.outcome?.optionId)
     // What the agent would do without asking the conversation is answered here instead.
     const refusal = spec.refuse?.(message)
     if (refusal) return void refusal.forEach(write)
@@ -1563,6 +1844,8 @@ export function runShim({
       return
     }
     if (message.method === 'session/cancel') {
+      const waitingToRun = folders.get(sessionId)
+      if (waitingToRun?.asked) turnAway(sessionId, waitingToRun, 'cancelled')
       // A stop also ends the prompts and queued steers waiting behind the one it cancels.
       for (const waiting of queued.get(sessionId) ?? [])
         write({ jsonrpc: '2.0', id: waiting.id, result: { stopReason: 'cancelled' } })
@@ -1580,10 +1863,35 @@ export function runShim({
     }
     if (message.method === 'session/set_config_option' && !transforms.has(message.id))
       transforms.set(message.id, async (reply) => {
+        const session = folders.get(sessionId)
+        if (session) {
+          session.chosen.set(message.params.configId, message.params.value)
+          if (message.params.configId === 'model')
+            spec.unchosenModel(agentHome(runtimeEnv), sessionId, null)
+          // A model the folder's own settings add is unknown until they are allowed.
+          if (reply.error && session.directory)
+            return {
+              jsonrpc: '2.0',
+              id: message.id,
+              result: { configOptions: session.configOptions },
+            }
+        }
         rememberModel(sessionId, reply.result?.configOptions)
         return reply
       })
     if (message.method !== 'session/prompt') return send(message)
+    let folder = folders.get(sessionId)
+    // Settings can be added after the folder was opened: open it again without them, and ask.
+    if (
+      folder &&
+      !folder.directory &&
+      !prompting(sessionId) &&
+      spec.opened({ ...folder.message.params, sessionId }, agentHome(runtimeEnv)).ask
+    ) {
+      await reopen(sessionId, folder)
+      folder = folders.get(sessionId)
+    }
+    if (folder?.directory) return askProjectSettings(sessionId, folder, message)
     if (mcpWaiting.has(sessionId)) return void mcpWaiting.get(sessionId).prompts.push(message)
     if (spec.serialPrompts && prompting(sessionId)) {
       if (!queued.has(sessionId)) queued.set(sessionId, [])

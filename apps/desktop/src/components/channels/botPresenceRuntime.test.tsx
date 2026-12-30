@@ -5,6 +5,7 @@ import { test } from 'bun:test'
 import { failedReplyNotice } from './botPresenceRuntime'
 
 const noop = () => null
+const instance = (id: string) => ({ id, status: 'active' }) as never
 
 // #7045: a Bot's own chat said nothing when its reply failed; only the sidebar's mark did.
 const failed = (message: string | undefined, extra: object = {}) => ({
@@ -25,12 +26,20 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'The conversation is too long for the model',
     ],
     ['Conversation history too large to compact', 'The conversation is too long for the model'],
+    [
+      'Session too large to compact - context exceeds model limit even after stripping media',
+      'The conversation is too long for the model',
+    ],
     ['API Error: Unable to connect to API (ECONNRESET)', 'Couldn’t reach the model provider'],
     [
       '**Internal Error** (code: -32603)\nInternal error: Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly.\n> {"errorName":"APIError","service":"session"}',
       'Couldn’t reach the model provider',
     ],
     ['Internal error: workspace routing discovery timed out', 'Couldn’t reach the model provider'],
+    [
+      '**Internal Error** (code: -32603)\nInternal error\n> workspace routing discovery failed',
+      'Codex couldn’t check the ChatGPT account',
+    ],
     [
       'litellm.BadRequestError: Invalid model name passed in model=gpt-9 at https://llm.internal/v1',
       'The model isn’t available',
@@ -118,15 +127,40 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
   assert.equal(failedReplyNotice(failed('x'), false)?.kind, 'failed')
 })
 
-test("the Bot's owner can switch its runtime from the notice, unless the chat is too long", () => {
+test("the Bot's owner picks another runtime from the notice, unless the chat is too long", () => {
   let opened = 0
-  const notice = failedReplyNotice(failed('Authentication required'), true, () => opened++)
+  const here = { id: 'a', provider: 'codex' as const, label: 'A' }
+  const runtime = {
+    value: here,
+    options: [instance('a'), instance('b')],
+    onSelect: noop,
+    onSettings: () => {
+      opened++
+    },
+  }
+  const notice = (message: string, owned = true, control: typeof runtime = runtime) =>
+    failedReplyNotice(failed(message), owned, control)
 
-  assert.equal(notice?.action?.label, 'Switch runtime')
-  notice?.action?.run()
+  assert.equal(notice('Authentication required')?.pickRuntime, true)
+  assert.equal(notice('Authentication required', false)?.pickRuntime, undefined)
+  assert.equal(notice('prompt is too long')?.pickRuntime, undefined)
+  // Nothing to move to: the button leads to where one is added.
+  const alone = notice('Authentication required', true, { ...runtime, options: [instance('a')] })
+
+  assert.equal(alone?.pickRuntime, undefined)
+  assert.equal(alone?.action?.label, 'Manage computers and runtimes')
+  alone?.action?.run()
   assert.equal(opened, 1)
-  assert.equal(failedReplyNotice(failed('Authentication required'), false, noop)?.action, null)
-  assert.equal(failedReplyNotice(failed('prompt is too long'), true, noop)?.action, null)
+  // A runtime that is enabled but offline or signed out is nothing to move to either.
+  for (const local of [{ online: false }, { signedIn: false }]) {
+    const other = { id: 'b', status: 'active', local } as never
+
+    assert.equal(
+      notice('Authentication required', true, { ...runtime, options: [instance('a'), other] })
+        ?.pickRuntime,
+      undefined,
+    )
+  }
 })
 
 test('a resting, working or unreachable Bot gets no failure notice', () => {

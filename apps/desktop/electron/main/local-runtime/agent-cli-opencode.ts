@@ -1,3 +1,6 @@
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
+
 /** A private server, so the owner's own OpenCode background service is neither used nor started. */
 export const OPENCODE_AUTH_LIST = ['auth', 'list', '--standalone', '--format', 'json']
 
@@ -23,52 +26,68 @@ export function parseOpenCodeAuthList(output: string): { loggedIn: true; account
   return { loggedIn: true }
 }
 
-/** Whether `auth list` names a connected provider; undefined when it cannot be read, as from 1.x. */
-export function openCodeConnected(output: string): boolean | undefined {
+/** Whether `auth list` answered with its JSON list, which 1.x, printing its help, does not. */
+export function isOpenCodeList(output: string): boolean {
   try {
-    const integrations: unknown = JSON.parse(output)
-
-    if (Array.isArray(integrations))
-      return (integrations as { connections?: unknown[] }[]).some((integration) =>
-        Boolean(integration.connections?.length),
-      )
+    return Array.isArray(JSON.parse(output))
   } catch {
-    // A 1.x CLI, which prints its help instead.
+    return false
   }
-
-  return undefined
 }
 
 /**
- * The credentials `auth list` names, as OpenCode 2.x's `auth logout` takes them: each
- * integration's connections of the credential kind. Anything it cannot read names none.
+ * The logins OpenCode 2.x's database holds in this home. Read from the database itself: the
+ * provider list loads in parts, so a login missing from it may still be stored. Throws when no
+ * database here has a credential table, which confirms nothing.
  */
-export function openCodeCredentials(output: string): { integration: string; credential: string }[] {
-  try {
-    const integrations: unknown = JSON.parse(output)
+export async function storedCredentials(
+  agentHome: string,
+): Promise<{ id: string; integration?: string }[]> {
+  // Loaded here, not at the top: `nuphos agent` runs on any Node 22, and before 22.13 an import
+  // of node:sqlite would stop the whole computer runtime from starting.
+  const { DatabaseSync } = await import('node:sqlite')
+  const dir = path.join(agentHome, '.local', 'share', 'opencode')
+  let logins: { id: string; integration?: string }[] | undefined
 
-    if (!Array.isArray(integrations)) return []
+  for (const name of readdirSync(dir).filter((entry) => entry.endsWith('.db'))) {
+    const db = new DatabaseSync(path.join(dir, name), { readOnly: true })
 
-    return (integrations as { id?: unknown; connections?: unknown }[]).flatMap(
-      ({ id, connections }) =>
-        typeof id === 'string' && Array.isArray(connections)
-          ? (connections as { type?: unknown; id?: unknown }[]).flatMap((connection) =>
-              connection.type === 'credential' && typeof connection.id === 'string'
-                ? [{ integration: id, credential: connection.id }]
-                : [],
-            )
-          : [],
-    )
-  } catch {
-    return []
+    try {
+      if (db.prepare("select 1 from sqlite_master where name = 'credential'").get())
+        logins = [
+          ...(logins ?? []),
+          ...db
+            // Never the stored key itself.
+            .prepare('select id, integration_id from credential')
+            .all()
+            .map((row) => ({
+              id: String(row.id),
+              integration: row.integration_id == null ? undefined : String(row.integration_id),
+            })),
+        ]
+    } finally {
+      db.close()
+    }
   }
+  if (!logins) throw new Error('OpenCode keeps no readable logins here')
+
+  return logins
 }
 
-/** Removes one credential through a private server; off a terminal it must be named. */
-export const openCodeLogout = (integration: string, credential: string) => [
-  'auth',
-  'logout',
-  integration,
-  credential,
-  '--standalone',
-]
+/**
+ * The status of an OpenCode: always signed in, to its free models. 2.x's `auth list` is asked
+ * before its provider catalog has loaded and often names nothing, so the account is the provider
+ * of a stored login when there is one. 1.x prints no JSON, and names none.
+ */
+export async function openCodeStatus(
+  output: string,
+  agentHome: string,
+): Promise<{ loggedIn: true; account?: string }> {
+  const listed = parseOpenCodeAuthList(output)
+
+  if (!isOpenCodeList(output)) return listed
+  const stored = await storedCredentials(agentHome).catch(() => [])
+  const account = stored.find((login) => login.integration)?.integration
+
+  return account ? { loggedIn: true, account } : listed
+}

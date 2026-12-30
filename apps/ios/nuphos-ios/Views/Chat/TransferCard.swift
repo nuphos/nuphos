@@ -24,9 +24,18 @@ struct TransferCard: View {
     var references: AttachmentReferences?
     /// Uploaded files' sizes by name; a file with one is drawn as a wide tile.
     var sizes: [String: Int] = [:]
+    /// Names of the files the message already shows itself.
+    private var shownInline: [String] = []
 
-    init(groupId: String, fromUser: Bool, session: ChatSession, names: [String] = []) {
+    init(groupId: String, fromUser: Bool, session: ChatSession, names: [String] = [], shownInline: [String] = []) {
         self.init(groupIds: [groupId], fromUser: fromUser, names: names) { try await session.transferGroup($0) }
+        self.shownInline = shownInline
+    }
+
+    /// The files of `groups` a card draws: the ready ones, but for those the message shows itself.
+    static func files(of groups: [TransferDownloadGroup], besides shownInline: [String]) -> [TransferDownloadGroup.File] {
+        var shown = PhotoNames(shownInline)
+        return groups.flatMap(\.readyFiles).filter { shown.take($0.fileName) == nil }
     }
 
     /// `files`, when already read, are drawn from the first frame, so the card
@@ -83,7 +92,7 @@ struct TransferCard: View {
                 fetchFailed = true
                 return
             }
-            fetched = groups.flatMap(\.readyFiles)
+            fetched = Self.files(of: groups, besides: shownInline)
         }
         .task(id: files.map(\.id)) { await loadThumbnails() }
         // Also on the files arriving: a chip can be tapped before they load.

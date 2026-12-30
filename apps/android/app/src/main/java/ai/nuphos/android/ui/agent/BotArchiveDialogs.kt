@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTextButton
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.session.AgentStore
@@ -72,8 +72,8 @@ fun BotArchiveIssueDialog(store: AgentStore) {
         } },
         confirmButton = {
             Row {
-                if (leftArchived + leftUnknown > 0) TextButton(enabled = !busy, onClick = { store.restoreBotChats() }) { Text(stringResource(R.string.agent_restore_chats)) }
-                if (!restored && store.canArchiveBot(issue.botId)) TextButton(enabled = !busy, onClick = { store.archiveBot(issue.botId) }) {
+                if (leftArchived + leftUnknown > 0) NuphosTextButton(enabled = !busy, onClick = { store.restoreBotChats() }) { Text(stringResource(R.string.agent_restore_chats)) }
+                if (!restored && store.canArchiveBot(issue.botId)) NuphosTextButton(enabled = !busy, onClick = { store.archiveBot(issue.botId) }) {
                     Text(stringResource(if (busy) R.string.agent_working else R.string.try_again))
                 }
             }

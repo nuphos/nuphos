@@ -194,6 +194,12 @@ test('inline card scopes SVG ids, lazy-mounts lightbox, and supports zoom, short
 
     assert.ok(lightbox, 'clicking diagram opens fullscreen lightbox')
     assert.ok(zoomCallback, 'fullscreen claims Cmd/Ctrl zoom keys')
+    await act(() => new Promise((done) => setTimeout(done, 20)))
+    assert.ok(dom.document.activeElement === lightbox, 'focus rests on the dialog')
+    assert.equal(
+      lightbox.querySelectorAll('[tabindex]:not([tabindex="-1"], button, span)').length,
+      0,
+    )
 
     const inlineSvgId = preview.querySelector('svg')?.getAttribute('id')
     const lightboxSvgId = lightbox.querySelector('svg')?.getAttribute('id')
