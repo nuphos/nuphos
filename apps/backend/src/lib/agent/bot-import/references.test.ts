@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { strToU8, zipSync } from 'fflate'
 
 import { readBotBundle } from './archive'
+import { refusal } from './refusal.fixture'
 
 const bot = { key: 'scribe', name: 'Scribe', instructions: 'Write release notes.' }
 const bundle = (extra: object = {}) => ({
@@ -26,7 +27,7 @@ test.each([
   ['instructions', { instructions: 'Read {{file:missing.txt}} first.' }],
   ['a schedule prompt', { schedules: [routine('Write {{file: as it is.')] }],
 ])('a preview refuses %s that name a file the export lacks', async (_, extra) => {
-  await expect(read(bundle({ bots: [{ ...bot, ...extra }] }))).rejects.toMatchObject({
+  expect(await refusal(read(bundle({ bots: [{ ...bot, ...extra }] })))).toMatchObject({
     status: 400,
     code: 'missing_file_reference',
     message:
@@ -51,7 +52,7 @@ test.each([
     )
 
   expect((await of(8000)).manifest.bots).toHaveLength(1)
-  await expect(of(8001)).rejects.toMatchObject({
+  expect(await refusal(of(8001))).toMatchObject({
     code: 'import_text_too_long',
     message:
       'Instructions or a schedule prompt exceeds 8,000 characters once file paths are filled in. Shorten it, then export again.',

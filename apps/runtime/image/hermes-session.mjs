@@ -42,9 +42,9 @@ plugins:
   auto_update_check_hours: 0
 `
 
-/** The top-level `model:` block of a Hermes config, as written by `hermes config set`. */
+/** The top-level `model:` block of a Hermes config; its empty lines and comments belong to it. */
 export function modelBlock(config) {
-  return /^model:.*(?:\n[ \t].*)*/mu.exec(config)?.[0] ?? ''
+  return /^model:.*(?:\r?\n(?:[ \t#].*)?$)*/mu.exec(config)?.[0].trimEnd() ?? ''
 }
 
 function readIfPresent(file) {

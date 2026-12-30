@@ -17,8 +17,8 @@ struct TransferCard: View {
     let fromUser: Bool
     /// A group's files with fresh links: a conversation's or a chat's.
     let resolve: (String) async throws -> TransferDownloadGroup
-    /// Shown as plain chips once the files can no longer be fetched (the
-    /// transfer expired, or it belongs to someone else).
+    /// Kept as tiles that say why once the files cannot be read: the
+    /// transfer expired, or the read failed and can be tried again.
     var names: [String] = []
     /// The message's `[Image #N]` references to these files.
     var references: AttachmentReferences?
@@ -52,9 +52,22 @@ struct TransferCard: View {
 
     private let given: [TransferDownloadGroup.File]?
     @State private var fetched: [TransferDownloadGroup.File] = []
-    @State private var fetchFailed = false
+    @State private var fetchFailure: Failure?
+    /// Counts the reads the reader asked for.
+    @State private var attempt = 0
+    @State private var reading = false
     private var files: [TransferDownloadGroup.File] { given ?? fetched }
-    private var unavailable: Bool { given.map(\.isEmpty) ?? fetchFailed }
+    /// Why files are missing: gone for good, or a failure a retry may fix.
+    private enum Failure { case gone, unavailable }
+    private var failure: Failure? {
+        guard let given else { return fetchFailure }
+        return given.isEmpty ? .gone : nil
+    }
+    /// The names of the files that could not be read.
+    private var missing: [String] {
+        var shown = PhotoNames(files.map(\.fileName))
+        return names.filter { shown.take($0) == nil }
+    }
 
     @State private var opening: String?
     @State private var preview: URL?
@@ -78,21 +91,26 @@ struct TransferCard: View {
                 .fixedSize()
             }
             ForEach(others) { file in openButton(file) }
-            if unavailable {
-                ForEach(names, id: \.self) { name in chip(name, icon: "doc") }
-                if names.isEmpty { HintRow(text: "File expired — no longer available.", isError: false) }
+            if let failure {
+                ForEach(missing, id: \.self) { name in missingTile(name, failure) }
+                if names.isEmpty, files.isEmpty {
+                    HintRow(text: Self.reason(failure), onRetry: failure == .gone || reading ? nil : { attempt += 1 })
+                }
             }
             if failed {
                 HintRow(text: "Couldn't open the file. Try again.", isError: true)
             }
         }
-        .task {
+        .task(id: attempt) {
             guard given == nil else { return }
-            guard let groups = try? await fetch() else {
-                fetchFailed = true
-                return
-            }
-            fetched = Self.files(of: groups, besides: shownInline)
+            reading = true
+            defer { reading = false }
+            let (groups, errors) = await read()
+            // Scrolled away mid-read: the card reads again when it is back.
+            guard !Task.isCancelled else { return }
+            // A read that fails later keeps the files it already shows.
+            if errors.isEmpty || !groups.isEmpty { fetched = Self.files(of: groups, besides: shownInline) }
+            fetchFailure = errors.isEmpty ? nil : errors.allSatisfy(TransferDownloadGroup.isGone) ? .gone : .unavailable
         }
         .task(id: files.map(\.id)) { await loadThumbnails() }
         // Also on the files arriving: a chip can be tapped before they load.
@@ -209,7 +227,9 @@ struct TransferCard: View {
                 }
             }
         } else if let size = sizes[file.fileName], !file.isImage, !file.isVideo {
-            fileTile(file.fileName, size: size, busy: opening == file.id)
+            let type = (file.fileName as NSString).pathExtension.uppercased()
+            let bytes = Int64(size).formatted(.byteCount(style: .file))
+            fileTile(file.fileName, detail: type.isEmpty ? bytes : "\(type) · \(bytes)", busy: opening == file.id)
         } else {
             chip(file.fileName, icon: file.isVideo ? "play.rectangle.fill" : file.isImage ? "photo" : "doc", busy: opening == file.id)
         }
@@ -231,10 +251,27 @@ struct TransferCard: View {
         .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private func fileTile(_ name: String, size: Int, busy: Bool) -> some View {
-        let type = (name as NSString).pathExtension.uppercased()
-        let bytes = Int64(size).formatted(.byteCount(style: .file))
-        return HStack(spacing: 10) {
+    private static func reason(_ failure: Failure) -> String {
+        failure == .gone ? String(localized: "File expired — no longer available.") : String(localized: "Unavailable")
+    }
+
+    /// A file that could not be read keeps its name, and says why under it.
+    private func missingTile(_ name: String, _ failure: Failure) -> some View {
+        HStack(spacing: 8) {
+            fileTile(name, detail: Self.reason(failure), busy: failure == .unavailable && reading)
+                .accessibilityElement(children: .combine)
+            if failure == .unavailable {
+                DesignButton("Retry", image: "lucide-rotate-cw") { attempt += 1 }
+                    .font(Theme.Text.label.weight(.medium))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(reading)
+            }
+        }
+    }
+
+    private func fileTile(_ name: String, detail: String, busy: Bool) -> some View {
+        HStack(spacing: 10) {
             if busy {
                 ProgressView().controlSize(.small)
             } else {
@@ -243,7 +280,7 @@ struct TransferCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(Theme.Text.label.weight(.medium)).foregroundStyle(Theme.heading)
                     .lineLimit(1).truncationMode(.middle)
-                Text(verbatim: type.isEmpty ? bytes : "\(type) · \(bytes)")
+                Text(verbatim: detail)
                     .font(Theme.Text.caption).foregroundStyle(Theme.muted)
             }
         }
@@ -298,13 +335,19 @@ struct TransferCard: View {
 
     /// Every group; one that is gone drops out, and only all of them gone fails.
     private func fetch() async throws -> [TransferDownloadGroup] {
-        var groups: [TransferDownloadGroup] = []
-        var failure: Error?
-        for id in groupIds {
-            do { groups.append(try await resolve(id)) } catch { failure = error }
-        }
-        if groups.isEmpty, let failure { throw failure }
+        let (groups, errors) = await read()
+        if groups.isEmpty, let failure = errors.last { throw failure }
         return groups
+    }
+
+    /// The groups that could be read, and why the others could not.
+    private func read() async -> (groups: [TransferDownloadGroup], errors: [Error]) {
+        var groups: [TransferDownloadGroup] = []
+        var errors: [Error] = []
+        for id in groupIds {
+            do { groups.append(try await resolve(id)) } catch { errors.append(error) }
+        }
+        return (groups, errors)
     }
 }
 

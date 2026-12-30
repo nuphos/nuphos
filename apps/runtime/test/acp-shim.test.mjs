@@ -180,11 +180,12 @@ test('a session whose Nuphos tools cannot start fails to open, saying why', asyn
 
 test('a failed OpenCode session call says what OpenCode logged', async (t) => {
   // As `opencode acp` 1.19.6 logs a write its database refused, shortened; the second line
-  // names no cause.
+  // names no cause, the third one names a URL.
   const failed = String.raw`timestamp=2026-01-01T00:00:00.000Z level=ERROR run=1 message=failed ref=err_1 error="EffectDrizzleQueryError: Failed query: insert into \"session\" (\"id\") values (?)\nparams: made-up value`
   const logged = [
     `timestamp=2026-01-01T00:00:00.000Z level=INFO run=1 message=opening\n${failed}${String.raw` (cause: Cause([Fail(effect/sql/SqlError: Failed to execute statement (cause: effect/sql/SqlError/ConstraintError: Failed to execute statement (cause: SQLiteError: no \"session\" today)))]))" cause="EffectDrizzleQueryError: Failed query\n    at x"`}`,
     `${failed}" cause="EffectDrizzleQueryError"`,
+    `${failed} (cause: APIError: refused https://person:made-up-pass@x.test/v1?key=made-up-key)" cause="APIError"`,
   ]
   // As it answers then.
   const agent = `
@@ -215,6 +216,8 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       const open = () => call('session/new', { cwd: home, mcpServers: [] })
       const named = await open()
       const unnamed = await open()
+      const withUrl = await open()
+      const masked = 'APIError: refused https://[redacted]@x.test/v1?key=[redacted]'
 
       assert.equal(
         named.error.message,
@@ -222,9 +225,13 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       )
       assert.deepEqual(named.error.data, { service: 'session' })
       assert.equal(unnamed.error.message, 'Internal error: OpenCode service failure')
+      assert.equal(withUrl.error.message, `Internal error: OpenCode service failure: ${masked}`)
       assert.deepEqual(
         written.filter((chunk) => /OpenCode|timestamp=|made-up/u.test(chunk)),
-        ['acp-shim: OpenCode error: SQLiteError: no "session" today\n'],
+        [
+          'acp-shim: OpenCode error: SQLiteError: no "session" today\n',
+          `acp-shim: OpenCode error: ${masked}\n`,
+        ],
       )
     },
     agent,
@@ -2625,6 +2632,12 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     return void setTimeout(() => say({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } }), 5)
   }
   add('assistant', text.includes('use a tool') ? [{ type: 'tool' }] : [{ type: 'step-start' }])
+  const status = Number(/fail (\\d+)/.exec(text)?.[1])
+  if (status) {
+    history.at(-1).info.error = { name: 'APIError', data: { statusCode: status } }
+    // Not in the millisecond the next prompt is sent in.
+    return void setTimeout(() => say({ jsonrpc: '2.0', id: m.id, error: { code: -32603, message: 'Internal error: refused', data: { errorName: 'APIError' } } }), 5)
+  }
   open = m.id
 })
 `
@@ -2635,8 +2648,11 @@ const refusedThenRead = async (prompts) => {
     async ({ call }) => {
       await call('initialize', { protocolVersion: 1 })
       await call('session/new', session('Be Nuphos.'))
-      const say = (text) =>
-        call('session/prompt', { sessionId: 'ses_1', prompt: [{ type: 'text', text }] })
+      const say = (blocks) =>
+        call('session/prompt', {
+          sessionId: 'ses_1',
+          prompt: [blocks].flat().map((text) => ({ type: 'text', text })),
+        })
       for (const text of prompts) {
         const reply = await say(text)
         if (/answer|compact/u.test(text)) assert.equal(reply.result.stopReason, 'end_turn')
@@ -2670,6 +2686,42 @@ test('a refused opencode turn that ran a tool keeps its history', async () => {
 
   assert.equal(sent.length, 2)
   assert.match(sent[0], /use a tool$/u)
+})
+
+test('a prompt sent again after a 402 or 429 leaves one copy in OpenCode’s history', async () => {
+  for (const prompt of ['fail 402', 'fail 429']) {
+    const sent = await refusedThenRead([prompt, prompt, prompt])
+
+    assert.equal(sent.length, 2, 'the last try and the prompt that was not refused')
+    assert.match(
+      sent[0],
+      new RegExp(`Be Nuphos\\.[\\s\\S]*${prompt}$`, 'u'),
+      'it has the instructions',
+    )
+  }
+})
+
+test('a refused prompt stays in OpenCode’s history when a different one follows', async () => {
+  for (const prompt of ['fail 402', 'fail 429']) {
+    const sent = await refusedThenRead([prompt, 'answer'])
+
+    assert.equal(sent.length, 3)
+    assert.match(sent[0], new RegExp(`${prompt}$`, 'u'))
+  }
+})
+
+test('a refused prompt stays when the next try lacks what led it', async () => {
+  const again = 'fail 402'
+  const sent = await refusedThenRead([['HISTORY', again], again, again])
+
+  assert.equal(sent.length, 3, 'the one with the history, the last try and the answered one')
+  assert.match(sent[0], /HISTORY fail 402$/u)
+})
+
+test('a prompt sent again after another failure stays in OpenCode’s history', async () => {
+  const sent = await refusedThenRead(['fail 400', 'fail 400'])
+
+  assert.equal(sent.length, 3)
 })
 
 test('an opencode turn that answers is left alone', async () => {
@@ -2878,6 +2930,8 @@ rl.on('line', async (line) => {
 
 test('an OpenCode turn reports its model, retries and where its time went, before its first update and its answer', async () => {
   const watchers = []
+  const logged = []
+  const message = 'Rate limited for key sk-made-up-1234'
   await withShim(
     'opencode',
     async ({ call, outputs }) => {
@@ -2898,7 +2952,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
         type: 'session.status',
         properties: {
           sessionID: 's1',
-          status: { type: 'retry', attempt, message: 'Rate limited', next: 0 },
+          status: { type: 'retry', attempt, message, next: 0 },
         },
       })
       onEvent({ type: 'server.connected', properties: {} })
@@ -2942,7 +2996,13 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       assert.equal(first.model, 'provider/model-b')
       assert.equal(first.firstEventKind, 'agent_thought_chunk')
       assert.equal(first.retries, 3)
-      assert.equal(first.retryMessage, 'Rate limited')
+      assert.equal(first.retryMessage, message)
+      const retries = logged.filter((line) => line.startsWith('model request retry: '))
+      assert.equal(retries.length, 3)
+      assert.equal(
+        JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry.message,
+        'Rate limited for key [redacted]',
+      )
       assert.ok(first.promptToFirstEventMs >= 100)
       assert.equal(first.promptToFirstToolCallMs, undefined)
       assert.equal(end.model, 'provider/model-b')
@@ -2957,6 +3017,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
     TIMED_AGENT,
     undefined,
     {
+      log: (line) => logged.push(line),
       watchOpenCodeEvents: (endpoint, directory, onEvent) => {
         watchers.push({ endpoint, directory, onEvent })
         return () => {}
@@ -3056,6 +3117,76 @@ test('an OpenCode subagent’s permission request is asked under the session tha
       )
     },
     TIMED_AGENT,
+    undefined,
+    { watchOpenCodeEvents: watch },
+  ).finally(() => server?.close())
+})
+
+test('an OpenCode subagent’s output is reported as progress of the call that waits for it', async () => {
+  const agent = `
+const say = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/new') return say({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return say({ jsonrpc: '2.0', id: m.id, result: {} })
+  const update = { sessionUpdate: 'tool_call', toolCallId: 'task-1', title: 'task', kind: 'other', status: 'pending' }
+  say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update } })
+})
+`
+  const parents = { child: 's1', grandchild: 'child' }
+  let server
+  let watch
+  const listening = new Promise((resolve) => {
+    watch = (endpoint, directory, onEvent) => {
+      server = createServer((request, response) => {
+        const id = decodeURIComponent(request.url.split('?')[0].split('/')[2] ?? '')
+        response.end(JSON.stringify({ id, parentID: parents[id] }))
+      }).listen(endpoint.port, '127.0.0.1', () => resolve(onEvent))
+      return () => {}
+    }
+  })
+  await withShim(
+    'opencode',
+    async ({ call, input, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] }
+      input.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 'turn', method: 'session/prompt', params: prompt })}\n`,
+      )
+      const onEvent = await listening
+      const until = async (done) => {
+        for (let i = 0; i < 200 && !done(); i++)
+          await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      const reported = () =>
+        outputs.filter((m) => m.params?.update?.sessionUpdate === 'tool_call_update')
+      await until(() => outputs.some((m) => m.params?.update?.toolCallId === 'task-1'))
+
+      // The session's own output is already on ACP, and another session's is not its progress.
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 's1' } })
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 'unrelated' } })
+      onEvent({ type: 'message.part.delta', properties: { sessionID: 'grandchild' } })
+      await until(() => reported().length)
+      // Its further output is not reported again straight away.
+      onEvent({ type: 'message.part.updated', properties: { part: { sessionID: 'grandchild' } } })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+
+      assert.deepEqual(
+        reported().map(({ params }) => params),
+        [
+          {
+            sessionId: 's1',
+            update: {
+              sessionUpdate: 'tool_call_update',
+              toolCallId: 'task-1',
+              status: 'in_progress',
+            },
+          },
+        ],
+      )
+    },
+    agent,
     undefined,
     { watchOpenCodeEvents: watch },
   ).finally(() => server?.close())

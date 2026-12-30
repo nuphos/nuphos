@@ -275,7 +275,10 @@ class PeopleMentionFixtureDeviceTest {
         assertEquals(listOf("riley"), send().ids())
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Couldn't send the message").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("OK").performClick()
-        compose.waitUntil(10_000) { composer.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text == "@Riley Chen look" }
+        fun held() = composer.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+        // A timeout alone does not say what the composer held instead (#9135); the assertion below does.
+        runCatching { compose.waitUntil(10_000) { held() == "@Riley Chen look" } }
+        assertEquals("@Riley Chen look", held())
         failPosts = false
         assertEquals(listOf("riley"), send().ids())
     }

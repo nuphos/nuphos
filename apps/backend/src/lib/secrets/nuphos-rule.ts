@@ -10,6 +10,7 @@
 // a part that can restart at each position of a long run (a key-name suffix,
 // a URL scheme) is bounded, and the values, which only consume, are not.
 
+import { AWS_SECRET_BOUNDARY, AWS_SECRET_JOINT, AWS_SECRET_NAMES } from './aws-secret-names.ts'
 import { shannonEntropy } from './entropy.ts'
 import { namedKeys } from './named-keys.ts'
 import { percentViews } from './percent-view.ts'
@@ -54,12 +55,15 @@ const TOKEN_SHAPES: TokenShape[] = [
     arriving: arriving(['AKIA', 'ASIA'], '[0-9A-Z]', '{0,16}'),
   },
   // The secret key and session token have no shape of their own, so they are
-  // caught by the names AWS's CLI, SDKs and STS JSON print them under. Any
-  // number of backslashes may precede a quote, as in JSON encoded again.
+  // caught by their names.
   {
     kind: 'aws-secret',
     pattern: atTokenStart(
-      /(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]{40,})/dgi,
+      new RegExp(
+        String.raw`(?:${AWS_SECRET_NAMES.join('|')})${AWS_SECRET_JOINT}([a-z0-9/+=]{40,})`,
+        'dgi',
+      ),
+      AWS_SECRET_BOUNDARY,
     ),
     group: 1,
     arriving: null,

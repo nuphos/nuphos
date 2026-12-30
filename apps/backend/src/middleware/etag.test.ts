@@ -209,15 +209,15 @@ describe('jsonEtag', () => {
   })
 
   // Pins the wiring by source, like compression.test.ts: inside compression,
-  // and after the middleware that should record the 304.
-  test('is registered on the app inside compression and after analytics', () => {
+  // and after CORS, which every response passes.
+  test('is registered on the app inside compression and after CORS', () => {
     const src = readFileSync(join(import.meta.dir, '..', 'index-app.ts'), 'utf8')
     const at = (s: string) => src.indexOf(s)
 
     expect(at("app.use('*', jsonEtag())")).toBeGreaterThan(
       at("app.use('*', responseCompression())"),
     )
-    expect(at("app.use('*', jsonEtag())")).toBeGreaterThan(at("app.use('*', analyticsMiddleware)"))
+    expect(at("app.use('*', jsonEtag())")).toBeGreaterThan(at('cors({'))
     expect(at("app.use('*', responseCompression())")).toBeGreaterThan(-1)
   })
 })
