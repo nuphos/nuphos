@@ -325,7 +325,7 @@ enum LocalAgentTests {
         let presence = ComputerPresence.of(gone.local, devices: [])
         #expect(presence != .offline && presence != .online)
         #expect(SelectorBox.picker([gone], devices: []).map(\.offline) == [false])
-        #expect(RuntimeRemoval.description(for: gone)?.contains("is offline") == false)
+        #expect(!RuntimeRemoval.description(for: gone).contains("is offline"))
     }
 
     private static func detectsALocalAgentWhileItsComputerIsOffline() {

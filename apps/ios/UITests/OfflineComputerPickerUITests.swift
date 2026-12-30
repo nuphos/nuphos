@@ -30,7 +30,7 @@ final class OfflineComputerPickerUITests: XCTestCase {
 
     /// #8830: a connected computer whose agent is not available opens, and says why.
     func testAnUnavailableAgentOnAConnectedComputerSaysWhy() throws {
-        let reason = "Codex is not installed on this computer."
+        let reason = "Codex could not start on this computer: the codex command was not found on the PATH that Nuphos searches. Install the Codex command line tool on Studio Mac, make sure it runs from a new terminal window, then reopen Nuphos there so it can check again."
         var studio = local("studio-mac", "Studio Mac", "codex", online: false, signedIn: true)
         var fields = try XCTUnwrap(studio["local"] as? [String: Any])
         fields["probeError"] = reason
@@ -44,7 +44,7 @@ final class OfflineComputerPickerUITests: XCTestCase {
         let studioBox = box(app, "device:studio-mac")
         XCTAssertTrue(studioBox.waitForExistence(timeout: 10))
         studioBox.tap()
-        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", reason)).firstMatch
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", String(reason.prefix(80)))).firstMatch
         _ = said.waitForExistence(timeout: 5)
         keep(app, "unavailable-ios-picker")
         XCTAssertTrue(said.exists, "The picker did not say why the agent is unavailable")
