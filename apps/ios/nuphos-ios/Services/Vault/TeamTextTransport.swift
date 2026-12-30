@@ -148,7 +148,10 @@ nonisolated enum TeamTextTransport {
         ask.setValue("application/json", forHTTPHeaderField: "accept")
         let (data, response) = try await send(ask)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw Refused(status: status, body: data) }
+        guard (200..<300).contains(status) else {
+            await checkNotice(status, data)
+            throw Refused(status: status, body: data)
+        }
         guard let reply = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw URLError(.cannotParseResponse) }
         guard (reply["encryption"] as? [String: Any])?["state"] as? String ?? "off" != "off" else { return false }
         await TeamKeys.shared.markEncrypted(teamId)

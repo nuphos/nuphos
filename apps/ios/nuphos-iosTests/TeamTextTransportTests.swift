@@ -335,6 +335,23 @@ struct TeamTextTransportTests {
         }
     }
 
+    @Test func aRefusedTeamLookupAsksForTheSettingOnce() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        try await signedIn {
+            Backend.stateCode = 403
+            Backend.state = #"{"error":{"code":"ai_consent_required"}}"#
+            let code = try await call("POST", "conversations/s-1/steer", #"{"messageId":"m","text":"plain"}"#).code
+            #expect(code == 403 && asked == 1 && onlyAsked)
+            asked = 0
+            await #expect(throws: SSEClient.Failure.self) {
+                for try await _ in events(#"{"id":"s-1","teamId":"\#(Self.team)","messages":[]}"#) {}
+            }
+            #expect(asked == 1 && onlyAsked)
+        }
+    }
+
     @Test func otherRequestsPassUntouched() async throws {
         try await signedIn {
             Backend.reply = #"{"text":"\#(try sealed("words"))"}"#
