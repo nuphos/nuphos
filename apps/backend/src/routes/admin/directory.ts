@@ -74,7 +74,8 @@ export function registerAdminDirectoryRoutes(router: AdminRouter) {
   })
 
   router.handle('admin.directory.teams.delete', async (c) => {
-    const teamId = c.req.param('id')
+    // Boxes store the id in lowercase and are matched exactly; the team is found in either case.
+    const teamId = c.req.param('id').toLowerCase()
     const result = await deleteTeamWithBoxes(teamId, () =>
       deleteTeamForAdmin(teamId, stopTeamTurns),
     )
