@@ -91,6 +91,26 @@ test('a container handed a join token runs the CLI host instead, as a Box does',
   assert.equal(existsSync(keyFile), false)
 })
 
+test('a joined container starts with memory protection off and keeps the setting an owner saved', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nuphos-home-'))
+  const bundle = mkdtempSync(join(tmpdir(), 'nuphos-agent-'))
+  const setting = join(home, '.local/share/nuphos/agent/memory-protection.json')
+  const env = { HOME: home, NUPHOS_JOIN_TOKEN: 'nbj_token', NUPHOS_LOCAL_RUNTIME_DIR: bundle }
+
+  writeFileSync(
+    join(bundle, 'host.mjs'),
+    'import { writeSync } from "node:fs"\nwriteSync(3, "{}")',
+  )
+  start(env, home)
+  assert.deepEqual(JSON.parse(readFileSync(setting, 'utf8')), { enabled: false })
+
+  const saved = '{"enabled":true,"stopDocker":false}'
+
+  writeFileSync(setting, saved)
+  start(env, home)
+  assert.equal(readFileSync(setting, 'utf8'), saved)
+})
+
 test('back on the direct path, the credential of an earlier join is dropped', () => {
   const home = mkdtempSync(join(tmpdir(), 'nuphos-home-'))
   const credential = join(home, '.local/share/nuphos/agent/device-credential.json')
