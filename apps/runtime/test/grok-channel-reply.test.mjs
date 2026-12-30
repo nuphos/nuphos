@@ -103,7 +103,10 @@ test('Grok’s other calls are passed on as they are', async () => {
     'nuphos-tools__channel_post',
   ])
 
-  for (const { title, rawInput } of calls) assert.equal(title, rawInput.tool_name)
+  for (const { title, rawInput, name } of calls) {
+    assert.equal(title, rawInput.tool_name)
+    assert.equal(name, undefined)
+  }
 })
 
 test('a later open without our tools server recognizes no earlier name', async () => {
@@ -112,5 +115,8 @@ test('a later open without our tools server recognizes no earlier name', async (
     [[TOOLS_SERVER], []],
   )
 
-  for (const { title, rawInput } of calls) assert.equal(title, rawInput.tool_name)
+  for (const { title, rawInput, name } of calls) {
+    assert.equal(title, rawInput.tool_name)
+    assert.equal(name, undefined)
+  }
 })
