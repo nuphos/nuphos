@@ -64,10 +64,12 @@ def seed():
     token = api('/auth/email/verify-code', {'email': EMAIL, 'code': code})['token']
     join = compose('exec', '-T', 'backend', 'nuphos-admin', 'join-token', '--team', team)
     os.environ['NUPHOS_JOIN_TOKEN'] = re.search(r'nbj_[A-Za-z0-9_-]{20,}', join).group(0)
-    # The image's computer mode ships without the panel job that runs Board runners; add it for this test.
+    # The runtime image's bundled computer agent predates the job that runs Board runners; use the current one.
+    agent = os.path.abspath(os.path.join(os.environ['E2E_OUT'], '..', 'agent'))
+    os.makedirs(agent, exist_ok=True)
+    sh('sh', '-c', f'curl -fsSL https://github.com/nuphos/nuphos/releases/download/cli-v0.43.3/nuphos-agent-linux-x64.tar.gz | tar -xz -C {agent} && chmod -R a+rX {agent}')
     with open('deploy/compose/docker-compose.override.yml', 'w') as f:
-        f.write('services:\n  runtime:\n    volumes:\n'
-                '      - ../../apps/runtime/image/panel-job.mjs:/opt/nuphos-agent/panel-job.mjs:ro\n')
+        f.write(f'services:\n  runtime:\n    volumes:\n      - {agent}:/opt/nuphos-agent:ro\n')
     compose('up', '-d', 'runtime')
     wait('the runtime to join', lambda: any(r.get('local', {}).get('online') for r in
          api(f'/teams/{team}/agent-runtimes', token=token)['runtimes']), 420)
