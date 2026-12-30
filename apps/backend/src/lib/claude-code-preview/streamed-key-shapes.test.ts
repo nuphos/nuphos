@@ -699,11 +699,29 @@ test('a named value is replaced when a tool call splits it or its name', () => {
 })
 
 test('a name in the middle of a longer word does not name a value, however it is split', () => {
-  const whole = `xaws_secret_access_key = ${body(60)} done`
+  const whole = `xsecretaccesskey = ${body(60)} done`
 
   expect(redactTokenShapesSync(whole)).toBe(whole)
   for (const size of [1, 2, 3, 4, 7, 11])
     expect(streamed(whole.match(new RegExp(`[^]{1,${String(size)}}`, 'g')) ?? [])).toBe(whole)
+})
+
+test.each([
+  'R2_SECRET_ACCESS_KEY=',
+  'JOURNAL_AWS_SECRET_ACCESS_KEY=',
+  'NUPHOS_FILE_TRANSFER_S3_SECRET_ACCESS_KEY=',
+  'TF_VAR_secret_access_key = ',
+  'MY_SESSION_TOKEN=',
+  '{"name":"AWS_SECRET_ACCESS_KEY","value":"',
+  '- name: AWS_SECRET_ACCESS_KEY\n  value: ',
+  'deploy --secret-access-key ',
+])('a value after %j is replaced however it is split', (name) => {
+  const whole = `${name}${body(44)} done`
+  const shown = `${name}[REDACTED:aws-secret] done`
+
+  expect(redactTokenShapesSync(whole)).toBe(shown)
+  for (const size of [1, 2, 3, 4, 7, 11, 64])
+    expect(streamed(whole.match(new RegExp(`[^]{1,${String(size)}}`, 'g')) ?? [])).toBe(shown)
 })
 
 test('words that begin like a key neither wait for the end of a tool call nor change what follows', () => {
