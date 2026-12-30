@@ -107,5 +107,27 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         (await readChannelMessages(channel, bot, owner, false, { before: 2, limit: 1 })).messages,
       ).toMatchObject([{ uploads: ['screenshot'] }])
     })
+
+    // The runtime refuses a prompt over 1 MiB, and a refused wake leaves its posts unread: one
+    // such post carried whole would fail this wake and every later one.
+    test('a wake names a post too long to carry, and the Bot reads it whole', async () => {
+      const long = `start ${'x'.repeat(1_200_000)} end`
+
+      await post('before it')
+      await post(long)
+      await post('after it')
+      const shown = await wake()
+
+      expect(shown.length).toBeLessThan(100_000)
+      expect(shown).toContain('before it')
+      expect(shown).toContain('after it')
+      expect(shown).toContain(`"index": ${String(count - 2)}`)
+      expect(shown).toContain(`call channel_read with before ${String(count - 1)} and limit 1`)
+      const channel = (await agentConversations().findOne({ sessionId: channelId }))!
+      const history = { before: count - 1, limit: 1 }
+      const { messages } = await readChannelMessages(channel, bot, owner, false, history)
+
+      expect(messages[0]?.text).toContain(long)
+    })
   },
 )

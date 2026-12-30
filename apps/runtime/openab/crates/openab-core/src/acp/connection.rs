@@ -1103,8 +1103,10 @@ impl AcpConnection {
 
         // Restoring a session does everything opening one does (auth, skills, MCP servers, the
         // model list) plus reading its transcript, so it gets at least the same budget.
+        // `initialize` waits on the agent's cold start, which a loaded disk stretches well
+        // past an ordinary request.
         let timeout_secs = match method {
-            "session/new" | "session/load" | "session/resume" => 120,
+            "initialize" | "session/new" | "session/load" | "session/resume" => 120,
             _ => 30,
         };
         let resp = tokio::time::timeout(std::time::Duration::from_secs(timeout_secs), rx)

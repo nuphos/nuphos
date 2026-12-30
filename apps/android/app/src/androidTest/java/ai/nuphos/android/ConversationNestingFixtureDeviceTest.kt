@@ -107,6 +107,7 @@ class ConversationNestingFixtureDeviceTest {
         AgentConversation("shared", "A", "Synthetic shared chat", isOwner = false))
 
     private fun render(rows: List<AgentConversation> = defaultRows, first: String = "Synthetic parent") {
+        var readsBefore = 0
         compose.runOnIdle {
             AiAccess.grant(token)
             store = AgentStore(token, compose.activity)
@@ -114,6 +115,7 @@ class ConversationNestingFixtureDeviceTest {
             store.acceptMemberships(listOf(Team("A", "Fixture A"), Team("B", "Fixture B")))
             state(store, "phase").value = AgentStore.Phase.Loaded
             state(store, "conversations").value = rows
+            readsBefore = store.loadGeneration
             val auth = AuthSession(app, app.tokenStore)
             AuthSession::class.java.getDeclaredField("token").also { it.isAccessible = true }.set(auth, token)
             compose.activity.setContent {
@@ -129,6 +131,8 @@ class ConversationNestingFixtureDeviceTest {
             }
         }
         waitText(first)
+        // The page refreshes the list when it resumes. A late answer would overwrite what a test sets next.
+        compose.waitUntil(5_000) { store.loadGeneration > readsBefore && !store.isRefreshing }
     }
     private fun waitText(text: String) { compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
 

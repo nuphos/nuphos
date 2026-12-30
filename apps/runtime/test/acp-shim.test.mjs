@@ -990,6 +990,21 @@ rl.on('line', (line) => {
 })
 `
 
+// Opens with whatever MCP servers it is given, and answers a prompt with it.
+const ECHOING_MCP_AGENT = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const opens = []
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new') opens.push(m.params.mcpServers.map((s) => s.name))
+  const result = m.method === 'initialize' ? { protocolVersion: 1, agentCapabilities: {} }
+    : m.method === 'session/new' ? { sessionId: 's1', opens }
+    : { stopReason: 'end_turn', prompt: m.params.prompt }
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
+})
+`
+
 const createHashHex = (text) => createHash('sha256').update(text).digest('hex').slice(0, 8)
 
 const mcpServer = (name) => ({
@@ -1032,6 +1047,66 @@ test('dsh opens the session once more without the MCP server that failed, and na
     FAILING_MCP_AGENT,
   )
 })
+
+// A proxy moves the probe to node:http; a server on this computer is still reached directly.
+for (const proxy of [undefined, 'http://127.0.0.1:9'])
+  test(`OpenCode opens a session without an MCP server that never answers, and names it (${proxy ? 'proxy' : 'no proxy'})`, async (t) => {
+    const inherited = process.env.HTTP_PROXY
+    if (proxy) process.env.HTTP_PROXY = proxy
+    t.after(() => {
+      if (inherited === undefined) delete process.env.HTTP_PROXY
+      else process.env.HTTP_PROXY = inherited
+    })
+    const authorizations = new Set()
+    const backend = createServer((request, response) => {
+      authorizations.add(request.headers.authorization)
+      if (request.url === '/silent') return
+      if (request.url === '/expired') return response.writeHead(401).end('{}')
+      if (request.url === '/moved') return response.writeHead(307, { location: '/silent' }).end()
+      // A Streamable HTTP server may answer on an event stream it keeps open.
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.write('event: message\ndata: {}\n\n')
+    })
+    await new Promise((resolve) => backend.listen(0, '127.0.0.1', resolve))
+    t.after(() => {
+      backend.closeAllConnections()
+      backend.close()
+    })
+    const at = (name, path) => ({
+      type: 'http',
+      name,
+      url: `http://127.0.0.1:${backend.address().port}/${path}`,
+      headers: [{ name: 'Authorization', value: 'Bearer token' }],
+    })
+    await withShim(
+      'opencode',
+      async ({ call }) => {
+        await call('initialize', { protocolVersion: 1 })
+        // An error or a redirect is an answer, and so is a refused connection: none of them is a
+        // server that stays silent.
+        const reply = await call('session/new', {
+          ...session('Be Nuphos.'),
+          mcpServers: [
+            at('Magnolia', 'silent'),
+            at('Linear', 'ok'),
+            at('Expired', 'expired'),
+            at('Moved', 'moved'),
+            { type: 'http', name: 'Refused', url: 'http://127.0.0.1:9/mcp', headers: [] },
+          ],
+        })
+        assert.deepEqual(reply.result.opens, [['Linear', 'Expired', 'Moved', 'Refused']])
+        assert.deepEqual([...authorizations], ['Bearer token'])
+        const first = await call('session/prompt', {
+          sessionId: reply.result.sessionId,
+          prompt: [{ type: 'text', text: 'hi' }],
+        })
+        assert.match(first.result.prompt[0].text, /- Magnolia was not added: it did not answer /u)
+      },
+      ECHOING_MCP_AGENT,
+      undefined,
+      { mcpSilentMs: 500 },
+    )
+  })
 
 test('dsh resumes a session without a failed MCP server whose name it rewrote', async () => {
   await withShim(
@@ -3510,4 +3585,55 @@ test('uses host HOME for session homes while pinning provider config to NUPHOS_A
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+// Hermes 0.23.1 streams why a turn failed as reply text, after any partial answer, then fails it with
+// no reason. The prompt stands for that last chunk.
+const FAILING_HERMES = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
+const say = (text) => write({ method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } })
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method !== 'session/prompt')
+    return write({ id: m.id, result: m.method === 'session/new' ? { sessionId: 's1' } : {} })
+  say('Half an answer.')
+  say(m.params.prompt.at(-1).text)
+  write({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'admitted_turn_failed' } } })
+})
+`
+
+test('a failed Hermes turn names the provider status, without quoting the reply', async () => {
+  await withShim(
+    'hermes',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      for (const [said, at] of [
+        [
+          '\n\nThe request timed out.\n\nProvider said: HTTP 429: cancelled\n\nResend it.',
+          ' (HTTP 429)',
+        ],
+        ['Something went wrong.', ''],
+      ]) {
+        const answer = await call('session/prompt', {
+          sessionId: 's1',
+          prompt: [{ type: 'text', text: said }],
+        })
+
+        assert.deepEqual(answer.error, {
+          code: -32603,
+          message: 'Internal error',
+          data: { details: `Hermes could not finish this turn${at}. Its reply says why.` },
+        })
+      }
+      const recorded = outputs.flatMap(
+        (message) => message.params?.update?._meta?.['ai.nuphos/turnTiming']?.error ?? [],
+      )
+
+      assert.deepEqual(recorded, [{ message: 'Internal error' }, { message: 'Internal error' }])
+    },
+    FAILING_HERMES,
+  )
 })
