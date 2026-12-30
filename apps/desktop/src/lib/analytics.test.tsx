@@ -144,23 +144,17 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   assert.ok(names().includes('renderer_error'))
   assert.ok(!names().includes('$exception'), JSON.stringify(names()))
 
-  // An unbound cloud account page: the identifiers in the backend's error text
-  // stay out of the event.
-  analytics.trackError({
-    source: 'toast',
-    phase: 'api_error',
-    message: 'Cloud account unavailable',
-    description: 'account 123456789012 is not bound; arn:aws:iam::123456789012:role/Example',
-  })
+  // What the failure says is not sent, only where it happened and its type.
+  analytics.trackError(
+    { source: 'toast', phase: 'fallback', message: 'Made-up title', description: 'made-up detail' },
+    new TypeError('made-up cause'),
+  )
   await settle()
   const rendererErrors = events.filter((event) => event.event === 'renderer_error')
 
   assert.equal(rendererErrors.length, 2)
-  assert.ok(
-    !JSON.stringify(rendererErrors).includes('123456789012'),
-    JSON.stringify(rendererErrors),
-  )
-  assert.match(JSON.stringify(rendererErrors.at(-1)), /account \[redacted_id\] is not bound/)
+  assert.doesNotMatch(JSON.stringify(rendererErrors), /Request failed|[Mm]ade-up/)
+  assert.match(JSON.stringify(rendererErrors.at(-1)), /"cause_type":"TypeError"/)
 
   // Debugging telemetry skips person processing; product events keep it.
   analytics.track('agent_end_effects_deferred', { stream_id: 'st1' })
