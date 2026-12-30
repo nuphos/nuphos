@@ -133,7 +133,7 @@ function codebuddyChannelCall(message) {
     call?._meta?.['codebuddy.ai/toolName'] === 'DeferExecuteTool' &&
     CHANNEL_TOOLS.some((tool) => call.rawInput?.toolName === `mcp__nuphos-tools__${tool}`)
   ) {
-    call.name = call.rawInput.toolName
+    call.name = call.title = call.rawInput.toolName
     call.rawInput = call.rawInput.params
   }
   return message

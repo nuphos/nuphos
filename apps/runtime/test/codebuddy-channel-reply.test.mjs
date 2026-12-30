@@ -35,8 +35,8 @@ test('CodeBuddy’s channel calls reach the backend as the tool and its input', 
   )
 
   assert.deepEqual(
-    calls.map(({ name, rawInput }) => ({ name, rawInput })),
-    tools.map((name) => ({ name, rawInput: { channelId: 'c1' } })),
+    calls.map(({ name, title, rawInput }) => ({ name, title, rawInput })),
+    tools.map((name) => ({ name, title: name, rawInput: { channelId: 'c1' } })),
   )
 })
 
