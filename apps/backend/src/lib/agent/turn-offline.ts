@@ -1,6 +1,7 @@
 import { config } from '@/config'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { agentHostAway } from '@/lib/claude-code-preview/openab-acp-connect'
+import { OpenAbConnectionLostError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { AppError } from '@/lib/errors'
 
 import type { AgentConversation } from './db'
@@ -13,6 +14,19 @@ const OFFLINE_GRACE_MS = config.agent.turnOfflineGraceMs
 /** Whether `message` has waited on its computer for less than the grace. */
 export const withinOfflineGrace = (message: PendingUserMessage) =>
   Date.now() - Date.parse(message.offlineSince ?? new Date().toISOString()) < OFFLINE_GRACE_MS
+
+/**
+ * Since when a send has waited for its computer, when the connection closed before its prompt
+ * (`lostBeforePrompt`, the only `runtime_offline` with that cause) and the grace has not passed.
+ */
+export const lostSendSince = (error: unknown, message?: PendingUserMessage) =>
+  message &&
+  error instanceof AppError &&
+  error.code === 'runtime_offline' &&
+  error.cause instanceof OpenAbConnectionLostError &&
+  withinOfflineGrace(message)
+    ? (message.offlineSince ?? new Date().toISOString())
+    : undefined
 
 export const reconnecting = (error: unknown, message: PendingUserMessage) =>
   agentHostAway(error) && withinOfflineGrace(message)
