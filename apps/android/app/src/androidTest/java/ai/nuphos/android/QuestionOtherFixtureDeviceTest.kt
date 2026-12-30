@@ -129,21 +129,23 @@ class QuestionOtherFixtureDeviceTest {
         compose.onNodeWithTag("bot-question-other").performClick()
         onlyWords()
         compose.onNodeWithTag("bot-question-answer").performTextInput("After QA signs off")
-        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
         onlyReason()
         compose.onNodeWithTag("bot-question-dismiss-reason").performTextInput("Shipped by hand")
-        // Dismiss, then Other…: what was typed in each is still there.
-        compose.onNodeWithTag("bot-question-other").performClick()
+        // Cancel returns to Other…: what was typed in each is still there.
+        compose.onNodeWithText("Cancel").performClick()
         onlyWords()
         compose.onNodeWithTag("bot-question-answer").assertTextContains("After QA signs off")
         artifact("inbox-other-open")
-        compose.onNodeWithTag("bot-question-dismiss").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
         onlyReason()
         compose.onNodeWithTag("bot-question-dismiss-reason").assertTextContains("Shipped by hand")
         artifact("inbox-dismiss-open")
         compose.runOnIdle { dark = true }
         artifact("inbox-dismiss-open-dark")
-        compose.onNodeWithTag("bot-question-other").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         onlyWords()
         artifact("inbox-other-open-dark")
         compose.runOnIdle { assertEquals(emptyList<String>(), sent) }

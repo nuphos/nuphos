@@ -223,7 +223,7 @@ internal fun DecisionPage(
                                         }
                                     }
                                 }
-                                if (entry.other && q.typed) {
+                                if (entry.other && q.typed && !dismiss) {
                                     val aboveKeyboard = rememberAboveKeyboard()
                                     AnswerField(entry.words, { entries[index] = entries[index].copy(words = it) },
                                         stringResource(R.string.chats_question_your_answer),
