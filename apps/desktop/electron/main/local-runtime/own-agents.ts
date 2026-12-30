@@ -102,7 +102,7 @@ export class OwnAgents {
   private readonly listed: Set<LocalAgentProvider>
   /** Removed by someone, so a provider in the environment does not list them again. */
   private removed = new Set<LocalAgentProvider>()
-  private readonly removals = new Map<LocalAgentProvider, Promise<void>>()
+  private readonly removals = new Map<string, Promise<void>>()
   private readonly deps: LocalRuntimeControllerDeps
   private readonly host: OwnAgentHost
   private readonly fixed: boolean
@@ -221,11 +221,13 @@ export class OwnAgents {
   /** A removal asked for while one of the same agent is running joins it: a second one of its own
    *  would see the agent half removed. */
   private removeOnce(provider: LocalAgentProvider, userId: string) {
+    // Per person: one can still be refreshing after someone else has signed in.
+    const key = `${userId}/${provider}`
     const running =
-      this.removals.get(provider) ??
-      this.remove(provider, userId).finally(() => this.removals.delete(provider))
+      this.removals.get(key) ??
+      this.remove(provider, userId).finally(() => this.removals.delete(key))
 
-    this.removals.set(provider, running)
+    this.removals.set(key, running)
 
     return running
   }
@@ -233,10 +235,10 @@ export class OwnAgents {
   /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
   private async remove(provider: LocalAgentProvider, userId: string) {
     const dir = userDir(this.deps.dataDir(), userId)
-    const env = await this.deps.userEnv()
 
-    // Before the stop: the status it sends must already leave the agent out, because the backend
-    // does not save a later one that differs only in its inventory.
+    // Unlisted before the stop, as the status it sends must already leave the agent out: the backend
+    // does not save a later one that differs only in its inventory. Nothing is awaited up to the
+    // stop, so a user switch waits for this removal.
     const wasListed = this.listed.delete(provider)
 
     await this.stoppedThenRefresh(provider, async () => {
@@ -256,7 +258,7 @@ export class OwnAgents {
       await rm(path.join(dir, `openab-home-${provider}`), { recursive: true, force: true })
       if (provider === 'claude-code') writeVaultRef(dir, null)
       if (isAgent(provider)) await this.deps.providerKeys?.delete(providerAccount(dir, provider))
-      deleteOwnerLogin(this.deps, provider, env)
+      deleteOwnerLogin(this.deps, provider, await this.deps.userEnv())
     })
   }
 
@@ -281,6 +283,7 @@ export class OwnAgents {
   /** Lists the agent again with the sign-in the computer's own CLI has. */
   private async adopt(provider: LocalAgentProvider, userId: string) {
     if (!(await this.signedIn(provider, false))) throw new Error('The runtime is not signed in yet')
+    if (userId !== this.userId) throw new Error('The signed-in user changed')
     this.listed.add(provider)
     this.removed.delete(provider)
     this.save(userId)

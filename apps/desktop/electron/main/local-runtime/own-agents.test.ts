@@ -10,7 +10,7 @@ import { withCustomAgentStatus } from './custom-agent.ts'
 import { localProviders } from './custom-provider-local.ts'
 import { ownsMachine } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
-import { readOwnAgents } from './own-agents.ts'
+import { readOwnAgents, writeOwnAgents } from './own-agents.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { KeyStore } from './custom-provider.ts'
@@ -534,3 +534,45 @@ test('a removal is still held after a later start saves the list again', async (
 
   assert.deepEqual(listed(await start()), [])
 })
+
+for (const method of ['remove', 'adopt'] as const)
+  test(`a ${method} still pending at a user switch leaves the next user's list alone`, async (t) => {
+    let held: Promise<void> | undefined
+    const { start, root } = box(t, false, (deps) => ({
+      ...deps,
+      // Holds the next call only.
+      userEnv: async () => {
+        const wait = held
+
+        held = undefined
+        await wait
+
+        return deps.userEnv()
+      },
+    }))
+    const lists = (user: string) => readOwnAgents(path.join(root, 'users', user))
+
+    writeOwnAgents(path.join(root, 'users', 'alice'), ['codex'])
+    writeOwnAgents(path.join(root, 'users', 'bob'), ['claude-code'])
+    const controller = await start()
+    let release = () => {}
+
+    held = new Promise((resolve) => {
+      release = resolve
+    })
+    const request = controller.instanceRequest({ method, provider: 'codex' })
+    const switched = controller.setUser('bob')
+
+    // Long enough for the switch to finish, if nothing makes it wait for the request.
+    await Promise.race([switched, new Promise((done) => setTimeout(done, 100))])
+    release()
+    await Promise.allSettled([request, switched])
+
+    assert.deepEqual(lists('bob'), { agents: ['claude-code'], removed: [] })
+    assert.deepEqual(
+      lists('alice'),
+      method === 'remove' ? { agents: [], removed: ['codex'] } : { agents: ['codex'], removed: [] },
+    )
+    await controller.instanceRequest({ method: 'reset', provider: 'claude-code' })
+    assert.deepEqual(Object.keys(controller.status().agents), ['claude-code'])
+  })
