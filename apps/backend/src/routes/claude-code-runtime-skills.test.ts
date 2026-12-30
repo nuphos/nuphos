@@ -224,7 +224,9 @@ describe('Claude runtime skills route', () => {
       expect(Date.now() - started).toBeLessThan(4_500)
       release.resolve()
       await Bun.sleep(50)
-      expect(warnings.mock.calls.flat().join('\n')).toContain(`sync of teams/${teamId} took`)
+      expect(warnings.mock.calls.flat().join('\n')).toContain(
+        `sync of teams/${teamId} finished after`,
+      )
     } finally {
       release.resolve()
       warnings.mockRestore()

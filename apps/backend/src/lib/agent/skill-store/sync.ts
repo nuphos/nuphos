@@ -10,29 +10,9 @@ import { normalizeSkillScope, s3KeyToCacheRelativePath, skillScopeS3Prefix } fro
 import { getSkillsStore, isSkillsS3Configured } from './skills-s3'
 
 import type { SkillS3Object } from './skills-s3'
+import type { ManifestEntry, ScopeManifest, SkillSyncResult } from './sync-types'
 
 const MANIFEST_FILE = '.manifest.json'
-
-type ManifestEntry = {
-  etag: string
-  size: number
-  lastModified: string | null
-}
-
-type ScopeManifest = {
-  scope: string
-  syncedAt: string
-  objects: Record<string, ManifestEntry>
-}
-
-export type SkillSyncResult = {
-  scope: string
-  cacheDir: string
-  downloaded: number
-  deleted: number
-  skipped: number
-  totalBytes: number
-}
 
 export function isSkillsStoreConfigured(): boolean {
   return isSkillsS3Configured()
@@ -157,6 +137,9 @@ const DOWNLOAD_CONCURRENCY = 16
 /** How long a request waits for a sync of a scope it has cached. A runtime gives its request 5s. */
 export const SYNC_WAIT_MS = 3_000
 
+/** A sync still reading after this is aborted, so the next request starts a fresh one. */
+export const SYNC_DEADLINE_MS = 60_000
+
 /** One sync per scope at a time: concurrent requests on a cold pod share it. */
 const syncing = new Map<string, Promise<SkillSyncResult>>()
 
@@ -175,24 +158,33 @@ export async function syncScope(scope: string): Promise<SkillSyncResult> {
   if (!running) {
     const started = Date.now()
 
-    running = runSync(normalized).finally(() => {
-      syncing.delete(normalized)
-      const ms = Date.now() - started
+    let outcome = 'failed'
 
-      if (ms > SYNC_WAIT_MS) console.warn(`[skills] sync of ${normalized} took ${String(ms)}ms`)
-    })
+    running = runSync(normalized, AbortSignal.timeout(SYNC_DEADLINE_MS))
+      .then((result) => {
+        outcome = 'finished'
+
+        return result
+      })
+      .finally(() => {
+        syncing.delete(normalized)
+        const ms = Date.now() - started
+
+        if (ms > SYNC_WAIT_MS)
+          console.warn(`[skills] sync of ${normalized} ${outcome} after ${String(ms)}ms`)
+      })
     syncing.set(normalized, running)
   }
 
   return running
 }
 
-async function runSync(normalized: string): Promise<SkillSyncResult> {
+async function runSync(normalized: string, signal: AbortSignal): Promise<SkillSyncResult> {
   const scopeDir = getScopeCacheDir(normalized)
   const s3 = getSkillsStore({ scope: normalized })
   const prefix = skillScopeS3Prefix(normalized)
 
-  const remoteObjects = await s3.listUnderPrefix(prefix)
+  const remoteObjects = await s3.listUnderPrefix(prefix, signal)
   const previous = await readManifest(scopeDir, normalized)
 
   let downloaded = 0
@@ -223,7 +215,7 @@ async function runSync(normalized: string): Promise<SkillSyncResult> {
   const fetched: { relPath: string; body: Buffer }[] = []
 
   await mapPool(toFetch, DOWNLOAD_CONCURRENCY, async ({ obj, relPath }) => {
-    fetched.push({ relPath, body: await s3.getObjectBody(obj.key) })
+    fetched.push({ relPath, body: await s3.getObjectBody(obj.key, undefined, signal) })
   })
 
   for (const { relPath, body } of fetched) {
