@@ -3,7 +3,10 @@ import { beforeEach, expect, test } from 'bun:test'
 import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
-import { noteLostTurn } from './undelivered-send'
+import { FAILED_UNSEEN, FINISHED_UNSEEN } from './lost-turn'
+import { noteLostTurn, settleLostTurn } from './undelivered-send'
+
+import type { PendingUserMessage } from './pending-messages'
 
 import type { appendConversationMessages } from './db'
 import type { TeamSession } from '@/lib/claude-code-preview/team-openab-runtime'
@@ -40,8 +43,6 @@ function attachSnapshot(...snapshots: Record<string, unknown>[]) {
     },
   } as unknown as TeamSession)
 }
-
-const ended = { result: { stopReason: 'end_turn' } }
 
 beforeEach(() => {
   appended = []
@@ -85,14 +86,37 @@ test('a turn still running once the restore ends says nothing', async () => {
   expect(appended).toEqual([])
 })
 
-test('a turn the runtime kept running or finished, or a session that did not come back, says nothing', async () => {
+test('a turn that finished while the connection was down says its reply may be missing', async () => {
+  for (const state of ['idle', 'dormant']) {
+    appended = []
+    attach(state, true, { result: { stopReason: 'end_turn' } })
+    await noteLostTurn(target)
+    expect(appended[0]?.messages[0]?.parts).toEqual([
+      { type: 'text', text: `This message ${FINISHED_UNSEEN}` },
+    ])
+  }
+})
+
+test('a Trigger fire that failed unseen is said in the conversation, and a finished one is not', async () => {
+  const fire = {
+    source: 'agent.resource',
+    metadata: { sender: { id: 'trigger:0123456789abcdef01234567' } },
+  } as PendingUserMessage
+  const settle = (reason: string) => settleLostTurn(target, [fire], { reason, ranTools: false })
+
+  expect(await settle(FINISHED_UNSEEN)).toEqual([])
+  expect(appended).toEqual([])
+  expect(await settle(FAILED_UNSEEN)).toEqual([fire])
+  expect(appended[0]?.messages[0]?.parts).toEqual([
+    { type: 'text', text: `The turn a Trigger started ${FAILED_UNSEEN}` },
+  ])
+})
+
+test('a turn the runtime kept running or someone stopped, or a session that did not come back, says nothing', async () => {
   attach('active')
   await noteLostTurn(target)
-  // The runtime finished the turn while the connection was down, and recorded how.
-  for (const state of ['idle', 'dormant']) {
-    attach(state, true, ended)
-    await noteLostTurn(target)
-  }
+  attach('idle', true, { result: { stopReason: 'cancelled' } })
+  await noteLostTurn(target)
   attach('dormant', false)
   await noteLostTurn(target)
   sessionsByConversation.delete('team:task')

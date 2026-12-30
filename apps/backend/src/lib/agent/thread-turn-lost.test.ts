@@ -12,7 +12,8 @@ import { clearPendingUserMessages } from './pending-messages'
 import { listPendingUserMessages } from './pending-queue'
 import { startThreadTurn } from './thread-bridge'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
-import { requeuedAfter } from './undelivered-send'
+import { FAILED_UNSEEN, FINISHED_UNSEEN } from './lost-turn'
+import { noteLostTurn, requeuedAfter } from './undelivered-send'
 
 import type { AgentConversation, AgentCredentialAccess } from './db'
 import type { PendingUserMessage } from './pending-messages'
@@ -381,8 +382,35 @@ test('a lost notice is not reported back', async () => {
   expect(runs.map((run) => run.sessionId)).toEqual(['child'])
 })
 
-test('a live runtime that finished the turn while disconnected reports nothing', async () => {
-  attach(true, 'idle', { result: { stopReason: 'end_turn' } })
+const ended = [
+  ['finished', { result: { stopReason: 'end_turn' } }, FINISHED_UNSEEN],
+  ['failed', { error: { code: -32603, message: 'boom' } }, FAILED_UNSEEN],
+] as const
+
+for (const [how, outcome, reason] of ended) {
+  test(`a thread turn that ${how} while disconnected tells its sender and does not run again`, async () => {
+    attach(true, 'idle', outcome)
+    await (
+      await startThreadTurn(data)
+    ).run
+    await settle()
+
+    expect(runs.map((run) => run.sessionId)).toEqual(['child', 'parent'])
+    expect(JSON.stringify(runs[1]?.messages.at(-1))).toContain(reason)
+  })
+
+  test(`a person's turn that ${how} while disconnected is said in the conversation`, async () => {
+    attach(true, 'idle', outcome)
+    await noteLostTurn({ userId: 'owner', teamId: 'team', targetSessionId: 'child' })
+
+    expect(appended).toEqual([
+      { sessionId: 'child', text: expect.stringContaining(`This message ${reason}`) },
+    ])
+  })
+}
+
+test('a turn someone stopped while disconnected reports nothing', async () => {
+  attach(true, 'idle', { result: { stopReason: 'cancelled' } })
   await (
     await startThreadTurn(data)
   ).run

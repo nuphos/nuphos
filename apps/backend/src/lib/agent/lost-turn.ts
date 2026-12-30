@@ -1,0 +1,63 @@
+// What became of a turn whose runtime connection dropped.
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
+import { logEvent } from '@/lib/observability'
+
+export const LOST_TURN =
+  'was cut off: the runtime restarted or could not be reached again during that turn, which may have stopped partway or finished just before.'
+export const FINISHED_UNSEEN =
+  'lost its connection to the runtime, which is no longer running it, so its reply may not be shown here. It was not sent again.'
+export const FAILED_UNSEEN =
+  'lost its connection to the runtime, which reports that its last turn failed. It was not sent again.'
+
+const RESTORE_POLL_MS = 500
+const RESTORE_POLLS = 120
+
+/**
+ * A turn whose runtime connection dropped is left to the runtime, which keeps
+ * running it through a network blip and reports back as usual. The runtime
+ * clears `lastOutcome` when it takes a prompt and sets it when the prompt ends,
+ * so a runtime back on the air that is not running the turn and has no outcome
+ * restarted under it (an OOMKill, an update): the turn is gone. One with an
+ * outcome ended before the connection was back, so its reply never arrived.
+ * Returns what to say about the turn, or nothing while it may still report back.
+ */
+export async function lostTurn(data: {
+  teamId?: string
+  targetSessionId: string
+}): Promise<string | undefined> {
+  const session = sessionsByConversation.get(`${data.teamId}:${data.targetSessionId}`)
+
+  if (!session?.reattached) return
+  // A reattach that gave up lost the turn as surely as a restart (#5543).
+  const back = await session.reattached.catch(() => 'gave up' as const)
+
+  if (back === 'gave up') return LOST_TURN
+  // False means superseded or shutting down; only a session back on the air says anything.
+  if (!back) return
+  const read = () => session.client.getSessionExecutionState(session.openabSessionId)
+  let snapshot = await read()
+
+  // A restore reports `active` with or without a turn under it, so only what follows it tells.
+  for (let polls = 0; polls < RESTORE_POLLS && snapshot.phase === 'configuring'; polls++) {
+    await sleep(RESTORE_POLL_MS)
+    snapshot = await read()
+  }
+  const { state, phase, lastOutcome } = snapshot
+
+  logEvent('info', 'agent.chat.lost_turn_checked', {
+    session_id: data.targetSessionId,
+    state,
+    phase,
+    outcome: Boolean(lastOutcome),
+  })
+
+  if (state !== 'idle' && state !== 'dormant' && state !== 'interrupted') return
+  if (!lastOutcome) return LOST_TURN
+  const { error, result } = lastOutcome as { error?: unknown; result?: { stopReason?: string } }
+
+  if (error) return FAILED_UNSEEN
+  // Someone stopped it, so there is nothing to tell them.
+  if (result?.stopReason !== 'cancelled') return FINISHED_UNSEEN
+}

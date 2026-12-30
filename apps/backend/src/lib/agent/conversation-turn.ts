@@ -19,13 +19,8 @@ import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
-import {
-  keepUndelivered,
-  keptForArchived,
-  LOST_TURN,
-  runtimeRestarted,
-  requeuedAfter,
-} from './undelivered-send'
+import { lostTurn } from './lost-turn'
+import { keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
@@ -219,14 +214,12 @@ async function reportIfRestarted(
   ranTools: boolean,
 ): Promise<void> {
   try {
-    if (!(await runtimeRestarted(data))) return
-    const again = await requeuedAfter(data, messages, ranTools)
-    const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(again)
-    const lost = messages.filter((m) => !again(m))
+    const reason = await lostTurn(data)
 
-    await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
-    // An answer in it was read: requeuedAfter said the cut, and it stays answered (#5109).
-    await reportUndelivered(data, lost, LOST_TURN)
+    if (!reason) return
+    const told = await settleLostTurn(data, messages, { reason, ranTools, unmarkRead })
+
+    await reportUndelivered(data, told, reason)
   } catch (error) {
     logError('agent.thread.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }
