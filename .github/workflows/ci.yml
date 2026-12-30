@@ -1920,6 +1920,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD/test:/smoke:ro" --entrypoint bash nuphos-runtime:ci \
             /smoke/image-smoke.sh $TOOLS
+      - name: Smoke-test the health check
+        run: bash apps/runtime/test/health-check-smoke.sh nuphos-runtime:ci
 
   desktop-update:
     name: Desktop updates from the previous release (Linux)
