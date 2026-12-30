@@ -16,6 +16,7 @@ const { createUserSession, userSessions } = await import('@/lib/identity/session
 const { teams, users } = await import('@/lib/identity/shared')
 const { addUserToTeam, createTeamForUser } = await import('@/lib/identity/teams')
 const { registerAdminDirectoryRoutes } = await import('@/routes/admin/directory')
+const { normalizeNuphosUserId } = await import('@/routes/slack/shared')
 const { createRouter } = await import('@/routes/registry/router')
 const { teamsRoutes } = await import('@/routes/teams')
 
@@ -83,6 +84,21 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('id letter case', () => {
 
     expect((await call('POST', path)).status).toBe(200)
     expect(await userSessions().countDocuments({ userId: memberId })).toBe(0)
+  })
+
+  test('a role change takes a member id in either letter case', async () => {
+    const response = await app.request(`/teams/${teamId}/members/${memberId.toUpperCase()}`, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ role: 'VIEWER' }),
+    })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ member: { id: memberId, role: 'VIEWER' } })
+  })
+
+  test('a Slack user mapping reads a user id in either letter case', () => {
+    expect(normalizeNuphosUserId(memberId.toUpperCase())).toBe(memberId)
   })
 
   test('member removal takes a member id in either letter case', async () => {
