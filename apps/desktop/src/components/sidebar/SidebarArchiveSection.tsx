@@ -77,7 +77,7 @@ function ArchivePopover({ listProps, row, archive }: ArchiveProps) {
           setOpen(next)
           if (!next) return
           setPanelVisible(true)
-          // Agents, auto-archive and other devices archive too: read the list afresh.
+          // Agents and other devices archive too: read the list afresh.
           archive.reload()
         }}
         onOpenChangeComplete={(next) => {

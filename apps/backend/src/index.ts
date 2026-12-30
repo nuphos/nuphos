@@ -14,7 +14,7 @@ import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
 import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
 import { closeTunnelsForRestart } from '@/lib/agent/devices/local-runtime/holder'
-import { conversationAutoArchive } from '@/lib/agent/conversation-auto-archive'
+import { cleanupSweep } from '@/lib/agent/cleanup-sweep'
 import { assertRegistryInvariants } from '@/lib/agent/memory-slots'
 import {
   initMemoryRetentionRollup,
@@ -112,7 +112,7 @@ if (await startupStep('journal_sealer', initJournalSealer)) {
   logEvent('info', 'backend.journal_sealer.ready')
 }
 
-conversationAutoArchive.init()
+cleanupSweep.init()
 // Track A 2.2: hourly retention-score recompute (idempotent full upsert).
 initMemoryRetentionRollup()
 logEvent('info', 'backend.memory_retention_rollup.ready')
@@ -220,7 +220,7 @@ async function shutdown(sig: string) {
   shutdownDiscordGateway()
   stopWhatsAppPoller()
   shutdownMemoryRetentionRollup()
-  conversationAutoArchive.shutdown()
+  cleanupSweep.shutdown()
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
   stopCrashReportCleanup()
