@@ -75,10 +75,10 @@ export async function invitePushes(run: {
   console.log(JSON.stringify(received, null, 2))
   assert.deepEqual(received, {
     named: [
-      { title: `${name} invited you to E2E invites`, body: '' },
+      { title: 'E2E invites', body: `${name} invited you to E2E invites` },
       { title: `${name} mentioned you in E2E invites`, body: 'Welcome' },
     ],
-    unnamed: [{ title: `${name} invited you to ${name}`, body: '' }],
+    unnamed: [{ title: name, body: `${name} invited you to ${name}` }],
     inviter: 0,
   })
 }

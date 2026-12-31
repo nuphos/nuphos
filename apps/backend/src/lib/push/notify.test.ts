@@ -901,7 +901,7 @@ describe('nudge', () => {
   })
 
   describe('an invite', () => {
-    const invite = { ...push, title: 'Mei invited you to Release', body: '', invite: true }
+    const invite = { ...push, title: 'Release', body: 'Mei invited you to Release', invite: true }
 
     beforeEach(() => {
       devices = [device('aa')]
@@ -915,7 +915,7 @@ describe('nudge', () => {
       await n.nudge('user-1', push)
 
       expect(sent.map((r) => (r.payload.aps as { alert: unknown }).alert)).toEqual([
-        { title: 'Mei invited you to Release', body: '' },
+        { title: 'Release', body: 'Mei invited you to Release' },
         { title: push.title, body: push.body },
       ])
     })

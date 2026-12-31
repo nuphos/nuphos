@@ -20,6 +20,7 @@ import type { MessageMention, MessageMetadata } from './message-metadata'
 /** More than a message can sensibly address; the rest are dropped. */
 const MAX_MENTIONS = 20
 const PUSH_BODY_CHARS = 180
+const PUSH_NAME_CHARS = 60
 
 /** What the composer's chip says for a member, and so what `@…` the text carries. */
 export const mentionName = (member: { name?: string; email?: string }) =>
@@ -187,7 +188,8 @@ export async function inviteToConversation(
     userIds,
   )
 
-  if (conversation) await pushInvites({ ...conversation, teamId }, name, added, members)
+  // Not awaited: the caller has the invite, and need not wait for each person's push.
+  if (conversation) void pushInvites({ ...conversation, teamId }, name, added, members)
 
   return conversation
 }
@@ -207,12 +209,14 @@ async function pushInvites(
       const { title } = chatName(conversation)
         ? conversation
         : await channelFacesField(conversation, id, people)
+      const chat = truncate(title || conversationTitle(conversation), PUSH_NAME_CHARS)
 
       notifyNudge([id], {
         sessionId: conversation.sessionId,
         teamId: conversation.teamId,
-        title: `${inviter} invited you to ${title || conversationTitle(conversation)}`,
-        body: '',
+        // Android apps without group titles show only the body, so it says it all.
+        title: chat,
+        body: `${inviter} invited you to ${chat}`,
         invite: true,
       })
     }
