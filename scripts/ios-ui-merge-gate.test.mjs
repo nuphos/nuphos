@@ -51,10 +51,12 @@ test('a passed suite lets it in, even after a cancelled earlier approval run', (
   assert.equal(verdict(jobs).outcome, 'pass')
 })
 
-test('an approval of a pull request without an iOS UI change lets it in', () => {
+// Approved on top of a pull request that changes iOS files, it shows none itself; those files are
+// in its commit once its base is main.
+test('an approval that did not run the suite keeps an iOS UI change out', () => {
   assert.equal(
     verdict([scope(1, 'completed', 'success'), ui(1, 'completed', 'skipped')]).outcome,
-    'pass',
+    'fail',
   )
 })
 

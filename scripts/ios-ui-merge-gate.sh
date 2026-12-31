@@ -36,7 +36,7 @@ for commit in $commits; do
   [ -n "$pr" ] || { echo "::error::$commit names no pull request."; exit 1; }
   # A fork's approval run can wait for a maintainer and list no jobs, so a pull request that
   # changes none of the files the suite watches passes here.
-  files=$(git diff-tree --no-commit-id --name-only --no-renames -r "$commit")
+  files=$(git diff-tree --no-commit-id --name-only -M -r "$commit")
   if ! grep -qE "$paths" <<< "$files"; then echo "No iOS UI change in #$pr."; continue; fi
   echo "#$pr:"
   check "$pr" || { echo "::error::#$pr did not pass the iOS UI tests."; failed=1; }
