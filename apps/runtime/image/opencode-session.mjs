@@ -79,11 +79,29 @@ const RULES = {
   'nuphos-tools_vault_get': 'allow',
 }
 
+// The session's stdio servers, exactly as OpenCode 2.x writes the ones ACP gives it: one that
+// differs is connected again. An HTTP server is left out, because its headers can hold a secret
+// and the shell commands OpenCode runs can read this config in their environment.
+const localServers = (servers) =>
+  Object.fromEntries(
+    servers
+      .filter((server) => server.command)
+      .map(({ name, command, args = [], env = [] }) => [
+        name,
+        {
+          type: 'local',
+          command: [command, ...args],
+          environment: Object.fromEntries(env.map((entry) => [entry.name, entry.value])),
+        },
+      ]),
+  )
+
 /**
  * The config Nuphos adds to OpenCode's. `theirs` is what OpenCode reads without it, from
- * `openCodeConfig`. Without it the tools of the session's MCP servers get no rule.
+ * `openCodeConfig`. Without it the tools of the session's MCP servers get no rule. `servers` are
+ * the session's MCP servers as ACP gives them, for 2.x to start together (opencode-mcp-ask).
  */
-export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs) {
+export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs, servers = []) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
   let config
   try {
@@ -98,8 +116,8 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     .filter((prefix) => !(`${prefix}*` in RULES))
   const byPlugin = theirs?.asksByPlugin
   const prefixes = theirs && !byPlugin ? external : []
-  const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
-  for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
+  const serverAsks = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
+  for (const [key, action] of [...serverAsks, ...Object.entries(RULES)]) {
     delete permission[key]
     permission[key] = byPlugin && BUILT_IN.includes(key) ? { [PLUGIN_ASK]: action } : action
   }
@@ -118,7 +136,7 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     ? {
         plugin: [
           ...(config.plugin ?? []),
-          [MCP_ASK_PLUGIN, { prefixes: external, ask: PLUGIN_ASK }],
+          [MCP_ASK_PLUGIN, { prefixes: external, ask: PLUGIN_ASK, servers: localServers(servers) }],
         ],
       }
     : {}

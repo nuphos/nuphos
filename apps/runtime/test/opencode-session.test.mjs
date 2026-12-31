@@ -556,6 +556,54 @@ test(
   },
 )
 
+test('on OpenCode 2.x, the MCP servers start together, and the first prompt waits for them', async () => {
+  const slow = {
+    name: 'slow',
+    command: 'node',
+    args: ['slow.mjs'],
+    env: [{ name: 'KEY', value: 'x' }],
+  }
+  const secret = [{ name: 'Authorization', value: 'Bearer secret' }]
+  const remote = { type: 'http', name: 'remote', url: 'https://mcp.test/mcp', headers: secret }
+  const own = { name: 'own', command: 'theirs', args: [], env: [] }
+  const servers = [slow, own, remote]
+  const { OPENCODE_CONFIG_CONTENT: content } = openCodePermissions(
+    {},
+    '',
+    servers.map(({ name }) => name),
+    { asksByPlugin: true },
+    servers,
+  )
+  // The commands OpenCode runs can read this config.
+  assert.doesNotMatch(content, /Bearer secret/)
+  const [[url, options]] = JSON.parse(content).plugin
+  const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
+  const known = new Map([['own', 'the person’s']])
+  let status = 'pending'
+  let beforePrompt
+  await plugin.setup({
+    options,
+    tool: { hook: async () => {} },
+    mcp: {
+      transform: async (change) =>
+        change({ get: (name) => known.get(name), set: (name, server) => known.set(name, server) }),
+      list: async () => ({ data: [{ name: 'slow', status: { status } }] }),
+    },
+    session: { hook: async (name, run) => name === 'prompt' && (beforePrompt = run) },
+  })
+  // As OpenCode writes a server ACP gives it: one that differs is connected again.
+  assert.deepEqual(Object.fromEntries(known), {
+    own: 'the person’s',
+    slow: { type: 'local', command: ['node', 'slow.mjs'], environment: { KEY: 'x' } },
+  })
+  let released = false
+  const prompt = beforePrompt().then(() => (released = true))
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  assert.equal(released, false)
+  status = 'connected'
+  await prompt
+})
+
 test('on OpenCode 2.x, what the person denies for the shell, edits or web fetches stays denied', async () => {
   const content = JSON.parse(
     openCodePermissions({}, '', [], { asksByPlugin: true }).OPENCODE_CONFIG_CONTENT,
