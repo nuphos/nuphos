@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { config } from '@/config'
 
 import { forwardMcpHttpRequest } from './proxy'
-import { listRemoteMcpDeclaration, mcpListFailure } from './remote-declaration'
+import { listRemoteMcpDeclaration } from './remote-declaration'
 
 import type { IncomingHttpHeaders, Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -33,7 +33,10 @@ afterAll(() => {
 })
 
 async function listFailure(headers: { name: string; value: string }[] = []): Promise<string> {
-  return await listRemoteMcpDeclaration(url, headers).then(() => '', mcpListFailure)
+  return await listRemoteMcpDeclaration(url, headers).then(
+    () => '',
+    (err: Error) => err.message,
+  )
 }
 
 async function proxied(method: string, status: number, wwwAuthenticate?: string) {
