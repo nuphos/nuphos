@@ -50,6 +50,8 @@ const body = (length: number) => 'Zx9Qa7Lm2'.repeat(Math.ceil(length / 9)).slice
 const pemLines = Array.from({ length: 6 }, () => body(64)).join('\n')
 const pem = (label: string, lines: string) =>
   `-----BEGIN ${label}PRIVATE KEY-----\n${lines}\n-----END ${label}PRIVATE KEY-----`
+const pgp = (lines: string) =>
+  `-----BEGIN PGP PRIVATE KEY BLOCK-----\n${lines}\n-----END PGP PRIVATE KEY BLOCK-----`
 
 const KEYS: [string, string][] = [
   ['aws-access-key-id', `AKIA${body(16).toUpperCase()}`],
@@ -75,6 +77,8 @@ const KEYS: [string, string][] = [
     'pem-private-key',
     pem('EC ', `Proc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,${body(32)}\n\n${pemLines}`),
   ],
+  ['pem-private-key', pgp(`\n${pemLines}\n${body(8)}\n=${body(4)}`)],
+  ['pem-private-key', pgp(`Version: GnuPG v2\nComment: made up\n\n${pemLines}\n=${body(4)}`)],
 ]
 
 test.each(KEYS)('%s: a key split anywhere is replaced as in whole text', (kind, key) => {

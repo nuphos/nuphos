@@ -125,13 +125,15 @@ test('paths with spaces or non-ASCII names are redacted whole', () => {
 })
 
 test('PEM private keys and their trailing content are redacted', () => {
-  const pem = [
-    'unable to load -----BEGIN PRIVATE KEY-----',
-    'c3VwZXItc2VjcmV0LWtleQ==',
-    '-----END PRIVATE KEY----- from disk',
-  ].join('\n')
+  for (const label of ['PRIVATE KEY', 'PGP PRIVATE KEY BLOCK']) {
+    const pem = [
+      `unable to load -----BEGIN ${label}-----`,
+      'c3VwZXItc2VjcmV0LWtleQ==',
+      `-----END ${label}----- from disk`,
+    ].join('\n')
 
-  assert.equal(redactMessage(pem), 'unable to load [redacted_private_key]')
+    assert.equal(redactMessage(pem), 'unable to load [redacted_private_key]')
+  }
 })
 
 test('an ordinary address is redacted whole', () => {
