@@ -5,7 +5,7 @@ import ai.nuphos.android.R
 import ai.nuphos.android.model.PlanLink
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.ComputerPage
-import ai.nuphos.android.session.InAppLink
+import ai.nuphos.android.session.ConversationLink
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -20,7 +20,7 @@ internal fun showOpenOnComputer(context: Context) =
 
 /**
  * What a tapped link in a Task or a chat does: a plan opens its page, a Nuphos conversation
- * or Board opens in the app, a Nuphos page with no screen here says to open it on a computer, and anything
+ * opens in the app, a Nuphos page with no screen here says to open it on a computer, and anything
  * else opens in the app the system picks. A link no installed app handles (a phone number on a
  * device without a dialer) shows a short message instead of crashing.
  */
@@ -32,9 +32,9 @@ fun rememberLinkHandler(nav: NavController): (String) -> Unit {
     return remember(nav, uriHandler, context) {
         { url ->
             val plan = PlanLink.target(url)
-            val destination = InAppLink.parse(url)
+            val conversation = ConversationLink.parse(url)
             if (plan != null) nav.navigate("plan/${plan.planId}")
-            else if (destination != null) app.conversationLinks.offer(destination)
+            else if (conversation != null) app.conversationLinks.offer(conversation)
             else if (ComputerPage.matches(url)) showOpenOnComputer(context)
             else try {
                 uriHandler.openUri(url)
