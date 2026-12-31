@@ -1,4 +1,5 @@
 import { agentConversations } from '@/lib/agent/db/shared'
+import { forgetAuthRefusal } from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { runtimeLabel, runtimeProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { logError, logEvent } from '@/lib/observability'
 
@@ -6,11 +7,13 @@ import {
   goneAdditions,
   isPendingRemoval,
   mergeAgentRegistry,
+  registryKey,
   renameRegisteredAgent,
   reportedAgents,
+  signedInAgents,
   signedOutAgents,
 } from './agent-registry'
-import { localRuntimeId } from './local-runtime/address'
+import { localRuntimeId, parseLocalRuntimeId } from './local-runtime/address'
 import { agentSignedOut } from './presence-alerts'
 import { agentDevices } from './store'
 
@@ -73,6 +76,22 @@ export async function recordDeviceAgents(
 
   for (const agent of next ? signedOutAgents(before?.agents ?? [], next) : [])
     await reportSignedOut(userId, deviceId, agent)
+  // Its CLI signed in again there, which ends a refusal of the old sign-in.
+  for (const agent of next ? signedInAgents(before?.agents ?? [], next) : [])
+    await forgetAuthRefusal(localRuntimeId({ userId, deviceId, ...agent }))
+}
+
+/** A turn refused an agent's sign-in while its computer still reports it signed in. */
+export async function reportRefusedSignIn(runtimeId: string): Promise<void> {
+  const ref = parseLocalRuntimeId(runtimeId)
+
+  if (!ref) return
+  const { userId, deviceId } = ref
+  const device = await agentDevices().findOne({ userId, deviceId }, { projection: { agents: 1 } })
+  const agent = device?.agents?.find((entry) => registryKey(entry) === registryKey(ref))
+
+  // One the registry already reads signed out was told then.
+  if (agent?.signedIn !== false) await reportSignedOut(userId, deviceId, agent ?? ref)
 }
 
 /**
@@ -80,7 +99,11 @@ export async function recordDeviceAgents(
  * its next turn. An operator hears it once rather than on each failure, and so does the person
  * who can sign it in again, before the first of those turns fails (#4489).
  */
-async function reportSignedOut(userId: string, deviceId: string, agent: RegisteredAgent) {
+async function reportSignedOut(
+  userId: string,
+  deviceId: string,
+  agent: Pick<RegisteredAgent, 'provider' | 'instanceId' | 'label'>,
+) {
   const runtimeId = localRuntimeId({ userId, deviceId, ...agent })
   const conversationCount = await agentConversations()
     .countDocuments({ runtimeId, archivedAt: { $exists: false } })
