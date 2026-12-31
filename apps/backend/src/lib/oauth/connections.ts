@@ -268,7 +268,7 @@ export async function revokeAllMcpOAuthGrants(userId: string): Promise<void> {
   const now = new Date()
 
   // Also covers a sign-in that stores its record or tokens after the cleanup below.
-  await users().updateOne({ _id: new ObjectId(userId) }, { $set: { mcpDisconnectedAt: now } })
+  await users().updateOne({ _id: new ObjectId(userId) }, { $max: { mcpDisconnectedAt: now } })
   await mcpConnections().updateMany(
     { userId, endedAt: null },
     { $set: { endedAt: now, lastEndedAt: now, expiresAt: expiryFrom(now) } },
