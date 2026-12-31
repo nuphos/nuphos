@@ -82,10 +82,10 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
             }
         }
         // Waits for the device list, which names only the computers this viewer may open.
-        val linkedRuntimeId = observations.devices.firstOrNull { it.id == linkedDeviceId && it.online }?.desktopRuntimeId
-        LaunchedEffect(linkedRuntimeId) {
-            if (linkedRuntimeId == null) return@LaunchedEffect
-            desktopRuntimeId = linkedRuntimeId
+        LaunchedEffect(linkedDeviceId, observations.loaded) {
+            if (linkedDeviceId == null || !observations.loaded) return@LaunchedEffect
+            desktopRuntimeId = observations.devices.firstOrNull { it.id == linkedDeviceId && it.online }?.desktopRuntimeId
+            // An offline computer stays on the list; its screen must not open by itself later.
             onLinkedDeviceOpened()
         }
         val thisPhone = rememberThisPhone(observations::refresh)

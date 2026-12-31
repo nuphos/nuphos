@@ -832,7 +832,8 @@ internal fun HomeScreen(
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav, voiceRequest = sheetVoice) { showNewTask = false; sheetVoice = 0 }
     // Waits for the memberships, switches to the link's workspace, then opens its computers.
-    val computersLinks = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).computersLink
+    val linkContext = LocalContext.current
+    val computersLinks = (linkContext.applicationContext as ai.nuphos.android.NuphosApplication).computersLink
     val computersLink by computersLinks.collectAsState()
     LaunchedEffect(computersLink, store.teamsPhase, store.selectedTeam?.id) {
         val link = computersLink ?: return@LaunchedEffect
@@ -840,7 +841,7 @@ internal fun HomeScreen(
         val team = store.teams.firstOrNull { it.id == link.teamId }
         if (team != null && store.selectedTeam?.id != team.id) return@LaunchedEffect store.select(team)
         computersLinks.value = null
-        if (team == null) return@LaunchedEffect
+        if (team == null) return@LaunchedEffect android.widget.Toast.makeText(linkContext, ai.nuphos.android.model.Words(ai.nuphos.android.R.string.chat_link_unopenable), android.widget.Toast.LENGTH_SHORT).show()
         linkedDeviceId = link.deviceId
         showRuntimes = true
     }

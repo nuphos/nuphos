@@ -60,6 +60,8 @@ data class ConversationLink(val teamId: String, val conversationId: String) {
 
 /** Computers & runtimes of one team, or one computer's screen there. */
 data class ComputersLink(val teamId: String, val deviceId: String? = null) {
+    val url get() = "${ai.nuphos.android.data.NuphosWeb.SITE_URL}/teams/$teamId/" + (deviceId?.let { "desktop/$it" } ?: "agents")
+
     companion object {
         private val path = Regex("/teams/([a-fA-F0-9]{24})/(?:agents|desktop/([A-Za-z0-9_-]{1,128}))/?")
 
