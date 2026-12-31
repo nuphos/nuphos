@@ -6,9 +6,11 @@ import { ObjectId } from 'mongodb'
 import { setConversationPreviewAttachment } from '@/lib/agent/db/conversations-runtime'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
+import { FIXED_REASON } from '@/lib/claude-code-preview/forgotten-failure'
 import { promptFailure } from '@/lib/claude-code-preview/prompt-failure'
 import { rememberRuntimeState } from '@/lib/claude-code-preview/runtime-state-store'
 import { closeDb, connectDb } from '@/lib/db'
+import { teams } from '@/lib/identity/shared'
 
 import { serializeConversationList } from './conversations-list-view'
 
@@ -37,6 +39,12 @@ async function listed() {
 describe.skipIf(!process.env.TEST_MONGODB_URI)('a failure that forgets the session', () => {
   beforeAll(async () => {
     await connectDb()
+    await teams().insertOne({
+      _id: new ObjectId(TEAM),
+      name: TEAM,
+      slug: TEAM,
+      members: [],
+    } as never)
     await agentConversations().insertOne({
       sessionId: BOT,
       teamId: TEAM,
@@ -50,6 +58,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a failure that forgets the sessi
   })
   afterAll(async () => {
     await agentConversations().deleteMany({ teamId: TEAM })
+    await teams().deleteOne({ _id: new ObjectId(TEAM) })
     await closeDb()
   })
 
@@ -108,5 +117,23 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a failure that forgets the sessi
     )
 
     expect((await listed()).phase).not.toBe('failed')
+  })
+
+  test.each(['enabling', 'on'])('stores the reason by team setting: %s', async (state) => {
+    await teams().updateOne(
+      { _id: new ObjectId(TEAM) },
+      { $set: { encryption: { state: state as 'on', since: new Date() } } },
+    )
+    await setConversationPreviewAttachment(BOT, TEAM, attachment)
+
+    await promptFailure(lost, {
+      conversationId: BOT,
+      teamId: TEAM,
+      openabSessionId: attachment.openabSessionId,
+    })
+
+    expect((await agentConversations().findOne({ sessionId: BOT }))?.forgottenFailure).toBe(
+      FIXED_REASON,
+    )
   })
 })

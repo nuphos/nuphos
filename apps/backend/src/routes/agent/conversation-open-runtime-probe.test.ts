@@ -119,6 +119,8 @@ test('a failure that forgot the session is answered without asking the runtime',
     lastOutcome: { error: { message: 'Session not found' } },
   })
   expect(probes).toBe(0)
+  // The stored field stays out of the response.
+  expect(await (await open('')).text()).not.toContain('forgottenFailure')
 
   // A later turn under way is what the session is doing now.
   run = { streamId: 'stream-1', startedAt: '1700000000000' }
