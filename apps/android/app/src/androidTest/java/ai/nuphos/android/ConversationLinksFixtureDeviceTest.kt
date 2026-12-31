@@ -501,11 +501,23 @@ class ConversationLinksFixtureDeviceTest {
     }
 
     @Test fun anIdentityResetDropsAWaitingComputersLink() {
+        identity()
         instrumentation.runOnMainSync {
             app.computersLink.value = ai.nuphos.android.session.ComputersLink.parse(page(a, "agents"))
             assertNotNull(app.computersLink.value)
             originalAuth.onIdentityReset()
             assertNull(app.computersLink.value)
+        }
+    }
+
+    @Test fun aComputersLinkWaitingForSignInSurvivesTheNewIdentity() {
+        instrumentation.runOnMainSync {
+            setState(AuthSession.State.SignedOut(null))
+            val waiting = ai.nuphos.android.session.ComputersLink.parse(page(a, "agents"))
+            app.computersLink.value = waiting
+            originalAuth.onIdentityReset()
+            assertEquals(waiting, app.computersLink.value)
+            app.computersLink.value = null
         }
     }
 

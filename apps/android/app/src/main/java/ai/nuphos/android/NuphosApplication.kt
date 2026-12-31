@@ -112,7 +112,8 @@ class NuphosApplication : Application() {
             ai.nuphos.android.phone.PhoneRuntime.identityReset()
             pushNotifications.reset()
             // A link waiting to open belongs to the account that received it.
-            computersLink.value = null
+            // Signing in starts an identity too; a link waiting for that sign-in is kept.
+            if (authSession.user != null) computersLink.value = null
             // An unfinished Archive Bot is the account's own business.
             ai.nuphos.android.session.BotArchiveIssues.clearAll()
             incomingShares.identityReset()
