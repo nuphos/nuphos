@@ -1,6 +1,7 @@
 // #9467: a turn that makes the backend forget the session still says why after a reload.
 import { rmSync, writeFileSync } from 'node:fs'
 
+import { agentEvents } from './agent-log.ts'
 import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { send, transcriptPost } from './ui.ts'
@@ -24,14 +25,18 @@ export const forgottenSessionScenarios: Scenario[] = [
     expected: /Resource not found: e2e-session/,
     run: async (page, stack) => {
       const forgetting = `${stack.acpLog}.session-forgotten`
-      const banner = page.getByText(BANNER)
+      // A banner that is leaving keeps its words, out of the accessibility tree.
+      const banner = page.getByRole('status').filter({ hasText: BANNER })
+      const introductions = () =>
+        agentEvents(stack).filter((event) => event === 'finish E2E_DELIVERY:missing').length
+      const before = introductions()
 
       await page.getByRole('tab', { name: /^Bots/ }).click()
       await page.getByRole('button', { name: 'New', exact: true }).click()
       await page.getByRole('menuitem', { name: 'New Bot', exact: true }).click()
       await page.getByRole('textbox', { name: 'Bot name' }).fill(BOT)
       await page.getByRole('button', { name: 'Create', exact: true }).click()
-      await transcriptPost(page, 'POSTED E2E_DELIVERY:missing').waitFor()
+      await until('the new Bot to introduce itself', async () => introductions() > before)
 
       writeFileSync(forgetting, '')
       try {
