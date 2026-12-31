@@ -399,17 +399,22 @@ test('a computer with no agent still opens its own desktop, for its owner in its
 
   const app = { version: '0.120.0', update: { version: '0.121.0', ready: true } }
 
-  await report({ desktopOpen: true, app })
+  await report({ desktopOpen: true, app, customProviders: ['codex'] })
   // 0.120.0 is older than the oldest supported Desktop, which everyone who sees it is told.
   expect(await ownComputer(mac, 'owner', presence)).toEqual({
     desktopRuntimeId: own.runtimeId,
     app,
+    customProviders: ['codex'],
     outdated: 'desktop',
   })
   expect(await openRuntimeDesktop('team', 'owner', own, { presence, open })).toEqual({ display: 0 })
   expect(opened).toEqual(['owner'])
   // Only its own person: not a teammate it is shared with, nor anyone naming it as theirs.
-  expect(await ownComputer(mac, 'mate', presence)).toEqual({ outdated: 'desktop' })
+  // Giving its agents a custom provider is for everyone it is shared with.
+  expect(await ownComputer(mac, 'mate', presence)).toEqual({
+    customProviders: ['codex'],
+    outdated: 'desktop',
+  })
   await refused('mate')
   await refused('mate', { runtimeId: 'local_mate_mac' })
   await expect(runtimeDesktopTarget('team', 'mate', own, '0', presence)).rejects.toThrow(
@@ -430,6 +435,7 @@ test('a computer with no agent still opens its own desktop, for its owner in its
   expect(await ownComputer(boxed, 'owner', presence)).toEqual({
     desktopRuntimeId: own.runtimeId,
     app,
+    customProviders: ['codex'],
     outdated: 'desktop',
   })
   expect(await openRuntimeDesktop('team', 'owner', own, { presence, open })).toEqual({ display: 0 })

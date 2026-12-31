@@ -28,10 +28,12 @@ import { zv } from '@/lib/validate'
 import { createRouter } from '@/routes/registry/router'
 
 import { existingAgent } from './device-agent-host'
+import { customProviderDeps, customProviderRoutes } from './routes-device-custom-provider'
 import { vaultTokenDeps, vaultTokenRoutes } from './routes-device-vault-tokens'
 import { readTeamIdCandidate } from './team-scope'
 
 import type { HostDevice } from './device-agent-host'
+import type { CustomProviderDeps } from './routes-device-custom-provider'
 import type { VaultTokenDeps } from './routes-device-vault-tokens'
 import type { DeviceAccessLevel } from '@/lib/agent/devices/box-access'
 import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
@@ -65,7 +67,8 @@ export type DeviceAgentRouteDeps = {
   forgetAddition: typeof forgetAgentAddition
   recordRemoval: typeof recordAgentRemoval
   settle: typeof settleIfConnected
-} & VaultTokenDeps
+} & VaultTokenDeps &
+  CustomProviderDeps
 
 export function createDeviceAgentRoutes(
   deps: DeviceAgentRouteDeps = {
@@ -75,6 +78,7 @@ export function createDeviceAgentRoutes(
     createInstance: createLocalAgentInstance,
     removeInstance: removeLocalAgentInstance,
     ...vaultTokenDeps,
+    ...customProviderDeps,
     forgetAgent: removeDeviceAgent,
     renameAgent: renameDeviceAgent,
     recordAddition: recordAgentAddition,
@@ -241,6 +245,7 @@ export function createDeviceAgentRoutes(
   })
 
   vaultTokenRoutes(routes, { hostDevice, ...deps })
+  customProviderRoutes(routes, { hostDevice, ...deps })
 
   return routes
 }

@@ -1115,6 +1115,34 @@ test('dsh opens the session once more without the MCP server that failed, and na
   )
 })
 
+test('OpenCode 2.x is told the session’s bridged MCP servers before it starts', async () => {
+  const check = async ({ call }) => {
+    await call('initialize', { protocolVersion: 1 })
+    const { seen } = (
+      await call('session/load', {
+        ...session('Be Nuphos.'),
+        sessionId: 's1',
+        mcpServers: [
+          {
+            type: 'http',
+            name: 'notes',
+            url: 'http://127.0.0.1:1/mcp',
+            headers: [{ name: 'Authorization', value: 'Bearer token' }],
+          },
+        ],
+      })
+    ).result
+    const [[, { servers }]] = JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).plugin
+    assert.equal(servers.notes.type, 'local')
+    assert.equal(servers.notes.command.at(-1), 'http://127.0.0.1:1/mcp')
+    assert.equal(servers.notes.environment.OPENAB_CREDENTIALS_DIR, '/credentials')
+  }
+  await withShim('opencode', check, undefined, undefined, {
+    runtimeEnv: { OPENAB_CREDENTIALS_DIR: '/credentials' },
+    readOpenCodeConfig: async () => ({ asksByPlugin: true }),
+  })
+})
+
 // A proxy moves the probe to node:http; a server on this computer is still reached directly.
 for (const proxy of [undefined, 'http://127.0.0.1:9'])
   test(`OpenCode opens a session without an MCP server that never answers, and names it (${proxy ? 'proxy' : 'no proxy'})`, async (t) => {

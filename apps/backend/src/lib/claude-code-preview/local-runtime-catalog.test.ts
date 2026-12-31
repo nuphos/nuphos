@@ -155,11 +155,12 @@ describe('local runtime catalog', () => {
       ] as RegisteredAgent[],
     }
     const cli = { cli: { installed: true, loggedIn: true } }
+    const custom = { cli: { ...cli.cli, customProvider: 'gw.example.com' } }
 
     presence = {
       ...online(),
       status: {
-        agents: { 'claude-code': cli },
+        agents: { 'claude-code': custom },
         instances: [{ instanceId: work, provider: 'claude-code', label: 'Claude Code', ...cli }],
       },
     }
@@ -168,6 +169,8 @@ describe('local runtime catalog', () => {
       access: { ...deps.access, listDevices: async () => [named] },
     })
 
+    // Each shows the custom provider it runs on itself.
+    expect(listed.map(({ local }) => local.customProvider)).toEqual(['gw.example.com', undefined])
     expect(listed.map(({ label, local }) => [label, local.agentLabel, local.online])).toEqual([
       ['Main in Olivia’s MacBook', 'Main', true],
       ['Review in Olivia’s MacBook', 'Review', true],

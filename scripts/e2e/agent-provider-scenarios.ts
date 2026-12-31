@@ -21,6 +21,7 @@ import { openRuntime } from './runtime-list.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
+import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
@@ -84,15 +85,61 @@ async function details(page: Page, label: string, name: string) {
   await escapeRuntimeSettings(page)
 }
 
+/** What a phone asks the backend about the provider of one of this computer's agents. */
+async function phone(stack: Stack, method: string, path: string, body?: object) {
+  const query = body ? '' : `?teamId=${stack.teamId}`
+  const response = await fetch(`${stack.apiUrl}/agent/devices${path}${query}`, {
+    method,
+    headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
+    ...(body && { body: JSON.stringify({ teamId: stack.teamId, ...body }) }),
+  })
+
+  return `${String(response.status)} ${await response.text()}`
+}
+
+/** The provider of `instanceId` moved from `from` to `to`, tested first, all from a phone. */
+async function moveFromPhone(stack: Stack, instanceId: string, from: string, to: string) {
+  const listed = JSON.parse((await phone(stack, 'GET', '')).slice(4)) as {
+    devices: { deviceId: string; customProviders?: string[] }[]
+  }
+  const device = listed.devices.find((one) => one.customProviders?.includes('claude-code'))
+
+  if (!device) throw new Error(`No computer takes a custom provider: ${JSON.stringify(listed)}`)
+  const path = `/${device.deviceId}/agents/${instanceId}/custom-provider`
+  const provider = { baseUrl: to, models: ['claude-e2e-model'] }
+  const apiKey = 'e2e-fictional-key'
+  const expect = async (answer: Promise<string>, expected: RegExp) => {
+    const got = await answer
+
+    if (!expected.test(got) || got.includes(apiKey))
+      throw new Error(`Expected ${String(expected)}, got ${got}`)
+  }
+
+  await expect(phone(stack, 'GET', path), new RegExp(`^200 .*"${from}".*"hasKey":true`, 'u'))
+  await expect(phone(stack, 'POST', `${path}/check`, { ...provider, apiKey }), /"reached":true/u)
+  // The saved key belongs to the first gateway, so another one is never sent it.
+  await expect(phone(stack, 'PUT', path, provider), /^409 .*custom_provider_key_required/u)
+  await expect(phone(stack, 'PUT', path, { ...provider, apiKey }), /^200 /u)
+  await expect(phone(stack, 'GET', path), new RegExp(`^200 .*"${to}".*"hasKey":true`, 'u'))
+
+  return async () => {
+    await expect(phone(stack, 'DELETE', path), /^204 /u)
+    await expect(phone(stack, 'GET', path), /^200 .*"provider":null/u)
+  }
+}
+
 const turns = (seen: Request[], path: RegExp) =>
   seen.filter((request) => request.method === 'POST' && path.test(request.url))
 
 export const agentProviderScenarios: Scenario[] = [
   {
-    name: 'a Codex on Azure OpenAI and a Claude Code on a gateway each run a turn, and removing one deletes its own',
+    name: 'a Codex on Azure OpenAI and a Claude Code on a gateway each run a turn, one moves from a phone, and removing one deletes its own',
+    // Moving to another gateway without its key is refused on purpose.
+    expected: /"error_code":"custom_provider_key_required"/u,
     run: async (page, stack) => {
       const azure = await azureStub(AZURE_STAND_IN_PORT, 'Hello from Azure.')
       const gateway = await anthropicStub('Hello from the gateway.')
+      const second = await anthropicStub('Hello from the second gateway.')
       const uninstall: (() => void)[] = []
       const added: string[] = []
       const remove = (instanceId: string) =>
@@ -227,11 +274,22 @@ export const agentProviderScenarios: Scenario[] = [
         await turn(page, computer, 'Acme gateway', 'Hello from the gateway.')
         if (turns(gateway.seen, /^\/v1\/messages(\?|$)/u).length === before)
           throw new Error('Claude Code did not ask its gateway after Codex went')
+
+        const removeFromPhone = await moveFromPhone(stack, claude, gateway.url, second.url)
+
+        await turn(page, computer, 'Acme gateway', 'Hello from the second gateway.')
+        await shot(page, '8-moved-from-phone')
+        await removeFromPhone()
+        if (
+          (await page.evaluate(() => window.api.localRuntimeGetState())).instanceProviders?.[claude]
+        )
+          throw new Error('The computer kept the provider a phone removed')
       } finally {
         for (const instanceId of added) await remove(instanceId).catch(() => {})
         await signIn(false).catch(() => {})
         azure.server.close()
         gateway.server.close()
+        second.server.close()
         for (const undo of uninstall) undo()
         await page.evaluate(() => window.api.localRuntimeRefresh())
       }
