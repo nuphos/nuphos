@@ -33,6 +33,8 @@ struct HomeView: View {
     @State private var showNewGroupChat = false
     @State private var openAfterSheet: AgentPage.OpenChat?
     @State private var workspacePage: HomePage? = Self.initialWorkspacePage
+    /// The computer whose screen a link asked for, until Computers & runtimes opens it.
+    @State private var linkedDeviceId: String?
     @State private var store: AgentStore?
     @State private var plans: PlansStore?
     @State private var connectors: ConnectorsStore?
@@ -43,6 +45,7 @@ struct HomeView: View {
     @State private var openChat: AgentPage.OpenChat?
     /// A Board link to a team this person is not in.
     @State private var boardLinkFailed = false
+    @State private var computersLinkFailed = false
 
     init(user: NuphosUser, firstBotChat: PushTarget? = nil) {
         self.user = user
@@ -393,7 +396,9 @@ struct HomeView: View {
         }
         // A Board link: its team, then the Boards page, then the Board. Each step runs this again.
         .task(id: boardLinkStep) { openPendingBoard() }
+        .task(id: computersLinkStep) { openPendingComputers() }
         .alert("Could not load this Board.", isPresented: $boardLinkFailed) {}
+        .alert("Could not open link", isPresented: $computersLinkFailed) {}
         // Polled while the app is active, as the desktop's badge is, so the count stays current on every page.
         .task(id: scenePhase == .active ? store?.selectedTeam?.id : nil) {
             guard scenePhase == .active, let store, let team = store.selectedTeam?.id else { return }
@@ -465,6 +470,31 @@ struct HomeView: View {
             boards.selectedId = link.boardId
             PushNotifications.shared.pendingBoard = nil
         }
+    }
+
+    private var computersLinkStep: String {
+        let link = PushNotifications.shared.pendingComputers
+        return [link?.teamId, link?.deviceId, store?.selectedTeam?.id, store.map { "\($0.teams.count) \($0.teamsPhase)" }]
+            .map { $0 ?? "" }.joined(separator: "/")
+    }
+
+    private func openPendingComputers() {
+        guard let link = PushNotifications.shared.pendingComputers, let store else { return }
+        guard let team = store.teams.first(where: { $0.id == link.teamId }) else {
+            // Not one of this person's teams, once the list has been read.
+            if store.teamsPhase != .idle, store.teamsPhase != .loading {
+                PushNotifications.shared.pendingComputers = nil
+                computersLinkFailed = true
+            }
+            return
+        }
+        if store.selectedTeam?.id != team.id {
+            store.select(team: team)
+            return
+        }
+        linkedDeviceId = link.deviceId
+        workspacePage = .runtimes
+        PushNotifications.shared.pendingComputers = nil
     }
 
     private func resetSidebarVisibility() {
@@ -555,7 +585,7 @@ struct HomeView: View {
     }
 
     private var computersAction: some View {
-        Button { workspacePage = .runtimes } label: {
+        Button { linkedDeviceId = nil; workspacePage = .runtimes } label: {
             homeActionIcon("monitor", size: 23)
         }
         .frame(width: 40, height: 44)
@@ -601,7 +631,7 @@ struct HomeView: View {
     @ViewBuilder
     private func workspaceContent(_ destination: HomePage) -> some View {
         switch destination {
-        case .runtimes: RuntimesPage()
+        case .runtimes: RuntimesPage(linkedDeviceId: $linkedDeviceId)
         default: ConnectorsPage()
         }
     }

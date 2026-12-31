@@ -48,7 +48,8 @@ import kotlinx.coroutines.isActive
  * [connecting] opens the Connect a computer guide from the host's own Add computer button.
  */
 @Composable
-fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, showConnectRow: Boolean = true) {
+fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, showConnectRow: Boolean = true,
+    linkedDeviceId: String? = null, onLinkedDeviceOpened: () -> Unit = {}) {
     val auth = LocalAuthSession.current
     val agents = LocalAgentStore.current
     val team = agents.selectedTeam
@@ -79,6 +80,13 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (isActive && current()) { observations.refresh(); delay(15_000) }
             }
+        }
+        // Waits for the device list, which names only the computers this viewer may open.
+        LaunchedEffect(linkedDeviceId, observations.loaded) {
+            if (linkedDeviceId == null || !observations.loaded) return@LaunchedEffect
+            desktopRuntimeId = observations.devices.firstOrNull { it.id == linkedDeviceId && it.online }?.desktopRuntimeId
+            // An offline computer stays on the list; its screen must not open by itself later.
+            onLinkedDeviceOpened()
         }
         val thisPhone = rememberThisPhone(observations::refresh)
         val software = remember { ComputerSoftwareStore(current, api::computerUpdate, api::updateComputer, expired) }
