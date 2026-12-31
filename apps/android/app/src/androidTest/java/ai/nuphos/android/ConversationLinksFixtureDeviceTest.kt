@@ -141,6 +141,8 @@ class ConversationLinksFixtureDeviceTest {
                 }
                 path == "/agent/conversations/links-chat" ->
                     """{"title":"Links","messages":[{"id":"links","role":"assistant","parts":[{"type":"text","text":"[Open computers](https://nuphos.ai/teams/$a/agents)"}]}]}"""
+                path == "/agent/conversations/screen-chat" ->
+                    """{"title":"Screen","messages":[{"id":"screen","role":"assistant","parts":[{"type":"text","text":"[Open the screen](https://nuphos.ai/teams/$a/desktop/mac-mini)"}]}]}"""
                 path.startsWith("/agent/conversations/") -> {
                     status = detailStatus
                     if (status == 200) """{"title":"Linked fixture chat","messages":[{"id":"fixture-answer","role":"assistant","parts":[{"type":"text","text":"Fixture content: ${request.url.pathSegments.last()}"}]}],"isOwner":false,"readOnly":true}"""
@@ -449,6 +451,40 @@ class ConversationLinksFixtureDeviceTest {
         warm(page(b, "agents"))
         awaitComputers(b)
         snapshot("linked-computers")
+    }
+
+    @Test fun aScreenLinkInAChatOpensThatScreen() {
+        identity()
+        launch(link(id = "screen-chat"))
+        awaitText("Open the screen")
+        compose.onNodeWithText("Open the screen").performTouchInput { click(Offset(10f, height / 2f)) }
+        compose.waitUntil(10_000) { screenAsked(a) }
+    }
+
+    private fun handedOver(url: String) = "nuphos://open?url=${Uri.encode(url)}&path=${Uri.encode(Uri.parse(url).path)}"
+
+    @Test fun aHandedOverScreenLinkOpensFromAFreshLaunch() {
+        identity()
+        websiteEnvelope = true
+        launch(handedOver(page(a, "desktop/mac-mini")))
+        compose.waitUntil(10_000) { screenAsked(a) }
+    }
+
+    @Test fun aHandedOverComputersLinkOpensOverProfile() {
+        identity()
+        activity = awaitActivity {
+            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        fun exists(tag: String) = runCatching {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }.getOrDefault(false)
+        compose.waitUntil(10_000) { exists("home-account-avatar") }
+        compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).performClick()
+        compose.waitUntil(10_000) { exists("account-team-current") }
+        websiteEnvelope = true
+        warm(handedOver(page(a, "agents")))
+        awaitComputers(a)
+        assertTrue("The link closed Profile", exists("account-team-current"))
     }
 
     /** The website hands a design back as nuphos://open: the app says where it opens, once, and stays where it was. */
