@@ -1,7 +1,16 @@
 diff --git a/core/input/keyboard.js b/core/input/keyboard.js
+index 3cc8917..df1c502 100644
 --- a/core/input/keyboard.js
 +++ b/core/input/keyboard.js
-@@ -141,15 +141,6 @@
+@@ -21,6 +21,7 @@ export default class Keyboard {
+         this._keyDownList = {};         // List of depressed keys
+                                         // (even if they are happy)
+         this._altGrArmed = false;       // Windows AltGr detection
++        this._macAlt = null;            // A Mac's left Alt, held back
+ 
+         // keep these here so we can refer to them later
+         this._eventHandlers = {
+@@ -141,21 +142,29 @@ export default class Keyboard {
          // possibly others).
          if (browser.isMac() || browser.isIOS()) {
              switch (keysym) {
@@ -17,7 +26,30 @@ diff --git a/core/input/keyboard.js b/core/input/keyboard.js
                  case KeyTable.XK_Alt_R:
                      keysym = KeyTable.XK_ISO_Level3_Shift;
                      break;
-@@ -165,7 +156,7 @@
+             }
+         }
+ 
++        // Left Option on a Mac is Alt, but it also composes characters
++        // (Option+P is π), which the remote end won't type with Alt down.
++        // So only send Alt once something other than a character needs it.
++        if (browser.isMac() || browser.isIOS()) {
++            if (keysym === KeyTable.XK_Alt_L) {
++                this._macAlt = 'held';
++                stopEvent(e);
++                return;
++            }
++            if (this._macAlt && !e.metaKey && !e.ctrlKey &&
++                (e.key === 'Dead' || /^[^a-z0-9\s]$/iu.test(e.key))) {
++                this._macAlt = 'composed';
++            } else if (e.key !== 'Shift') {
++                this.flushAlt();
++            }
++        }
++
+         // Is this key already pressed? If so, then we must use the
+         // same keysym or we'll confuse the server
+         if (code in this._keyDownList) {
+@@ -165,7 +174,7 @@ export default class Keyboard {
          // macOS doesn't send proper key releases if a key is pressed
          // while meta is held down
          if ((browser.isMac() || browser.isIOS()) &&
@@ -26,3 +58,67 @@ diff --git a/core/input/keyboard.js b/core/input/keyboard.js
              this._sendKeyEvent(keysym, code, true, numlock, capslock);
              this._sendKeyEvent(keysym, code, false, numlock, capslock);
              stopEvent(e);
+@@ -220,6 +229,14 @@ export default class Keyboard {
+         // abort that detection
+         this._interruptAltGrSequence();
+ 
++        if (code === 'AltLeft' && this._macAlt) {
++            // Released without composing anything: it was a tap of Alt
++            if (this._macAlt === 'held') {
++                this.flushAlt();
++            }
++            this._macAlt = null;
++        }
++
+         // See comment in _handleKeyDown()
+         if ((browser.isMac() || browser.isIOS()) && (code === 'CapsLock')) {
+             this._sendKeyEvent(KeyTable.XK_Caps_Lock, 'CapsLock', true);
+@@ -258,6 +275,7 @@ export default class Keyboard {
+ 
+         // Prevent control key being processed after losing focus.
+         this._interruptAltGrSequence();
++        this._macAlt = null;
+ 
+         for (let code in this._keyDownList) {
+             this._sendKeyEvent(this._keyDownList[code], code, false);
+@@ -267,6 +285,14 @@ export default class Keyboard {
+ 
+     // ===== PUBLIC METHODS =====
+ 
++    // Send a held back Alt, for a key or a pointer event that needs it
++    flushAlt() {
++        if (this._macAlt) {
++            this._macAlt = null;
++            this._sendKeyEvent(KeyTable.XK_Alt_L, 'AltLeft', true);
++        }
++    }
++
+     grab() {
+         //Log.Debug(">> Keyboard.grab");
+ 
+diff --git a/core/rfb.js b/core/rfb.js
+index 80011e4..64bf201 100644
+--- a/core/rfb.js
++++ b/core/rfb.js
+@@ -1102,6 +1102,10 @@ export default class RFB extends EventTargetMixin {
+         ev.stopPropagation();
+         ev.preventDefault();
+ 
++        if (ev.type === 'mousedown' && ev.altKey) {
++            this._keyboard.flushAlt();
++        }
++
+         if ((ev.type === 'click') || (ev.type === 'contextmenu')) {
+             return;
+         }
+@@ -1230,6 +1234,10 @@ export default class RFB extends EventTargetMixin {
+         ev.stopPropagation();
+         ev.preventDefault();
+ 
++        if (ev.altKey) {
++            this._keyboard.flushAlt();
++        }
++
+         let pos = clientToElement(ev.clientX, ev.clientY,
+                                   this._canvas);
+ 
