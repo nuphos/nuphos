@@ -113,15 +113,21 @@ describe('GET /teams/:teamId/sign-in-regions', () => {
     }
   })
 
-  test('counts nothing without a team', () => {
-    config.signInRegionsTeamId = undefined
+  test.each([undefined, 'my-team'])('counts nothing when the team is %p', (team) => {
+    config.signInRegionsTeamId = team
     const timers = spyOn(globalThis, 'setInterval')
+    const errors = spyOn(console, 'error').mockImplementation(() => null)
 
     try {
       startSignInRegionSweep()()
       expect(timers).not.toHaveBeenCalled()
+      // Unset is how it is turned off; a mistyped id is told to the operator.
+      expect(errors.mock.calls.flat().map(String)).toEqual(
+        team ? [expect.stringContaining('admin.sign_in_regions.invalid_team_id')] : [],
+      )
     } finally {
       timers.mockRestore()
+      errors.mockRestore()
     }
     expect(reads).toEqual([])
   })

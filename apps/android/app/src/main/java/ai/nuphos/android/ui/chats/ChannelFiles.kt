@@ -41,6 +41,7 @@ import ai.nuphos.android.ui.chat.isMarkdown
 import ai.nuphos.android.data.TransferDownloadFile
 import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.data.TransferDownloads
+import ai.nuphos.android.data.isTransferGone
 import ai.nuphos.android.model.TransferUpload
 import ai.nuphos.android.ui.chat.ImageLoad
 import ai.nuphos.android.ui.chat.MessageImageDecoder
@@ -80,14 +81,31 @@ internal data class PostFiles(val media: List<PostFile>, val others: List<PostFi
     }
 }
 
+/**
+ * What a post says about the files it can't show, as on iOS: by name with whether each is gone for good or,
+ * when the post carried no names and nothing else shows, by the [reason] alone. Only a failed read offers a [retry].
+ */
+internal data class UnreadFiles(val named: List<Pair<String, Boolean>>, val reason: Boolean?, val retry: Boolean) {
+    companion object {
+        /** [unread] holds the groups that couldn't be read, and whether they are gone. With [emptyIsGone], a post whose groups read with no files at all has expired. */
+        fun of(groups: List<TransferUpload>, loaded: Map<String, List<TransferDownloadFile>>, unread: Map<String, Boolean>, emptyIsGone: Boolean): UnreadFiles {
+            val shows = loaded.values.any { it.isNotEmpty() }
+            val missing = if (emptyIsGone && !shows) unread + loaded.mapValues { true } else unread
+            val named = groups.flatMap { group -> missing[group.groupId]?.let { gone -> group.names.map { it to gone } }.orEmpty() }
+            val reason = if (shows || missing.isEmpty() || groups.any { it.names.isNotEmpty() }) null else missing.values.all { it }
+            return UnreadFiles(named, reason, retry = missing.containsValue(false))
+        }
+    }
+}
+
 private val TILE = 84.dp
 private val GAP = 6.dp
 private val LONE = 260.dp
 
 /**
  * A post's file groups drawn as one, as on iOS: images and videos share one grid of squares and
- * one pager across every group; other files are chips below. A group that can't be read drops out
- * and can be retried; only when none can be read do the file names show instead.
+ * one pager across every group; other files are chips below. A group that can't be read shows its
+ * file names and why; it can be retried unless its files are expired or removed.
  */
 @Composable
 internal fun ChannelFiles(
@@ -100,6 +118,8 @@ internal fun ChannelFiles(
     refs: AttachmentRefState? = null,
     /** Where these files' names start among [AttachmentRefState.names]. */
     refOffset: Int = 0,
+    /** A chat's groups that read with no files have expired; elsewhere they show nothing, as on iOS. */
+    emptyIsGone: Boolean = false,
     onLink: ((String) -> Unit)? = null,
 ) {
     if (groups.isEmpty()) return
@@ -112,7 +132,8 @@ internal fun ChannelFiles(
     val latestAllowed by rememberUpdatedState(allowed)
     val latestLoad by rememberUpdatedState(loadGroup)
     var loaded by remember(ids) { mutableStateOf<Map<String, List<TransferDownloadFile>>>(emptyMap()) }
-    var missing by remember(ids) { mutableStateOf<Set<String>>(emptySet()) }
+    /** The groups that couldn't be read, and whether their files are gone for good. */
+    var missing by remember(ids) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     var loading by remember(ids) { mutableStateOf(true) }
     var retry by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
@@ -143,22 +164,23 @@ internal fun ChannelFiles(
             finally { file.delete() }
         }
     }
-    // Each group is read on its own, so one that is gone never hides the others.
+    // Each group is read on its own, so one that is gone never hides the others. A retry doesn't read it again: it can't come back.
     LaunchedEffect(ids, retry) {
         loading = true
         val read = mutableMapOf<String, List<TransferDownloadFile>>()
-        val gone = mutableSetOf<String>()
+        val unread = mutableMapOf<String, Boolean>()
         for (upload in groups) {
             val id = upload.groupId
+            if (missing[id] == true) { unread[id] = true; continue }
             try {
                 val group = latestLoad(id)
                 check(latestAllowed())
                 val inMessage = upload.inMessage.toMutableList()
                 read[id] = group.readyFiles(id).filterNot { inMessage.remove(it.fileName.trim()) }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { gone += id }
+            catch (error: Exception) { unread[id] = error.isTransferGone }
         }
-        loaded = read; missing = gone; loading = false
+        loaded = read; missing = unread; loading = false
     }
     suspend fun fresh(file: PostFile): TransferDownloadFile {
         check(latestAllowed())
@@ -292,11 +314,11 @@ internal fun ChannelFiles(
                     close = { reading = null }, save = { reading = null; if (idle) download(file) })
             }
         }
-        // None could be read: the names the post carried, as iOS shows them.
-        if (!loading && loaded.values.all { it.isEmpty() } && missing.isNotEmpty())
-            groups.flatMap { it.names }.forEach { Chip(it, busy = false, enabled = false) {} }
+        val unread = if (loading) null else UnreadFiles.of(groups, loaded, missing, emptyIsGone)
+        unread?.named?.forEach { (name, gone) -> Chip(name, busy = false, enabled = false, note = unreadReason(gone)) {} }
+        unread?.reason?.let { gone -> Text(unreadReason(gone), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
         if (failed) Text(stringResource(R.string.chats_file_save_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        if (!loading && missing.isNotEmpty()) NuphosTextButton(enabled = idle, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.chats_retry_attachments)) }
+        if (unread?.retry == true) NuphosTextButton(enabled = idle, onClick = { failed = false; retry++ }) { Text(stringResource(R.string.chats_retry_attachments)) }
     }
     if (pager >= 0 && files.media.isNotEmpty()) {
         val media = files.media.map { it.key }
@@ -373,7 +395,11 @@ private fun Referenced(refs: AttachmentRefState?, ref: AttachmentRef?, load: Ima
 }
 
 @Composable
-private fun Chip(name: String, busy: Boolean, enabled: Boolean, opens: Boolean = false, onClick: () -> Unit) {
+private fun unreadReason(gone: Boolean) = stringResource(if (gone) R.string.composer_attachments_expired else R.string.entity_unavailable)
+
+/** A file by name. [note] is a muted line under it, such as why it can't be read. */
+@Composable
+private fun Chip(name: String, busy: Boolean, enabled: Boolean, opens: Boolean = false, note: String? = null, onClick: () -> Unit) {
     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .clickable(enabled = enabled, onClickLabel = stringResource(
             if (opens) R.string.chats_file_open else R.string.chats_file_save, name,
@@ -381,6 +407,9 @@ private fun Chip(name: String, busy: Boolean, enabled: Boolean, opens: Boolean =
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (busy) NuphosSpinner(Modifier.size(16.dp))
         else Icon(Icons.Outlined.InsertDriveFile, null, Modifier.size(18.dp))
-        Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+        Column {
+            Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            if (note != null) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }

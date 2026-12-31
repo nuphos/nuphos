@@ -8,21 +8,25 @@ import { Modal } from '../Modal'
 import { agentSessionsQuery } from '../sidebar/agentSessions'
 import { Button } from '../ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
-import { Switch } from '../ui/Switch'
 import { useBotRuntimeCard } from './BotImportRuntime'
 import { ipcErrorMessage } from './botTemplates'
 import { SetupReview } from './BotImportSetupReview'
-import { BotImportGuide } from './BotImportGuide'
+import { BotImportGuide, BotImportUploadNote } from './BotImportGuide'
 import { BotImportResults } from './BotImportResults'
+import { BotImportScheduleChoice } from './BotImportScheduleChoice'
 
-import type { BotImportPreview, BotImportTarget } from '../../api/bot-import-types'
+import type { BotImportPreview, BotImportSource, BotImportTarget } from '../../api/bot-import-types'
 
 export function BotImportDialog({
   teamId,
+  source = 'grok-bot',
+  onBack,
   onClose,
   onOpen,
 }: {
   teamId: string
+  source?: BotImportSource
+  onBack?: () => void
   onClose: () => void
   onOpen: (id: string) => void
 }) {
@@ -86,15 +90,27 @@ export function BotImportDialog({
     })
 
   const bots = preview?.manifest.bots ?? []
+  // The file says where it came from, whichever source was picked.
+  const application = preview?.manifest.source.application ?? source
+  const scheduled = [...bots, ...(preview?.manifest.chats ?? [])].some(
+    (setup) => setup.schedules.length > 0,
+  )
   const selectedCount = botKeys.length + chatKeys.length
   const incomplete = preview?.items.some(
     (item) =>
       item.state !== 'applied' && (item.kind === 'bot' ? botKeys : chatKeys).includes(item.key),
   )
   let actions = (
-    <Button disabled={busy || runtime.blocked} onClick={() => void choose()}>
-      {busy ? t('Reading export…') : t('Choose ZIP…')}
-    </Button>
+    <>
+      {onBack && (
+        <Button variant="ghost" className="mr-auto" disabled={busy} onClick={onBack}>
+          {t('Back')}
+        </Button>
+      )}
+      <Button disabled={busy || runtime.blocked} onClick={() => void choose()}>
+        {busy ? t('Reading export…') : t('Choose ZIP…')}
+      </Button>
+    </>
   )
 
   if (preview && !result)
@@ -144,7 +160,7 @@ export function BotImportDialog({
   return (
     <Modal
       open
-      title={t('Import from Grok Bot')}
+      title={application === 'orca' ? t('Import from Orca') : t('Import from Grok Bot')}
       width={560}
       onClose={onClose}
       footer={
@@ -177,16 +193,12 @@ export function BotImportDialog({
         {!preview && (
           <>
             <BotImportGuide
+              source={source}
               busy={busy}
-              onSave={() => void run(() => api.agentSaveGrokExportSkill())}
+              onSave={() => void run(() => api.agentSaveBotExportSkill(source))}
             />
             {runtime.card}
-            <p className="text-xs text-tertiary">
-              {t(
-                "Uploads to {server}. The preview expires after 30 minutes. Sign-ins, connector access and full chat history don't transfer.",
-                { server },
-              )}
-            </p>
+            <BotImportUploadNote source={source} server={server} />
           </>
         )}
         {preview && !result && (
@@ -252,23 +264,14 @@ export function BotImportDialog({
               </p>
             )}
             {/* The server starts schedules only from a Grok Bot export. */}
-            {preview.manifest.source.application === 'grok-bot' &&
-              [...bots, ...preview.manifest.chats].some((setup) => setup.schedules.length > 0) && (
-                <div className="flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{t('Turn on schedules')}</p>
-                    <p className="text-xs text-secondary">
-                      {t('Active schedules run on their own. Off: all are created disabled.')}
-                    </p>
-                  </div>
-                  <Switch
-                    checked={enableSchedules}
-                    onChange={setEnableSchedules}
-                    disabled={busy}
-                    label={t('Turn on schedules')}
-                  />
-                </div>
-              )}
+            {scheduled && (
+              <BotImportScheduleChoice
+                application={application}
+                enabled={enableSchedules}
+                disabled={busy}
+                onChange={setEnableSchedules}
+              />
+            )}
           </>
         )}
         {preview && result && (

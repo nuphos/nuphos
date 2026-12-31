@@ -29,7 +29,7 @@ const AFTER_ESCAPE = String.raw`(?<=\\[nrt]|\[[\d;]{0,16}m)`
 const atStart = (rule: RegExp) =>
   new RegExp(String.raw`(?:\b|${AFTER_ESCAPE})${rule.source}`, rule.flags)
 
-const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----[\s\S]{0,65536}/g
+const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,65536}/g
 const CONNECTION_CREDENTIALS = atStart(
   /([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi,
 )

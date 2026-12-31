@@ -178,6 +178,23 @@ test('only a Grok Bot export offers to turn on its schedules, others list them a
   await act(() => root.unmount())
 })
 
+test('an Orca export says to turn off its automations and offers no schedule switch', async () => {
+  choose = () =>
+    Promise.resolve({
+      ...preview,
+      manifest: {
+        ...preview.manifest,
+        source: { application: 'orca', exportedAt: '2030-01-01T00:00:00Z' },
+      },
+    })
+  const root = await openReview()
+
+  assert.match(text(), /turn off the matching automations in Orca, or they run twice\./)
+  assert.match(text(), /Poll · .* · Disabled/)
+  assert.equal(dom.document.querySelector('[aria-label="Turn on schedules"]'), null)
+  await act(() => root.unmount())
+})
+
 test('the results show each outcome and offer Retry only for an incomplete item', async () => {
   const root = await openReview()
 

@@ -141,10 +141,13 @@ export function claudeNotice(error: unknown): string | undefined {
 }
 
 /** Claude Code can no longer use its Claude subscription: `errorKind`, else the notice's words. */
-function subscriptionInactive(error: OpenAbRpcError): boolean {
+export function subscriptionInactive(error: OpenAbRpcError): boolean {
   const messages = [adapterError(error)?.message, error.message]
 
-  return messages.some((message) => message && SUBSCRIPTION_INACTIVE_KIND.test(message))
+  return (
+    CLAUDE_SUBSCRIPTION_INACTIVE.test(claudeNotice(error) ?? '') ||
+    messages.some((message) => message && SUBSCRIPTION_INACTIVE_KIND.test(message))
+  )
 }
 
 /** Where to renew, when Claude Code's notice for an unusable subscription names it. */

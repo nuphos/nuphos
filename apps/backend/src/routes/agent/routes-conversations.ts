@@ -18,6 +18,7 @@ import { questionsBotField } from '@/lib/agent/decision-channel-reply'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { liveAttachment } from '@/lib/agent/db/shared'
+import { withoutResentFailure } from '@/lib/agent/resent-failure'
 import { withCurrentAgentNames } from '@/lib/agent/sender-names'
 import { withRunChannels } from '@/lib/claude-code-preview/runtime-execution-snapshot'
 import { readRuntimeStates } from '@/lib/claude-code-preview/runtime-state-store'
@@ -193,7 +194,7 @@ agent.get('/conversations/:sessionId', async (c) => {
           ),
           result.conversation,
         )
-  const runtimeState = withRunChannels(resting, {
+  const runtimeState = withRunChannels(await withoutResentFailure(resting, result.conversation), {
     channelIds: transportRun
       ? await runChannels({ ...result.conversation, streamId: transportRun.streamId })
       : [],

@@ -71,8 +71,11 @@ export type Actor = {
   id: string
   displayName: string
   avatarURL?: string
-  /** Who sent the answer when it arrived with a token: a Bot token's is not the member's own. */
-  sentBy?: MessageMetadata['sender']
+  /**
+   * How the answer arrived, unless typed in an app: a Bot token's sender is not the member, and
+   * the token or client keeps the post from counting as their activity.
+   */
+  sent?: Partial<Pick<MessageMetadata, 'sender' | 'cliTokenId' | 'via'>>
 }
 
 function said({ choices, text }: { choices?: string[]; text?: string }): string {
@@ -106,7 +109,7 @@ export async function recordInChannel(
 
   if (!channel?.teamId) return
   const sentAt = new Date().toISOString()
-  const sender = actor.sentBy ?? {
+  const sender = actor.sent?.sender ?? {
     type: 'user' as const,
     id: actor.id,
     displayName: actor.displayName,
@@ -126,6 +129,8 @@ export async function recordInChannel(
         sender,
         source: 'nuphos',
         sentAt,
+        ...(actor.sent?.cliTokenId ? { cliTokenId: actor.sent.cliTokenId } : {}),
+        ...(actor.sent?.via ? { via: actor.sent.via } : {}),
         replyTo: { authorName: asker.title || 'Nuphos agent', text: entry.question },
         requestId: request.id,
         ...(answer.answeredIn ? { answeredIn: answer.answeredIn } : {}),

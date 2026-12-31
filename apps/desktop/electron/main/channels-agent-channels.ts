@@ -4,6 +4,7 @@ import * as agent from '../agent'
 
 import type {
   BotImportSelection,
+  BotImportSource,
   BotImportStart,
   BotImportTarget,
   StarterBotOptions,
@@ -30,7 +31,8 @@ export const agentChannelChannels = {
     id: string,
     selection: BotImportSelection,
   ) => agent.applyBotImport(target, id, selection),
-  'agent:saveGrokExportSkill': () => agent.saveGrokExportSkill(),
+  'agent:saveBotExportSkill': (_e: unknown, source: BotImportSource) =>
+    agent.saveBotExportSkill(source),
   'agent:createChannel': (_e: unknown, teamId: string, group?: boolean, title?: string) =>
     agent.createChannel(teamId, group, title),
   'agent:createBot': (_e: unknown, teamId: string, bot?: agent.NewBot) =>

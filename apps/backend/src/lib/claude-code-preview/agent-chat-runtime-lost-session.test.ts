@@ -101,6 +101,13 @@ test.each([
       -32002,
     ),
   ],
+  [
+    'a history too large to compact',
+    new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: Conversation history too large to compact - exceeds model context limit',
+      -32603,
+    ),
+  ],
 ])('a prompt the agent answers with %s forgets the session', async (_name, error) => {
   promptError = error
 
