@@ -172,15 +172,10 @@ test('runtimes run by the share left in the window their row shows; used-up ones
     ['dsh', 'grok', 'claude', 'none'],
     ['codex', 'agy'],
   ])
-  // The selected agent stays first and listed, used up or not.
-  assert.deepEqual(ids(quotaChoices(agents, quotas, 'codex')), [
-    ['codex', 'dsh', 'grok', 'claude', 'none'],
-    ['agy'],
-  ])
-  assert.deepEqual(ids(quotaChoices(agents, quotas, 'claude')), [
-    ['claude', 'dsh', 'grok', 'none'],
-    ['codex', 'agy'],
-  ])
+  // With nothing left anywhere, the group holds them all in the connection order.
+  const spent = new Map(agents.map((item) => usage(item.id, 100, 15)))
+
+  assert.deepEqual(ids(quotaChoices(agents, spent)), [[], agents.map((item) => item.id)])
   // Without usage the connection order holds and nothing is used up.
   assert.deepEqual(ids(quotaChoices(agents)), [agents.map((item) => item.id), []])
 })

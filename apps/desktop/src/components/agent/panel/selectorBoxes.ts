@@ -87,27 +87,22 @@ export function signInChoices(
 
 /**
  * A computer's runnable agents by the usage left in the window each row shows, most first; the
- * used-up ones end the list in their own group. The selected agent stays first and listed, used
- * up or not. Agents that report no usage keep their order after the ranked ones.
+ * used-up ones end the list in their own group. A row's place says only that, so picking another
+ * agent moves none. Agents that report no usage keep their order after the ranked ones.
  */
 export function quotaChoices(
   agents: readonly RuntimeInstance[],
   quotas?: ReadonlyMap<string, RuntimeQuota>,
-  selectedId?: string,
 ) {
   const window = (agent: RuntimeInstance) => tightestQuotaRow(quotas?.get(agent.id))?.window
   const usedUp = (agent: RuntimeInstance) => {
     const tightest = window(agent)
 
-    return (
-      agent.id !== selectedId && tightest !== undefined && quotaWindowTone(tightest) === 'exhausted'
-    )
+    return tightest !== undefined && quotaWindowTone(tightest) === 'exhausted'
   }
-  // Selected above every share left (0–100), no usage below it.
+  // No usage goes below every share left (0–100).
   const rank = (agent: RuntimeInstance) => {
     const tightest = window(agent)
-
-    if (agent.id === selectedId) return 101
 
     return tightest ? quotaLeftPercent(tightest) : -1
   }
