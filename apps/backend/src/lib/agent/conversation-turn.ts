@@ -22,6 +22,7 @@ import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
 import { lostTurn, remindAfterLoss } from './lost-turn'
 import { keepingUnsaid, keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
+import { keepUnrunAsks } from './unsaid-messages'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
@@ -36,10 +37,9 @@ export async function executeConversationTurn(...args: TurnArgs): Promise<void> 
 }
 
 /**
- * Hands the message to the target: 'started' when it took the run (`run` settles
- * with the turn's finish reason), 'queued' when it waits behind the turns ahead
- * of it. Waiting messages run together in one turn, whoever sent them; an app
- * send still runs alone.
+ * Hands the message to the target: 'started' when it took the run (`run` settles with the
+ * turn's finish reason), 'queued' when it waits behind the turns ahead of it. Waiting
+ * messages run together in one turn, whoever sent them; an app send still runs alone.
  */
 export async function startConversationTurn(
   ...[data, target, renderedText, source, metadata]: TurnArgs
@@ -206,6 +206,7 @@ export async function runTurn(
       `${undeliveredLead(source, started, error)}: ${failureLine(error)}`,
       error,
     )
+    await keepUnrunAsks(data, taken, failureLine(error))
     throw error
   }
 }
@@ -233,11 +234,10 @@ async function reportIfRestarted(
 }
 
 /**
- * The one rule for an accepted message: it runs as a turn of its target, or its
- * sender is told, once, that it did not. A thread message is answered in its
- * sender's thread; a person's send stays in the conversation, with the reason;
- * a channel's wake notice is a line in that channel; a Trigger's fire is
- * recorded on the Trigger, which has no sender to tell.
+ * The one rule for an accepted message: it runs as a turn of its target, or its sender is
+ * told, once, that it did not. A thread message is answered in its sender's thread; a
+ * person's send stays in the conversation, with the reason; a channel's wake notice is a
+ * line in that channel; a Trigger's fire is recorded on the Trigger, with no sender to tell.
  */
 export async function reportUndelivered(
   data: Omit<DeliveredTo, 'teamId'> & { teamId?: string },

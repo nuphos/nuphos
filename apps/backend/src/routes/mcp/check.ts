@@ -98,10 +98,16 @@ export async function nuphosCheck(
   }
   // A queued prompt has no turn yet, and neither has a queue waiting out a usage limit: the
   // last reply is not its answer. An open question comes first: the caller can act on that.
+  // A teammate's prompt is not counted: the owner's queue never takes it, so it would not end.
   const queue = await listPendingUserMessages(conversation.userId, sessionId)
   const held = usageHeld(queue[0])
 
-  if (held || queue.some((message) => message.source === 'mcp')) {
+  const asked = queue.some(
+    ({ source, actorUserId = conversation.userId }) =>
+      source === 'mcp' && actorUserId === conversation.userId,
+  )
+
+  if (held || asked) {
     return toolResult({
       status: 'running',
       ...details,

@@ -5,7 +5,7 @@ import { turnInterruptedPart } from '@/lib/claude-code-preview/preview-transcrip
 import { logError } from '@/lib/observability'
 
 import { channelIdOf } from './channel-wake'
-import { appendConversationMessages } from './db'
+import { agentMessages, appendConversationMessages } from './db'
 import { systemSender } from './message-metadata'
 
 import type { PendingUserMessage } from './pending-message-types'
@@ -67,14 +67,27 @@ export async function keepUnsaid(
   })
 }
 
-/** keepUnsaid for a queue that stopped waiting: only an MCP prompt has no other record there. */
-export const keepUnrunAsks = (
+/**
+ * keepUnsaid for a message that stopped waiting: only an MCP prompt has no other record then.
+ * One its conversation already stores, from the turn that failed or an earlier call, stays as is.
+ */
+export async function keepUnrunAsks(
   data: Parameters<typeof keepUnsaid>[0],
   messages: readonly PendingUserMessage[],
   why: string,
-) =>
-  keepUnsaid(
-    data,
-    messages.filter((m) => m.source === 'mcp'),
-    why,
-  )
+): Promise<void> {
+  const unstored: PendingUserMessage[] = []
+
+  for (const message of messages.filter((m) => m.source === 'mcp')) {
+    const stored = await agentMessages()
+      .findOne(
+        { sessionId: data.targetSessionId, userId: data.userId, messageId: message.id },
+        { projection: { _id: 1 } },
+      )
+      // Better said twice than not at all.
+      .catch(() => null)
+
+    if (!stored) unstored.push(message)
+  }
+  await keepUnsaid(data, unstored, /[.!?]$/.test(why) ? why : `${why}.`)
+}

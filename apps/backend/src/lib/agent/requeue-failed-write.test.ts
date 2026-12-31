@@ -38,6 +38,7 @@ const { enabled } = config.redis
 let queue: string[] = []
 let kept: string[] = []
 let failures: string[] = []
+const stored = new Set<string>()
 let detached = false
 let overLimit = false
 let withdrawn: string[] = []
@@ -61,7 +62,10 @@ useSessionExecutionState({
       : { schemaVersion: 2, state: 'idle', actions: { send: true } },
 })
 useAgentDb({
-  agentMessages: () => ({ findOne: async () => null, find: () => ({ toArray: async () => [] }) }),
+  agentMessages: () => ({
+    findOne: async ({ messageId }: { messageId: string }) => (stored.has(messageId) ? {} : null),
+    find: () => ({ toArray: async () => [] }),
+  }),
   getConversationBySessionId: async () => ({
     sessionId: 'lost-write',
     userId: 'owner',
@@ -71,8 +75,9 @@ useAgentDb({
   getConversationWithMessages: async () => ({ conversation: {}, messages: [] }) as never,
   conversationStoppedSince: async () => false,
   appendConversationMessages: (async (args: {
-    messages: { parts: { text: string; message?: string }[] }[]
+    messages: { id: string; parts: { text: string; message?: string }[] }[]
   }) => {
+    for (const entry of args.messages) stored.add(entry.id)
     kept.push(...args.messages.map((entry) => entry.parts[0]!.text))
     failures.push(...args.messages.flatMap((entry) => entry.parts[0]!.message ?? []))
   }) as never,
@@ -121,6 +126,7 @@ beforeEach(() => {
   queue = []
   kept = []
   failures = []
+  stored.clear()
   withdrawn = []
   unanswered = ''
   detached = false
@@ -227,6 +233,23 @@ describe('a failed write while putting messages back', () => {
 
     expect(failures).toEqual([
       'This request was not sent: Your plan has no vCPU left. Send it again.',
+    ])
+  })
+
+  test('a queued MCP prompt whose turn fails before it is stored is kept, with why', async () => {
+    installTurnRunner({
+      hasActiveAgentRunForSession: async () => false,
+      claimAgentRunForSession: async () => () => {},
+      runAgentForTrigger: async () => {
+        throw new AppError(409, 'runtime_unavailable', 'This runtime was removed.')
+      },
+    })
+    wait('a')
+
+    await expect(startQueuedTurn('owner', 'lost-write')).rejects.toThrow('was removed')
+    expect(kept).toEqual(['a', undefined as never])
+    expect(failures).toEqual([
+      'This request was not sent: This runtime was removed. Send it again.',
     ])
   })
 
