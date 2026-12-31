@@ -69,7 +69,7 @@ test('the Box command gives the runtime’s OpenCode home the config, readable o
   }
 })
 
-test('the install sees neither the key nor the config’s umask, and a failed write stops it', () => {
+test('the install inherits neither the key variable nor the config’s umask, and a failed write stops it', () => {
   const home = mkdtempSync(path.join(tmpdir(), 'box-openrouter-'))
   const install = (env: Record<string, string>) =>
     Bun.spawnSync(['sh', '-c', withOpenCodeConfig('echo "[$OPENCODE_CONFIG]"; umask')], {

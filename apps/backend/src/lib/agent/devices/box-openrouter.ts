@@ -153,7 +153,7 @@ export function openCodeEnvs(userId: string, key: string): Record<string, string
 
 /**
  * `install` with the config written first, in a subshell that keeps its umask to itself; the
- * variable is then unset, so no installer sees the key.
+ * variable is then unset, so installers do not inherit it.
  */
 export function withOpenCodeConfig(install: string): string {
   return ['set -e', '(', OPENCODE_CONFIG_COMMAND, ')', 'unset OPENCODE_CONFIG', install].join('\n')
