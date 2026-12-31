@@ -919,8 +919,14 @@ export function runShim({
   // A prompt's turn can end before its answer reaches the client, and a wakeup can
   // start in between; until the answer, the session's later updates wait here.
   const held = new Map()
-  // The names given to `autonomousTurns` prompts, until each one's turn ends.
-  const promptIds = new Set()
+  // The names given to `autonomousTurns` prompts, and whose each one is, until
+  // its turn ends.
+  const promptIds = new Map()
+  const release = (sessionId) => {
+    const later = held.get(sessionId)
+    held.delete(sessionId)
+    for (const update of later ?? []) fromAgent(update)
+  }
   const queued = new Map()
   // Grok's background commands, by task: shown as the running terminal of the
   // tool that started them until the task itself reports how it ended.
@@ -1463,8 +1469,8 @@ export function runShim({
       const later = held.get(promptSession)
       if (later)
         setTimeout(() => {
-          held.delete(promptSession)
-          for (const update of later) fromAgent(update)
+          // A newer prompt may have released it already and started its own.
+          if (held.get(promptSession) === later) release(promptSession)
         }, settleMs)
       return
     }
@@ -1522,12 +1528,11 @@ export function runShim({
       }
       // Only the prompt's own turn: one the agent started itself can end while the
       // prompt waits behind it, and holding then would keep back the whole answer.
-      if (
-        kind === 'turn_completed' &&
-        promptIds.delete(message.params.update.prompt_id) &&
-        prompting(sessionId)
-      )
-        held.set(sessionId, [])
+      if (kind === 'turn_completed') {
+        const promptId = message.params.update.prompt_id
+        if (prompts.get(promptIds.get(promptId)) === sessionId) held.set(sessionId, [])
+        promptIds.delete(promptId)
+      }
       // Output no prompt asked for opens a turn the agent started on its own: a
       // wakeup's reminder, its first thought or text, or a new tool. A tool update
       // alone is a background command reporting, not a turn.
@@ -2047,6 +2052,8 @@ export function runShim({
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
     failedPrompts.delete(sessionId)
+    // The client has the last answer by now; holding on would catch this prompt's turn.
+    if (!prompting(sessionId)) release(sessionId)
     prompts.set(message.id, sessionId)
     if (spec.promptSteering)
       turns.set(sessionId, {
@@ -2075,7 +2082,7 @@ export function runShim({
       : { ...message.params }
     if (spec.autonomousTurns) {
       const promptId = `nuphos-${randomBytes(8).toString('hex')}`
-      promptIds.add(promptId)
+      promptIds.set(promptId, message.id)
       params._meta = { ...params._meta, promptId }
     }
     send({ ...message, params })

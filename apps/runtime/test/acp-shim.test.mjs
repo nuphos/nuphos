@@ -1745,6 +1745,59 @@ test('another grok turn ending does not hold back the prompt that is waiting', a
   )
 })
 
+// Prompt A, then B at once, then C: B is answered while A's hold is still open.
+const GROK_THREE_PROMPTS = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+const update = (sessionUpdate, extra = {}) =>
+  send({ jsonrpc: '2.0', method: sessionUpdate === 'turn_completed' ? '_x.ai/session/update' : 'session/update',
+    params: { sessionId: 's1', update: { sessionUpdate, ...extra } } })
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/prompt') {
+    const text = m.params.prompt.at(-1).text
+    if (text === 'C')
+      return setTimeout(() => send({ jsonrpc: '2.0', id: 'ask', method: 'session/request_permission', params: {
+        sessionId: 's1', toolCall: { toolCallId: 't1' }, options: [] } }), 300)
+    update('agent_message_chunk', { content: { type: 'text', text } })
+    // B takes long enough for its answer to settle well after A's.
+    setTimeout(() => {
+      update('turn_completed', { prompt_id: m.params._meta?.promptId })
+      send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } })
+    }, text === 'B' ? 200 : 0)
+  } else if (m.id !== undefined) {
+    send({ jsonrpc: '2.0', id: m.id, result: m.method === 'session/new' ? { sessionId: 's1', configOptions: [] } : {} })
+  }
+})
+`
+
+test('a hold left by one grok prompt does not catch the ones after it', async () => {
+  await withShim(
+    'grok',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = (text) =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+      await prompt('A')
+      const second = await prompt('B')
+      const at = outputs.indexOf(second)
+      assert.ok(
+        outputs.slice(0, at).some((m) => m.params?.update?.content?.text === 'B'),
+        "B's text arrived after its answer",
+      )
+      prompt('C')
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      assert.ok(
+        outputs.some((m) => m.method === 'session/request_permission'),
+        'the permission request never reached the client',
+      )
+    },
+    GROK_THREE_PROMPTS,
+    undefined,
+    { settleMs: 400 },
+  )
+})
+
 // Like Google's ACP server, answers a prompt only after a delay, and reports
 // whether another prompt reached it in the meantime.
 const SLOW_AGENT = `
