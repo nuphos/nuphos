@@ -168,7 +168,7 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
     params: Record<string, unknown>,
     context: PendingCallContext = {},
     timeoutMs = this.callTimeoutMs,
-    closeOnTimeout = false,
+    retireOnTimeout = false,
     progressWindowMs = 0,
     firstOutputMs = 0,
   ): Promise<JsonRpcResult> {
@@ -186,7 +186,7 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
           this.cancel(context.sessionId)
           // A stall still had live frames; only silence implicates the shared socket.
           if (!timer.stalled()) this.retireTransport()
-        } else if (closeOnTimeout) this.closeSocket()
+        } else if (retireOnTimeout) this.retireTransport()
       }
       const timer = createCallTimer(onTimeout, timeoutMs, progressWindowMs, firstOutputMs)
 
