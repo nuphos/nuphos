@@ -21,6 +21,8 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
   const calls: unknown[] = []
   const deps: DeviceAgentRouteDeps = {
     requireAccess: async () => device,
+    requireOwner: async () => device,
+    verifyRecently: () => Promise.resolve(),
     isMember: async (_userId, teamId) => teamId === '69e989027ab63e8d6a0ffcb6',
     getPresence: async () => ({
       conn: 'c1',
@@ -43,6 +45,9 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     useVaultToken: async (target, instanceId, token) => {
       calls.push({ target, instanceId, token })
     },
+    readCustomProvider: () => Promise.resolve(null),
+    setCustomProvider: () => Promise.resolve(),
+    checkCustomProvider: () => Promise.resolve({ host: 'gw.example.com', reached: false }),
     forgetAgent: async (userId, deviceId, agent) => {
       calls.push({ forgot: [userId, deviceId, agent] })
     },
@@ -50,6 +55,12 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
       calls.push({ renamed: [userId, deviceId, key, label] })
 
       return key === id || key === 'claude-code'
+    },
+    setCustomAgent: async (target, agent) => {
+      calls.push({ target, custom: agent })
+    },
+    nameCustomAgent: async (userId, deviceId, label) => {
+      calls.push({ named: [userId, deviceId, label] })
     },
     recordAddition: () => Promise.resolve(),
     forgetAddition: () => Promise.resolve(),

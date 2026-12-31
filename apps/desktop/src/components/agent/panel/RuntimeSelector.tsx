@@ -143,6 +143,10 @@ export function RuntimeSelector({
   const [closedList, setClosedList] = useState(devices.list)
 
   if (!open && closedList !== devices.list) setClosedList(devices.list)
+  // On the list or a submenu opened from it (React counts both), its meters stay as they are.
+  const [pointerOn, setPointerOn] = useState(false)
+
+  if (!open && pointerOn) setPointerOn(false)
   const groups = selectorBoxes(options, devices.list?.devices)
   const label = value
     ? agentName(selected ?? { ...(value.id ? { id: value.id } : {}), label: value.label }, owner)
@@ -241,7 +245,11 @@ export function RuntimeSelector({
               {t('Connect a runtime in Settings → Computers to get started.')}
             </p>
           )}
-          <div className="max-h-96 overflow-auto">
+          <div
+            className="max-h-96 overflow-auto"
+            onPointerEnter={() => setPointerOn(true)}
+            onPointerLeave={() => setPointerOn(false)}
+          >
             {onClear && (
               <MenuItem disabled={selectDisabled} onClick={onClear}>
                 {emptyLabel ?? t('None')}
@@ -254,6 +262,7 @@ export function RuntimeSelector({
                 selectedId={value?.id}
                 metricsUnavailable={devices.error}
                 metricsLeftOver={devices.list === closedList}
+                metricsHeld={pointerOn}
                 quotas={quotas}
                 updates={updates}
                 fixes={fixes}

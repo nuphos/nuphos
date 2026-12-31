@@ -4,7 +4,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { copilotNativeBinary, findAgentCli, npmShimTarget } from './agent-cli-find.ts'
+import {
+  claudeCodeScript,
+  copilotNativeBinary,
+  findAgentCli,
+  npmShimTarget,
+} from './agent-cli-find.ts'
 
 /** The .cmd shim npm's cmd-shim writes on Windows around a package's executable bin. */
 const exeShim = (bin: string) =>
@@ -103,6 +108,40 @@ test("pnpm's .cmd shim resolves to the executable in its global store", (t) => {
   writeFileSync(exe, '', { mode: 0o755 })
   writeFileSync(shim, `@SETLOCAL\r\n@"%~dp0\\${bin.split('/').join('\\')}"   %*\r\n`)
   assert.equal(npmShimTarget(shim), exe)
+})
+
+for (const [entry, resolve] of [
+  ['bin/claude.exe', npmShimTarget],
+  ['cli.js', (file: string) => claudeCodeScript(npmShimTarget(file))],
+] as const)
+  test(`Yarn's global .cmd shim resolves through its second shim to ${entry}`, (t) => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-yarn-'))
+    const modules = path.join(root, 'global', 'node_modules')
+    const file = path.join(modules, '@anthropic-ai', 'claude-code', ...entry.split('/'))
+    const shim = path.join(root, 'bin', 'claude.cmd')
+
+    t.after(() => rmSync(root, { recursive: true, force: true }))
+    for (const dir of [path.dirname(file), path.join(modules, '.bin'), path.dirname(shim)])
+      mkdirSync(dir, { recursive: true })
+    writeFileSync(file, '', { mode: 0o755 })
+    writeFileSync(shim, '@"%~dp0\\..\\global\\node_modules\\.bin\\claude.cmd"   %*\r\n', {
+      mode: 0o755,
+    })
+    writeFileSync(
+      path.join(modules, '.bin', 'claude.cmd'),
+      `@"%~dp0\\..\\@anthropic-ai\\claude-code\\${entry.replace('/', '\\')}"   %*\r\n`,
+      { mode: 0o755 },
+    )
+    assert.equal(resolve(shim), file)
+  })
+
+test('a .cmd shim that forwards to itself is kept as found', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-loop-'))
+  const shim = path.join(root, 'claude.cmd')
+
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(shim, '@"%~dp0\\claude.cmd"   %*\r\n', { mode: 0o755 })
+  assert.equal(npmShimTarget(shim), shim)
 })
 
 test('a .cmd shim whose executable is missing is kept as found', (t) => {

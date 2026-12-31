@@ -17,7 +17,7 @@ import { useJoinTokens } from '@/lib/test/doubles/join-tokens'
 import { useObservability } from '@/lib/test/doubles/observability'
 
 import { createBox } from './box-instabox'
-import { BOX_INSTALL_COMMAND } from './box-instabox-client'
+import { AGENT_COMMAND, BOX_INSTALL_COMMAND } from './box-instabox-client'
 
 import type { AgentDevice } from './store'
 
@@ -458,6 +458,64 @@ test('a host that joined stays, though instabox answered the exec that started i
 
   expect(deleted).toEqual([])
   expect(killed).toEqual([])
+})
+
+test('a start command instabox lost is sent again, and the Box joins', async () => {
+  let hostStarts = 0
+  let started = false
+  let settled = () => {}
+  const done = new Promise<void>((resolve) => {
+    settled = resolve
+  })
+  const machine = {
+    sandboxId: 'm_1',
+    setAutoSuspend: () => Promise.resolve(),
+    commands: {
+      run: (command: string) => {
+        if (command !== AGENT_COMMAND) return Promise.resolve({})
+        // The first one never reaches the machine; the SDK gives up on its answer.
+        if (++hostStarts === 1)
+          return Promise.reject(
+            new InstaboxTimeoutError('POST /v1/machines/m_1/exec timed out after 15000 ms', {
+              code: 'request_timeout',
+            }),
+          )
+        started = true
+
+        return Promise.resolve({})
+      },
+    },
+  } as unknown as Sandbox
+
+  installStore({
+    setAgentDeviceBoxSandbox: () => Promise.resolve(true),
+    deleteAgentDevice: (_userId: string, deviceId: string) => {
+      deleted.push(deviceId)
+      settled()
+
+      return Promise.resolve(true)
+    },
+  })
+  installTokens({
+    issueDeviceJoinToken: () => Promise.resolve({ token: 't' } as never),
+    deleteDeviceJoinTokens: () => Promise.resolve(),
+  })
+  // Present only once a start command has run on the machine.
+  installPresence({
+    waitForPresence: () => {
+      if (started) setTimeout(settled, 10)
+
+      return Promise.resolve(started)
+    },
+  })
+  spies.push(spyOn(Sandbox, 'create').mockResolvedValue(machine))
+  spies.push(spyOn(Sandbox, 'connect').mockResolvedValue(machine))
+
+  await createBox('u1', teamId, 'Box', { accountId })
+  await done
+
+  expect(hostStarts).toBe(2)
+  expect(deleted).toEqual([])
 })
 
 test('a gifted OpenRouter key is recorded on the Box, written to its OpenCode, and revoked when the Box is discarded', async () => {

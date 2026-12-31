@@ -172,5 +172,6 @@
     <string name="shell_two_factor_recovery_body">2 要素認証をオンにしたときに保存したリカバリーコードを 1 つ入力してください。</string>
     <string name="shell_step_up_title">本人確認</string>
     <string name="shell_step_up_body">続行するには認証アプリのコードを入力してください。</string>
+    <string name="shell_step_up_email_body">この操作には最近のサインインが必要です。%1$s に送信された 6 桁のコードを入力してください。</string>
     <string name="shell_step_up_continue">続行</string>
 </resources>

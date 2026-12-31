@@ -40,6 +40,8 @@ import type { AgentDevice, AgentDeviceBox } from './store'
 const JOIN_TOKEN_TTL_SEC = 60 * 60
 /** How long a fresh machine may take to join after its host was started. */
 const JOIN_TIMEOUT_MS = 3 * 60_000
+/** Out of JOIN_TIMEOUT_MS: a machine not here by then gets the host's start command once more. */
+const HOST_RETRY_AFTER_MS = 60_000
 /** The longest a create waits for instabox to accept or refuse the order; well under every client's and proxy's timeout. */
 const ANSWER_WAIT_MS = 10_000
 
@@ -211,22 +213,31 @@ async function setUp(
     // Setup is done when the machine is actually here, not when its commands returned:
     // instabox can answer a started command after the request cap, when the host has
     // already joined (#4620). A host that never started fails the wait below instead.
-    const unanswered = (error: unknown) =>
+    const unanswered = (command: 'host' | 'mounts') => (error: unknown) =>
       logEvent('warn', 'agent.box.start_unanswered', {
         user_id: userId,
         device_id: deviceId,
+        command,
         error_message: error instanceof Error ? error.message : String(error),
       })
+    // A start can be lost on its way to the machine, so it is sent again below. That is safe:
+    // where the host is its systemd service, another start does not run a second one.
+    const startHost = () =>
+      void machine.commands
+        .run(AGENT_COMMAND, {
+          envs: { ...downloadEnv(), NUPHOS_JOIN_TOKEN: token, NUPHOS_API_URL: url },
+          background: true,
+        })
+        .catch(unanswered('host'))
 
-    void sandbox.commands
-      .run(AGENT_COMMAND, {
-        envs: { ...downloadEnv(), NUPHOS_JOIN_TOKEN: token, NUPHOS_API_URL: url },
-        background: true,
-      })
-      .catch(unanswered)
-    void sandbox.commands.run(BOX_MOUNTS_COMMAND, { background: true }).catch(unanswered)
-    if (!(await waitForPresence(userId, deviceId, JOIN_TIMEOUT_MS)))
-      throw new Error('The machine did not join within the time allowed')
+    startHost()
+    void machine.commands.run(BOX_MOUNTS_COMMAND, { background: true }).catch(unanswered('mounts'))
+    if (!(await waitForPresence(userId, deviceId, HOST_RETRY_AFTER_MS))) {
+      logEvent('warn', 'agent.box.start_retried', { user_id: userId, device_id: deviceId })
+      startHost()
+      if (!(await waitForPresence(userId, deviceId, JOIN_TIMEOUT_MS - HOST_RETRY_AFTER_MS)))
+        throw new Error('The machine did not join within the time allowed')
+    }
     logEvent('info', 'agent.box.provisioned', { user_id: userId, device_id: deviceId })
   } catch (error) {
     if (issued) await deleteDeviceJoinTokens(deviceId).catch(() => {})

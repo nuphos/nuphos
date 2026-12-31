@@ -379,3 +379,31 @@ test('says once per connection that a runtime answered, and never for one that f
   ).rejects.toThrow()
   expect(connected).toHaveLength(3)
 })
+
+test('replacing a connection lost under a prompt never admitted is not the runtime coming back', async () => {
+  const connected: string[] = []
+  const sockets: HalfOpenSocket[] = []
+  const registry = createTeamRuntimeRegistry(
+    async (endpoint) =>
+      OpenAbAcpClient.connect({
+        ...endpoint,
+        socketFactory: () => {
+          sockets.push(new HalfOpenSocket())
+
+          return sockets.at(-1)!
+        },
+      }),
+    (teamId) => connected.push(teamId),
+  )
+  const endpoint = { url: 'wss://openab.example/acp', authKey: 'test-key' }
+  const first = await registry.acquire('team-1', endpoint)
+  const nothing = () => {}
+  const prompt = first.prompt('session-1', 'hello', nothing, undefined, undefined, nothing)
+
+  sockets[0]!.close()
+  await expect(prompt).rejects.toThrow('connection closed')
+  await registry.acquire('team-1', endpoint)
+
+  expect(sockets).toHaveLength(2)
+  expect(connected).toHaveLength(1)
+})

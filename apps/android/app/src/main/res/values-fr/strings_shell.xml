@@ -172,5 +172,6 @@
     <string name="shell_two_factor_recovery_body">Saisissez l’un des codes de récupération enregistrés lors de l’activation de l’authentification à deux facteurs.</string>
     <string name="shell_step_up_title">Confirmez votre identité</string>
     <string name="shell_step_up_body">Saisissez un code de votre application d’authentification pour continuer.</string>
+    <string name="shell_step_up_email_body">Cette action nécessite une connexion récente. Saisissez le code à 6 chiffres envoyé à %1$s.</string>
     <string name="shell_step_up_continue">Continuer</string>
 </resources>

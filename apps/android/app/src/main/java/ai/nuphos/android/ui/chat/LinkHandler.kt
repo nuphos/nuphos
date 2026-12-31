@@ -33,8 +33,10 @@ fun rememberLinkHandler(nav: NavController): (String) -> Unit {
         { url ->
             val plan = PlanLink.target(url)
             val conversation = ConversationLink.parse(url)
+            val computers = ai.nuphos.android.session.ComputersLink.parse(url)
             if (plan != null) nav.navigate("plan/${plan.planId}")
             else if (conversation != null) app.conversationLinks.offer(conversation)
+            else if (computers != null) app.computersLink.value = computers
             else if (ComputerPage.matches(url)) showOpenOnComputer(context)
             else try {
                 uriHandler.openUri(url)

@@ -180,7 +180,7 @@ export function cancelActiveTeamTurn(session: TeamSession) {
 
 export function createTeamRuntimeRegistry<Client extends TeamPreviewClient>(
   connect: (endpoint: TeamRuntimeEndpoint) => Promise<Client>,
-  /** A runtime is reachable again. Replacing a silent connection doesn't count: it would loop. */
+  /** A runtime is reachable again. Replacing one that lost or timed out a prompt doesn't count. */
   onConnected?: (teamId: string, endpoint: TeamRuntimeEndpoint) => void,
 ) {
   const runtimes = new Map<string, Promise<Client>>()

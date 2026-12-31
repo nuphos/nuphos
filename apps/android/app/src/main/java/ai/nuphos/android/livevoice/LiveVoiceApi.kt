@@ -38,7 +38,7 @@ class LiveVoiceApi(private val token: String, private val teamId: String) : Live
     }
 
     companion object {
-        /** `GET /teams/:teamId/voice-usage`, asked once per opened chat; the call button shows when it answers. */
+        /** `GET /teams/:teamId/voice-usage`, asked when a chat opens and when the app comes back; the call button shows when it answers. */
         suspend fun usage(token: String, teamId: String): LiveVoiceUsage {
             val data = try {
                 send(token, teamId, "GET", "voice-usage", null)
