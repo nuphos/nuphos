@@ -109,8 +109,8 @@ export function queuedTurnSettled(userId: string, sessionId: string): void {
  * release that follows. Only the head's count sets that wait. A head held by
  * the usage limit says so, with its reset when known, until its next try.
  * `waiting` when the head never left the queue (requeuePendingAtHead).
- * `offlineSince` only from a try that found the computer away: any other try
- * reached it, so an earlier wait is over.
+ * `offlineSince` only from a try that found the computer away or the account
+ * lookup failing: any other try got past both, so an earlier wait is over.
  */
 export async function requeueTurnQueue(
   userId: string,

@@ -91,60 +91,33 @@ const fail = (error: Error) => () => {
   throw error
 }
 
-test.each(['failed', 'timed out'])(
-  'a turn whose account check %s is sent once more',
-  async (how) => {
-    attempts = [fail(unchecked(how))]
+test.each([
+  ['stopped', () => stop.abort()],
+  [
+    'revoked',
+    () => {
+      revocation = () => true
+    },
+  ],
+])(
+  'a turn %s while its account lookup failed ends cancelled, not queued',
+  async (_name, during) => {
+    attempts = [
+      () => {
+        during()
+        throw unchecked()
+      },
+    ]
 
-    expect(await run()).toMatchObject({ stopReason: 'end_turn' })
-    expect(sends).toBe(2)
+    // A failed turn is what the queue runs again; a cancelled one is not.
+    expect(await run()).toMatchObject({ stopReason: 'cancelled' })
+    expect(sends).toBe(1)
   },
 )
 
-test('it is not sent a third time', async () => {
-  attempts = [fail(unchecked()), fail(unchecked())]
+test('a lookup failure nobody stopped is left to the queue', async () => {
+  attempts = [fail(unchecked('timed out'))]
 
-  await expect(run()).rejects.toThrow('workspace routing discovery failed')
-  expect(sends).toBe(2)
-})
-
-test('it is left failed once the turn has said something', async () => {
-  attempts = [
-    (onTextDelta) => {
-      onTextDelta('On it.')
-      throw unchecked()
-    },
-  ]
-
-  await expect(run()).rejects.toThrow('workspace routing discovery failed')
-  expect(sends).toBe(1)
-})
-
-test.each([
-  [
-    'stopped',
-    () => {
-      stop.abort()
-
-      return false
-    },
-  ],
-  ['revoked', () => true],
-])('a turn %s while it failed is not sent again', async (_name, during) => {
-  attempts = [
-    () => {
-      revocation = during
-      throw unchecked()
-    },
-  ]
-
-  await expect(run()).rejects.toThrow()
-  expect(sends).toBe(1)
-})
-
-test('every other failure is left alone', async () => {
-  attempts = [fail(new OpenAbRpcError('Internal error: Unable to connect', -32603))]
-
-  await expect(run()).rejects.toThrow('Unable to connect')
+  await expect(run()).rejects.toThrow('workspace routing discovery timed out')
   expect(sends).toBe(1)
 })
