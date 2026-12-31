@@ -581,3 +581,66 @@ test('the staged ACP shim keeps its #! line first and syncs skills through the d
   assert.ok(patched.includes('await nuphosLocalSyncSkills(message.params)'))
   assert.ok(patched.includes(nuphosLocalSyncSkills.toString()))
 })
+
+test('storage that does not answer holds a turn briefly, and never keeps another member’s skills', async (t) => {
+  const workspace = mkdtempSync(join(tmpdir(), 'skills-'))
+  const sessionHome = mkdtempSync(join(tmpdir(), 'home-'))
+  const credentialsDir = mkdtempSync(join(tmpdir(), 'credentials-'))
+  const credential = (member) =>
+    writeFileSync(join(credentialsDir, 'NUPHOS_RUNTIME_SKILLS_TOKEN'), `v1.${member}.sig`)
+  const personal = join(sessionHome, 'personal-skills', '.claude', 'skills')
+  // How long the backend takes to answer, and what it then holds.
+  let delay = 0
+  let skills = [file('deploy/SKILL.md', '# Deploy')]
+  let revision = createHash('sha256')
+    .update(`deploy/SKILL.md\0${skills[0].contentBase64}\0`)
+    .digest('hex')
+
+  t.mock.method(globalThis, 'fetch', (url, init) => {
+    const answer = () =>
+      String(url).includes('scope=personal')
+        ? new Response(JSON.stringify({ scope: 'personal', revision, files: skills }))
+        : bundle(revision, skills)
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve(answer()), delay)
+
+      init.signal.addEventListener('abort', () => {
+        clearTimeout(timer)
+        reject(init.signal.reason)
+      })
+    })
+  })
+  const timed = async (run) => {
+    const started = Date.now()
+
+    await run()
+
+    return Math.round((Date.now() - started) / 1_000)
+  }
+  const open = () =>
+    nuphosLocalSyncSkills(structuredClone(params), { workspace, sessionHome, credentialsDir })
+  const prompt = () => globalThis.nuphosRefreshSkills()
+
+  credential('alice')
+  await open()
+  delay = 60_000
+  // A complete tree is on disk, so opening waits no longer than a prompt.
+  assert.equal(await timed(open), 5)
+  assert.equal(await timed(prompt), 2)
+  assert.deepEqual(readdirSync(personal), ['deploy'])
+  credential('bob')
+  assert.equal(await timed(prompt), 2)
+  assert.deepEqual(readdirSync(personal), [])
+
+  // An answer later than the short wait is still installed.
+  delay = 3_000
+  skills = []
+  revision = 'r2'
+  assert.equal(await timed(prompt), 2)
+  await new Promise((resolve) => setTimeout(resolve, 1_500))
+  assert.deepEqual(readdirSync(join(workspace, '.claude', 'skills')), [])
+  // And a success brings the full wait back.
+  assert.equal(await timed(prompt), 3)
+  delete globalThis.nuphosRefreshSkills
+})
