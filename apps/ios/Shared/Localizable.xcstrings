@@ -40051,6 +40051,58 @@
         }
       }
     },
+    "No new code was sent. Enter the last one if you just got it, or try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió un código nuevo. Introduce el último si acabas de recibirlo o inténtalo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun nouveau code n’a été envoyé. Saisissez le dernier si vous venez de le recevoir, ou réessayez plus tard."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kode baru tidak dikirim. Masukkan kode terakhir jika baru saja Anda terima, atau coba lagi nanti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいコードは送信されませんでした。直前に届いたコードがあれば入力するか、後でもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 코드가 전송되지 않았습니다. 방금 받은 코드가 있으면 입력하거나 나중에 다시 시도하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ได้ส่งรหัสใหม่ หากเพิ่งได้รับรหัสล่าสุดให้ป้อนรหัสนั้น หรือลองอีกครั้งภายหลัง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未发送新的验证码。如果刚收到验证码，请输入该验证码，或稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未傳送新的驗證碼。如果剛收到驗證碼，請輸入該驗證碼，或稍後再試。"
+          }
+        }
+      }
+    },
     "No new posts" : {
       "localizations" : {
         "es" : {
@@ -70088,6 +70140,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "明天 9:00"
+          }
+        }
+      }
+    },
+    "Too many wrong codes. Request a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados códigos incorrectos. Solicita uno nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de codes incorrects. Demandez-en un nouveau."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terlalu banyak kode salah. Minta kode baru."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "誤ったコードが多すぎます。新しいコードをリクエストしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잘못된 코드가 너무 많습니다. 새 코드를 요청하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ป้อนรหัสผิดหลายครั้งเกินไป ขอรหัสใหม่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误验证码过多。请重新获取验证码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錯誤驗證碼過多。請重新取得驗證碼。"
           }
         }
       }

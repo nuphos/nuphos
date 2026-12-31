@@ -57,9 +57,12 @@ enum AccountAPI {
     /// error shows the backend's own (English) message.
     static func signInErrorText(code: String?) -> String? {
         switch code {
-        case "invalid_mfa_code": String(localized: "That code is not valid. Check it and try again.")
+        case "invalid_mfa_code", "otp_invalid": String(localized: "That code is not valid. Check it and try again.")
         case "mfa_too_many_attempts": String(localized: "Too many wrong codes. Wait a while, then try again.")
         case "mfa_challenge_expired": String(localized: "This sign-in has expired. Sign in again.")
+        case "otp_too_many_attempts": String(localized: "Too many wrong codes. Request a new one.")
+        // Either a code went out in the last minute, or too many did and none will for a while.
+        case "otp_cooldown": String(localized: "No new code was sent. Enter the last one if you just got it, or try again later.")
         default: nil
         }
     }
