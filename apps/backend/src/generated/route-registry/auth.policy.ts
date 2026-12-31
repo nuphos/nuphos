@@ -57,4 +57,5 @@ export const authPolicies = {
   'auth.social.login.list': { access: 'public', scope: 'none' },
   'auth.social.mfa.create': { access: 'public', scope: 'none' },
   'auth.social.session.list': { access: 'public', scope: 'none' },
+  'auth.usageData.put': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
 } as const satisfies PolicyFor<typeof authRoutes>

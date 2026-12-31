@@ -85,3 +85,35 @@ test('a failed download stops the sync before it answers', async () => {
   expect(fetched).toBeLessThanOrEqual(16)
   failing = undefined
 })
+
+test('a sync past its deadline is abandoned and logged, and the next one starts afresh', async () => {
+  const stuck = `${scope}-stuck`
+  const deadline = new AbortController()
+  const timeout = spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal)
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+  const list = spyOn(fake, 'listUnderPrefix').mockImplementationOnce(
+    (_prefix, signal) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      }),
+  )
+
+  try {
+    const first = syncScope(stuck).catch((error: unknown) => (error as Error).message)
+
+    // Past the time a request waits: the log must not depend on the sync ending.
+    await sleep(3_100)
+    expect(warn.mock.calls).toEqual([[`[skills] sync of ${stuck} still running after 3000ms`]])
+
+    deadline.abort()
+    expect(await first).toBe('aborted')
+    expect(String(warn.mock.calls[1])).toContain(`[skills] sync of ${stuck} failed after `)
+
+    expect((await syncScope(stuck)).downloaded).toBe(objects.length)
+    expect(list).toHaveBeenCalledTimes(2)
+  } finally {
+    timeout.mockRestore()
+    warn.mockRestore()
+    list.mockRestore()
+  }
+}, 10_000)

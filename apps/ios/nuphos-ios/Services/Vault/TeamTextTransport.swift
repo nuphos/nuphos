@@ -17,7 +17,7 @@ nonisolated enum TeamTextTransport {
         }
     }
 
-    /// A conversation's request; `action` is what follows its id, or `chat` for a turn.
+    /// A conversation's request; `action` is what follows its id, `chat` for a turn, or `new` for a Bot or a chat.
     private struct Route {
         let sessionId: String?
         let action: String
@@ -27,13 +27,17 @@ nonisolated enum TeamTextTransport {
             guard let path = request.url?.pathComponents.drop(while: { $0 != "agent" }).dropFirst().map({ $0 }) else { return nil }
             if path == ["chat"] {
                 (sessionId, action) = (nil, "chat")
+            } else if path == ["bots"] || path == ["channels"] {
+                (sessionId, action) = (nil, "new")
             } else {
                 guard path.first == "conversations", !path.contains("attachments") else { return nil }
-                sessionId = path.count > 1 ? path[1] : nil
+                // A chat read through a Bot in it: its words are sealed for the chat, not for the Bot.
+                let throughBot = path.count > 3 && path[2] == "guest-chats"
+                sessionId = throughBot ? path[3] : path.count > 1 ? path[1] : nil
                 action = path.count > 2 ? (path[2] == "decisions" ? path[path.count - 1] : path[2]) : ""
             }
             seals = switch action {
-            case "chat", "steer", "channel-messages", "answer", "resolve": request.httpMethod == "POST"
+            case "chat", "new", "steer", "channel-messages", "answer", "resolve": request.httpMethod == "POST"
             case "transcript": request.httpMethod == "PUT"
             case "title": request.httpMethod == "PATCH"
             default: false
@@ -87,16 +91,18 @@ nonisolated enum TeamTextTransport {
     }
 
     private static func seal(_ body: [String: Any], _ action: String, _ text: TeamText, _ sessionId: String) throws -> [String: Any] {
-        func words(_ value: Any?, key: String? = nil) throws -> Any? {
+        func words(_ value: Any?) throws -> Any? {
             guard let plain = value as? String, !plain.isEmpty else { return value }
-            return try text.seal(plain, in: sessionId, key: key)
+            return try text.seal(plain, in: sessionId)
         }
         var sealed = body
         if let messages = body["messages"] as? [Any] {
             sealed["messages"] = try messages.map { try text.sealMessage($0, in: sessionId) }
         }
-        // A title made from the history: the server keeps none in plaintext.
-        if body["title"] != nil { sealed["title"] = try action == "transcript" ? "" : words(body["title"], key: "title") }
+        if let title = body["title"] as? String, !title.isEmpty {
+            // One made from the history can be a whole message.
+            sealed["title"] = try text.sealName(action == "transcript" ? String(decoding: title.utf16.prefix(120), as: UTF16.self) : title)
+        }
         for key in ["text", "reason"] { sealed[key] = try words(body[key]) }
         if let questions = body["questions"] as? [Any] {
             sealed["questions"] = try questions.map { one -> Any in
@@ -114,7 +120,10 @@ nonisolated enum TeamTextTransport {
         _ data: Data, for request: URLRequest, send: Send = { try await URLSession.shared.data(for: $0) }
     ) async throws -> Data {
         let versions = TeamText.versions(in: data)
-        guard !versions.isEmpty, let route = Route(request),
+        guard !versions.isEmpty else { return data }
+        let route = Route(request)
+        let isConversation = route.map { $0.action != "new" } ?? false
+        guard isConversation || holdsNames(data, answering: request),
               let value = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) else { return data }
         let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         guard let teamId = teamId(request) ?? body?["teamId"] as? String else { return data }
@@ -123,19 +132,28 @@ nonisolated enum TeamTextTransport {
         let text = TeamText(
             teamId: teamId, keys: held.keys, noKey: (held.missing ?? .noAccess).read,
             elsewhere: String(localized: "Can’t decrypt this message on this device. It was not sealed for this conversation."))
-        let opened = text.open(value, in: route.sessionId ?? body?["id"] as? String ?? "")
+        let opened = text.open(value, in: isConversation ? route?.sessionId ?? body?["id"] as? String ?? "" : nil)
         return (try? JSONSerialization.data(withJSONObject: opened, options: [.fragmentsAllowed, .withoutEscapingSlashes])) ?? data
     }
 
+    /// Whether an answer outside a conversation has titles or names to open. The vault's own requests are how the
+    /// key is read, and a file stays as it is.
+    private static func holdsNames(_ data: Data, answering request: URLRequest) -> Bool {
+        guard let path = request.url?.pathComponents, !path.contains("vault"), !path.contains("attachments") else { return false }
+        return data.range(of: Data(TeamText.named.utf8)) != nil
+    }
+
     private static func teamId(_ request: URLRequest) -> String? {
-        request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?.first { $0.name == "teamId" }?.value
+        guard let url = request.url else { return nil }
+        let asked = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "teamId" }?.value
+        return asked ?? url.pathComponents.drop(while: { $0 != "teams" }).dropFirst().first
     }
 
     /// The team's own state, asked for until it is known to encrypt. Nothing is sent or opened when it cannot be told.
     private static func encrypts(_ teamId: String, asking request: URLRequest, send: Send) async throws -> Bool {
         if await TeamKeys.shared.encrypts(teamId) { return true }
-        guard var url = request.url, let agent = url.pathComponents.firstIndex(of: "agent") else { throw URLError(.badURL) }
-        for _ in agent..<url.pathComponents.count { url.deleteLastPathComponent() }
+        guard var url = request.url, let route = url.pathComponents.firstIndex(where: { ["agent", "teams"].contains($0) }) else { throw URLError(.badURL) }
+        for _ in route..<url.pathComponents.count { url.deleteLastPathComponent() }
         url.append(path: "teams/\(teamId)")
         var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         parts?.query = nil

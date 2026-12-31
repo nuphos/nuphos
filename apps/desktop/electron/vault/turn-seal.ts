@@ -2,8 +2,6 @@
 // it answered keep their shape, so the server and the apps find their way in them, and every
 // text in them leaves as an envelope.
 
-import { redactTokenShapesSync as redacted } from '../../../backend/src/lib/secrets/scan-sync.ts'
-
 import { openField, sealField } from './envelope.ts'
 
 import type { Place } from './envelope.ts'
@@ -26,11 +24,11 @@ export const at = (
   ...(field === 'title' ? { kind: 'title', field } : { kind: 'message', field: 'text' }),
 })
 
-/** What a turn's tool texts are sealed with, any key in them redacted first. */
+/** What a turn's texts are sealed with. Any key in them is redacted before. */
 export const sealer =
   (turn: Turn): Seal =>
   (text, field) =>
-    sealField(turn.key, turn.version, at(turn, field), redacted(text))
+    sealField(turn.key, turn.version, at(turn, field), text)
 
 /** Opened as what `sealer` seals for `bound`'s conversation: its text, or a field named `title`. */
 export function openOne(
@@ -74,30 +72,38 @@ const SHAPE = new Set([
 
 /** A field's name. Anything else as a key is text, such as a question an answer is kept under. */
 const NAME = /^(ai\.nuphos\/)?[\w$-]{1,64}$/
+/** The same, with any key in it redacted. */
+const FIELD = /^(ai\.nuphos\/)?([\w$-]|\[REDACTED:[\w-]+\]){1,64}$/
 
-/** An image without its picture: that is for the model, no app shows it, and it can be megabytes. */
-function unpictured({ data: _data, source: _source, ...rest }: Fields): Fields {
-  return rest
+/** Without the pictures of its images: they are for the model, no app shows them, and they can be megabytes. */
+export function unpictured(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(unpictured)
+  const fields = record(value)
+
+  if (!fields) return value
+  const { data: _data, source: _source, ...rest } = fields
+
+  return Object.fromEntries(
+    Object.entries(fields.type === 'image' ? rest : fields).map(([k, one]) => [k, unpictured(one)]),
+  )
 }
 
 /**
  * What a tool answered with every text in it sealed; its shape, numbers and flags stay, and so
- * do its fields' names, any key in them redacted.
+ * do its fields' names.
  */
 export function answered(value: unknown, seal: Seal, key = ''): unknown {
   if (typeof value === 'string')
     return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
   if (Array.isArray(value)) return value.map((item) => answered(item, seal))
-  const whole = record(value)
+  const fields = record(value)
 
-  if (!whole) return value
-  const fields = whole.type === 'image' ? unpictured(whole) : whole
-
-  if (!Object.keys(fields).every((name) => NAME.test(name)))
+  if (!fields) return value
+  if (!Object.keys(fields).every((name) => FIELD.test(name)))
     return seal(JSON.stringify(fields), key)
 
   return Object.fromEntries(
-    Object.entries(fields).map(([k, one]) => [redacted(k), answered(one, seal, k)]),
+    Object.entries(fields).map(([name, one]) => [name, answered(one, seal, name)]),
   )
 }
 
@@ -114,10 +120,7 @@ export function given(value: unknown, seal: Seal): unknown {
   const fields = record(value)
   const [wrapped, ...names] = WRAPPED.find(([args = '']) => fields && args in fields) ?? []
   const stays = (name: string, one: unknown) =>
-    (TARGETS.has(name) || names.includes(name)) &&
-    typeof one === 'string' &&
-    NAME.test(one) &&
-    redacted(one) === one
+    (TARGETS.has(name) || names.includes(name)) && typeof one === 'string' && NAME.test(one)
   const sealed = answered(value, seal)
 
   if (!fields || !record(sealed)) return sealed

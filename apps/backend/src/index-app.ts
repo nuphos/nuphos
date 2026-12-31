@@ -6,7 +6,6 @@ import { trimTrailingSlash } from 'hono/trailing-slash'
 import openApiDocument from '@/generated/api/openapi.json'
 import { configureTurnRunner } from '@/lib/agent/turn-runner'
 import { errorHandler, notFoundHandler } from '@/lib/errors'
-import { analyticsMiddleware } from '@/middleware/analytics'
 import { responseCompression } from '@/middleware/compression'
 import { jsonEtag } from '@/middleware/etag'
 import { requestLog } from '@/middleware/request-log'
@@ -94,10 +93,7 @@ app.use(
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   }),
 )
-// Capture every request as a PostHog `api_request` event. After cors so
-// preflights are visible to the skip filter; reads userId/teamId post-next.
-app.use('*', analyticsMiddleware)
-// Innermost, so request logs, spans and analytics record the 304 that is sent;
+// Innermost, so request logs and spans record the 304 that is sent;
 // still inside compression, so the tag hashes the uncompressed body.
 app.use('*', jsonEtag())
 

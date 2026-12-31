@@ -58,6 +58,15 @@ class AccountApiTest {
         assertTrue(requests.isEmpty())
     }
 
+    @Test fun usageDataChoiceIsReportedWithTheInstallation() = runTest {
+        response = """{"send":false}"""
+        api.setUsageData("fixture-installation", false)
+        assertEquals("PUT", requests.last().method)
+        assertEquals("/auth/usage-data", requests.last().url.encodedPath)
+        assertEquals("Bearer fixture-token", requests.last().header("Authorization"))
+        assertEquals("""{"deviceId":"fixture-installation","send":false}""", body())
+    }
+
     @Test fun emailSignupUsesExactIosContracts() = runTest {
         response = """{"ok":true}"""
         api.requestSignInCode(" fixture@example.com ")

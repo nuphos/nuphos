@@ -27,6 +27,25 @@ test('the sign-in model is the only part of the root config a profile copies', (
   assert.equal(modelBlock('agent:\n  max_turns: 9\n'), '')
 })
 
+test("a profile keeps the whole model block of an installer's config", () => {
+  const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    mkdirSync(join(home, '.hermes'))
+    writeFileSync(
+      join(home, '.hermes', 'config.yaml'),
+      'model:\n  default: gpt-5.5\n\n# Inference provider\n  provider: openai-codex\n\nagent:\n  max_turns: 9\n',
+    )
+    const config = readFileSync(join(hermesProfile(home, home), 'config.yaml'), 'utf8')
+    assert.ok(
+      config.startsWith(
+        'model:\n  default: gpt-5.5\n\n# Inference provider\n  provider: openai-codex\ngateway:\n',
+      ),
+    )
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('each conversation and each teammate in it runs Hermes from a profile of its own', () => {
   const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
   try {
@@ -54,6 +73,19 @@ test('each conversation and each teammate in it runs Hermes from a profile of it
     assert.match(config, /^ {2}memory_enabled: false$/mu)
     assert.match(config, /^ {2}allow_lazy_installs: false$/mu)
     assert.doesNotMatch(config, /max_turns|check: true/u)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("a computer's profile lets Hermes install what its provider needs", () => {
+  const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    const computer = { HOME: home, NUPHOS_AGENT_HOME: home, PATH: '/bin' }
+    const { HERMES_HOME } = agentEnv('hermes', { env: {} }, computer)
+    const config = readFileSync(join(HERMES_HOME, 'config.yaml'), 'utf8')
+    assert.match(config, /^ {2}adopt_external_logins: false\nupdates:$/mu)
+    assert.doesNotMatch(config, /allow_lazy_installs/u)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

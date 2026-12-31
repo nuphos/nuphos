@@ -45,6 +45,7 @@ struct AttachmentChip: View {
                     Image(attachment: thumbnail).resizable().scaledToFill()
                 } else {
                     Theme.sunken
+                    if ref.kind == .image { LucideIcon(systemName: "photo", size: 10).foregroundStyle(Theme.muted) }
                 }
                 if ref.kind == .video {
                     Image(systemName: "play.fill").font(.system(size: 6)).foregroundStyle(.white)

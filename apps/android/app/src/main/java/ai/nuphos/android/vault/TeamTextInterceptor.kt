@@ -35,10 +35,14 @@ class TeamTextInterceptor(
     /** A call of its own: while an answer is being read, its chain cannot carry another request. */
     private val ask: (Request) -> Response = { Http.client.newCall(it).execute() },
 ) : Interceptor {
-    /** A conversation's request; [action] is what follows its id, or `chat` for a turn. */
+    /**
+     * A conversation's request; [action] is what follows its id, `chat` for a turn, `new` for a Bot or a chat, or
+     * `names` for a request that is no conversation's: only titles and names open in its answer.
+     */
     private class Route(val method: String, val sessionId: String?, val action: String) {
+        val namesOnly get() = action == "new" || action == "names"
         val seals get() = when (action) {
-            "chat", "steer", "channel-messages", "answer", "resolve" -> method == "POST"
+            "chat", "new", "steer", "channel-messages", "answer", "resolve" -> method == "POST"
             "transcript" -> method == "PUT"
             "title" -> method == "PATCH"
             else -> false
@@ -46,10 +50,15 @@ class TeamTextInterceptor(
     }
 
     private fun route(request: Request): Route? {
-        val path = request.url.pathSegments.dropWhile { it != "agent" }.drop(1).filter { it.isNotEmpty() }
+        val all = request.url.pathSegments.filter { it.isNotEmpty() }
+        val path = all.dropWhile { it != "agent" }.drop(1)
         return when {
+            // A file stays as it is, and the vault's own requests are how the key is read. The team's own request
+            // is how it is known to encrypt.
+            "attachments" in all || "vault" in all || all.getOrNull(all.size - 2) == "teams" -> null
             path == listOf("chat") -> Route(request.method, null, "chat")
-            path.firstOrNull() != "conversations" || "attachments" in path -> null
+            path == listOf("bots") || path == listOf("channels") -> Route(request.method, null, "new")
+            path.firstOrNull() != "conversations" -> Route(request.method, null, "names")
             path.getOrNull(2) == "decisions" -> Route(request.method, path[1], path.last())
             // A chat read through a Bot in it: its words are sealed for the chat, not for the Bot.
             path.getOrNull(2) == "guest-chats" -> Route(request.method, path.getOrNull(3) ?: path[1], "guest-chats")
@@ -61,7 +70,8 @@ class TeamTextInterceptor(
         val request = chain.request()
         val route = route(request) ?: return chain.proceed(request)
         val body = if (route.seals) parse(Buffer().also { request.body?.writeTo(it) }.readUtf8()) as? JsonObject else null
-        val teamId = request.url.queryParameter("teamId") ?: body?.text("teamId") ?: return chain.proceed(request)
+        val teamId = request.url.queryParameter("teamId") ?: body?.text("teamId")
+            ?: request.url.pathSegments.dropWhile { it != "teams" }.getOrNull(1) ?: return chain.proceed(request)
         val sessionId = route.sessionId ?: body?.text("id").orEmpty()
         var sent = request
 
@@ -88,17 +98,17 @@ class TeamTextInterceptor(
                 encrypts(team, teamId)
             }
         }
-        return opened(chain.proceed(sent), teamId, sessionId) { encrypted }
+        return opened(chain.proceed(sent), teamId, sessionId.takeUnless { route.namesOnly }) { encrypted }
     }
 
     private fun seal(body: JsonObject, action: String, text: TeamText, sessionId: String): JsonObject {
-        fun words(value: JsonElement, key: String? = null) =
-            value.string()?.takeIf { it.isNotEmpty() }?.let { JsonPrimitive(text.seal(it, sessionId, key)) } ?: value
+        fun words(value: JsonElement, seal: (String) -> String = { text.seal(it, sessionId) }) =
+            value.string()?.takeIf { it.isNotEmpty() }?.let { JsonPrimitive(seal(it)) } ?: value
         return JsonObject(body.mapValues { (key, value) ->
             when {
                 key == "messages" && value is JsonArray -> JsonArray(value.map { text.sealMessage(it, sessionId) })
-                // A title made from the history: the server keeps none in plaintext.
-                key == "title" -> if (action == "transcript") JsonPrimitive("") else words(value, "title")
+                // One made from the history can be a whole message.
+                key == "title" -> words(value) { text.sealName(if (action == "transcript") it.take(120) else it) }
                 key == "text" || key == "reason" -> words(value)
                 key == "questions" && value is JsonArray -> JsonArray(value.map { one ->
                     if (one is JsonObject) JsonObject(one.mapValues { (k, v) -> if (k == "text") words(v) else v }) else one
@@ -108,9 +118,10 @@ class TeamTextInterceptor(
         })
     }
 
-    private fun opened(response: Response, teamId: String, sessionId: String, encrypted: () -> Boolean): Response {
+    private fun opened(response: Response, teamId: String, sessionId: String?, encrypted: () -> Boolean): Response {
         val type = response.body.contentType()
         fun open(json: String): String? {
+            if (sessionId == null && TeamText.NAMED !in json) return null
             val versions = TeamText.versions(json)
             if (versions.isEmpty()) return null
             val value = parse(json) ?: return null
@@ -137,7 +148,7 @@ class TeamTextInterceptor(
     }
 
     private fun teamRequest(request: Request, teamId: String): Request {
-        val path = request.url.pathSegments.takeWhile { it != "agent" } + listOf("teams", teamId)
+        val path = request.url.pathSegments.takeWhile { it != "agent" && it != "teams" } + listOf("teams", teamId)
         val url = request.url.newBuilder().query(null).encodedPath("/")
         path.forEachIndexed { at, part -> if (at == 0) url.setPathSegment(0, part) else url.addPathSegment(part) }
         return request.newBuilder().url(url.build()).get()

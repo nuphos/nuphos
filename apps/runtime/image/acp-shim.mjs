@@ -125,6 +125,20 @@ function grokChannelCall(message) {
   return message
 }
 
+// CodeBuddy runs an MCP tool through its own `DeferExecuteTool` and asks with that name alone, so
+// a channel tool is named here and its input put in the shape the backend reads.
+function codebuddyChannelCall(message) {
+  const call = message.method === 'session/request_permission' && message.params.toolCall
+  if (
+    call?._meta?.['codebuddy.ai/toolName'] === 'DeferExecuteTool' &&
+    CHANNEL_TOOLS.some((tool) => call.rawInput?.toolName === `mcp__nuphos-tools__${tool}`)
+  ) {
+    call.name = call.title = call.rawInput.toolName
+    call.rawInput = call.rawInput.params
+  }
+  return message
+}
+
 // Oh My Pi announces an MCP call as `mcp__<server>_<tool>`, dashes as underscores, and asks about
 // it by its id alone; one its shell runs it asks about as `<server>/<tool>`, under an `omp-side:`
 // id of its own. The channel tools are named here as the backend reads them.
@@ -301,8 +315,14 @@ export const PROVIDERS = {
     name: 'Hermes Agent',
     command: ['hermes', 'acp'],
     // A profile, and so a background daemon, of the session home's own: see hermes-session.mjs.
-    home: (runtimeHome, sessionHome) => ({
-      HERMES_HOME: hermesProfile(runtimeHome, sessionHome ?? runtimeHome),
+    home: (runtimeHome, sessionHome, runtimeEnv) => ({
+      HERMES_HOME: hermesProfile(
+        runtimeHome,
+        sessionHome ?? runtimeHome,
+        process.cwd(),
+        // Only a computer's runtime names its agent home.
+        Boolean(runtimeEnv.NUPHOS_AGENT_HOME),
+      ),
     }),
     // Hermes reads no _meta: the instructions lead the first prompt.
     instruct: null,
@@ -352,6 +372,7 @@ export const PROVIDERS = {
     ],
     instruct: null,
     serialPrompts: true,
+    offers: (message) => [codebuddyChannelCall(message)],
   },
   minimax: {
     name: 'MiniMax Code',
@@ -655,6 +676,8 @@ function mergeUsage(first, second) {
   return merged
 }
 
+// How often a working subagent is reported, well inside the runtime's inactivity timeout.
+const SUBAGENT_REPORT_MS = 30_000
 // The servers a failed one is never dropped from: without them the session has no Nuphos tools.
 const NUPHOS_MCP_SERVERS = new Set(['nuphos-tools', 'nuphos-credentials'])
 
@@ -893,6 +916,9 @@ export function runShim({
   const refused = new Map()
   // Refused prompts still to be taken out of the agent's history once it answers the cancel.
   const forgetting = new Set()
+  // Prompts OpenCode failed, taken out of its history only once another prompt carries all of
+  // one: nothing else brings it back, and the history or updates ahead of it are sent once.
+  const failedPrompts = new Map()
   // When the agent last sent anything for each session.
   const heard = new Map()
   const activityVersion = new Map()
@@ -919,10 +945,28 @@ export function runShim({
     const input = await openCodeToolInput(endpoint, sessionId, toolCall.toolCallId, directory)
     return input ? { ...rest, rawInput: input } : rest
   }
-  const askForSubagent = async (endpoint, directory, asked) => {
-    let sessionId = asked.sessionID
+  // The ACP session a subagent's session works for, or the session itself if it is one.
+  const rootSession = async (endpoint, directory, sessionId) => {
     while (sessionId && !sessionDirectories.has(sessionId))
       sessionId = await openCodeParent(endpoint, sessionId, directory)
+    return sessionId
+  }
+  // OpenCode's ACP says nothing about a subagent's work, so a long one looks like a hung turn
+  // and the runtime ends it. Its output is reported as progress of the call still open.
+  const subagentReported = new Map()
+  const reportSubagentActivity = async (endpoint, directory, childId) => {
+    if (!childId || sessionDirectories.has(childId)) return
+    if (Date.now() - subagentReported.get(childId) < SUBAGENT_REPORT_MS) return
+    subagentReported.set(childId, Date.now())
+    const sessionId = await rootSession(endpoint, directory, childId)
+    if (!timings.has(sessionId)) return
+    const call = [...tools].findLast(([, tool]) => tool.session === sessionId)
+    if (!call) return
+    heard.set(sessionId, Date.now())
+    write(toolUpdate(sessionId, call[0], 'in_progress'))
+  }
+  const askForSubagent = async (endpoint, directory, asked) => {
+    const sessionId = await rootSession(endpoint, directory, asked.sessionID)
     // OpenCode asks for its ACP sessions itself.
     if (!sessionId || sessionId === asked.sessionID) return
     const id = `nuphos-shim-${String(++nextId)}`
@@ -968,6 +1012,12 @@ export function runShim({
       (event) => {
         if (event?.type === 'permission.asked')
           return void askForSubagent(endpoint, directory, event.properties)
+        if (event?.type === 'message.part.delta' || event?.type === 'message.part.updated')
+          void reportSubagentActivity(
+            endpoint,
+            directory,
+            event.properties?.sessionID ?? event.properties?.part?.sessionID,
+          )
         for (const [session, timing] of timings) {
           const seen = openCodeTurnEvent(event, session)
           if (!seen) continue
@@ -979,7 +1029,7 @@ export function runShim({
           }
           if (seen.error) timing.error = seen.error
           const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
-            typeof value === 'string' ? redactKeys(value) : value,
+            typeof value === 'string' ? redactKeys(value).slice(0, 300) : value,
           )
           log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
@@ -1313,23 +1363,11 @@ export function runShim({
     if (message.method === undefined && forgetting.has(message.id)) {
       const promptSession = prompts.get(message.id)
       forgetting.delete(message.id)
-      return void forgetOpenCodePrompt(
-        agentEndpoint,
-        promptSession,
-        sessionDirectories.get(promptSession),
-        timings.get(promptSession)?.sentAt,
-      ).then((forgotten) => {
-        // The history is as it was before the prompt. The empty context a refused turn reports
-        // is no compaction, and must not hide the next one.
-        if (forgotten) {
-          const { text, used } = promptStart.get(promptSession)
-          if (text) pendingInstructions.set(promptSession, text)
-          else pendingInstructions.delete(promptSession)
-          if (used === undefined) contextUsed.delete(promptSession)
-          else contextUsed.set(promptSession, used)
-        }
-        fromAgent(message)
-      })
+      return void forgetPrompt(promptSession, {
+        ...promptStart.get(promptSession),
+        since: timings.get(promptSession)?.sentAt,
+        cancelled: true,
+      }).then(() => fromAgent(message))
     }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
@@ -1352,6 +1390,11 @@ export function runShim({
       refused.delete(message.id)
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
+      if (spec.refusal && message.error?.data?.errorName === 'APIError')
+        failedPrompts.set(promptSession, {
+          ...promptStart.get(promptSession),
+          since: timing?.sentAt,
+        })
       // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent. Only
       // the provider's status goes in the error: the rest is reply text, which may hold the answer.
       if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said) {
@@ -1361,9 +1404,9 @@ export function runShim({
         message.error = { ...message.error, data: { details } }
       }
       if (timing) {
-        if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
+        if (failure && !timing.error) timing.error = { message: String(failure) }
         else if (message.error && !timing.error)
-          timing.error = { message: String(message.error.message ?? '').slice(0, 300) }
+          timing.error = { message: String(message.error.message ?? '') }
         write(turnTiming(promptSession, 'end', timing))
       }
       const next = queued.get(promptSession)?.shift()
@@ -1443,7 +1486,11 @@ export function runShim({
       }
     const status = message.params?.update?.status
     if (kind === 'tool_call')
-      tools.set(toolCallId, { kind: message.params.update.kind, started: Date.now() })
+      tools.set(toolCallId, {
+        kind: message.params.update.kind,
+        started: Date.now(),
+        session: sessionId,
+      })
     if ((status === 'completed' || status === 'failed') && tools.has(toolCallId)) {
       const tool = tools.get(toolCallId)
       tools.delete(toolCallId)
@@ -1947,10 +1994,33 @@ export function runShim({
       if (!queued.has(sessionId)) queued.set(sessionId, [])
       return void queued.get(sessionId).push(message)
     }
+    const failed = failedPrompts.get(sessionId)
+    // Awaited here, so that a Stop sent meanwhile still follows the prompt.
+    const blocks = failed && promptBlocks(message)
+    if (failed?.blocks.every((block) => blocks.includes(block)))
+      await forgetPrompt(sessionId, failed)
     sendPrompt(message)
+  }
+  const promptBlocks = (message) => message.params.prompt.map((block) => JSON.stringify(block))
+  const forgetPrompt = async (sessionId, { since, cancelled, text, used }) => {
+    const forgotten = await forgetOpenCodePrompt(
+      agentEndpoint,
+      sessionId,
+      sessionDirectories.get(sessionId),
+      since,
+      cancelled,
+    )
+    // The history is as it was before the prompt. The empty context a refused turn reports
+    // is no compaction, and must not hide the next one.
+    if (!forgotten) return
+    if (text) pendingInstructions.set(sessionId, text)
+    else pendingInstructions.delete(sessionId)
+    if (used === undefined) contextUsed.delete(sessionId)
+    else contextUsed.set(sessionId, used)
   }
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
+    failedPrompts.delete(sessionId)
     prompts.set(message.id, sessionId)
     if (spec.promptSteering)
       turns.set(sessionId, {
@@ -1969,7 +2039,11 @@ export function runShim({
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
-    promptStart.set(sessionId, { text, used: contextUsed.get(sessionId) })
+    promptStart.set(sessionId, {
+      blocks: promptBlocks(message),
+      text,
+      used: contextUsed.get(sessionId),
+    })
     send(
       text
         ? {
