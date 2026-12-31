@@ -164,7 +164,11 @@ export async function previewAiSdkToolSets(
     }),
     chart: { render_chart: createChartTool() },
     artifact: {
-      render_artifact: createArtifactTool({ teamId: ctx.teamId, sessionId: ctx.sessionId }),
+      render_artifact: createArtifactTool({
+        teamId: ctx.teamId,
+        sessionId: ctx.sessionId,
+        userId: ctx.userId,
+      }),
     },
     sessions: await sessionTools(ctx),
     todos: createTodoTools(ctx.conversationOwnerUserId ?? ctx.userId, ctx.sessionId, ctx.teamId),

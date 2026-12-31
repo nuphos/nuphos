@@ -55,16 +55,19 @@ describe('board visibility', () => {
     }
   })
 
-  test('a named member reads, and edits only with the edit grant', () => {
+  test('a named member reads, and edits only with the edit grant and a team write role', () => {
     for (const role of ROLES) {
       expect(canReadBoard(named, as('reader', role), true)).toBe(true)
       expect(canEditBoard(named, as('reader', role), true)).toBe(false)
       expect(canReadBoard(named, as('writer', role), true)).toBe(true)
-      expect(canEditBoard(named, as('writer', role), true)).toBe(true)
+      // The grant is capped at the team role: a Viewer named with edit still only reads.
+      expect(canEditBoard(named, as('writer', role), true)).toBe(role !== 'VIEWER')
       expect(canDeleteBoard(named, as('writer', role), true)).toBe(false)
       expect(canReadBoard(named, as('other', role), true)).toBe(false)
     }
     expect(canDeleteBoard(named, as(owner, 'VIEWER'), true)).toBe(true)
+    // The holder is not capped: a Viewer still edits the board they hold.
+    expect(canEditBoard(named, as(owner, 'VIEWER'), true)).toBe(true)
   })
 
   test('members left on a board that is no longer shared with them grant nothing', () => {

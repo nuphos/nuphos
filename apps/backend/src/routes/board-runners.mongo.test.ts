@@ -379,9 +379,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
 
     await expect(listed.json()).resolves.toMatchObject({ runners: [{ id: runner.id, code: '' }] })
     expect((await start(ADMIN)).status).toBe(403)
-    // Edit lets a Viewer change the page and its items, but a script still takes a write role.
+    // Edit is capped at the team role: a Viewer changes neither the items nor the scripts.
     expect((await request('PATCH', board, grants('edit'))).status).toBe(200)
-    expect((await request('POST', `${board}/items`, { data: {} }, VIEWER)).status).toBe(201)
+    expect((await request('POST', `${board}/items`, { data: {} }, VIEWER)).status).toBe(403)
     for (const [method, url, body] of [
       ['POST', `${board}/runners`, { code: 'emit(1)' }],
       ['PATCH', `${board}/runners/${runner.id}`, { cadence: null }],

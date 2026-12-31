@@ -16,6 +16,7 @@ const downloads: ArtifactVersion[] = []
 const failures: string[] = []
 let title = 'Launch plan'
 let offline = false
+let sharing: Record<string, unknown> = {}
 let runners: { id: string; running: boolean }[] = []
 let runFailure = ''
 const runs: string[] = []
@@ -31,6 +32,7 @@ mock.module('../api', () => ({
       html: '<p>Example</p>',
       createdAt: now,
       updatedAt: now,
+      ...sharing,
     }),
     teamBoardItems: async () => {
       itemReads += 1
@@ -86,31 +88,75 @@ const { createRoot } = await import('react-dom/client')
 const { TeamBoardView } = await import('./TeamBoardView')
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 
-test('a Viewer can export the Board with its latest items, and a failed read saves nothing', async () => {
+async function openBoard(teamWriter: boolean, board: Record<string, unknown> = {}) {
   const client = new QueryClient()
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
 
-  try {
-    await act(async () => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <TeamBoardView teamId="team" boardId="board" canEdit={false} onBack={noop} />
-        </QueryClientProvider>,
-      )
-    })
-    await act(settle)
-    const button = container.querySelector('button[aria-label="Export"]')
+  sharing = board
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <TeamBoardView
+          teamId="team"
+          boardId="board"
+          currentUserId="me"
+          teamWriter={teamWriter}
+          onBack={noop}
+        />
+      </QueryClientProvider>,
+    )
+  })
+  await act(settle)
+  const has = (selector: string) => Boolean(container.querySelector(selector))
 
-    assert.ok(button)
-    const click = () =>
-      act(async () => {
+  return {
+    button: (label: string) => container.querySelector(`button[aria-label="${label}"]`),
+    click: async (label: string) => {
+      const button = container.querySelector(`button[aria-label="${label}"]`)
+
+      assert.ok(button, `no ${label} button`)
+      await act(async () => {
         button.dispatchEvent(new dom.MouseEvent('click', { bubbles: true }))
         await settle()
       })
+    },
+    toolbar: () => ({
+      rename: has('[title="Launch plan — click to rename"]'),
+      remove: has('button[aria-label="Delete Board"]'),
+      share: has('button[aria-label="Who can see this Board"]'),
+      label: ['Private', 'Team', 'Specific members'].find((label) =>
+        [...container.querySelectorAll('span, button')].some(
+          (node) => node.textContent.trim() === label,
+        ),
+      ),
+    }),
+    close: async () => {
+      sharing = {}
+      await act(async () => root.unmount())
+      client.clear()
+      container.remove()
+    },
+  }
+}
 
+async function toolbar(teamWriter: boolean, board: Record<string, unknown>) {
+  const view = await openBoard(teamWriter, board)
+
+  try {
+    return view.toolbar()
+  } finally {
+    await view.close()
+  }
+}
+
+test('a Viewer can export the Board with its latest items, and a failed read saves nothing', async () => {
+  const view = await openBoard(false)
+  const click = () => view.click('Export')
+
+  try {
     // Changed on the server since the page loaded, with no push yet.
     title = 'Changed since the page loaded'
     await click()
@@ -125,46 +171,54 @@ test('a Viewer can export the Board with its latest items, and a failed read sav
     assert.equal(downloads.length, 1)
     assert.deepEqual(failures, ['Could not prepare the download'])
   } finally {
-    await act(async () => root.unmount())
-    client.clear()
-    container.remove()
+    await view.close()
   }
 })
 
-async function openBoard(canEdit: boolean) {
-  const client = new QueryClient()
-  const container = dom.document.createElement('div')
-
-  dom.document.body.append(container)
-  const root = createRoot(container as unknown as HTMLElement)
-
-  await act(async () => {
-    root.render(
-      <QueryClientProvider client={client}>
-        <TeamBoardView teamId="team" boardId="board" canEdit={canEdit} onBack={noop} />
-      </QueryClientProvider>,
-    )
+test('the Board itself, not the team role, says who renames, deletes and shares it', async () => {
+  // A Viewer holding a private Board does everything with it.
+  assert.deepEqual(
+    await toolbar(false, {
+      visibility: 'private',
+      createdBy: 'me',
+      access: 'edit',
+      canShare: true,
+      canDelete: true,
+    }),
+    { rename: true, remove: true, share: true, label: 'Private' },
+  )
+  // An Editor named with view access on someone else's Board only reads it.
+  assert.deepEqual(
+    await toolbar(true, {
+      visibility: 'members',
+      createdBy: 'someone',
+      members: [{ userId: 'me', access: 'view' }],
+      access: 'view',
+      canShare: false,
+      canDelete: false,
+    }),
+    { rename: false, remove: false, share: false, label: 'Specific members' },
+  )
+  // An Editor named with edit access changes the Board, yet only its holder deletes or shares it.
+  assert.deepEqual(
+    await toolbar(true, {
+      visibility: 'members',
+      createdBy: 'someone',
+      members: [{ userId: 'me', access: 'edit' }],
+      access: 'edit',
+      canShare: false,
+      canDelete: false,
+    }),
+    { rename: true, remove: false, share: false, label: 'Specific members' },
+  )
+  // A backend that names no access: the team role decides, and the Board is the team's.
+  assert.deepEqual(await toolbar(true, {}), {
+    rename: true,
+    remove: true,
+    share: false,
+    label: 'Team',
   })
-  await act(settle)
-
-  return {
-    button: (label: string) => container.querySelector(`button[aria-label="${label}"]`),
-    click: async (label: string) => {
-      const button = container.querySelector(`button[aria-label="${label}"]`)
-
-      assert.ok(button, `no ${label} button`)
-      await act(async () => {
-        button.dispatchEvent(new dom.MouseEvent('click', { bubbles: true }))
-        await settle()
-      })
-    },
-    close: async () => {
-      await act(async () => root.unmount())
-      client.clear()
-      container.remove()
-    },
-  }
-}
+})
 
 function reset(next: typeof runners) {
   runners = next
@@ -218,13 +272,18 @@ test('a run someone else started first is not an error, and any other refusal is
   }
 })
 
-test('Reload only reads for a Viewer, and on a Board without runners', async () => {
-  for (const [canEdit, listed] of [
-    [false, [{ id: 'idle', running: false }]],
-    [true, []],
+test('Reload only reads for whoever cannot run the scripts, and on a Board without runners', async () => {
+  const idle = [{ id: 'idle', running: false }]
+
+  for (const [teamWriter, board, listed] of [
+    [false, {}, idle],
+    [true, {}, []],
+    // Editing a Board is not enough: a Viewer holding their own does not run its scripts.
+    [false, { visibility: 'private', createdBy: 'me', access: 'edit' }, idle],
+    [true, { visibility: 'members', createdBy: 'someone', access: 'view' }, idle],
   ] as const) {
     reset([...listed])
-    const view = await openBoard(canEdit)
+    const view = await openBoard(teamWriter, board)
 
     try {
       const reads = itemReads

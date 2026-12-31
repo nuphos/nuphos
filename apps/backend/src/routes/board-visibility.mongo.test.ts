@@ -36,6 +36,7 @@ const TEAM = new ObjectId()
 const ADMIN = new ObjectId()
 const EDITOR = new ObjectId()
 const VIEWER = new ObjectId()
+const WRITER = new ObjectId()
 const GONE = new ObjectId()
 const BOT = `board-visibility-${TEAM.toHexString()}`
 const team = TEAM.toHexString()
@@ -133,6 +134,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', ()
         { userId: ADMIN, role: 'ADMINISTRATOR', joinedAt: now },
         { userId: EDITOR, role: 'EDITOR', joinedAt: now },
         { userId: VIEWER, role: 'VIEWER', joinedAt: now },
+        { userId: WRITER, role: 'EDITOR', joinedAt: now },
       ],
       createdAt: now,
       updatedAt: now,
@@ -153,7 +155,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', ()
   afterAll(async () => {
     await boards().deleteMany({ teamId: team })
     await boardFolders().deleteMany({ teamId: team })
-    await agentConversations().deleteMany({ sessionId: BOT })
+    await agentConversations().deleteMany({ sessionId: { $in: [BOT, `${BOT}-shared`] } })
     await teams().deleteOne({ _id: TEAM })
     await closeDb()
   })
@@ -273,7 +275,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', ()
   })
 
   test('named members read, and only those granted edit change the board', async () => {
-    const members = [grant(ADMIN, 'view'), grant(VIEWER, 'edit')]
+    const members = [grant(ADMIN, 'view'), grant(WRITER, 'edit')]
     const board = await create(EDITOR, { visibility: 'members', members })
     const url = `${path}/${board.id}`
 
@@ -284,32 +286,32 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', ()
       canShare: false,
     })
     // A named editor changes the board, yet only its holder shares or deletes it.
-    await expect((await request('GET', url, undefined, VIEWER)).json()).resolves.toMatchObject({
+    await expect((await request('GET', url, undefined, WRITER)).json()).resolves.toMatchObject({
       access: 'edit',
       canShare: false,
       canDelete: false,
     })
-    for (const member of [ADMIN, VIEWER]) expect(await listed(member)).toContain(board.id)
+    for (const member of [ADMIN, WRITER]) expect(await listed(member)).toContain(board.id)
     // View: every read, no write, whatever the team role.
     expect(await status('GET', `${url}/items`, undefined, ADMIN)).toBe(200)
     expect(await status('POST', `${url}/items`, { data: {} }, ADMIN)).toBe(403)
     expect(await status('PATCH', url, { title: 'Denied' }, ADMIN)).toBe(403)
     expect(await status('PUT', `${url}/pin`, undefined, ADMIN)).toBe(403)
     // Edit: the page and its items, not who sees it, and not its removal.
-    expect(await status('POST', `${url}/items`, { data: {} }, VIEWER)).toBe(201)
-    expect(await status('PATCH', url, { title: 'By a named member' }, VIEWER)).toBe(200)
-    for (const member of [ADMIN, VIEWER]) {
+    expect(await status('POST', `${url}/items`, { data: {} }, WRITER)).toBe(201)
+    expect(await status('PATCH', url, { title: 'By a named member' }, WRITER)).toBe(200)
+    for (const member of [ADMIN, WRITER]) {
       expect(await status('PATCH', url, { visibility: 'team' }, member)).toBe(403)
       expect(await status('PATCH', url, { members: [] }, member)).toBe(403)
       expect(await status('DELETE', url, undefined, member)).toBe(403)
     }
     // Dropping a member takes the board away from them at once.
-    const narrowed = await request('PATCH', url, { members: [grant(VIEWER, 'view')] }, EDITOR)
+    const narrowed = await request('PATCH', url, { members: [grant(WRITER, 'view')] }, EDITOR)
 
     expect(narrowed.status).toBe(200)
-    await expect(narrowed.json()).resolves.toMatchObject({ members: [grant(VIEWER, 'view')] })
+    await expect(narrowed.json()).resolves.toMatchObject({ members: [grant(WRITER, 'view')] })
     expect(await status('GET', url, undefined, ADMIN)).toBe(404)
-    expect(await status('POST', `${url}/items`, { data: {} }, VIEWER)).toBe(403)
+    expect(await status('POST', `${url}/items`, { data: {} }, WRITER)).toBe(403)
     // Back with the team, the list of members is gone and roles apply again.
     const shared = await request('PATCH', url, { visibility: 'team' }, EDITOR)
 
@@ -319,6 +321,64 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', ()
     await expect(boards().findOne({ _id: new ObjectId(board.id) })).resolves.not.toHaveProperty(
       'members',
     )
+  })
+
+  test('an edit grant does not lift a team Viewer: they read the board and change nothing', async () => {
+    const members = [grant(VIEWER, 'edit')]
+    const board = await create(EDITOR, { visibility: 'members', members })
+    const url = `${path}/${board.id}`
+
+    // The grant is stored as given; the cap applies when access is checked.
+    expect(board).toMatchObject({ visibility: 'members', members })
+    await expect((await request('GET', url, undefined, VIEWER)).json()).resolves.toMatchObject({
+      access: 'view',
+      canShare: false,
+      canDelete: false,
+    })
+    expect(await listed(VIEWER)).toContain(board.id)
+    expect(await status('GET', `${url}/items`, undefined, VIEWER)).toBe(200)
+    expect(await status('POST', `${url}/items`, { data: {} }, VIEWER)).toBe(403)
+    expect(await status('PATCH', url, { title: 'Denied' }, VIEWER)).toBe(403)
+    expect(await status('PUT', `${url}/pin`, undefined, VIEWER)).toBe(403)
+    expect(await status('DELETE', url, undefined, VIEWER)).toBe(403)
+  })
+
+  test('saving an artifact again updates only a Board its saver can edit', async () => {
+    const source = { sessionId: `${BOT}-shared`, artifactId: 'tracker' }
+    const now = new Date()
+
+    // A chat every member of the team can read.
+    await agentConversations().insertOne({
+      teamId: team,
+      sessionId: source.sessionId,
+      userId: EDITOR.toHexString(),
+      kind: 'channel',
+      generalAccess: 'view',
+      title: 'Shared chat',
+      firstMessage: '',
+      messageCount: 0,
+      createdAt: now,
+      lastActiveAt: now,
+    })
+    const save = async (actor: ObjectId, html: string) => {
+      const body = { title: 'Tracker', html, source, visibility: 'private' }
+      const response = await request('POST', path, body, actor)
+      const board = (await response.json()) as { id: string; html?: string }
+
+      return { status: response.status, id: board.id, html: board.html }
+    }
+    const mine = await save(EDITOR, 'v1')
+    // Another member's save neither changes the private Board nor learns of it.
+    const theirs = await save(WRITER, 'w1')
+
+    expect([mine.status, theirs.status]).toEqual([201, 201])
+    expect(theirs.id).not.toBe(mine.id)
+    expect((await boards().findOne({ _id: new ObjectId(mine.id) }))?.html).toBe('v1')
+    // Each later save lands on its saver's own Board, whichever was saved last.
+    expect(await save(EDITOR, 'v2')).toEqual({ status: 200, id: mine.id, html: 'v2' })
+    expect(await save(WRITER, 'w2')).toEqual({ status: 200, id: theirs.id, html: 'w2' })
+    expect(await save(EDITOR, 'v3')).toEqual({ status: 200, id: mine.id, html: 'v3' })
+    expect(await listed(VIEWER)).not.toContain(mine.id)
   })
 
   test('members must be other current members of the team, each named once', async () => {

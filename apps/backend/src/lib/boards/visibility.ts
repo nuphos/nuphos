@@ -54,7 +54,8 @@ export function canReadBoard(
 
 /**
  * A team board is edited by Administrators and Editors, as before. Any other is
- * edited by its holder and by the members it names with 'edit', whatever their role.
+ * edited by its holder, and by the members it names with 'edit' who also write in
+ * the team: a grant is capped at the team role, so it never lifts a Viewer above reading.
  */
 export function canEditBoard(
   board: BoardAccessFields,
@@ -63,7 +64,10 @@ export function canEditBoard(
 ): boolean {
   if (visibilityOf(board) === 'team') return writesTeam(viewer.role)
 
-  return holdsBoard(board, viewer, creatorInTeam) || grantOf(board, viewer) === 'edit'
+  return (
+    holdsBoard(board, viewer, creatorInTeam) ||
+    (writesTeam(viewer.role) && grantOf(board, viewer) === 'edit')
+  )
 }
 
 /**

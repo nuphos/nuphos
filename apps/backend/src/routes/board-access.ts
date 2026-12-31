@@ -3,8 +3,8 @@ import { z } from 'zod'
 
 import { staleOrder } from '@/lib/agent/board-order'
 import { creatorInTeam } from '@/lib/boards/holder'
+import { findBoard, findBoardAccess, liveBoard } from '@/lib/boards/queries'
 import {
-  ACCESS_PROJECTION,
   canDeleteBoard,
   canDo,
   canEditBoard,
@@ -16,8 +16,8 @@ import {
 import { currentMemberIds } from '@/lib/dashboards/members'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
-import { boards } from '@/models/boards'
 
+import type { BoardRef } from '@/lib/boards/queries'
 import type { BoardAccessFields, BoardNeed, BoardViewer } from '@/lib/boards/visibility'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { BoardMember, BoardVisibility } from '@/models/boards'
@@ -52,12 +52,16 @@ export function viewerOf(c: BoardContext): BoardViewer {
   return { userId: c.get('userId'), role: c.get('teamRole') }
 }
 
-export function boardFilter(c: BoardContext) {
+/** The board the request names, in the team its caller was verified for. */
+export function boardRef(c: BoardContext): BoardRef {
   return {
-    _id: parseObjectId(c.req.param('boardId') ?? '', 'boardId'),
     teamId: c.get('teamId'),
-    deletedAt: { $exists: false },
+    boardId: parseObjectId(c.req.param('boardId') ?? '', 'boardId'),
   }
+}
+
+export function boardFilter(c: BoardContext) {
+  return liveBoard(boardRef(c))
 }
 
 export function boardNotFound() {
@@ -83,7 +87,7 @@ export function assertBoardAccess<T extends BoardAccessFields>(
 /** The whole board, once `need` is allowed. */
 export async function loadBoard(c: BoardContext, need: BoardNeed = 'read') {
   const viewer = viewerOf(c)
-  const board = await boards().findOne(boardFilter(c))
+  const board = await findBoard(boardRef(c))
   const inTeam = board ? await creatorInTeam(c.get('teamId'), board, viewer) : true
 
   assertBoardAccess(board, viewer, need, inTeam)
@@ -94,7 +98,7 @@ export async function loadBoard(c: BoardContext, need: BoardNeed = 'read') {
 /** Checks `need` without reading the page and its items; a write then follows. */
 export async function checkBoard(c: BoardContext, need: BoardNeed) {
   const viewer = viewerOf(c)
-  const board = await boards().findOne(boardFilter(c), { projection: ACCESS_PROJECTION })
+  const board = await findBoardAccess(boardRef(c))
   const inTeam = board ? await creatorInTeam(c.get('teamId'), board, viewer) : true
 
   assertBoardAccess(board, viewer, need, inTeam)
@@ -171,10 +175,7 @@ export async function assertAnchorReadable(c: BoardContext, before: string | nul
   if (!before) return
   const viewer = viewerOf(c)
   const teamId = c.get('teamId')
-  const anchor = await boards().findOne(
-    { _id: new ObjectId(before), teamId, deletedAt: { $exists: false } },
-    { projection: ACCESS_PROJECTION },
-  )
+  const anchor = await findBoardAccess({ teamId, boardId: new ObjectId(before) })
 
   if (anchor && !canReadBoard(anchor, viewer, await creatorInTeam(teamId, anchor, viewer))) {
     throw staleOrder()
