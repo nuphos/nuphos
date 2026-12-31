@@ -25,6 +25,7 @@ enum ChannelPostTests {
         offersOnlyMyBotsNotHereYet()
         offersTeammatesPublicBotsNotHereYet()
         saysWhatLeavingDoes()
+        carriesAnArtifactAndShowsItOnce()
         print("Chat posts, runs, sending and timeline passed")
     }
 
@@ -343,6 +344,21 @@ enum ChannelPostTests {
         }
         #expect(!bots.contains { InviteRows.matches("morgan", $0.name, $0.email) })
         #expect(directory.teammateBots(viewerId: nil, notIn: []).isEmpty)
+    }
+
+    private static func carriesAnArtifactAndShowsItOnce() {
+        let report = JSONValue.object([
+            "type": .string("tool-render_artifact"), "toolCallId": .string("call-1"), "state": .string("output-available"),
+            "input": .object(["artifactId": .string("report"), "title": .string("Latency report"),
+                              "kind": .string("html"), "content": .string("<h1>Latency</h1>")]),
+        ])
+        let post = ChannelPost(message("m1", sender: agent, parts: [report]))!
+        #expect(post.artifacts == [.artifact(id: "call-1", title: "Latency report", kind: "html", content: "<h1>Latency</h1>")])
+        // A person's message cannot bring one.
+        #expect(ChannelPost(message("m2", sender: person("me", "Bruce"), parts: [report])) == nil)
+        // The Bot's own turn made the same call: the post's card is the only one.
+        let items = ChannelPost.items(posts: [post], events: [], typing: [], cards: [(at: .now, card: post.artifacts[0])])
+        #expect(!items.contains { $0.id == "card.call-1" })
     }
 
     private static func saysWhatLeavingDoes() {

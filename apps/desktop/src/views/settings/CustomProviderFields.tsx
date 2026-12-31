@@ -2,7 +2,6 @@ import clsx from 'clsx'
 import { Loader2, Plug } from 'lucide-react'
 import { useState } from 'react'
 
-import { api } from '../../api'
 import { parseAtlasError } from '../../api/errors'
 import { Button } from '../../components/ui/button'
 import { AppSelect } from '../../components/ui/select'
@@ -13,6 +12,7 @@ import { Alert, CheckResult, Row } from './CustomProviderParts'
 import { inputClasses } from './styles'
 
 import type { ProviderDraft, ProviderKind } from './customProviderDraft'
+import type { ProviderCalls } from './customProviderCalls'
 import type { CustomProviderAgent, CustomProviderCheck } from '../../api'
 
 /** The provider an agent's own sign-in, on the next step, runs it on: `none` in the dialog. */
@@ -30,7 +30,7 @@ export function CustomProviderFields({
   provider,
   draft,
   onChange,
-  instanceId,
+  test: sendTest,
   error,
   onCheck,
   modal = false,
@@ -38,8 +38,7 @@ export function CustomProviderFields({
   provider: CustomProviderAgent
   draft: ProviderDraft
   onChange: (draft: ProviderDraft) => void
-  /** An added runtime's, whose saved key a test may use. */
-  instanceId?: string
+  test: ProviderCalls['test']
   /** Save's refusal, shown where a failed test shows. */
   error?: string | null
   /** The last test's result, which a change of any field clears. */
@@ -68,7 +67,7 @@ export function CustomProviderFields({
     setCheck(null)
     setCheckError(null)
     try {
-      setCheck(await api.localRuntimeCheckCustomProvider(provider, draftValue(draft), instanceId))
+      setCheck(await sendTest(draftValue(draft)))
     } catch (cause) {
       setCheckError(parseAtlasError(cause).message)
     } finally {
@@ -176,7 +175,7 @@ export function CustomProviderFields({
               ? t(
                   'The Gemini API, https://generativelanguage.googleapis.com, or a gateway serving it.',
                 )
-              : t('Your gateway or a compatible API. https://, or http:// to this computer.')
+              : t('Your gateway or a compatible API. https://, or http:// to localhost.')
           }
           problem={problem}
         >
@@ -197,7 +196,7 @@ export function CustomProviderFields({
         modal={modal}
         div
         label={t('API key')}
-        hint={opencode && !azure ? t('Optional for a gateway on this computer.') : undefined}
+        hint={opencode && !azure ? t('Optional for a gateway on localhost.') : undefined}
       >
         {draft.apiKey === null ? (
           <div className="flex h-9 items-center justify-between rounded-lg border border-line-control px-3 text-[13px] text-secondary">
@@ -265,7 +264,7 @@ export function CustomProviderFields({
       {(error ?? checkError) && <Alert>{error ?? checkError}</Alert>}
       <p className="text-xs leading-5 text-tertiary">
         {t(
-          'The key is kept in this computer’s secure credential store for this runtime only and never shown again. Usage and quota from a custom provider show as unknown.',
+          'The key is kept on the runtime’s computer for this runtime only and never shown again. Usage and quota from a custom provider show as unknown.',
         )}
       </p>
     </>

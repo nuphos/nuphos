@@ -165,6 +165,8 @@ export async function keepUndelivered(
   reason: string,
   /** The failure, which decides whether a signed-out Bot's owner is told; none uses reason. */
   error?: unknown,
+  /** The queue stopped waiting for the turn's usage limit. */
+  gaveUp = false,
 ): Promise<void> {
   const channelId = channelIdOf(message)
 
@@ -175,7 +177,13 @@ export async function keepUndelivered(
       message_id: message.id,
       reason,
     })
-    await noteReplyFailed(channelId, data.targetSessionId, error ?? new Error(reason))
+    await noteReplyFailed(
+      channelId,
+      data.targetSessionId,
+      error ?? new Error(reason),
+      undefined,
+      gaveUp,
+    )
   }
   if (message.chat) await keepUndeliveredSend(data, message, `This message ${reason}`)
   // An answer whose turn was cut off was read: it stays answered (#5109), see noteUnsentTurn.

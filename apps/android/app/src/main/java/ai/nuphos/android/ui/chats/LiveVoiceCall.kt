@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -119,7 +120,10 @@ internal fun rememberLiveVoiceCall(session: ChannelSession): LiveVoiceCall {
             else CompletableDeferred<Boolean>().also { pending = it; permission.launch(Manifest.permission.RECORD_AUDIO) }.await()
         }
     }
-    LaunchedEffect(state, session.botId) { state.loadUsage() }
+    // Asked again when the app comes back: the last answer may have failed or be out of date.
+    LaunchedEffect(state, lifecycle, session.botId) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { state.loadUsage() }
+    }
     // A call ends when the app leaves the foreground or the chat is left.
     DisposableEffect(state, lifecycle) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) state.end() }

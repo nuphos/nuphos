@@ -561,13 +561,17 @@ fn trace_frame(s: &str) -> std::borrow::Cow<'_, str> {
         .and_then(|v| {
             v["method"]
                 .as_str()
-                .map(|m| m.starts_with("_openab/runtime/terminal/") || m == "_openab/runtime/job")
+                .map(|m| {
+                    m.starts_with("_openab/runtime/terminal/")
+                        || m.starts_with("_openab/runtime/login")
+                        || m == "_openab/runtime/job"
+                })
         })
         .unwrap_or(false)
     {
-        // Terminal input and job stdin can carry secrets (a secure input card's value
-        // rides an attachment job's stdin), so neither is ever traced.
-        return std::borrow::Cow::Borrowed("[runtime terminal or job frame redacted]");
+        // Terminal input, sign-in answers and job stdin can carry secrets (a secure input
+        // card's value rides an attachment job's stdin), so none of them is ever traced.
+        return std::borrow::Cow::Borrowed("[runtime terminal, login or job frame redacted]");
     }
     const CAP: usize = 512;
     let total = s.chars().count();
@@ -9407,6 +9411,14 @@ mod acp_ws_integration {
         send(&mut ordinary, request.clone()).await;
         assert_eq!(recv(&mut ordinary).await["error"]["code"], -32003);
         assert!(!trace_frame(&request.to_string()).contains("secret-password"));
+    }
+
+    #[test]
+    fn runtime_login_frames_are_never_traced() {
+        for method in ["_openab/runtime/login/input", runtime_login::LOGIN_FRAME_METHOD] {
+            let frame = json!({"jsonrpc":"2.0","id":3,"method":method,"params":{"attemptId":"one","text":"typed-value"}});
+            assert!(!trace_frame(&frame.to_string()).contains("typed-value"));
+        }
     }
 
     #[test]

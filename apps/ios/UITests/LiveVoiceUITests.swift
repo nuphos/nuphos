@@ -16,7 +16,7 @@ final class LiveVoiceUITests: XCTestCase {
             extraResponses: [
                 "GET /teams/\(Self.teamId)/voice-usage": [
                     "status": 200,
-                    // A slow answer still brings the call button: the chat asks only once.
+                    // A slow answer still brings the call button.
                     "delayMs": 6000,
                     "body": [
                         "available": true,
@@ -81,6 +81,28 @@ final class LiveVoiceUITests: XCTestCase {
         XCTAssertEqual((started?["body"] as? [String: Any])?["sessionId"] as? String, "chat-bot-trip")
         let ended = logged.first { ($0["request"] as? String) == "POST /teams/\(Self.teamId)/voice-calls/call-preview-1/end" }
         XCTAssertNotNil(ended, "Ending the call did not notify POST /voice-calls/:id/end in \(logged)")
+    }
+
+    /// The chat's lookup failed: it asks again when the app comes back to the foreground.
+    func testComingBackToTheAppBringsTheCallButton() throws {
+        let usage = "GET /teams/\(Self.teamId)/voice-usage"
+        let live = FileManager.default.temporaryDirectory.appending(path: "live-voice-return-\(UUID().uuidString).json")
+        let app = try launch(extraResponses: [usage: ["status": 500, "body": ["error": ["message": "Synthetic failure"]]]], live: live)
+
+        open(app, chat: "Trip planner")
+        let callButton = app.buttons["live-voice.call"]
+        XCTAssertFalse(callButton.waitForExistence(timeout: 3), "The call button shows without an answer")
+
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
+        responses[usage] = [
+            "status": 200,
+            "body": ["available": true, "subscribed": true, "usedSeconds": 120, "limitSeconds": 3600, "resetsAt": "2027-01-01T00:00:00.000Z"],
+        ]
+        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended, "The app did not leave the foreground")
+        app.activate()
+        XCTAssertTrue(callButton.waitForExistence(timeout: 10), "Coming back did not bring the call button")
     }
 
     func testPaywallWhenTeamNotSubscribed() throws {
@@ -342,13 +364,12 @@ final class LiveVoiceUITests: XCTestCase {
     private func launch(
         extraResponses: [String: Any],
         extraEnv: [String: String] = [:],
-        requestsLog: String? = nil
+        requestsLog: String? = nil,
+        live: URL = FileManager.default.temporaryDirectory.appending(path: "live-voice-fixture-\(UUID().uuidString).json")
     ) throws -> XCUIApplication {
         let fixtures = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures")
-        let live = FileManager.default.temporaryDirectory
-            .appending(path: "live-voice-fixture-\(UUID().uuidString).json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: fixtures.appending(path: "bot-header-responses.json"))
         ) as? [String: Any])

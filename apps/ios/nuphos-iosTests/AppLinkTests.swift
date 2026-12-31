@@ -94,4 +94,10 @@ enum AppLinkTests {
         #expect(!AppLink.needsComputer(URL(string: link)!))
         #expect(!AppLink.needsComputer(handoff(link)))
     }
+
+    @Test static func computersAndTheirScreensOpenInTheApp() {
+        #expect(AppLink(URL(string: "\(team)/agents")!) == .computers(.init(teamId: "507f1f77bcf86cd799439011")))
+        #expect(AppLink(URL(string: "\(team)/desktop/box-1")!) == .computers(.init(teamId: "507f1f77bcf86cd799439011", deviceId: "box-1")))
+        #expect(AppLink(URL(string: "\(team)/desktop")!) == nil)
+    }
 }

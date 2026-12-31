@@ -6,6 +6,8 @@ import SwiftUI
 struct RuntimesPage: View {
     @Environment(AgentStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    /// The computer whose screen a link asked for; cleared once it opens.
+    private let linkedDeviceId: Binding<String?>
     /// A computer's own desktop, opened from its box.
     @State private var showSetup = false
     @State private var showWorkspaceSetup = false
@@ -21,6 +23,10 @@ struct RuntimesPage: View {
     @State private var restarts: [String: ComputerUpdate.Restart] = [:]
     /// The computer whose software sheet is open.
     @State private var software: SoftwareTarget?
+
+    init(linkedDeviceId: Binding<String?> = .constant(nil)) {
+        self.linkedDeviceId = linkedDeviceId
+    }
 
     struct SoftwareTarget: Identifiable {
         let deviceId: String
@@ -95,6 +101,15 @@ struct RuntimesPage: View {
             }
         }
         .desktop($desktop)
+        // Waits for a device list read with this page open, which names only the computers this viewer may
+        // open: a list kept from before may be out of date.
+        .onChange(of: store.agentDevicesReads) { _, _ in
+            guard let deviceId = linkedDeviceId.wrappedValue, let team = store.selectedTeam else { return }
+            // An offline computer stays on the list; its screen must not open by itself later.
+            linkedDeviceId.wrappedValue = nil
+            guard let runtimeId = store.agentDevices.first(where: { $0.deviceId == deviceId })?.desktopRuntimeId else { return }
+            desktop = .computer(teamId: team.id, runtimeId: runtimeId, token: store.token)
+        }
         .environment(\.desktopBeside, nil)
         .task(id: store.selectedTeam?.id) {
             if store.teams.isEmpty { await store.loadTeams() }

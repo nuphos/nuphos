@@ -29,6 +29,8 @@ team.plan | plan approval execution | teamId, planId | `https://nuphos.ai/teams/
 team.designs | designs design canvas screens mockup | teamId | `https://nuphos.ai/teams/<teamId>/designs` | Designs
 team.design | design canvas screens mockup flow | teamId, designId | `https://nuphos.ai/teams/<teamId>/designs/<designId>` | design name or designId
 team.integrations | integrations accounts providers | teamId | `https://nuphos.ai/teams/<teamId>/settings/integrations` | Integrations
+team.computers | computers runtimes machines cloud computer list | teamId | `https://nuphos.ai/teams/<teamId>/agents` | Computers & runtimes
+team.computer-desktop | cloud computer screen desktop view see operate | teamId, deviceId | `https://nuphos.ai/teams/<teamId>/desktop/<deviceId>` | computer name
 team.members | members users team settings | teamId | `https://nuphos.ai/teams/<teamId>/settings/members` | Members
 team.handoff | handoff settings | teamId | `https://nuphos.ai/teams/<teamId>/settings/handoff` | Handoff
 

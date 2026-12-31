@@ -11,7 +11,7 @@ import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-s
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import * as previewToken from '@/lib/claude-code-preview/mcp-token'
 import * as runtimeCatalog from '@/lib/claude-code-preview/runtime-catalog'
-import { refusal } from '@/lib/claude-code-preview/runtime-refusal'
+import { refusal, resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
 import * as lifecycle from '@/lib/lifecycle'
 import { createAgentRun } from '@/routes/agent/run-registry'
@@ -363,7 +363,7 @@ test("the user's own queued message refused for usage goes back held", async () 
   )
 
   await requeueUnsent(turn, [], [], false, outOfUsage)
-  expect((await listPendingUserMessages(OWNER, SESSION))[0]?.usageHold).toEqual({})
+  expect((await listPendingUserMessages(OWNER, SESSION))[0]?.usageHold).toEqual({ unknownTries: 1 })
 })
 
 test('a queued send stays listed, with its hold, while its turn starts', async () => {
@@ -1643,6 +1643,120 @@ test.each([
     usageRuntime = undefined
     await clearPendingUserMessages(OWNER, session)
   }
+})
+
+const usageRefusal = () =>
+  new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error\n> You’ve hit your usage limit.',
+    -32603,
+  )
+
+test.each([
+  [2, 5],
+  [3, 10],
+  [4, 20],
+  [5, 40],
+  [6, 60],
+  [28, 60],
+])(
+  'out of usage with no known reset, after %i tries it waits %i minutes',
+  async (tries, minutes) => {
+    const session = 'usage-backoff-session'
+
+    try {
+      const usageHold = { unknownTries: tries }
+      const refused = { ...agent('report'), attempts: tries, usageHold }
+
+      await requeueTurnQueue(OWNER, session, [], refused, { usage: {} })
+      const [head] = await listPendingUserMessages(OWNER, session)
+      const wait = Date.parse(head?.retryAfter ?? '') - Date.parse(head?.refusedAt ?? '')
+
+      expect(wait).toBe(minutes * 60_000)
+    } finally {
+      await clearPendingUserMessages(OWNER, session)
+    }
+  },
+)
+
+test('a message out of usage with no known reset fails after its last try instead of waiting on', async () => {
+  const session = 'usage-cap-session'
+
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {},
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      throw usageRefusal()
+    },
+  })
+  try {
+    await enqueuePendingUserMessage(OWNER, session, {
+      ...agent('report'),
+      attempts: 30,
+      usageHold: { unknownTries: 30 },
+    })
+    await expect(startQueuedTurn(OWNER, session)).rejects.toThrow('usage limit')
+
+    // The turn is told not to wait, so it records the failure itself.
+    expect(runs[0]?.waitsOutUsage).toBeUndefined()
+    expect(await listPendingUserMessages(OWNER, session)).toEqual([])
+  } finally {
+    await clearPendingUserMessages(OWNER, session)
+  }
+})
+
+test.each([
+  ['a known reset just passed and a new one is days away', 40, { until: -1_000 }, 5 * 86_400_000],
+  ['one lookup returns no reset', 40, { until: 3 * 86_400_000 }, undefined],
+  ['a busy runtime refused it many times before', 30, undefined, undefined],
+])(
+  'tries made for other reasons are no step to the usage cap: %s',
+  async (_, tries, hold, next) => {
+    const session = 'usage-other-tries-session'
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+    const resets = spyOn(runtimeCatalog, 'usageResetsAt').mockImplementation(async () =>
+      next === undefined ? undefined : at(next),
+    )
+
+    usageRuntime = 'codex-1'
+    installTurnRunner({
+      hasActiveAgentRunForSession: async () => false,
+      claimAgentRunForSession: async () => () => {},
+      runAgentForTrigger: async (args) => {
+        runs.push(args)
+        throw usageRefusal()
+      },
+    })
+    try {
+      await enqueuePendingUserMessage(OWNER, session, {
+        ...agent('report'),
+        attempts: tries,
+        ...(hold ? { usageHold: { until: at(hold.until) } } : {}),
+      })
+      // The refusal, and the one after it once the wait is over.
+      for (const attempts of [tries + 1, tries + 2]) {
+        await startQueuedTurn(OWNER, session)
+        const [head] = await listPendingUserMessages(OWNER, session)
+
+        expect(head).toMatchObject({ attempts })
+        await clearPendingUserMessages(OWNER, session)
+        await enqueuePendingUserMessage(OWNER, session, { ...head!, retryAfter: undefined })
+      }
+    } finally {
+      resets.mockRestore()
+      usageRuntime = undefined
+      await clearPendingUserMessages(OWNER, session)
+    }
+  },
+)
+
+test('a queued send is sent again until its tries with no reset are spent', () => {
+  const resent = (usageHold: NonNullable<PendingUserMessage['usageHold']>) =>
+    resentAfter(usageRefusal(), { queued: { ...human('hi'), attempts: 500, usageHold } })
+
+  expect(resent({ unknownTries: 29 })).toBe(true)
+  expect(resent({ unknownTries: 30 })).toBe(false)
+  expect(resent({ until: new Date(Date.now() - 1_000).toISOString() })).toBe(true)
 })
 
 test('a send held for a sign-in waits while the ask is open, and runs as its sender once settled', async () => {

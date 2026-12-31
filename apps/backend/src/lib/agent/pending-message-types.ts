@@ -44,8 +44,9 @@ export type PendingUserMessage = {
   refusedAt?: string
   /** When a turn first found its computer offline or failed to start; reported once that outlasts the grace. */
   offlineSince?: string
-  /** Its last try was refused for the usage limit, which resets at `until` when known. */
-  usageHold?: { until?: string }
+  /** Its last try was refused for the usage limit, which resets at `until` when known.
+   *  `unknownTries` counts the refusals in a row that had no reset ahead. */
+  usageHold?: { until?: string; unknownTries?: number }
   /** The question this notice answers: open again when the notice never runs. */
   answers?: InputRequest
   /** A chat the turn speaks in though no post woke it there, such as a new Bot's first words: it shows the Bot typing. */
@@ -77,6 +78,17 @@ export function usageHeld(head: PendingUserMessage | undefined) {
 
   return { reason: 'usage_limit' as const, ...(until ? { until } : {}) }
 }
+
+// With no reset to wait for, about 25 hours of tries: longer than a rolling daily allowance.
+const UNKNOWN_RESET_TRIES = 30
+
+/** Refused for usage this often in a row with no reset ahead: the next refusal fails the message. */
+export const usageTriesSpent = (head: PendingUserMessage | undefined) =>
+  (head?.usageHold?.unknownTries ?? 0) >= UNKNOWN_RESET_TRIES
+
+/** An answer keeps its own wait, with its question (#3055). A message out of tries fails. */
+export const waitsForUsage = (messages: readonly PendingUserMessage[]) =>
+  !messages.some((message) => message.answers) && !usageTriesSpent(messages[0])
 
 /** A chat a turn shows typing in though no post there woke it: an answered question's, or a new Bot's own. */
 export const speaksInOf = (message: PendingUserMessage) =>
