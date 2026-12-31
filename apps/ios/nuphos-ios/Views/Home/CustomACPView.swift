@@ -55,6 +55,7 @@ struct CustomACPView: View {
                             }
                             SecureField("", text: $variable.value, prompt: Text("value"))
                                 .code("Value")
+                                .notAPassword()
                                 .focused($typingValue, equals: variable.id)
                         }
                         .onChange(of: variable.name) { settle() }
@@ -112,21 +113,22 @@ struct CustomACPView: View {
         busy = true; error = nil
         Task {
             defer { busy = false }
+            var failure: String?
             do {
                 _ = try await AgentChatAPI.send(
                     "PUT", "agent/devices/\(device.deviceId)/agents/custom", token: token,
                     body: draft.body(teamId: team.id), timeout: 90)
-                await store.loadRuntimes()
-                onAdded()
-            } catch {
-                // The computer may have set it after the answer was given up on: only the list knows.
+            } catch { failure = error.localizedDescription }
+            // The list has it a moment after the answer. Only the list tells whether the computer
+            // set it after an answer that never came.
+            for _ in 0..<(failure == nil ? 15 : 1) {
                 await store.loadRuntimes()
                 if store.runtimes.contains(where: { $0.provider == .custom && $0.local?.deviceId == device.deviceId }) {
-                    onAdded()
-                } else {
-                    self.error = error.localizedDescription
+                    return onAdded()
                 }
+                try? await Task.sleep(for: .seconds(1))
             }
+            if failure == nil { onAdded() } else { error = failure }
         }
     }
 }

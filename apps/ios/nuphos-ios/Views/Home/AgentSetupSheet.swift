@@ -370,6 +370,7 @@ struct AgentSetupView: View {
                 HStack {
                     SecureField("", text: $code, prompt: Text(verbatim: "\(key.prefix)…"))
                         .accessibilityLabel("\(key.vendor) API key")
+                        .notAPassword()
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.go)

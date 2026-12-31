@@ -134,7 +134,7 @@ struct CustomEndpointView: View {
                 }
             } else {
                 HStack {
-                    SecureField("", text: $draft.apiKey, prompt: Text(verbatim: "")).code("API key")
+                    SecureField("", text: $draft.apiKey, prompt: Text(verbatim: "")).code("API key").notAPassword()
                     PasteButton(payloadType: String.self) { values in
                         guard let value = values.first else { return }
                         Task { @MainActor in draft.apiKey = value }
@@ -305,4 +305,7 @@ extension View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
     }
+
+    /// iOS offers to save what a hidden field held as a password, but not a one-time code.
+    func notAPassword() -> some View { textContentType(.oneTimeCode) }
 }

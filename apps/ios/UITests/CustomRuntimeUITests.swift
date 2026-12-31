@@ -161,7 +161,13 @@ final class CustomRuntimeUITests: XCTestCase {
         responses["PUT /agent/devices/mac-studio/agents/custom"] = ["status": 201, "body": ["provider": "custom", "runtimeId": "local_507f1f77bcf86cd799439011_mac-studio_custom"]]
         try write()
         app.navigationBars.buttons["Continue"].tap()
+        // The computer reports it a moment after the answer: until then the list does not have it.
+        XCTAssertFalse(command.waitForNonExistence(timeout: 4), "The form closes on a list without the runtime")
+        setRuntimes(signedIn: false, custom: true)
+        try write()
         XCTAssertTrue(command.waitForNonExistence(timeout: 20), "The form stays after the runtime was added")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Custom ACP'")).firstMatch.waitForExistence(timeout: 5), "The new runtime is not listed")
+        attach(app, "custom-acp-added")
         let sent = try body(of: "PUT /agent/devices/mac-studio/agents/custom")
         XCTAssertEqual(sent["command"] as? String, "/usr/local/bin/my-agent")
         XCTAssertEqual(sent["args"] as? [String], ["--acp"], "The keyboard changed what was typed")
@@ -177,8 +183,9 @@ final class CustomRuntimeUITests: XCTestCase {
         responses["GET /agent/devices"] = ["status": 200, "body": ["devices": [device.merging(more) { $1 }]]]
     }
 
-    private func setRuntimes(signedIn: Bool) {
-        let runtimes = [("claude-code", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode")].enumerated().map { index, item in
+    private func setRuntimes(signedIn: Bool, custom: Bool = false) {
+        let providers = [("claude-code", "Claude Code"), ("codex", "Codex"), ("opencode", "OpenCode")] + (custom ? [("custom", "Custom ACP")] : [])
+        let runtimes = providers.enumerated().map { index, item in
             ["id": "local_507f1f77bcf86cd799439011_mac-studio_\(item.0)_inst-\(index + 1)", "provider": item.0,
              "label": "\(item.1) in Studio Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-studio", "deviceLabel": "Studio Mac",
