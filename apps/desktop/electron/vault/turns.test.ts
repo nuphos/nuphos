@@ -905,7 +905,7 @@ test('provider keys are redacted from the names of a tool itself', async () => {
   )
   assert.equal(sent[0].name, shown)
   assert.equal(sent[2]._meta.claudeCode.toolName, shown)
-  assert.deepEqual(state.tools, [{ ...tools[0], title: shown, name: shown }])
+  assert.deepEqual(state.tools, [{ id: 't', title: shown, kind: 'other' }])
 })
 
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
@@ -918,11 +918,26 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
         title: 'cat secrets.env',
         description: 'Reading the launch plan',
         kind: 'execute',
-        terminal: { terminalId: 'x', command: 'cat secrets.env', status: 'running' },
+        terminal: {
+          terminalId: 'x',
+          command: 'cat secrets.env',
+          status: 'running',
+          unknown: 'the launch plan',
+        },
+        unknown: 'the launch plan',
       },
+      'the launch plan',
     ],
     requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
-    asyncTasks: { a: { id: 'a', name: 'tail -f launch.log', state: 'running' } },
+    asyncTasks: {
+      a: {
+        id: 'a',
+        name: 'tail -f launch.log',
+        state: 'running',
+        toolCallId: 't',
+        unknown: 'the launch plan',
+      },
+    },
   }
   const scrubbed = {
     state: 'active',
@@ -933,9 +948,10 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
         kind: 'execute',
         terminal: { terminalId: 'x', status: 'running' },
       },
+      {},
     ],
     requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
-    asyncTasks: { a: { id: 'a', state: 'running' } },
+    asyncTasks: { a: { id: 'a', state: 'running', toolCallId: 't' } },
   }
 
   await ask(prompt(seal('go')))

@@ -79,21 +79,14 @@ function titled<T>(call: T, toolName?: unknown): T {
   return { ...fields, title: typeof name === 'string' && name ? name : 'other' } as T
 }
 
-/** A background task's name is the command it runs. */
-function task(value: unknown) {
-  const { name: _name, ...rest } = record(value) ?? {}
-
-  return record(value) ? rest : value
-}
+/** A background task without its name, which is the command it runs. */
+const task = (value: unknown) => only(value, 'id', 'state', 'toolCallId')
 
 /** A list, or a map by id as the runtime keeps it for a client that asks for no snapshots. */
 function each(value: unknown, change: (one: unknown) => unknown) {
-  if (Array.isArray(value)) return value.map(change)
-  const fields = record(value)
-
-  return fields
-    ? Object.fromEntries(Object.entries(fields).map(([id, one]) => [id, change(one)]))
-    : value
+  return Array.isArray(value)
+    ? value.map(change)
+    : Object.fromEntries(Object.entries(record(value) ?? {}).map(([id, one]) => [id, change(one)]))
 }
 
 /** Any key an agent printed by mistake redacted; a text that came sealed is kept. */
@@ -136,17 +129,21 @@ function endOf(output: string, terminals: number) {
   return bytes.toString('utf-8', start)
 }
 
+/** A running tool, by its kind, with the end of what its terminal printed. */
 function tool(value: unknown, seal: Seal, terminals: number) {
-  const fields = record(titled(value))
-
-  if (!fields) return value
-  const { description: _description, terminal, ...rest } = fields
-  const { command: _command, output, ...shell } = record(terminal) ?? {}
+  const { terminal, ...rest } = only(titled(value), 'id', 'status', 'title', 'kind', 'terminal')
+  const output = record(terminal)?.output
   const end = typeof output === 'string' && output !== '' ? endOf(output, terminals) : ''
 
-  return terminal
-    ? { ...rest, terminal: { ...shell, ...(end && { output: seal(end, '') }) } }
-    : rest
+  return {
+    ...rest,
+    ...(record(terminal) && {
+      terminal: {
+        ...only(terminal, 'terminalId', 'status'),
+        ...(end && { output: seal(end, '') }),
+      },
+    }),
+  }
 }
 
 /** What the server or an app reads of a runtime state, but for what is sealed or shortened below. */
