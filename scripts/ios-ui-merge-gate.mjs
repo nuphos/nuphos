@@ -1,7 +1,6 @@
 // Whether the merge queue may merge a pull request that changes files the iOS UI tests watch, from
-// the jobs of the iOS UI runs (ios-ui.yml) its approval started on its head, read as JSON lines of
-// {run, name, status, conclusion} on stdin. A run still going, failed, skipped or missing keeps the
-// pull request out of main.
+// the jobs of the iOS UI runs its approval started on its head: JSON lines of {run, name, status,
+// conclusion} on stdin. A run still going, failed, skipped or missing keeps it out of main.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
