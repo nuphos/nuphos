@@ -12,6 +12,7 @@ import type {
   CustomProviderCheck,
   CustomAgentInput,
   CustomProviderInput,
+  RemoteCustomProvider,
   DeviceAgentInstance,
   InstaboxAccount,
   VaultRef,
@@ -120,6 +121,24 @@ export type WindowDeviceApi = {
     instanceId: string,
     offline?: boolean,
   ): Promise<void>
+  /** Another computer's agent: its instance id, or the provider for the computer's own. */
+  boxCustomProvider(
+    deviceId: string,
+    teamId: string,
+    agent: string,
+  ): Promise<RemoteCustomProvider | null>
+  boxSetCustomProvider(
+    deviceId: string,
+    teamId: string,
+    agent: string,
+    value: CustomProviderInput | null,
+  ): Promise<void>
+  boxCheckCustomProvider(
+    deviceId: string,
+    teamId: string,
+    agent: string,
+    value: CustomProviderInput,
+  ): Promise<CustomProviderCheck>
   boxVaultTokens(deviceId: string, teamId: string, instanceId?: string): Promise<VaultTokens>
   boxUseVaultToken(
     deviceId: string,

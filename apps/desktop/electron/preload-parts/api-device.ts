@@ -132,6 +132,12 @@ export const deviceApi = {
     ipcRenderer.invoke('box:setCustomAgent', deviceId, teamId, agent),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     ipcRenderer.invoke('box:removeAgent', deviceId, teamId, instanceId, offline),
+  boxCustomProvider: (deviceId: string, teamId: string, agent: string) =>
+    ipcRenderer.invoke('box:customProvider', deviceId, teamId, agent),
+  boxSetCustomProvider: (deviceId: string, teamId: string, agent: string, value: unknown) =>
+    ipcRenderer.invoke('box:setCustomProvider', deviceId, teamId, agent, value),
+  boxCheckCustomProvider: (deviceId: string, teamId: string, agent: string, value: unknown) =>
+    ipcRenderer.invoke('box:checkCustomProvider', deviceId, teamId, agent, value),
   boxVaultTokens: (deviceId: string, teamId: string, instanceId?: string) =>
     ipcRenderer.invoke('box:vaultTokens', deviceId, teamId, instanceId),
   boxUseVaultToken: (

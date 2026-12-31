@@ -133,9 +133,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         const url = card.getByLabel('Base URL')
 
         await url.fill('http://gateway.example')
-        await card
-          .getByText('The base URL must use https://, or http:// to this computer.')
-          .waitFor()
+        await card.getByText('The base URL must use https://, or http:// to localhost.').waitFor()
         await shot(page, 'runtime-settings-4-url-rule')
         await card.getByLabel('API key', { exact: true }).fill('sk-e2e-wrong-provider')
         const test = async (baseUrl: string, answer: string | RegExp) => {

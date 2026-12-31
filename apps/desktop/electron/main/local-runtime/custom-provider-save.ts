@@ -1,4 +1,5 @@
 // Testing, saving and removing a custom provider (custom-provider.ts), and which key it gets.
+import { oneAtATime } from '../account-for-link-core.ts'
 import { atlasErrorInfo, buildAtlasError } from '../../atlas/error.ts'
 
 import { googleCloudEnv } from './custom-provider-antigravity.ts'
@@ -89,14 +90,25 @@ export const notSaved = (cause: unknown): never => {
   throw buildAtlasError(message, code ?? 'custom_provider_not_saved')
 }
 
+// A provider and its key are kept apart, so two saves at once could pair one's server with the
+// other's key.
+const inTurn = oneAtATime()
+
 /**
- * Saves a provider, its key first: without a credential store to hold the key nothing is
- * saved, since a key is never kept in a file. An edit without a key keeps the stored one, as
+ * Saves a provider, its key first: without a store to hold the key nothing is saved, since a
+ * key is never kept beside its provider. An edit without a key keeps the stored one, as
  * long as it stays on the server that key was saved for.
  * Null removes both, the key first: a key the store will not delete keeps the provider listed,
  * so it is never shown as removed while its key stays behind. A key already gone is no error.
  */
-export async function saveCustomProvider(
+export const saveCustomProvider = (
+  store: KeyStore,
+  userDir: string,
+  provider: unknown,
+  value: unknown,
+): Promise<void> => inTurn(() => save(store, userDir, provider, value))
+
+async function save(
   store: KeyStore,
   userDir: string,
   provider: unknown,
@@ -140,8 +152,19 @@ export async function saveCustomProvider(
         }`,
       )
     }
-  } else if (!keepsKey(userDir, provider, parsed) && (await store.get(account).catch(() => null))) {
-    await store.delete(account) // The previous server's, which this one must not get.
+  } else if (!keepsKey(userDir, provider, parsed)) {
+    // The previous server's, which this one must not get.
+    const saved = readCustomProviders(userDir)[provider]
+    const deleted = store.delete(account)
+
+    // One that needed no key may be on a computer with no store at all, as may the first one.
+    await (saved && !keyOptional(provider, saved) ? deleted : deleted.catch(() => {}))
   }
-  writeCustomProvider(userDir, provider, parsed)
+  try {
+    writeCustomProvider(userDir, provider, parsed)
+  } catch (cause) {
+    // The provider saved before stays, and must not get this one's key.
+    if (typedKey(value)) await store.delete(account)
+    throw cause
+  }
 }

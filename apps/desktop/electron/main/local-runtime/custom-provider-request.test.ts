@@ -140,6 +140,15 @@ test('each refusal reaches the backend as words and a code, never the key', asyn
       await code({ method: 'setCustomProvider', ...target, value: good }),
       'agent_not_found',
     )
+  // A new agent's provider is tested before the agent is added.
+  assert.deepEqual(
+    await ask({
+      method: 'checkCustomProvider',
+      provider: 'codex',
+      value: { baseUrl: 'http://127.0.0.1:1/v1', models: [], apiKey: 'sk-secret' },
+    }),
+    { ok: true, check: { host: '127.0.0.1:1', reached: false } },
+  )
   assert.equal(keys.size, 0)
 
   await ask({ method: 'create', provider })

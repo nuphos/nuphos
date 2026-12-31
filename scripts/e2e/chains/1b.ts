@@ -24,6 +24,7 @@ import { proxyScenarios } from '../proxy-scenarios.ts'
 import { runEndTraceScenario } from '../run-end-trace-scenario.ts'
 import { runtimeScenarios } from '../runtime-scenarios.ts'
 import { runtimeSettingsScenarios } from '../runtime-settings-scenarios.ts'
+import { serverProviderScenarios } from '../server-provider-scenarios.ts'
 import { signInScenarios } from '../sign-in-scenarios.ts'
 import { slowPsScenarios } from '../slow-ps-scenarios.ts'
 import { spendLimitScenarios } from '../spend-limit-scenarios.ts'
@@ -56,6 +57,7 @@ chain('1b', [
   ...customRuntimeScenarios,
   ...opencodeProviderScenarios,
   ...agentProviderScenarios,
+  ...serverProviderScenarios,
   ...runtimeSettingsScenarios,
   ...botTurnScenarios,
   ...providerUnreachableScenarios,
