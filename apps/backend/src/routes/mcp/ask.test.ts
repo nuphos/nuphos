@@ -289,6 +289,26 @@ describe('nuphos_ask while the session is queued', () => {
   })
 })
 
+describe('nuphos_check while the session is queued', () => {
+  test('a queued prompt is still running, not completed with the previous answer', async () => {
+    queuedBehind = [{ source: 'mcp' }]
+    const result = body(await nuphosCheck({ session_id: 's1' }, ctx))
+
+    expect(result).toMatchObject({ status: 'running' })
+    expect(result.answer).toBeUndefined()
+    expect(result.progress.message).toContain('is queued')
+  })
+
+  // No turn the owner's queue starts takes it, so waiting for it would never end.
+  test('a teammate’s queued prompt does not hold back the owner’s answer', async () => {
+    stored = session(ME)
+    queuedBehind = [{ source: 'mcp', actorUserId: 'teammate' }]
+    const result = body(await nuphosCheck({ session_id: 's1' }, ctx))
+
+    expect(result).toMatchObject({ status: 'completed', answer: 'Done.' })
+  })
+})
+
 describe('nuphos_ask on a teammate’s session', () => {
   test('is not found for someone who cannot reply in it', async () => {
     stored = session('owner')
