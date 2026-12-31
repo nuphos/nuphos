@@ -9,7 +9,7 @@ import type { DeviceAgentRouteDeps } from './routes-device-agents'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { AuthVariables } from '@/middleware/auth'
 
-const team = '69e989027ab63e8d6a0ffcb6'
+const team = '64b5f1c2e4b0a1d2c3e4f501'
 const CANARY = 'canary-value'
 const program = {
   command: `/opt/${CANARY}/agent`,
@@ -28,17 +28,20 @@ const box: AgentDevice = {
   updatedAt: new Date(0),
 }
 const logged: string[] = []
-const spies = (['log', 'info', 'warn', 'error'] as const).map((level) => spyOn(console, level))
+let restore: (() => void)[] = []
 
 beforeEach(() => {
   logged.length = 0
-  for (const spy of spies)
-    spy.mockImplementation((...line: unknown[]) => {
+  restore = (['log', 'info', 'warn', 'error'] as const).map((level) => {
+    const spy = spyOn(console, level).mockImplementation((...line: unknown[]) => {
       logged.push(line.map(String).join(' '))
     })
+
+    return () => spy.mockRestore()
+  })
 })
 afterEach(() => {
-  for (const spy of spies) spy.mockReset()
+  for (const undo of restore) undo()
 })
 
 /** Teammates use the Box; `owner` made it. */
