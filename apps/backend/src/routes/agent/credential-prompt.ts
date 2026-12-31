@@ -134,7 +134,7 @@ export function renderAgentCredentialPrompt(
           : `$${connector.spentUsd.toFixed(2)} of $${connector.includedUsd.toFixed(2)} used; resets ${connector.resetsAt.slice(0, 10)} UTC`
 
       lines.push(
-        `- ${connector.label} (id=${connector.id}; read-only endpoints; ${budget}); follow skills/${connector.id}/SKILL.md.`,
+        `- ${connector.label} (id=${connector.id}; read-only endpoints, including side-effect-free generation; ${budget}); follow skills/${connector.id}/SKILL.md.`,
       )
     }
   }

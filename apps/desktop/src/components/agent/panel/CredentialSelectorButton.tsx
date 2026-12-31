@@ -73,20 +73,14 @@ function SelectionButton({
       ? listedDevices.some((device) => unseen.deviceIds.includes(device.deviceId))
       : countSelectedCredentials(unseen) > 0)
   const title = devices ? t('Computers') : t('Credentials')
-  const shownCount = all ? t('All') : selectedCount
+  const allTitle = devices ? t('All computers') : t('All credentials')
   const Icon = devices ? Laptop : Shield
   const iconSize = devices ? 'h-4 w-4' : 'h-3.5 w-3.5'
-  const hint = hasNew
-    ? t('{title} ({selected}/{total} selected) · new options available', {
-        title,
-        selected: selectedCount,
-        total: totalCount,
-      })
-    : t('{title} ({selected}/{total} selected)', {
-        title,
-        selected: selectedCount,
-        total: totalCount,
-      })
+  const counts = { title, selected: selectedCount, total: totalCount }
+  let hint = t('{title} ({selected}/{total} selected)', counts)
+
+  if (all) hint = allTitle
+  else if (hasNew) hint = t('{title} ({selected}/{total} selected) · new options available', counts)
   const changeAll = (select: boolean) => {
     const next = select ? allCredentialAccess(options) : emptyCredentialAccess()
 
@@ -122,7 +116,7 @@ function SelectionButton({
           label={title}
           note={
             <span className="flex items-center gap-0.5 tabular-nums">
-              {shownCount}
+              {all ? t('All') : selectedCount}
               <ChevronRight className="size-3.5" strokeWidth={1.8} />
             </span>
           }
@@ -138,9 +132,10 @@ function SelectionButton({
         >
           <Icon className={iconSize} strokeWidth={devices ? 1.75 : 2} />
           {/* A plain count, not a badge: nothing here waits on the person.
-              Nothing to pick yet: a "0" reads as a warning, not a count. */}
-          {totalCount > 0 && (
-            <span className="text-[11.5px] leading-none tabular-nums">{shownCount}</span>
+              Nothing to pick yet: a "0" reads as a warning, not a count. Under All both chips
+              would read the same "All", so only a narrowed one says how many. */}
+          {totalCount > 0 && !all && (
+            <span className="text-[11.5px] leading-none tabular-nums">{selectedCount}</span>
           )}
           {hasNew && (
             <span
@@ -192,7 +187,7 @@ function SelectionButton({
         {totalCount > 0 && (
           <label className="px-2 pb-1.5 flex items-center gap-2 text-[12px] text-main">
             <span className="min-w-0 flex-1">
-              <span className="block">{devices ? t('All computers') : t('All credentials')}</span>
+              <span className="block">{allTitle}</span>
               <span className="block text-[11.5px] text-tertiary">
                 {devices
                   ? t('Includes computers added later.')

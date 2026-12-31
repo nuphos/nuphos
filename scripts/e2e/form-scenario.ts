@@ -109,7 +109,7 @@ export const formScenario = {
       )
       // The Nuphos browser runs on this computer, so the person lets the Task use it.
       // An earlier scenario's Task keeps its own composer, inert, behind this one.
-      await page.locator('button[title^="Computers"]:not([inert])').last().click()
+      await page.getByRole('button', { name: 'Computers', exact: true }).last().click()
       const all = page.getByRole('menu').getByRole('switch')
 
       await all.waitFor()

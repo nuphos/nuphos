@@ -320,6 +320,9 @@ struct HomeView: View {
         // Wide, a conversation shows its desktop beside it, with the list put away meanwhile.
         #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
         .modifier(WatchSessionBinding(store: store))
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if CarVoiceBootstrap.enabled { CarVoicePhoneControls() }
+        }
         .modifier(AppUpdatePrompt(atHome: canOfferUpdate))
         #endif
         .environment(\.desktopBeside, desktopBeside)
@@ -330,7 +333,13 @@ struct HomeView: View {
             if token == nil, CommandLine.arguments.contains("-preview-home") { token = "" }
             #endif
             if store == nil, let token {
-                #if DEBUG && targetEnvironment(simulator)
+                #if os(iOS) && canImport(CarPlay) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+                if CarVoiceBootstrap.enabled, session === CarVoiceBootstrap.shared.auth {
+                    store = CarVoiceBootstrap.shared.workspace(user: user, token: token)
+                } else {
+                    store = AgentStore(token: token, loadsHistory: !CommandLine.arguments.contains("-share-verification"))
+                }
+                #elseif DEBUG && targetEnvironment(simulator)
                 store = AgentStore(token: token, loadsHistory: !CommandLine.arguments.contains("-share-verification"))
                 #else
                 store = AgentStore(token: token)
@@ -345,6 +354,9 @@ struct HomeView: View {
                     ))
                 }
             }
+            #if os(iOS) && canImport(CarPlay) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+            if CarVoiceBootstrap.enabled, let store { CarVoiceConnection.shared.attach(session, store: store) }
+            #endif
             if let loginID = session.sharingLoginID, let token = session.token {
                 store?.bindSharingLogin(loginID, token: token)
             }
@@ -410,12 +422,10 @@ struct HomeView: View {
                 inbox = OpenQuestions(token: store.token, teamId: team)
                 mentions = ChannelMentions(token: store.token, teamId: team)
             }
-            while !Task.isCancelled {
-                async let mentioned: Void? = mentions?.refresh()
-                await inbox?.refresh()
-                _ = await mentioned
-                try? await Task.sleep(for: .seconds(15))
-            }
+            // Each on its own: a slow read of the mentions must not hold back the next questions.
+            async let mentioned: Void = poll { await mentions?.refresh() }
+            await poll { await inbox?.refresh() }
+            await mentioned
         }
         // The workspace loads with the shell, not with one tab: a page opened first needs it too (#4040).
         .task(id: store != nil) {
@@ -598,6 +608,13 @@ struct HomeView: View {
         .frame(width: 40, height: 44)
         .accessibilityLabel("Computers & runtimes")
         .disabled(store == nil)
+    }
+
+    private func poll(_ read: @MainActor () async -> Void) async {
+        while !Task.isCancelled {
+            await read()
+            try? await Task.sleep(for: .seconds(15))
+        }
     }
 
     /// Marks the open chat read while the app is active, unless what is below the message it was opened at is unseen.

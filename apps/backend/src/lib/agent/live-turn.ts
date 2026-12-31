@@ -7,7 +7,7 @@ import { steeringHistoryText } from './steering-history'
 
 type LivePart =
   | { type: 'text'; text: string }
-  | { type: 'tool'; id: string; name: string; input?: unknown; output?: unknown; failed?: true }
+  | { type: 'tool'; id: string; name: string; input?: unknown; output?: unknown }
   | { type: 'steering'; text: string }
 
 export type LiveTurn = {
@@ -63,10 +63,7 @@ function applyFrameEvent(parts: LivePart[], event: FrameEvent) {
   } else if (tool?.type === 'tool') {
     if (event.type === 'tool-input-available') tool.input = event.input
     else if (event.type === 'tool-output-available') tool.output = event.output
-    else if (event.type === 'tool-output-error') {
-      tool.output = event.errorText
-      tool.failed = true
-    }
+    else if (event.type === 'tool-output-error') tool.output = event.errorText
   } else if (event.type === 'tool-input-available' && typeof event.toolCallId === 'string') {
     parts.push({
       type: 'tool',
@@ -120,7 +117,7 @@ async function runningFrames(
   const active = await getActiveAgentRunForSession(ownerUserId, sessionId)
 
   if (!active) return null
-  const mirrored = await readAgentRunFrames(ownerUserId, active.streamId, FRAME_WINDOW)
+  const mirrored = await readAgentRunFrames(ownerUserId, sessionId, active.streamId, FRAME_WINDOW)
 
   return {
     frames: mirrored?.frames ?? [],

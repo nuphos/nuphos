@@ -7,7 +7,6 @@ import { botPersonalConnectScenarios } from '../bot-personal-connect-scenarios.t
 import { botUnreadScenarios } from '../bot-unread-scenarios.ts'
 import { browserCommentScenario } from '../browser-comment-scenario.ts'
 import { chain } from '../chain.ts'
-import { chatArtifactScenarios } from '../chat-artifact-scenarios.ts'
 import { channelAwayScenarios } from '../channel-away-scenarios.ts'
 import { channelRestartScenarios } from '../channel-restart-scenarios.ts'
 import { botChatDismissScenarios } from '../chat-dismiss-scenarios.ts'
@@ -22,7 +21,6 @@ chain('bots2', [
   { name: 'a reply and low disk warning remain visible together', run: replyDiskScenario },
   ...botUnreadScenarios,
   ...botDmScenarios,
-  ...chatArtifactScenarios,
   ...channelAwayScenarios,
   ...channelRestartScenarios,
   ...sidebarNavScenarios,

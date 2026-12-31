@@ -161,6 +161,10 @@
     <string name="shell_desktop_type_on">데스크톱에 입력</string>
     <string name="shell_inbox_snoozed">다시 알림 예약됨</string>
     <string name="shell_inbox_unsnooze">다시 알림 취소</string>
+    <string name="shell_inbox_mentions">나를 멘션함</string>
+    <string name="shell_inbox_mention_someone">누군가</string>
+    <string name="shell_inbox_mention_in">%1$s</string>
+    <string name="shell_inbox_mentions_more">%1$d개 더 보기</string>
     <string name="desktop_fit_window">맨 앞 창에 맞추기</string>
     <string name="desktop_show_whole">전체 데스크톱 보기</string>
     <string name="shell_use_passkey">패스키 사용</string>
@@ -173,5 +177,6 @@
     <string name="shell_step_up_title">본인 확인</string>
     <string name="shell_step_up_body">계속하려면 인증 앱의 코드를 입력하세요.</string>
     <string name="shell_step_up_email_body">이 작업에는 최근 로그인이 필요합니다. %1$s(으)로 전송된 6자리 코드를 입력하세요.</string>
+    <string name="shell_step_up_no_new_code">새 코드를 보내지 않았습니다. 방금 받은 코드가 있으면 입력하거나 나중에 다시 시도하세요.</string>
     <string name="shell_step_up_continue">계속</string>
 </resources>
