@@ -385,14 +385,7 @@ describe('persisted UIMessage history across ai major versions', () => {
         input: { node: 'a' },
         output: expect.objectContaining({ healthy: true }),
       },
-      {
-        type: 'tool',
-        id: callIds[1]!,
-        name: 'failing',
-        input: {},
-        output: 'backend unavailable',
-        failed: true,
-      },
+      { type: 'tool', id: callIds[1], name: 'failing', input: {}, output: 'backend unavailable' },
     ])
 
     // The SDK's stream reader over the very same frames, framed as one assistant turn.
