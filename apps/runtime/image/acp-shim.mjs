@@ -1110,12 +1110,11 @@ export function runShim({
   // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
   // "OpenCode service failure", and the cause is in its log.
   let logged
-  // Its last other line, which names why when it exits while starting.
-  let said
-  const readAgentLog = (stream) =>
-    createInterface({ input: stream }).on('line', (line) => {
+  const readAgentLog = (child) =>
+    createInterface({ input: child.stderr }).on('line', (line) => {
       if (!/^timestamp=\S+ level=/u.test(line)) {
-        if (line.trim()) said = redactKeys(line.trim()).slice(0, 300)
+        // Its last other line, which names why when it exits while starting.
+        if (line.trim()) child.said = redactKeys(line.trim()).slice(0, 300)
         return void process.stderr.write(`${line}\n`)
       }
       // It prints its whole log for this; only the extracted cause is passed on.
@@ -1165,7 +1164,7 @@ export function runShim({
       warm,
       folder,
     )
-    if (child.stderr) readAgentLog(child.stderr)
+    if (child.stderr) readAgentLog(child)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1186,21 +1185,23 @@ export function runShim({
         return
       }
       spec.unsent?.().forEach(fromAgent)
-      if (!signal) {
-        // Nothing else answers the initialize of an agent that never started, or what waits on it.
-        if (pendingInitialize)
-          forward({
-            jsonrpc: '2.0',
-            id: pendingInitialize.id,
-            error: {
-              code: -32603,
-              message: `Internal error: ${spec.name} exited while starting${said ? `: ${said}` : ''}`,
-            },
-          })
-        // Exiting drops what the output pipe has not taken yet, and the request that waited on
-        // this one is answered only after its promise settles.
-        return void setImmediate(() => output.write('', () => onExit(code ?? 1)))
-      }
+      // After the lines its stderr still holds. Exiting drops what the output pipe has not taken
+      // yet, and a request that waited on the initialize is answered once its promise settles.
+      if (!signal)
+        return void setImmediate(() => {
+          // Nothing else answers the initialize of an agent that never started. A client that
+          // closed its input is stopping the agent and waits for nothing.
+          if (pendingInitialize && !input.readableEnded)
+            forward({
+              jsonrpc: '2.0',
+              id: pendingInitialize.id,
+              error: {
+                code: -32603,
+                message: `Internal error: ${spec.name} exited while starting${child.said ? `: ${child.said}` : ''}`,
+              },
+            })
+          setImmediate(() => output.write('', () => onExit(code ?? 1)))
+        })
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)

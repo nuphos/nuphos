@@ -200,6 +200,46 @@ test('an OpenCode that exits while starting fails the waiting request with why',
   )
 })
 
+test('an OpenCode that exits while starting gives no line an earlier start printed', async () => {
+  // Only the first start says anything.
+  const agent = `
+    const fs = require('node:fs')
+    const marker = process.env.HOME + '/started'
+    if (fs.existsSync(marker)) process.exit(1)
+    fs.writeFileSync(marker, '')
+    process.stderr.write('from the first start\\n', () => process.exit(1))
+  `
+
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      const reply = await call('initialize', { protocolVersion: 1 })
+
+      assert.equal(reply.error?.message, 'Internal error: OpenCode exited while starting')
+    },
+    agent,
+  )
+})
+
+test('closing the input while the agent is starting writes no error', async () => {
+  const agent = `process.stdin.on('end', () => process.exit(0)).resume()`
+
+  await withShim(
+    'opencode',
+    async ({ call, input, outputs, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      input.end()
+      for (let i = 0; i < 100 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+
+      assert.deepEqual(exits, [0])
+      assert.deepEqual(outputs, [])
+    },
+    agent,
+  )
+})
+
 test('a failed OpenCode session call says what OpenCode logged', async (t) => {
   // As `opencode acp` 1.19.6 logs a write its database refused, shortened; the second line
   // names no cause, the third one names a URL.
