@@ -170,7 +170,7 @@ export async function runTurn(
         const offline = reconnecting(error, head)
         const draining = error instanceof AppError && error.code === 'server_draining'
         const limited = waitsForUsage(fresh) && outOfUsageUntilReset(error)
-        // Only an unbroken run of offline tries counts; out of usage waits for its reset.
+        // Only an unbroken run of offline or unchecked tries counts; out of usage waits for its reset.
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
         const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
