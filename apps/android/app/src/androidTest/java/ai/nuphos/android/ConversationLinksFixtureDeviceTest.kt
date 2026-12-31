@@ -152,6 +152,7 @@ class ConversationLinksFixtureDeviceTest {
                 path.endsWith("/favorites") -> """{"entries":[],"revision":0}"""
                 path.endsWith("/members") -> """{"members":[]}"""
                 path.endsWith("/connectors") -> "{}"
+                path == "/agent/channels/mentions" -> """{"mentions":[]}"""
                 path == "/agent/plans" -> """{"plans":[],"hasMore":false}"""
                 path == "/agent/auto-mode/bypass" -> """{"bypass":false}"""
                 // An open chat follows the team's change feed; the fixture has none to offer.
