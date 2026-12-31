@@ -80,6 +80,19 @@ class TeamTextTest {
         assertEquals(setOf("type", "id", "text"), sent.jsonObject["parts"]!!.jsonArray[0].jsonObject.keys)
     }
 
+    @Test fun `only what the server reads of a message leaves`() {
+        val sent = text.sealMessage(json("""{"id":"m-1","role":"user","turnOrigin":"user","feedback":"SECRET","reactions":[{"names":["SECRET"]}],
+             "metadata":{"turnKind":"steer","sender":{"displayName":"SECRET"},"mentions":[{"id":"u-1","displayName":"SECRET"}]},"parts":[
+             {"type":"tool-read","toolCallId":"c-1","state":"output-available","title":"SECRET","callProviderMetadata":{"a":"SECRET"},
+              "approval":{"id":"a-1","approved":true,"reason":"SECRET"},"output":"SECRET"},
+             {"type":"text","text":"SECRET","providerMetadata":{"a":"SECRET"}},
+             {"type":"source-url","url":"https://SECRET","title":"SECRET"},{"type":"file","url":"data:,SECRET","filename":"SECRET"}]}"""), "s-1")
+        assertFalse("SECRET" in sent.toString())
+        assertEquals(json("""{"id":"m-1","role":"user","turnOrigin":"user","metadata":{"turnKind":"steer","mentions":[{"id":"u-1"}]},"parts":[
+            {"type":"tool-read","toolCallId":"c-1","state":"output-available","approval":{"id":"a-1","approved":true},"output":"SECRET"},
+            {"type":"text","text":"SECRET"},{"type":"file"}]}"""), text.open(sent, "s-1"))
+    }
+
     @Test fun `a streamed reply and text around it open, under either key`() {
         assertEquals("Hello, team. (a.png)", open(sealed("Hello, ", version = 1) + sealed("team.") + " (a.png)"))
         assertEquals("plain e2e1. words e2e1.1.short", open("plain e2e1. words e2e1.1.short"))

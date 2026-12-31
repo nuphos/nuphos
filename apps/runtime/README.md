@@ -274,8 +274,7 @@ runtime generates a password, stores it in `/home/node/.nuphos-runtime/auth-key`
 local compose stack uses it), and the console takes it as its password and as a
 connection.
 
-The volume also keeps the account the runtime signs in with
-(`/home/node/.claude` for Claude Code, `/home/node/.codex` for Codex) and the
+The volume also keeps the account the runtime signs in with and the
 command-line tools it installs on first use across container replacement.
 
 ACP is then served at `ws://<host>:8080/acp`. Nuphos no longer connects to it: a
@@ -319,7 +318,7 @@ one to a runtime it did not provision; it only shows what the runtime reports.
 
 | Variant       | Sign in on the host                                                                            | Credential                                     |
 | ------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `claude-code` | `docker exec -it nuphos-runtime claude auth login` (or run `claude` and use `/login`)          | `/home/node/.claude/.credentials.json`         |
+| `claude-code` | Sign in from the app (below)                                                                   | The runtime's own folder under `/home/node`    |
 | `codex`       | `docker exec -it nuphos-runtime codex login --device-auth`                                     | `/home/node/.codex/auth.json`                  |
 | `grok`        | `docker exec -it nuphos-runtime grok login --device-auth`                                      | `/home/node/.grok/auth.json`                   |
 | `antigravity` | Sign in from the app (below)                                                                   | Official CLI keyring (status via `agy models`) |
@@ -327,14 +326,20 @@ one to a runtime it did not provision; it only shows what the runtime reports.
 | `hermes`      | Sign in from the app (below)                                                                   | `/home/node/.hermes/auth.json`                 |
 | `dsh`         | Sign in from the app (below)                                                                   | `/home/node/.dsh/.credentials.yaml`            |
 
+For Claude Code, `docker exec -it nuphos-runtime claude auth login` does not sign in a
+runtime that joined with a token: that login goes to a folder the runtime does not
+read. Choose **+** on the computer's card, then **Claude Code**, and follow the
+sign-in.
+
 You can also sign in from the app once the runtime is connected (see below). Either
 way the credential is written inside the container, so mount the `/home/node` volume
 from the quick start to keep it.
 
-For Claude Code there is a third option: set `CLAUDE_CODE_OAUTH_TOKEN` on the
-container yourself, for example to a token from `claude setup-token`. That token
-takes precedence over any stored login, so the runtime then turns off sign-in from
-the app and does not report a sign-in state.
+On a runtime that joins with a token, you can also set `CLAUDE_CODE_OAUTH_TOKEN`
+on the container, for example to a token from `claude setup-token`. Claude Code is
+then listed as signed in and uses that token instead of an account signed in from
+the app. An API key, a gateway or a token shared from your Vault is used instead
+of it.
 
 ### Connecting it to Nuphos
 
@@ -362,12 +367,14 @@ it only to teams that may share them.
 Nuphos conversations have separate CLI homes under
 `~/.nuphos/session-homes/<sha256-conversation-id>`. Both adapters give shell tools
 that conversation's `HOME`, XDG directories, and explicit config paths for gcloud,
-gh, AWS, Kubernetes, Azure, Docker, Git, npm and GPG. Exactly nine caches stay in
+gh, AWS, Kubernetes, Azure, Docker, Git, npm and GPG. Exactly ten caches stay in
 the runtime home and are shared by every conversation: `GOCACHE`, `GOMODCACHE`,
 `BUN_INSTALL_CACHE_DIR`, `PLAYWRIGHT_BROWSERS_PATH`, `PIP_CACHE_DIR`,
 `UV_CACHE_DIR`, the npm cache (`npm_config_cache`, `<runtime home>/.npm`), the pnpm
 store (`<runtime home>/.local/share/pnpm/store`, set through `pnpm_config_store_dir`
-and the conversation's `pnpm/rc`) and Gradle's `caches/` (the conversation's
+and the conversation's `pnpm/rc`), pnpm's registry metadata (the `metadata*`
+directories under the conversation's `$XDG_CACHE_HOME/pnpm` link into
+`<runtime home>/.cache/pnpm`; the rest of that directory stays per conversation) and Gradle's `caches/` (the conversation's
 `~/.gradle/caches` links to `<runtime home>/.gradle/caches`; `gradle.properties`
 stays per conversation). Cargo's registry is not shared: Cargo locks it from
 `CARGO_HOME`, so two homes sharing one registry would not see each other's lock. `XDG_CACHE_HOME` remains

@@ -103,6 +103,7 @@ class NewGroupChatFixtureDeviceTest {
                     request.method == "GET" && path == "/teams/${a.id}/favorites" -> ok(request, """{"entries":[],"revision":0}""")
                     request.method == "GET" && path == "/teams/${a.id}/connectors" -> ok(request, "{}")
                     request.method == "GET" && path == "/agent/devices" -> ok(request, """{"devices":[]}""")
+                    request.method == "GET" && path == "/agent/channels/mentions" -> ok(request, """{"mentions":[]}""")
                     request.method == "GET" && path == "/agent/plans" -> ok(request, """{"plans":[],"hasMore":false}""")
                     request.method == "GET" && path == "/agent/plan-approval-policy" -> ok(request, "{}")
                     request.method == "GET" && path == "/agent/credential-options" -> ok(request, "{}")

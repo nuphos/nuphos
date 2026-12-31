@@ -15,6 +15,7 @@ import { invokeUpdateHandler, observeAutonomousUpdates } from './autonomous-sess
 import { markBackgroundWorkLost } from './background-work'
 import { publishLostSessionHandoff } from './runtime-handoff-store'
 import { forgetRuntimeState, holdRuntimeState } from './runtime-state-store'
+import { storedRuntime } from './session-context'
 import { claimSession, holdSession } from './session-holder'
 import { releaseSession } from './session-release'
 import { closeAutonomousTranscript, RUNTIME_CWD, sessionWorking } from './team-openab-runtime'
@@ -137,12 +138,14 @@ export async function resumeSessionOn(
   let result: { alive: boolean }
 
   try {
+    const runtime = await storedRuntime(session)
+
     result = await client.loadSession(
       session.openabSessionId,
       RUNTIME_CWD,
       session.mcpServers,
       session.systemPrompt,
-      session.runtime,
+      runtime,
     )
   } catch (error) {
     if (session.client === client) {

@@ -21,7 +21,7 @@ import { noteOutdated, queuedRefusal, resentAfter } from '@/lib/claude-code-prev
 import { recordedReceipt, steeringReceipt } from '@/lib/claude-code-preview/steering-receipt'
 import { createTurnDiagnostics } from '@/lib/claude-code-preview/turn-diagnostics'
 import { RunHandoff } from '@/lib/lifecycle'
-import { appendMcpServerNotices } from '@/lib/mcp/declaration-budget'
+import { appendMcpServerNotices } from '@/lib/mcp/session-servers'
 
 import { previewTurnAccess, renewPreviewTurnEnv } from './chat-preview-access'
 import {

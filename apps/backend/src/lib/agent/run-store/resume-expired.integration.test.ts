@@ -42,8 +42,9 @@ describe.skipIf(!client)('a resume of a run whose buffer expired', () => {
     const streamId = randomUUID()
     const release = startAgentRunOwnership(userId, 'session', streamId)
 
-    for (let i = 0; i < 20; i++) mirrorAgentRunFrame(userId, streamId, frame({ type: 'text', i }))
-    mirrorAgentRunFrame(userId, streamId, frame({ type: 'atlas-stream-done' }))
+    for (let i = 0; i < 20; i++)
+      mirrorAgentRunFrame(userId, 'session', streamId, frame({ type: 'text', i }))
+    mirrorAgentRunFrame(userId, 'session', streamId, frame({ type: 'atlas-stream-done' }))
     release()
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(await client?.exists(streamKey(userId, streamId))).toBe(1)
@@ -51,7 +52,7 @@ describe.skipIf(!client)('a resume of a run whose buffer expired', () => {
     await client?.del(streamKey(userId, streamId))
 
     const started = Date.now()
-    const response = await streamAgentRunFromRedis(userId, streamId, 11)
+    const response = await streamAgentRunFromRedis(userId, 'session', streamId, 11)
     const answered = await frames(response ?? new Response(''))
 
     expect(Date.now() - started).toBeLessThan(2_000)

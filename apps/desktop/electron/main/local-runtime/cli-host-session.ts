@@ -4,6 +4,7 @@ import { loadYaml } from '../../../src/lib/yaml.ts'
 import { CLI_CONFIG_PATH } from '../../cli-config-path.ts'
 
 import { LOCAL_AGENT_PROVIDERS, probeFailure } from './agent-cli.ts'
+import { hostProviderName } from './host-provider.ts'
 import { LOCAL_AGENT_NAMES as NAMES } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -74,18 +75,28 @@ const needsRecheck = ({ available, adopted, online, cli }: LocalAgentState) =>
   (online && cli?.installed === true && !cli.loggedIn) ||
   (available && adopted && Boolean(probeFailure(cli)))
 
+/** Running with its own sign-in although the host has a provider for it. */
+const ownsSignIn = ({ adopted, cli }: LocalAgentState) =>
+  adopted && cli?.installed === true && !cli.customProvider
+
 /**
  * Providers and instances `nuphos agent` re-probes periodically: signed-out installed CLIs
  * (waiting for a terminal login) and probe failures such as an outdated CLI (waiting for an
- * upgrade), never CLIs that are simply absent from this host.
+ * upgrade), never CLIs that are simply absent from this host. Also agents running with their own
+ * key while the host has a provider: removing that key from Nuphos sends nothing here.
  */
-export function watchRefreshTargets(state: Pick<LocalRuntimeState, 'agents' | 'instances'>): {
+export function watchRefreshTargets(
+  state: Pick<LocalRuntimeState, 'agents' | 'instances'>,
+  env: NodeJS.ProcessEnv = {},
+): {
   providers: LocalAgentProvider[]
   instanceIds: string[]
 } {
-  const providers = LOCAL_AGENT_PROVIDERS.filter((p) => needsRecheck(state.agents[p]))
+  const due = (provider: LocalAgentProvider, agent: LocalAgentState) =>
+    needsRecheck(agent) || (ownsSignIn(agent) && Boolean(hostProviderName(provider, env)))
+  const providers = LOCAL_AGENT_PROVIDERS.filter((p) => due(p, state.agents[p]))
   const instanceIds = (state.instances ?? [])
-    .filter(needsRecheck)
+    .filter((instance) => due(instance.provider, instance))
     .map(({ instanceId }) => instanceId)
 
   return { providers, instanceIds }

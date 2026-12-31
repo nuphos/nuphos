@@ -13,6 +13,8 @@ export type CustomProviderSaved = {
   project?: string
   location?: string
 }
+/** The one saved on another computer, which says whether it still holds the key. */
+export type RemoteCustomProvider = CustomProviderSaved & { hasKey: boolean }
 /** What Save and Test connection send; no key keeps the stored one. */
 export type CustomProviderInput = CustomProviderSaved & { apiKey?: string }
 

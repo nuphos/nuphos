@@ -32,6 +32,8 @@ import { readCliCache, writeCliCache } from './cli-cache.ts'
 import { readBundle } from './config.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
+import { announceCustomAgent } from './custom-agent-notice.ts'
+import { remoteCustomAgent } from './custom-agent-request.ts'
 import { withCustomAgentLaunch, withCustomAgentStatus } from './custom-agent.ts'
 import { localProviders, withProviderKey, withProviderStatus } from './custom-provider-local.ts'
 import { desktopVault } from './desktop-vault-tokens.ts'
@@ -65,12 +67,9 @@ export function bundleRoot(): string {
   if (process.env.NUPHOS_LOCAL_RUNTIME_DIR) return process.env.NUPHOS_LOCAL_RUNTIME_DIR
   if (app.isPackaged) return path.join(process.resourcesPath, 'local-runtime')
 
-  return path.join(
-    app.getAppPath(),
-    'build',
-    'local-runtime',
-    `${process.platform}-${process.arch}`,
-  )
+  const platform = `${process.platform}-${process.arch}`
+
+  return path.join(app.getAppPath(), 'build', 'local-runtime', platform)
 }
 
 const findBundle = (): LocalRuntimeBundle | null => readBundle(bundleRoot())
@@ -92,6 +91,11 @@ const macScreen = macScreenApp(dataDir(), bundleRoot, sendStatus)
 const memoryGuard = hostMemoryProtection(dataDir, sendStatus, { log: logLocalTool })
 // Whoever manages this computer updates one of its agent CLIs from another (agent-update-request.ts).
 const agentUpdates = npmAgentUpdate(userEnv, () => controller, sendStatus)
+
+export const remoteAgent = remoteCustomAgent(dataDir, () => controller, {
+  switched: [sendStatus, broadcastState],
+  added: announceCustomAgent,
+})
 let tunnel: RuntimeTunnelClient | undefined
 
 const controllerDeps: LocalRuntimeControllerDeps = {
@@ -114,7 +118,9 @@ const controllerDeps: LocalRuntimeControllerDeps = {
   probeModels: bundledModelProbe(findBundle, providerKeys),
   providerKeys,
   createTunnel: (runtime, runtimeStatus, onChange, agentInstances) => {
-    const [agentStatus, agentRequests] = agentUpdates.wrap(runtimeStatus, agentInstances)
+    const [agentStatus, agentRequests] = agentUpdates.wrap(
+      ...remoteAgent.wrap(...providers.tunnel(runtimeStatus, agentInstances)),
+    )
     // Whoever manages it updates this Nuphos from another computer (app-update-request.ts).
     const upd = appUpdateTunnel(agentStatus, agentRequests, {
       version: () => app.getVersion(),
@@ -260,11 +266,7 @@ export function getLocalRuntimeState(): LocalRuntimeViewState {
 }
 
 /** Saves this computer's custom agent, or with null removes it, then restarts it. */
-export async function setLocalCustomAgent(value: unknown): Promise<LocalRuntimeState> {
-  await providers.setAgent(value)
-
-  return getLocalRuntimeState()
-}
+export const setLocalCustomAgent = (value: unknown) => providers.setAgent(value)
 
 /** Saves a provider for one agent, or with null removes it, then restarts that agent. */
 export async function setLocalCustomProvider(

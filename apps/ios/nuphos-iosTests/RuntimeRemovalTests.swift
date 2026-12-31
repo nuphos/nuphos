@@ -65,6 +65,12 @@ enum RuntimeRemovalTests {
         #expect(SelectorBox.canRemove(runtime, device: device(access: "owner", online: false)))
         // Everyone the computer is shared with removes its runtimes, as on Desktop (#7593).
         #expect(SelectorBox.canRemove(runtime, device: device(access: "use", online: true)))
+        // Only the owner of the computer sets, and removes, its Custom ACP program.
+        let custom = local(.custom, id: "r2", deviceId: "mac")
+        #expect(SelectorBox.canRemove(custom, device: device(access: "owner", online: true)))
+        for access in ["manage", "use"] {
+            #expect(!SelectorBox.canRemove(custom, device: device(access: access, online: true)))
+        }
         // Unlisted device cannot remove.
         #expect(!SelectorBox.canRemove(runtime, device: nil))
 

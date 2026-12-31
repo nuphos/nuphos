@@ -37,10 +37,17 @@ fun validRuntimeAnswer(attempt: RuntimeLogin, value: String): Boolean {
         "choose" -> attempt.step.options.any { it.value == trimmed }
         "input" -> true
         "browser" -> attempt.step.paste in setOf("code", "address")
-        null -> attempt.authorizationUrl != null && validRuntimeCode(trimmed)
+        null -> trimmed == RUNTIME_SIGN_OUT || validApiKey(trimmed) || attempt.authorizationUrl != null && validRuntimeCode(trimmed)
         else -> false
     }
 }
+/** Answers a Claude Code or Codex sign-in by removing the API key it uses. */
+const val RUNTIME_SIGN_OUT = "sign-out"
+val apiKeyProviders = setOf("claude-code", "codex")
+/** An Anthropic key for Claude Code, an OpenAI key for Codex; with no [provider], either. */
+fun validApiKey(value: String, provider: String? = null) = value.trim().matches(Regex(when (provider) {
+    "claude-code" -> "sk-ant-[\\w-]{20,400}"; "codex" -> "sk-(?!ant-)[\\w-]{20,400}"; else -> "sk-[\\w-]{20,400}"
+}))
 fun runtimeHttpsUrl(value: String): Boolean = runCatching {
     val uri = java.net.URI(value)
     uri.scheme == "https" && !uri.host.isNullOrEmpty() && uri.rawUserInfo == null
@@ -77,6 +84,8 @@ data class CreatedRuntime(val instanceId: String, val runtimeId: String, val lab
 interface RuntimeCreationTransport {
     suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime
     suspend fun discard(deviceId: String, instanceId: String)
+    /** Adds the computer's one Custom ACP runtime and answers its id. */
+    suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String
 }
 
 interface RuntimeTransport {
@@ -88,7 +97,7 @@ interface RuntimeTransport {
     /** Whether the runtime's agent answers. With [wake], a paused Box is resumed so that it can. */
     suspend fun online(runtimeId: String, wake: Boolean = true): Boolean = true
 }
-class AgentRuntimeApi internal constructor(private val token: String, teamId: String, private val client: OkHttpClient) : RuntimeTransport, RuntimeManagementTransport, RuntimeCreationTransport {
+class AgentRuntimeApi internal constructor(private val token: String, private val teamId: String, private val client: OkHttpClient) : RuntimeTransport, RuntimeManagementTransport, RuntimeCreationTransport, RuntimeComputerTransport {
     constructor(token: String, teamId: String) : this(token, teamId, Http.client)
     private val path = "teams/$teamId/agent-runtimes"
     init { require(teamId.matches(Regex("[a-fA-F0-9]{24}"))) }
@@ -101,7 +110,7 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
         require(provider in ai.nuphos.android.session.NewRuntime.providers); attempt(instanceId)
         require(label.trim().length in 1..100)
         val result = execute(devicePath(deviceId), "POST", buildJsonObject {
-            put("teamId", path.split("/")[1]); put("provider", provider); put("instanceId", instanceId); put("label", label.trim())
+            put("teamId", teamId); put("provider", provider); put("instanceId", instanceId); put("label", label.trim())
         }.toString(), 201)
         fun field(key: String) = (result[key] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw NuphosApi.Failure.InvalidResponse
         val returned = field("instanceId")
@@ -113,15 +122,37 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
         attempt(instanceId)
         removeLocal(deviceId, instanceId)
     }
+    override suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String {
+        require(draft.ready && label.trim().length in 1..100)
+        val (_, result) = executeResponse("${devicePath(deviceId)}/custom", "PUT", draft.body(teamId, label).toString(), 201, readTimeoutSeconds = 90)
+        return (result["runtimeId"] as? JsonPrimitive)?.contentOrNull ?: throw NuphosApi.Failure.InvalidResponse
+    }
+    override suspend fun rename(deviceId: String, agent: String, label: String) {
+        require(label.trim().length <= 100)
+        execute(agentPath(deviceId, agent), "PATCH", buildJsonObject { put("teamId", teamId); put("label", label.trim()) }.toString(), 200)
+    }
+    override suspend fun customProvider(deviceId: String, agent: String): CustomProvider? =
+        decodeCustomProvider(execute("${agentPath(deviceId, agent)}/custom-provider?teamId=$teamId", "GET", expected = 200))
+    override suspend fun saveCustomProvider(deviceId: String, agent: String, draft: CustomProviderDraft) {
+        executeResponse("${agentPath(deviceId, agent)}/custom-provider", "PUT", providerBody(draft), 200, 204, readTimeoutSeconds = 60)
+    }
+    override suspend fun removeCustomProvider(deviceId: String, agent: String) {
+        executeResponse("${agentPath(deviceId, agent)}/custom-provider?teamId=$teamId", "DELETE", expected = 204, alternate = 200, readTimeoutSeconds = 60)
+    }
+    override suspend fun checkCustomProvider(deviceId: String, agent: String, draft: CustomProviderDraft): CustomProviderCheck =
+        decodeCustomProviderCheck(executeResponse("${agentPath(deviceId, agent)}/custom-provider/check", "POST", providerBody(draft), 200, readTimeoutSeconds = 60).second)
+    private fun providerBody(draft: CustomProviderDraft) = JsonObject(draft.body() + ("teamId" to JsonPrimitive(teamId))).toString()
+    private fun agentPath(deviceId: String, agent: String): String {
+        require(agent.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+        return "${devicePath(deviceId)}/$agent"
+    }
     /**
      * Removes a computer runtime via `DELETE /agent/devices/:deviceId/agents/:agent?teamId=...[&force=true]`.
      * [agent] is an added runtime's `instanceId`, or the provider slug for the computer's default runtime.
      */
     suspend fun removeLocal(deviceId: String, agent: String, force: Boolean = false) {
-        require(agent.matches(Regex("[A-Za-z0-9_-]{1,200}")))
-        val segment = java.net.URLEncoder.encode(agent, "UTF-8").replace("+", "%20")
-        val query = "teamId=${path.split("/")[1]}${if (force) "&force=true" else ""}"
-        executeResponse("${devicePath(deviceId)}/$segment?$query", "DELETE", expected = 204, readTimeoutSeconds = 60)
+        val query = "teamId=${teamId}${if (force) "&force=true" else ""}"
+        executeResponse("${agentPath(deviceId, agent)}?$query", "DELETE", expected = 204, readTimeoutSeconds = 60)
     }
     override suspend fun catalog(): List<AgentRuntime> {
         val list = execute(path, "GET", expected = 200)["runtimes"] as? JsonArray ?: throw NuphosApi.Failure.InvalidResponse
@@ -140,7 +171,7 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
     }
     /** `metrics`: asks every online host to sample, which only a meters view needs. */
     suspend fun devices(metrics: Boolean = true): List<RuntimeDevice> =
-        decodeRuntimeDevices(execute("agent/devices?teamId=${path.split("/")[1]}${if (metrics) "&metrics=true" else ""}", "GET", expected = 200))
+        decodeRuntimeDevices(execute("agent/devices?teamId=${teamId}${if (metrics) "&metrics=true" else ""}", "GET", expected = 200))
     override suspend fun update(runtimeId: String, label: String?, status: String?): AgentRuntime {
         require(label != null || status != null)
         require(label == null || label.trim().length in 1..120)
@@ -193,7 +224,8 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
                 (local["agentLabel"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() },
                 (local["instanceId"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() },
                 local["box"] is JsonObject,
-                (local["probeError"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }) })
+                apiKey = (local["apiKey"] as? JsonPrimitive)?.booleanOrNull == true,
+                customProvider = (local["customProvider"] as? JsonPrimitive)?.contentOrNull, probeError = (local["probeError"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }) })
             .also { if (!it.id.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse }
     } catch (_: Exception) { throw NuphosApi.Failure.InvalidResponse }
     private fun decodeLogin(obj: JsonObject): RuntimeLogin = try {

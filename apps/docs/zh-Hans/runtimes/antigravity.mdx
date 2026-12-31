@@ -230,6 +230,7 @@ docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
 - **选择模型：** 在任务消息输入框中选择模型（Bot 则在 **Bot 详情** → **运行环境** 中设置）。
 - **Nuphos 中的用量显示：**
   - **个人 Pro / Ultra：** 在 Nuphos 中显示 5 小时与每周用量（**个人 Free / Plus：** 仅显示每周用量）。
+  - **两个模型家族：** Gemini 模型与 Claude / GPT 模型分开计量。在桌面应用中，消息输入框显示你所选模型的用量，运行环境列表则显示剩余较多的家族，因此其中一个用完时不会遮住另一个。
   - **Google Workspace Team / PAYG：** 不使用消费级 5 小时／每周额度窗口，在 Nuphos 中显示为未知；请前往 `gemini.admin.google.com` 或运行 `agy /usage` 查看。
   - **Gemini Enterprise Standard / Plus：** 采用跨许可席位共享的 7 天滚动配额池（Google Cloud console 模式包含 **Gemini 4 Argon**）。
   - **Gemini Enterprise PAYG**、**Gemini API 密钥**与 **Google Cloud（Gemini Platform API）：** 在 Nuphos 中用量显示为未知。
