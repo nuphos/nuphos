@@ -119,12 +119,14 @@ struct TransferCard: View {
         .onChange(of: files.map(\.id), initial: true) { openReferenced() }
         .sheet(item: $document) { file in
             MarkdownAttachmentSheet(file: file) {
-                let fresh = try await fetch().flatMap(\.readyFiles)
+                let (groups, errors) = await read()
+                let fresh = groups.flatMap(\.readyFiles)
                 guard let current = fresh.first(where: { $0.id == file.id }),
                       current.fileName == file.fileName, MarkdownAttachment.accepts(current),
                       let link = current.downloadUrl.flatMap(URL.init(string:)),
                       MarkdownAttachment.downloadAllowed(link) else {
-                    throw URLError(.noPermissionsToReadFile)
+                    // The file is gone only when every group that failed is.
+                    throw errors.first { !TransferDownloadGroup.isGone($0) } ?? errors.first ?? URLError(.noPermissionsToReadFile)
                 }
                 let copies = try await TransferFiles.localCopies(of: [file], tapped: file) { fresh }
                 guard let url = copies[file.id] else { throw URLError(.fileDoesNotExist) }

@@ -40,6 +40,7 @@ struct MarkdownAttachmentSheet: View {
     @State private var preview: URL?
     @State private var text: String?
     @State private var failed = false
+    @State private var gone = false
 
     var body: some View {
         NavigationStack {
@@ -61,6 +62,8 @@ struct MarkdownAttachmentSheet: View {
                         }
                         ShareLink(item: local) { Label("Share", systemImage: "square.and.arrow.up") }
                     }
+                } else if gone {
+                    Text("File expired — no longer available.")
                 } else if failed {
                     VStack(spacing: 16) {
                         Text("Couldn't open the file. Try again.")
@@ -93,7 +96,8 @@ struct MarkdownAttachmentSheet: View {
                 text = content
                 local = url
             } catch {
-                if !Task.isCancelled { failed = true }
+                guard !Task.isCancelled else { return }
+                if TransferDownloadGroup.isGone(error) { gone = true } else { failed = true }
             }
         }
     }
