@@ -1,7 +1,7 @@
+import { MongoServerError } from 'mongodb'
+
 import { config } from '@/config'
-import { ITEM_DATA_BYTES, itemDataSchema, MAX_ITEMS } from '@/lib/agent/board-item-schema'
-import { creatorInTeam } from '@/lib/boards/holder'
-import { ACCESS_PROJECTION, canEditBoard } from '@/lib/boards/visibility'
+import { jsonDataSchema, MAX_ITEMS } from '@/lib/agent/board-item-schema'
 import { PanelExecError } from '@/lib/dashboards/exec/errors'
 import { emittedJson } from '@/lib/dashboards/exec/runtime-run'
 import { authorUnavailable, runScript } from '@/lib/dashboards/exec/scheduler'
@@ -10,7 +10,6 @@ import { getTeamMembership } from '@/lib/identity'
 import { logError, logEvent } from '@/lib/observability'
 import { boards } from '@/models/boards'
 
-import type { BoardAccessFields } from '@/lib/boards/visibility'
 import type { BoardItem, BoardRunner } from '@/models/boards'
 import type { ObjectId } from 'mongodb'
 
@@ -29,8 +28,6 @@ type Claimed = {
   boardId: ObjectId
   teamId: string
   runner: BoardRunner
-  /** Who sees and edits the board, as it was when the run was claimed. */
-  access: BoardAccessFields
   lease: Date
   previous?: BoardItem
 }
@@ -59,7 +56,6 @@ async function claimRunner(
     {
       projection: {
         teamId: 1,
-        ...ACCESS_PROJECTION,
         items: { $elemMatch: { id: runnerId } },
         runners: { $elemMatch: { id: runnerId } },
       },
@@ -70,19 +66,13 @@ async function claimRunner(
   // An $elemMatch projection drops `items` when the runner's item was deleted.
   const [previous] = board?.items ?? []
 
-  if (!board || !runner) return null
-  const { createdBy, visibility, members } = board
-
-  return { boardId, teamId, runner, access: { createdBy, visibility, members }, lease, previous }
+  return runner ? { boardId, teamId, runner, lease, previous } : null
 }
 
 function successData(output: unknown): string {
   const data = { output, ranAt: new Date().toISOString() }
 
-  if (Buffer.byteLength(JSON.stringify(data)) > ITEM_DATA_BYTES) {
-    throw new PanelExecError('oversize', `runner output must fit a Board item (16 KiB)`)
-  }
-  const parsed = itemDataSchema.safeParse(data)
+  const parsed = jsonDataSchema.safeParse(data)
 
   if (!parsed.success) {
     throw new PanelExecError(
@@ -102,7 +92,7 @@ function failureData(previous: BoardItem | undefined, err: unknown): string {
   }
   const ranAt = new Date().toISOString()
   const last = previous ? (JSON.parse(previous.dataJson) as { output?: unknown }) : {}
-  const kept = itemDataSchema.safeParse({ output: last.output, ranAt, error })
+  const kept = jsonDataSchema.safeParse({ output: last.output, ranAt, error })
 
   return kept.success ? kept.data : JSON.stringify({ ranAt, error })
 }
@@ -165,21 +155,13 @@ async function writeItem({ boardId, teamId, runner, lease }: Claimed, dataJson: 
 
 /** Never throws for a script failure: that is written into the item. */
 async function run(claimed: Claimed): Promise<void> {
-  const { boardId, teamId, runner, access, previous } = claimed
+  const { boardId, teamId, runner, previous } = claimed
   let dataJson: string
 
   try {
     const membership = await getTeamMembership(runner.authoredBy, teamId)
 
-    const author = membership && { userId: runner.authoredBy, role: membership.role }
-
-    // The script runs as its author: a team write role, as for a Dashboard panel, and
-    // only while they may still edit the board it writes to.
-    if (
-      !author ||
-      author.role === 'VIEWER' ||
-      !canEditBoard(access, author, await creatorInTeam(teamId, access, author))
-    ) {
+    if (membership?.role !== 'ADMINISTRATOR' && membership?.role !== 'EDITOR') {
       throw authorUnavailable(Boolean(membership))
     }
     // Without a `claim`, runScript always returns a result or throws.
@@ -202,7 +184,39 @@ async function run(claimed: Claimed): Promise<void> {
     })
     dataJson = failureData(previous, err)
   }
-  await writeItem(claimed, dataJson)
+  try {
+    await writeItem(claimed, dataJson)
+  } catch (err) {
+    if (!isDocumentTooLarge(err)) throw err
+    await reportNoRoom(claimed, previous)
+  }
+}
+
+// Items share the Board's document, which MongoDB caps at 16 MB. It answers
+// 17419 just over the cap and 10334 further over.
+function isDocumentTooLarge(err: unknown): boolean {
+  return err instanceof MongoServerError && (err.code === 10334 || err.code === 17419)
+}
+
+async function reportNoRoom(claimed: Claimed, previous: BoardItem | undefined): Promise<void> {
+  const { boardId, teamId, runner, lease } = claimed
+  const full = new PanelExecError('oversize', 'The Board has no room for this result')
+
+  logError('board.runner.exec_failed', full, {
+    board_id: boardId.toHexString(),
+    runner_id: runner.id,
+    kind: full.kind,
+  })
+  try {
+    await writeItem(claimed, failureData(previous, full))
+  } catch (err) {
+    if (!isDocumentTooLarge(err)) throw err
+    // No room even for the error: leave the item as it is and free the runner.
+    await boards().updateOne(
+      { _id: boardId, teamId, runners: { $elemMatch: { id: runner.id, runningUntil: lease } } },
+      { $unset: { 'runners.$.runningUntil': '' } },
+    )
+  }
 }
 
 /** Start a run in the background. False when the runner is gone or already running. */

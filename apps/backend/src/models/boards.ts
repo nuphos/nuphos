@@ -30,21 +30,15 @@ export type BoardRunner = {
   updatedAt: Date
 }
 
-/** Who sees a Board: only whoever holds it, the whole team, or the members it names. */
-export type BoardVisibility = 'private' | 'team' | 'members'
-
-/** A member a Board is shared with, and whether they may change it. */
-export type BoardMember = { userId: string; access: 'view' | 'edit' }
+/** The chat artifact a Board was saved from. Saving that artifact again updates this Board. */
+export type BoardSource = {
+  sessionId: string
+  artifactId: string
+}
 
 export type Board = {
   _id: ObjectId
   teamId: string
-  /** Absent on boards from before visibility existed: an Administrator holds those. */
-  createdBy?: string
-  /** Absent reads as 'team', which is what every board was before visibility existed. */
-  visibility?: BoardVisibility
-  /** Stored only while `visibility` is 'members'. The holder is never listed. */
-  members?: BoardMember[]
   title: string
   html: string
   botId: string | null
@@ -53,6 +47,8 @@ export type Board = {
   position?: number
   /** When the board was pinned for the whole team. Absent when it is not pinned. */
   pinnedAt?: Date
+  /** Absent on Boards that were not saved from an artifact. */
+  source?: BoardSource
   items: BoardItem[]
   runners?: BoardRunner[]
   createdAt: Date
@@ -66,6 +62,10 @@ export async function ensureBoardIndexes() {
   await boards().createIndex({ teamId: 1, updatedAt: -1 })
   await boards().createIndex({ teamId: 1, folderId: 1 })
   await boards().createIndex({ 'runners.nextRunAt': 1 }, { sparse: true })
+  await boards().createIndex(
+    { teamId: 1, 'source.sessionId': 1, 'source.artifactId': 1 },
+    { partialFilterExpression: { source: { $exists: true } } },
+  )
   // Keep the owning team available to change streams when notifying readers of deletion.
   await boards().createIndex({ deletedAt: 1 }, { expireAfterSeconds: 3600 })
 }

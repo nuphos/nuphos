@@ -12,17 +12,14 @@ const noop = () => {
 }
 const subscribe = () => noop
 let folders: { id: string; name: string }[] | null = [{ id: 'planning', name: 'Planning' }]
-// A backend from before Boards had visibility: no board says who sees it or what you may do.
-const legacyBoards: Record<string, unknown>[] = [
-  { ...summary, id: 'nested', title: 'Nested board', folderId: 'planning' },
-  { ...summary, id: 'orphan', title: 'Orphan board', folderId: 'missing' },
-]
-let boards = legacyBoards
 
 mock.module('../api', () => ({
   api: {
     onTeamBoardChanges: subscribe,
-    teamBoardsList: async () => boards,
+    teamBoardsList: async () => [
+      { ...summary, id: 'nested', title: 'Nested board', folderId: 'planning' },
+      { ...summary, id: 'orphan', title: 'Orphan board', folderId: 'missing' },
+    ],
     teamBoardFolders: async () => folders,
   },
   parseAtlasError: () => ({}),
@@ -70,7 +67,7 @@ for (const mode of ['editor', 'viewer', 'legacy']) {
       await act(async () => {
         root.render(
           <QueryClientProvider client={client}>
-            <TeamBoardsList teamId="team" teamWriter={mode !== 'viewer'} onOpenBoard={noop} />
+            <TeamBoardsList teamId="team" canEdit={mode !== 'viewer'} onOpenBoard={noop} />
           </QueryClientProvider>,
         )
       })
@@ -104,57 +101,39 @@ for (const mode of ['editor', 'viewer', 'legacy']) {
   })
 }
 
-test("a Board that is not the team's carries its mark, and its own access decides who moves it", async () => {
-  const client = new QueryClient()
+test('a board whose page changed gets a new frame instead of a swapped srcdoc', async () => {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
-
-  folders = [{ id: 'planning', name: 'Planning' }]
-  boards = [
-    { ...summary, id: 'mine', title: 'Mine', visibility: 'private', access: 'edit' },
-    { ...summary, id: 'shared', title: 'Shared', visibility: 'members', access: 'view' },
-    { ...summary, id: 'team', title: 'Everyone', visibility: 'team', access: 'view' },
-  ]
+  const show = (html: string, title: string) =>
+    act(async () => {
+      root.render(
+        <TeamBoardFrame
+          teamId="team"
+          boardId="board"
+          title={title}
+          html={html}
+          items={undefined}
+          theme="light"
+        />,
+      )
+    })
 
   try {
-    // A Viewer: no folder of the team's to manage, yet the private Board is theirs to move.
-    await act(async () => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <TeamBoardsList teamId="team" teamWriter={false} onOpenBoard={noop} />
-        </QueryClientProvider>,
-      )
-    })
-    await act(async () => {
-      await client.refetchQueries()
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    })
-    const row = (title: string) => {
-      const item = [...container.querySelectorAll('li')].find((li) =>
-        li.textContent.includes(title),
-      )
+    await show('<p>First page</p>', 'Board')
+    const first = container.querySelector('iframe')
 
-      assert.ok(item, title)
+    await show('<p>First page</p>', 'Renamed')
+    assert.equal(container.querySelector('iframe'), first)
+    await show('<p>Second page</p>', 'Renamed')
+    const second = container.querySelector('iframe')
 
-      return {
-        mark: item.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null,
-        movable: Boolean(item.querySelector('[role="combobox"]')),
-      }
-    }
-
-    assert.deepEqual(row('Mine'), { mark: 'Private', movable: true })
-    assert.deepEqual(row('Shared'), { mark: 'Specific members', movable: false })
-    assert.deepEqual(row('Everyone'), { mark: null, movable: false })
-    assert.equal(
-      [...container.querySelectorAll('button')].some((b) => b.textContent === 'New folder'),
-      false,
-    )
+    assert.ok(first && second)
+    assert.notEqual(second, first)
+    assert.match(second.getAttribute('srcdoc') ?? '', /Second page/)
   } finally {
-    boards = legacyBoards
     await act(async () => root.unmount())
-    client.clear()
     container.remove()
   }
 })
@@ -214,6 +193,67 @@ test('only the opaque board frame presenting the document nonce gets a port', as
     assert.equal(ports.length, 1)
   } finally {
     await act(async () => root.unmount())
+    randomUUID.mockRestore()
+    container.remove()
+  }
+})
+
+test('a link clicked in the board goes to the browser, once per click and only from its frame', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const nonce = 'fixture-link-nonce'
+  const randomUUID = spyOn(crypto, 'randomUUID').mockReturnValue(
+    nonce as ReturnType<typeof crypto.randomUUID>,
+  )
+  const open = spyOn(dom, 'open').mockReturnValue(null)
+  const activation = { isActive: true }
+
+  Object.defineProperty(dom.navigator, 'userActivation', { configurable: true, value: activation })
+
+  try {
+    await act(async () => {
+      root.render(
+        <TeamBoardFrame
+          teamId="team"
+          boardId="board"
+          title="Board"
+          html="<p>Example</p>"
+          items={undefined}
+          theme="light"
+        />,
+      )
+    })
+    const frame = container.querySelector('iframe')
+
+    assert.ok(frame)
+    const frameWindow = { postMessage: noop }
+
+    Object.defineProperty(frame, 'contentWindow', { value: frameWindow })
+    Object.defineProperty(dom.document, 'activeElement', { configurable: true, get: () => frame })
+    const send = (source: object, message: string, channel = nonce) => {
+      const event = new dom.Event('message')
+
+      Object.assign(event, { source, data: { nuphosArtifact: channel, type: 'open', message } })
+      dom.dispatchEvent(event)
+    }
+
+    send({}, 'https://example.com/other-window')
+    send(frameWindow, 'https://example.com/other-document', 'another-nonce')
+    send(frameWindow, 'mailto:someone@example.com')
+    activation.isActive = false
+    send(frameWindow, 'https://example.com/no-click')
+    assert.equal(open.mock.calls.length, 0)
+    activation.isActive = true
+    send(frameWindow, 'https://example.com/clicked')
+    send(frameWindow, 'https://example.com/burst')
+    assert.deepEqual(open.mock.calls, [['https://example.com/clicked', '_blank', 'noopener']])
+  } finally {
+    await act(async () => root.unmount())
+    Reflect.deleteProperty(dom.document, 'activeElement')
+    Reflect.deleteProperty(dom.navigator, 'userActivation')
+    open.mockRestore()
     randomUUID.mockRestore()
     container.remove()
   }

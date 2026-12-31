@@ -16,7 +16,10 @@ const downloads: ArtifactVersion[] = []
 const failures: string[] = []
 let title = 'Launch plan'
 let offline = false
-let sharing: Record<string, unknown> = {}
+let runners: { id: string; running: boolean }[] = []
+let runFailure = ''
+const runs: string[] = []
+let itemReads = 0
 
 mock.module('../api', () => ({
   api: {
@@ -28,15 +31,21 @@ mock.module('../api', () => ({
       html: '<p>Example</p>',
       createdAt: now,
       updatedAt: now,
-      ...sharing,
     }),
     teamBoardItems: async () => {
+      itemReads += 1
       if (offline) throw new Error('offline')
 
       return [{ id: 'a', version: 2, data: { title } }]
     },
+    teamBoardRunners: async () => runners,
+    teamBoardRunnerRun: async (_team: string, _board: string, id: string) => {
+      runs.push(id)
+      if (runFailure) throw new Error(runFailure)
+      runners = runners.map((runner) => (runner.id === id ? { id, running: true } : runner))
+    },
   },
-  parseAtlasError: () => ({}),
+  parseAtlasError: (error: unknown) => ({ code: error instanceof Error ? error.message : '' }),
   decideErrorToast: () => ({}),
   isNotFound: () => false,
 }))
@@ -88,13 +97,7 @@ test('a Viewer can export the Board with its latest items, and a failed read sav
     await act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <TeamBoardView
-            teamId="team"
-            boardId="board"
-            currentUserId="me"
-            teamWriter={false}
-            onBack={noop}
-          />
+          <TeamBoardView teamId="team" boardId="board" canEdit={false} onBack={noop} />
         </QueryClientProvider>,
       )
     })
@@ -128,90 +131,109 @@ test('a Viewer can export the Board with its latest items, and a failed read sav
   }
 })
 
-async function toolbar(teamWriter: boolean, board: Record<string, unknown>) {
+async function openBoard(canEdit: boolean) {
   const client = new QueryClient()
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
 
-  sharing = board
-  try {
-    await act(async () => {
-      root.render(
-        <QueryClientProvider client={client}>
-          <TeamBoardView
-            teamId="team"
-            boardId="board"
-            currentUserId="me"
-            teamWriter={teamWriter}
-            onBack={noop}
-          />
-        </QueryClientProvider>,
-      )
-    })
-    await act(settle)
-    const has = (selector: string) => Boolean(container.querySelector(selector))
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <TeamBoardView teamId="team" boardId="board" canEdit={canEdit} onBack={noop} />
+      </QueryClientProvider>,
+    )
+  })
+  await act(settle)
 
-    return {
-      rename: has('[title="Launch plan — click to rename"]'),
-      remove: has('button[aria-label="Delete Board"]'),
-      share: has('button[aria-label="Who can see this Board"]'),
-      label: ['Private', 'Team', 'Specific members'].find((label) =>
-        [...container.querySelectorAll('span, button')].some(
-          (node) => node.textContent.trim() === label,
-        ),
-      ),
-    }
-  } finally {
-    sharing = {}
-    await act(async () => root.unmount())
-    client.clear()
-    container.remove()
+  return {
+    button: (label: string) => container.querySelector(`button[aria-label="${label}"]`),
+    click: async (label: string) => {
+      const button = container.querySelector(`button[aria-label="${label}"]`)
+
+      assert.ok(button, `no ${label} button`)
+      await act(async () => {
+        button.dispatchEvent(new dom.MouseEvent('click', { bubbles: true }))
+        await settle()
+      })
+    },
+    close: async () => {
+      await act(async () => root.unmount())
+      client.clear()
+      container.remove()
+    },
   }
 }
 
-test('the Board itself, not the team role, says who renames, deletes and shares it', async () => {
-  // A Viewer holding a private Board does everything with it.
-  assert.deepEqual(
-    await toolbar(false, {
-      visibility: 'private',
-      createdBy: 'me',
-      access: 'edit',
-      canShare: true,
-      canDelete: true,
-    }),
-    { rename: true, remove: true, share: true, label: 'Private' },
-  )
-  // An Editor named with view access on someone else's Board only reads it.
-  assert.deepEqual(
-    await toolbar(true, {
-      visibility: 'members',
-      createdBy: 'someone',
-      members: [{ userId: 'me', access: 'view' }],
-      access: 'view',
-      canShare: false,
-      canDelete: false,
-    }),
-    { rename: false, remove: false, share: false, label: 'Specific members' },
-  )
-  // A named member who may edit changes the Board, yet only its holder deletes or shares it.
-  assert.deepEqual(
-    await toolbar(false, {
-      visibility: 'members',
-      createdBy: 'someone',
-      members: [{ userId: 'me', access: 'edit' }],
-      access: 'edit',
-      canShare: false,
-      canDelete: false,
-    }),
-    { rename: true, remove: false, share: false, label: 'Specific members' },
-  )
-  // A backend that names no access: the team role decides, and the Board is the team's.
-  assert.deepEqual(await toolbar(true, {}), {
-    rename: true,
-    remove: true,
-    share: false,
-    label: 'Team',
-  })
+function reset(next: typeof runners) {
+  runners = next
+  runFailure = ''
+  offline = false
+  runs.length = 0
+  failures.length = 0
+}
+
+test('an Editor refreshes the data: every idle runner starts, and the button shows the run', async () => {
+  reset([
+    { id: 'idle', running: false },
+    { id: 'busy', running: true },
+    { id: 'other', running: false },
+  ])
+  const view = await openBoard(true)
+
+  try {
+    assert.equal(view.button('Reload'), null)
+    const reads = itemReads
+
+    await view.click('Refresh data')
+    assert.deepEqual(runs, ['idle', 'other'])
+    assert.ok(itemReads > reads)
+    assert.equal(view.button('Refresh data')?.getAttribute('aria-busy'), 'true')
+    assert.deepEqual(failures, [])
+
+    // Everything is running now, so there is nothing left to start.
+    await view.click('Refresh data')
+    assert.equal(runs.length, 2)
+  } finally {
+    await view.close()
+  }
+})
+
+test('a run someone else started first is not an error, and any other refusal is', async () => {
+  reset([{ id: 'idle', running: false }])
+  const view = await openBoard(true)
+
+  try {
+    runFailure = 'board_runner_running'
+    await view.click('Refresh data')
+    assert.deepEqual(failures, [])
+
+    runFailure = 'forbidden'
+    await view.click('Refresh data')
+    assert.deepEqual(failures, ['Refresh failed'])
+    assert.equal(runs.length, 2)
+  } finally {
+    await view.close()
+  }
+})
+
+test('Reload only reads for a Viewer, and on a Board without runners', async () => {
+  for (const [canEdit, listed] of [
+    [false, [{ id: 'idle', running: false }]],
+    [true, []],
+  ] as const) {
+    reset([...listed])
+    const view = await openBoard(canEdit)
+
+    try {
+      const reads = itemReads
+
+      await view.click('Reload')
+      assert.ok(itemReads > reads)
+      assert.deepEqual(runs, [])
+    } finally {
+      await view.close()
+    }
+  }
 })
