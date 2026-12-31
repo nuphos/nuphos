@@ -249,27 +249,29 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         }
     }
 
-    /// #8195: Antigravity's bar says whose limit it is: the Bot's model's, though Gemini has plenty left (#9378).
+    /// #8195: Antigravity's bar says whose limit it is: the Bot's model's, whatever the other family has left (#9378).
     func testAntigravityUsageNamesTheModelFamily() throws {
         let resetsAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3 * 3600))
-        let app = try launch(owner: true, responses: { responses in
-            responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/quota"] = ["status": 200, "body": ["quotas": [[
-                "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "antigravity", "available": true,
-                "windows": [["id": "gemini-5h", "label": "Gemini · 5-hour", "usedPercent": 15, "resetsAt": resetsAt],
-                            ["id": "3p-5h", "label": "Claude & GPT · 5-hour", "usedPercent": 100, "resetsAt": resetsAt]],
-            ]]]]
-            responses["GET /agent/conversations/bot-plain/model-config"] = ["status": 200, "body": [
-                "status": "ready",
-                "options": [["id": "model", "name": "Model", "kind": "model", "currentValue": "claude-sonnet-4-6",
-                             "options": [["value": "claude-sonnet-4-6", "name": "Claude Sonnet 4.6"]]]],
-            ]]
-        })
-        openDetails(app)
-        let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Limit reached · resets in ")).firstMatch
-        XCTAssertTrue(usage.waitForExistence(timeout: 10), "No usage bar")
-        XCTAssertTrue(usage.label.hasPrefix("Claude & GPT · "), usage.label)
-        XCTAssertFalse(usage.label.contains("\u{A0}") || usage.label.contains("\u{2060}"), "VoiceOver reads what only shapes the line")
-        shot("bot-details-ios-usage-antigravity")
+        for (model, family, text) in [("gemini-3-flash", "Gemini", "85% left"), ("claude-sonnet-4-6", "Claude & GPT", "Limit reached · resets in ")] {
+            let app = try launch(owner: true, responses: { responses in
+                responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/quota"] = ["status": 200, "body": ["quotas": [[
+                    "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "antigravity", "available": true,
+                    "windows": [["id": "gemini-5h", "label": "Gemini · 5-hour", "usedPercent": 15, "resetsAt": resetsAt],
+                                ["id": "3p-5h", "label": "Claude & GPT · 5-hour", "usedPercent": 100, "resetsAt": resetsAt]],
+                ]]]]
+                responses["GET /agent/conversations/bot-plain/model-config"] = ["status": 200, "body": [
+                    "status": "ready",
+                    "options": [["id": "model", "name": "Model", "kind": "model", "currentValue": model,
+                                 "options": [["value": model, "name": model]]]],
+                ]]
+            })
+            openDetails(app)
+            let usage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "\(family) · ", text)).firstMatch
+            XCTAssertTrue(usage.waitForExistence(timeout: 10), "The Bot on \(model) does not show \(family) · \(text)")
+            XCTAssertFalse(usage.label.contains("\u{A0}") || usage.label.contains("\u{2060}"), "VoiceOver reads what only shapes the line")
+            shot("bot-details-ios-usage-antigravity-\(model)")
+            app.terminate()
+        }
     }
 
     /// Task and Desktop sit side by side, and wrap rather than clip at a large text size.
