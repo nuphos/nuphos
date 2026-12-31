@@ -52,6 +52,7 @@ const KEYS: [string, string][] = [
   ['github-token', join('github', '_pat_', mixed(82))],
   ['github-token', join('ghs', '_', digits(6), '_eyJ', mixed(20), '.', mixed(30), '.', mixed(30))],
   ['xai', join('xai', '-', mixed(80))],
+  ['xai', join('xai', '-token-', mixed(80))],
   ['google-api-key', join('AIza', 'Sy', mixed(33))],
   ['google-api-key', join('AQ', '.Ab', mixed(50))],
 ]
