@@ -6,9 +6,9 @@ export function overlayReach(composerTop: number, overlayTops: readonly number[]
 }
 
 /**
- * {@link overlayReach} of the open bars marked `data-composer-overlay` (a status banner, the reply
- * bar) inside `host`, the composer's box, kept current as they open, close, wrap or slide in. A
- * closing bar is inert and needs no room.
+ * {@link overlayReach} of the open bars marked `data-composer-overlay` (a status banner, the
+ * onboarding connector buttons) inside `host`, the composer's box, kept current as they open,
+ * close, wrap or slide in. A closing bar is inert and needs no room.
  */
 export function useComposerOverlay(host: HTMLElement | null): number {
   const [reach, setReach] = useState(0)

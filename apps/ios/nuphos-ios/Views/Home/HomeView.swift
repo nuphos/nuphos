@@ -410,12 +410,10 @@ struct HomeView: View {
                 inbox = OpenQuestions(token: store.token, teamId: team)
                 mentions = ChannelMentions(token: store.token, teamId: team)
             }
-            while !Task.isCancelled {
-                async let mentioned: Void? = mentions?.refresh()
-                await inbox?.refresh()
-                _ = await mentioned
-                try? await Task.sleep(for: .seconds(15))
-            }
+            // Each on its own: a slow read of the mentions must not hold back the next questions.
+            async let mentioned: Void = poll { await mentions?.refresh() }
+            await poll { await inbox?.refresh() }
+            await mentioned
         }
         // The workspace loads with the shell, not with one tab: a page opened first needs it too (#4040).
         .task(id: store != nil) {
@@ -598,6 +596,13 @@ struct HomeView: View {
         .frame(width: 40, height: 44)
         .accessibilityLabel("Computers & runtimes")
         .disabled(store == nil)
+    }
+
+    private func poll(_ read: @MainActor () async -> Void) async {
+        while !Task.isCancelled {
+            await read()
+            try? await Task.sleep(for: .seconds(15))
+        }
     }
 
     /// Marks the open chat read while the app is active, unless what is below the message it was opened at is unseen.

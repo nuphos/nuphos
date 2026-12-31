@@ -117,4 +117,6 @@
     <string name="chats_working_open">Buka tugas</string>
     <string name="chats_link_running_for">Berjalan · %1$s</string>
     <string name="chats_link_no_access">Tidak ada akses</string>
+    <string name="md_empty">Berkas ini kosong.</string>
+    <string name="md_unavailable">Pratinjau tidak tersedia</string>
 </resources>
