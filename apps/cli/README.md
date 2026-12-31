@@ -218,7 +218,8 @@ name an Azure OpenAI deployment after the model (`gpt-5.5`). Antigravity offers
 its own Gemini models, so a gateway must serve them under the same names. Every
 agent on the computer uses the provider, which counts as its sign-in: Nuphos lists the agent
 as signed in, shows no plan usage for it, and `nuphos agent` does not ask you to
-sign Claude Code in.
+sign Claude Code in. A Claude Code with its own Anthropic API key saved in Nuphos
+uses that key alone and gets none of these variables.
 On start `nuphos agent` prints which variables it passes, by name; no value is
 written to a log or to the runtime's own config. The values reach the agents'
 processes, so the commands an agent runs can read them, as they can read a
