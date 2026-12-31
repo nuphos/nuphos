@@ -981,9 +981,9 @@ impl AdapterRouter {
         .await;
         // A Stop ends the restart as it ends a first start: cancelled, with no error text.
         if self.pool.stopped_since(thread_key, began).await {
-            adapter
+            let _ = adapter
                 .send_terminal_message(thread_channel, "", Some("cancelled"))
-                .await?;
+                .await;
             return Ok(());
         }
         restored?;
