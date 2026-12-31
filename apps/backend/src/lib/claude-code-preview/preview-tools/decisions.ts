@@ -8,7 +8,6 @@
 import { randomUUID } from 'node:crypto'
 
 import { ownCredentialsUsable } from '@/lib/agent/credential-asks'
-import { addInputRequest } from '@/lib/agent/db/pending-decision'
 import { unsealedCard } from '@/lib/agent/decision-answer-sealed'
 import { entityLink } from '@/lib/agent/entity-link'
 import { secretFieldsOf, withoutSecretCard } from '@/lib/agent/tools-skilled/decision-secrets'
@@ -29,13 +28,13 @@ import { previewRunStreamId, publishPreviewFrame } from '../run-frame-bridge'
 import { presentedByRuntime, toolInputJsonSchema } from './ai-sdk-adapter'
 import {
   aboutRefs,
+  addRequest,
   askInChannel,
   checkedCall,
   followUpHandler,
   inFullAccess,
   isRequestFollowUp,
   questionFiles,
-  requestOwner,
 } from './decision-requests'
 import { CLIENT_TOOL_INSTRUCTION, CLIENT_TOOL_UNREACHABLE_INSTRUCTION } from './decision-specs'
 import { awaitDecisionOnce } from './decision-wait'
@@ -191,7 +190,7 @@ function requestHandler(
       })) as ExplicitUserDecision & Record<string, unknown>
       const { category, question, body, options: choices, multiSelect, questions } = output
 
-      await addInputRequest(ctx.sessionId, requestOwner(ctx), {
+      await addRequest(ctx, {
         id: toolCallId,
         ...(await askInChannel(ctx, category, question)),
         category,

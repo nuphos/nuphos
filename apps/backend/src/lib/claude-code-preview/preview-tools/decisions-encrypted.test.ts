@@ -97,26 +97,43 @@ test('a card with sealed words is kept as it came', async () => {
   expect(updates.join()).toContain(`"body":"${several.body}"`)
 })
 
-test('sealed words that look like a key by chance are kept whole', async () => {
-  const words = ['question', 'body', 'option', 'one', 'two', 'pick'].map(
+test('sealed words that look like a key by chance are kept whole, in an encrypted team only', async () => {
+  const words = ['question', 'body', 'option', 'one', 'two', 'pick', 'field'].map(
     (word) => name(word) + KEY_SHAPE,
   )
-  const [question, body, option, one, two, pick] = words
+  const [question, body, option, one, two, pick, label] = words
 
   expect(await shownText(body!)).toContain('[REDACTED')
-  await call('request_user_decision', {
-    ...card,
-    question,
-    body,
-    options: [option, card.options[1]],
-  })
-  await call('request_user_decision', {
-    ...several,
-    questions: [{ question: one, options: [pick, name('b')] }, { question: two }],
-  })
-  await call('update_user_decision', { requestId: 'q', label: 'Fix', body })
-  for (const word of words) expect(updates.join()).toContain(word)
-  expect(updates.join()).not.toContain('[REDACTED')
+  for (state of ['off', 'enabling', 'on'] as const) {
+    updates.length = 0
+    await call('request_user_decision', {
+      ...card,
+      question,
+      body,
+      options: [option, card.options[1]],
+    })
+    await call('request_user_decision', {
+      ...several,
+      questions: [{ question: one, options: [pick, name('b')] }, { question: two }],
+    })
+    await call('request_user_decision', {
+      label: 'Ask',
+      category: 'credential',
+      question,
+      secretName: 'CLINIC',
+      site: 'example.com',
+      fields: [{ name: 'BIRTH', label }],
+    })
+    await call('update_user_decision', { requestId: 'q', label: 'Fix', question })
+    expect(updates).toHaveLength(4)
+    for (const update of updates)
+      expect([state, update.includes('[REDACTED'), update.includes(KEY_SHAPE)]).toEqual([
+        state,
+        state === 'off',
+        state !== 'off',
+      ])
+    if (state !== 'off') for (const word of words) expect(updates.join()).toContain(word)
+  }
 })
 
 test('a change to an open card is held to the same', async () => {

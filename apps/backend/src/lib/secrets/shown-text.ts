@@ -45,29 +45,30 @@ type QuestionWords = Partial<
   Pick<InputRequest, 'question' | 'body' | 'options' | 'questions' | 'fields' | 'desktop'>
 >
 
-/** The words of a question as its card in the transcript shows them; the answer goes by these. */
-export async function shownQuestion({
-  question,
-  body,
-  options,
-  questions,
-  fields,
-  desktop,
-}: QuestionWords): Promise<QuestionWords> {
+/**
+ * The words of a question as its card in the transcript shows them; the answer goes by these.
+ * Only a `sealed` card, one of an end-to-end encrypted team, holds words to keep as they are.
+ */
+export async function shownQuestion(
+  { question, body, options, questions, fields, desktop }: QuestionWords,
+  sealed: boolean,
+): Promise<QuestionWords> {
+  const shown = sealed ? shownTitle : shownText
+
   return {
-    ...(question !== undefined && { question: await shownTitle(question) }),
-    ...(body !== undefined && { body: await shownTitle(body) }),
-    ...(options && { options: await Promise.all(options.map(shownTitle)) }),
+    ...(question !== undefined && { question: await shown(question) }),
+    ...(body !== undefined && { body: await shown(body) }),
+    ...(options && { options: await Promise.all(options.map(shown)) }),
     ...(questions && {
       questions: await Promise.all(
-        questions.map(async (asked) => ({ ...asked, ...(await shownQuestion(asked)) })),
+        questions.map(async (asked) => ({ ...asked, ...(await shownQuestion(asked, sealed)) })),
       ),
     }),
     ...(fields && {
       fields: await Promise.all(
-        fields.map(async (field) => ({ ...field, label: await shownTitle(field.label) })),
+        fields.map(async (field) => ({ ...field, label: await shown(field.label) })),
       ),
     }),
-    ...(desktop && { desktop: { ...desktop, title: await shownTitle(desktop.title) } }),
+    ...(desktop && { desktop: { ...desktop, title: await shown(desktop.title) } }),
   }
 }
