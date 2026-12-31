@@ -597,6 +597,32 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
     expect(await listUserSessions(userId)).toHaveLength(1)
   })
 
+  // The clients offer the action only while another device is listed.
+  test('keeps the other devices listed when the apps cannot be disconnected', async () => {
+    await createUserSession(userId)
+    const updateMany = Reflect.get(Collection.prototype, 'updateMany') as Collection['updateMany']
+    const failing = spyOn(Collection.prototype, 'updateMany').mockImplementation(async function (
+      this: Collection,
+      ...args
+    ) {
+      if (this.collectionName === mcpConnections().collectionName) throw new Error('write failed')
+
+      return updateMany.apply(this, args)
+    })
+
+    try {
+      const response = await app.request('/auth/sessions', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${session}` },
+      })
+
+      expect(response.status).toBe(500)
+    } finally {
+      failing.mockRestore()
+    }
+    expect(await listUserSessions(userId)).toHaveLength(2)
+  })
+
   describe('only the person signed in to a session', () => {
     test('a request without a credential is refused', async () => {
       expect((await app.request('/auth/mcp-connections')).status).toBe(401)

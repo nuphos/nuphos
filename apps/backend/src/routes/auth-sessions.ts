@@ -35,11 +35,13 @@ router.handle('auth.sessions.list', requireAuth, async (c) =>
 // belong to no device, so none of them counts as this one.
 router.handle('auth.sessions.delete', requireAuth, async (c) => {
   const userId = c.get('userId')
-  const revoked = await revokeOtherUserSessions(userId, requireSession(c))
+  const sessionId = requireSession(c)
 
+  // Apps first: if either write fails, the other devices are still listed, so the
+  // clients still offer to do this again.
   await revokeAllMcpOAuthGrants(userId)
 
-  return c.json({ revoked })
+  return c.json({ revoked: await revokeOtherUserSessions(userId, sessionId) })
 })
 
 // `current` signs this client out.
