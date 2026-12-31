@@ -61,31 +61,37 @@ test('a nightly dispatch runs e2e even when it also asks for macOS', () => {
   )
 })
 
-// A pull request must pass the e2e shards it reaches. The merge queue skips e2e and must pass the
-// iOS UI gate, which only runs there; a skipped job passes.
+// A pull request that reaches e2e must run it and pass. The merge queue skips e2e and must pass
+// the iOS UI gate, which only runs there.
 test('ok needs e2e and the iOS UI gate wherever they run', () => {
   const ok = job('ok')
   const required = ok.match(/^ {10}REQUIRED: >-\n((?: {12}.+\n)+)/mu)?.[1].replace(/\s+/gu, ' ')
   const filter = ok.match(/bad="\$\(jq -r [\s\S]+?'\n([\s\S]+?)' <<< "\$NEEDS"\)"/u)?.[1]
 
   assert.ok(required && filter, 'the check in ok has moved')
+  assert.match(
+    ok,
+    /^ {10}E2E: \$\{\{ github\.event_name == 'pull_request' && needs\.changes\.outputs\.e2e == 'true' \}\}$/mu,
+  )
 
-  const bad = (needs) =>
-    execFileSync(
+  const bad = (e2e, name, result) => {
+    const args = { full: 'false', required, e2e: String(e2e) }
+
+    return execFileSync(
       'jq',
-      ['-r', '--argjson', 'full', 'false', '--argjson', 'required', required, filter],
-      {
-        encoding: 'utf8',
-        input: JSON.stringify(
-          Object.fromEntries(Object.entries(needs).map(([name, result]) => [name, { result }])),
-        ),
-      },
+      ['-r', ...Object.entries(args).flatMap((arg) => ['--argjson', ...arg]), filter],
+      { encoding: 'utf8', input: JSON.stringify({ [name]: { result } }) },
     ).trim()
+  }
 
   for (const name of ['e2e', 'ios-ui-gate']) {
     for (const result of ['failure', 'cancelled']) {
-      assert.equal(bad({ format: 'success', [name]: result }), `${name}: ${result}`)
+      assert.equal(bad(false, name, result), `${name}: ${result}`)
     }
-    for (const result of ['success', 'skipped']) assert.equal(bad({ [name]: result }), '')
+    for (const result of ['success', 'skipped']) assert.equal(bad(false, name, result), '')
   }
+
+  assert.equal(bad(true, 'e2e', 'skipped'), 'e2e: skipped')
+  assert.equal(bad(true, 'e2e', 'success'), '')
+  assert.equal(bad(true, 'ios-ui-gate', 'skipped'), '')
 })

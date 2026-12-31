@@ -2253,11 +2253,13 @@ jobs:
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
             "desktop-checks", "e2e", "ios-ui-gate", "android", "android-device", "deploy", "helm-install", "docs", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
+          # A pull request that reaches e2e must have run it; a skipped job is not a pass there.
+          E2E: ${{ github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true' }}
         run: |
-          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" '
+          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" --argjson e2e "$E2E" '
             to_entries[]
             | select($full or (.key | IN($required[])))
-            | select(.value.result | IN("success", "skipped") | not)
+            | select(.value.result != "success" and (.value.result != "skipped" or $e2e and .key == "e2e"))
             | "\(.key): \(.value.result)"' <<< "$NEEDS")"
           if [ -n "$bad" ]; then
             while IFS= read -r line; do echo "::error::$line"; done <<< "$bad"
