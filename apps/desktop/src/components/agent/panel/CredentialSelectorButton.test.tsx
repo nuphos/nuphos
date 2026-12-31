@@ -34,7 +34,7 @@ const { EMPTY_CREDENTIAL_OPTIONS } = await import('./constants')
 const { emptyCredentialAccess } = await import('./credentialAccess')
 
 const SERVER_ID = '65f000000000000000000001'
-// What an administrator is offered: one AWS role and one custom MCP server.
+// What an administrator is offered: one AWS role, one custom MCP server and one computer.
 const options: AgentCredentialOptions = {
   ...EMPTY_CREDENTIAL_OPTIONS,
   awsRoles: [
@@ -46,6 +46,7 @@ const options: AgentCredentialOptions = {
     },
   ],
   mcpServers: [{ id: SERVER_ID, name: 'Homelab', url: 'https://1.1.1.1/mcp' }],
+  devices: [{ deviceId: 'studio-mac', label: 'Studio Mac', platform: 'darwin' }],
 }
 
 async function render(value: AgentCredentialSelection) {
