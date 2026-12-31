@@ -97,6 +97,7 @@ export class RuntimeTunnelClient {
         localBrowserView: Boolean(this.deps.connectBrowserView),
         localAttachments: Boolean(this.deps.connectAttachments),
         fileImport: Boolean(this.deps.connectFile),
+        sealedTools: Boolean(this.deps.teamKeys),
         secureFileRead: Boolean(this.deps.connectFile),
         secureFileWrite: Boolean(this.deps.connectAttachments && this.deps.connectFile),
       },
@@ -253,7 +254,7 @@ export class RuntimeTunnelClient {
     }
   }
 
-  private open({ s, purpose, provider = 'claude-code', instanceId, binary }: OpenFrame): void {
+  private open({ s, purpose, provider = 'claude-code', ...ask }: OpenFrame): void {
     if (this.streams.has(s) || this.instanceStreams.has(s)) return
     if (purpose === 'instances') {
       this.instanceStreams.open(s)
@@ -262,8 +263,8 @@ export class RuntimeTunnelClient {
     }
     const runtime =
       purpose === 'transport' || purpose === 'control'
-        ? this.deps.connectRuntime(purpose, provider, instanceId)
-        : connectLocalStream(this.deps, purpose, instanceId)
+        ? this.deps.connectRuntime(purpose, provider, ask.instanceId)
+        : connectLocalStream(this.deps, purpose, ask.instanceId, ask.e2e)
 
     if (!runtime) {
       this.send({ t: 'close', s, reason: 'The local runtime is not running' })
@@ -286,7 +287,7 @@ export class RuntimeTunnelClient {
       if (typeof data === 'string') this.send({ t: 'data', s, d: data })
       // A desktop's bytes, in base64 for a backend that takes no binary frames.
       else if (Buffer.isBuffer(data))
-        this.send(binary ? binaryFrame(s, data) : { t: 'data', s, d: data.toString('base64') })
+        this.send(ask.binary ? binaryFrame(s, data) : { t: 'data', s, d: data.toString('base64') })
     })
     onSocketEnd(runtime, () => {
       if (this.streams.get(s) !== stream) return

@@ -160,8 +160,8 @@ written. If it answers `file_exists`, ask the person before calling again with
 `overwrite: true`. If it answers `update_required`, tell them to update Nuphos
 on that computer. Pass `fileName` when the group holds several files.
 
-An end-to-end encrypted team has neither tool yet: tell the person their files
-stay where they are.
+An end-to-end encrypted team can't move files yet: it has neither tool, and a
+push is refused with a 409. Tell the person their files stay where they are.
 
 ## Failure handling
 

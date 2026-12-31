@@ -1,9 +1,11 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { afterAll, beforeEach, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { capabilities } from '@/lib/identity/encryption'
 import { real } from '@/lib/test/doubles/file-transfer-service'
 import { useModels } from '@/lib/test/doubles/models'
 import { useStorage } from '@/lib/test/doubles/storage'
+import * as teamEncryption from '@/lib/team-encryption'
 
 const teamId = new ObjectId()
 const groupId = new ObjectId()
@@ -12,6 +14,9 @@ let deleted = false
 let readyWrites = 0
 let deleteFails = false
 let releasedAt: Date | undefined
+let signed = 0
+let groups = 0
+const team = spyOn(teamEncryption, 'teamCapabilities')
 
 useModels({
   fileTransferGroups: () => ({
@@ -31,7 +36,11 @@ useModels({
       filter['admission.releasedAt'] && releasedAt
         ? { matchedCount: 0, modifiedCount: 0 }
         : { matchedCount: 1, modifiedCount: 1 },
-    insertOne: async () => ({}),
+    insertOne: async () => {
+      groups++
+
+      return {}
+    },
   }),
   fileTransferAdmissions: () => ({ updateOne: async () => ({ modifiedCount: 1 }) }),
   fileTransferItems: () => ({
@@ -63,7 +72,11 @@ useStorage({
     id: 'test',
     bucket: 'test',
     region: 'test',
-    presignUpload: async () => ({ url: 'https://upload.test', expiresAt: new Date() }),
+    presignUpload: async () => {
+      signed++
+
+      return { url: 'https://upload.test', expiresAt: new Date() }
+    },
     headObject: async () => ({ size: actualSize, contentType: null }),
     deleteObject: async () => {
       if (deleteFails) throw new Error('delete unavailable')
@@ -78,6 +91,13 @@ beforeEach(() => {
   readyWrites = 0
   deleteFails = false
   releasedAt = undefined
+  signed = 0
+  groups = 0
+  team.mockResolvedValue(capabilities())
+})
+
+afterAll(() => {
+  team.mockRestore()
 })
 
 test('finalization accepts the declared size', async () => {
@@ -131,4 +151,21 @@ test('group ids carry no timestamp or per-process prefix a neighbour could revea
   // A default ObjectId shares its first 18 hex chars (timestamp + process value)
   // with every id minted in the same second by the same process.
   expect(hex(a).slice(0, 18)).not.toBe(hex(b).slice(0, 18))
+})
+
+test('an end-to-end encrypted team stores no file, whichever way it goes', async () => {
+  for (const state of ['off', 'enabling', 'on'] as const) {
+    team.mockResolvedValue(capabilities(state))
+    for (const direction of ['upload', 'download'] as const) {
+      const code = await real
+        .createTransfer({ teamId, userId: 'user' }, direction, [{ fileName: 'a.txt', size: 1 }])
+        .then(
+          () => 'created',
+          (error: { code: string }) => error.code,
+        )
+
+      expect(code).toBe(state === 'off' ? 'created' : 'team_end_to_end_encrypted')
+    }
+  }
+  expect([signed, groups]).toEqual([2, 2])
 })

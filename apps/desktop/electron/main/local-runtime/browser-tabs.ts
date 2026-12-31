@@ -10,13 +10,13 @@ import { handBack } from './browser-hand-back.ts'
 import { describe, loaded, LOAD_TIMEOUT_MS, onPage, onWhite, unthrottled } from './browser-page.ts'
 import { startRecording, stopRecording } from './browser-recording.ts'
 import { openVideoWindow } from './browser-video-window.ts'
-import { failed } from './cua-host.ts'
+import { failed } from './cua-result.ts'
 import { ask, closeDockTab, dockMirrorOf, focusDockTab, openDockTab } from './dock-mirror.ts'
 import { proxyFetch } from './dock-proxy.ts'
 import { showDownloadNotice } from './download-notice.ts'
 
 import type { BrowserCall } from './browser-stream.ts'
-import type { CuaToolResult } from './cua-host.ts'
+import type { CuaToolResult } from './cua-result.ts'
 import type { BrowserWindow, WebContents } from 'electron'
 
 /** How long a window's workspace may take to come up and take a new tab. */

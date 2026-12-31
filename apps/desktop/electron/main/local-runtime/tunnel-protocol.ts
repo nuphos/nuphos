@@ -2,6 +2,7 @@ import type { LocalAgentProvider } from './agent-cli.ts'
 import type { AgentUpdateStatus } from './agent-update-request.ts'
 import type { AppUpdateStatus } from './app-update-request.ts'
 import type { LocalModelCatalog } from './model-probe.ts'
+import type { SealedFor } from '../../vault/tool-streams.ts'
 
 export type TunnelPurpose = 'transport' | 'control'
 /** What a backend stream may ask this computer for: an agent, one of its local tools, or its agent inventory. */
@@ -27,6 +28,8 @@ export type OpenFrame = {
   instanceId?: string
   /** The backend takes this stream's bytes in binary frames; an older one never says so. */
   binary?: boolean
+  /** The encrypted conversation this tool call is sealed for. */
+  e2e?: SealedFor
 }
 
 export type BackendFrame =
