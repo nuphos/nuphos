@@ -203,8 +203,13 @@ export async function nuphosEvents(
   if (!active) return toolResult({ ...base, events: [], cursor: raw || null })
   const after = cursor && !ended ? cursor.after : '-'
   const entries =
-    (await readAgentRunFramesAfter(owner, active.streamId, after, EVENTS_PAGE)) ??
-    localFramesAfter(owner, active.streamId, after, EVENTS_PAGE)
+    (await readAgentRunFramesAfter(
+      owner,
+      conversation.sessionId,
+      active.streamId,
+      after,
+      EVENTS_PAGE,
+    )) ?? localFramesAfter(owner, active.streamId, after, EVENTS_PAGE)
 
   return toolResult({
     ...base,

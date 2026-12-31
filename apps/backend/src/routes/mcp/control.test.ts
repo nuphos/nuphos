@@ -89,7 +89,7 @@ usePendingMessages({
 })
 useAgentRunStore({
   getActiveAgentRunForSession: async () => (redisOn ? active : null),
-  readAgentRunFramesAfter: async (_owner, streamId, after, count) => {
+  readAgentRunFramesAfter: async (_owner, _session, streamId, after, count) => {
     if (!redisOn) return null
     const all = frames[streamId] ?? []
     const from = after === '-' ? 0 : all.findIndex((entry) => entry.id === after) + 1

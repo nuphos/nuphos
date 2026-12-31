@@ -2,15 +2,16 @@ import { errorTelemetryProperties } from '@/lib/observability'
 import { getRedis, withRedis } from '@/lib/redis'
 
 import {
-  frameType,
   OWNER_TTL_SEC,
-  parseEntries,
   RESUME_ATTACH_GRACE_MS,
   RESUME_ATTACH_ORPHAN_PROBES,
   RESUME_ATTACH_RETRY_MS,
-  sleep,
   STREAM_DONE_NEEDLE,
   TAIL_BLOCK_MS,
+  belongs,
+  frameType,
+  parseEntries,
+  sleep,
 } from './shared'
 import { isAdopting, isQueuedStream } from './queued-orphan'
 import { runStoreErrorFrame, traceRunStoreError, traceRunStoreEvent } from './trace'
@@ -31,6 +32,8 @@ export type StreamResumeState = {
 export type StreamResumeContext = {
   key: string
   oKey: string
+  /** The conversation that asked: a stream id alone does not say whose frames these are. */
+  sessionId: string
   startIndex: number
   startedAt: number
   trace: AgentRunStoreTrace | undefined
@@ -48,7 +51,7 @@ export type StreamResumeContext = {
 // A resume past frame 0 saw the stream exist, so a missing one has expired
 // and waiting cannot bring it back (#3713).
 export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise<void> {
-  const { key, oKey, startIndex, startedAt, trace, state, emit, close } = ctx
+  const { key, oKey, sessionId, startIndex, startedAt, trace, state, emit, close } = ctx
   const attachDeadline = Date.now() + RESUME_ATTACH_GRACE_MS
   let entries: ParsedEntry[] = []
   let owner: string | null = null
@@ -56,16 +59,17 @@ export async function backfillAgentRunHistory(ctx: StreamResumeContext): Promise
 
   while (!state.closed) {
     const probe = await withRedis(async (c) =>
-      Promise.all([c.exists(key), c.get(oKey), c.xrange(key, '-', '+'), isAdopting(c, key, trace)]),
+      Promise.all([c.get(oKey), c.xrange(key, '-', '+'), isAdopting(c, key, trace)]),
     )
 
     if (probe) {
-      const [exists, currentOwner, initial, adopting] = probe
+      const [currentOwner, initial, adopting] = probe
+      const found = parseEntries(initial).filter((entry) => belongs(entry, sessionId))
 
       owner = currentOwner
       if (owner) state.ownerSeenAt = Date.now()
-      if (exists) {
-        entries = parseEntries(initial)
+      if (found.length > 0) {
+        entries = found
         traceRunStoreEvent('info', 'agent.run.redis_resume.backfill_loaded', trace, {
           redis_stream_key: key,
           redis_owner_key: oKey,
@@ -193,7 +197,7 @@ async function tailLoop(
   client: ReturnType<typeof getRedis>,
   ctx: StreamResumeContext,
 ): Promise<void> {
-  const { key, oKey, startIndex, trace, state, emit, close } = ctx
+  const { key, oKey, sessionId, startIndex, trace, state, emit, close } = ctx
 
   while (!state.closed) {
     let result: unknown
@@ -231,7 +235,7 @@ async function tailLoop(
     if (Array.isArray(result) && result.length > 0) {
       for (const [, raw] of result as [string, unknown][]) {
         for (const e of parseEntries(raw)) {
-          emit(e.frame)
+          if (belongs(e, sessionId)) emit(e.frame)
           state.lastId = e.id
         }
       }
