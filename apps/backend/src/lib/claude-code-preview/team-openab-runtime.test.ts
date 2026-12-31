@@ -331,30 +331,79 @@ test('a runtime reached through another route gets its own connection', async ()
 // #3284: a runtime away longer than a session's reattach window was never woken for missed posts.
 test('says once per connection that a runtime answered, and never for one that failed', async () => {
   const connected: string[] = []
+  const sockets: HalfOpenSocket[] = []
   let relay = true
   const registry = createTeamRuntimeRegistry(
     async (endpoint) =>
       OpenAbAcpClient.connect({
         ...endpoint,
         promptTimeoutMs: 5,
-        socketFactory: () => new HalfOpenSocket(relay),
+        socketFactory: () => {
+          sockets.push(new HalfOpenSocket(relay))
+
+          return sockets.at(-1)!
+        },
       }),
     (teamId, endpoint) => connected.push(`${teamId} ${endpoint.url}`),
   )
   const endpoint = { url: 'wss://openab.example/acp', authKey: 'test-key' }
-  const first = await registry.acquire('team-1', endpoint)
 
+  await registry.acquire('team-1', endpoint)
   await registry.acquire('team-1', endpoint)
   expect(connected).toEqual(['team-1 wss://openab.example/acp'])
 
   // The connection drops; the next acquire dials again.
-  await expect(first.prompt('session-1', 'hello', (text) => text.length)).rejects.toThrow()
-  await registry.acquire('team-1', endpoint)
+  sockets[0]!.close()
+  const second = await registry.acquire('team-1', endpoint)
+
   expect(connected).toHaveLength(2)
+
+  // Replacing a connection that stopped answering is not the runtime coming back.
+  await expect(second.prompt('session-1', 'hello', (text) => text.length)).rejects.toThrow()
+  const replacement = await registry.acquire('team-1', endpoint)
+
+  expect(replacement).not.toBe(second)
+  expect(connected).toHaveLength(2)
+
+  // Unless the replacement cannot connect: the runtime was away after all.
+  await expect(replacement.prompt('session-1', 'hello', (text) => text.length)).rejects.toThrow()
+  relay = false
+  await expect(registry.acquire('team-1', endpoint)).rejects.toThrow()
+  relay = true
+  await registry.acquire('team-1', endpoint)
+  expect(connected).toHaveLength(3)
 
   relay = false
   await expect(
     registry.acquire('team-1', { url: 'wss://other.example/acp', authKey: 'test-key' }),
   ).rejects.toThrow()
-  expect(connected).toHaveLength(2)
+  expect(connected).toHaveLength(3)
+})
+
+test('replacing a connection lost under a prompt never admitted is not the runtime coming back', async () => {
+  const connected: string[] = []
+  const sockets: HalfOpenSocket[] = []
+  const registry = createTeamRuntimeRegistry(
+    async (endpoint) =>
+      OpenAbAcpClient.connect({
+        ...endpoint,
+        socketFactory: () => {
+          sockets.push(new HalfOpenSocket())
+
+          return sockets.at(-1)!
+        },
+      }),
+    (teamId) => connected.push(teamId),
+  )
+  const endpoint = { url: 'wss://openab.example/acp', authKey: 'test-key' }
+  const first = await registry.acquire('team-1', endpoint)
+  const nothing = () => {}
+  const prompt = first.prompt('session-1', 'hello', nothing, undefined, undefined, nothing)
+
+  sockets[0]!.close()
+  await expect(prompt).rejects.toThrow('connection closed')
+  await registry.acquire('team-1', endpoint)
+
+  expect(sockets).toHaveLength(2)
+  expect(connected).toHaveLength(1)
 })

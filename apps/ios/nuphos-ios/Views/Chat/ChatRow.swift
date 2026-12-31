@@ -68,6 +68,15 @@ enum ChatRow: Identifiable, Equatable {
 }
 
 extension ChatRow {
+    /// The row that shows a message: a person's, sent on its own or into a running turn, or an answer's first text.
+    static func rowID(for messageId: String, in rows: [ChatRow]) -> String? {
+        let sent = ["user.\(messageId)", "steering.\(messageId)", "event.\(messageId)"]
+        return rows.first { sent.contains($0.id) }?.id ?? rows.first {
+            if case .assistantText(_, messageId, _, _) = $0 { return true }
+            return false
+        }?.id
+    }
+
     /// A user-role message's row, a steering receipt's too: an agent's or a
     /// system's is an event line, a person's a bubble.
     static func userRow(_ message: ChatMessage, id: String, messageId: String, fallback: ChatMessage.Sender? = nil) -> ChatRow? {

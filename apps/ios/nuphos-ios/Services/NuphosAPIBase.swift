@@ -37,10 +37,12 @@ enum NuphosAPI {
         return (error?["code"] as? String, error?["details"] as? [String: Any])
     }
 
-    /// A 403 that a code from the authenticator app would clear (`StepUp.swift`).
-    static func needsStepUp(_ data: Data) -> Bool {
+    /// What a `reauth_required` answer asks for: a code from the authenticator app (`StepUp.swift`),
+    /// or, without two-factor, a new sign-in.
+    static func reauthFailure(_ data: Data) -> Failure? {
         let (code, details) = errorCode(data)
-        return code == "reauth_required" && details?["method"] as? String == "mfa"
+        guard code == "reauth_required" else { return nil }
+        return details?["method"] as? String == "mfa" ? .reauthRequired : .signInRequired
     }
 
     private static let originsLock = NSLock()

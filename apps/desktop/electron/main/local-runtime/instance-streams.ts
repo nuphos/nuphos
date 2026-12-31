@@ -1,3 +1,5 @@
+import { atlasErrorInfo } from '../../atlas/error.ts'
+
 /** One bounded JSON request per stream. Closing or reconnecting discards late replies. */
 export class InstanceStreams {
   private readonly streams = new Map<string, { processing: boolean }>()
@@ -46,11 +48,11 @@ export class InstanceStreams {
       })
       .then(
         (result) => reply({ ok: true, ...(result as object) }),
-        (error: unknown) =>
-          reply({
-            ok: false,
-            error: error instanceof Error ? error.message : 'Instance request failed',
-          }),
+        (error: unknown) => {
+          const { message, code } = atlasErrorInfo(error)
+
+          reply({ ok: false, error: message, ...(code ? { code } : {}) })
+        },
       )
 
     return true

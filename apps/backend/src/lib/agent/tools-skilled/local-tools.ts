@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { encryptedTurn, plaintextRefused, updateNuphos } from '@/lib/team-encryption'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
 
 import { dispatchLocalExec } from '../devices/dispatch'
@@ -158,6 +159,10 @@ export function createLocalExecTool(
         command: string
         device?: string
       }): Promise<LocalExecToolResult> => {
+        // A terminal's request is checked before it is wrapped.
+        const unsealed = purpose === 'exec' && (await plaintextRefused(turn.teamId, command))
+
+        if (unsealed) return { error: unsealed }
         const requestedAt = new Date()
         // Why a selected computer is not offered: the named one, else all of them.
         const why = (turn.unavailable ?? []).filter((d) => !device || d.deviceId === device)
@@ -225,6 +230,7 @@ export function createLocalExecTool(
 
         await audit(deviceId, command, requestedAt, { operationId, outcome: 'unknown' })
         const dispatchedAt = new Date()
+        const e2e = await encryptedTurn({ teamId: turn.teamId, conversationId: turn.sessionId })
         let outcome: Awaited<ReturnType<typeof dispatchLocalExec>>
 
         try {
@@ -232,10 +238,7 @@ export function createLocalExecTool(
             turn.conversationOwnerUserId ?? turn.userId,
             deviceId,
             command,
-            {
-              teamId: turn.teamId,
-              ...(purpose === 'terminal' ? { purpose } : {}),
-            },
+            { teamId: turn.teamId, purpose, e2e },
           )
         } catch (err) {
           await audit(deviceId, command, requestedAt, {
@@ -265,8 +268,9 @@ export function createLocalExecTool(
           unsupported: {
             outcome: 'rejected' as const,
             reason: 'unsupported',
-            error:
-              purpose === 'terminal'
+            error: e2e
+              ? updateNuphos(deviceId)
+              : purpose === 'terminal'
                 ? `Device ${deviceId} does not support terminals; use local_exec there instead.`
                 : `Device ${deviceId} does not support local commands.`,
           },

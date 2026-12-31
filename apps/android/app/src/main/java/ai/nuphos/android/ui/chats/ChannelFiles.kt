@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ai.nuphos.android.ui.chat.MarkdownAttachment
+import ai.nuphos.android.ui.chat.isMarkdown
 import ai.nuphos.android.data.TransferDownloadFile
 import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.data.TransferDownloads
@@ -98,6 +100,7 @@ internal fun ChannelFiles(
     refs: AttachmentRefState? = null,
     /** Where these files' names start among [AttachmentRefState.names]. */
     refOffset: Int = 0,
+    onLink: ((String) -> Unit)? = null,
 ) {
     if (groups.isEmpty()) return
     val ids = groups.map { it.groupId }
@@ -277,7 +280,18 @@ internal fun ChannelFiles(
                 }
             }
         }
-        files.others.forEach { file -> Chip(file.file.fileName, busy == file.key, enabled = idle) { download(file) } }
+        var reading by remember(ids) { mutableStateOf<PostFile?>(null) }
+        files.others.forEach { file ->
+            Chip(file.file.fileName, busy == file.key, enabled = idle, opens = file.file.isMarkdown) {
+                if (file.file.isMarkdown) reading = file else download(file)
+            }
+        }
+        reading?.let { file ->
+            if (file.key in byKey && latestAllowed()) {
+                MarkdownAttachment(file.file, downloads, { fresh(file) }, { latestAllowed() }, onLink,
+                    close = { reading = null }, save = { reading = null; if (idle) download(file) })
+            }
+        }
         // None could be read: the names the post carried, as iOS shows them.
         if (!loading && loaded.values.all { it.isEmpty() } && missing.isNotEmpty())
             groups.flatMap { it.names }.forEach { Chip(it, busy = false, enabled = false) {} }
@@ -359,9 +373,11 @@ private fun Referenced(refs: AttachmentRefState?, ref: AttachmentRef?, load: Ima
 }
 
 @Composable
-private fun Chip(name: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun Chip(name: String, busy: Boolean, enabled: Boolean, opens: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        .clickable(enabled = enabled, onClickLabel = stringResource(R.string.chats_file_save, name), onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        .clickable(enabled = enabled, onClickLabel = stringResource(
+            if (opens) R.string.chats_file_open else R.string.chats_file_save, name,
+        ), onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (busy) NuphosSpinner(Modifier.size(16.dp))
         else Icon(Icons.Outlined.InsertDriveFile, null, Modifier.size(18.dp))

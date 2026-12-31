@@ -246,8 +246,9 @@ export function ArchitectureView({
           }}
           agentAction={{
             label: t('Map my system for me'),
-            prompt:
+            prompt: t(
               'Map my system architecture — look at my connected accounts and create an architecture diagram of how everything connects.',
+            ),
           }}
           onOpenAgentChat={onOpenAgentChat}
         />

@@ -395,6 +395,8 @@ describe('team MCP server routes', () => {
     'nuphos-tools-2',
     'nuphos_tools',
     'NuphosTools',
+    'nuphos-desktop',
+    'nuphos_desktop',
     'nuphos',
   ])('rejects the built-in server name %s', async (name) => {
     const created = await call('POST', '', { ...valid, name })

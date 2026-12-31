@@ -51,6 +51,17 @@ export function openOne(
 export const record = (value: unknown): Fields | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
 
+/** `value` with every text in it as `change` gives it. */
+export function eachText(value: unknown, change: Seal, key = ''): unknown {
+  if (typeof value === 'string') return value && change(value, key)
+  if (Array.isArray(value)) return value.map((item) => eachText(item, change))
+  const fields = record(value)
+
+  return fields
+    ? Object.fromEntries(Object.entries(fields).map(([k, one]) => [k, eachText(one, change, k)]))
+    : value
+}
+
 /** The words a tool's answer is read by before it is opened. They say nothing of what it holds. */
 const SHAPE = new Set([
   'type:text',

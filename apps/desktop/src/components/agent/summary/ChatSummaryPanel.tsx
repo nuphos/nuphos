@@ -44,15 +44,12 @@ type Props = {
   onOpenSession: (sessionId: string) => void
   /** Opens the conversation in the main pane at the message asking this question. */
   onOpenRequest: (sessionId: string, target?: JournalChatTarget) => void
-  /** Where a question under "Needs your input" opens instead: a Bot's details send it to the Inbox. */
-  onSelectRequest?: (request: SessionInputRequest) => void
-  requests: SessionInputRequest[]
-  requestsLoaded: boolean
-  requestsFailed: boolean
+  /** The questions under "Needs your input"; a Bot's details leave them to the Inbox. */
+  requests?: SessionInputRequest[]
+  requestsLoaded?: boolean
+  requestsFailed?: boolean
   /** Drawn first, above everything the chat did: a Bot chat's card of the Bot. With it, no Changes. */
   lead?: ReactNode
-  /** Drawn after "Needs your input", still above the task actions. A Bot's instructions live here. */
-  afterRequests?: ReactNode
   /** Drawn after the Task actions: what the Bot may use. */
   access?: ReactNode
   /** A Bot's teammates' chats, below the sub-tasks. */
@@ -117,12 +114,10 @@ function SummaryBody({
   onOpenLink,
   onOpenSession,
   onOpenRequest,
-  onSelectRequest,
   requests,
-  requestsLoaded,
-  requestsFailed,
+  requestsLoaded = false,
+  requestsFailed = false,
   lead,
-  afterRequests,
   access,
   teammates,
   label,
@@ -139,7 +134,6 @@ function SummaryBody({
   const [selected, setSelected] = useState<SessionInputRequest | null>(null)
   // Its own question is answered in its own chat, not in a second copy beside it.
   const select = (request: SessionInputRequest) => {
-    if (onSelectRequest) return onSelectRequest(request)
     if (request.sessionId !== sessionId) return setSelected(request)
     const { id, question, options } = request.inputRequest
 
@@ -174,7 +168,7 @@ function SummaryBody({
         <SessionInputReply
           key={inputRequestKey(selected)}
           request={selected}
-          requests={requests}
+          requests={requests ?? []}
           teamId={teamId}
           onSelect={select}
           onBack={() => setSelected(null)}
@@ -184,13 +178,14 @@ function SummaryBody({
       ) : (
         <>
           {lead}
-          <SessionInputQueue
-            requests={requests}
-            loaded={requestsLoaded}
-            failed={requestsFailed}
-            onSelect={select}
-          />
-          {afterRequests}
+          {requests && (
+            <SessionInputQueue
+              requests={requests}
+              loaded={requestsLoaded}
+              failed={requestsFailed}
+              onSelect={select}
+            />
+          )}
           {conversation && <ChatSummaryTaskActions conversation={conversation} teamId={teamId} />}
           {!loaded && <Skeleton />}
           <SummaryLayout
@@ -203,7 +198,7 @@ function SummaryBody({
                 title: t('Background tasks'),
                 content: <BackgroundTasksSection shells={background} />,
               },
-              // A Bot's instructions and Triggers sit in its settings, edited by its owner only.
+              // A Bot's instructions and Triggers are edited in Edit Bot, by its owner only.
               !lead && {
                 id: 'triggers',
                 title: t('Triggers'),

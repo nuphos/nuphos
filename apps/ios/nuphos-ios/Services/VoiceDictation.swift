@@ -164,7 +164,9 @@ enum Whisper {
 
         let (data, response) = try await URLSession.shared.upload(for: request, from: body)
         let json = try? JSONDecoder().decode(JSONValue.self, from: data)
-        switch (response as? HTTPURLResponse)?.statusCode {
+        let status = (response as? HTTPURLResponse)?.statusCode
+        await TeamTextTransport.checkNotice(status, data)
+        switch status {
         case 200: break
         case 401: throw NuphosAPI.Failure.unauthorized
         default:
