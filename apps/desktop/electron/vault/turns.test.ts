@@ -1396,3 +1396,49 @@ test('a runtime state leaves with its plan step and terminal output sealed', asy
   assert.match(opened.tools[1]!.terminal.output, /^€{16666}$/)
   assert.deepEqual((update(out[1]) as any).snapshot, { phase: 'tool', label: 'Running a tool' })
 })
+
+test('a runtime state leaves with only what is read of it, and quoted labels sealed', async () => {
+  const { out, reply, ask } = setup()
+  const read = {
+    schemaVersion: 2,
+    epoch: 'e',
+    revision: 4,
+    state: 'active',
+    operation: 'prompt',
+    actions: { send: false, cancel: true, steer: false },
+    providerState: 'active',
+    providerEpoch: 'p',
+    requestPending: true,
+    requests: [],
+    lastOutcome: null,
+  }
+  const words = {
+    planStep: 'Ask Mateo',
+    activity: { retry: { message: 'Ask Mateo' } },
+    providerDetails: { type: 'active', preview: 'Ask Mateo' },
+    automation: { pending: ['Ask Mateo'], running: true, error: 'Ask Mateo' },
+    commands: [{ name: 'compact', description: 'Ask Mateo', hint: 'Friday' }],
+  }
+
+  await ask(prompt(seal('go')))
+  for (const phase of ['plan', 'retrying', 'resume_failed'])
+    reply(
+      session({
+        sessionUpdate: 'runtime_state',
+        snapshot: { ...read, ...words, phase, label: `${phase}: Ask Mateo` },
+      }),
+    )
+  assert.equal(out.length, 3)
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  assert.deepEqual(
+    out.map((frame) => reopen((update(frame) as any).snapshot)),
+    ['plan', 'retrying', 'resume_failed'].map((phase) => ({
+      ...read,
+      phase,
+      label: `${phase}: Ask Mateo`,
+      providerDetails: { type: 'active' },
+      automation: { running: true },
+      commands: [{ name: 'compact' }],
+    })),
+  )
+})

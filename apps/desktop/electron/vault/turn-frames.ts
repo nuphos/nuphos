@@ -8,7 +8,7 @@
 
 import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
 
-import { answered, given, record, unpictured } from './turn-seal.ts'
+import { answered, given, only, record, unpictured } from './turn-seal.ts'
 
 import type { Fields, Seal } from './turn-seal.ts'
 
@@ -96,13 +96,6 @@ function each(value: unknown, change: (one: unknown) => unknown) {
     : value
 }
 
-/** The fields of `value` that are named, when it is one. */
-function only(value: unknown, ...names: string[]): Fields {
-  const fields = record(value) ?? {}
-
-  return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
-}
-
 /** Any key an agent printed by mistake redacted; a text that came sealed is kept. */
 const redacted = <T>(value: T): T => redactTokenShapesIn(value as T & object, true)
 
@@ -156,21 +149,32 @@ function tool(value: unknown, seal: Seal, terminals: number) {
     : rest
 }
 
+/** What the server or an app reads of a runtime state, but for what is sealed or shortened below. */
+const STATE = [
+  ...['schemaVersion', 'epoch', 'revision', 'state', 'phase', 'label', 'operation', 'actions'],
+  ...['providerState', 'providerEpoch', 'requestPending', 'requests', 'lastOutcome'],
+]
+/** The phases whose label is a plan's step or a provider's error; any other is the runtime's own. */
+const QUOTED = new Set(['plan', 'retrying', 'resume_failed'])
+
 /**
- * A runtime state, pushed or asked for: its tools go by their kinds. Its requests are the server's
- * own, kept here for it from approvals that left sealed, so they go back as they are.
+ * A runtime state, pushed or asked for: its tools go by their kinds, its commands by their names.
+ * Its requests are the server's own, kept here for it from approvals that left sealed, so they
+ * go back as they are.
  */
 export function stateSealed(value: unknown, seal: Seal): unknown {
   const fields = record(redacted(value))
 
   if (!fields) return value
-  const { tools, asyncTasks, phase, label } = fields
+  const { tools, asyncTasks, phase, label, commands, providerDetails, automation } = fields
   const terminals = Object.values(tools ?? {}).filter((one) => record(one)?.terminal).length
 
   return {
-    ...fields,
-    // A plan's label is its current step, in the agent's words; any other is the runtime's own.
-    ...(phase === 'plan' && { label: answered(label, seal) }),
+    ...only(fields, ...STATE),
+    ...(QUOTED.has(String(phase)) && { label: answered(label, seal) }),
+    ...(record(providerDetails) && { providerDetails: only(providerDetails, 'type') }),
+    ...(record(automation) && { automation: only(automation, 'running') }),
+    ...(Array.isArray(commands) && { commands: commands.map((one) => only(one, 'name')) }),
     ...(tools !== undefined && { tools: each(tools, (one) => tool(one, seal, terminals)) }),
     ...(asyncTasks !== undefined && { asyncTasks: each(asyncTasks, task) }),
   }
