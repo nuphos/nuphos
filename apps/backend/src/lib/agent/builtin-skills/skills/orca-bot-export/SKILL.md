@@ -42,11 +42,23 @@ them so the person picks each one. Both are off unless the person says yes.
 Run `orca automations list --json` and keep only the entries whose `bot.botId`
 is a chosen bot's `id`. It lists every bot's automations, so filter each time.
 
-An automation becomes a schedule when its trigger is a five-field cron
-expression, or a weekly rule that names only the days, hour and minute. Write it
-as five-field cron, with its own `timezone`; if it has none, write the IANA time
-zone of the computer that runs it. Set `requestedEnabled` to its current
-`enabled` value. Nuphos creates every imported Orca schedule disabled.
+An automation becomes a schedule when its trigger is one of these:
+
+- a five-field cron expression
+- a daily rule that names only the hour and minute, such as
+  `FREQ=DAILY;BYHOUR=9;BYMINUTE=0`, which is `M H * * *`
+- an hourly rule that names only the minute, such as `FREQ=HOURLY;BYMINUTE=0`,
+  which is `M * * * *`
+- a weekly rule that names only the days, hour and minute
+
+Check `rrule`, `dtstart`, `on` and `once` before converting. An entry whose
+`dtstart` is in the year 9999 starts only on events, even though its `rrule`
+looks like a daily rule. It is never a cron schedule.
+
+Write each schedule as five-field cron, with its own `timezone`; if it has none,
+write the IANA time zone of the computer that runs it. Set `requestedEnabled` to
+its current `enabled` value. Nuphos creates every imported Orca schedule
+disabled.
 
 Everything else goes to `manualTasks` with a short reason: one-off waits,
 automations with a `precheck` command, event triggers, intervals and rules you
