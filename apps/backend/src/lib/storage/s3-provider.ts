@@ -63,8 +63,9 @@ export class S3StorageProvider implements StorageProvider {
         secretAccessKey,
         endpoint: url,
         requestChecksumCalculation: 'WHEN_REQUIRED',
-        // At most about 13 s of backoff, about 6 s on average.
-        maxAttempts: 8,
+        // Most total backoff: about 1.5 s for a plain 502/503, 7.5 s for
+        // SlowDown, 21.5 s if the store also sends a long Retry-After.
+        maxAttempts: 5,
       })
 
     return new S3StorageProvider(
