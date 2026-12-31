@@ -168,7 +168,7 @@ export function FrameNode({ data, selected }: NodeProps) {
           />
         )}
       </div>
-      <FrameHandles visible={selected && !interactive} />
+      <FrameHandles visible={selected && !interactive} connectable={canvas.canEdit} />
     </div>
   )
 }

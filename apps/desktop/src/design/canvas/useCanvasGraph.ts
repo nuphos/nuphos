@@ -143,8 +143,6 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
 
   const addObjects = useCallback(
     (objects: DesignObject[], links: DesignLink[] = []) => {
-      // A Viewer can still reach this from the keyboard, by pasting.
-      if (!canEdit) return
       record()
       patchPage((p) => ({
         ...p,
@@ -154,7 +152,7 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
       // Select the new objects once they exist as nodes.
       requestAnimationFrame(() => selectOnly(objects.map((o) => o.id)))
     },
-    [canEdit, record, patchPage, selectOnly],
+    [record, patchPage, selectOnly],
   )
 
   const deleteSelection = useCallback(() => {

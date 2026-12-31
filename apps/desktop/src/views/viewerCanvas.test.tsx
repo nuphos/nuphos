@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, createElement } from 'react'
+import { StrictMode, act, createElement } from 'react'
 
 import type { ReactElement, ReactNode } from 'react'
 
@@ -52,8 +52,10 @@ const { DiagramCanvas } = await import('../architecture/Canvas')
 const { DesignCanvas } = await import('../design/canvas/DesignCanvas')
 const { ArtifactView } = await import('./ArtifactView')
 const { ThemeContext } = await import('../hooks/useTheme')
+const { api } = await import('../api')
 
-async function mount(element: ReactElement) {
+/** `strict` wraps the root, as `main.tsx` does: a nested StrictMode does not rerun effects. */
+async function mount(element: ReactElement, strict = false) {
   const container = document.createElement('div')
 
   document.body.append(container)
@@ -65,7 +67,7 @@ async function mount(element: ReactElement) {
     element,
   )
 
-  await act(async () => root.render(themed))
+  await act(async () => root.render(strict ? createElement(StrictMode, null, themed) : themed))
 
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find(
@@ -99,19 +101,33 @@ const ROLES = [
 
 const stamps = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }
 
-test('an open diagram offers a Viewer no edit mode or rename', async () => {
-  const initial = {
-    id: 'diagram-1',
-    teamId: 'team-1',
-    name: 'Example',
-    nodes: [],
-    views: [{ id: 'view-1', name: 'Structure', edges: [] }],
-    ...stamps,
-  }
+const diagram = {
+  id: 'diagram-1',
+  teamId: 'team-1',
+  name: 'Example',
+  nodes: [],
+  views: [{ id: 'view-1', name: 'Structure', edges: [] }],
+  ...stamps,
+}
 
+let saves = 0
+
+Object.assign(api, {
+  archGetDiagram: async () => diagram,
+  archSaveDiagram: async () => {
+    saves += 1
+
+    return diagram
+  },
+})
+
+/** Longer than the autosave debounce. */
+const afterAutosave = () => act(() => new Promise((done) => setTimeout(done, 900)))
+
+test('an open diagram offers a Viewer no edit mode or rename', async () => {
   for (const [name, allowed] of ROLES) {
     role = name
-    const view = await mount(createElement(DiagramCanvas, { teamId: 'team-1', initial }))
+    const view = await mount(createElement(DiagramCanvas, { teamId: 'team-1', initial: diagram }))
 
     await view.fire(view.button('2D'), 'click')
     assert.equal(Boolean(view.button('Edit')), allowed, name)
@@ -120,38 +136,88 @@ test('an open diagram offers a Viewer no edit mode or rename', async () => {
   }
 })
 
-test('an open design offers a Viewer no tools, history or title editing', async () => {
-  const initial = {
-    id: 'design-1',
-    teamId: 'team-1',
-    name: 'Example',
-    pages: [
-      {
-        id: 'page-1',
-        name: 'Page 1',
-        links: [],
-        objects: [
-          { id: 'note-1', type: 'note', text: 'Note', x: 0, y: 0, width: 200, height: 120 },
-          {
-            id: 'section-1',
-            type: 'section',
-            title: 'Flow',
-            x: 0,
-            y: 200,
-            width: 400,
-            height: 300,
-          },
-        ],
-      },
-    ],
-    ...stamps,
-  } as const
+// The dev build runs under StrictMode, which runs every effect twice on mount.
+test('opening a diagram saves nothing, and renaming it still does', async () => {
+  role = 'EDITOR'
+  saves = 0
+  const view = await mount(
+    createElement(DiagramCanvas, { teamId: 'team-1', initial: diagram }),
+    true,
+  )
 
+  await afterAutosave()
+  assert.equal(saves, 0, 'on open')
+
+  const input = view.container.querySelector('input')!
+  const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')!.set!
+
+  await act(async () => {
+    setValue.call(input, 'Renamed')
+    input.dispatchEvent(new dom.Event('input', { bubbles: true }) as never)
+  })
+  await afterAutosave()
+  assert.equal(saves, 1, 'after a rename')
+  await view.unmount()
+})
+
+const design = {
+  id: 'design-1',
+  teamId: 'team-1',
+  name: 'Example',
+  pages: [
+    {
+      id: 'page-1',
+      name: 'Page 1',
+      links: [],
+      objects: [
+        { id: 'note-1', type: 'note', text: 'Note', x: 0, y: 0, width: 200, height: 120 },
+        { id: 'section-1', type: 'section', title: 'Flow', x: 0, y: 200, width: 400, height: 300 },
+        {
+          id: 'frame-1',
+          type: 'frame',
+          title: 'Screen',
+          x: 500,
+          y: 0,
+          width: 390,
+          height: 640,
+          html: '<p>Screen</p>',
+        },
+      ],
+    },
+  ],
+  ...stamps,
+} as const
+
+const openDesign = () =>
+  mount(
+    createElement(DesignCanvas, { teamId: 'team-1', initial: structuredClone(design) as never }),
+  )
+
+test('a right-click gives a Viewer nothing to delete, resize or link', async () => {
   for (const [name, allowed] of ROLES) {
     role = name
-    const view = await mount(
-      createElement(DesignCanvas, { teamId: 'team-1', initial: structuredClone(initial) as never }),
-    )
+    const view = await openDesign()
+    const has = (selector: string) => Boolean(view.container.querySelector(selector))
+
+    assert.equal(has('.react-flow__handle.connectable'), allowed, `${name} link`)
+    await view.fire(view.text('Note'), 'contextmenu')
+    assert.equal(has('.react-flow__resize-control'), allowed, `${name} resize`)
+    for (const type of ['keydown', 'keyup'])
+      await act(async () => {
+        document.dispatchEvent(
+          new dom.KeyboardEvent(type, { key: 'Delete', code: 'Delete', bubbles: true }) as never,
+        )
+        await new Promise((done) => setTimeout(done, 50))
+      })
+    assert.equal(Boolean(view.text('Note')), !allowed, `${name} delete`)
+    await view.unmount()
+  }
+})
+
+test('an open design offers a Viewer no tools, history or title editing', async () => {
+  for (const [name, allowed] of ROLES) {
+    role = name
+    const view = await openDesign()
 
     for (const label of ['Select', 'Sticky note', 'Undo', 'Shape'])
       assert.equal(Boolean(view.button(label)), allowed, `${name} ${label}`)

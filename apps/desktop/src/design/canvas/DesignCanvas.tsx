@@ -80,7 +80,7 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
     onRenameRef.current = onRename
   })
 
-  const history = useDesignHistory(designRef, setDesign)
+  const history = useDesignHistory(designRef, setDesign, canEdit)
   const saveState = useDesignSync({
     teamId,
     initial,
@@ -91,10 +91,13 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
     shownName,
     busyRef,
   })
+  // Every canvas edit goes through here, and the backend refuses a Viewer's.
   const patchPage = useCallback(
-    (fn: (p: DesignPage) => DesignPage) =>
-      setDesign((d) => ({ ...d, pages: d.pages.map((p) => (p.id === pageId ? fn(p) : p)) })),
-    [pageId],
+    (fn: (p: DesignPage) => DesignPage) => {
+      if (!canEdit) return
+      setDesign((d) => ({ ...d, pages: d.pages.map((p) => (p.id === pageId ? fn(p) : p)) }))
+    },
+    [canEdit, pageId],
   )
   const graph = useCanvasGraph({ page, patchPage, history, busyRef, canEdit })
   const pages = useCanvasPages({ design, setDesign, history, pageId, setPageId })
@@ -227,12 +230,13 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
           }}
           onNodeContextMenu={(e, node) => {
             e.preventDefault()
+            if (!canEdit) return
             if (!graph.selectedIds.has(node.id)) graph.selectOnly([node.id])
             setMenu({ x: e.clientX, y: e.clientY, pane: false })
           }}
           onPaneContextMenu={(e) => {
             e.preventDefault()
-            setMenu({ x: e.clientX, y: e.clientY, pane: true })
+            if (canEdit) setMenu({ x: e.clientX, y: e.clientY, pane: true })
           }}
           nodesDraggable={tool === 'select'}
           nodesConnectable={tool === 'select'}
@@ -272,7 +276,7 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
           design={design}
           page={page}
           selectedFrames={graph.selectedFrames}
-          menu={canEdit ? menu : null}
+          menu={menu}
           onCloseMenu={() => setMenu(null)}
           onPaste={paste}
           onDuplicate={duplicate}

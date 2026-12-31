@@ -19,15 +19,39 @@ const HANDLE: CSSProperties = {
   border: '2px solid rgb(var(--color-background-base))',
 }
 
-export function FrameHandles({ visible }: { visible: boolean }) {
+export function FrameHandles({ visible, connectable }: { visible: boolean; connectable: boolean }) {
   const style = { ...HANDLE, opacity: visible ? 1 : 0 }
 
   return (
     <>
-      <Handle type="source" position={Position.Top} id="top" style={style} />
-      <Handle type="source" position={Position.Right} id="right" style={style} />
-      <Handle type="source" position={Position.Bottom} id="bottom" style={style} />
-      <Handle type="source" position={Position.Left} id="left" style={style} />
+      <Handle
+        isConnectable={connectable}
+        type="source"
+        position={Position.Top}
+        id="top"
+        style={style}
+      />
+      <Handle
+        isConnectable={connectable}
+        type="source"
+        position={Position.Right}
+        id="right"
+        style={style}
+      />
+      <Handle
+        isConnectable={connectable}
+        type="source"
+        position={Position.Bottom}
+        id="bottom"
+        style={style}
+      />
+      <Handle
+        isConnectable={connectable}
+        type="source"
+        position={Position.Left}
+        id="left"
+        style={style}
+      />
     </>
   )
 }
