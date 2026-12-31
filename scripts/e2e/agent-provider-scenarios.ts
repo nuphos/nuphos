@@ -9,7 +9,6 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
   symlinkSync,
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
@@ -17,9 +16,9 @@ import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
+import { moveFromPhone } from './phone-provider.ts'
 import { artifacts, home, until } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
-import { agentOnline, startSecondComputer } from './second-computer.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
@@ -46,13 +45,13 @@ export async function install(bin: string, pkg: string, root = home): Promise<()
   }
 }
 
-async function shot(page: Page, name: string) {
+export async function shot(page: Page, name: string) {
   await page.waitForTimeout(500)
   await page.screenshot({ path: join(artifacts, `agent-provider-${name}.png`) })
 }
 
 /** Adds `agent` named `label` on `computer`, its provider filled in by `fill`. */
-async function add(
+export async function add(
   page: Page,
   agent: string,
   label: string,
@@ -71,7 +70,7 @@ async function add(
   await page.getByText('Back to app', { exact: true }).click()
 }
 
-async function turn(page: Page, computer: string, label: string, reply: string) {
+export async function turn(page: Page, computer: string, label: string, reply: string) {
   await newTask(page)
   await page.getByRole('button', { name: /^Runtime:/ }).click()
   await pickInRow(page, computer, new RegExp(label))
@@ -93,50 +92,7 @@ async function details(page: Page, label: string, name: string) {
   await escapeRuntimeSettings(page)
 }
 
-/** What a phone asks the backend about the provider of one of this computer's agents. */
-async function phone(stack: Stack, method: string, path: string, body?: object) {
-  const query = body ? '' : `?teamId=${stack.teamId}`
-  const response = await fetch(`${stack.apiUrl}/agent/devices${path}${query}`, {
-    method,
-    headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
-    ...(body && { body: JSON.stringify({ teamId: stack.teamId, ...body }) }),
-  })
-
-  return `${String(response.status)} ${await response.text()}`
-}
-
-/** The provider of `instanceId` moved from `from` to `to`, tested first, all from a phone. */
-async function moveFromPhone(stack: Stack, instanceId: string, from: string, to: string) {
-  const listed = JSON.parse((await phone(stack, 'GET', '')).slice(4)) as {
-    devices: { deviceId: string; customProviders?: string[] }[]
-  }
-  const device = listed.devices.find((one) => one.customProviders?.includes('claude-code'))
-
-  if (!device) throw new Error(`No computer takes a custom provider: ${JSON.stringify(listed)}`)
-  const path = `/${device.deviceId}/agents/${instanceId}/custom-provider`
-  const provider = { baseUrl: to, models: ['claude-e2e-model'] }
-  const apiKey = 'e2e-fictional-key'
-  const expect = async (answer: Promise<string>, expected: RegExp) => {
-    const got = await answer
-
-    if (!expected.test(got) || got.includes(apiKey))
-      throw new Error(`Expected ${String(expected)}, got ${got}`)
-  }
-
-  await expect(phone(stack, 'GET', path), new RegExp(`^200 .*"${from}".*"hasKey":true`, 'u'))
-  await expect(phone(stack, 'POST', `${path}/check`, { ...provider, apiKey }), /"reached":true/u)
-  // The saved key belongs to the first gateway, so another one is never sent it.
-  await expect(phone(stack, 'PUT', path, provider), /^409 .*custom_provider_key_required/u)
-  await expect(phone(stack, 'PUT', path, { ...provider, apiKey }), /^200 /u)
-  await expect(phone(stack, 'GET', path), new RegExp(`^200 .*"${to}".*"hasKey":true`, 'u'))
-
-  return async () => {
-    await expect(phone(stack, 'DELETE', path), /^204 /u)
-    await expect(phone(stack, 'GET', path), /^200 .*"provider":null/u)
-  }
-}
-
-const turns = (seen: Request[], path: RegExp) =>
+export const turns = (seen: Request[], path: RegExp) =>
   seen.filter((request) => request.method === 'POST' && path.test(request.url))
 
 export const agentProviderScenarios: Scenario[] = [
@@ -283,7 +239,14 @@ export const agentProviderScenarios: Scenario[] = [
         if (turns(gateway.seen, /^\/v1\/messages(\?|$)/u).length === before)
           throw new Error('Claude Code did not ask its gateway after Codex went')
 
-        const removeFromPhone = await moveFromPhone(stack, claude, gateway.url, second.url)
+        const { deviceId } = await page.evaluate(() => window.api.localRuntimeGetState())
+        const removeFromPhone = await moveFromPhone(
+          stack,
+          deviceId,
+          claude,
+          gateway.url,
+          second.url,
+        )
 
         await turn(page, computer, 'Acme gateway', 'Hello from the second gateway.')
         await shot(page, '8-moved-from-phone')
@@ -300,70 +263,6 @@ export const agentProviderScenarios: Scenario[] = [
         second.server.close()
         for (const undo of uninstall) undo()
         await page.evaluate(() => window.api.localRuntimeRefresh())
-      }
-    },
-  },
-  {
-    // `nuphos agent`, as a Box or a server runs it: no window of its own to set a provider in.
-    name: 'a Claude Code added on another computer from here runs on a gateway of its own, also after that computer restarts, until it is removed from here',
-    run: async (page, stack) => {
-      const computer = 'E2E gateway server'
-      const label = 'Acme server'
-      const gateway = await anthropicStub('Hello from the server’s gateway.')
-      const host = await startSecondComputer(stack, computer)
-      const keys = join(host.home, '.nuphos-agent', 'provider-keys.json')
-      let uninstall = () => {}
-
-      try {
-        uninstall = await install('claude', '@anthropic-ai/claude-code@2.1.332', host.home)
-        await add(
-          page,
-          'Claude Code',
-          label,
-          async () => {
-            await page.getByRole('combobox', { name: 'Provider' }).click()
-            await page.getByRole('option', { name: 'Custom endpoint' }).click()
-            await page.getByLabel('Base URL').fill(gateway.url)
-            await page.getByLabel('API key').fill('e2e-fictional-key')
-            await page.getByLabel('Model IDs').fill('claude-e2e-model')
-            // Tested from that computer, which has no agent yet.
-            await page.getByRole('button', { name: 'Test connection' }).click()
-            await page.getByText(/^Reached 127\.0\.0\.1/u).waitFor()
-            await shot(page, '9-server-new')
-          },
-          computer,
-        )
-        await turn(page, computer, label, 'Hello from the server’s gateway.')
-        if ((statSync(keys).mode & 0o777) !== 0o600)
-          throw new Error('Another account on the computer can read the keys')
-
-        await host.stop()
-        await host.start()
-        await agentOnline(stack, stack.token, host.deviceId)
-        const before = turns(gateway.seen, /^\/v1\/messages(\?|$)/u).length
-
-        await turn(page, computer, label, 'Hello from the server’s gateway.')
-        const asked = turns(gateway.seen, /^\/v1\/messages(\?|$)/u)
-
-        if (asked.length === before || asked.some((request) => !request.bearer))
-          throw new Error(`Asked after the restart: ${JSON.stringify(asked)}`)
-
-        await openComputers(page)
-        await openRuntime(page, label)
-        const card = page.getByRole('complementary', { name: new RegExp(label) })
-
-        await card.getByText(/^127\.0\.0\.1:\d+ · claude-e2e-model$/u).waitFor()
-        await shot(page, '10-server-details')
-        await card.getByRole('button', { name: 'Remove', exact: true }).click()
-        await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
-        await shot(page, '11-server-removed')
-        if (readFileSync(keys, 'utf8').includes('e2e-fictional-key'))
-          throw new Error('The computer kept the key of a removed provider')
-        await escapeRuntimeSettings(page)
-      } finally {
-        await host.stop()
-        gateway.server.close()
-        uninstall()
       }
     },
   },
