@@ -1115,7 +1115,6 @@ test('dsh opens the session once more without the MCP server that failed, and na
   )
 })
 
-// A proxy moves the probe to node:http; a server on this computer is still reached directly.
 test('OpenCode 2.x is told the session’s bridged MCP servers before it starts', async () => {
   const check = async ({ call }) => {
     await call('initialize', { protocolVersion: 1 })
@@ -1144,6 +1143,7 @@ test('OpenCode 2.x is told the session’s bridged MCP servers before it starts'
   })
 })
 
+// A proxy moves the probe to node:http; a server on this computer is still reached directly.
 for (const proxy of [undefined, 'http://127.0.0.1:9'])
   test(`OpenCode opens a session without an MCP server that never answers, and names it (${proxy ? 'proxy' : 'no proxy'})`, async (t) => {
     const inherited = process.env.HTTP_PROXY

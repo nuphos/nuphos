@@ -587,7 +587,13 @@ test('on OpenCode 2.x, the MCP servers start together, and the first prompt wait
     mcp: {
       transform: async (change) =>
         change({ get: (name) => known.get(name), set: (name, server) => known.set(name, server) }),
-      list: async () => ({ data: [{ name: 'slow', status: { status } }] }),
+      list: async () => ({
+        data: [
+          { name: 'slow', status: { status } },
+          // The person's own, in their opencode.json: it does not hold the prompt.
+          { name: 'silent', status: { status: 'pending' } },
+        ],
+      }),
     },
     session: { hook: async (name, run) => name === 'prompt' && (beforePrompt = run) },
   })
@@ -601,7 +607,8 @@ test('on OpenCode 2.x, the MCP servers start together, and the first prompt wait
   await new Promise((resolve) => setTimeout(resolve, 150))
   assert.equal(released, false)
   status = 'connected'
-  await prompt
+  await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))])
+  assert.equal(released, true)
 })
 
 test('on OpenCode 2.x, what the person denies for the shell, edits or web fetches stays denied', async () => {

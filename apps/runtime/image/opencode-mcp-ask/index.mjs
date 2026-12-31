@@ -78,10 +78,13 @@ export default {
       for (const [name, server] of servers) if (!mcp.get(name)) mcp.set(name, server)
     })
     // OpenCode gives them 2 s before the first model request, which would go without their tools.
+    // The person's other servers are not waited for: they never held a session.
     const until = Date.now() + SERVERS_MS
     const connecting = async () =>
       Date.now() < until &&
-      (await ctx.mcp.list()).data.some(({ status }) => status.status === 'pending')
+      (await ctx.mcp.list()).data.some(
+        ({ name, status }) => name in ctx.options.servers && status.status === 'pending',
+      )
     await ctx.session.hook('prompt', async () => {
       if (!(await connecting())) return
       while (await connecting()) await sleep(100)
