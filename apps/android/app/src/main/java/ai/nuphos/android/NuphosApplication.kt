@@ -15,7 +15,10 @@ class NuphosApplication : Application() {
         private set
     val incomingShareScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
 
-    val whatsNew by lazy { ai.nuphos.android.session.WhatsNew(getSharedPreferences("nuphos.whats-new", MODE_PRIVATE)) }
+    val whatsNew by lazy {
+        ai.nuphos.android.session.WhatsNew(getSharedPreferences("nuphos.whats-new", MODE_PRIVATE),
+            sitePrefix = { ai.nuphos.android.data.ChangelogFeed.sitePrefix(resources.configuration.locales) })
+    }
 
     /** The system's assist gesture, answered by the signed-in home screen. */
     val assistRequests = ai.nuphos.android.session.AssistRequests()
