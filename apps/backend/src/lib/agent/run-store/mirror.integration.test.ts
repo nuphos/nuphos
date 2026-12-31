@@ -94,7 +94,7 @@ describe.skipIf(!url)('a burst of mirrored run frames', () => {
     const userId = `mirror-stall-${randomUUID()}`
 
     failures.length = 0
-    for (const f of burst) mirrorAgentRunFrame(userId, 'run', f)
+    for (const f of burst) mirrorAgentRunFrame(userId, 'session', 'run', f)
     await new Promise((resolve) => setImmediate(resolve))
     const until = Date.now() + config.redis.opTimeoutMs + 100
 
@@ -104,11 +104,25 @@ describe.skipIf(!url)('a burst of mirrored run frames', () => {
     expect(failures.length).toBeLessThanOrEqual(1)
   }, 15_000)
 
+  test('keeps the conversation of each frame sent together', async () => {
+    const userId = `mirror-shared-${randomUUID()}`
+
+    mirrorAgentRunFrame(userId, 'first-chat', 'run', burst[0]!)
+    mirrorAgentRunFrame(userId, 'second-chat', 'run', burst[1]!)
+    await new Promise((resolve) => setImmediate(resolve))
+    const rows = await getRedis().xrange(`atlas:agentrun:${userId}:run`, '-', '+')
+
+    expect(rows.map(([, fields]) => fields)).toEqual([
+      ['f', burst[0]!, 's', 'first-chat'],
+      ['f', burst[1]!, 's', 'second-chat'],
+    ])
+  })
+
   test('stores every frame when the connection closes partway through', async () => {
     const userId = `mirror-drop-${randomUUID()}`
 
     cutAfter = 5_000
-    for (const f of burst) mirrorAgentRunFrame(userId, 'run', f)
+    for (const f of burst) mirrorAgentRunFrame(userId, 'session', 'run', f)
 
     expect(await stored(userId, 'run')).toEqual(burst)
     expect(cutAfter).toBeNull()
