@@ -6,6 +6,8 @@ final class ComputerLinkUITests: XCTestCase {
     private let team = "64b5f1c2e4b0a1d2c3e4f5a6"
     private let other = "64b5f1c2e4b0a1d2c3e4f5a7"
     private var app: XCUIApplication!
+    private var responses: [String: Any] = [:]
+    private var live: URL!
 
     override func setUp() { continueAfterFailure = false }
 
@@ -34,6 +36,19 @@ final class ComputerLinkUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Close desktop"].waitForExistence(timeout: 5), "An offline computer opened a screen")
     }
 
+    /// The list kept from an earlier visit may be out of date: the link waits for a fresh read.
+    func testAScreenLinkWaitsForAReadMadeWithThePageOpen() throws {
+        try launch(link: "https://nuphos.ai/teams/\(team)/agents", offline: true, conversation: false)
+        app.open(handOver("https://nuphos.ai/teams/\(team)/agents"))
+        let computer = app.staticTexts["Robin's Mac"]
+        XCTAssertTrue(computer.waitForExistence(timeout: 30), "Computers & runtimes did not open")
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(computer.waitForNonExistence(timeout: 15), "Computers & runtimes did not close")
+        try comeOnline()
+        app.open(handOver("https://nuphos.ai/teams/\(team)/desktop/mac-mini"))
+        expectScreen()
+    }
+
     func testAHandedOverScreenLinkOpensFromAColdStart() throws {
         try launch(link: "https://nuphos.ai/teams/\(team)/agents")
         app.terminate()
@@ -44,12 +59,18 @@ final class ComputerLinkUITests: XCTestCase {
 
     func testAHandedOverScreenLinkOpensOverProfile() throws {
         try launch(link: "https://nuphos.ai/teams/\(team)/agents", conversation: false)
-        let profile = app.buttons["Profile"].firstMatch
-        XCTAssertTrue(profile.waitForExistence(timeout: 30), "No Profile button")
+        let profile = app.buttons["Account"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 30), "No Account button")
         profile.tap()
-        XCTAssertTrue(app.staticTexts["Preview workspace"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["team-current"].waitForExistence(timeout: 15), "Profile did not open")
         app.open(handOver("https://nuphos.ai/teams/\(team)/desktop/mac-mini"))
         expectScreen()
+    }
+
+    /// The fixture is read on every request, so the next device read finds the computer online.
+    private func comeOnline() throws {
+        responses["GET /agent/devices"] = try read("runtimes-desktop-responses.json")["GET /agent/devices"]
+        try JSONSerialization.data(withJSONObject: responses).write(to: live)
     }
 
     private func handOver(_ page: String) -> URL {
@@ -110,6 +131,8 @@ final class ComputerLinkUITests: XCTestCase {
         let live = FileManager.default.temporaryDirectory.appending(path: "computer-links-\(UUID().uuidString).json")
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+        self.responses = responses
+        self.live = live
 
         app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push"] + (conversation

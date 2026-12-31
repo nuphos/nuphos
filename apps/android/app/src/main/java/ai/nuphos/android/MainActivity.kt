@@ -61,6 +61,9 @@ class MainActivity : ComponentActivity() {
             setIntent(Intent(intent).also { it.data = null })
         }
         (application as NuphosApplication).conversationLinks.restore(savedInstanceState?.getString("conversation_link"))
+        savedInstanceState?.getString("computers_link")?.let(ai.nuphos.android.session.ComputersLink::parse)?.let {
+            (application as NuphosApplication).computersLink.value = it
+        }
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
                 .components { add(OkHttpNetworkFetcherFactory(OkHttpClient())) }
@@ -89,6 +92,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("handled_incoming_share", handledShare)
         outState.putString("handled_conversation_url", handledConversationUrl)
         outState.putString("conversation_link", (application as NuphosApplication).conversationLinks.value.value?.destination?.url)
+        outState.putString("computers_link", (application as NuphosApplication).computersLink.value?.url)
         super.onSaveInstanceState(outState)
     }
 

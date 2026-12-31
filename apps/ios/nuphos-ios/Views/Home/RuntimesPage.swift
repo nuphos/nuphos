@@ -101,10 +101,13 @@ struct RuntimesPage: View {
             }
         }
         .desktop($desktop)
-        // Waits for the device list, which names only the computers this viewer may open.
-        .onChange(of: store.agentDevices.first(where: { $0.deviceId == linkedDeviceId.wrappedValue })?.desktopRuntimeId, initial: true) { _, runtimeId in
-            guard let runtimeId, let team = store.selectedTeam else { return }
+        // Waits for a device list read with this page open, which names only the computers this viewer may
+        // open: a list kept from before may be out of date.
+        .onChange(of: store.agentDevicesReads) { _, _ in
+            guard let deviceId = linkedDeviceId.wrappedValue, let team = store.selectedTeam else { return }
+            // An offline computer stays on the list; its screen must not open by itself later.
             linkedDeviceId.wrappedValue = nil
+            guard let runtimeId = store.agentDevices.first(where: { $0.deviceId == deviceId })?.desktopRuntimeId else { return }
             desktop = .computer(teamId: team.id, runtimeId: runtimeId, token: store.token)
         }
         .environment(\.desktopBeside, nil)

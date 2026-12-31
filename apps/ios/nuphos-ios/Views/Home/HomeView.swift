@@ -45,6 +45,7 @@ struct HomeView: View {
     @State private var openChat: AgentPage.OpenChat?
     /// A Board link to a team this person is not in.
     @State private var boardLinkFailed = false
+    @State private var computersLinkFailed = false
 
     init(user: NuphosUser, firstBotChat: PushTarget? = nil) {
         self.user = user
@@ -397,6 +398,7 @@ struct HomeView: View {
         .task(id: boardLinkStep) { openPendingBoard() }
         .task(id: computersLinkStep) { openPendingComputers() }
         .alert("Could not load this Board.", isPresented: $boardLinkFailed) {}
+        .alert("Could not open link", isPresented: $computersLinkFailed) {}
         // Polled while the app is active, as the desktop's badge is, so the count stays current on every page.
         .task(id: scenePhase == .active ? store?.selectedTeam?.id : nil) {
             guard scenePhase == .active, let store, let team = store.selectedTeam?.id else { return }
@@ -480,7 +482,10 @@ struct HomeView: View {
         guard let link = PushNotifications.shared.pendingComputers, let store else { return }
         guard let team = store.teams.first(where: { $0.id == link.teamId }) else {
             // Not one of this person's teams, once the list has been read.
-            if store.teamsPhase != .idle, store.teamsPhase != .loading { PushNotifications.shared.pendingComputers = nil }
+            if store.teamsPhase != .idle, store.teamsPhase != .loading {
+                PushNotifications.shared.pendingComputers = nil
+                computersLinkFailed = true
+            }
             return
         }
         if store.selectedTeam?.id != team.id {

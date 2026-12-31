@@ -232,9 +232,6 @@ fun HomeRoute(
         val links = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).conversationLinks
         val pendingLink by links.value.collectAsState()
         var linkError by remember(token, user.id) { mutableStateOf<String?>(null) }
-        // Computers & runtimes opens from Home, so its link first leaves whatever is over Home.
-        val computersLink by (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).computersLink.collectAsState()
-        LaunchedEffect(computersLink) { if (computersLink != null) nav.popBackStack("home", false) }
         // A spinner while a link or notification learns whether it names a chat or a Task, as iOS.
         var openingLink by remember(token, user.id) { mutableStateOf<ai.nuphos.android.session.PendingConversationLink.Request?>(null) }
         // The system's assist gesture: back to Home, then a new task that starts listening. A request nobody
@@ -832,7 +829,8 @@ internal fun HomeScreen(
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav, voiceRequest = sheetVoice) { showNewTask = false; sheetVoice = 0 }
     // Waits for the memberships, switches to the link's workspace, then opens its computers.
-    val computersLinks = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).computersLink
+    val linkContext = LocalContext.current
+    val computersLinks = (linkContext.applicationContext as ai.nuphos.android.NuphosApplication).computersLink
     val computersLink by computersLinks.collectAsState()
     LaunchedEffect(computersLink, store.teamsPhase, store.selectedTeam?.id) {
         val link = computersLink ?: return@LaunchedEffect
@@ -840,7 +838,9 @@ internal fun HomeScreen(
         val team = store.teams.firstOrNull { it.id == link.teamId }
         if (team != null && store.selectedTeam?.id != team.id) return@LaunchedEffect store.select(team)
         computersLinks.value = null
-        if (team == null) return@LaunchedEffect
+        if (team == null) return@LaunchedEffect android.widget.Toast.makeText(linkContext, ai.nuphos.android.model.Words(ai.nuphos.android.R.string.chat_link_unopenable), android.widget.Toast.LENGTH_SHORT).show()
+        // Computers & runtimes opens from Home, so the link leaves whatever is over Home.
+        nav.popBackStack("home", false)
         linkedDeviceId = link.deviceId
         showRuntimes = true
     }
