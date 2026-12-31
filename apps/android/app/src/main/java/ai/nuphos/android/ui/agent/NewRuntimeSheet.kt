@@ -59,7 +59,8 @@ Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheet
                 val custom = store.provider == "custom"
                 if (custom) ai.nuphos.android.ui.components.RuntimeMark("custom", 64.dp)
                 Text(inventoryProviderName(requireNotNull(store.provider)), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.new_runtime_on_computer, store.device.label))
+                // A Custom ACP has no sign-in to follow.
+                Text(if (custom) store.device.label else stringResource(R.string.new_runtime_on_computer, store.device.label))
                 NuphosFormField(store.name, { if (store.canEditName) store.name = it }, enabled = store.canEditName,
                     label = { Text(stringResource(R.string.new_runtime_name)) }, singleLine = true,
                     isError = store.nameTaken, errorMessage = stringResource(R.string.new_runtime_name_taken), modifier = Modifier.fillMaxWidth().testTag("new-runtime-name"))

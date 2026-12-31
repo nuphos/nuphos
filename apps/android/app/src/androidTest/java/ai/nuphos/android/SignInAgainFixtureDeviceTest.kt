@@ -32,6 +32,7 @@ class SignInAgainFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val requests = CopyOnWriteArrayList<String>()
     private val user = NuphosUser.preview
+    @Volatile private var cooldown = false
     private fun text(id: Int, vararg args: Any) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id, *args)
 
     /** Sends one refused request with the dialog mounted, and returns the status it ends with. */
@@ -41,9 +42,9 @@ class SignInAgainFixtureDeviceTest {
             val request = chain.request(); val session = request.header("Authorization")
             requests += "${request.method} ${request.url.encodedPath} ${session.orEmpty()}".trim()
             val (code, body) = when (request.url.encodedPath) {
-                "/auth/email/request-code" -> 200 to """{"ok":true}"""
+                "/auth/email/request-code" -> if (cooldown) 429 to """{"error":{"code":"otp_cooldown","message":"Refused"}}""" else 200 to """{"ok":true}"""
                 "/auth/email/verify-code" -> if ("123456" in okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()) 200 to """{"token":"synthetic-fresh"}"""
-                    else 401 to """{"error":{"code":"invalid_code","message":"Refused"}}"""
+                    else 400 to """{"error":{"code":"otp_invalid","message":"Refused"}}"""
                 "/auth/sessions/current" -> 200 to "{}"
                 "/agent/devices/host/agents/custom" -> if (session == "Bearer synthetic-fresh") 201 to "{}"
                     else 403 to """{"error":{"code":"reauth_required","details":{"method":"sign_in"}}}"""
@@ -87,5 +88,16 @@ class SignInAgainFixtureDeviceTest {
     @Test fun cancellingLeavesTheRequestRefused() {
         assertEquals(403, send { compose.onNodeWithText(text(R.string.cancel)).performClick() })
         assertEquals(1, requests.count { "agents/custom" in it }); assertFalse(requests.any { "verify-code" in it })
+    }
+
+    @Test fun askingAgainRightAwayUsesTheCodeAlreadySent() {
+        cooldown = true
+        val tooMany = text(R.string.shell_email_too_many_codes)
+        assertEquals(201, send {
+            compose.waitForIdle(); compose.onNodeWithText(tooMany).assertDoesNotExist()
+            compose.onNodeWithText(text(R.string.shell_resend_code)).performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(tooMany).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("mfa.code").performTextInput("123456")
+        })
     }
 }

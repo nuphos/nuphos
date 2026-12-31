@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -64,11 +66,12 @@ object StepUp {
     }
 
     /** Signs in again with the code sent to [email]; throws when it is refused, which keeps the dialog up. */
-    suspend fun submitSignIn(email: String, code: String) {
-        val account = token ?: return
+    suspend fun submitSignIn(email: String, code: String) = withContext(NonCancellable) {
+        val account = token ?: return@withContext
         val fresh = AccountApi("").emailSignIn(email, code)
         BackendOrigin.bind(fresh, BackendOrigin.forToken(account))
-        finish(fresh)
+        // Cancelled while the code was checked: nothing uses the new session, so it does not stay behind.
+        if (token != account || !finish(fresh)) AccountApi(fresh).endSession()
     }
 
     /** Answers with a passkey instead of a code. */
@@ -79,11 +82,12 @@ object StepUp {
         finish(account)
     }
 
-    fun cancel() = finish(null)
+    fun cancel() { finish(null) }
 
-    internal fun finish(session: String?) {
+    /** Whether a request was still waiting for the answer. */
+    internal fun finish(session: String?): Boolean {
         val pending = synchronized(lock) { answer.also { answer = null; token = null } }
-        pending?.complete(session)
+        return pending?.complete(session) == true
     }
 }
 

@@ -104,6 +104,33 @@ class TwoFactorApiTest {
         assertEquals(1, requests.size)
     }
 
+    @Test fun aSignInCancelledWhileItsCodeIsCheckedLeavesNoSession() = runTest {
+        StepUp.hosted = true
+        replies += 403 to signIn
+        val sent = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val shared = Http.client
+        Http.client = OkHttpClient.Builder().addInterceptor { chain ->
+            sent += "${chain.request().method} ${chain.request().url.encodedPath} ${chain.request().header("Authorization").orEmpty()}".trim()
+            // Cancel is tapped while the server is answering.
+            StepUp.cancel()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("")
+                .body("""{"token":"fresh"}""".toResponseBody(Http.jsonMedia)).build()
+        }.build()
+        var status = 0
+        val call = thread {
+            status = client(StepUpInterceptor()).newCall(Request.Builder().url("https://api.nuphos.ai/agent/devices/d/agents/custom")
+                .header("Authorization", "Bearer x").get().build()).execute().code
+        }
+        try {
+            while (StepUp.token == null) Thread.sleep(5)
+            StepUp.submitSignIn("a@example.com", "123456")
+            call.join()
+        } finally { Http.client = shared; StepUp.hosted = false }
+        assertEquals(403, status)
+        assertEquals(1, requests.size)
+        assertEquals(listOf("POST /auth/email/verify-code", "DELETE /auth/sessions/current Bearer fresh"), sent.toList())
+    }
+
     @Test fun accountSettingsAskForASignInOnTheirOwnPage() {
         StepUp.hosted = true
         replies += 403 to signIn

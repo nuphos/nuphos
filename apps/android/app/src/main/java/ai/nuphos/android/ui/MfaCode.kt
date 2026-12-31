@@ -218,8 +218,8 @@ fun StepUpDialogHost() {
 /** Without two-factor authentication: a code sent by email signs in again for the one request that asked. */
 @Composable
 private fun SignInAgainDialog(email: String) {
+    val context = LocalContext.current
     val unsent = stringResource(R.string.shell_auth_email_incomplete)
-    val expired = stringResource(R.string.shell_auth_code_expired)
     var sending by remember { mutableIntStateOf(1) }
     var busy by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf<String?>(null) }
@@ -227,7 +227,10 @@ private fun SignInAgainDialog(email: String) {
         busy = true; failed = null
         try { AccountApi("").requestSignInCode(email) }
         catch (e: CancellationException) { throw e }
-        catch (e: Exception) { failed = e.message ?: unsent }
+        catch (e: Exception) {
+            // Asked again right after Cancel: the code already sent still works.
+            if (sending > 1 || (e as? NuphosApi.Failure.Http)?.errorCode != "otp_cooldown") failed = mfaErrorText(context, e) ?: unsent
+        }
         finally { busy = false }
     }
     NuphosAlertDialog(
@@ -237,10 +240,7 @@ private fun SignInAgainDialog(email: String) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.shell_step_up_email_body, email), modifier = Modifier.testTag("step-up.email"))
                 failed?.let { Text(it, style = LoginText.Footnote, color = loginPalette().red) }
-                MfaCodeForm(stringResource(R.string.shell_step_up_continue), allowsRecovery = false, onSubmit = { code ->
-                    try { StepUp.submitSignIn(email, code) }
-                    catch (_: NuphosApi.Failure.Unauthorized) { throw NuphosApi.Failure.Http(401, expired) }
-                })
+                MfaCodeForm(stringResource(R.string.shell_step_up_continue), allowsRecovery = false, onSubmit = { StepUp.submitSignIn(email, it) })
                 MfaLink(stringResource(R.string.shell_resend_code), enabled = !busy) { sending++ }
             }
         },
@@ -251,6 +251,9 @@ private fun SignInAgainDialog(email: String) {
 /** A refused code, in the app's language. Other failures keep their own message. */
 private fun mfaErrorText(context: Context, e: Exception): String? = when ((e as? NuphosApi.Failure.Http)?.errorCode) {
     "invalid_mfa_code" -> context.getString(R.string.shell_auth_mfa_invalid)
+    "otp_invalid" -> context.getString(R.string.shell_auth_code_expired)
+    "otp_too_many_attempts" -> context.getString(R.string.shell_auth_too_many_attempts)
+    "otp_cooldown" -> context.getString(R.string.shell_email_too_many_codes)
     "mfa_too_many_attempts" -> context.getString(R.string.shell_auth_mfa_too_many)
     else -> e.message
 }
