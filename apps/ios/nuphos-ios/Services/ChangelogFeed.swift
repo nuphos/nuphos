@@ -10,12 +10,17 @@ nonisolated struct ChangelogEntry: Equatable, Identifiable, Sendable {
     var id: String { slug }
 }
 
-/// The public changelog on nuphos.ai. Its text is English; only the page around an article is translated.
+/// The public changelog on nuphos.ai, in the website's languages; an entry not translated yet stays in English.
 nonisolated enum ChangelogFeed {
-    static let url = URL(string: "https://nuphos.ai/changelog/feed.json")!
+    private static let website = URL(string: "https://nuphos.ai")!
     static let maxBytes = 1 << 20
     /// The website's languages other than English, which has no prefix.
     private static let sitePrefixes: Set<String> = ["zh-TW", "zh-CN", "ja", "ko", "th", "id", "es"]
+
+    /// The feed in `prefix`'s language; without a prefix, in English. `site` is another host in previews.
+    static func feedURL(prefix: String, site: URL = website) -> URL {
+        (prefix.isEmpty ? site : site.appending(path: prefix)).appending(path: "changelog/feed.json")
+    }
 
     /// The same rules as Desktop's changelog-feed.ts: nil for a feed this app can't read; a broken entry is left out.
     static func parse(_ data: Data) -> [ChangelogEntry]? {

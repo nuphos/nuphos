@@ -10,11 +10,14 @@ import {
   utimes,
   writeFile,
 } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { expect, test } from 'bun:test'
+
+import type { AddressInfo } from 'node:net'
 
 const program = fileURLToPath(new URL('./attachment-job.mjs', import.meta.url))
 const weekAndADayAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000)
@@ -156,4 +159,78 @@ test('inline files keep their own folder', async () => {
   } finally {
     await rm(workspace, { recursive: true, force: true })
   }
+})
+
+// One request per step: a status, a connection dropped before or during the body, or the file.
+const download = async (steps: (number | 'drop' | 'truncate' | 'file')[]) => {
+  const workspace = await mkdtemp(join(tmpdir(), 'attachment-job-download-'))
+  let requests = 0
+  // The job waits 31 seconds in all between tries; here it waits a hundredth of that.
+  const hurry = join(workspace, 'hurry.cjs')
+
+  await writeFile(
+    hurry,
+    `const timers = require('node:timers/promises')
+    const real = timers.setTimeout
+    timers.setTimeout = (ms, value, options) => real(ms / 100, value, options)`,
+  )
+  const server = createServer((request, response) => {
+    const step = steps[Math.min(requests++, steps.length - 1)]!
+
+    if (step === 'drop') request.socket.destroy()
+    else if (step === 'truncate') {
+      response.writeHead(200, { 'content-length': 5 })
+      response.write('no', () => response.destroy())
+    } else if (step === 'file') response.end('notes')
+    else response.writeHead(step).end()
+  })
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const { port } = server.address() as AddressInfo
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        '--preload',
+        hurry,
+        program,
+        '--local-root',
+        join(workspace, '.nuphos-attachments'),
+      ],
+      {
+        stdin: new Blob([
+          JSON.stringify({
+            files: [{ name: 'notes.txt', size: 5, url: `http://127.0.0.1:${port}/one` }],
+          }),
+        ]),
+      },
+    )
+    const output = JSON.parse(await new Response(child.stdout).text()) as {
+      paths?: string[]
+      error?: string
+    }
+    const saved = output.paths && (await readFile(output.paths[0]!, 'utf8'))
+
+    return { ...output, saved, requests }
+  } finally {
+    server.closeAllConnections()
+    server.close()
+    await rm(workspace, { recursive: true, force: true })
+  }
+}
+
+test('a brief gateway error or dropped connection is retried', async () => {
+  const results = await Promise.all(
+    ([502, 503, 504, 'drop', 'truncate'] as const).map((step) => download([step, 'file'])),
+  )
+
+  for (const { saved, requests } of results)
+    expect({ saved, requests }).toEqual({ saved: 'notes', requests: 2 })
+})
+
+test('a lasting error is reported, and a refusal is not retried', async () => {
+  const [down, refused] = await Promise.all([download([503]), download([403])])
+
+  expect(down).toMatchObject({ error: 'the download link answered HTTP 503', requests: 6 })
+  expect(refused).toMatchObject({ error: 'the download link answered HTTP 403', requests: 1 })
 })
