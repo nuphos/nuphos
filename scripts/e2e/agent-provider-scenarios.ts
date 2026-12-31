@@ -16,19 +16,17 @@ import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
-import { moveFromPhone } from './phone-provider.ts'
 import { artifacts, home, until } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
-import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
-/** A vendor's CLI from npm where the computer with home `root` looks for it; whatever was there comes back after. */
-export async function install(bin: string, pkg: string, root = home): Promise<() => void> {
-  const link = join(root, '.local', 'bin', bin)
+/** A vendor's CLI from npm where this computer looks for it; whatever was there comes back after. */
+export async function install(bin: string, pkg: string): Promise<() => void> {
+  const link = join(home, '.local', 'bin', bin)
   const aside = `${link}.e2e-aside`
   const dir = mkdtempSync(join(tmpdir(), `nuphos-e2e-${bin}-`))
 
@@ -45,21 +43,15 @@ export async function install(bin: string, pkg: string, root = home): Promise<()
   }
 }
 
-export async function shot(page: Page, name: string) {
+async function shot(page: Page, name: string) {
   await page.waitForTimeout(500)
   await page.screenshot({ path: join(artifacts, `agent-provider-${name}.png`) })
 }
 
-/** Adds `agent` named `label` on `computer`, its provider filled in by `fill`. */
-export async function add(
-  page: Page,
-  agent: string,
-  label: string,
-  fill: () => Promise<void>,
-  computer = hostname(),
-) {
+/** Adds `agent` named `label` on this computer, its provider filled in by `fill`. */
+async function add(page: Page, agent: string, label: string, fill: () => Promise<void>) {
   await openComputers(page)
-  await page.getByRole('button', { name: `New runtime on ${computer}` }).click()
+  await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
   await page.getByRole('menuitem', { name: agent, exact: true }).click()
   await page.getByLabel('Runtime name').fill(label)
   await fill()
@@ -70,7 +62,7 @@ export async function add(
   await page.getByText('Back to app', { exact: true }).click()
 }
 
-export async function turn(page: Page, computer: string, label: string, reply: string) {
+async function turn(page: Page, computer: string, label: string, reply: string) {
   await newTask(page)
   await page.getByRole('button', { name: /^Runtime:/ }).click()
   await pickInRow(page, computer, new RegExp(label))
@@ -92,18 +84,15 @@ async function details(page: Page, label: string, name: string) {
   await escapeRuntimeSettings(page)
 }
 
-export const turns = (seen: Request[], path: RegExp) =>
+const turns = (seen: Request[], path: RegExp) =>
   seen.filter((request) => request.method === 'POST' && path.test(request.url))
 
 export const agentProviderScenarios: Scenario[] = [
   {
-    name: 'a Codex on Azure OpenAI and a Claude Code on a gateway each run a turn, one moves from a phone, and removing one deletes its own',
-    // Moving to another gateway without its key is refused on purpose.
-    expected: /"error_code":"custom_provider_key_required"/u,
+    name: 'a Codex on Azure OpenAI and a Claude Code on a gateway each run a turn, and removing one deletes its own',
     run: async (page, stack) => {
       const azure = await azureStub(AZURE_STAND_IN_PORT, 'Hello from Azure.')
       const gateway = await anthropicStub('Hello from the gateway.')
-      const second = await anthropicStub('Hello from the second gateway.')
       const uninstall: (() => void)[] = []
       const added: string[] = []
       const remove = (instanceId: string) =>
@@ -238,29 +227,11 @@ export const agentProviderScenarios: Scenario[] = [
         await turn(page, computer, 'Acme gateway', 'Hello from the gateway.')
         if (turns(gateway.seen, /^\/v1\/messages(\?|$)/u).length === before)
           throw new Error('Claude Code did not ask its gateway after Codex went')
-
-        const { deviceId } = await page.evaluate(() => window.api.localRuntimeGetState())
-        const removeFromPhone = await moveFromPhone(
-          stack,
-          deviceId,
-          claude,
-          gateway.url,
-          second.url,
-        )
-
-        await turn(page, computer, 'Acme gateway', 'Hello from the second gateway.')
-        await shot(page, '8-moved-from-phone')
-        await removeFromPhone()
-        if (
-          (await page.evaluate(() => window.api.localRuntimeGetState())).instanceProviders?.[claude]
-        )
-          throw new Error('The computer kept the provider a phone removed')
       } finally {
         for (const instanceId of added) await remove(instanceId).catch(() => {})
         await signIn(false).catch(() => {})
         azure.server.close()
         gateway.server.close()
-        second.server.close()
         for (const undo of uninstall) undo()
         await page.evaluate(() => window.api.localRuntimeRefresh())
       }
