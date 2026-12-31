@@ -139,7 +139,7 @@ export function threadToolModule(
       {
         name: 'send_message_to_thread',
         description:
-          'Send work to a Task; a Task returns its own results with report_task. To message another ' +
+          'Send work to a Task; a Task returns results to its parent with report_task. To message another ' +
           'Bot use channel_create and channel_post. The target keeps its own runtime. status is "started" when an ' +
           'idle thread started a turn now, "queued" when a busy thread will run it as its own turn ' +
           'after the turns ahead of it; neither means the task is done. ' +
