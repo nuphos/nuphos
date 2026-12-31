@@ -315,6 +315,16 @@ class ChannelTest {
         assertEquals("A post already read is not read again", reads, transport.details.size)
     }
 
+    @Test fun aJumpToAPostNewerThanTheKeptCopyReadsTheChatAgain() = runTest {
+        val transport = FakeTransport().apply { history = 60 }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        transport.stamp = "t2"; transport.history = 90
+        session.loadBack("p61")
+        assertTrue("The post added since the last read is there", session.stored.any { it.id == "p61" })
+        assertEquals("One more read, of the usual size", listOf(ChannelSession.TAIL, ChannelSession.TAIL), transport.details)
+    }
+
     @Test fun aJumpToAPostThatIsGoneOrCannotBeReadLeavesTheChat() = runTest {
         val transport = FakeTransport().apply { history = 500 }
         val session = ChannelSession("team", "chat-release", "Chat", transport)

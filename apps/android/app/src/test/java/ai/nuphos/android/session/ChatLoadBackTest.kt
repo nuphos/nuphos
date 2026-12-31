@@ -56,6 +56,16 @@ class ChatLoadBackTest {
         assertTrue("and the older one stays", session.has("m1300"))
     }
 
+    @Test fun aLoadedChatReadsAgainForAMessageNewerThanItsCopy() = runTest {
+        stored = 50
+        val session = session()
+        session.load()
+        stored = 52
+        session.loadBack("m50")
+        assertTrue("the message added since the last read is there", session.has("m50"))
+        assertEquals("the usual read has it", emptyList<Int>(), backs)
+    }
+
     @Test fun aMessageThatIsGoneOrCannotBeReadOpensTheChatWithNoError() = runTest {
         val gone = session()
         gone.load(reaching = "deleted")

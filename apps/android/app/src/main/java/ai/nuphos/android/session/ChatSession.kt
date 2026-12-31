@@ -484,15 +484,15 @@ class ChatSession(
     }
 
     /**
-     * Reads further back for a message not in the transcript as read. Only between turns: a running
+     * Reads again, then further back, for a message not in the transcript as read. Only between turns: a running
      * turn holds its place in the list. One that is gone or cannot be read leaves the transcript as it was.
      */
     suspend fun loadBack(messageId: String) {
-        if (!hasAiAccess || needsLoad || loadError != null || !idle || movingAgent || has(messageId) || baseIndex == 0) return
+        if (!hasAiAccess || needsLoad || loadError != null || !idle || movingAgent || has(messageId)) return
         val generation = transportGeneration
         val short = try { readTranscriptDetail() } catch (e: CancellationException) { throw e } catch (_: Exception) { return }
         val detail = reachingBack(short, messageId)
-        if (detail === short || generation != transportGeneration || !hasAiAccess || !idle || movingAgent) return
+        if (!detail.messages.has(messageId) || generation != transportGeneration || !hasAiAccess || !idle || movingAgent) return
         val first = detail.messagesFirstIndex ?: 0
         // Messages here the server has not stored yet stay.
         if (!isNative && first + detail.messages.size < baseIndex + messages.size) return

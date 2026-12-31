@@ -454,12 +454,17 @@ class ChannelSession(
     /** The server holds messages older than the ones read. */
     private var hasEarlier = false
 
-    /** Reads further back for a post not among the ones read; one that is gone or cannot be read leaves the chat as it was. */
+    /**
+     * Reads the chat again for a post not among the ones read, then further back. One that is gone or cannot be read
+     * leaves the chat as it was.
+     */
     suspend fun loadBack(postId: String) {
-        if (stored.any { it.id == postId } || !hasEarlier) return
+        fun found() = stored.any { it.id == postId }
+        if (!found()) refresh(force = true)
+        if (found() || !hasEarlier) return
         tail = MAX_TAIL
         refresh(force = true)
-        if (stored.none { it.id == postId }) tail = TAIL
+        if (!found()) tail = TAIL
     }
 
     /**

@@ -70,11 +70,14 @@ class ChannelOpenedAtMessageFixtureDeviceTest {
 
     /** The chat has one more post, "Review note 61". */
     @Volatile private var newer = false
+    /** How many posts the chat has. */
+    @Volatile private var total = 60
+    private val count get() = if (newer) 61 else total
 
     private fun posts(count: Int) = (1..count).joinToString(",") { i ->
         """{"id":"p$i","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"maya","displayName":"Maya Chen"},"sentAt":"2026-11-03T${if (i > 60) "10" else "09"}:${((i - 1) % 60).toString().padStart(2, '0')}:00Z"},"parts":[{"type":"text","text":"Review note $i"}]}"""
     }
-    private fun detail(count: Int = if (newer) 61 else 60) = """{"kind":"channel","title":"design-review","transcriptUpdatedAt":"t$count","messageCount":$count,"activitySeq":$count,"readSeq":1,"messages":[${posts(count)}]}"""
+    private fun detail(count: Int = this.count) = """{"kind":"channel","title":"design-review","transcriptUpdatedAt":"t$count","messageCount":$count,"activitySeq":$count,"readSeq":1,"messages":[${posts(count)}]}"""
 
     @Before fun before() {
         val target = inst.targetContext
@@ -87,7 +90,7 @@ class ChannelOpenedAtMessageFixtureDeviceTest {
             val request = chain.request()
             val path = request.url.encodedPath
             val body = when {
-                path.endsWith("/agent/conversations/chat-a/read") -> { sent(request); val seq = if (newer) 61 else 60; """{"activitySeq":$seq,"readSeq":$seq,"unread":false}""" }
+                path.endsWith("/agent/conversations/chat-a/read") -> { sent(request); val seq = count; """{"activitySeq":$seq,"readSeq":$seq,"unread":false}""" }
                 path.endsWith("/agent/conversations/chat-a") -> {
                     if (request.url.queryParameter("tail") != "1") { fullReads.incrementAndGet(); held.await(20, TimeUnit.SECONDS) }
                     detail()
@@ -177,13 +180,13 @@ class ChannelOpenedAtMessageFixtureDeviceTest {
     }
 
     /** Marked once, up to its newest activity, and not again by the next poll. */
-    private fun assertReadOnce() {
+    private fun assertReadOnce(seq: Int = 60) {
         val end = System.nanoTime() + 12_000_000_000
         while (marked.get() == 0 && System.nanoTime() < end) { compose.waitForIdle(); Thread.sleep(50) }
         Thread.sleep(5_000)
         compose.waitForIdle()
         val markers = history.toList().filter { "read marker" in it }.map { it.substringAfter("read marker ") }
-        assertEquals("Read markers sent: $history", listOf("1: seq 60"), markers)
+        assertEquals("Read markers sent: $history", listOf("1: seq $seq"), markers)
     }
 
     @Test fun openedAtAnOlderMessageItIsReadOnceTheNewestIsOnScreen() {
@@ -195,6 +198,30 @@ class ChannelOpenedAtMessageFixtureDeviceTest {
         compose.onNodeWithContentDescription("Scroll to latest").performClick()
         waitFor("Review note 60")
         assertReadOnce()
+    }
+
+    /** The copy this launch kept ends before the message. The chat's next read is held until the screen has settled. */
+    @Test fun aChatAlreadyReadOpensAtANewerMessageAndStaysUnread() {
+        show()
+        open()
+        waitFor("Review note 60")
+        assertReadOnce()
+        compose.runOnIdle { nav.popBackStack() }
+        waitFor("The Inbox")
+        history.clear(); marked.set(0)
+        total = 90
+        held = CountDownLatch(1)
+        val before = fullReads.get()
+        open(at = "p62")
+        compose.waitUntil(12_000) { fullReads.get() > before }
+        compose.waitForIdle()
+        held.countDown()
+        assertStaysUnread()
+        waitFor("Review note 62")
+        note("scroll to latest")
+        compose.onNodeWithContentDescription("Scroll to latest").performClick()
+        waitFor("Review note 90")
+        assertReadOnce(seq = 90)
     }
 
     @Test fun openedAsUsualItIsReadAtOnce() {
