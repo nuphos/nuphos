@@ -129,10 +129,6 @@ export async function serializeConversationList<T extends ListedConversation>(
             liveAttachment(conversation as unknown as Pick<AgentConversation, 'claudeCodePreview'>)
               ?.openabSessionId,
         ),
-      ).then((states) =>
-        Promise.all(
-          states.map(async (state, i) => state && withoutResentFailure(state, conversations[i]!)),
-        ),
       )
     : Promise.resolve(conversations.map(() => null))
   // A stored idle or dormant snapshot already says no run is live.
@@ -173,7 +169,16 @@ export async function serializeConversationList<T extends ListedConversation>(
   const bots = conversations.filter(
     (conversation) => conversation.avatar && conversation.kind !== 'channel',
   )
-  const [desktops, faces, answering, lastMessages, runtimes, holds] = await Promise.all([
+  const [states, desktops, faces, answering, lastMessages, runtimes, holds] = await Promise.all([
+    // A forgotten failure is filled in first: a queued retry clears it like any other.
+    Promise.all(
+      conversations.map(async (conversation, i) => {
+        const state =
+          runtimeStates[i] ?? (activeRuns[i] ? null : forgottenFailureState(conversation))
+
+        return state && withoutResentFailure(state, conversation)
+      }),
+    ),
     Promise.all(conversations.map((conversation) => sessionDesktops(conversation))),
     Promise.all(
       conversations.map((conversation) =>
@@ -206,10 +211,7 @@ export async function serializeConversationList<T extends ListedConversation>(
     const run = activeRuns[index]
     const runtimeState = withRunChannels(
       withDesktops(
-        restingRuntimeState(
-          runtimeStates[index] ?? (run ? null : forgottenFailureState(conversation)),
-          Boolean(run),
-        ),
+        restingRuntimeState(states[index], Boolean(run)),
         desktops[index] ?? { tools: [], canOpen: false },
       ),
       run,
