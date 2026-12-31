@@ -8,6 +8,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Table } from '../components/Table'
 import { toast } from '../components/ui/toast'
 import { UiIcon } from '../components/ui/ui-icon'
+import { useTeamRole } from '../hooks/useTeamRole'
 import { useToolbarPrimaryAction } from '../hooks/useToolbarPrimaryAction'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
@@ -56,6 +57,9 @@ export function ArchitectureView({
   const [creating, setCreating] = useState(false)
   const [menu, setMenu] = useState<{ row: DiagramSummary; x: number; y: number } | null>(null)
   const { isActive } = useWorkspaceTab()
+  const role = useTeamRole(teamId)
+  // The backend refuses a Viewer's create, rename and delete.
+  const canEdit = role !== undefined && role !== 'VIEWER'
 
   async function createDiagram() {
     setCreating(true)
@@ -74,7 +78,7 @@ export function ArchitectureView({
   // into a diagram, or while this is a keep-alive'd background tab). Creating and
   // opening both live here now, not in App.
   useToolbarPrimaryAction(
-    isActive && !openDiagramId ? t('New diagram') : null,
+    canEdit && isActive && !openDiagramId ? t('New diagram') : null,
     () => void createDiagram(),
     creating,
   )
@@ -238,12 +242,16 @@ export function ArchitectureView({
           description={t(
             'Architecture diagrams map how your systems connect. Create one from scratch, or let Nuphos chart your systems.',
           )}
-          primaryAction={{
-            label: t('New diagram'),
-            icon: Plus,
-            onClick: () => void createDiagram(),
-            disabled: creating,
-          }}
+          primaryAction={
+            canEdit
+              ? {
+                  label: t('New diagram'),
+                  icon: Plus,
+                  onClick: () => void createDiagram(),
+                  disabled: creating,
+                }
+              : undefined
+          }
           agentAction={{
             label: t('Map my system for me'),
             prompt: t(
@@ -258,7 +266,9 @@ export function ArchitectureView({
           rows={visible}
           rowKey={(d) => d.id}
           onPrimaryAction={(d) => onOpenDiagram?.(d.id, d.name)}
-          onRowContextMenu={(row, e) => setMenu({ row, x: e.clientX, y: e.clientY })}
+          onRowContextMenu={
+            canEdit ? (row, e) => setMenu({ row, x: e.clientX, y: e.clientY }) : undefined
+          }
           storageKey="architecture-diagrams"
           defaultSort={{ key: 'updated', dir: 'desc' }}
           loading={listLoading}
