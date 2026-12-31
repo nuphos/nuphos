@@ -79,6 +79,7 @@ let answer = 42
 
 [Guide](https://example.invalid/guide)
 """.toByteArray()
+            "large" -> ByteArray((1 shl 20) - 1) { 65 }
             "invalid" -> byteArrayOf(-1)
             else -> images[name] ?: ByteArray(16)
         }
@@ -268,7 +269,11 @@ let answer = 42
     }
 
     @Test fun markdownFilesPreviewAndKeepSaveAvailable() {
-        groups["docs"] = listOf(file("guide", "guide.MD", "text/markdown"), file("invalid", "bad.md", "text/plain"))
+        groups["docs"] = listOf(
+            file("guide", "guide.MD", "text/markdown"),
+            file("invalid", "bad.md", "text/plain"),
+            file("large", "large.md", "text/markdown"),
+        )
         render(listOf(post("docs", 0, "Files", downloads = listOf("docs"))))
         fun waitFor(label: String) {
             compose.waitUntil(10_000) {
@@ -276,17 +281,27 @@ let answer = 42
             }
         }
         waitFor("guide.MD")
-        compose.onNodeWithText("guide.MD").performClick()
+        val chip = compose.onNodeWithText("guide.MD")
+        val action = androidx.compose.ui.semantics.SemanticsActions.OnClick
+        chip
+            .assert(SemanticsMatcher("Opens the document") { it.config[action].label == "Open guide.MD" })
+        chip.performClick()
         waitFor("Project notes")
         waitFor("Reader")
         waitFor("answer")
         waitFor("Guide")
         compose.onNodeWithContentDescription("Save guide.MD").assertExists()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300, 3_000)
         shot("markdown-preview")
         compose.onNodeWithContentDescription("Close").performClick()
         compose.onNodeWithText("bad.md").performClick()
         waitFor("Preview unavailable")
         compose.onNodeWithContentDescription("Save bad.md").assertExists()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300, 3_000)
         shot("markdown-unavailable")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("large.md").performClick()
+        waitFor("Preview unavailable")
+        compose.onNodeWithContentDescription("Save large.md").assertExists()
     }
 }

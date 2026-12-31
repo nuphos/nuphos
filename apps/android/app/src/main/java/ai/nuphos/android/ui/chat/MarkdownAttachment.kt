@@ -25,6 +25,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import ai.nuphos.android.ui.theme.LocalDarkTheme
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
@@ -40,7 +44,7 @@ internal fun isDocumentWebLink(raw: String): Boolean = runCatching {
     !uri.host.isNullOrEmpty() && uri.scheme?.lowercase() in setOf("http", "https")
 }.getOrDefault(false)
 
-internal const val PREVIEW_LIMIT = 1 shl 20
+internal const val PREVIEW_LIMIT = 32 * 1024
 
 internal class PreviewBuffer : ByteArrayOutputStream() {
     var exceeded = false
@@ -92,7 +96,18 @@ internal fun MarkdownAttachment(
                 R.string.md_unavailable else R.string.composer_attachments_unavailable
         }
     }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = LocalView.current
+        val window = (view.parent as? DialogWindowProvider)?.window
+        val dark = LocalDarkTheme.current
+        SideEffect {
+            window?.let {
+                WindowCompat.getInsetsController(it, view).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+        }
         Column(Modifier.fillMaxSize().background(NuphosTheme.colors.canvas).navigationBarsPadding()) {
             NuphosTopBar(
                 title = file.fileName,

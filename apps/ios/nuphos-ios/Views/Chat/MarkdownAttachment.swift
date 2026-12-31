@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum MarkdownAttachment {
-    nonisolated static let limit = 1 << 20
+    nonisolated static let limit = 32 * 1024
 
     static func accepts(_ file: TransferDownloadGroup.File) -> Bool {
         !file.isImage && !file.isVideo && file.fileName.lowercased().hasSuffix(".md")
@@ -45,6 +45,8 @@ struct MarkdownAttachmentSheet: View {
                 if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     ScrollView {
                         AssistantMarkdown(text: text, onLink: open, attachmentDocument: true)
+                            .environment(\.addReaction, nil)
+                            .environment(\.readAloud, nil)
                             .frame(maxWidth: .infinity, alignment: .leading).padding()
                     }
                 } else if let local {

@@ -50,6 +50,15 @@ final class ReplyFilesUITests: XCTestCase {
         }
     }
 
+    func testLargeMarkdownKeepsShare() throws {
+        let app = try launch(document: "large.md")
+        let file = app.buttons["Open large.md"]
+        XCTAssertTrue(file.waitForExistence(timeout: 20))
+        file.tap()
+        XCTAssertTrue(app.staticTexts["Preview unavailable"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Share"].firstMatch.exists)
+    }
+
     func testInvalidMarkdownKeepsShare() throws {
         let app = try launch(document: "bad.md")
         let file = app.buttons["Open bad.md"]
@@ -75,7 +84,10 @@ final class ReplyFilesUITests: XCTestCase {
             ["id": "f-\(name)", "fileName": name, "contentType": type, "status": "ready", "downloadUrl": link]
         }
         let sample = fixtures.appending(path: "reader-fixture.md")
-        if document != nil {
+        if document == "large.md" {
+            try Data(repeating: 65, count: (1 << 20) - 1).write(to: sample)
+            addTeardownBlock { try? FileManager.default.removeItem(at: sample) }
+        } else if document != nil {
             try """
             # Project notes
 

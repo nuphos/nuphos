@@ -282,7 +282,7 @@ internal fun ChannelFiles(
         }
         var reading by remember(ids) { mutableStateOf<PostFile?>(null) }
         files.others.forEach { file ->
-            Chip(file.file.fileName, busy == file.key, enabled = idle) {
+            Chip(file.file.fileName, busy == file.key, enabled = idle, opens = file.file.isMarkdown) {
                 if (file.file.isMarkdown) reading = file else download(file)
             }
         }
@@ -373,9 +373,11 @@ private fun Referenced(refs: AttachmentRefState?, ref: AttachmentRef?, load: Ima
 }
 
 @Composable
-private fun Chip(name: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun Chip(name: String, busy: Boolean, enabled: Boolean, opens: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        .clickable(enabled = enabled, onClickLabel = stringResource(R.string.chats_file_save, name), onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        .clickable(enabled = enabled, onClickLabel = stringResource(
+            if (opens) R.string.chats_file_open else R.string.chats_file_save, name,
+        ), onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (busy) NuphosSpinner(Modifier.size(16.dp))
         else Icon(Icons.Outlined.InsertDriveFile, null, Modifier.size(18.dp))
