@@ -1265,9 +1265,9 @@ final class InboxUITests: XCTestCase {
         openQuestion(question)
     }
 
-    private func expectWords(_ text: String, in field: XCUIElement? = nil, _ message: String) {
+    private func expectWords(_ text: String, in field: XCUIElement? = nil, _ message: String, timeout: TimeInterval = 10) {
         let holds = expectation(for: NSPredicate(format: "exists == true AND value == %@", text), evaluatedWith: field ?? words)
-        XCTAssertEqual(XCTWaiter.wait(for: [holds], timeout: 10), .completed, message)
+        XCTAssertEqual(XCTWaiter.wait(for: [holds], timeout: timeout), .completed, message)
     }
 
     private func answersSent() -> Int {
@@ -1569,7 +1569,7 @@ final class InboxUITests: XCTestCase {
 
     /// A multi-select's Send waits for the take: what was typed is not sent without what is being said.
     func testAMultiSelectWaitsForItsDictation() throws {
-        voice(says: said("the freeze ends", after: 6000))
+        voice(says: said("the freeze ends", after: takeDelay))
         try openForVoice([InboxUITests.row(
             "agent-rollout", "Rollout plan",
             ["id": "q-today", "category": "preference", "question": "Which regions ship today?",
@@ -1583,7 +1583,7 @@ final class InboxUITests: XCTestCase {
     /// Several questions wait for the take too: the wide form's Send, once every question is
     /// answered, and on iPhone, which asks them one at a time, the Next that leaves the question.
     func testSeveralQuestionsWaitForTheirDictation() throws {
-        voice(says: said("the freeze ends", after: 6000))
+        voice(says: said("the freeze ends", after: takeDelay))
         try openForVoice([InboxUITests.row(
             "agent-ops", "Release ops",
             ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
@@ -1655,6 +1655,10 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
     }
 
+    /// Long enough that the take is still being transcribed after the tap on the footer's button and
+    /// the check that follows it, which a slow simulator can stretch past 10 s.
+    private let takeDelay = 20_000
+
     /// On an open question: types under the first "Other…", records, and taps the footer's button while
     /// it records and while it is transcribed. Then the take is cancelled, the next one kept, and the
     /// button tapped.
@@ -1686,7 +1690,7 @@ final class InboxUITests: XCTestCase {
         place.tap()
         XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before Send was tapped")
         XCTAssertFalse(send.isEnabled, "Send can be tapped while a take is transcribed")
-        expectWords("Wait until the freeze ends", "What was said did not join what was typed")
+        expectWords("Wait until the freeze ends", "What was said did not join what was typed", timeout: 30)
         XCTAssertEqual(answersSent(), 0, "Send left out what was being transcribed")
         XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Send stays off after the take")
         shot("voice-\(name)-send-ready")
