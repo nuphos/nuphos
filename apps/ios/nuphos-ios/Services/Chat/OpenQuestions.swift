@@ -59,11 +59,11 @@ final class OpenQuestions {
 
     /// Every open question: the listing, less what was answered here. A chat shows them all.
     var list: [BotQuestion] { listed.filter { !answered.contains($0.id) } }
-    /// What the Inbox lists and its badge counts: those not snoozed. One whose time passes is back
-    /// with the next listing.
-    var waiting: [BotQuestion] { BotQuestions.inbox(list, now: .now) }
+    /// What the Inbox lists and its badge counts: those not snoozed, one per computer screen. One whose
+    /// time passes is back with the next listing.
+    var waiting: [BotQuestion] { BotQuestions.inbox(listed, answered: answered, now: .now) }
     /// The Inbox's Snoozed section, soonest back first.
-    var snoozed: [BotQuestion] { BotQuestions.inbox(list, now: .now, snoozed: true) }
+    var snoozed: [BotQuestion] { BotQuestions.inbox(listed, answered: answered, now: .now, snoozed: true) }
 
     /// The question open beside the list, or pushed over it on iPhone.
     var selected: String?

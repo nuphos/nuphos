@@ -25,6 +25,7 @@ import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
 import type { AgentConversation } from './db'
+import type { LostPrompt } from './lost-turn'
 import type { PendingUserMessage } from './pending-messages'
 import type { UIMessage } from 'ai'
 
@@ -100,6 +101,7 @@ export async function runTurn(
 ): Promise<string | undefined> {
   let taken = pending
   let started = false
+  const lost: LostPrompt[] = []
   let unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined
 
   try {
@@ -158,6 +160,7 @@ export async function runTurn(
         ...(fresh.every((message) => triggerIdOf(message)) ? { triggerWoken: true } : {}),
         ...(!fresh.some(isHumanWake) ? { internalWoken: true } : {}),
         clientResendsRefusal: true,
+        onPromptLost: (prompt) => lost.push(prompt),
         // An answer keeps its own wait, with its question (#3055).
         ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
         ...(data.trigger ? { trigger: data.trigger } : {}),
@@ -192,7 +195,7 @@ export async function runTurn(
     await recordFiresRan(fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
     if (outcome.finishReason?.startsWith('connection-lost'))
-      void reportIfRestarted(target, data, fresh, unmarkRead, outcome.finishReason)
+      void reportIfRestarted(target, data, fresh, unmarkRead, outcome.finishReason, lost[0])
 
     return outcome.finishReason
   } catch (error) {
@@ -213,13 +216,14 @@ async function reportIfRestarted(
   messages: PendingUserMessage[],
   unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined,
   finishReason: string,
+  lost?: LostPrompt,
 ): Promise<void> {
   try {
-    const reason = await lostTurn(data)
+    const reason = await lostTurn({ ...data, lost })
 
     if (!reason) return
     const ranTools = finishReason !== 'connection-lost'
-    const told = await settleLostTurn(data, messages, { reason, ranTools, unmarkRead })
+    const told = await settleLostTurn(data, messages, { reason, ranTools, unmarkRead, lost })
 
     await reportUndelivered(data, told, reason)
     await remindAfterLoss(reason, target, messages, startConversationTurn)

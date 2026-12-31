@@ -22,6 +22,7 @@ final class AuthSession {
             switch state {
             case .signedIn(let user):
                 Analytics.shared.identify(user)
+                reportUsageData()
                 if aiConsentAccepted, let version = aiConsentVersion {
                     LaunchCache.write(LaunchCache.User(user: user, aiConsentVersion: version))
                 }
@@ -30,6 +31,17 @@ final class AuthSession {
             }
         }
     }
+    /// Sent on every sign-in and launch too, so a choice made earlier or offline arrives.
+    /// Reports go one at a time, each reading the choice as it is sent, so the newest one lands last.
+    func reportUsageData() {
+        usageReport = Task { [previous = usageReport] in
+            await previous?.value
+            guard let token, let choice = Analytics.shared.usageDataChoice else { return }
+            await AccountAPI.setUsageData(choice.send, deviceID: choice.deviceID, token: token)
+        }
+    }
+    private var usageReport: Task<Void, Never>?
+
     private(set) var sharingLoginID: UUID?
     private(set) var token: String?
     private(set) var aiConsentAccepted = false {
@@ -398,7 +410,7 @@ final class AuthSession {
             aiConsentVersion = result.version
             aiConsentAccepted = result.accepted
             // Turned off on another device. A notice not agreed to yet, as after an update, keeps the drafts.
-            if before, !result.accepted { clearLocalData() }
+            if !result.accepted, before || result.declined == true { clearLocalData() }
         } catch { if generation == expected, !Task.isCancelled { aiConsentError = error.localizedDescription } }
     }
 

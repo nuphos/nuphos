@@ -64,6 +64,7 @@ enum SSEClient {
                     guard (200..<300).contains(http.statusCode) else {
                         var text = Data()
                         for try await chunk in body.chunks { text += chunk; if text.count > 4000 { break } }
+                        await TeamTextTransport.checkNotice(http.statusCode, text)
                         let message = String(decoding: text, as: UTF8.self)
                         throw Failure.badStatus(http.statusCode, body: message.isEmpty ? nil : message)
                     }

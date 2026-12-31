@@ -206,17 +206,20 @@ export async function handleOpenAbPermissionRequest(
       sessionId: args.conversationId,
     })
 
+    // Analytics gets no user ids beyond its distinctId; the log keeps them.
     const properties = {
       session_id: args.conversationId,
-      conversation_owner_user_id: conversationOwnerUserId,
-      active_actor_user_id: args.userId,
       tool_call_id: toolCallId,
       superseded_count: superseded,
       source: 'openab_permission_bridge',
       race_order: 'message_before_permission',
     }
 
-    logEvent('info', 'agent.permission.superseded_by_user_message', properties)
+    logEvent('info', 'agent.permission.superseded_by_user_message', {
+      ...properties,
+      conversation_owner_user_id: conversationOwnerUserId,
+      active_actor_user_id: args.userId,
+    })
     capture('agent_permission_superseded_by_user_message', {
       distinctId: args.userId,
       properties,

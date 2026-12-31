@@ -34,17 +34,16 @@ async function supersedeBlockedPermission(
   })
 
   if (superseded === 0) return
-  const properties = {
-    session_id: args.sessionId,
+  // Analytics gets no user ids beyond its distinctId; the log keeps them.
+  const properties = { session_id: args.sessionId, superseded_count: superseded, source: 'slack' }
+
+  logEvent('info', 'agent.permission.superseded_by_user_message', {
+    ...properties,
     conversation_owner_user_id: args.userId,
     active_actor_user_id: activeActorUserId,
     incoming_actor_user_id: args.actorUserId,
-    superseded_count: superseded,
-    source: 'slack',
     metadata: args.actorUserId ? await createMessageMetadata(args.actorUserId, 'slack') : undefined,
-  }
-
-  logEvent('info', 'agent.permission.superseded_by_user_message', properties)
+  })
   capture('agent_permission_superseded_by_user_message', {
     distinctId: args.actorUserId ?? args.userId,
     properties,

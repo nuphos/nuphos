@@ -149,8 +149,15 @@ enum BotQuestions {
     }
 
     /// The Inbox's questions at `now`: those not snoozed past it; with `snoozed`, only those, soonest back first.
-    static func inbox(_ list: [BotQuestion], now: Date, snoozed: Bool = false) -> [BotQuestion] {
-        let picked = list.filter { $0.request.isSnoozed(at: now) == snoozed }
+    /// One card per computer screen, as Desktop lists: the oldest in `list`, whose answer answers the rest.
+    /// It is picked before `answered` and snoozed ones leave, so a newer card never takes its place.
+    static func inbox(_ list: [BotQuestion], answered: Set<String> = [], now: Date, snoozed: Bool = false) -> [BotQuestion] {
+        var screens = Set<String>()
+        let cards = list.filter { question in
+            guard let desktop = question.request.desktop else { return true }
+            return screens.insert("\(desktop.deviceId):\(desktop.display)").inserted
+        }
+        let picked = cards.filter { !answered.contains($0.id) && $0.request.isSnoozed(at: now) == snoozed }
         return snoozed ? picked.sorted { $0.snoozedDate! < $1.snoozedDate! } : picked
     }
 
