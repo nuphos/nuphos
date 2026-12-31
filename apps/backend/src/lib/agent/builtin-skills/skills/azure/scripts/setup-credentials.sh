@@ -34,6 +34,9 @@ if [ "$#" -lt 2 ]; then usage; fi
 team_id="$1"
 account_id="$2"
 
+# A failed run must not leave an earlier account's token to be sourced.
+rm -f "$HOME/.azure/nuphos.env"
+
 if [ -z "${NUPHOS_TOKEN:-}" ]; then
   echo "NUPHOS_TOKEN is not set in this sandbox" >&2
   exit 1
@@ -103,7 +106,6 @@ if not (isinstance(token, str) and token and isinstance(subscription_id, str) an
     raise SystemExit("credentials response must contain non-empty accessToken and subscriptionId")
 
 fd = os.open(sys.argv[2], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-os.fchmod(fd, 0o600)
 with os.fdopen(fd, "w", encoding="utf-8") as f:
     f.write(f"export AZURE_ACCESS_TOKEN={shlex.quote(token)}\n")
     f.write(f"export AZURE_SUBSCRIPTION_ID={shlex.quote(subscription_id)}\n")

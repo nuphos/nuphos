@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -25,16 +33,18 @@ printf 200
     )
     chmodSync(curl, 0o755)
 
-    // eslint-disable-next-line sonarjs/no-os-command-from-path
-    const run = spawnSync('bash', [script, 'team', 'account'], {
-      env: {
-        PATH: `${home}:${process.env.PATH ?? ''}`,
-        HOME: home,
-        NUPHOS_TOKEN: 'fake',
-        NUPHOS_BACKEND_URL: 'https://backend.invalid',
-      },
-      encoding: 'utf8',
-    })
+    const setup = () =>
+      // eslint-disable-next-line sonarjs/no-os-command-from-path
+      spawnSync('bash', [script, 'team', 'account'], {
+        env: {
+          PATH: `${home}:${process.env.PATH ?? ''}`,
+          HOME: home,
+          NUPHOS_TOKEN: 'fake',
+          NUPHOS_BACKEND_URL: 'https://backend.invalid',
+        },
+        encoding: 'utf8',
+      })
+    const run = setup()
     const envFile = path.join(home, '.azure', 'nuphos.env')
 
     expect(run.status).toBe(0)
@@ -43,6 +53,10 @@ printf 200
     expect(readFileSync(envFile, 'utf8')).toBe(
       'export AZURE_ACCESS_TOKEN=fake-token\nexport AZURE_SUBSCRIPTION_ID=fake-sub\n',
     )
+
+    writeFileSync(curl, '#!/usr/bin/env bash\ncat >/dev/null\nprintf 403\n')
+    expect(setup().status).not.toBe(0)
+    expect(existsSync(envFile)).toBe(false)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
