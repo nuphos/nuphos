@@ -1,5 +1,5 @@
 // #7289: what every row of the runtime menu has to keep, whatever its name, badge and usage are.
-import { check } from './runtime-usage-rows.ts'
+import { check } from './channel/runtime-usage-rows.ts'
 
 import type { Locator } from 'playwright-core'
 

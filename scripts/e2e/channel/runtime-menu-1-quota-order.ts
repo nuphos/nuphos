@@ -2,10 +2,10 @@
 // ends the list with the used-up ones in their own group. Picking one moves its check and no row.
 import { computerWithUsage } from '../channel-helpers.ts'
 import { artifacts } from '../processes.ts'
+import { checkFit } from '../runtime-menu-fit.ts'
 import { newTask, pickInRow } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
-import { checkFit } from './runtime-menu-fit.ts'
 import { check, labelStyle, modelLabelStyle } from './runtime-usage-rows.ts'
 
 import type { Scenario } from '../ui.ts'

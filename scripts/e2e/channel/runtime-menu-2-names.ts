@@ -6,11 +6,11 @@ import { install } from '../agent-provider-scenarios.ts'
 import { appDeviceId } from '../backend-log.ts'
 import { computerWithUsage } from '../channel-helpers.ts'
 import { artifacts, until } from '../processes.ts'
+import { checkFit } from '../runtime-menu-fit.ts'
 import { newTask, pickInRow } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
 import { closeMenus, openSubmenu, settled, theme } from './runtime-menu-1-quota-order.ts'
-import { checkFit } from './runtime-menu-fit.ts'
 import { check } from './runtime-usage-rows.ts'
 
 import type { Scenario } from '../ui.ts'
