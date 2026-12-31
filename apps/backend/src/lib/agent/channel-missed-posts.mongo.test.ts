@@ -4,9 +4,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { closeDb, connectDb, db } from '@/lib/db'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { forgetAuthRefusal, noteTurnSignIn } from '@/lib/claude-code-preview/runtime-auth-refusal'
-import { closeDb, connectDb, db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 
@@ -69,7 +69,7 @@ useChannelChat({
             -32603,
           ),
         ),
-      ).catch(() => {})
+      ).catch(() => undefined)
     // Every turn of it fails as too long, and the post stays unread.
     if (sessionId === TOO_LONG)
       await noteReplyFailed(
@@ -281,7 +281,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
         ],
       },
     })
-    await forgetAuthRefusal(AIR)
+    await forgetAuthRefusal(TEAM, AIR)
     await closeDb()
   })
 
@@ -352,7 +352,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
     expect(woken).toEqual(SIGNED_OUT)
 
     woken.length = 0
-    await forgetAuthRefusal(AIR)
+    await forgetAuthRefusal(TEAM, AIR)
     await reconnect()
 
     expect(woken).toEqual(SIGNED_OUT)
