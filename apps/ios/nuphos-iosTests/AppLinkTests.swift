@@ -25,6 +25,12 @@ enum AppLinkTests {
             #expect(route(link) == .plan(PlanLink.Target(teamId: team, planId: "42")), Comment(rawValue: link))
         }
         #expect(route("/teams/\(team)/agent/\(child)") == .session(teamId: team, sessionId: child))
+        let board = "https://nuphos.ai/teams/\(team)/boards/69e989027ab63e8d6a0ffcb7"
+        for link in [board, handoff(board), "/teams/\(team)/boards/69e989027ab63e8d6a0ffcb7"] {
+            #expect(route(link) == .board(.init(teamId: team, boardId: "69e989027ab63e8d6a0ffcb7")), Comment(rawValue: link))
+        }
+        #expect(route("https://nuphos.ai/teams/\(team)/boards") == nil)
+        #expect(route("https://evil.com/teams/\(team)/boards/1") == nil)
         // The Live Activity's own link outside its rows opens the conversation list.
         #expect(route(SessionLink.conversations.absoluteString) == .conversations)
 
