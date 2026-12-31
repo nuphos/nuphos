@@ -164,13 +164,14 @@ internal fun ChannelFiles(
             finally { file.delete() }
         }
     }
-    // Each group is read on its own, so one that is gone never hides the others.
+    // Each group is read on its own, so one that is gone never hides the others. A retry doesn't read it again: it can't come back.
     LaunchedEffect(ids, retry) {
         loading = true
         val read = mutableMapOf<String, List<TransferDownloadFile>>()
         val unread = mutableMapOf<String, Boolean>()
         for (upload in groups) {
             val id = upload.groupId
+            if (missing[id] == true) { unread[id] = true; continue }
             try {
                 val group = latestLoad(id)
                 check(latestAllowed())

@@ -102,12 +102,15 @@ let answer = 42
     /** Reads that fail now but may work later. */
     private val unread = mutableSetOf("gD1", "gE1", "gE2")
     /** Expired or removed on the server, by the code it answers with. */
-    private val gone = mapOf("gX1" to "transfer_expired", "gX2" to "transfer_not_found")
+    private val gone = mutableMapOf("gX1" to "transfer_expired", "gX2" to "transfer_not_found")
+    /** How many times each group was asked for. */
+    private val reads = mutableMapOf<String, Int>()
 
     private inner class Transport : ChannelSession.Transport {
         override suspend fun detail(tail: Int): AgentConversationDetail = error("Not read in this fixture")
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup {
+            reads[groupId] = (reads[groupId] ?: 0) + 1
             gone[groupId]?.let { throw ai.nuphos.android.data.NuphosApi.Failure.Http(410, "refused", it) }
             if (groupId in unread) error("Synthetic failed read")
             return TransferDownloadGroup(groupId, "2099-01-01T00:00:00Z", groups.getValue(groupId))
@@ -294,11 +297,17 @@ let answer = 42
     @Test fun retryStaysForAFailedReadBesideAnExpiredUpload() {
         render(listOf(post("x", 0, "Mixed:", uploads = listOf(TransferUpload("gX1", listOf("old-a.png")), TransferUpload("gE1", listOf("old-b.png"))), agent = false)))
         compose.waitUntil(5_000) { count(expired) == 1 && count("Unavailable") == 1 }
+        // The retry fails again, and now the expired file couldn't be read either. It still says expired.
+        gone -= "gX1"; unread += "gX1"
+        compose.onNodeWithText("Retry attachments", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { reads["gE1"] == 2 && count("Retry attachments") == 1 }
+        assertEquals(1, count(expired)); assertEquals(1, count("Unavailable"))
+        assertEquals(1, reads["gX1"])
         unread -= "gE1"; groups["gE1"] = listOf(file("txt", "back.txt", "text/plain"))
         compose.onNodeWithText("Retry attachments", useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { count("back.txt") == 1 }
         assertEquals(1, count(expired)); assertEquals(0, count("Unavailable"))
-        assertEquals(0, count("Retry attachments"))
+        assertEquals(0, count("Retry attachments")); assertEquals(1, reads["gX1"])
     }
 
     @Test fun anAgentsExpiredFilesSaySoOnceWithoutNames() {
