@@ -160,6 +160,105 @@ test('opening a diagram saves nothing, and renaming it still does', async () => 
   await view.unmount()
 })
 
+test('a remote read that lands after an edit does not undo it', async () => {
+  role = 'EDITOR'
+  const { archGetDiagram, archSaveDiagram } = api
+  const sent: string[] = []
+  let reads = 0
+  let answer!: (name: string) => void
+
+  Object.assign(api, {
+    archGetDiagram: () =>
+      new Promise((done) => {
+        reads += 1
+        const updatedAt = `2026-01-02T00:00:0${String(reads)}Z`
+
+        answer = (name) => done({ ...diagram, name, updatedAt })
+      }),
+    archSaveDiagram: async (_team: string, _id: string, patch: { name: string }) => {
+      sent.push(patch.name)
+
+      return { ...diagram, updatedAt: '2026-01-03T00:00:00Z' }
+    },
+  })
+  const nextRead = () => act(() => new Promise((done) => setTimeout(done, 1600)))
+  const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')!.set!
+
+  try {
+    // The read answers before the edit is sent, then after.
+    for (const sentFirst of [false, true]) {
+      const view = await mount(createElement(DiagramCanvas, { teamId: 'team-1', initial: diagram }))
+      const input = view.container.querySelector('input')!
+
+      sent.length = 0
+      await nextRead()
+      await act(async () => {
+        setValue.call(input, 'Renamed')
+        input.dispatchEvent(new dom.Event('input', { bubbles: true }) as never)
+      })
+      if (sentFirst) await afterAutosave()
+      await act(async () => answer('Before the rename'))
+      assert.equal(input.value, 'Renamed')
+      if (!sentFirst) await afterAutosave()
+      assert.deepEqual(sent, ['Renamed'])
+
+      // Polling carries on, and a later external edit still shows.
+      await nextRead()
+      await act(async () => answer('Renamed elsewhere'))
+      assert.equal(input.value, 'Renamed elsewhere')
+      await view.unmount()
+    }
+  } finally {
+    Object.assign(api, { archGetDiagram, archSaveDiagram })
+  }
+}, 20_000)
+
+test('a failed save does not stop later remote changes from showing', async () => {
+  role = 'EDITOR'
+  const { archGetDiagram, archSaveDiagram } = api
+  const sent: string[] = []
+  let remote = diagram
+
+  Object.assign(api, {
+    archGetDiagram: async () => remote,
+    archSaveDiagram: async (_team: string, _id: string, patch: { name: string }) => {
+      sent.push(patch.name)
+      if (sent.length === 1) throw new Error('offline')
+
+      return { ...diagram, updatedAt: '2026-01-03T00:00:00Z' }
+    },
+  })
+  const nextRead = () => act(() => new Promise((done) => setTimeout(done, 1600)))
+  const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')!.set!
+
+  try {
+    const view = await mount(createElement(DiagramCanvas, { teamId: 'team-1', initial: diagram }))
+    const input = view.container.querySelector('input')!
+    const rename = (name: string) =>
+      act(async () => {
+        setValue.call(input, name)
+        input.dispatchEvent(new dom.Event('input', { bubbles: true }) as never)
+      })
+
+    await rename('Unsaved')
+    await afterAutosave()
+    // Nothing newer on the server yet, so the edit stays on the canvas.
+    await nextRead()
+    assert.equal(input.value, 'Unsaved')
+
+    remote = { ...diagram, name: 'Renamed elsewhere', updatedAt: '2026-01-02T00:00:00Z' }
+    await nextRead()
+    assert.equal(input.value, 'Renamed elsewhere')
+
+    await rename('Renamed elsewhere, then here')
+    await afterAutosave()
+    assert.deepEqual(sent, ['Unsaved', 'Renamed elsewhere, then here'])
+    await view.unmount()
+  } finally {
+    Object.assign(api, { archGetDiagram, archSaveDiagram })
+  }
+}, 20_000)
+
 const design = {
   id: 'design-1',
   teamId: 'team-1',
