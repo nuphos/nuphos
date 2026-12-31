@@ -283,11 +283,13 @@ final class AgentStore {
     /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
     var widgetBots: [BotWidgetSnapshot.Bot] {
         guard let team = selectedTeam?.id else { return [] }
+        // The widget lists an end-to-end encrypted team's Bots without a key too: both name them alike.
         let keeps = !TeamKeys.shared.encrypts(team)
         return botsList.compactMap { row in
             guard let bot = bot(of: row) else { return nil }
             return BotWidgetSnapshot.Bot(
-                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
+                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId,
+                name: keeps ? title(of: row) : String(localized: "Bot"),
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
                 lastActiveAt: row.lastActiveAt, lastMessage: keeps ? row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) } : nil,
                 state: pinState(row))

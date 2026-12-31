@@ -337,7 +337,7 @@ class AgentStore(
     val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
         get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()
             // The widget's file outlives the app and shows on the home screen.
-            .map { if (TeamKeys.encrypts(it.teamId)) it.copy(lastMessage = null) else it }
+            .map { if (TeamKeys.encrypts(it.teamId)) it.copy(name = strings.getString(R.string.chats_bot), lastMessage = null) else it }
 
     private val botPins = BotPins(
         scope = {
