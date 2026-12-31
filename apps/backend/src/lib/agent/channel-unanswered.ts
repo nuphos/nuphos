@@ -85,11 +85,7 @@ const wokenBy = (m: Pick<PendingUserMessage, 'source' | 'metadata'>) => {
  * The chat's newest post, past the records of answers to its Tasks' questions: the Task
  * was given those, so they neither wait for the Bot nor hide a post that does.
  */
-async function newestForBot(
-  channelId: string,
-  channel: AgentConversation,
-  botSessionId: string,
-) {
+async function newestForBot(channelId: string, channel: AgentConversation, botSessionId: string) {
   let index = channel.messageCount - 1
 
   for (;;) {

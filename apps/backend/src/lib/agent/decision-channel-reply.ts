@@ -144,9 +144,7 @@ export async function recordInChannel(
         replyTo: { authorName: asker.title || 'Nuphos agent', text: entry.question },
         requestId: request.id,
         askedCard,
-        ...(channel.agentSessionIds?.includes(asker.sessionId)
-          ? {}
-          : { askedBy: asker.sessionId }),
+        ...(channel.agentSessionIds?.includes(asker.sessionId) ? {} : { askedBy: asker.sessionId }),
         ...(answer.answeredIn ? { answeredIn: answer.answeredIn } : {}),
       } satisfies MessageMetadata,
     })),
