@@ -42,17 +42,18 @@ export function EditableTitle({
   value: string
   placeholder: string
   className?: string
-  onChange: (next: string) => void
+  /** Absent: the title is only shown. */
+  onChange?: (next: string) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
 
   if (draft === null) {
     return (
       <span
-        className={clsx('cursor-text truncate', className)}
+        className={clsx('truncate', onChange && 'cursor-text', className)}
         onDoubleClick={(e) => {
           e.stopPropagation()
-          setDraft(value)
+          if (onChange) setDraft(value)
         }}
       >
         {value || placeholder}
@@ -63,7 +64,7 @@ export function EditableTitle({
     const next = draft.trim()
 
     setDraft(null)
-    if (next !== value) onChange(next || placeholder)
+    if (next !== value) onChange?.(next || placeholder)
   }
 
   return (

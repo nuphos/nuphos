@@ -120,6 +120,7 @@ test('Enter that confirms an IME composition keeps the design name open, and the
   const nothing = () => undefined
   const { container, enter, type, unmount } = await mount(
     createElement(Toolbar, {
+      canEdit: true,
       name: 'Onboarding',
       onRename: (name: string) => saved.push(name),
       pages: [],

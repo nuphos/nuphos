@@ -4,6 +4,8 @@ import type { DesignObject, FramePreset } from '../schema'
 
 /** What a node on the canvas can do to the design it is part of. */
 export type DesignCanvasActions = {
+  /** False for a Viewer: nodes then offer nothing that changes the design. */
+  canEdit: boolean
   /** The object being text-edited, and the frame whose page has the pointer. */
   editingId: string | null
   interactiveId: string | null
