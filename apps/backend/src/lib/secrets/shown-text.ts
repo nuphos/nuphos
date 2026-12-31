@@ -1,5 +1,5 @@
 import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
-import { isSealedTitle } from '@/lib/identity/encryption'
+import { isSealedName } from '@/lib/identity/encryption'
 
 import { redactTokenShapes } from './scan'
 
@@ -34,9 +34,12 @@ export async function mapStrings(
 export const shownJson = async (json: string) =>
   JSON.stringify(await mapStrings(JSON.parse(json), shownText))
 
-/** `shownText` for a title, which an encrypted team sends as ciphertext to keep as it is. */
+/**
+ * `shownText` for a title or a card's words, which an encrypted team sends as ciphertext. That is
+ * kept as it is: by chance it can look like a key, and one changed character leaves it unreadable.
+ */
 export const shownTitle = async (title: string) =>
-  isSealedTitle(title) ? title : await shownText(title)
+  isSealedName(title) ? title : await shownText(title)
 
 type QuestionWords = Partial<
   Pick<InputRequest, 'question' | 'body' | 'options' | 'questions' | 'fields' | 'desktop'>
@@ -52,9 +55,9 @@ export async function shownQuestion({
   desktop,
 }: QuestionWords): Promise<QuestionWords> {
   return {
-    ...(question !== undefined && { question: await shownText(question) }),
-    ...(body !== undefined && { body: await shownText(body) }),
-    ...(options && { options: await Promise.all(options.map(shownText)) }),
+    ...(question !== undefined && { question: await shownTitle(question) }),
+    ...(body !== undefined && { body: await shownTitle(body) }),
+    ...(options && { options: await Promise.all(options.map(shownTitle)) }),
     ...(questions && {
       questions: await Promise.all(
         questions.map(async (asked) => ({ ...asked, ...(await shownQuestion(asked)) })),
@@ -62,9 +65,9 @@ export async function shownQuestion({
     }),
     ...(fields && {
       fields: await Promise.all(
-        fields.map(async (field) => ({ ...field, label: await shownText(field.label) })),
+        fields.map(async (field) => ({ ...field, label: await shownTitle(field.label) })),
       ),
     }),
-    ...(desktop && { desktop: { ...desktop, title: await shownText(desktop.title) } }),
+    ...(desktop && { desktop: { ...desktop, title: await shownTitle(desktop.title) } }),
   }
 }

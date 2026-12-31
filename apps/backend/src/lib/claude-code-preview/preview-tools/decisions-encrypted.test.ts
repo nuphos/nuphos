@@ -3,6 +3,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { shownText } from '@/lib/secrets/shown-text'
 import { useDb } from '@/lib/test/doubles/db'
 import { useRedis } from '@/lib/test/doubles/redis'
 
@@ -37,6 +38,8 @@ const call = async (name: string, args: object) =>
       runStreamId: async () => undefined,
     }).handlers(ctx as PreviewToolContext)[name]!({ ...args }),
   )
+// Split, or a scan of this file takes it for a key.
+const KEY_SHAPE = ['-sk', 'Ab3'.repeat(12)].join('-')
 /** A name as long as `text` sealed: the more it says, the longer. */
 const name = (text: string) =>
   `sealed-for:name:e2e1.1.${Buffer.from(text.padEnd(60)).toString('base64url')}`
@@ -44,7 +47,7 @@ const card = {
   label: 'Ask',
   category: 'preference',
   question: name('Where?'),
-  body: name('b'.repeat(8_000)),
+  body: name('Both are open.'),
   options: [name('Here'), name('There')],
 }
 const several = {
@@ -84,12 +87,36 @@ test.each([
 })
 
 test('a card with sealed words is kept as it came', async () => {
-  expect(await call('request_user_decision', { ...card })).not.toContain('"isError":true')
-  expect(updates.join()).toContain(card.body)
+  const body = name('b'.repeat(8_000))
+
+  expect(await call('request_user_decision', { ...card, body })).not.toContain('"isError":true')
+  expect(updates.join()).toContain(body)
   updates.length = 0
   // An app that opens the names draws the questions itself, so the body stays as sealed.
   expect(await call('request_user_decision', several)).not.toContain('"isError":true')
   expect(updates.join()).toContain(`"body":"${several.body}"`)
+})
+
+test('sealed words that look like a key by chance are kept whole', async () => {
+  const words = ['question', 'body', 'option', 'one', 'two', 'pick'].map(
+    (word) => name(word) + KEY_SHAPE,
+  )
+  const [question, body, option, one, two, pick] = words
+
+  expect(await shownText(body!)).toContain('[REDACTED')
+  await call('request_user_decision', {
+    ...card,
+    question,
+    body,
+    options: [option, card.options[1]],
+  })
+  await call('request_user_decision', {
+    ...several,
+    questions: [{ question: one, options: [pick, name('b')] }, { question: two }],
+  })
+  await call('update_user_decision', { requestId: 'q', label: 'Fix', body })
+  for (const word of words) expect(updates.join()).toContain(word)
+  expect(updates.join()).not.toContain('[REDACTED')
 })
 
 test('a change to an open card is held to the same', async () => {
