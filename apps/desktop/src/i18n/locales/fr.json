@@ -104,6 +104,7 @@
   "@mention Nuphos": "Mentionner @Nuphos",
   "A Bot needs a runtime to run on. Add a computer in Settings › Computers first.": "Un Bot a besoin d’un environnement d’exécution. Ajoutez d’abord un ordinateur dans Paramètres › Ordinateurs.",
   "A Bot or Task that was running then may have failed. Run fewer Bots, Tasks, builds or browsers at once, then resend what failed.": "Un Bot ou une Tâche en cours à ce moment-là a peut-être échoué. Lancez moins de Bots, de Tâches, de builds ou de navigateurs à la fois, puis renvoyez ce qui a échoué.",
+  "A Bot with this name already exists. Importing creates a second one with its own copy of these schedules. If both are on, each task runs twice.": "Un Bot porte déjà ce nom. L’importation en crée un second avec sa propre copie de ces planifications. Si les deux sont activées, chaque tâche s’exécute deux fois.",
   "A CLAUDE.md of {n} characters.": "Un CLAUDE.md de {n} caractères.",
   "A Google Cloud API": "Une API Google Cloud",
   "A Linux computer Nuphos runs, with Claude Code, Codex, OpenCode and more on it. Running computers count against your plan's vCPU; paused ones do not.": "Un ordinateur Linux géré par Nuphos, avec Claude Code, Codex, OpenCode et plus encore. Les ordinateurs en marche comptent dans les vCPU de votre forfait ; ceux en pause, non.",

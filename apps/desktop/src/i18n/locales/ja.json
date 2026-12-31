@@ -104,6 +104,7 @@
   "@mention Nuphos": "Nuphos に @メンション",
   "A Bot needs a runtime to run on. Add a computer in Settings › Computers first.": "Bot の実行にはランタイムが必要です。先に「設定 › コンピュータ」でコンピューターを追加してください。",
   "A Bot or Task that was running then may have failed. Run fewer Bots, Tasks, builds or browsers at once, then resend what failed.": "そのとき実行中だった Bot や Task は失敗した可能性があります。同時に動かす Bot、Task、ビルド、ブラウザを減らしてから、失敗した内容を再送信してください。",
+  "A Bot with this name already exists. Importing creates a second one with its own copy of these schedules. If both are on, each task runs twice.": "同じ名前の Bot がすでにあります。インポートすると、これらのスケジュールのコピーを持つ 2 つ目の Bot が作成されます。両方が有効だと、各タスクは 2 回実行されます。",
   "A CLAUDE.md of {n} characters.": "{n} 文字の CLAUDE.md。",
   "A Google Cloud API": "Google Cloud API",
   "A Linux computer Nuphos runs, with Claude Code, Codex, OpenCode and more on it. Running computers count against your plan's vCPU; paused ones do not.": "Nuphos が実行する、Claude Code、Codex、OpenCode などを搭載した Linux コンピューターです。実行中のコンピューターはプランの vCPU に含まれ、一時停止中のものは含まれません。",
