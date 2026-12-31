@@ -2,7 +2,8 @@
 
 import { opened } from './token-start.ts'
 
-export const MAX_PEM_CHARS = 16_384
+/** Room for a PGP key with several subkeys. The Desktop app's reports use the same limit. */
+export const MAX_PEM_CHARS = 65_536
 export const PEM_BEGIN = '-----BEGIN '
 // Far above a real label such as `RSA `, so a run of capitals is not waited for.
 const PEM_LABEL = '[A-Z0-9 ]{0,64}'
