@@ -255,8 +255,19 @@ test('a Bot that brings schedules warns when one of the same name exists', async
     lastActiveAt: '2030-01-01T00:00:00Z',
     ...rest,
   })
-  const review = async (rows: Partial<AgentConversation>[]) => {
+  // What the import makes a Trigger from; an interval or an unknown event is left to set up.
+  const cron = { kind: 'cron' as const, expression: '0 9 * * *' }
+
+  type Schedule = BotImportPreview['manifest']['bots'][number]['schedules'][number]['schedule']
+  const review = async (rows: Partial<AgentConversation>[], schedule: Schedule = cron) => {
     listed = rows
+    const [scout, ...others] = preview.manifest.bots
+    const bots = [
+      { ...scout!, schedules: scout!.schedules.map((entry) => ({ ...entry, schedule })) },
+      ...others,
+    ]
+
+    choose = () => Promise.resolve({ ...preview, manifest: { ...preview.manifest, bots } })
     const root = await openReview()
 
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -270,6 +281,11 @@ test('a Bot that brings schedules warns when one of the same name exists', async
   // Writer exists too, but brings no schedule.
   assert.deepEqual(await review([row('Scout'), row('Writer')]), ['Scout'])
   assert.deepEqual(await review([row('Other')]), [])
+  assert.deepEqual(await review([row('Scout')], { kind: 'event', event: 'gmail.new_message' }), [
+    'Scout',
+  ])
+  assert.deepEqual(await review([row('Scout')], { kind: 'interval', seconds: 900 }), [])
+  assert.deepEqual(await review([row('Scout')], { kind: 'event', event: 'slack.new_message' }), [])
   // Not a Bot, an archived one, and the one this very batch creates.
   assert.deepEqual(
     await review([
