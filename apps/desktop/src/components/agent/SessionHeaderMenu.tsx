@@ -20,10 +20,11 @@ import { api } from '../../api'
 import { usePaneSummary } from '../../app/workspace/usePaneSummary'
 import { t } from '../../i18n'
 import { useAgentAvatarPick } from '../../lib/agentAvatarChoices'
+import { openChangeBotAvatar } from '../../lib/changeBotAvatar'
 import { copyLinkWithFeedback } from '../../lib/copyLink'
 import { sessionShortcutCombo } from '../../lib/sessionShortcuts'
 import { useIsSubAgent } from '../../lib/subAgentIds'
-import { makeBot, openBotFaceInApp, turnIntoTask } from '../channels/botChannel'
+import { makeBot, turnIntoTask } from '../channels/botChannel'
 import {
   Menu,
   MenuContent,
@@ -168,7 +169,7 @@ export function SessionHeaderMenu({
         }
         if (avatarOnClose.current) {
           avatarOnClose.current = false
-          void openBotFaceInApp(teamId, sessionId)
+          openChangeBotAvatar({ teamId, botId: sessionId, title })
         }
         if (!renameOnClose.current) return
         renameOnClose.current = false

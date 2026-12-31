@@ -9,6 +9,7 @@ import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 import { channelIdOf, remindUnanswered, withChannelPosts } from './channel-wake'
 import { agentMessages, getConversationBySessionId } from './db'
 import { systemSender } from './message-metadata'
+import { usageTriesSpent, waitsForUsage } from './pending-message-types'
 import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pending-messages'
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
@@ -20,7 +21,7 @@ import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
 import { lostTurn, remindAfterLoss } from './lost-turn'
-import { keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
+import { keepingUnsaid, keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
@@ -161,26 +162,25 @@ export async function runTurn(
         ...(!fresh.some(isHumanWake) ? { internalWoken: true } : {}),
         clientResendsRefusal: true,
         onPromptLost: (prompt) => lost.push(prompt),
-        // An answer keeps its own wait, with its question (#3055).
-        ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
+        ...(waitsForUsage(fresh) ? { waitsOutUsage: true } : {}),
         ...(data.trigger ? { trigger: data.trigger } : {}),
       })
       .catch(async (error: unknown) => {
         // Requeue transient refusals after a delay. Another replica handles draining.
         const offline = reconnecting(error, head)
         const draining = error instanceof AppError && error.code === 'server_draining'
-        const limited = outOfUsageUntilReset(error) && !fresh.some((message) => message.answers)
+        const limited = waitsForUsage(fresh) && outOfUsageUntilReset(error)
         // Only an unbroken run of offline tries counts; out of usage waits for its reset.
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
         const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
 
         if (!offline && !draining && !limited && !refusedForNow(error)) throw error
-        taken = []
         await requeueTurnQueue(data.userId, data.targetSessionId, rest, first, {
           usage,
           offlineSince,
-        })
+        }).catch(keepingUnsaid(data, fresh))
+        taken = []
         // A channel it is asked again in says why, once per post, however often it retries.
         if (limited)
           for (const id of new Set(rest.concat(first ?? []).flatMap((m) => channelIdOf(m) ?? [])))
@@ -249,7 +249,7 @@ export async function reportUndelivered(
   for (const message of messages) {
     const senderId = message.metadata?.sourceSessionId
 
-    await keepUndelivered(data, message, reason, error)
+    await keepUndelivered(data, message, reason, error, messages.some(usageTriesSpent))
     // Only an agent's message is answered. The answer is Nuphos's own notice,
     // never an agent's, so it is never reported back: threads cannot ping-pong.
     if (message.source !== 'agent.thread' || !senderId) continue

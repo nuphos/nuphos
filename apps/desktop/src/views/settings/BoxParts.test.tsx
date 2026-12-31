@@ -21,10 +21,11 @@ const { NewAgentMenu, RuntimesMenu } = await import('./BoxParts')
 const agent = (provider: RuntimeInstance['provider'], signedIn: boolean) =>
   ({ id: provider, provider, local: { signedIn } }) as RuntimeInstance
 
-function items(agents: RuntimeInstance[], here = false) {
+function items(agents: RuntimeInstance[], here = false, access?: AgentDevice['access']) {
   const html = renderToStaticMarkup(
     createElement(NewAgentMenu, {
-      device: { label: 'Studio' } as AgentDevice,
+      teamId: 'team-1',
+      device: { label: 'Studio', access } as AgentDevice,
       agents,
       busy: false,
       here,
@@ -74,9 +75,16 @@ test('a signed-out Antigravity is offered to sign in', () => {
   )
 })
 
-test('the custom ACP item is offered on this computer only', () => {
-  assert.ok(items([], true).some((row) => row.text === 'Custom ACP'))
-  assert.ok(!items([], false).some((row) => row.text === 'Custom ACP'))
+test('the custom ACP item is offered to the owner, elsewhere only while the computer has none', () => {
+  const offered = (...args: Parameters<typeof items>) =>
+    items(...args).some((row) => row.text === 'Custom ACP')
+
+  assert.ok(offered([], true))
+  assert.ok(offered([agent('custom', true)], true), 'This computer can no longer change its own')
+  assert.ok(offered([], false, 'owner'))
+  assert.ok(!offered([agent('custom', true)], false, 'owner'))
+  for (const access of ['use', 'manage', undefined] as const)
+    assert.ok(!offered([], false, access), `Offered to a person with ${access} access`)
 })
 
 test('the runtimes menu lists each one by the name a person gave it, else its account', () => {

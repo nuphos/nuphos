@@ -61,6 +61,11 @@ class BotWidgetSnapshotTest {
         assertEquals(280, BotWidgetSnapshot.plain("a".repeat(400)).length)
     }
 
+    @Test fun unmarkedTakesOutOnlyTheInlineMarks() {
+        assertEquals("Ready: see notes, a chart, npm test, not this or that.\n\nsnake_case_name stays", BotWidgetSnapshot.unmarked(
+            "**Ready**: see [notes](https://example.com), ![a chart](https://example.com/c.png), `npm test`, ~~not this~~ or _that_.\n\nsnake_case_name stays"))
+    }
+
     @Test fun widgetBotsAreTheBotsPageRowsWithABotAndNoGroupChat() {
         val ada = AgentConversation("ada-bot", title = "Ada", avatar = "07-ada", avatarBackground = "sky", agentRuntime = "codex",
             lastActiveAt = Instant.ofEpochMilli(5), inputRequests = listOf(InputRequest("q")))

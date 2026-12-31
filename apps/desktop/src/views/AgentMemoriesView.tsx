@@ -220,8 +220,9 @@ export function AgentMemoriesView({
             )}
             agentAction={{
               label: t('Teach Nuphos something'),
-              prompt:
+              prompt: t(
                 'I want to teach you something about our team or systems so you remember it — ask me what to remember.',
+              ),
             }}
             onOpenAgentChat={onOpenAgentChat}
           />

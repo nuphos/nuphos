@@ -1,8 +1,6 @@
-import { currentModel } from './creditNotice'
 import { AgentStatusBanner } from './ReadOnlyNotice'
 
 import type { RuntimeControl } from './RuntimeSelector'
-import type { SessionConfigState } from '../../../api/session-config-types'
 import type { ReactNode } from 'react'
 
 /** Stack the reply and status overlays above the composer instead of letting them overlap. */
@@ -13,7 +11,7 @@ export function ComposerOverlays({
   runtimeControl,
   hero,
   switchAgent,
-  modelControl,
+  model,
 }: {
   aboveStatus?: ReactNode
   inFlow?: boolean
@@ -21,11 +19,9 @@ export function ComposerOverlays({
   runtimeControl?: RuntimeControl
   hero: boolean
   switchAgent?: () => void
-  /** An open conversation's settings; a new chat's model comes with its `runtimeControl`. */
-  modelControl?: { data?: SessionConfigState }
+  /** The model the agent answers with, once known. */
+  model?: string
 }) {
-  const model = runtimeControl?.model ?? currentModel(modelControl?.data)
-
   return (
     <div className={inFlow ? undefined : 'absolute inset-x-0 bottom-full'}>
       {aboveStatus}

@@ -166,16 +166,23 @@ class HistoryStatusFixtureDeviceTest {
         waitText(if (expectHistory) "History fixture" else "Couldn't load tasks")
     }
     private fun waitText(text: String) { compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
-    // The row's status is part of its detail line, and an unread reply is a dot with a state description.
-    private fun running() = compose.onNodeWithText("Running", substring = true)
+    // Match the spinner itself, not the provider's description or the former detail line.
+    private val runningState = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Running")
+    private fun running() = compose.onNode(runningState, useUnmergedTree = true)
+    private fun hasRunningIndicator() = compose.onAllNodes(runningState, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun awaitRunningExpiry() {
+        // Runtime freshness uses monotonic time, but the UI schedules its refresh on the Compose clock.
+        android.os.SystemClock.sleep(12_100)
+        compose.mainClock.advanceTimeBy(12_100)
+        compose.waitUntil(5_000) { !hasRunningIndicator() }
+    }
     private fun unreadDot() = compose.onNode(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Unread reply"), useUnmergedTree = true)
     private fun readCount() = requests.count { it.url.encodedPath.endsWith("/read") }
     @Test fun listIndicatorExpiresAndOnlyDisplayedOwnerAcknowledges() {
         render()
         running().assertIsDisplayed()
         assertEquals(0, readCount())
-        android.os.SystemClock.sleep(12_100)
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Running", substring = true).fetchSemanticsNodes().isEmpty() }
+        awaitRunningExpiry()
         unreadDot().assertExists()
         compose.onNodeWithText("History fixture").performClick()
         waitText("Displayed owner transcript")
@@ -195,7 +202,7 @@ class HistoryStatusFixtureDeviceTest {
     @Test fun activeBackgroundAndUnreadStillShowsRunning() {
         backgroundPhase = true; render()
         running().assertIsDisplayed()
-        compose.onNodeWithText("Background tools", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Background task running", useUnmergedTree = true).assertDoesNotExist()
         unreadDot().assertDoesNotExist()
         assertKnownRequests()
     }
@@ -206,14 +213,14 @@ class HistoryStatusFixtureDeviceTest {
         waitText("Could not refresh tasks. Showing last loaded history.")
         compose.onNodeWithText("History fixture").assertIsDisplayed()
         compose.onNodeWithText("Couldn't load tasks").assertDoesNotExist()
-        android.os.SystemClock.sleep(12_100)
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Running", substring = true).fetchSemanticsNodes().isEmpty() }
+        running().assertIsDisplayed()
+        awaitRunningExpiry()
         unreadDot().assertExists()
         failList = false
         compose.onNodeWithText("Retry history").performClick()
         compose.waitUntil(5_000) { store.phaseError == null }
         // A successful retry brings the row's live status back.
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Running", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { hasRunningIndicator() }
         running().assertIsDisplayed()
         assertKnownRequests()
     }

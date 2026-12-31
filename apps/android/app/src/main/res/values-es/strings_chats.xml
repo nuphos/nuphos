@@ -122,4 +122,6 @@
     <string name="chats_working_open">Abrir la tarea</string>
     <string name="chats_link_running_for">En curso · %1$s</string>
     <string name="chats_link_no_access">Sin acceso</string>
+    <string name="md_empty">Este archivo está vacío.</string>
+    <string name="md_unavailable">Vista previa no disponible</string>
 </resources>

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -6,6 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import {
+  offerOpenCodeServers,
   openCodeBuild,
   openCodeConfig,
   openCodeEvents,
@@ -556,6 +558,63 @@ test(
   },
 )
 
+test('on OpenCode 2.x, the session’s MCP servers start together, and the first prompt waits for them', async () => {
+  const slow = {
+    name: 'slow',
+    command: 'node',
+    args: ['slow.mjs'],
+    env: [{ name: 'KEY', value: 'x' }],
+  }
+  const url = 'https://mcp.test/mcp'
+  const headers = [{ name: 'X-Team', value: 'a' }]
+  const remote = { type: 'http', name: 'remote', url, headers }
+  const own = { name: 'own', command: 'theirs', args: [], env: [] }
+  const servers = [slow, own, remote]
+  const env = openCodePermissions(
+    {},
+    '',
+    servers.map(({ name }) => name),
+    { asksByPlugin: true },
+  )
+  const [[directory, options]] = JSON.parse(env.OPENCODE_CONFIG_CONTENT).plugin
+  const { default: plugin } = await import(new URL('index.mjs', `${directory}/`).href)
+  const withdraw = offerOpenCodeServers(env, servers)
+  const known = new Map([['own', 'the person’s']])
+  let status = 'pending'
+  let beforePrompt
+  await plugin.setup({
+    options,
+    tool: { hook: async () => {} },
+    mcp: {
+      transform: async (change) =>
+        change({ get: (name) => known.get(name), set: (name, server) => known.set(name, server) }),
+      list: async () => ({
+        data: [
+          { name: 'slow', status: { status } },
+          // The person's own, in their opencode.json: it does not hold the prompt.
+          { name: 'silent', status: { status: 'pending' } },
+        ],
+      }),
+    },
+    session: { hook: async (name, run) => name === 'prompt' && (beforePrompt = run) },
+  })
+  assert.equal(existsSync(options.servers), false, 'the plugin removes the file once read')
+  withdraw()
+  // As OpenCode writes a server ACP gives it: one that differs is connected again.
+  assert.deepEqual(Object.fromEntries(known), {
+    own: 'the person’s',
+    slow: { type: 'local', command: ['node', 'slow.mjs'], environment: { KEY: 'x' } },
+    remote: { type: 'remote', url, headers: { 'X-Team': 'a' }, oauth: false },
+  })
+  let released = false
+  const prompt = beforePrompt().then(() => (released = true))
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  assert.equal(released, false)
+  status = 'connected'
+  await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))])
+  assert.equal(released, true)
+})
+
 test('on OpenCode 2.x, what the person denies for the shell, edits or web fetches stays denied', async () => {
   const content = JSON.parse(
     openCodePermissions({}, '', [], { asksByPlugin: true }).OPENCODE_CONFIG_CONTENT,
@@ -622,4 +681,13 @@ test('on OpenCode 2.x, what the person denies for the shell, edits or web fetche
   assert.equal(effect('twoStars', 'edit', 'x'), 'deny')
   assert.equal(effect('ownDeny', 'edit', 'x'), 'deny')
   assert.equal(effect('ownAllow', 'edit', 'x'), 'allow')
+})
+
+test('Ask mode asks before a tool of the computer’s desktop', () => {
+  const config = added(['nuphos-desktop'], { permission: {} })
+
+  assert.equal(applied(config.permission, 'nuphos-desktop_click'), 'ask')
+  // Plan mode reads its own rules after these.
+  const plan = { ...config.permission, ...config.agent.plan.permission }
+  assert.equal(applied(plan, 'nuphos-desktop_click'), 'ask')
 })

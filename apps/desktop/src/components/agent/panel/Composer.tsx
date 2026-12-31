@@ -1,4 +1,3 @@
-import clsx from 'clsx'
 import { useState } from 'react'
 
 import { t } from '../../../i18n'
@@ -10,7 +9,9 @@ import { ComposerEditor, ComposerTools } from './composerControls'
 import { BypassControlMenu, ComposerAttachmentMenu } from './composerMenus'
 import { ComposerOverlays } from './ComposerOverlays'
 import { ComposerSendControls } from './ComposerSendControls'
+import { composerSurfaceClass } from './composerSurface'
 import { CredentialSelectorButton } from './CredentialSelectorButton'
+import { currentModel } from './creditNotice'
 import { ModelSelector } from './ModelSelector'
 import { runtimeSendRefusal } from './queuedAutoSend'
 import { ReadOnlyConversationNotice } from './ReadOnlyNotice'
@@ -67,6 +68,7 @@ export function Composer({
   agentMenu,
   queued,
   aboveStatus,
+  aboveInput,
 }: {
   variant?: 'compact' | 'hero'
   newChat?: boolean // a new chat fixes an unusable agent by picking another
@@ -111,6 +113,7 @@ export function Composer({
   recall?: ComposerRecall
   agentMenu?: [boolean, (open: boolean) => void] // the panel's, for a failed turn's Switch runtime
   queued?: ReactNode // what waits to send: under the banners above the composer, not behind them
+  aboveInput?: ReactNode // in the input, above attachments and text: the post a reply answers
 } & Pick<Parameters<typeof ComposerOverlays>[0], 'aboveStatus'>) {
   // A transport never authorizes execution or a client-owned follow-up queue.
   const streaming = false
@@ -123,6 +126,7 @@ export function Composer({
     true,
   )
   const hero = variant === 'hero'
+  const model = runtimeControl?.model ?? currentModel(modelControl.data) // a new chat's is the control's
   const agentSendBlock = runtimeControlSendBlock(runtimeControl)
   const ownAgentMenu = useState(false) // the banner can open it
   const [agentMenuOpen, setAgentMenuOpen] = agentMenu ?? ownAgentMenu
@@ -181,29 +185,13 @@ export function Composer({
         {call && <CallBar sessionId={call.sessionId} />}
         {queued}
         <ComposerOverlays
-          {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}
+          {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, model }}
           inFlow={Boolean(queued)}
         />
-        <div
-          className={clsx(
-            'relative',
-            // Both variants use an opaque input surface; compact keeps the in-conversation spacing.
-            'surface-raised composer-surface bg-composer',
-            hero
-              ? 'rounded-[24px] px-5 pt-4 pb-3'
-              : clsx(
-                  'px-3 pt-2.5 pb-2',
-                  // Docked, it reads as part of the same surface as the content card beside it, so
-                  // it takes that card's corner exactly: `rounded-lg`, and the plain round shape
-                  // too. `surface-raised` would otherwise curve it as a squircle, which at the same
-                  // radius starts bending further from the corner and reads as the larger of the
-                  // two. Page mode sits between that and the hero.
-                  sidebar ? 'rounded-lg [corner-shape:round]' : 'rounded-[14px]',
-                ),
-          )}
-        >
+        <div className={composerSurfaceClass(hero, sidebar)}>
           {mentions.ui}
           {slash.ui}
+          {aboveInput}
           <AttachmentChips state={state} pastes={pastes} />
           {readOnly ? (
             <ReadOnlyConversationNotice
@@ -260,10 +248,9 @@ export function Composer({
               {bypassControl && <BypassControlMenu bypassControl={bypassControl} hero={hero} />}
               {runtimeControl && !runtimeControl.statusOnly && (
                 <RuntimeSelector
-                  {...runtimeControl}
+                  {...{ ...runtimeControl, model, hero }}
                   menuOpen={agentMenuOpen}
                   onMenuOpenChange={setAgentMenuOpen}
-                  hero={hero}
                 />
               )}
             </ComposerTools>

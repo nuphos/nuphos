@@ -4,11 +4,19 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -62,6 +70,8 @@ class ChannelMotionFixtureDeviceTest {
     @Volatile private var turn = false
     /** Every listed post is the viewer's own, on the right. */
     @Volatile private var mine = false
+    /** The chat's height; the whole screen unless set. */
+    private var height by mutableStateOf<Dp?>(null)
 
     private fun post(id: String, who: String, name: String, minute: Int, text: String) =
         """{"id":"$id","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"$who","displayName":"$name"},"sentAt":"2026-11-03T${"%02d".format(9 + minute / 60)}:${"%02d".format(minute % 60)}:00Z"},"parts":[{"type":"text","text":"$text"}]}"""
@@ -137,7 +147,9 @@ class ChannelMotionFixtureDeviceTest {
             NuphosTheme {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth,
                     LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
-                    ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
+                    Box(height?.let { Modifier.height(it) } ?: Modifier.fillMaxSize()) {
+                        ChannelScreen("chat-a", onBack = { fail("The chat closed itself") }, onLink = {})
+                    }
                 }
             }
         }
@@ -252,6 +264,23 @@ class ChannelMotionFixtureDeviceTest {
         val button = jump.fetchSemanticsNode().boundsInRoot
         val badge = compose.onNodeWithTag("channel-jump-count", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue("badge=$badge button=$button", badge.left >= button.left && badge.right <= button.right && badge.top >= button.top && badge.bottom <= button.bottom)
+    }
+
+    @Test fun theJumpIsNeverOverTheHeader() {
+        render()
+        readOlder()
+        val title = compose.onNodeWithTag("chat-title", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val fromBottom = compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom - jump.fetchSemanticsNode().boundsInRoot.top
+        fun shown() = compose.onAllNodesWithContentDescription("Scroll to latest").fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }.map { it.boundsInRoot }
+        // The composer and the button keep their distance from the bottom, so the height alone brings the button up to the header.
+        fun leave(room: Dp) {
+            compose.runOnIdle { height = with(compose.density) { (title.bottom + fromBottom).toDp() } + room }
+            settle()
+        }
+        leave((-10).dp)
+        assertEquals("Scroll to latest is over the header, whose title is at $title", emptyList<Any>(), shown())
+        leave(40.dp)
+        assertTrue("It is back below the header: ${shown()} title=$title", shown().single().top >= title.bottom)
     }
 
     /** Your post on its way stays the newest row, so the posts that land behind it count as well. */

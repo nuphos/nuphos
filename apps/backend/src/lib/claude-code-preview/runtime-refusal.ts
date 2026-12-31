@@ -1,4 +1,5 @@
 import { getAgentDevice } from '@/lib/agent/devices/store'
+import { usageTriesSpent } from '@/lib/agent/pending-message-types'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
@@ -11,6 +12,7 @@ import { runtimeUsageExhaustedMessage, turnFailureCause } from './openab-acp-err
 
 import type { LocalAgentRef } from '@/lib/agent/devices/local-runtime/address'
 import type { AgentDevice } from '@/lib/agent/devices/store'
+import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
 
 /**
  * The runtime will not take this message now: admission saw it busy, or another
@@ -84,7 +86,7 @@ export const resentAfter = (
   turn: {
     clientResendsRefusal?: boolean
     waitsOutUsage?: boolean
-    queued?: unknown
+    queued?: PendingUserMessage
     direct?: boolean
   },
   made?: TurnOutput,
@@ -94,7 +96,8 @@ export const resentAfter = (
   return (
     ((turn.clientResendsRefusal || Boolean(turn.queued)) && isRuntimeRefusal(error)) ||
     ((turn.waitsOutUsage || (Boolean(turn.queued) && !turn.direct)) &&
-      outOfUsageUntilReset(error)) ||
+      outOfUsageUntilReset(error) &&
+      !usageTriesSpent(turn.queued)) ||
     (Boolean(turn.clientResendsRefusal) &&
       (agentHostAway(error) || turnFailureCause(error) === 'offline' || providerRateLimited(error)))
   )

@@ -182,11 +182,12 @@ describe('local runtime catalog', () => {
       ] as RegisteredAgent[],
     }
     const cli = { cli: { installed: true, loggedIn: true } }
+    const custom = { cli: { ...cli.cli, customProvider: 'gw.example.com' } }
 
     presence = {
       ...online(),
       status: {
-        agents: { 'claude-code': cli },
+        agents: { 'claude-code': custom },
         instances: [{ instanceId: work, provider: 'claude-code', label: 'Claude Code', ...cli }],
       },
     }
@@ -195,6 +196,8 @@ describe('local runtime catalog', () => {
       access: { ...deps.access, listDevices: async () => [named] },
     })
 
+    // Each shows the custom provider it runs on itself.
+    expect(listed.map(({ local }) => local.customProvider)).toEqual(['gw.example.com', undefined])
     expect(listed.map(({ label, local }) => [label, local.agentLabel, local.online])).toEqual([
       ['Main in Olivia’s MacBook', 'Main', true],
       ['Review in Olivia’s MacBook', 'Review', true],
@@ -482,6 +485,21 @@ describe('local runtime catalog', () => {
     expect((await listOwnLocalRuntimes('t1', 'owner', catalogDeps))[0]?.local).toMatchObject({
       probeError: message,
     })
+  })
+
+  test('says when a runtime signed in with an API key, and only while it is signed in', async () => {
+    const claude = async (loggedIn: boolean) => {
+      presence = {
+        ...online(),
+        status: { agents: { 'claude-code': { cli: { installed: true, loggedIn, apiKey: true } } } },
+      }
+      const rows = await listOwnLocalRuntimes('t1', 'owner', deps)
+
+      return rows.find((row) => row.provider === 'claude-code')?.local
+    }
+
+    expect(await claude(true)).toMatchObject({ apiKey: true })
+    expect(await claude(false)).not.toHaveProperty('apiKey')
   })
 
   test('a signed-out CLI refuses turns with its own reason', async () => {

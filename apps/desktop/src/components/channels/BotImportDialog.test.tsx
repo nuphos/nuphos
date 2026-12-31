@@ -4,6 +4,7 @@ import { beforeEach, mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
+import type { AgentConversation } from '../../api'
 import type { BotImportPreview } from '../../api/bot-import-types'
 
 const dom = new Window()
@@ -75,25 +76,28 @@ const applied = (running: boolean): BotImportPreview => ({
 })
 
 let choose = () => Promise.resolve(preview)
+let listed: Partial<AgentConversation>[] = []
 let apply = () => Promise.resolve(applied(false))
+let provider = 'claude-code'
 
 mock.module('../../api', () => ({
   api: {
     agentChooseBotImport: () => choose(),
     agentApplyBotImport: () => apply(),
+    agentListConversations: () => Promise.resolve({ conversations: listed }),
   },
 }))
 mock.module('../agent/panel/useNewConversationRuntime', () => ({
   useNewConversationRuntime: () => ({
-    runtimeInstances: [
-      { id: 'box', label: 'Box', provider: 'claude-code', status: 'active', local: {} },
-    ],
+    runtimeInstances: [{ id: 'box', label: 'Box', provider, status: 'active', local: {} }],
     runtimeInstancesLoading: false,
     runtimeInstancesError: null,
   }),
 }))
 
 const { BotImportDialog } = await import('./BotImportDialog')
+const { QueryClientProvider } = await import('@tanstack/react-query')
+const { createQueryClient } = await import('../../lib/query/client')
 const { createRoot } = await import('react-dom/client')
 
 const text = () => dom.document.body.textContent ?? ''
@@ -110,7 +114,11 @@ async function openReview() {
 
   await act(() =>
     root.render(
-      createElement(BotImportDialog, { teamId: 'team', onClose: () => {}, onOpen: () => {} }),
+      createElement(
+        QueryClientProvider,
+        { client: createQueryClient() },
+        createElement(BotImportDialog, { teamId: 'team', onClose: () => {}, onOpen: () => {} }),
+      ),
     ),
   )
   await click(button('Choose ZIP…'))
@@ -119,8 +127,10 @@ async function openReview() {
 }
 
 beforeEach(() => {
+  listed = []
   choose = () => Promise.resolve(preview)
   apply = () => Promise.resolve(applied(false))
+  provider = 'claude-code'
 })
 
 test('the review keeps warnings outside the fold and toggles a Bot by its name', async () => {
@@ -202,4 +212,71 @@ test('a failed import is reported beside the pinned action', async () => {
   assert.match(alert?.textContent ?? '', /This import has expired\./)
   assert.ok(alert?.parentElement?.contains(button('Import 2') ?? null))
   await act(() => root.unmount())
+})
+
+test('a runtime other than Claude Code says it will not load the skills being imported', async () => {
+  const warning = /doesn’t load imported skills\. Switch the Bot to Claude Code to use them\./
+  const [scout, writer] = preview.manifest.bots
+  const skilled = { ...scout!, skills: [{ key: 'notes', directory: 'notes' }] }
+
+  choose = () =>
+    Promise.resolve({
+      ...preview,
+      manifest: { ...preview.manifest, bots: [skilled, writer!] },
+    })
+  let root = await openReview()
+
+  assert.doesNotMatch(text(), warning)
+  await act(() => root.unmount())
+
+  provider = 'codex'
+  root = await openReview()
+  assert.match(text(), /Codex doesn’t load imported skills/)
+  assert.match(text(), warning)
+  await click([...dom.document.querySelectorAll('label')][0])
+  assert.doesNotMatch(text(), warning)
+  await act(() => root.unmount())
+
+  choose = () => Promise.resolve(preview)
+  root = await openReview()
+  assert.doesNotMatch(text(), warning)
+  await act(() => root.unmount())
+})
+
+test('a Bot that brings schedules warns when one of the same name exists', async () => {
+  const warned = () =>
+    [...dom.document.querySelectorAll('section')]
+      .filter((entry) => entry.textContent?.includes('each task runs twice'))
+      .map((entry) => entry.querySelector('label > span')?.textContent)
+  const row = (title: string, rest: Partial<AgentConversation> = {}) => ({
+    sessionId: `existing-${title}`,
+    title,
+    avatar: 'face',
+    lastActiveAt: '2030-01-01T00:00:00Z',
+    ...rest,
+  })
+  const review = async (rows: Partial<AgentConversation>[]) => {
+    listed = rows
+    const root = await openReview()
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    const names = warned()
+
+    await act(() => root.unmount())
+
+    return names
+  }
+
+  // Writer exists too, but brings no schedule.
+  assert.deepEqual(await review([row('Scout'), row('Writer')]), ['Scout'])
+  assert.deepEqual(await review([row('Other')]), [])
+  // Not a Bot, an archived one, and the one this very batch creates.
+  assert.deepEqual(
+    await review([
+      row('Scout', { avatar: undefined }),
+      row('Scout', { archivedAt: '2030-01-01T00:00:00Z' }),
+      row('Scout', { sessionId: 'scout' }),
+    ]),
+    [],
+  )
 })

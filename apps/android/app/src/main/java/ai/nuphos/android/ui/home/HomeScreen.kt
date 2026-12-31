@@ -499,6 +499,8 @@ internal fun HomeScreen(
     // Create team, as iOS's sheet of that name.
     val auth = LocalAuthSession.current
     var showRuntimes by rememberSaveable(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
+    /** The computer whose screen a link asked for, until Computers & runtimes opens it. */
+    var linkedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNewBot by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewTask by rememberSaveable(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showCreateMenu by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -571,6 +573,7 @@ internal fun HomeScreen(
 
     // The workspace's open questions, polled while in the foreground as Desktop's badge is.
     val inbox = remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.openQuestions() }
+    val mentions = remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.channelMentions() }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // An invitation can arrive while the app is open, so Home looks again each time it is shown.
     LaunchedEffect(invitations, lifecycle) {
@@ -581,6 +584,15 @@ internal fun HomeScreen(
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             while (true) {
                 inbox.refresh()
+                delay(15_000)
+            }
+        }
+    }
+    LaunchedEffect(mentions, lifecycle) {
+        if (mentions == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                mentions.refresh()
                 delay(15_000)
             }
         }
@@ -613,7 +625,7 @@ internal fun HomeScreen(
     val unreadTasks = remember(store.conversations, store.bots, store.selectedTeam?.id, selectedSessionId) {
         store.unreadTaskCount(readingSessionId = selectedSessionId)
     }
-    val inboxCount = inbox?.waiting?.size ?: 0
+    val inboxCount = (inbox?.waiting?.size ?: 0) + (mentions?.list?.size ?: 0)
     val profileLabel = stringResource(R.string.home_toolbar_account)
     val whatsNew = (context.applicationContext as ai.nuphos.android.NuphosApplication).whatsNew
     val offersWhatsNew = ai.nuphos.android.data.BackendOrigin.isCloud(auth.serverOrigin)
@@ -700,7 +712,7 @@ internal fun HomeScreen(
                             }
                         }
                         HomeActionItem(
-                            onClick = { toolbarFocus.clearFocus(); showRuntimes = true },
+                            onClick = { toolbarFocus.clearFocus(); linkedDeviceId = null; showRuntimes = true },
                             contentDescription = stringResource(R.string.home_toolbar_runtimes),
                             tag = "home-runtimes",
                         ) {
@@ -768,7 +780,8 @@ internal fun HomeScreen(
                             val team = store.selectedTeam?.id
                             ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
                                 AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                            })
+                            }, mentions = mentions?.list.orEmpty(), viewerName = auth.user?.let { it.name.ifBlank { it.email } },
+                                mentionsTried = mentions?.tried != false)
                         }
                         HomePage.Boards -> TeamBoardsPage(boards, canEdit = store.selectedTeam?.canEdit == true, wide = wide,
                             selectedId = selectedBoardId, detailEmpty = detailEmpty) { id ->
@@ -826,6 +839,22 @@ internal fun HomeScreen(
         nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav, voiceRequest = sheetVoice) { showNewTask = false; sheetVoice = 0 }
+    // Waits for the memberships, switches to the link's workspace, then opens its computers.
+    val linkContext = LocalContext.current
+    val computersLinks = (linkContext.applicationContext as ai.nuphos.android.NuphosApplication).computersLink
+    val computersLink by computersLinks.collectAsState()
+    LaunchedEffect(computersLink, store.teamsPhase, store.selectedTeam?.id) {
+        val link = computersLink ?: return@LaunchedEffect
+        if (store.teamsPhase != AgentStore.Phase.Loaded || !auth.aiAllowed) return@LaunchedEffect
+        val team = store.teams.firstOrNull { it.id == link.teamId }
+        if (team != null && store.selectedTeam?.id != team.id) return@LaunchedEffect store.select(team)
+        computersLinks.value = null
+        if (team == null) return@LaunchedEffect android.widget.Toast.makeText(linkContext, ai.nuphos.android.model.Words(ai.nuphos.android.R.string.chat_link_unopenable), android.widget.Toast.LENGTH_SHORT).show()
+        // Computers & runtimes opens from Home, so the link leaves whatever is over Home.
+        nav.popBackStack("home", false)
+        linkedDeviceId = link.deviceId
+        showRuntimes = true
+    }
     if (showRuntimes) {
         var addingComputer by remember { mutableStateOf(false) }
         // iOS's plain `.sheet` on the canvas: no grabber, starting right under the status bar.
@@ -847,7 +876,8 @@ internal fun HomeScreen(
                     }
                 },
             )
-            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false)
+            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false,
+                linkedDeviceId = linkedDeviceId, onLinkedDeviceOpened = { linkedDeviceId = null })
         }
     }
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }

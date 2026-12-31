@@ -65,15 +65,17 @@ const { showBotTrigger } = await import('../../../lib/botDetailsPanel')
 
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const { ChatSummaryTriggers } = await import('./ChatSummaryTriggers')
-const { BotTriggers } = await import('../../channels/BotTriggers')
+const { AdvancedPage } = await import('../EditBotPages')
 
 /** Edit Bot's list, where Edit hands the change to the chat; a Task summary asks here instead. */
 const editBot = () =>
-  createElement(BotTriggers, {
+  createElement(AdvancedPage, {
     teamId: 'team',
     sessionId: 'bot',
     name: 'Ledger',
-    onEdit: (message: string) => edits.push(message),
+    instructions: '',
+    onInstructionsChange: () => {},
+    onEditTrigger: (message: string) => edits.push(message),
   })
 const summary = () => createElement(ChatSummaryTriggers, { teamId: 'team', sessionId: 'bot' })
 

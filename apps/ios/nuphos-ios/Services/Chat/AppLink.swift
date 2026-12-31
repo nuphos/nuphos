@@ -8,6 +8,13 @@ enum AppLink: Equatable {
     case plan(PlanLink.Target)
     case board(BoardTarget)
     case conversations
+    case computers(ComputersTarget)
+
+    /// Computers & runtimes of one team, or one computer's screen there.
+    struct ComputersTarget: Equatable {
+        let teamId: String
+        var deviceId: String? = nil
+    }
 
     struct BoardTarget: Equatable {
         let teamId: String
@@ -25,6 +32,8 @@ enum AppLink: Equatable {
             self = .plan(plan)
         } else if let board = Self.board(in: page) {
             self = .board(board)
+        } else if let computers = Self.computers(in: page) {
+            self = .computers(computers)
         } else if page == SessionLink.conversations {
             self = .conversations
         } else {
@@ -38,6 +47,15 @@ enum AppLink: Equatable {
               parts[1].wholeMatch(of: #/[0-9a-fA-F]{24}/#) != nil,
               parts[3].wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil else { return nil }
         return BoardTarget(teamId: parts[1], boardId: parts[3])
+    }
+
+    /// `/teams/<teamId>/agents` and `/teams/<teamId>/desktop/<deviceId>`.
+    private static func computers(in url: URL) -> ComputersTarget? {
+        guard let parts = SessionLink.appPath(of: url), parts.count > 2, parts[0] == "teams",
+              parts[1].wholeMatch(of: #/[0-9a-fA-F]{24}/#) != nil else { return nil }
+        if parts.count == 3, parts[2] == "agents" { return ComputersTarget(teamId: parts[1]) }
+        guard parts.count == 4, parts[2] == "desktop", parts[3].wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil else { return nil }
+        return ComputersTarget(teamId: parts[1], deviceId: parts[3])
     }
 
     /// Whether `url` is a Nuphos Cloud team page the app has no screen for, such

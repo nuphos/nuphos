@@ -27,6 +27,8 @@ data class CredentialCatalog(
         val detail: String?,
         // A computer that is offline or has local exec off; listed only while selected, so it can be unticked.
         val unavailable: Boolean = false,
+        // The member's own account its provider now refuses, until they sign in to it again.
+        val refused: Boolean = false,
     ) {
         /** One of [EXPLICIT_OPT_IN_PERSONAL_PROVIDERS]: it can be ticked, but only by hand. */
         val explicitOptIn: Boolean
@@ -40,6 +42,10 @@ data class CredentialCatalog(
 
     val isEmpty: Boolean get() = sections.isEmpty()
     val allItems: List<Item> get() = sections.flatMap { it.items }
+
+    /** The member's own providers with an account that still works. */
+    val connectedPersonal: Set<String>
+        get() = allItems.filter { it.provider.selectionKey == "personalCredentialIds" && !it.refused }.map { it.id }.toSet()
 
     /**
      * Only what answers a question asking for [providers], as the server decides: a credential of that
@@ -73,7 +79,7 @@ data class CredentialCatalog(
                     "managedConnectors" -> includedUsage(row)
                     "monidIntegrations" -> detail?.let { Words(R.string.storetext_credentials_vault, it) }
                     else -> detail
-                }, unavailable)
+                }, unavailable, refused = row["status"]?.stringValue == "reconnect_required")
             }
             if (items.isEmpty()) null else Section(provider, items)
         },
