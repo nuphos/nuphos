@@ -4,6 +4,7 @@ import { ObjectId } from 'mongodb'
 import { config } from '@/config'
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
+import { eraseTransfers } from '@/lib/file-transfer/erase'
 import { capabilities, isEnvelope } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
 import { knownSealedParts } from '@/lib/sealed-transcript-parts'
@@ -46,6 +47,8 @@ export async function enableTeamEncryption(teamId: string): Promise<NuphosTeam> 
       { ...live, 'encryption.state': { $nin: ['enabling', 'on'] } },
       { $set: { encryption: { state: 'enabling', since: new Date() }, updatedAt: new Date() } },
     )
+    // Files cannot be sealed. After the state, so none that is still being added stays.
+    await eraseTransfers(teamId)
     const team = await teams().findOne(live)
 
     if (!team) throw new AppError(404, 'team_not_found', 'Team not found')
