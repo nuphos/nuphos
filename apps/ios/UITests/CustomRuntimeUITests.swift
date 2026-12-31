@@ -167,8 +167,14 @@ final class CustomRuntimeUITests: XCTestCase {
         attach(app, "custom-acp-sign-in-again")
         confirm.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["For your security, sign in again to continue."].waitForExistence(timeout: 20))
+        // Asked again within a minute: no new code goes out, it says so, and the last one still works.
+        responses["POST /auth/email/request-code"] = ["status": 429, "body": ["error": [
+            "code": "otp_cooldown", "message": "A code was sent recently"]]]
+        try write()
         app.navigationBars.buttons["Continue"].tap()
         XCTAssertTrue(confirm.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["No new code was sent. Enter the last one if you just got it, or try again later."].waitForExistence(timeout: 10))
+        attach(app, "custom-acp-no-new-code")
         responses["PUT /agent/devices/mac-studio/agents/custom"] = ["status": 201, "body": ["provider": "custom", "runtimeId": "local_507f1f77bcf86cd799439011_mac-studio_custom"]]
         try write()
         // The sixth digit sends the code, and the refused request goes again by itself.
