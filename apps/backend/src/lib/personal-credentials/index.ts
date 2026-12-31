@@ -15,7 +15,7 @@ import {
   personalCredentials,
 } from '@/models'
 
-import { composioRowOf, sameAccount, signInFields } from './account-key'
+import { composioRowOf, retryOnDuplicate, sameAccount, signInFields } from './account-key'
 import { stagedComposioConnection, startComposioConnection } from './composio'
 import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
 import { googleTeamFor, isGoogleProvider } from './google'
@@ -26,7 +26,7 @@ import { isTeamScoped } from './team-scoped'
 import { revokeQuietly } from './revoke'
 import { seal } from './seal'
 
-import type { PersonalCredential, PersonalCredentialProvider } from '@/models'
+import type { PersonalCredentialProvider } from '@/models'
 
 const PENDING_TTL_MS = 10 * 60 * 1000
 const LINEAR_SCOPE = 'read,write'
@@ -234,7 +234,9 @@ export async function claimPersonalCredential(
     expiresAt: { $gt: new Date() },
   })
 
-  if (!ready?.staged) {
+  const staged = ready?.staged
+
+  if (!staged) {
     throw new AppError(404, 'oauth_not_ready', 'No approved connection is waiting for this request')
   }
   const now = new Date()
@@ -242,29 +244,27 @@ export async function claimPersonalCredential(
   const other: Record<string, ''> = {
     reconnectRequiredAt: '',
     revokeStartedAt: '',
-    ...(ready.staged.composioAccountId ? { encryptedAccessToken: '' } : { composioAccountId: '' }),
+    ...(staged.composioAccountId ? { encryptedAccessToken: '' } : { composioAccountId: '' }),
   }
-  const toTeamClient = isGoogleProvider(provider) && !ready.staged.composioAccountId
-  const owned = {
-    userId,
-    provider,
-    ...(ready.staged.teamId ? { teamId: ready.staged.teamId } : {}),
-  }
+  const owned = { userId, provider, ...(staged.teamId ? { teamId: staged.teamId } : {}) }
   const newId = new ObjectId()
-  const previous = await personalCredentials().findOneAndUpdate(
-    { ...owned, ...sameAccount(ready.staged, provider) },
-    {
-      $set: { ...ready.staged, ...signInFields(ready.staged, provider), updatedAt: now },
-      $unset: other,
-      $setOnInsert: { _id: newId, createdAt: now },
-    },
-    // A row already on the team's client sorts first: its provider id is unique.
-    { upsert: true, returnDocument: 'before', sort: { composioAccountId: 1 } },
+  const previous = await retryOnDuplicate(() =>
+    personalCredentials().findOneAndUpdate(
+      { ...owned, ...sameAccount(staged, provider) },
+      {
+        $set: { ...staged, ...signInFields(staged, provider), updatedAt: now },
+        $unset: other,
+        $setOnInsert: { _id: newId, createdAt: now },
+      },
+      // A row already on the team's client sorts first: its provider id is unique.
+      { upsert: true, returnDocument: 'before', sort: { composioAccountId: 1 } },
+    ),
   )
   // Earlier versions kept both connections of one account; the Composio one goes now.
-  const leftover = toTeamClient
-    ? await personalCredentials().findOneAndDelete({ ...owned, ...composioRowOf(ready.staged) })
-    : null
+  const leftover =
+    isGoogleProvider(provider) && !staged.composioAccountId
+      ? await personalCredentials().findOneAndDelete({ ...owned, ...composioRowOf(staged) })
+      : null
 
   if (leftover) void revokeQuietly(leftover)
 
@@ -272,16 +272,16 @@ export async function claimPersonalCredential(
   // grant (always the same team's client) is left alone: revoking it would end
   // the new one. A replaced Composio connection is its own and is deleted.
   const replacedConnection =
-    previous?.composioAccountId && previous.composioAccountId !== ready.staged.composioAccountId
+    previous?.composioAccountId && previous.composioAccountId !== staged.composioAccountId
 
   if (previous && (!isTeamScoped(provider) || replacedConnection)) void revokeQuietly(previous)
 
   return {
     id: (previous?._id ?? newId).toHexString(),
     provider,
-    login: ready.staged.login,
-    workspaceName: ready.staged.workspaceName ?? null,
-    teamId: ready.staged.teamId ?? null,
+    login: staged.login,
+    workspaceName: staged.workspaceName ?? null,
+    teamId: staged.teamId ?? null,
     connectedAt: (previous?.createdAt ?? now).toISOString(),
     status: 'connected',
   }

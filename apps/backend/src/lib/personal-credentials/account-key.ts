@@ -13,7 +13,7 @@ type AccountFields = Pick<
 >
 
 /** Stored as the login when a provider's profile lookup failed, so they name no account. */
-export const PLACEHOLDER_LOGINS = new Set(['Google account', 'Microsoft account'])
+const PLACEHOLDER_LOGINS = new Set(['Google account', 'Microsoft account'])
 
 /** What the provider calls this account, the same on every sign-in to it; undefined if unknown. */
 function recognisedAccount(row: AccountFields): string | undefined {
@@ -74,4 +74,15 @@ export function sameAccount(
     return PLACEHOLDER_LOGINS.has(staged.login) ? byId : composioRowOf(staged)
 
   return isGoogleProvider(provider) ? { $or: [byId, composioRowOf(staged)] } : byId
+}
+
+/** Two first sign-ins to one account can both try to insert it; the later one then updates it. */
+export async function retryOnDuplicate<T>(upsert: () => Promise<T>): Promise<T> {
+  try {
+    return await upsert()
+  } catch (error) {
+    if ((error as { code?: number }).code !== 11000) throw error
+
+    return upsert()
+  }
 }

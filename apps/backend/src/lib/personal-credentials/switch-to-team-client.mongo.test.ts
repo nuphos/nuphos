@@ -46,13 +46,15 @@ function answer(method: string, url: URL): unknown {
   return { status: 'ACTIVE' }
 }
 
-const connect = async (account: string) => {
+/** Signs in to the provider; the returned function is the app claiming that sign-in. */
+const approve = async (account: string) => {
   email = account
   const { state } = await startPersonalCredentialOAuth(userId, 'gmail', teamId)
   const staged = await stagePersonalCredentialOAuth('gmail', state, 'code')
 
-  return claimPersonalCredential(userId, 'gmail', state, staged.code)
+  return () => claimPersonalCredential(userId, 'gmail', state, staged.code)
 }
+const connect = async (account: string) => (await approve(account))()
 const addTeamClient = () =>
   teamByosBindings().insertOne({
     _id: TEAM,
@@ -77,6 +79,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
     fetchSpy.mockImplementation((async (input: string | URL, init?: RequestInit) =>
       Response.json(answer(init?.method ?? 'GET', new URL(input)))) as never)
     await connectDb()
+    await personalCredentials().createIndex(
+      { userId: 1, provider: 1, teamId: 1, providerUserId: 1 },
+      { unique: true, name: 'personal_credentials_user_provider_team_account_unique' },
+    )
     await teams().insertOne({
       _id: TEAM,
       name: 'Acme',
@@ -142,5 +148,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
     expect(await logins()).toEqual(['ada@example.com'])
     expect(after.id).toBe(own.id)
     expect(deleted).toEqual([composio.composioAccountId!])
+  })
+
+  test('first sign-ins to one account at the same time all succeed', async () => {
+    await addTeamClient()
+    for (let round = 0; round < 20; round++) {
+      await personalCredentials().deleteMany({ userId })
+      const claims = []
+
+      for (let i = 0; i < 4; i++) claims.push(await approve('ada@example.com'))
+      await Promise.all(claims.map((claim) => claim()))
+
+      expect(await logins()).toEqual(['ada@example.com'])
+    }
   })
 })
