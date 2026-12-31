@@ -1,5 +1,7 @@
 // A member who connected Google through Composio reconnects once the team has its own client,
 // against a real database: only Composio's and Google's HTTP answers are stood in for.
+import { createHmac } from 'node:crypto'
+
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Collection, ObjectId } from 'mongodb'
 
@@ -10,6 +12,8 @@ import { encryptGoogleOAuthClientSecret } from '@/lib/byos/secrets'
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 import { personalCredentialPendingOAuth, personalCredentials, teamByosBindings } from '@/models'
+import * as delivery from '@/routes/webhook-delivery'
+import { composioWebhookRoutes } from '@/routes/webhooks-composio'
 
 import {
   claimPersonalCredential,
@@ -74,6 +78,7 @@ const watch = async (enabled: boolean) => {
     credentialId: row._id.toHexString(),
     connectedAccountId: row.composioAccountId!,
     config: {},
+    triggerInstanceId: `ti_${row.composioAccountId!}`,
   }
 
   await agentTriggers().insertOne({
@@ -91,6 +96,39 @@ const expectDeleted = async (ids: string[]) => {
   for (let i = 0; i < 100 && deleted.length < ids.length; i++) await Bun.sleep(20)
   await Bun.sleep(50)
   expect(deleted).toEqual(ids)
+}
+/** Sends a signed event for the Trigger's connection to the webhook; returns how many it reached. */
+const deliver = async (binding: Awaited<ReturnType<typeof watch>>) => {
+  const spy = spyOn(delivery, 'deliverToTrigger').mockResolvedValue({ kind: 'fired' })
+  const id = new ObjectId().toHexString()
+  const timestamp = String(Math.floor(Date.now() / 1000))
+  const body = JSON.stringify({
+    type: 'composio.trigger.message',
+    metadata: {
+      trigger_id: binding.triggerInstanceId,
+      trigger_slug: 'GMAIL_NEW_GMAIL_MESSAGE',
+      connected_account_id: binding.connectedAccountId,
+    },
+    data: { message_id: 'm1', thread_id: 't1' },
+  })
+  const signature = createHmac('sha256', config.byos.composio.webhookSecret!)
+    .update(`${id}.${timestamp}.${body}`)
+    .digest('base64')
+
+  await composioWebhookRoutes.mount().request('/', {
+    method: 'POST',
+    headers: {
+      'webhook-id': id,
+      'webhook-timestamp': timestamp,
+      'webhook-signature': `v1,${signature}`,
+    },
+    body,
+  })
+  const count = spy.mock.calls.length
+
+  spy.mockRestore()
+
+  return count
 }
 const logins = async () => (await listPersonalCredentials(userId)).map((c) => c.login)
 
@@ -189,7 +227,12 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
 
       await addTeamClient()
       const after = await connect('ada@example.com')
+
+      expect(await deliver(binding)).toBe(enabled ? 1 : 0)
+      // Now both connections exist, as for a member an earlier version left with both.
       const again = await connect('ada@example.com')
+
+      expect(await deliver(binding)).toBe(enabled ? 1 : 0)
 
       // The Trigger is untouched and still accepted with the connection it was made with.
       expect((await agentTriggers().findOne({ userId }))?.enabled).toBe(enabled)
@@ -199,6 +242,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
       expect(after.id).not.toBe(before.id)
       expect(again.id).toBe(after.id)
       expect((await teamCredentialFor(userId, 'gmail', teamId))?._id.toHexString()).toBe(after.id)
+      // A call that names the old connection still gets it.
+      expect((await teamCredentialFor(userId, 'gmail', teamId, before.id))?.composioAccountId).toBe(
+        binding.connectedAccountId,
+      )
 
       // Once the Trigger is gone, the next sign-in replaces the old connection as usual.
       await agentTriggers().deleteMany({ userId })
