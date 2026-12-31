@@ -111,12 +111,12 @@ async function openBoard(teamWriter: boolean, board: Record<string, unknown> = {
   })
   await act(settle)
   const has = (selector: string) => Boolean(container.querySelector(selector))
-
   const find = (label: string) => container.querySelector(`button[aria-label="${label}"]`)
 
   return {
     button: find,
     click: async (label: string) => {
+      for (let tries = 0; !find(label) && tries < 50; tries += 1) await act(settle)
       const button = find(label)
 
       assert.ok(button, `no ${label} button`)
