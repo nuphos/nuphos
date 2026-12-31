@@ -75,6 +75,8 @@ const ACCOUNTS =
 
 // The computer itself: a key sent there over plain http never crosses the network.
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+// A pasted endpoint URL: Pi appends its own. Matched in the path only, not a host or query.
+const ENDPOINT = /^([^/]+\/\/[^/?#]+(?:\/[^/?#]*)*?)\/(?:chat\/completions|responses)\/*$/u
 
 class LoginError extends Error {}
 
@@ -215,7 +217,9 @@ export async function runPiLogin({
     provider = choice,
   } = account ?? PROVIDERS.find((entry) => entry.value === choice)
   const endpoint = provider === 'nuphos-custom' && {
-    baseUrl: await input({ message: 'Base URL', placeholder: 'http://localhost:11434/v1' }),
+    baseUrl: (
+      await input({ message: 'Base URL', placeholder: 'http://localhost:11434/v1' })
+    ).replace(ENDPOINT, '$1'),
   }
   if (endpoint && !/^https?:\/\/./u.test(endpoint.baseUrl)) throw new LoginError('Not a URL')
   const preferred = endpoint ? await input({ message: 'Model ID' }) : model

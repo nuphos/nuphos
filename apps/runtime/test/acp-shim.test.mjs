@@ -81,7 +81,7 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
           ...(handoff ? ['pipe'] : []),
         ],
       })
-      children.push({ command, child })
+      children.push({ command, child, env })
       return child
     },
     onExit: (code) => exits.push(code),
@@ -744,6 +744,43 @@ test("custom runs the owner's program with its arguments, and the instructions l
   )
 })
 
+test("custom gives the owner's variables to the program alone, over its own", async () => {
+  const own = {
+    MY_KEY: 'k',
+    HOME: '/srv/agent',
+    NODE_OPTIONS: '--max-old-space-size=64',
+    GATEWAY_LISTEN: '0.0.0.0:1',
+    // Names the shim starts the program by: they are the program's to see, never its own.
+    NUPHOS_AGENT_EXECUTABLE: '/opt/other',
+    NUPHOS_AGENT_ARGS: '["--other"]',
+  }
+  const runtimeEnv = {
+    NUPHOS_AGENT_EXECUTABLE: '/opt/my-agent/bin/agent',
+    NUPHOS_AGENT_ARGS: '["--acp"]',
+    NUPHOS_AGENT_ENV: JSON.stringify(own),
+  }
+
+  await withShim(
+    'custom',
+    async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      assert.equal(children.length, 2)
+      for (const { command, env } of children) {
+        assert.deepEqual(command, ['/opt/my-agent/bin/agent', '--acp'])
+        assert.deepEqual({ ...env, ...own }, env)
+        assert.equal('NUPHOS_AGENT_ENV' in env, false)
+      }
+    },
+    undefined,
+    undefined,
+    { runtimeEnv },
+  )
+  // Nothing of it reached this process, which runs under the runtime's own.
+  assert.equal(runtimeEnv.NODE_OPTIONS, undefined)
+  assert.equal(runtimeEnv.GATEWAY_LISTEN, undefined)
+})
+
 test('custom ignores arguments that are not a JSON array of strings', async () => {
   await withShim(
     'custom',
@@ -1113,6 +1150,34 @@ test('dsh opens the session once more without the MCP server that failed, and na
     },
     FAILING_MCP_AGENT,
   )
+})
+
+test('OpenCode 2.x is told the session’s bridged MCP servers before it starts', async () => {
+  const check = async ({ call }) => {
+    await call('initialize', { protocolVersion: 1 })
+    const { seen } = (
+      await call('session/load', {
+        ...session('Be Nuphos.'),
+        sessionId: 's1',
+        mcpServers: [
+          {
+            type: 'http',
+            name: 'notes',
+            url: 'http://127.0.0.1:1/mcp',
+            headers: [{ name: 'Authorization', value: 'Bearer token' }],
+          },
+        ],
+      })
+    ).result
+    const [[, { servers }]] = JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).plugin
+    assert.equal(servers.notes.type, 'local')
+    assert.equal(servers.notes.command.at(-1), 'http://127.0.0.1:1/mcp')
+    assert.equal(servers.notes.environment.OPENAB_CREDENTIALS_DIR, '/credentials')
+  }
+  await withShim('opencode', check, undefined, undefined, {
+    runtimeEnv: { OPENAB_CREDENTIALS_DIR: '/credentials' },
+    readOpenCodeConfig: async () => ({ asksByPlugin: true }),
+  })
 })
 
 // A proxy moves the probe to node:http; a server on this computer is still reached directly.

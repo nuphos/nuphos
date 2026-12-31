@@ -711,7 +711,7 @@ private fun ChatRowView(
             val allowed = { session.canReadDownloads && auth.aiAllowed && agents.selectedTeam?.id == session.teamId }
             if (allowed()) TransferCard(
                 ai.nuphos.android.model.TransferUpload(row.group.groupId, row.group.files.map { it.fileName }),
-                { session.transferGroup(row.group.groupId) }, allowed(), allowed, compact = true)
+                { session.transferGroup(row.group.groupId) }, allowed(), allowed, compact = true, onLink = onLink)
         }
         is ChatRow.Reasoning -> ReasoningTile(row.part)
         is ChatRow.Tool -> {

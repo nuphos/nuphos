@@ -41,10 +41,12 @@ class ConversationTriggersFixtureDeviceTest {
     @Volatile private var viewer = false
     @Suppress("UNCHECKED_CAST") private fun accessState() = AiAccess::class.java.getDeclaredField("state").also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
 
+    private val pauseReason = "Paused after 3 runs in a row failed. This agent’s sign-in is no longer valid. Sign the agent in again. Then turn the Trigger back on."
+
     private fun triggers() = if (none) "[]" else """[
         {"id": "digest", "name": "Morning PR digest", "enabled": true, "triggerType": "cron", "cronExpression": "0 9 * * 1-5", "scheduleDescription": "Weekdays at 09:00 UTC", "nextRunAt": "2027-01-04T09:00:00.000Z", "canManage": ${!viewer}, "messageTemplate": "Summarize the pull requests merged since yesterday and post the list here."},
         {"id": "watch", "name": "Production alerts", "enabled": true, "triggerType": "webhook", "scheduleDescription": "When a webhook arrives", "canManage": true},
-        {"id": "weekly", "name": "Weekly dependency review", "enabled": $weeklyEnabled, "triggerType": "cron", "cronExpression": "0 10 * * 1", "scheduleDescription": "Mondays at 10:00 UTC", "canManage": true},
+        {"id": "weekly", "name": "Weekly dependency review", "enabled": $weeklyEnabled, "triggerType": "cron", "cronExpression": "0 10 * * 1", "scheduleDescription": "Mondays at 10:00 UTC", "canManage": true, "executionAuthorizationError": "$pauseReason"},
         {"id": "inbox", "name": "Invoice inbox", "enabled": true, "triggerType": "composio", "scheduleDescription": "When a new email arrives", "canManage": true, "messageTemplate": "File each new invoice email in the finance tracker."}
     ]"""
 
@@ -90,7 +92,7 @@ class ConversationTriggersFixtureDeviceTest {
         val field = target.javaClass.getDeclaredField(name + "\$delegate").also { it.isAccessible = true }
         (field.get(target) as MutableState<Any?>).value = value
     }
-    private fun render() {
+    private fun render(dark: Boolean = false) {
         // Drafts are saved per conversation, so one test's text would otherwise reach the next.
         val shares = (compose.activity.application as NuphosApplication).incomingShares
         kotlinx.coroutines.runBlocking {
@@ -117,7 +119,7 @@ class ConversationTriggersFixtureDeviceTest {
             auth.composerDrafts.onIdentity("triggers-fixture")
             auth.composerDrafts.clear()
             compose.activity.setContent {
-                NuphosTheme {
+                NuphosTheme(darkTheme = dark) {
                     CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                         ConversationScreen("fixture", false, {}, rememberNavController())
                     }
@@ -149,6 +151,30 @@ class ConversationTriggersFixtureDeviceTest {
         }
         compose.onNodeWithTag("trigger-instruction").assertDoesNotExist()
         compose.onNodeWithTag("trigger-row-digest").assertIsDisplayed()
+    }
+
+    @Test fun aPausedTriggerSaysWhy() = pausedTriggerSaysWhy(dark = false)
+
+    @Test fun aPausedTriggerSaysWhyInDark() = pausedTriggerSaysWhy(dark = true)
+
+    private fun pausedTriggerSaysWhy(dark: Boolean) {
+        render(dark)
+        openTriggers("trigger-row-weekly")
+        compose.onNodeWithText(pauseReason, substring = true).performScrollTo().assertIsDisplayed()
+        shoot("trigger-paused-row-${if (dark) "dark" else "light"}")
+        compose.onNodeWithTag("trigger-row-weekly").performClick()
+        compose.onNodeWithTag("trigger-title").assertTextEquals("Weekly dependency review")
+        compose.onNodeWithText(pauseReason, substring = true).performScrollTo().assertIsDisplayed()
+        shoot("trigger-paused-details-${if (dark) "dark" else "light"}")
+    }
+
+    /** The additional test output is what CI uploads with the report. */
+    private fun shoot(name: String) {
+        compose.waitForIdle()
+        val shot = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val dir = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        java.io.File(dir).mkdirs()
+        java.io.File(dir, "$name.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun rowOpensDetailsAndEditStartsAMessage() {

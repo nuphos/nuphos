@@ -40,7 +40,7 @@ export function urlProblem(value: string): string | undefined {
     // Not a URL yet: the same answer as the wrong scheme.
   }
 
-  return t('The base URL must use https://, or http:// to this computer.')
+  return t('The base URL must use https://, or http:// to localhost.')
 }
 
 const RESOURCE = /^[a-z0-9][a-z0-9-]{1,62}$/i

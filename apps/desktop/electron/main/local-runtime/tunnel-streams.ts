@@ -13,6 +13,8 @@ export type SocketLike = {
   send(data: string | Uint8Array): void
   close(code?: number, reason?: string): void
   terminate?(): void
+  /** Counts bytes as they arrive, where the socket can tell; a message raises no event until complete. */
+  bytesReceived?(): number | undefined
   addEventListener(type: string, listener: (event: SocketEvent) => void): void
 }
 export type TunnelClientDeps = {

@@ -116,6 +116,12 @@ test('crossing the read boundary preserves real task rows, focus and the running
     assert.ok(a && b && button)
     ;(button as unknown as HTMLButtonElement).focus()
     const focused = dom.document.activeElement
+    const spacing = b.getAttribute('class')
+
+    await render('')
+    assert.equal(container.querySelector('[data-task-reflow-key="agent-session:b"]'), b)
+    assert.equal(b.getAttribute('class'), spacing)
+    assert.equal(counts.moves, 0)
 
     await render('b')
     assert.equal(container.querySelector('[data-task-reflow-key="agent-session:a"]'), a)

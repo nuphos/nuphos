@@ -141,7 +141,11 @@ export function RuntimeInstanceCard({
               {runtime?.runtimeVersion && <span> · v{runtime.runtimeVersion}</span>}
             </p>
             {instance.local?.addedBy && (
-              <AgentAddedBy teamId={teamId} addedBy={instance.local.addedBy} />
+              <AgentAddedBy
+                teamId={teamId}
+                addedBy={instance.local.addedBy}
+                custom={instance.provider === 'custom'}
+              />
             )}
             {instance.local?.signedInBy && (
               <AgentSignedInBy teamId={teamId} signedInBy={instance.local.signedInBy} />
@@ -188,7 +192,11 @@ export function RuntimeInstanceCard({
           </p>
         ) : (
           <>
-            <CustomProviderSettings instance={instance} />
+            <CustomProviderSettings
+              teamId={teamId}
+              instance={instance}
+              remote={canEdit && Boolean(computer?.customProviders?.includes(instance.provider))}
+            />
             <VaultTokenSection teamId={teamId} instance={instance} edit={canEdit && setSigningIn} />
             {runtime?.credentialRevoked ? (
               <p className="px-4 py-4 text-xs leading-relaxed text-secondary">

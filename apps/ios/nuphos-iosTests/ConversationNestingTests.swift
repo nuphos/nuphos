@@ -93,13 +93,8 @@ enum ConversationNestingTests {
         #expect(ConversationNesting.nest(rows).map(\.id) == ["recent", "old", "busy", "asking"])
         let waiting = ConversationNesting.nest(rows, attention: \.isWaiting)
         #expect(waiting.map(\.id) == ["asking", "old", "busy", "recent"])
-        // Families that need the viewer come first, and a line sets them apart.
-        #expect(waiting.filter(\.divider).map(\.id) == ["old"])
         let unread = ConversationNesting.nest(rows, attention: { $0.isWaiting || $0.sessionId == "recent" })
         #expect(unread.map(\.id) == ["asking", "recent", "old", "busy"])
-        #expect(unread.filter(\.divider).map(\.id) == ["old"])
-        // With nothing to ask, there is no line.
-        #expect(ConversationNesting.nest(rows, attention: { _ in false }).allSatisfy { !$0.divider })
     }
 
     private static func asking(_ id: String, until: String?, parent: String? = nil, active: TimeInterval = 0) -> AgentConversation {

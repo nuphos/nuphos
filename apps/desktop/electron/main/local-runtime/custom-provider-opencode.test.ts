@@ -5,12 +5,12 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { applyOpenCodeProvider, opencodeProviderConfig } from './custom-provider-opencode.ts'
+import { saveCustomProvider } from './custom-provider-save.ts'
 import {
   customProviderLaunch,
   parseCustomProvider,
   providerAccount,
   readCustomProviders,
-  saveCustomProvider,
 } from './custom-provider.ts'
 
 import type { KeyStore } from './custom-provider.ts'
