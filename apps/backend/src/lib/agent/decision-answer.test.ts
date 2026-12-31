@@ -35,6 +35,8 @@ let chatsAskedFor: unknown[] = []
 const unreachable = new Set<string>()
 let reopened = 0
 let encryption: 'on' | 'off' = 'off'
+// Whether writing the answer into the chat fails.
+let recordFails = false
 // The owner's private chats with the Bot, as find returns them.
 let ownerChats: Record<string, unknown>[] = [{ sessionId: 'chan-1', userId: 'owner' }]
 
@@ -69,6 +71,7 @@ useAgentDb({
     ...others[sessionId],
   }),
   appendConversationMessages: async ({ sessionId, messages }) => {
+    if (recordFails) throw new Error('write failed')
     channelRecords.push({ sessionId, messages })
 
     return true
@@ -136,6 +139,7 @@ beforeEach(() => {
   encryption = 'off'
   ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
   chatsAskedFor = []
+  recordFails = false
 })
 
 test("a Task's question is recorded in the owner's chat with the Bot it works under", async () => {
@@ -214,6 +218,8 @@ test("a question that names a channel other than the owner's chat with the Bot r
     teamId: 't1',
   })
   expect(channelRecords.map((record) => record.sessionId)).toEqual(['chan-1'])
+  // Asked elsewhere, so no reply is owed in the chat it is recorded in.
+  expect(channelRecords[0]!.messages[0]).toHaveProperty('metadata.askedBy', 'bot')
   channelRecords.length = 0
   expect(turns).toHaveLength(1)
   expect(turns[0]!.session).toBe('bot')
@@ -324,6 +330,7 @@ test('an answer given on its card in the chat is a reply that names no Inbox', a
 
   expect(metadata.requestId).toBe('q1')
   expect(metadata).not.toHaveProperty('answeredIn')
+  expect(metadata).not.toHaveProperty('askedBy')
 })
 
 test("a teammate's answer is told apart from the owner's", async () => {
@@ -502,6 +509,20 @@ test('a conversation that cannot be told leaves the question answered', async ()
   })
 
   expect(turns.map((turn) => turn.session)).toEqual(['bot'])
+  expect(reopened).toBe(0)
+})
+
+test('a record that cannot be written fails nothing: the answer stands and the others are told', async () => {
+  recordFails = true
+  await answerDecision({
+    conversation: ask({ about: ['reviewer'] }),
+    requestId: 'q1',
+    answer: { choices: ['us-east'] },
+    actor,
+    teamId: 't1',
+  })
+
+  expect(turns.map((turn) => turn.session)).toEqual(['bot', 'reviewer'])
   expect(reopened).toBe(0)
 })
 

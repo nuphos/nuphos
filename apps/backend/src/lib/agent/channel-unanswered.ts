@@ -82,13 +82,11 @@ const wokenBy = (m: Pick<PendingUserMessage, 'source' | 'metadata'>) => {
 }
 
 /**
- * The chat's newest post, past the records of answers to its Tasks' questions: the Task
- * was given those, so they neither wait for the Bot nor hide a post that does.
+ * The chat's newest post, past the records of answers to questions asked elsewhere: the
+ * asker was given those, so they neither wait for the Bot nor hide a post that does.
  */
-async function newestForBot(channelId: string, channel: AgentConversation, botSessionId: string) {
-  let index = channel.messageCount - 1
-
-  for (;;) {
+async function newestForBot(channelId: string, channel: AgentConversation) {
+  for (let index = channel.messageCount - 1; index >= 0; index -= 1) {
     const newest = await agentMessages().findOne({
       sessionId: channelId,
       userId: channel.userId,
@@ -96,10 +94,10 @@ async function newestForBot(channelId: string, channel: AgentConversation, botSe
     })
     const metadata = parseMessageMetadata(newest?.metadata)
 
-    if (!metadata?.askedBy || metadata.askedBy === botSessionId || index === 0)
-      return { newest, metadata }
-    index -= 1
+    if (!metadata?.askedBy) return { newest, metadata }
   }
+
+  return { newest: null, metadata: undefined }
 }
 
 async function remindOne(agent: AgentConversation, channelId: string, start: StartTurn) {
@@ -109,7 +107,7 @@ async function remindOne(agent: AgentConversation, channelId: string, start: Sta
   if (!channel?.teamId || !isChannel(channel)) return
   // A group with a lead leaves it to the lead; one without (#6346) leaves it to each Bot that was woken.
   if (channel.leadAgentSessionId && channel.leadAgentSessionId !== sessionId) return
-  const { newest, metadata } = await newestForBot(channelId, channel, sessionId)
+  const { newest, metadata } = await newestForBot(channelId, channel)
 
   // The Bot's own post is newest once it answered.
   if (!newest || metadata?.sender.type !== 'user') return

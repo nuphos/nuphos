@@ -159,9 +159,14 @@ export async function answerDecision(args: {
       ? asked.questions.map((q) => q.options ?? [])
       : [asked.options ?? []],
   })
-  const chat = asked.channelId ?? (await answerChat(conversation))
+  // The asker already has the answer and this is a copy for the chat, so failing it fails nothing.
+  try {
+    const chat = asked.channelId ?? (await answerChat(conversation))
 
-  if (chat) await recordInChannel(chat, conversation, asked, answer, actor)
+    if (chat) await recordInChannel(chat, conversation, asked, answer, actor)
+  } catch (error) {
+    logError('agent.decision.answer_record_failed', error, { session_id: conversation.sessionId })
+  }
   await tellAbout(conversation, asked, actor, teamId, (asker) =>
     answerNotice(asked, answer, who, asker),
   )

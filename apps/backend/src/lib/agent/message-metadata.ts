@@ -43,7 +43,7 @@ export type MessageMetadata = {
   /** Nuphos's record of a person's answer to card `requestId`; `answeredIn` if in the Inbox. */
   requestId?: string
   answeredIn?: 'inbox'
-  /** On that record, the Task that asked when it was not the chat's own Bot. */
+  /** On that record, who asked, when the question was not asked in this chat. */
   askedBy?: string
   /** What that card asked and when, so its bubble outlives the card. */
   askedCard?: { question: string; at: string }
