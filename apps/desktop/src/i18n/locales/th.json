@@ -104,6 +104,7 @@
   "@mention Nuphos": "@mention Nuphos",
   "A Bot needs a runtime to run on. Add a computer in Settings › Computers first.": "Bot ต้องมีรันไทม์เพื่อทำงาน โปรดเพิ่มคอมพิวเตอร์ที่ การตั้งค่า › คอมพิวเตอร์ ก่อน",
   "A Bot or Task that was running then may have failed. Run fewer Bots, Tasks, builds or browsers at once, then resend what failed.": "Bot หรือ Task ที่ทำงานอยู่ตอนนั้นอาจล้มเหลว ลดจำนวน Bot, Task, งาน build หรือเบราว์เซอร์ที่ทำงานพร้อมกัน แล้วส่งสิ่งที่ล้มเหลวอีกครั้ง",
+  "A Bot with this name already exists. Importing creates a second one with its own copy of these schedules. If both are on, each task runs twice.": "มี Bot ชื่อนี้อยู่แล้ว การนำเข้าจะสร้าง Bot ตัวที่สองพร้อมสำเนากำหนดการเหล่านี้ของตัวเอง หากเปิดทั้งสองตัว แต่ละงานจะทำงานสองครั้ง",
   "A CLAUDE.md of {n} characters.": "CLAUDE.md ขนาด {n} อักขระ",
   "A Custom ACP was added to this computer": "มีการเพิ่ม ACP แบบกำหนดเองลงในคอมพิวเตอร์เครื่องนี้",
   "A Google Cloud API": "Google Cloud API",

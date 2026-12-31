@@ -104,6 +104,7 @@
   "@mention Nuphos": "@提及 Nuphos",
   "A Bot needs a runtime to run on. Add a computer in Settings › Computers first.": "Bot 需要一个运行环境才能运行。请先到“设置 › 电脑”添加电脑。",
   "A Bot or Task that was running then may have failed. Run fewer Bots, Tasks, builds or browsers at once, then resend what failed.": "当时运行中的 Bot 或 Task 可能已失败。请减少同时运行的 Bot、Task、构建或浏览器，再重新发送失败的内容。",
+  "A Bot with this name already exists. Importing creates a second one with its own copy of these schedules. If both are on, each task runs twice.": "已经有同名的 Bot。导入会再创建一个，并另带一份这些计划；两边都开启时，每个任务会执行两次。",
   "A CLAUDE.md of {n} characters.": "一个 {n} 个字符的 CLAUDE.md。",
   "A Custom ACP was added to this computer": "这台电脑添加了一个自定义 ACP",
   "A Google Cloud API": "某个 Google Cloud API",
