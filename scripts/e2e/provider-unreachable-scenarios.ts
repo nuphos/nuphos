@@ -22,7 +22,8 @@ async function turnFailed(page: Page, sentence = SENTENCE) {
   await page.getByText(sentence).filter({ visible: true }).first().waitFor()
   await until(
     'the failed turn to end',
-    async () => (await page.locator('button[title="Stop"]').filter({ visible: true }).count()) === 0,
+    async () =>
+      (await page.locator('button[title="Stop"]').filter({ visible: true }).count()) === 0,
   )
 }
 
