@@ -1,7 +1,7 @@
 // OpenCode can retry a free-tier refusal inside an open prompt without another ACP update.
 // Its loopback status endpoint gives the session-specific retry reason without parsing logs.
 import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import {
   accessSync,
   constants,
@@ -79,31 +79,38 @@ const RULES = {
   'nuphos-tools_vault_get': 'allow',
 }
 
-// The session's stdio servers, exactly as OpenCode 2.x writes the ones ACP gives it: one that
-// differs is connected again. HTTP servers, and those given a URL with a user name, are left to
-// ACP, which connects them one at a time.
-const localServers = (servers) =>
-  Object.fromEntries(
-    servers
-      .filter(
-        ({ command, args, env }) => command && !/:\/\/[^/\s"]*@/.test(JSON.stringify([args, env])),
-      )
-      .map(({ name, command, args = [], env = [] }) => [
-        name,
-        {
-          type: 'local',
-          command: [command, ...args],
-          environment: Object.fromEntries(env.map((entry) => [entry.name, entry.value])),
-        },
-      ]),
-  )
+// Where 2.x finds the session's MCP servers to start them together (opencode-mcp-ask).
+const SERVERS_FILE = `nuphos-mcp-${randomUUID()}.json`
+
+/**
+ * Leaves an opening session's MCP servers where that plugin reads them, exactly as OpenCode 2.x
+ * writes the ones ACP gives it: one that differs is connected again. Only the owner can read the
+ * file, and the returned function removes it once the session is open. Without the file, ACP
+ * connects the servers one at a time.
+ */
+export function offerOpenCodeServers(env, servers) {
+  if (!servers.length || !env?.OPENCODE_CONFIG_CONTENT?.includes(SERVERS_FILE)) return undefined
+  const pairs = (list = []) => Object.fromEntries(list.map(({ name, value }) => [name, value]))
+  const file = join(tmpdir(), SERVERS_FILE)
+  const written = servers.map(({ name, url, headers, command, args = [], env: environment }) => [
+    name,
+    url
+      ? { type: 'remote', url, headers: pairs(headers), oauth: false }
+      : { type: 'local', command: [command, ...args], environment: pairs(environment) },
+  ])
+  try {
+    writeFileSync(file, JSON.stringify(Object.fromEntries(written)), { mode: 0o600, flag: 'wx' })
+  } catch {
+    return undefined
+  }
+  return () => rmSync(file, { force: true })
+}
 
 /**
  * The config Nuphos adds to OpenCode's. `theirs` is what OpenCode reads without it, from
- * `openCodeConfig`. Without it the tools of the session's MCP servers get no rule. `servers` are
- * the session's MCP servers as ACP gives them, for 2.x to start together (opencode-mcp-ask).
+ * `openCodeConfig`. Without it the tools of the session's MCP servers get no rule.
  */
-export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs, servers = []) {
+export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
   let config
   try {
@@ -138,7 +145,10 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     ? {
         plugin: [
           ...(config.plugin ?? []),
-          [MCP_ASK_PLUGIN, { prefixes: external, ask: PLUGIN_ASK, servers: localServers(servers) }],
+          [
+            MCP_ASK_PLUGIN,
+            { prefixes: external, ask: PLUGIN_ASK, servers: join(tmpdir(), SERVERS_FILE) },
+          ],
         ],
       }
     : {}

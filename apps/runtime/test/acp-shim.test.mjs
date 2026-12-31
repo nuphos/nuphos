@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -1115,31 +1115,66 @@ test('dsh opens the session once more without the MCP server that failed, and na
   )
 })
 
-test('OpenCode 2.x is told the session’s bridged MCP servers before it starts', async () => {
+test('OpenCode 2.x finds the session’s MCP servers in a file while it opens the session', async (t) => {
+  const silent = createServer(() => {})
+  await new Promise((resolve) => silent.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    silent.closeAllConnections()
+    silent.close()
+  })
+  const at = (name, url) => ({
+    type: 'http',
+    name,
+    url,
+    headers: [{ name: 'Authorization', value: 'Bearer token' }],
+  })
+  const connector = 'http://127.0.0.1:1/mcp-servers/1'
   const check = async ({ call }) => {
     await call('initialize', { protocolVersion: 1 })
-    const { seen } = (
-      await call('session/load', {
-        ...session('Be Nuphos.'),
-        sessionId: 's1',
-        mcpServers: [
-          {
-            type: 'http',
-            name: 'notes',
-            url: 'http://127.0.0.1:1/mcp',
-            headers: [{ name: 'Authorization', value: 'Bearer token' }],
-          },
-        ],
-      })
-    ).result
-    const [[, { servers }]] = JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).plugin
-    assert.equal(servers.notes.type, 'local')
-    assert.equal(servers.notes.command.at(-1), 'http://127.0.0.1:1/mcp')
-    assert.equal(servers.notes.environment.OPENAB_CREDENTIALS_DIR, '/credentials')
+    for (const method of ['session/load', 'session/load']) {
+      const { content, file, mode, servers } = (
+        await call(method, {
+          ...session('Be Nuphos.'),
+          sessionId: 's1',
+          mcpServers: [
+            at('notes', 'http://127.0.0.1:1/mcp'),
+            at('connector', connector),
+            // Without a bearer token it stays HTTP, so it is probed.
+            { ...at('silent', `http://127.0.0.1:${silent.address().port}/mcp`), headers: [] },
+          ],
+        })
+      ).result
+      assert.deepEqual(Object.keys(servers ?? {}), ['notes', 'connector'])
+      assert.equal(servers.notes.type, 'local')
+      assert.equal(servers.notes.command.at(-1), 'http://127.0.0.1:1/mcp')
+      assert.equal(servers.notes.environment.OPENAB_CREDENTIALS_DIR, '/credentials')
+      assert.equal(servers.connector.url, connector)
+      assert.doesNotMatch(content, /Bearer/)
+      if (process.platform !== 'win32') assert.equal(mode, 0o600)
+      await assert.rejects(stat(file), { code: 'ENOENT' })
+    }
   }
-  await withShim('opencode', check, undefined, undefined, {
+  const agent = `
+    const { readFileSync, statSync } = require('node:fs')
+    require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+      const { id, method } = JSON.parse(line)
+      if (id === undefined) return
+      const result = { protocolVersion: 1, agentCapabilities: {} }
+      if (method === 'session/load') {
+        result.content = process.env.OPENCODE_CONFIG_CONTENT
+        result.file = JSON.parse(result.content).plugin[0][1].servers
+        try {
+          result.mode = statSync(result.file).mode & 0o777
+          result.servers = JSON.parse(readFileSync(result.file, 'utf8'))
+        } catch {}
+      }
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n')
+    })
+  `
+  await withShim('opencode', check, agent, undefined, {
     runtimeEnv: { OPENAB_CREDENTIALS_DIR: '/credentials' },
     readOpenCodeConfig: async () => ({ asksByPlugin: true }),
+    mcpSilentMs: 300,
   })
 })
 
