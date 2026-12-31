@@ -426,4 +426,7 @@ test('an underscore does not hide where a key starts', () => {
 
   assert.equal(redactMessage(`bad OPENAI_KEY_${key}`), 'bad OPENAI_KEY_[redacted_key]')
   assert.equal(redactMessage('risk-assessment disk_usage'), 'risk-assessment disk_usage')
+  for (const field of ['__Host-access_token=', '_x-token=', '{"_x-api_key":"', '1_foo-token=']) {
+    assert.ok(!redactMessage(`${field}madeupvalue1`).includes('madeupvalue1'), field)
+  }
 })

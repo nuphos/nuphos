@@ -35,7 +35,11 @@ const CONNECTION_CREDENTIALS = atStart(
   /([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi,
 )
 // Any number of backslashes may precede a quote, as in JSON encoded again.
-const SECRET_FIELD_PREFIX = atStart(/([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)/gi)
+// `\b` here, not `atStart`: in `_x-token` a name starting at `x` would hide the field `token`.
+const SECRET_FIELD_PREFIX = new RegExp(
+  String.raw`(?:\b|${AFTER_ESCAPE})([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)`,
+  'gi',
+)
 const OPENING_QUOTE = /\\*["']/y
 const SECRET_FIELDS = new Set([
   'access_token',

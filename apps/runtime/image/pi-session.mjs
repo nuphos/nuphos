@@ -100,7 +100,7 @@ export function writePiMcpServers(agentDir, servers = []) {
 // Providers echo part of a rejected key (OpenAI: `sk-proj-****abcd`), and the error is
 // shown to everyone in the conversation. An error can also quote a URL that carries a secret.
 const KEY =
-  /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:(?:sk|pk|rk)[-_]|xai-|gsk_|hf_|nvapi-|AIza|AQ\.)[\w*-]{4,}|\bBearer\s+\S+|(?<=:\/\/)[^\s/?#"']+(?=@)/gu
+  /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:(?:(?:sk|pk|rk)[-_]|xai-|gsk_|hf_|nvapi-|AIza|AQ\.)[\w*-]{4,}|Bearer\s+\S+)|(?<=:\/\/)[^\s/?#"']+(?=@)/gu
 // Query names come in any case (`apiKey`, `X-Amz-Signature`), unlike the key shapes above.
 const QUERY_SECRET = /(?<=[?&][\w-]*(?:key|token|secret|sig|signature|password)=)[^\s&#"')\]]+/giu
 
