@@ -200,3 +200,14 @@ export async function escapeRuntimeSettings(page: Page) {
 /** The number on the sidebar's Inbox tab, 0 without one. */
 export const inboxBadge = async (page: Page) =>
   Number((await page.locator('.sidebar-page-tab:has(#sidebar-inbox-tab)').innerText()).trim() || 0)
+
+/** Waits for the failure, then for Desktop to stop sending the turn again: it shows the sentence
+ *  while retries are still going, and their errors would fail the next scenario. */
+export async function turnFailed(page: Page, sentence: string) {
+  await page.getByText(sentence).filter({ visible: true }).first().waitFor({ timeout: 120_000 })
+  await until(
+    'the failed turn to end',
+    async () =>
+      (await page.locator('button[title="Stop"]').filter({ visible: true }).count()) === 0,
+  )
+}

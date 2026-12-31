@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 import { artifacts, home, until } from './processes.ts'
 import { findRuntime } from './runtime-list.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { newTask, openComputers, pickInRow, send, turnFailed } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -98,7 +98,7 @@ export const customRuntimeScenarios: Scenario[] = [
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       await pickInRow(page, hostname(), /Custom ACP/)
       await send(page, 'Fail this turn')
-      await page.getByText(FAILURE).filter({ visible: true }).first().waitFor({ timeout: 120_000 })
+      await turnFailed(page, FAILURE)
       await page.getByText('its own HOME').filter({ visible: true }).first().waitFor()
       await page.waitForTimeout(500)
       await page.screenshot({ path: join(artifacts, 'custom-runtime-4-failed.png') })
