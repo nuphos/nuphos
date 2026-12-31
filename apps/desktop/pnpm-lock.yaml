@@ -9,7 +9,7 @@ overrides:
 
 patchedDependencies:
   '@novnc/novnc@1.7.0':
-    hash: 5fd24a8d21cca02183da1d98a8b042e18766fab1a5ab6dcd97f88134586e1b0b
+    hash: 659108f6fcd704ee3a303500e83f5a8d2745b5b198d5cf391fc3eb16a6024d33
     path: patches/@novnc__novnc@1.7.0.patch
   app-builder-lib@26.15.7:
     hash: 4688f96749e3d76cf27bc535d874470bf264610a331db13644df7715d699acf1
@@ -67,7 +67,7 @@ importers:
         version: 3.3.1(@fortawesome/fontawesome-svg-core@7.2.0)(react@19.2.5)
       '@novnc/novnc':
         specifier: 1.7.0
-        version: 1.7.0(patch_hash=5fd24a8d21cca02183da1d98a8b042e18766fab1a5ab6dcd97f88134586e1b0b)
+        version: 1.7.0(patch_hash=659108f6fcd704ee3a303500e83f5a8d2745b5b198d5cf391fc3eb16a6024d33)
       '@streamdown/cjk':
         specifier: ^1.0.3
         version: 1.0.3(@types/mdast@4.0.4)(micromark-util-types@2.0.2)(micromark@4.0.2)(react@19.2.5)(unified@11.0.5)
@@ -5261,7 +5261,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.1
 
-  '@novnc/novnc@1.7.0(patch_hash=5fd24a8d21cca02183da1d98a8b042e18766fab1a5ab6dcd97f88134586e1b0b)': {}
+  '@novnc/novnc@1.7.0(patch_hash=659108f6fcd704ee3a303500e83f5a8d2745b5b198d5cf391fc3eb16a6024d33)': {}
 
   '@oxc-project/types@0.139.0': {}
 
