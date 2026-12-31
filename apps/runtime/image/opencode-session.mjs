@@ -80,12 +80,14 @@ const RULES = {
 }
 
 // The session's stdio servers, exactly as OpenCode 2.x writes the ones ACP gives it: one that
-// differs is connected again. An HTTP server is left out, because its headers can hold a secret
-// and the shell commands OpenCode runs can read this config in their environment.
+// differs is connected again. HTTP servers, and those given a URL with a user name, are left to
+// ACP, which connects them one at a time.
 const localServers = (servers) =>
   Object.fromEntries(
     servers
-      .filter((server) => server.command)
+      .filter(
+        ({ command, args, env }) => command && !/:\/\/[^/\s"]*@/.test(JSON.stringify([args, env])),
+      )
       .map(({ name, command, args = [], env = [] }) => [
         name,
         {

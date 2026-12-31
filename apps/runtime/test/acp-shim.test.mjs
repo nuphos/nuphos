@@ -1127,7 +1127,7 @@ test('OpenCode 2.x is told the session’s bridged MCP servers before it starts'
             type: 'http',
             name: 'notes',
             url: 'http://127.0.0.1:1/mcp',
-            headers: [{ name: 'Authorization', value: 'Bearer secret' }],
+            headers: [{ name: 'Authorization', value: 'Bearer token' }],
           },
         ],
       })

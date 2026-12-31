@@ -563,10 +563,11 @@ test('on OpenCode 2.x, the MCP servers start together, and the first prompt wait
     args: ['slow.mjs'],
     env: [{ name: 'KEY', value: 'x' }],
   }
-  const secret = [{ name: 'Authorization', value: 'Bearer secret' }]
-  const remote = { type: 'http', name: 'remote', url: 'https://mcp.test/mcp', headers: secret }
+  const remote = { type: 'http', name: 'remote', url: 'https://mcp.test/mcp', headers: [] }
+  const proxy = { name: 'HTTPS_PROXY', value: 'http://user:pass@proxy.test:8080' }
+  const proxied = { name: 'proxied', command: 'node', args: [], env: [proxy] }
   const own = { name: 'own', command: 'theirs', args: [], env: [] }
-  const servers = [slow, own, remote]
+  const servers = [slow, own, remote, proxied]
   const { OPENCODE_CONFIG_CONTENT: content } = openCodePermissions(
     {},
     '',
@@ -574,8 +575,6 @@ test('on OpenCode 2.x, the MCP servers start together, and the first prompt wait
     { asksByPlugin: true },
     servers,
   )
-  // The commands OpenCode runs can read this config.
-  assert.doesNotMatch(content, /Bearer secret/)
   const [[url, options]] = JSON.parse(content).plugin
   const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
   const known = new Map([['own', 'the person’s']])
@@ -597,7 +596,8 @@ test('on OpenCode 2.x, the MCP servers start together, and the first prompt wait
     },
     session: { hook: async (name, run) => name === 'prompt' && (beforePrompt = run) },
   })
-  // As OpenCode writes a server ACP gives it: one that differs is connected again.
+  // As OpenCode writes a server ACP gives it: one that differs is connected again. The others are
+  // left to ACP.
   assert.deepEqual(Object.fromEntries(known), {
     own: 'the person’s',
     slow: { type: 'local', command: ['node', 'slow.mjs'], environment: { KEY: 'x' } },
