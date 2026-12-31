@@ -216,6 +216,27 @@ export function ArchitectureView({
     },
   ]
 
+  // A Viewer gets the description alone: both buttons end in a create the backend refuses.
+  const emptyState = canEdit
+    ? {
+        description: t(
+          'Architecture diagrams map how your systems connect. Create one from scratch, or let Nuphos chart your systems.',
+        ),
+        primaryAction: {
+          label: t('New diagram'),
+          icon: Plus,
+          onClick: () => void createDiagram(),
+          disabled: creating,
+        },
+        agentAction: {
+          label: t('Map my system for me'),
+          prompt: t(
+            'Map my system architecture — look at my connected accounts and create an architecture diagram of how everything connects.',
+          ),
+        },
+      }
+    : { description: t('Architecture diagrams map how your systems connect.') }
+
   return (
     <>
       {menu && (
@@ -239,25 +260,7 @@ export function ArchitectureView({
         <EmptyState
           icon={Network}
           title={t('Architecture')}
-          description={t(
-            'Architecture diagrams map how your systems connect. Create one from scratch, or let Nuphos chart your systems.',
-          )}
-          primaryAction={
-            canEdit
-              ? {
-                  label: t('New diagram'),
-                  icon: Plus,
-                  onClick: () => void createDiagram(),
-                  disabled: creating,
-                }
-              : undefined
-          }
-          agentAction={{
-            label: t('Map my system for me'),
-            prompt: t(
-              'Map my system architecture — look at my connected accounts and create an architecture diagram of how everything connects.',
-            ),
-          }}
+          {...emptyState}
           onOpenAgentChat={onOpenAgentChat}
         />
       ) : (

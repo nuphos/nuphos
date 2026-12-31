@@ -208,6 +208,31 @@ export function DesignsView({
 
   const columns = buildDesignColumns(membersById)
 
+  // A Viewer gets the description alone: both buttons end in a create the backend refuses.
+  const emptyState = canEdit
+    ? {
+        description: t(
+          "Lay out a product's screens on one canvas: live HTML frames, sections, notes and the flow between them. Start from scratch, or let Nuphos sketch the screens.",
+        ),
+        primaryAction: {
+          label: t('New design'),
+          icon: Plus,
+          onClick: () => void createDesign(),
+          disabled: creating,
+        },
+        agentAction: {
+          label: t('Sketch my screens for me'),
+          prompt: t(
+            'Use the design-canvas skill to create a design for this product: look at the codebase or ask me what we are building, then lay out the main screens as frames on one page with the flow between them.',
+          ),
+        },
+      }
+    : {
+        description: t(
+          "Lay out a product's screens on one canvas: live HTML frames, sections, notes and the flow between them.",
+        ),
+      }
+
   return (
     <>
       {menu && (
@@ -248,25 +273,7 @@ export function DesignsView({
         <EmptyState
           icon={Palette}
           title={t('Designs')}
-          description={t(
-            "Lay out a product's screens on one canvas: live HTML frames, sections, notes and the flow between them. Start from scratch, or let Nuphos sketch the screens.",
-          )}
-          primaryAction={
-            canEdit
-              ? {
-                  label: t('New design'),
-                  icon: Plus,
-                  onClick: () => void createDesign(),
-                  disabled: creating,
-                }
-              : undefined
-          }
-          agentAction={{
-            label: t('Sketch my screens for me'),
-            prompt: t(
-              'Use the design-canvas skill to create a design for this product: look at the codebase or ask me what we are building, then lay out the main screens as frames on one page with the flow between them.',
-            ),
-          }}
+          {...emptyState}
           onOpenAgentChat={onOpenAgentChat}
         />
       ) : (

@@ -8,7 +8,7 @@ import { act, createElement } from 'react'
 
 let role = 'ADMINISTRATOR'
 let rows: object[] = []
-let offered = { toolbar: false, emptyState: false, rowMenu: false }
+let offered = { toolbar: false, emptyState: false, chatButton: false, rowMenu: false }
 
 mock.module('../hooks/useTeamRole', () => ({ useTeamRole: () => role }))
 mock.module('../hooks/useWorkspaceTab', () => ({ useWorkspaceTab: () => ({ isActive: true }) }))
@@ -18,8 +18,9 @@ mock.module('../hooks/useToolbarPrimaryAction', () => ({
   },
 }))
 mock.module('../components/EmptyState', () => ({
-  EmptyState: (props: { primaryAction?: object }) => {
+  EmptyState: (props: { primaryAction?: object; agentAction?: object }) => {
     offered.emptyState = Boolean(props.primaryAction)
+    offered.chatButton = Boolean(props.agentAction)
 
     return null
   },
@@ -73,7 +74,7 @@ for (const [name, View] of [
 
     for (const [viewer, allowed] of ROLES) {
       role = viewer
-      offered = { toolbar: false, emptyState: false, rowMenu: false }
+      offered = { toolbar: false, emptyState: false, chatButton: false, rowMenu: false }
 
       for (const listed of [[], [{ id: 'example', name: 'Example' }]]) {
         rows = listed
@@ -84,7 +85,11 @@ for (const [name, View] of [
         })
         await act(() => root.unmount())
       }
-      assert.deepEqual(offered, { toolbar: allowed, emptyState: allowed, rowMenu: allowed }, viewer)
+      assert.deepEqual(
+        offered,
+        { toolbar: allowed, emptyState: allowed, chatButton: allowed, rowMenu: allowed },
+        viewer,
+      )
     }
   })
 }
