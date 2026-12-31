@@ -542,32 +542,28 @@ fn stream_delta(sent_len: usize, full_text: &str) -> Option<&str> {
 /// JSON-RPC frame on the upstream client↔gateway hop is logged (at `debug!`) in both
 /// directions (`dir="in"` / `dir="out"`).
 ///
-/// **This is an opt-in debugging tool that records message CONTENT** — prompts, replies,
-/// and negotiated capabilities appear in the logs (truncated, see `trace_frame`). It is
-/// off by default and emits at `debug!` so it never surfaces at the default log level;
-/// only enable it in a trusted environment when you need to inspect real ACP traffic
-/// (e.g. to validate the generated-type round-trip against what clients/agents emit).
+/// **This is an opt-in debugging tool that records message CONTENT** — agent replies and
+/// client capabilities appear in the logs (see `trace_frame`). It is off by default and
+/// emits at `debug!` so it never surfaces at the default log level; only enable it in a
+/// trusted environment when you need to inspect real ACP traffic.
 pub(crate) fn acp_trace_enabled() -> bool {
     std::env::var("OPENAB_ACP_TRACE")
         .map(|v| v == "true" || v == "1")
         .unwrap_or(false)
 }
 
-/// Truncate a frame for trace logging so a large prompt/reply doesn't dump a huge line
-/// (and doesn't record the *complete* content). Keeps the first `CAP` scalar values.
+/// What the trace prints for a frame. Content is printed only for methods listed here,
+/// which carry no credentials, and only its first `CAP` scalar values so a large reply
+/// doesn't dump a huge line. Any other frame is its method, or "reply", and its size.
 fn trace_frame(s: &str) -> std::borrow::Cow<'_, str> {
-    // The method says what a frame carries, and only a JSON object has one to read.
+    // Only a JSON object has a method to read.
     let Ok(frame) = serde_json::from_str::<serde_json::Map<String, Value>>(s) else {
-        return std::borrow::Cow::Owned(format!("[{} bytes, not a JSON object]", s.len()));
+        return format!("[{} bytes, not a JSON object]", s.len()).into();
     };
-    if frame.get("method").and_then(Value::as_str).is_some_and(|m| {
-        m.starts_with("_openab/runtime/terminal/")
-            || m.starts_with("_openab/runtime/login")
-            || m == "_openab/runtime/job"
-    }) {
-        // Terminal input, sign-in answers and job stdin can carry secrets (a secure input
-        // card's value rides an attachment job's stdin), so none of them is ever traced.
-        return std::borrow::Cow::Borrowed("[runtime terminal, login or job frame redacted]");
+    match frame.get("method").and_then(Value::as_str) {
+        Some("initialize" | "session/update" | "session/cancel") => {}
+        Some(method) => return format!("[{method:?}, {} bytes]", s.len()).into(),
+        None => return format!("[reply, {} bytes]", s.len()).into(),
     }
     const CAP: usize = 512;
     let total = s.chars().count();
@@ -9418,16 +9414,21 @@ mod acp_ws_integration {
     }
 
     #[test]
-    fn only_json_object_frames_are_traced() {
-        let request = json!({"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"text":"typed-value"}});
-        assert!(trace_frame(&request.to_string()).contains("typed-value"));
+    fn trace_prints_content_only_for_listed_methods() {
+        let params = json!({"text":"typed-value"});
+        let update = json!({"jsonrpc":"2.0","method":"session/update","params":params});
+        assert!(trace_frame(&update.to_string()).contains("typed-value"));
         for frame in [
-            format!("[{request}]"),
-            format!("{request} x"),
-            json!("typed-value").to_string(),
+            json!({"jsonrpc":"2.0","id":4,"method":"_openab/session/credentials","params":params}),
+            json!({"jsonrpc":"2.0","id":4,"method":"session/prompt","params":params}),
+            json!({"jsonrpc":"2.0","id":4,"result":params}),
+            json!([update]),
+            json!("typed-value"),
         ] {
+            let frame = frame.to_string();
             assert!(!trace_frame(&frame).contains("typed-value"), "{frame}");
         }
+        assert!(!trace_frame(&format!("{update} x")).contains("typed-value"));
     }
 
     #[test]
