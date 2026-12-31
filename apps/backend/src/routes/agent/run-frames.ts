@@ -180,8 +180,9 @@ export function finishAgentRun(run: AgentRun, terminalPauseReason = 'stream-ende
     durationMs,
     now,
   )
-  run.releaseOwnership()
+  // First: it sends the frames still unsent, which must be in Redis before the owner is gone.
   expireAgentRunMirror(run.userId, run.streamId)
+  run.releaseOwnership()
   traceAgentChatEvent('info', 'agent.chat.run.finished', run.trace, {
     frame_count: run.frames.length,
     last_finish_reason: run.lastFinishReason,

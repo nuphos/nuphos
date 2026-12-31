@@ -11,28 +11,51 @@ import {
 } from './shared'
 import { traceRunStoreError } from './trace'
 
+// Frames not sent yet, by stream key.
+const unsent = new Map<string, { userId: string; streamId: string; frames: string[] }>()
+
 /** Fire-and-forget append a frame to the Redis Stream. Order is preserved on a
- *  single ioredis client (pipelined FIFO). Failures are logged inside withRedis
- *  and don't surface to callers. */
+ *  single ioredis client (pipelined FIFO). The frames of one event-loop turn go
+ *  out as one pipeline, so a burst costs one EXPIRE, one op timer and at most one
+ *  failure line. Failures are logged and don't surface to callers. */
 export function mirrorAgentRunFrame(userId: string, streamId: string, frame: string): void {
   if (!redisEnabled()) return
   const key = streamKey(userId, streamId)
+  const batch = unsent.get(key)
 
-  void withRedis((c) =>
-    c
-      .pipeline()
-      .xadd(key, 'MAXLEN', '~', String(RUN_STREAM_MAXLEN), '*', 'f', replayFrame(frame))
-      .expire(key, RUN_KEY_TTL_SEC)
-      .exec(),
-  ).catch((err: unknown) => {
+  if (batch) {
+    batch.frames.push(frame)
+
+    return
+  }
+  unsent.set(key, { userId, streamId, frames: [frame] })
+  setImmediate(sendUnsentFrames, key)
+}
+
+function sendUnsentFrames(key: string): void {
+  const batch = unsent.get(key)
+
+  if (!batch) return
+  unsent.delete(key)
+  const { userId, streamId, frames } = batch
+
+  void withRedis((c) => {
+    const pipeline = c.pipeline()
+
+    for (const frame of frames) {
+      pipeline.xadd(key, 'MAXLEN', '~', String(RUN_STREAM_MAXLEN), '*', 'f', replayFrame(frame))
+    }
+
+    return pipeline.expire(key, RUN_KEY_TTL_SEC).exec()
+  }).catch((err: unknown) => {
     traceRunStoreError(
       'agent.run.redis_mirror_frame_failed',
       err,
       { userId, streamId },
       {
         redis_key: key,
-        frame_bytes: frame.length,
-        frame_type: frameType(frame),
+        frame_count: frames.length,
+        frame_bytes: frames.reduce((bytes, frame) => bytes + frame.length, 0),
       },
     )
   })
@@ -73,6 +96,9 @@ export function replayFrame(frame: string): string {
 /** Once the run has finished, keep its buffer only as long as a reconnect takes. */
 export function expireAgentRunMirror(userId: string, streamId: string): void {
   if (!redisEnabled()) return
+  const key = streamKey(userId, streamId)
 
-  void withRedis((c) => c.expire(streamKey(userId, streamId), FINISHED_RUN_KEY_TTL_SEC))
+  // Sent after this EXPIRE, the last frames would put the running TTL back.
+  sendUnsentFrames(key)
+  void withRedis((c) => c.expire(key, FINISHED_RUN_KEY_TTL_SEC))
 }
