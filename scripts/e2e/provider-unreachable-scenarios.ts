@@ -56,6 +56,30 @@ export const providerUnreachableScenarios: Scenario[] = [
     },
   },
   {
+    name: 'DeepSeek Harness failing to reach its API says to check the network, live and after a reload',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /DeepSeek Messages transport failed/,
+    run: async (page) => {
+      const sentence = page.getByText(SENTENCE).filter({ visible: true }).first()
+      const checkNoRaw = async (when: string) => {
+        const raw = await page.getByText(/Messages transport failed|turn failed:/).count()
+
+        if (raw > 0) throw new Error(`The chat shows the raw error ${raw} times ${when}`)
+      }
+
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Drop it E2E_DSH_UNREACHABLE E2E_DELIVERY:dsh-unreachable')
+      await turnFailed(page, SENTENCE)
+      await checkNoRaw('live')
+      await page.screenshot({ path: `${artifacts}/dsh-unreachable.png` })
+      await page.reload()
+      await sentence.waitFor()
+      await checkNoRaw('after a reload')
+      await page.screenshot({ path: `${artifacts}/dsh-unreachable-reloaded.png` })
+    },
+  },
+  {
     // Nothing listens at the base URL or proxy: Claude Code words a refused connection its own way.
     name: 'a refused connection to the model API says to check the proxy or base URL',
     // The fixture fails it on purpose; the backend still logs the agent's error.
