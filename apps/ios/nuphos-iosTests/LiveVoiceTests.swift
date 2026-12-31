@@ -53,6 +53,35 @@ struct LiveVoiceTests {
         #expect(next.isActive && LiveVoiceSession.currentCall === next)
     }
 
+    @Test @MainActor func dictationCannotInterruptDeviceCall() async throws {
+        let (call, _, audio, socket) = try await Self.deviceCall()
+        defer { call.end() }
+        let input = VoiceInput()
+        input.start(token: "unused", teamId: "test")
+        #expect(input.dictation == nil && input.failure == String(localized: "A voice call is already in progress."))
+        let take = VoiceDictation()
+        do {
+            try await take.start()
+            Issue.record("Dictation started during a device call")
+        } catch VoiceDictation.Failure.callActive {}
+        take.cancel()
+        #expect(!VoiceDictation.isRecording)
+        #expect(LiveVoiceSession.currentCall === call && !audio.stopped && !socket.closed)
+    }
+
+    @Test @MainActor func readAloudCannotInterruptDeviceCall() async throws {
+        let (call, _, audio, socket) = try await Self.deviceCall()
+        defer { call.end() }
+        let reader = ReadAloud.shared
+        let text = String(localized: "A voice call is already in progress.")
+        defer { reader.clearNotice(text, in: "blocked") }
+        reader.read("Hello", messageId: "msg", sessionId: "blocked")
+        #expect(reader.notice(in: "blocked") == text)
+        #expect(reader.state == .idle && reader.messageId == nil)
+        reader.stop()
+        #expect(LiveVoiceSession.currentCall === call && !audio.stopped && !socket.closed)
+    }
+
     @Test @MainActor func carAudioRequiresBothDirections() {
         #expect(LiveVoiceAudioEngine.hasCarRoute(inputs: [.carAudio], outputs: [.carAudio]))
         #expect(!LiveVoiceAudioEngine.hasCarRoute(inputs: [.builtInMic], outputs: [.carAudio]))

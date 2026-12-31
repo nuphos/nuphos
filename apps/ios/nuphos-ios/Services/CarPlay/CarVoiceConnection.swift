@@ -201,7 +201,7 @@ final class CarVoiceConnection {
         guard scope == expected, flow.current == nil else { return nil }
         message = nil
         failedAttempt = nil
-        guard LiveVoiceSession.currentCall?.isActive != true else {
+        guard !LiveVoiceSession.deviceCallActive else {
             message = String(localized: "A voice call is already in progress.")
             return nil
         }
@@ -248,7 +248,7 @@ final class CarVoiceConnection {
                                              refreshed: refreshed, readOnly: chat.readOnly, offline: offline) else {
                     return finish(.hangUp, notice: String(localized: "This Bot is unavailable."))
                 }
-                guard LiveVoiceSession.currentCall?.isActive != true else {
+                guard !LiveVoiceSession.deviceCallActive else {
                     return finish(.hangUp, notice: String(localized: "A voice call is already in progress."))
                 }
                 workspace = store
@@ -256,7 +256,6 @@ final class CarVoiceConnection {
                 let session = LiveVoiceSession(token: store.token, teamId: team, channel: chat,
                                                store: store, botId: bot, fromCar: true)
                 call = session
-                ReadAloud.shared.stop()
                 session.start(precheckedSubscribed: usage.subscribed)
             } catch {
                 if flow.current == attempt { finish(.hangUp, notice: String(localized: "Couldn’t connect")) }

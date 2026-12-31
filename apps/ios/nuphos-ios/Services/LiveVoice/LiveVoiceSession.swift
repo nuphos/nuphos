@@ -417,15 +417,27 @@ final class LiveVoiceSession {
     private let ownsDeviceAudio: Bool
     private(set) static weak var currentCall: LiveVoiceSession?
 
+    static var deviceCallActive: Bool { currentCall?.isActive == true }
+
     func start(precheckedSubscribed: Bool? = nil) {
         guard startTask == nil, isActive else { return }
-        guard !ownsDeviceAudio || Self.currentCall?.isActive != true else {
+        guard !ownsDeviceAudio || !Self.deviceCallActive else {
             end(reason: .failed(String(localized: "A voice call is already in progress.")))
             return
         }
-        if ownsDeviceAudio { Self.currentCall = self }
+        if ownsDeviceAudio {
+            guard !VoiceDictation.isRecording else {
+                end(reason: .failed(String(localized: "Finish voice input")))
+                return
+            }
+            Self.currentCall = self
+            ReadAloud.shared.stop()
+        }
         startTask = Task { [weak self] in
-            await self?.runStart(precheckedSubscribed: precheckedSubscribed)
+            guard let self else { return }
+            if ownsDeviceAudio { await ReadAloud.shared.waitForRelease() }
+            guard isActive, !Task.isCancelled else { return }
+            await self.runStart(precheckedSubscribed: precheckedSubscribed)
         }
     }
 
