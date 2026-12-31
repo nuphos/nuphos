@@ -139,6 +139,11 @@ class ConversationLinksTest {
         assertNull(restored.value.value)
     }
 
+    @Test fun aPendingBoardSurvivesRecreationToo() {
+        val board = "https://nuphos.ai/teams/$team/boards/launch-plan"
+        assertEquals(board, PendingConversationLink().also { it.restore(board) }.value.value?.destination?.url)
+    }
+
     @Test fun lateCompletionCannotConsumeNewTapAndRestoreCannotReplaceIt() {
         val pending = PendingConversationLink()
         val first = ConversationLink.parse(url)!!

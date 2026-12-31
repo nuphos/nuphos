@@ -10,7 +10,10 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -144,6 +147,16 @@ class ConversationLinksFixtureDeviceTest {
                 path.endsWith("/agent-changes") -> {
                     status = 404
                     """{"error":{"message":"fixture has no change feed"}}"""
+                }
+                path.endsWith("/boards") -> """{"boards":[{"id":"first-board","title":"Fixture first board"},{"id":"linked-board","title":"Fixture linked board"}]}"""
+                path.endsWith("/board-folders") -> """{"folders":[]}"""
+                path.endsWith("/items") -> """{"items":[]}"""
+                path.endsWith("/runners") -> """{"runners":[]}"""
+                path.endsWith("/boards/first-board") -> """{"id":"first-board","title":"Fixture first board","html":"<p>First</p>"}"""
+                path.endsWith("/boards/linked-board") -> """{"id":"linked-board","title":"Fixture linked board","html":"<p>Linked</p>"}"""
+                path.endsWith("/boards/deleted-board") -> {
+                    status = 404
+                    """{"error":{"code":"board_not_found","message":"fixture unavailable"}}"""
                 }
                 else -> {
                     unexpected += "${request.method} $path"
@@ -534,6 +547,70 @@ class ConversationLinksFixtureDeviceTest {
         compose.waitUntil(10_000) { requests.any { it.url.encodedPath.endsWith("/denied-fixture-chat") } && app.conversationLinks.value.value == null }
         awaitText("This task is unavailable or your account does not have access.")
         assertTrue(compose.onAllNodesWithText("Fixture content: denied-fixture-chat").fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun board(id: String, team: String = b): String {
+        val url = "https://nuphos.ai/teams/$team/boards/$id"
+        return "nuphos://open?url=${Uri.encode(url)}&path=${Uri.encode(Uri.parse(url).path)}"
+    }
+    private fun boardReads() = requests.map { it.url.encodedPath }.filter { "/boards/" in it }.distinct()
+    /** The open Board's own page, not its row in the list beside it. */
+    private fun awaitOpenBoard(text: String) = compose.waitUntil(10_000) {
+        runCatching {
+            compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("boards.detail"))).fetchSemanticsNodes().isNotEmpty()
+        }.getOrDefault(false)
+    }
+
+    @Test fun aBoardFromTheWebsiteOpensInItsWorkspaceOverAnOpenChat() {
+        websiteEnvelope = true
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        warm(board("linked-board"))
+        awaitOpenBoard("Fixture linked board")
+        val wide = activity!!.resources.configuration.screenWidthDp >= 600
+        if (wide) {
+            // Long enough for the list beside it to load, which opens its first Board only when none is open.
+            compose.waitUntil(10_000) { requests.any { it.url.encodedPath == "/teams/$b/boards" } }
+            compose.waitForIdle()
+            awaitOpenBoard("Fixture linked board")
+        }
+        assertTrue("Another Board was read: ${boardReads()}", boardReads().all { it.startsWith("/teams/$b/boards/linked-board") })
+        assertEquals(b, app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).getString("nuphos.workspace.lastTeamId", null))
+        assertNull(app.conversationLinks.value.value)
+        if (wide) return
+        compose.onNodeWithContentDescription("Back").performClick()
+        awaitText("Fixture first board")
+        compose.onNodeWithTag("boards.list").assertIsDisplayed()
+    }
+
+    @Test fun aBoardLinkWaitsForLogin() {
+        websiteEnvelope = true
+        instrumentation.runOnMainSync { setState(AuthSession.State.SignedOut(null)) }
+        launch(board("linked-board"))
+        compose.waitUntil(5_000) { app.conversationLinks.value.value != null }
+        recreate()
+        assertEquals(b, app.conversationLinks.value.value?.destination?.teamId)
+        assertEquals(emptyList<String>(), boardReads())
+        identity()
+        awaitOpenBoard("Fixture linked board")
+        assertNull(app.conversationLinks.value.value)
+    }
+
+    @Test fun aBoardOfAnotherTeamOrADeletedOneSaysSo() {
+        websiteEnvelope = true
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        warm(board("linked-board", "507f1f77bcf86cd799439099"))
+        awaitText(app.getString(R.string.boards_board_failed))
+        assertEquals("A Board outside the account's teams was read", emptyList<String>(), boardReads())
+        assertEquals(a, app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).getString("nuphos.workspace.lastTeamId", null))
+        compose.onNodeWithText(app.getString(R.string.shell_ok)).performClick()
+        awaitText("Fixture content: fixture-chat")
+        warm(board("deleted-board"))
+        awaitOpenBoard(app.getString(R.string.boards_deleted))
+        assertNull(app.conversationLinks.value.value)
     }
 
     @Test fun invalidWebsiteEnvelopeCannotHijackOAuthOrReadContent() {
