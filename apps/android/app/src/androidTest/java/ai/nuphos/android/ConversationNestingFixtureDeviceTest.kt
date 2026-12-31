@@ -177,7 +177,7 @@ class ConversationNestingFixtureDeviceTest {
         assertTrue(requests.none { it.method != "GET" })
     }
 
-    @Test fun syntheticTasksGroupUnderProjectsWithAttentionAboveTheDivider() {
+    @Test fun syntheticTasksGroupUnderProjectsWithAttentionFirst() {
         // Relative to now, so the rows show real ages. A larger value is newer.
         val at = { rank: Long -> java.time.Instant.now().minus(java.time.Duration.ofHours(50 - rank)) }
         val site = ai.nuphos.android.model.ConversationWorkspace("/work/site")
@@ -192,7 +192,7 @@ class ConversationNestingFixtureDeviceTest {
         val order = listOf("api", "Add rate limits", "No project", "Summarize standup notes", "site", "Refresh landing page")
         val tops = order.map { compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(tops.sorted(), tops)
-        compose.onNodeWithTag("tasks-attention-divider").assertExists()
+        compose.onNodeWithTag("tasks-attention-divider").assertDoesNotExist()
         // Every Task shows its runtime mark.
         assertEquals(4, compose.onAllNodesWithTag("runtime-provider-mark", useUnmergedTree = true).fetchSemanticsNodes().size)
         // The folder sits in a runtime mark's place, so a project's Tasks start one indent past its name.

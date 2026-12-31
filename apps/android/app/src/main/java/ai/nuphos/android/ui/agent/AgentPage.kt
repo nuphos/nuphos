@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -359,19 +358,6 @@ fun AgentPage(
                             val toggle = {
                                 foldedIds = if (row.conversation.sessionId in foldedIds) foldedIds - row.conversation.sessionId else foldedIds + row.conversation.sessionId
                                 store.saveFoldedThreadIds(account, team?.id, foldedIds.toSet())
-                            }
-                            // Tasks that need the viewer sit above this line, as on Desktop and iOS.
-                            if (row.divider) {
-                                HorizontalDivider(
-                                    Modifier.padding(
-                                        start = TreeGeometry.GUTTER.dp,
-                                        end = TreeGeometry.TRAILING_INSET.dp,
-                                        top = 8.dp,
-                                        bottom = 8.dp,
-                                    ).testTag("tasks-attention-divider"),
-                                    thickness = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
                             }
                             if (row.conversation.isProject) {
                                 ProjectRow(row, toggle)

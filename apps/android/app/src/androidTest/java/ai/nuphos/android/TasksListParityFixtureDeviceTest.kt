@@ -329,10 +329,7 @@ class TasksListParityFixtureDeviceTest {
         // Paused row shows muted circle-alert (no amber dot).
         compose.onNodeWithTag("task-paused:task-paused", useUnmergedTree = true).assertExists()
 
-        // Attention divider insets: 26dp leading, 16dp trailing.
-        val dividerBounds = compose.onNodeWithTag("tasks-attention-divider").fetchSemanticsNode().boundsInRoot
-        assertEquals(TreeGeometry.GUTTER.toFloat(), dp(dividerBounds.left - listBounds.left), 0.75f)
-        assertEquals(TreeGeometry.TRAILING_INSET.toFloat(), dp(listBounds.right - dividerBounds.right), 0.75f)
+        compose.onNodeWithTag("tasks-attention-divider").assertDoesNotExist()
 
         // Sub-thread capsule pill sits on the detail line at 24dp height without inflating row height.
         val pillBounds = compose.onNodeWithTag("task-threads:task-parent", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
