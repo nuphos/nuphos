@@ -140,12 +140,18 @@ const opened = (id, ...names) => {
     NUPHOS_SERVER,
     true,
   )
-  return { session: { id, aliases }, servers: renamed }
+  return { session: { id, aliases }, servers: renamed.map((server) => server.name) }
 }
 
 test('each open of a Copilot session has its own server names, and only those count', () => {
-  const { session: first, servers: [firstTools] } = opened('s1', 'nuphos-tools')
-  const { session: second, servers: [secondTools] } = opened('s2', 'nuphos-tools')
+  const {
+    session: first,
+    servers: [firstTools],
+  } = opened('s1', 'nuphos-tools')
+  const {
+    session: second,
+    servers: [secondTools],
+  } = opened('s2', 'nuphos-tools')
 
   assert.notEqual(firstTools, secondTools)
   assert.equal(copilotMcpTitles(`${firstTools}-channel_post`, second.aliases).size, 0)
@@ -154,8 +160,14 @@ test('each open of a Copilot session has its own server names, and only those co
 })
 
 test('a permission request is answered by its own session’s names, not another session’s', () => {
-  const { session: first, servers: [firstTools] } = opened('s1', 'nuphos-tools')
-  const { session: second, servers: [secondTools] } = opened('s2', 'nuphos-tools')
+  const {
+    session: first,
+    servers: [firstTools],
+  } = opened('s1', 'nuphos-tools')
+  const {
+    session: second,
+    servers: [secondTools],
+  } = opened('s2', 'nuphos-tools')
   const ask = (sessionId, toolCallId, title) => ({
     method: 'session/request_permission',
     params: { sessionId, toolCall: { toolCallId, title } },
@@ -181,7 +193,8 @@ test('a permission request is answered by its own session’s names, not another
     'mcp__nuphos-tools__channel_post',
   )
   assert.equal(
-    copilotMcpNames(ask('s2', 'call_1', 'channel_post'), undefined, second)[0].params.toolCall.title,
+    copilotMcpNames(ask('s2', 'call_1', 'channel_post'), undefined, second)[0].params.toolCall
+      .title,
     'mcp__nuphos-tools__channel_post',
   )
 
@@ -191,7 +204,10 @@ test('a permission request is answered by its own session’s names, not another
 })
 
 test('Copilot MCP calls are named as Claude Code names them, in updates and permission requests', () => {
-  const { session, servers: [tools, homelab] } = opened('s', 'nuphos-tools', 'homelab')
+  const {
+    session,
+    servers: [tools, homelab],
+  } = opened('s', 'nuphos-tools', 'homelab')
 
   assert.match(tools, /^nuphos-tools-[0-9a-f]{8}$/u)
   assert.equal(homelab, 'homelab')
@@ -249,7 +265,10 @@ test('Copilot MCP calls are named as Claude Code names them, in updates and perm
 })
 
 test('a Copilot call with a description argument is not named by its title', () => {
-  const { session, servers: [tracker] } = opened('s', 'tracker')
+  const {
+    session,
+    servers: [tracker],
+  } = opened('s', 'tracker')
   const toolCallId = 'described_1'
   const title = 'tracker-list'
   const announced = {
@@ -277,7 +296,10 @@ test('a Copilot call with a description argument is not named by its title', () 
 })
 
 test('a Copilot title two servers can start is named by the tool the request gives', () => {
-  const { session, servers: [files, filesTeam] } = opened('s', 'files', 'files-team')
+  const {
+    session,
+    servers: [files, filesTeam],
+  } = opened('s', 'files', 'files-team')
   // What is passed on for each message, as [title, name] of the call.
   const passed = (method, params) =>
     copilotMcpNames({ method, params }, undefined, session).map((message) => {
@@ -398,10 +420,10 @@ test('a Copilot call two servers could have made is announced even if Copilot ne
       { id: 3, error: { code: -32603, message: 'failed' } },
     ]) {
       announce(`end_${answer.id}`)
-      assert.deepEqual(
-        copilotMcpNames(answer, later, session),
-        [announcement(`end_${answer.id}`), answer],
-      )
+      assert.deepEqual(copilotMcpNames(answer, later, session), [
+        announcement(`end_${answer.id}`),
+        answer,
+      ])
     }
     // Copilot itself ends: what was left, of any session, goes out.
     announce('exit')
@@ -415,11 +437,14 @@ test('a Copilot call two servers could have made is announced even if Copilot ne
 })
 
 test('the end of one session’s prompt releases its held calls, not another session’s', () => {
-  const { session: first, servers: [firstFiles] } = opened('s1', 'files')
-  const { session: second, servers: [secondFiles] } = opened('s2', 'files')
+  const { session: first } = opened('s1', 'files', 'files-team')
+  const { session: second } = opened('s2', 'files', 'files-team')
   const announcement = (sessionId, toolCallId, title) => ({
     method: 'session/update',
-    params: { sessionId, update: { sessionUpdate: 'tool_call', toolCallId, title, status: 'pending' } },
+    params: {
+      sessionId,
+      update: { sessionUpdate: 'tool_call', toolCallId, title, status: 'pending' },
+    },
   })
   const announce = (session, toolCallId, title) =>
     assert.deepEqual(
@@ -436,26 +461,36 @@ test('the end of one session’s prompt releases its held calls, not another ses
     answer(1),
   ])
   // The other session's call is unnamed by the first session's end, and immutable in title.
-  assert.deepEqual(copilotMcpNames(announcement('s2', 'call_2', 'done'), () => {}, second), [
-    announcement('s2', 'call_2', 'done'),
-  ])
-  // It still waits for a request of its own, which names it by its session's map.
   assert.deepEqual(
-    copilotMcpNames(
-      { method: 'session/request_permission', params: { toolCall: { toolCallId: 'call_9', title: 'read' } } },
-      undefined,
-      first,
-    ),
-    [
-      announcement('s1', 'call_9', 'files-team-read'),
-      { method: 'session/request_permission', params: { toolCall: { toolCallId: 'call_9', title: 'read' } } },
-    ][0],
+    copilotMcpNames(announcement('s2', 'call_2', 'done'), () => {}, second),
+    [announcement('s2', 'call_2', 'done')],
   )
-  assert.notEqual(firstFiles, secondFiles)
+  // It still waits for a request of its own, which names it by its session's map.
+  const request = {
+    method: 'session/request_permission',
+    params: { sessionId: 's2', toolCall: { toolCallId: 'call_1', title: 'read' } },
+  }
+  assert.deepEqual(copilotMcpNames(request, undefined, second), [
+    announcement('s2', 'call_1', 'mcp__files-team__read'),
+    {
+      method: 'session/request_permission',
+      params: {
+        sessionId: 's2',
+        toolCall: {
+          toolCallId: 'call_1',
+          title: 'mcp__files-team__read',
+          name: 'mcp__files-team__read',
+        },
+      },
+    },
+  ])
 })
 
 test('a Copilot shell command that reads like an MCP call gets the plain name of an unknown call', () => {
-  const { session, servers: [tools] } = opened('s', 'nuphos-tools')
+  const {
+    session,
+    servers: [tools],
+  } = opened('s', 'nuphos-tools')
   // Copilot titles a command with its own text, in the update and in the request.
   const title = `${tools}-local_exec`
 
@@ -480,12 +515,17 @@ test('a Copilot shell command that reads like an MCP call gets the plain name of
 })
 
 test("a call of a server in Copilot's own configuration is not named as one of ours", () => {
-  const { session, servers: [tools] } = opened('s', 'nuphos-tools', 'nuphos')
+  const {
+    session,
+    servers: [tools],
+  } = opened('s', 'nuphos-tools', 'nuphos')
   const pass = (method, params) =>
-    copilotMcpNames({ method, params }, undefined, session).map(({ params: { update, toolCall } }) => {
-      const { title, name } = update ?? toolCall
-      return name ? [title, name] : [title]
-    })
+    copilotMcpNames({ method, params }, undefined, session).map(
+      ({ params: { update, toolCall } }) => {
+        const { title, name } = update ?? toolCall
+        return name ? [title, name] : [title]
+      },
+    )
   const run = (toolCallId, title, tool) => [
     ...pass('session/update', {
       update: { sessionUpdate: 'tool_call', toolCallId, title, status: 'pending' },
