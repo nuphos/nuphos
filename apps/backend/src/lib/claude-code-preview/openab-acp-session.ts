@@ -199,6 +199,8 @@ export type PromptSessionContext = {
   instructionsUpdate?: string
   /** An end-to-end encrypted team's turn: the computer opens and seals it for this place. */
   e2e?: { teamId: string; conversationId: string; parentId?: string }
+  /** Names this send, so a restarted runtime can tell whether its agent ever had it. */
+  promptId?: string
 }
 
 // Re-presents the turn's session context on every prompt. OpenAB stores it for
@@ -219,6 +221,7 @@ export function promptMeta(
           },
           'dev.openab/mcpServers': context.mcpServers,
           'ai.nuphos/e2e': context.e2e,
+          'ai.nuphos/promptId': context.promptId,
         }
       : {}),
   }

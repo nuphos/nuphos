@@ -44,6 +44,7 @@ function client(overrides: Partial<TeamPreviewClient> = {}): TeamPreviewClient {
   return {
     initialize: () => Promise.resolve({}),
     getSessionExecutionState: () => Promise.resolve({ state: 'dormant' }),
+    reclaimPrompt: async () => false,
     closeSession: async () => ({}),
     sessionRequests: async () => ({}),
     getRuntimeExecutionState: async () => ({ sessions: [] }),

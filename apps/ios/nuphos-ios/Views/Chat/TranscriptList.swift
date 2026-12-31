@@ -706,7 +706,9 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
             update(rows: fixture, submittedRowID: submitted, sessionID: "scroll-regression", content: render)
         }
         func pause() async { try? await Task.sleep(for: .seconds(1)) }
+        var cases = 0
         func check(_ name: String, _ passed: Bool, _ detail: String) {
+            cases += 1
             UIEventLog.regression(name: name, passed: passed, detail: detail)
         }
         apply()
@@ -1029,7 +1031,7 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
               "start=\(start) released=\(released) after=\(collection.contentOffset.y)")
         additionalSafeAreaInsets.bottom = 0
         view.layoutIfNeeded()
-        check("suite_complete", true, "")
+        UIEventLog.regression(name: "suite_complete", passed: true, detail: "cases=\(cases)")
     }
     #endif
 }

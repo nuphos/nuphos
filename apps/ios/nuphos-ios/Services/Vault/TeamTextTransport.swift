@@ -50,9 +50,9 @@ nonisolated enum TeamTextTransport {
     /// Posted on the main actor when the backend refuses a request until the account accepts the AI data notice.
     static let noticeRequired = Notification.Name("ai.nuphos.notice-required")
 
-    /// Posts `noticeRequired` when an answer names the notice.
-    @MainActor static func checkNotice(_ status: Int?, _ data: Data) {
-        guard status == 403, NuphosAPI.errorCode(data).code == "ai_consent_required" else { return }
+    /// Posts `noticeRequired` when an answer names the notice. A 403 without `data` counts too: a refused socket drops its body.
+    @MainActor static func checkNotice(_ status: Int?, _ data: Data? = nil) {
+        guard status == 403, data.map({ NuphosAPI.errorCode($0).code == "ai_consent_required" }) ?? true else { return }
         NotificationCenter.default.post(name: noticeRequired, object: nil)
     }
 

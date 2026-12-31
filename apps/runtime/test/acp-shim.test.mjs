@@ -228,10 +228,7 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       assert.equal(withUrl.error.message, `Internal error: OpenCode service failure: ${masked}`)
       assert.deepEqual(
         written.filter((chunk) => /OpenCode|timestamp=|made-up/u.test(chunk)),
-        [
-          'acp-shim: OpenCode error: SQLiteError: no "session" today\n',
-          `acp-shim: OpenCode error: ${masked}\n`,
-        ],
+        ['acp-shim: OpenCode error: SQLiteError\n', 'acp-shim: OpenCode error: APIError\n'],
       )
     },
     agent,
@@ -2999,10 +2996,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       assert.equal(first.retryMessage, message)
       const retries = logged.filter((line) => line.startsWith('model request retry: '))
       assert.equal(retries.length, 3)
-      assert.equal(
-        JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry.message,
-        'Rate limited for key [redacted]',
-      )
+      assert.deepEqual(JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry, { attempt: 1 })
       assert.ok(first.promptToFirstEventMs >= 100)
       assert.equal(first.promptToFirstToolCallMs, undefined)
       assert.equal(end.model, 'provider/model-b')
@@ -3020,6 +3014,62 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       log: (line) => logged.push(line),
       watchOpenCodeEvents: (endpoint, directory, onEvent) => {
         watchers.push({ endpoint, directory, onEvent })
+        return () => {}
+      },
+    },
+  )
+})
+
+test('a long OpenCode error reaches the turn timing whole, and no message reaches the log', async () => {
+  const failed = 'Provider said no. '.repeat(40).trim()
+  // A made-up token.
+  const retried = `${'Rate limited. '.repeat(40)}key ghp_${'Zq'.repeat(18)}`
+  const reported = 'Bad gateway. '.repeat(40).trim()
+  const agent = TIMED_AGENT.replace(
+    "result: { stopReason: 'end_turn' }",
+    `error: { code: -32000, message: '${failed}' }`,
+  )
+  const watchers = []
+  const lines = []
+  await withShim(
+    'opencode',
+    async ({ call, outputs }) => {
+      const prompt = () =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      const ends = () =>
+        outputs
+          .map((message) => message.params?.update?._meta?.['ai.nuphos/turnTiming'])
+          .filter((timing) => timing?.phase === 'end')
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const first = prompt()
+      while (!watchers.length) await new Promise((resolve) => setTimeout(resolve, 5))
+      const event = (type, properties) =>
+        watchers[0]({ type, properties: { sessionID: 's1', ...properties } })
+      event('session.status', { status: { type: 'retry', attempt: 1, message: retried } })
+      event('session.error', { error: { name: 'APIError', data: { message: reported } } })
+      await first
+      await prompt()
+
+      assert.equal(ends()[0].retryMessage, retried)
+      assert.equal(ends()[0].error.message, reported)
+      assert.equal(ends()[1].error.message, failed)
+      const logged = lines.filter((line) => line.startsWith('model request'))
+      assert.equal(logged.length, 2)
+      assert.deepEqual(
+        logged.map((line) => JSON.parse(line.slice(line.indexOf('{')))),
+        [
+          { session: 's1', model: 'provider/model-a', retry: { attempt: 1 } },
+          { session: 's1', model: 'provider/model-a', error: { name: 'APIError' } },
+        ],
+      )
+    },
+    agent,
+    undefined,
+    {
+      log: (line) => lines.push(line),
+      watchOpenCodeEvents: (endpoint, directory, onEvent) => {
+        watchers.push(onEvent)
         return () => {}
       },
     },

@@ -6,7 +6,13 @@ import Foundation
 enum AppLink: Equatable {
     case session(teamId: String, sessionId: String)
     case plan(PlanLink.Target)
+    case board(BoardTarget)
     case conversations
+
+    struct BoardTarget: Equatable {
+        let teamId: String
+        let boardId: String
+    }
 
     /// The page `url` points at: a nuphos.ai URL, a bare path, or the
     /// `nuphos://open?url=<page>` hand-off nuphos.ai uses to open the app.
@@ -17,11 +23,21 @@ enum AppLink: Equatable {
             self = .session(teamId: link.teamId, sessionId: link.sessionId)
         } else if let plan = PlanLink.target(in: page) {
             self = .plan(plan)
+        } else if let board = Self.board(in: page) {
+            self = .board(board)
         } else if page == SessionLink.conversations {
             self = .conversations
         } else {
             return nil
         }
+    }
+
+    /// `/teams/<teamId>/boards/<boardId>`, one Board of one team.
+    private static func board(in url: URL) -> BoardTarget? {
+        guard let parts = SessionLink.appPath(of: url), parts.count == 4, parts[0] == "teams", parts[2] == "boards",
+              parts[1].wholeMatch(of: #/[0-9a-fA-F]{24}/#) != nil,
+              parts[3].wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil else { return nil }
+        return BoardTarget(teamId: parts[1], boardId: parts[3])
     }
 
     /// Whether `url` is a Nuphos Cloud team page the app has no screen for, such

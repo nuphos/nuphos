@@ -11,6 +11,7 @@ import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 import { makeS3Client } from '@/lib/storage/s3-client'
 
+import { untilAborted } from './until-aborted'
 import { conditionalWriteError, conditionHeaders } from './write-condition'
 
 import type { WriteCondition } from './write-condition'
@@ -57,6 +58,11 @@ function keptReader(options: Parameters<typeof makeS3Client>[0]): S3Client {
   }
 
   return kept.client
+}
+
+// Later requests on a client join its pending credential lookup, so the next read needs another.
+function dropReader(): void {
+  kept = undefined
 }
 
 export class SkillsS3Client {
@@ -119,13 +125,17 @@ export class SkillsS3Client {
     let continuationToken: string | undefined
 
     do {
-      const page = await this.reader.send(
-        new ListObjectsV2Command({
-          Bucket: this.bucket,
-          Prefix: prefix,
-          ContinuationToken: continuationToken,
-        }),
-        { abortSignal: signal },
+      const page = await untilAborted(
+        this.reader.send(
+          new ListObjectsV2Command({
+            Bucket: this.bucket,
+            Prefix: prefix,
+            ContinuationToken: continuationToken,
+          }),
+          { abortSignal: signal },
+        ),
+        signal,
+        dropReader,
       )
 
       for (const obj of page.Contents ?? []) {
@@ -143,13 +153,17 @@ export class SkillsS3Client {
     key: string,
     options?: { ifMatch?: string; maxBytes?: number; signal?: AbortSignal },
   ): Promise<Buffer> {
-    const out = await this.reader.send(
-      new GetObjectCommand({
-        Bucket: this.bucket,
-        Key: key,
-        IfMatch: options?.ifMatch ? `"${options.ifMatch}"` : undefined,
-      }),
-      { abortSignal: options?.signal },
+    const out = await untilAborted(
+      this.reader.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          IfMatch: options?.ifMatch ? `"${options.ifMatch}"` : undefined,
+        }),
+        { abortSignal: options?.signal },
+      ),
+      options?.signal,
+      dropReader,
     )
 
     if (!out.Body) {

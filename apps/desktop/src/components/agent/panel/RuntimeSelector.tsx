@@ -139,6 +139,10 @@ export function RuntimeSelector({
     enabled: open && Boolean(teamId),
     teamId,
   })
+  // The list the menu closed with, shown again on opening until the next one arrives.
+  const [closedList, setClosedList] = useState(devices.list)
+
+  if (!open && closedList !== devices.list) setClosedList(devices.list)
   const groups = selectorBoxes(options, devices.list?.devices)
   const label = value
     ? agentName(selected ?? { ...(value.id ? { id: value.id } : {}), label: value.label }, owner)
@@ -249,6 +253,7 @@ export function RuntimeSelector({
                 group={group}
                 selectedId={value?.id}
                 metricsUnavailable={devices.error}
+                metricsLeftOver={devices.list === closedList}
                 quotas={quotas}
                 updates={updates}
                 fixes={fixes}
