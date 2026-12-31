@@ -342,7 +342,9 @@ notarization ticket; macOS retrieves the ticket online.
 ### Automatic memory protection
 
 Every computer running local runtimes monitors host memory every five seconds by default
-(toggleable in **Computer settings** under **Protect against low memory**):
+(toggleable in **Computer settings** under **Protect against low memory**). In a container
+that joins with a token it starts off, because it measures the whole machine's memory, not the
+container's limit:
 
 - **Above 80% host memory**: suspends idle, resumable runtime workers (idle at least 60 seconds)
   across all providers until memory drops or no measurable memory is freed. Active turns,
