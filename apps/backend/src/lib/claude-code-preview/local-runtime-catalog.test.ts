@@ -464,8 +464,10 @@ describe('local runtime catalog', () => {
         status: { agents: { 'claude-code': { cli: { installed: true, loggedIn, apiKey: true } } } },
       }
       const rows = await listOwnLocalRuntimes('t1', 'owner', deps)
+
       return rows.find((row) => row.provider === 'claude-code')?.local
     }
+
     expect(await claude(true)).toMatchObject({ apiKey: true })
     expect(await claude(false)).not.toHaveProperty('apiKey')
   })

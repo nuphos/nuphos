@@ -251,7 +251,8 @@
     <string name="agent_endpoint_no_azure">This resource doesn\'t answer as Azure OpenAI does. Check the resource name.</string>
     <string name="agent_endpoint_redirects">This URL redirects to another address. Use the base URL your provider answers at.</string>
     <string name="agent_endpoint_models_answered">%1$d of %2$d model IDs answered</string>
-    <string name="agent_endpoint_footer">The key is kept in %1$s\'s secure credential store for this runtime only and never shown again. Usage and quota show as unknown.</string>
+    <string name="agent_endpoint_footer">The key is kept on %1$s for this runtime only and never shown again. Usage and quota show as unknown.</string>
+    <string name="agent_endpoint_restarts">Saving restarts %1$s and stops anything it is running.</string>
     <string name="agent_endpoint_remove">Remove endpoint</string>
     <string name="agent_endpoint_remove_title">Remove this endpoint?</string>
     <string name="agent_endpoint_remove_body">%1$s deletes the address and its key. %2$s then needs a sign-in.</string>
@@ -262,5 +263,6 @@
     <string name="new_runtime_acp_env">Environment</string>
     <string name="new_runtime_acp_env_help">NAME=value, one per line.</string>
     <string name="new_runtime_acp_env_invalid">Each line must be NAME=value.</string>
+    <string name="new_runtime_acp_readable">People who can use this computer can read these values.</string>
     <string name="new_runtime_acp_notice">%1$s runs this program as its owner whenever a task uses it. Set only a program you trust. It must speak ACP over stdio. It starts with an empty home folder, so pass any key it needs as an environment variable.</string>
 </resources>

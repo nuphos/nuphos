@@ -129,6 +129,7 @@ internal fun CustomEndpointForm(runtime: AgentRuntime, api: RuntimeComputerTrans
     check?.let { EndpointCheck(it, draft, runtime.label) }
     error?.let { Text(it, color = IosColor.destructive, modifier = Modifier.testTag("endpoint-error")) }
     if (busy) NuphosLoading(Modifier.fillMaxWidth())
+    if (saved != null) Text(stringResource(R.string.agent_endpoint_restarts, runtime.label), style = IosText.footnote, color = LocalMuted.current)
     Text(stringResource(R.string.agent_endpoint_footer, computer), style = IosText.footnote, color = LocalMuted.current)
     // Codex speaks only the Responses API and follows no redirect, so an endpoint that failed there cannot run it.
     val refused = runtime.provider == "codex" && check?.failure in setOf(CustomProviderCheck.Failure.Api, CustomProviderCheck.Failure.Redirect)

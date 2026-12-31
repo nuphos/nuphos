@@ -108,6 +108,11 @@ class RuntimeRemovalTest {
         assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "use", online = true)))
         assertTrue(RuntimeRemoval.canRemove(runtime, device(access = null, online = true)))
         assertFalse(RuntimeRemoval.canRemove(runtime, device = null))
+        // A Custom ACP runtime's saved program is the owner's.
+        val custom = local("custom", id = "r2", deviceId = "mac")
+        assertTrue(RuntimeRemoval.canRemove(custom, device(access = "owner", online = true)))
+        assertFalse(RuntimeRemoval.canRemove(custom, device(access = "manage", online = true)))
+        assertFalse(RuntimeRemoval.canRemove(custom, device(access = "use", online = true)))
         // Already deleting runtimes are never removable.
         assertFalse(RuntimeRemoval.canRemove(runtime.copy(deleting = true), device(access = "owner", online = true)))
 

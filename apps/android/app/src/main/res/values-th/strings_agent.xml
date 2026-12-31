@@ -232,7 +232,8 @@
     <string name="agent_endpoint_no_azure">ทรัพยากรนี้ไม่ตอบสนองแบบ Azure OpenAI โปรดตรวจสอบชื่อทรัพยากร</string>
     <string name="agent_endpoint_redirects">URL นี้เปลี่ยนเส้นทางไปที่อยู่อื่น ใช้ URL ฐานที่ผู้ให้บริการของคุณตอบกลับ</string>
     <string name="agent_endpoint_models_answered">รหัสโมเดลตอบกลับ %1$d จาก %2$d</string>
-    <string name="agent_endpoint_footer">คีย์จะเก็บไว้ในที่เก็บข้อมูลรับรองที่ปลอดภัยของ %1$s สำหรับ runtime นี้เท่านั้นและจะไม่แสดงอีก การใช้งานและโควตาจะแสดงเป็นไม่ทราบ</string>
+    <string name="agent_endpoint_footer">คีย์จะเก็บไว้ใน %1$s สำหรับ runtime นี้เท่านั้นและจะไม่แสดงอีก การใช้งานและโควตาจะแสดงเป็นไม่ทราบ</string>
+    <string name="agent_endpoint_restarts">การบันทึกจะรีสตาร์ท %1$s และหยุดสิ่งที่กำลังทำงานอยู่</string>
     <string name="agent_endpoint_remove">ลบปลายทาง</string>
     <string name="agent_endpoint_remove_title">ลบปลายทางนี้ไหม</string>
     <string name="agent_endpoint_remove_body">%1$s จะลบที่อยู่และคีย์ จากนั้น %2$s ต้องลงชื่อเข้าใช้</string>
@@ -243,5 +244,6 @@
     <string name="new_runtime_acp_env">ตัวแปรสภาพแวดล้อม</string>
     <string name="new_runtime_acp_env_help">NAME=value บรรทัดละหนึ่งรายการ</string>
     <string name="new_runtime_acp_env_invalid">แต่ละบรรทัดต้องเป็น NAME=value</string>
+    <string name="new_runtime_acp_readable">ผู้ที่ใช้คอมพิวเตอร์เครื่องนี้ได้สามารถอ่านค่าเหล่านี้ได้</string>
     <string name="new_runtime_acp_notice">%1$s จะรันโปรแกรมนี้ในฐานะเจ้าของเครื่องทุกครั้งที่งานเรียกใช้ ตั้งค่าเฉพาะโปรแกรมที่คุณเชื่อถือ โปรแกรมต้องรองรับ ACP ผ่าน stdio และเริ่มด้วยโฟลเดอร์ home ว่าง ให้ส่งคีย์ที่จำเป็นเป็นตัวแปรสภาพแวดล้อม</string>
 </resources>

@@ -5,6 +5,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Test
@@ -54,11 +55,64 @@ class TwoFactorApiTest {
         assertNull(requests.single().header("Authorization"))
     }
 
-    @Test fun onlyAnMfaReauthAsksForACode() {
-        assertTrue(StepUp.needsCode(reauth))
-        assertFalse(StepUp.needsCode("""{"error":{"code":"reauth_required","details":{"method":"sign_in"}}}"""))
-        assertFalse(StepUp.needsCode("""{"error":{"code":"session_required"}}"""))
-        assertFalse(StepUp.needsCode("not json"))
+    private val signIn = reauth.replace("\"mfa\"", "\"sign_in\"")
+
+    @Test fun onlyAStepUpRefusalAsks() {
+        assertEquals("mfa", StepUp.method(reauth))
+        assertEquals("sign_in", StepUp.method(signIn))
+        assertNull(StepUp.method("""{"error":{"code":"session_required"}}"""))
+        assertNull(StepUp.method("not json"))
+    }
+
+    @Test fun aNewSignInRepeatsOnlyTheRefusedRequest() {
+        StepUp.hosted = true
+        replies += 403 to signIn
+        replies += 201 to "{}"
+        val ended = mutableListOf<Request>()
+        val shared = Http.client
+        Http.client = OkHttpClient.Builder().addInterceptor { chain ->
+            ended += chain.request()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(204).message("").body("".toResponseBody()).build()
+        }.build()
+        val answerer = thread {
+            while (StepUp.token == null) Thread.sleep(5)
+            assertTrue(StepUp.signIn)
+            StepUp.finish("fresh")
+        }
+        try {
+            val response = client(StepUpInterceptor()).newCall(Request.Builder().url("https://api.nuphos.ai/agent/devices/d/agents/custom")
+                .header("Authorization", "Bearer x").put("""{"command":"/a"}""".toRequestBody(Http.jsonMedia)).build()).execute()
+            answerer.join()
+            assertEquals(201, response.code)
+        } finally { Http.client = shared; StepUp.hosted = false }
+        assertEquals(listOf("Bearer x", "Bearer fresh"), requests.map { it.header("Authorization") })
+        assertEquals(listOf("PUT", "PUT"), requests.map { it.method })
+        assertEquals("""{"command":"/a"}""", okio.Buffer().also { requests.last().body!!.writeTo(it) }.readUtf8())
+        // The session made for it does not stay behind.
+        assertEquals("DELETE Bearer fresh", ended.single().let { "${it.method} ${it.header("Authorization")}" })
+    }
+
+    @Test fun cancellingTheSignInKeepsTheRefusal() {
+        StepUp.hosted = true
+        replies += 403 to signIn
+        val answerer = thread { while (StepUp.token == null) Thread.sleep(5); StepUp.cancel() }
+        val response = client(StepUpInterceptor()).newCall(
+            Request.Builder().url("https://api.nuphos.ai/agent/devices/d/agents/custom").header("Authorization", "Bearer x").get().build(),
+        ).execute()
+        answerer.join(); StepUp.hosted = false
+        assertEquals(403, response.code)
+        assertEquals(1, requests.size)
+    }
+
+    @Test fun accountSettingsAskForASignInOnTheirOwnPage() {
+        StepUp.hosted = true
+        replies += 403 to signIn
+        val response = client(StepUpInterceptor()).newCall(
+            Request.Builder().url("https://api.nuphos.ai/auth/mfa/setup").header("Authorization", "Bearer x").get().build(),
+        ).execute()
+        StepUp.hosted = false
+        assertEquals(403, response.code)
+        assertNull(StepUp.token)
     }
 
     @Test fun withoutAHostTheRefusalPassesThrough() {
@@ -79,7 +133,7 @@ class TwoFactorApiTest {
         val answerer = thread {
             while (StepUp.token == null) Thread.sleep(5)
             assertEquals("x", StepUp.token)
-            StepUp.finish(true)
+            StepUp.finish("x")
         }
         val response = client(StepUpInterceptor()).newCall(
             Request.Builder().url("https://api.nuphos.ai/teams/t/members/m").header("Authorization", "Bearer x").get().build(),

@@ -4,6 +4,7 @@ import ai.nuphos.android.ui.components.NuphosFilledButton
 import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.data.AccountApi
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.StepUp
 import ai.nuphos.android.R
@@ -40,7 +41,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -196,7 +199,10 @@ fun StepUpDialogHost() {
         onDispose { StepUp.hosted = false; StepUp.cancel() }
     }
     val activity = androidx.activity.compose.LocalActivity.current
-    if (StepUp.token != null) {
+    val email = LocalAuthSession.current.user?.email
+    if (StepUp.token != null && StepUp.signIn) {
+        SignInAgainDialog(email.orEmpty())
+    } else if (StepUp.token != null) {
         MfaCodeDialog(
             title = stringResource(R.string.shell_step_up_title),
             text = stringResource(R.string.shell_step_up_body),
@@ -207,6 +213,39 @@ fun StepUpDialogHost() {
             recoveryText = stringResource(R.string.shell_two_factor_recovery_body),
         )
     }
+}
+
+/** Without two-factor authentication: a code sent by email signs in again for the one request that asked. */
+@Composable
+private fun SignInAgainDialog(email: String) {
+    val unsent = stringResource(R.string.shell_auth_email_incomplete)
+    val expired = stringResource(R.string.shell_auth_code_expired)
+    var sending by remember { mutableIntStateOf(1) }
+    var busy by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(sending) {
+        busy = true; failed = null
+        try { AccountApi("").requestSignInCode(email) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { failed = e.message ?: unsent }
+        finally { busy = false }
+    }
+    NuphosAlertDialog(
+        onDismissRequest = StepUp::cancel,
+        title = { Text(stringResource(R.string.shell_step_up_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.shell_step_up_email_body, email), modifier = Modifier.testTag("step-up.email"))
+                failed?.let { Text(it, style = LoginText.Footnote, color = loginPalette().red) }
+                MfaCodeForm(stringResource(R.string.shell_step_up_continue), allowsRecovery = false, onSubmit = { code ->
+                    try { StepUp.submitSignIn(email, code) }
+                    catch (_: NuphosApi.Failure.Unauthorized) { throw NuphosApi.Failure.Http(401, expired) }
+                })
+                MfaLink(stringResource(R.string.shell_resend_code), enabled = !busy) { sending++ }
+            }
+        },
+        confirmButton = { NuphosDialogButton(onClick = StepUp::cancel) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** A refused code, in the app's language. Other failures keep their own message. */

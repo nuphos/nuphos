@@ -164,12 +164,14 @@ class AddRuntimeFixtureDeviceTest {
         compose.onNodeWithTag("endpoint-key").performScrollTo().performTextInput("synthetic-key")
         compose.onNodeWithTag("endpoint-models").performScrollTo().performTextInput("gpt-large\ngpt-small")
         check = check.copy(failure = CustomProviderCheck.Failure.Api); tap("endpoint-check"); wait("endpoint-result")
+        val restarts = text(R.string.agent_endpoint_restarts, runtime.label); compose.onNodeWithText(restarts).assertDoesNotExist()
         compose.onNodeWithTag("endpoint-save").performScrollTo().assertIsNotEnabled(); shot("add-runtime-endpoint-refused.png")
         check = check.copy(failure = null); tap("endpoint-check")
         waitText("✓ " + text(R.string.agent_endpoint_models_answered, 2, 2)); compose.onNodeWithTag("endpoint-result").performScrollTo(); shot("add-runtime-endpoint-tested.png")
         tap("endpoint-save"); compose.waitUntil(5_000) { saves.isNotEmpty() }
         assertEquals("synthetic-key", saves.single().apiKey); assertEquals(listOf("gpt-large", "gpt-small"), saves.single().modelIds)
         wait("runtime-endpoint"); tap("runtime-endpoint"); wait("endpoint-remove")
+        compose.onNodeWithText(restarts).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("endpoint-key").performScrollTo().assertIsNotEnabled(); shot("add-runtime-endpoint-saved.png")
         tap("endpoint-remove"); waitText(text(R.string.agent_endpoint_remove_title))
         compose.onAllNodesWithText(text(R.string.agent_endpoint_remove)).onLast().performClick(); compose.waitUntil(5_000) { removed == 1 }
@@ -208,6 +210,7 @@ class AddRuntimeFixtureDeviceTest {
         compose.onNodeWithTag("custom-acp-args").performScrollTo().performTextInput("--acp")
         compose.onNodeWithTag("custom-acp-env").performScrollTo().performTextInput("ACME_TOKEN=synthetic")
         assertEquals("ACME_TOKEN=•••••••••", compose.onNodeWithTag("custom-acp-env").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        compose.onNodeWithText(text(R.string.new_runtime_acp_readable)).performScrollTo().assertIsDisplayed()
         shot("add-runtime-custom-acp.png")
         tap("new-runtime-continue"); compose.waitUntil(5_000) { added.isNotEmpty() }
         compose.onNodeWithText(text(R.string.new_runtime_title)).performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f, 1_800f), 300) }

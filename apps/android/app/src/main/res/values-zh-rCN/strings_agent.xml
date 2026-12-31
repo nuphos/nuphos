@@ -232,7 +232,8 @@
     <string name="agent_endpoint_no_azure">这个资源的响应不像 Azure OpenAI。请检查资源名称。</string>
     <string name="agent_endpoint_redirects">此 URL 会重定向到其他地址。请使用供应商实际响应的基础 URL。</string>
     <string name="agent_endpoint_models_answered">%2$d 个模型 ID 中有 %1$d 个响应</string>
-    <string name="agent_endpoint_footer">密钥保存在 %1$s 的安全凭据存储中，仅供此 runtime 使用，之后不会再显示。用量和额度显示为未知。</string>
+    <string name="agent_endpoint_footer">密钥保存在 %1$s 上，仅供此 runtime 使用，之后不会再显示。用量和额度显示为未知。</string>
+    <string name="agent_endpoint_restarts">保存会重新启动 %1$s，并停止它正在运行的内容。</string>
     <string name="agent_endpoint_remove">移除端点</string>
     <string name="agent_endpoint_remove_title">移除此端点？</string>
     <string name="agent_endpoint_remove_body">%1$s 会删除这个地址和密钥。之后 %2$s 需要登录。</string>
@@ -243,5 +244,6 @@
     <string name="new_runtime_acp_env">环境变量</string>
     <string name="new_runtime_acp_env_help">NAME=value，每行一个。</string>
     <string name="new_runtime_acp_env_invalid">每行必须是 NAME=value。</string>
+    <string name="new_runtime_acp_readable">能使用这台电脑的人可以读取这些值。</string>
     <string name="new_runtime_acp_notice">每当任务使用它时，%1$s 会以所有者身份运行此程序。请只设置你信任的程序。它必须通过 stdio 使用 ACP。它启动时主文件夹为空，所需密钥请以环境变量传入。</string>
 </resources>

@@ -17,29 +17,41 @@ import okhttp3.Response
  * last few minutes. [StepUpInterceptor] sits on [Http.client], so every request
  * gets the same treatment: ask for a code ([StepUpDialogHost] shows it),
  * confirm it on `POST /auth/mfa/reauth`, then send the request once more.
+ *
+ * Without two-factor authentication a few actions ask for a recent sign-in
+ * instead (`method: sign_in`). That signs in with a code sent by email and uses
+ * the new session for the one repeated request, so the app and what is being
+ * filled in stay as they are.
  */
 object StepUp {
     /** The account asking; set while the dialog is up. */
     var token: String? by mutableStateOf(null)
+        private set
+    /** Whether it asks for a new sign-in instead of a two-factor code. */
+    var signIn by mutableStateOf(false)
         private set
 
     /** Set while a host can show the dialog; without one, nothing asks. */
     @Volatile var hosted = false
 
     private val lock = Any()
-    private var answer: CompletableDeferred<Boolean>? = null
+    private var answer: CompletableDeferred<String?>? = null
 
-    fun needsCode(body: String): Boolean = runCatching {
+    /** What a refusal asks for, `mfa` or `sign_in`; null when it is not a step-up. */
+    fun method(body: String): String? = runCatching {
         val error = Http.json.parseToJsonElement(body).jsonObject["error"]?.jsonObject
-        error?.get("code")?.jsonPrimitive?.contentOrNull == "reauth_required" &&
-            error["details"]?.jsonObject?.get("method")?.jsonPrimitive?.contentOrNull == "mfa"
-    }.getOrDefault(false)
+        if (error?.get("code")?.jsonPrimitive?.contentOrNull != "reauth_required") return null
+        error["details"]?.jsonObject?.get("method")?.jsonPrimitive?.contentOrNull?.takeIf { it == "mfa" || it == "sign_in" }
+    }.getOrNull()
 
-    /** Blocks the calling network thread until the user answers; requests that ask together share one answer. */
-    internal fun confirm(token: String): Boolean {
-        if (!hosted) return false
+    /**
+     * Blocks the calling network thread until the user answers; requests that ask together share one answer.
+     * Returns the session to repeat the request with, or null when the user cancelled.
+     */
+    internal fun confirm(token: String, signIn: Boolean): String? {
+        if (!hosted) return null
         val pending = synchronized(lock) {
-            answer ?: CompletableDeferred<Boolean>().also { answer = it; this.token = token }
+            answer ?: CompletableDeferred<String?>().also { answer = it; this.signIn = signIn; this.token = token }
         }
         return runBlocking { pending.await() }
     }
@@ -48,7 +60,15 @@ object StepUp {
     suspend fun submit(code: String) {
         val account = token ?: return
         AccountApi(account).reauthMfa(code)
-        finish(true)
+        finish(account)
+    }
+
+    /** Signs in again with the code sent to [email]; throws when it is refused, which keeps the dialog up. */
+    suspend fun submitSignIn(email: String, code: String) {
+        val account = token ?: return
+        val fresh = AccountApi("").emailSignIn(email, code)
+        BackendOrigin.bind(fresh, BackendOrigin.forToken(account))
+        finish(fresh)
     }
 
     /** Answers with a passkey instead of a code. */
@@ -56,14 +76,14 @@ object StepUp {
         val account = token ?: return
         val api = AccountApi(account)
         api.reauthMfaPasskey(Passkeys.answer(activity, api.sessionPasskeyOptions()))
-        finish(true)
+        finish(account)
     }
 
-    fun cancel() = finish(false)
+    fun cancel() = finish(null)
 
-    internal fun finish(ok: Boolean) {
+    internal fun finish(session: String?) {
         val pending = synchronized(lock) { answer.also { answer = null; token = null } }
-        pending?.complete(ok)
+        pending?.complete(session)
     }
 }
 
@@ -74,8 +94,13 @@ class StepUpInterceptor : Interceptor {
         if (response.code != 403 || request.url.encodedPath.endsWith("/auth/mfa/reauth")) return response
         val body = response.peekBody(64 * 1024).string()
         val token = request.header("Authorization")?.removePrefix("Bearer ")
-        if (!StepUp.needsCode(body) || token.isNullOrBlank() || !StepUp.confirm(token)) return response
+        val method = StepUp.method(body) ?: return response
+        // Account settings that need a recent sign-in ask on their own page (TwoFactorSheet).
+        if (token.isNullOrBlank() || method == "sign_in" && request.url.encodedPath.startsWith("/auth/")) return response
+        val session = StepUp.confirm(token, signIn = method == "sign_in") ?: return response
         response.close()
-        return chain.proceed(request)
+        if (session == token) return chain.proceed(request)
+        return try { chain.proceed(request.newBuilder().header("Authorization", "Bearer $session").build()) }
+        finally { runBlocking { AccountApi(session).endSession() } }
     }
 }

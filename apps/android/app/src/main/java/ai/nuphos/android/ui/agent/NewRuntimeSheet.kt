@@ -86,5 +86,6 @@ private fun CustomAcpFields(draft: CustomAcpDraft, onDraft: (CustomAcpDraft) -> 
         stringResource(if (draft.envInvalid) R.string.new_runtime_acp_env_invalid else R.string.new_runtime_acp_env_help),
         "custom-acp-env", placeholder = "NAME=value", isError = draft.envInvalid, enabled = enabled, lines = 2,
         keyboard = androidx.compose.ui.text.input.KeyboardType.Password, transformation = EnvironmentMask)
+    Text(stringResource(R.string.new_runtime_acp_readable), style = ai.nuphos.android.ui.theme.IosText.footnote, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
     Text(stringResource(R.string.new_runtime_acp_notice, computer), style = ai.nuphos.android.ui.theme.IosText.footnote, color = ai.nuphos.android.ui.theme.LocalMuted.current)
 }

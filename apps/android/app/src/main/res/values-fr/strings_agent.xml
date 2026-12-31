@@ -238,7 +238,8 @@
     <string name="agent_endpoint_no_azure">Cette ressource ne répond pas comme Azure OpenAI. Vérifiez le nom de la ressource.</string>
     <string name="agent_endpoint_redirects">Cette URL redirige vers une autre adresse. Utilisez l’URL de base où répond votre fournisseur.</string>
     <string name="agent_endpoint_models_answered">%1$d ID de modèle sur %2$d ont répondu</string>
-    <string name="agent_endpoint_footer">La clé est conservée dans le stockage sécurisé de %1$s, pour ce runtime uniquement, et n’est plus jamais affichée. L’utilisation et le quota sont indiqués comme inconnus.</string>
+    <string name="agent_endpoint_footer">La clé est conservée sur %1$s, pour ce runtime uniquement, et n’est plus jamais affichée. L’utilisation et le quota sont indiqués comme inconnus.</string>
+    <string name="agent_endpoint_restarts">L’enregistrement redémarre %1$s et arrête ce qu’il est en train d’exécuter.</string>
     <string name="agent_endpoint_remove">Supprimer l’endpoint</string>
     <string name="agent_endpoint_remove_title">Supprimer cet endpoint ?</string>
     <string name="agent_endpoint_remove_body">%1$s supprime l’adresse et sa clé. %2$s nécessite ensuite une connexion.</string>
@@ -249,5 +250,6 @@
     <string name="new_runtime_acp_env">Environnement</string>
     <string name="new_runtime_acp_env_help">NAME=value, un par ligne.</string>
     <string name="new_runtime_acp_env_invalid">Chaque ligne doit être au format NAME=value.</string>
+    <string name="new_runtime_acp_readable">Les personnes qui peuvent utiliser cet ordinateur peuvent lire ces valeurs.</string>
     <string name="new_runtime_acp_notice">%1$s exécute ce programme en tant que son propriétaire chaque fois qu’une tâche l’utilise. N’indiquez qu’un programme de confiance. Il doit parler ACP via stdio. Il démarre avec un dossier personnel vide : passez les clés nécessaires en variables d’environnement.</string>
 </resources>
