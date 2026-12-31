@@ -215,11 +215,26 @@ async function checkScrolledUp(page: Page) {
     throw new Error(`Closing the reply moved the chat: ${JSON.stringify({ before, closed })}`)
 }
 
-/** From the bottom, the row goes back to the post it answers and flashes it. */
+/** From the bottom, the row goes back to the post it answers and flashes it, even when the chat
+ *  changes size as the jump starts (#9458). */
 async function checkJump(page: Page) {
   await reply(page, EARLIER)
   await scrollChat(page)
   await page.waitForTimeout(300)
+  // A line added under the posts on the jump's first scroll, as a late image or a new post would.
+  await page.evaluate(() => {
+    const scroller = [
+      ...document.querySelectorAll<HTMLElement>('.header-edge .overflow-y-auto.selectable'),
+    ].find((el) => !el.closest('[inert]') && el.offsetParent)!
+    const line = Object.assign(document.createElement('div'), {
+      id: 'jump-line',
+      style: 'height:1px',
+    })
+
+    scroller.addEventListener('scroll', () => scroller.firstElementChild!.append(line), {
+      once: true,
+    })
+  })
   await page.getByRole('button', { name: /^Replying to / }).click()
   await until('the replied post to come back into view, flashing', async () => {
     const { post, scroller, flashing } = await layout(page, EARLIER)
@@ -227,6 +242,7 @@ async function checkJump(page: Page) {
     return flashing && post.bottom > scroller.top && post.top < scroller.bottom
   })
   await page.screenshot({ path: `${artifacts}/reply-bar-jump.png` })
+  await page.locator('#jump-line').evaluate((line) => line.remove())
   await cancel(page)
 }
 
