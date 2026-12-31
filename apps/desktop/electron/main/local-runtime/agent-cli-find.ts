@@ -83,8 +83,9 @@ function appClis(provider: LocalAgentProvider, home: string, env: NodeJS.Process
   return ['/opt/OpenCode/resources/opencode-cli']
 }
 
-/** The file under its own `node_modules` that a Windows `.cmd` shim runs, else the file itself.
- *  npm's shim has it directly below, pnpm's a few folders down, in its global store. */
+/** The file under `node_modules` that a Windows `.cmd` shim runs, else the file itself.
+ *  npm's shim has it directly below, pnpm's a few folders down, in its global store. Yarn's global
+ *  bin only calls a second shim in `node_modules\.bin`, which runs `..\<package>`. */
 function shimRuns(file: string, entry: RegExp): string {
   if (path.extname(file).toLowerCase() !== '.cmd') return file
   let shim: string
@@ -94,8 +95,11 @@ function shimRuns(file: string, entry: RegExp): string {
   } catch {
     return file
   }
-  const relative = entry.exec(shim)?.[1]
+  const forwarded = /^@"%~dp0\\([^"%]+\.cmd)"\s+%\*\s*$/iu.exec(shim)?.[1]
+  const relative = forwarded ?? entry.exec(shim)?.[1]
   const target = relative && path.join(path.dirname(file), ...relative.split('\\'))
+
+  if (forwarded) return target && executable(target) ? shimRuns(target, entry) : file
 
   return target && executable(target) ? target : file
 }
@@ -108,7 +112,7 @@ function shimRuns(file: string, entry: RegExp): string {
  */
 export function npmShimTarget(file: string): string {
   // A shim around a Node script names `%dp0%\node.exe` too, which is not the CLI.
-  return shimRuns(file, /"%~?dp0%?\\((?:[^"%:]+\\)?node_modules\\[^"]+\.exe)"/iu)
+  return shimRuns(file, /"%~?dp0%?\\((?:(?:[^"%:]+\\)?node_modules|\.\.)\\[^"]+\.exe)"/iu)
 }
 
 /**
@@ -118,7 +122,7 @@ export function npmShimTarget(file: string): string {
 export function claudeCodeScript(file: string): string {
   return shimRuns(
     file,
-    /"%~?dp0%?\\((?:[^"%:]+\\)?node_modules\\@anthropic-ai\\claude-code\\cli\.js)"/iu,
+    /"%~?dp0%?\\((?:(?:[^"%:]+\\)?node_modules|\.\.)\\@anthropic-ai\\claude-code\\cli\.js)"/iu,
   )
 }
 
