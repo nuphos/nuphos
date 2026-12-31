@@ -512,8 +512,9 @@ test('a saved custom ACP is listed, and removing it removes its runtime', async 
 for (const [provider, variables] of [
   ['codex', { OPENAI_API_KEY: 'k' }],
   ['claude-code', { ANTHROPIC_API_KEY: 'k' }],
+  ['claude-code', { CLAUDE_CODE_OAUTH_TOKEN: 'k' }],
 ] as const) {
-  test(`a provider set after the first start lists ${provider}, until it is removed`, async (t) => {
+  test(`${Object.keys(variables)[0]} set after the first start lists ${provider}, until it is removed`, async (t) => {
     const env: NodeJS.ProcessEnv = {}
     const { start, listed, root, owner, claudeLogin } = box(t, false, (deps) =>
       withHostProvider(env, deps, () => {}),

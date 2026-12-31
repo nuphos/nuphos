@@ -97,7 +97,9 @@ describe('skill scripts prefer the per-turn credential file over the spawn-time 
 
 test('no skill script or doc passes a bearer token as a curl argument', () => {
   const offenders = Array.from(new Bun.Glob('**/*.{sh,md}').scanSync(skills)).filter((file) =>
-    /-H\s+"Authorization: Bearer \$/u.test(readFileSync(join(skills, file), 'utf8')),
+    /(?:-H|--headers)\s+"Authorization(?:: |=)Bearer \$/u.test(
+      readFileSync(join(skills, file), 'utf8'),
+    ),
   )
 
   expect(offenders).toEqual([])
@@ -216,11 +218,14 @@ describe('skill scripts call only the backend the runtime names', () => {
   }
 
   test('NUPHOS_API_URL still names the backend where it did before', async () => {
-    const { captured } = await authorizationWithEnv(join(skills, 'notion/scripts/setup-credentials.sh'), {
-      NUPHOS_TOKEN: jwt('env'),
-      NUPHOS_BACKEND_URL: undefined,
-      NUPHOS_API_URL: 'http://alias.invalid',
-    })
+    const { captured } = await authorizationWithEnv(
+      join(skills, 'notion/scripts/setup-credentials.sh'),
+      {
+        NUPHOS_TOKEN: jwt('env'),
+        NUPHOS_BACKEND_URL: undefined,
+        NUPHOS_API_URL: 'http://alias.invalid',
+      },
+    )
 
     expect(captured).toContain('http://alias.invalid/')
   })
