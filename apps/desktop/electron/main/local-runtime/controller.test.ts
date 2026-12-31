@@ -601,13 +601,15 @@ test('saving or removing a key restarts the running agent with what it uses now'
   const claudeHome = home('claude-code')
   const settings = path.join(claudeHome, 'settings.json')
   const starts: string[] = []
+  let missing = false
+  let stops = 0
   const host = withHostProvider(
     { ANTHROPIC_API_KEY: 'host-key' },
     {
       // As the CLI answers: signed in once a key is in its settings.
       probeCli: (provider) =>
         Promise.resolve({
-          installed: true,
+          installed: !missing,
           path: `/bin/${provider}`,
           loggedIn: provider === 'claude-code' && existsSync(settings),
         }),
@@ -618,7 +620,11 @@ test('saving or removing a key restarts the running agent with what it uses now'
 
           return Promise.resolve({ port: 1, authKey: 'k', controlKey: 'c' })
         },
-        stop: () => Promise.resolve(),
+        stop: () => {
+          stops += 1
+
+          return Promise.resolve()
+        },
         onExit: () => () => undefined,
       }),
     } as Partial<LocalRuntimeControllerDeps> as LocalRuntimeControllerDeps,
@@ -637,6 +643,15 @@ test('saving or removing a key restarts the running agent with what it uses now'
   assert.deepEqual(starts.slice(2), ['claude-code:own'])
   await controller.refresh(false)
   assert.equal(starts.length, 3)
+
+  // One check without the CLI, as while an install replaces it, then one with it.
+  const stopped = stops
+
+  missing = true
+  await controller.refresh(false, ['claude-code'])
+  missing = false
+  await controller.refresh(false, ['claude-code'])
+  assert.deepEqual([starts.length, stops], [3, stopped])
 
   rmSync(settings)
   const { providers } = watchRefreshTargets(controller.state(), {
