@@ -36,6 +36,7 @@ internal fun TransferCard(
     allowed: () -> Boolean,
     downloads: TransferDownloads = remember { TransferDownloads() },
     compact: Boolean = false,
+    onLink: ((String) -> Unit)? = null,
 ) {
     if (!canAccess) {
         Text(stringResource(R.string.composer_attachments_unavailable), style = MaterialTheme.typography.bodySmall)
@@ -131,10 +132,10 @@ internal fun TransferCard(
                     remote.safeName
                 })
             files.forEach { file ->
-                if (!compact) Text(file.fileName, style = MaterialTheme.typography.bodySmall)
+                if (!compact && !file.isMarkdown) Text(file.fileName, style = MaterialTheme.typography.bodySmall)
                 val saveLabel = stringResource(R.string.composer_save_file, file.fileName)
-                NuphosTextButton(modifier = Modifier.semantics { contentDescription = saveLabel },
-                    enabled = busy == null && pendingSave == null, onClick = {
+                val idle = busy == null && pendingSave == null
+                val download: () -> Unit = {
                     busy = file.id
                     failed = false
                     scope.launch {
@@ -152,9 +153,17 @@ internal fun TransferCard(
                         catch (_: Exception) { failed = true }
                         finally { local?.delete(); busy = null }
                     }
-                }) {
+                }
+                var reading by remember(attachment.groupId, file.id) { mutableStateOf(false) }
+                if (reading && latestAllowed()) {
+                    MarkdownAttachment(file, downloads, { fresh(file.id) }, { latestAllowed() }, onLink,
+                        close = { reading = false }, save = { reading = false; if (idle) download() })
+                }
+                NuphosTextButton(modifier = Modifier.semantics {
+                    if (!file.isMarkdown) contentDescription = saveLabel
+                }, enabled = idle, onClick = { if (file.isMarkdown) reading = true else download() }) {
                     if (compact) Icon(Icons.Outlined.InsertDriveFile, null, modifier = Modifier.size(18.dp).padding(end = 4.dp))
-                    Text(if (busy == file.id) stringResource(R.string.composer_downloading) else if (compact) file.fileName else saveLabel)
+                    Text(if (busy == file.id) stringResource(R.string.composer_downloading) else if (compact || file.isMarkdown) file.fileName else saveLabel)
                 }
             }
             if (unavailable) Text(stringResource(R.string.composer_attachments_expired), style = MaterialTheme.typography.bodySmall)
