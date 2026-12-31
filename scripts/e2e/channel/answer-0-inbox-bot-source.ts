@@ -4,7 +4,7 @@ import { agentEvents } from '../agent-log.ts'
 import { must } from '../binding-access-scenarios.ts'
 import { openBotChat } from '../channel-quotes.ts'
 import { artifacts, until } from '../processes.ts'
-import { send } from '../ui.ts'
+import { send, setBotDetails } from '../ui.ts'
 
 import type { Scenario } from '../ui.ts'
 
@@ -31,6 +31,8 @@ const scenario: Scenario = {
     // The Bot's chat, not its own session: only the chat's composer is headed by its name.
     await page.locator('[aria-placeholder="Message E2E Bot"]').waitFor()
     await page.getByRole('tab', { name: /^Bots/, selected: true }).waitFor({ timeout: 5_000 })
+    // The scenarios after this one start from closed details.
+    await setBotDetails(page, false)
     // The sidebar slides over to Bots; shoot it once it has.
     await page.waitForTimeout(1_000)
     await page.screenshot({ path: `${artifacts}/inbox-bot-opened-light.png` })

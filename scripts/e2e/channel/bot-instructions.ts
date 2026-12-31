@@ -78,9 +78,9 @@ async function api(stack: Stack, path: string, body: object, method = 'POST', to
 
 const scenario: Scenario = {
   name: "a Bot's owner rewrites its instructions in Edit Bot, saved with the rest",
-  // The over-long save is refused on purpose, to show where the reason goes.
-  expected:
-    /"method":"PATCH","path":"\/agent\/conversations\/[0-9a-f-]+\/instructions","status":400/,
+  // The over-long save is refused on purpose, to show where the reason goes, and so is the
+  // personality read of that same text.
+  expected: /"path":"\/agent\/(conversations\/[0-9a-f-]+\/instructions|bot-persona)","status":400/,
   run: async (page, stack) => {
     const bot = await api(stack, '/agent/bots', { title: NAME, avatar: '07-ada' })
 
