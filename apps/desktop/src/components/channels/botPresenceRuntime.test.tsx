@@ -41,6 +41,10 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
     ],
     ['Internal error: workspace routing discovery timed out', 'Couldn’t reach the model provider'],
     [
+      'Internal error: turn failed: DeepSeek Messages transport failed',
+      'Couldn’t reach the model provider',
+    ],
+    [
       '**Internal Error** (code: -32603)\nInternal error\n> workspace routing discovery failed',
       'Codex couldn’t check the ChatGPT account',
     ],
