@@ -1,13 +1,20 @@
 import { randomUUID } from 'node:crypto'
 
 import { getReadableConversation } from '@/lib/agent/db'
+<<<<<<< ours
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
+=======
+>>>>>>> theirs
 import { AppError } from '@/lib/errors'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { OpenAbAcpClient } from './openab-acp-client'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
+<<<<<<< ours
+=======
+import { resolveTeamRuntimeEndpoints } from './runtime-registry'
+>>>>>>> theirs
 
 import type { WSEvents, WSContext } from 'hono/ws'
 
@@ -25,20 +32,30 @@ export async function runtimeTerminalTarget(teamId: string, userId: string, sess
   )
     throw new AppError(404, 'not_found', 'Conversation runtime not found')
   const runtime = await requireRuntimeInstance(teamId, conversation.runtimeId, userId)
+<<<<<<< ours
   const local = runtime.kind === 'local' ? parseLocalRuntimeId(runtime.id) : undefined
 
   // Whoever uses the computer may open a terminal on it.
   if (local) await requireDeviceUse(userId, teamId, local.deviceId)
+=======
+>>>>>>> theirs
   const endpoint =
     runtime.kind === 'local'
       ? await resolveLocalRuntimeEndpoint(teamId, runtime.id, userId, 'control')
       : runtime.kind === 'development'
         ? developmentRuntimeEndpoint(runtime.provider, 'control')
+<<<<<<< ours
         : undefined
+=======
+        : (await resolveTeamRuntimeEndpoints(teamId, undefined, runtime.provider, 'control')).find(
+            (item) => item.runtimeId === runtime.id,
+          )
+>>>>>>> theirs
 
   if (runtime.status !== 'active' || !endpoint)
     throw new AppError(503, 'runtime_unavailable', 'The conversation runtime is offline')
 
+<<<<<<< ours
   return {
     endpoint,
     runtimeId: runtime.id,
@@ -48,6 +65,9 @@ export async function runtimeTerminalTarget(teamId: string, userId: string, sess
     // A restored Task works in a new home generation; the shell opens the same one.
     homeEpoch: conversation.sessionHomeEpoch ?? 0,
   }
+=======
+  return { endpoint, runtimeId: runtime.id, label: runtime.label, sessionId, userId }
+>>>>>>> theirs
 }
 
 function dimension(value: string | undefined, fallback: number) {
@@ -122,7 +142,10 @@ export function runtimeTerminalEvents(
       await client.terminalRequest('start', {
         terminalId,
         sessionId: target.sessionId,
+<<<<<<< ours
         homeEpoch: target.homeEpoch,
+=======
+>>>>>>> theirs
         cols: dimension(size.cols, 80),
         rows: dimension(size.rows, 24),
       })

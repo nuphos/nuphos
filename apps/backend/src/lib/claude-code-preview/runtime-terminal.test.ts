@@ -2,6 +2,10 @@ import { beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+<<<<<<< ours
+=======
+import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
+>>>>>>> theirs
 
 import { OpenAbAcpClient } from './openab-acp-client'
 import { runtimeTerminalEvents, runtimeTerminalTarget } from './runtime-terminal'
@@ -17,6 +21,7 @@ useRuntimeCatalog({
     id: runtimeId,
     label: 'Selected runtime',
     status: 'active',
+<<<<<<< ours
     kind: 'development',
     provider: 'codex',
   }),
@@ -24,6 +29,16 @@ useRuntimeCatalog({
     runtimeId === 'runtime'
       ? { runtimeId, url: 'wss://runtime/acp', authKey: 'fixture' }
       : undefined,
+=======
+    kind: 'external',
+    provider: 'codex',
+  }),
+})
+useRuntimeRegistry({
+  resolveTeamRuntimeEndpoints: () => [
+    { runtimeId: 'runtime', url: 'wss://runtime/acp', authKey: 'fixture' },
+  ],
+>>>>>>> theirs
 })
 beforeEach(() => {
   conversation = { userId: 'owner', teamId: 'team', runtimeId: 'runtime' }
@@ -74,12 +89,19 @@ test('input frames retain socket order without waiting a round trip for each key
   const connect = spyOn(OpenAbAcpClient, 'connect').mockResolvedValue(client)
   const ws = { send: () => {}, close: () => {} } as unknown as WSContext
   const events = runtimeTerminalEvents({
+<<<<<<< ours
     endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
+=======
+    endpoint: { url: 'wss://fixture', authKey: 'fixture' },
+>>>>>>> theirs
     runtimeId: 'runtime',
     userId: 'owner',
     label: 'Runtime',
     sessionId: 'conversation',
+<<<<<<< ours
     homeEpoch: 0,
+=======
+>>>>>>> theirs
   })
 
   try {
@@ -116,12 +138,19 @@ test('parallel sockets share user admission and closing twice releases only one 
   const frames: string[] = []
   const ws = { send: (data: string) => frames.push(data), close: () => {} } as unknown as WSContext
   const target = {
+<<<<<<< ours
     endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
+=======
+    endpoint: { url: 'wss://fixture', authKey: 'fixture' },
+>>>>>>> theirs
     runtimeId: 'runtime',
     userId: 'quota-owner',
     label: 'Runtime',
     sessionId: 'conversation',
+<<<<<<< ours
     homeEpoch: 0,
+=======
+>>>>>>> theirs
   }
   const sockets = Array.from({ length: 9 }, () => runtimeTerminalEvents(target))
 
@@ -152,16 +181,24 @@ test('parallel sockets share user admission and closing twice releases only one 
 test('before start resolves only output acknowledgements are accepted, not input', async () => {
   let finish!: () => void
   const operations: string[] = []
+<<<<<<< ours
   let started: unknown
+=======
+>>>>>>> theirs
   const client = {
     initialize: async () => ({
       agentCapabilities: { _meta: { 'dev.openab/runtimeTerminal': true } },
     }),
     onClosed: () => () => {},
     close: () => {},
+<<<<<<< ours
     terminalRequest: (operation: string, params: unknown) => {
       operations.push(operation)
       if (operation === 'start') started = params
+=======
+    terminalRequest: (operation: string) => {
+      operations.push(operation)
+>>>>>>> theirs
 
       return operation === 'start'
         ? new Promise((resolve) => {
@@ -173,12 +210,19 @@ test('before start resolves only output acknowledgements are accepted, not input
   const connect = spyOn(OpenAbAcpClient, 'connect').mockResolvedValue(client)
   const ws = { send: () => {}, close: () => {} } as unknown as WSContext
   const events = runtimeTerminalEvents({
+<<<<<<< ours
     endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
+=======
+    endpoint: { url: 'wss://fixture', authKey: 'fixture' },
+>>>>>>> theirs
     runtimeId: 'runtime',
     userId: 'starting-owner',
     label: 'Runtime',
     sessionId: 'conversation',
+<<<<<<< ours
     homeEpoch: 2,
+=======
+>>>>>>> theirs
   })
 
   try {
@@ -194,8 +238,11 @@ test('before start resolves only output acknowledgements are accepted, not input
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(operations).toEqual(['start', 'ack'])
+<<<<<<< ours
     // The shell opens the home generation the restored Task's turns use.
     expect(started).toMatchObject({ sessionId: 'conversation', homeEpoch: 2 })
+=======
+>>>>>>> theirs
   } finally {
     events.onClose?.(new CloseEvent('close'), ws)
     finish()
@@ -228,12 +275,19 @@ test('escaped input survives, oversized input is dropped, and start uses measure
     },
   } as unknown as WSContext
   const target = {
+<<<<<<< ours
     endpoint: { runtimeId: 'runtime', url: 'wss://fixture', authKey: 'fixture' },
+=======
+    endpoint: { url: 'wss://fixture', authKey: 'fixture' },
+>>>>>>> theirs
     runtimeId: 'runtime',
     userId: 'paste-owner',
     label: 'Runtime',
     sessionId: 'conversation',
+<<<<<<< ours
     homeEpoch: 0,
+=======
+>>>>>>> theirs
   }
   const events = runtimeTerminalEvents(target, { cols: '132', rows: '43' })
   const send = async (data: string) => {

@@ -42,8 +42,13 @@ import {
   stagedStamp,
 } from './bundle-stamp.mjs'
 
+<<<<<<< ours
 // openab pins no toolchain, so this keeps a runner image's rustc out of the build.
 const RUST_TOOLCHAIN = '1.99.0'
+=======
+export const NUPHOS_RUNTIME_COMMIT = 'c32595ab3b69db57843a07b7b0aaf2b5c74d1a98'
+export const OPENAB_COMMIT = '79848bc18b9c694ba40fcb08e0784faa5feeb146'
+>>>>>>> theirs
 
 /** One nuphos-runtime adapter per agent the desktop can run, patched as its image patches it. */
 export const ADAPTERS = {

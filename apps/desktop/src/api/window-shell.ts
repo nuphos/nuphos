@@ -1,3 +1,4 @@
+<<<<<<< ours
 import type {
   DesktopTarget,
   DockTerminalRequest,
@@ -5,6 +6,9 @@ import type {
   RuntimeDesktopEvent,
   TerminalTarget,
 } from './local-terminal-types'
+=======
+import type { LocalTerminalEvent, TerminalTarget } from './local-terminal-types'
+>>>>>>> theirs
 import type { Plan } from './plan-types.ts'
 import type { K8sWatchEvent, K8sWatchKind, K8sWatchSubscribeResult } from './watch-types.ts'
 import type { RegionShortcutAction } from '../lib/regionShortcut'
@@ -58,6 +62,7 @@ export type WindowSurface = {
 }
 
 export type WindowShellApi = {
+<<<<<<< ours
   onSidebarGesture?(callback: (phase: 'begin' | 'end') => void): () => void
   sidebarAlignmentFeedback?(): void
   takeWindowSurface?(): Promise<WindowSurface | null>
@@ -69,12 +74,18 @@ export type WindowShellApi = {
   acceptDockTerminal(id: string): Promise<boolean>
   onDockTerminalRequest(callback: (request: DockTerminalRequest) => void): () => void
   localTerminalProcesses(): Promise<{ id: string; name: string }[]>
+=======
+  localTerminalDescribe(id: string): Promise<TerminalTarget | 'local' | null>
+>>>>>>> theirs
   localTerminalStart(
     id: string,
     cols: number,
     rows: number,
     target?: TerminalTarget,
+<<<<<<< ours
     conversationId?: string,
+=======
+>>>>>>> theirs
   ): Promise<{ id: string; shell: string }>
   localTerminalReplay(id: string): Promise<void>
   localTerminalInput(id: string, data: string): Promise<void>

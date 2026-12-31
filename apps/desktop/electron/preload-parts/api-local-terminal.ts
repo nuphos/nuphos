@@ -1,5 +1,6 @@
 import { ipcRenderer } from 'electron'
 
+<<<<<<< ours
 import type {
   DesktopTarget,
   DockTerminalRequest,
@@ -25,6 +26,14 @@ export const localTerminalApi = {
     target?: TerminalTarget,
     conversationId?: string,
   ) => ipcRenderer.invoke('local-terminal:start', id, cols, rows, target, conversationId),
+=======
+import type { LocalTerminalEvent, TerminalTarget } from '../../src/api/local-terminal-types'
+
+export const localTerminalApi = {
+  localTerminalDescribe: (id: string) => ipcRenderer.invoke('local-terminal:describe', id),
+  localTerminalStart: (id: string, cols: number, rows: number, target?: TerminalTarget) =>
+    ipcRenderer.invoke('local-terminal:start', id, cols, rows, target),
+>>>>>>> theirs
   localTerminalReplay: (id: string) => ipcRenderer.invoke('local-terminal:replay', id),
   localTerminalInput: (id: string, data: string) =>
     ipcRenderer.invoke('local-terminal:input', id, data),

@@ -57,6 +57,10 @@ export class LocalTerminalSessions {
     this.launches.set(id, launch)
   }
 
+  has(owner: WebContents, id: string): boolean {
+    return this.sessions.get(id)?.owner === owner
+  }
+
   /**
    * Opens the shell for `id` — the dock tab that owns it — or returns the one
    * already running under that id. Idempotent on purpose: the view is unmounted

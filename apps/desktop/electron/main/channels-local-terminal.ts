@@ -2,12 +2,18 @@ import { BrowserWindow } from 'electron'
 
 import { acceptDockTerminal } from '../agent/dock-terminal'
 import { localTerminals } from '../local-terminal'
+<<<<<<< ours
 import { runtimeDesktops } from '../runtime-desktop'
 import { runtimeTerminals } from '../runtime-terminal'
 
 import { sshHosts, sshJoin, sshJoinCancel } from './ssh-join'
 
 import type { DesktopTarget, TerminalTarget } from '../../src/api/local-terminal-types'
+=======
+import { runtimeTerminals } from '../runtime-terminal'
+
+import type { TerminalTarget } from '../../src/api/local-terminal-types'
+>>>>>>> theirs
 import type { IpcMainInvokeEvent } from 'electron'
 
 /** The app's own window, or it throws: nothing else may have this computer run something. */
@@ -35,6 +41,7 @@ export function owner(event: IpcMainInvokeEvent) {
 const terminals = (event: IpcMainInvokeEvent, id: string) =>
   runtimeTerminals.describe(owner(event), id) ? runtimeTerminals : localTerminals
 
+<<<<<<< ours
 const string = (value: unknown) => {
   if (typeof value !== 'string') throw new TypeError('Expected a string')
 
@@ -57,12 +64,19 @@ export const localTerminalChannels = {
   'local-terminal:accept-dock': (event: IpcMainInvokeEvent, id: string) =>
     acceptDockTerminal(owner(event), id),
   'local-terminal:processes': (event: IpcMainInvokeEvent) => localTerminals.processes(owner(event)),
+=======
+export const localTerminalChannels = {
+  'local-terminal:describe': (event: IpcMainInvokeEvent, id: string) =>
+    runtimeTerminals.describe(owner(event), id) ??
+    (localTerminals.has(owner(event), id) ? 'local' : null),
+>>>>>>> theirs
   'local-terminal:start': (
     event: IpcMainInvokeEvent,
     id: string,
     cols: number,
     rows: number,
     target?: TerminalTarget,
+<<<<<<< ours
     conversationId?: string,
   ) =>
     target
@@ -74,14 +88,27 @@ export const localTerminalChannels = {
     runtimeTerminals.describe(owner(event), id)
       ? runtimeTerminals.input(owner(event), id, data)
       : localTerminals.input(owner(event), id, data),
+=======
+  ) =>
+    target
+      ? runtimeTerminals.start(owner(event), id, target, cols, rows)
+      : localTerminals.start(owner(event), id, cols, rows),
+  'local-terminal:replay': (event: IpcMainInvokeEvent, id: string) =>
+    terminals(event, id).replay(owner(event), id),
+  'local-terminal:input': (event: IpcMainInvokeEvent, id: string, data: string) =>
+    terminals(event, id).input(owner(event), id, data),
+>>>>>>> theirs
   'local-terminal:resize': (event: IpcMainInvokeEvent, id: string, cols: number, rows: number) =>
     terminals(event, id).resize(owner(event), id, cols, rows),
   'local-terminal:close': (event: IpcMainInvokeEvent, id: string) =>
     terminals(event, id).close(owner(event), id),
+<<<<<<< ours
   'runtime-desktop:start': (event: IpcMainInvokeEvent, id: string, target: DesktopTarget) =>
     runtimeDesktops.start(owner(event), id, target),
   'runtime-desktop:input': (event: IpcMainInvokeEvent, id: string, data: string) =>
     runtimeDesktops.input(owner(event), id, data),
   'runtime-desktop:close': (event: IpcMainInvokeEvent, id: string) =>
     runtimeDesktops.close(owner(event), id),
+=======
+>>>>>>> theirs
 }
