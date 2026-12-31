@@ -79,6 +79,9 @@ public key, five groups of four characters such as `1A2B-3C4D-5E6F-7A8B-9C0D`.
 3. Approve only if the two fingerprints match. A mismatch means the key Nuphos
    holds is not the one your new device generated.
 
+If your account has two-factor authentication on and you haven't confirmed it
+in the last 10 minutes, Nuphos asks for your second factor before it approves.
+
 After approval, use **Shared with** on an item in Desktop to give the new
 device access. Do this from a device that can already open the item. That
 device wraps the item key for the new recipient without sending the plaintext
@@ -98,6 +101,14 @@ device from any of your devices, including one you no longer have.
   or its key can still open that copy. If a device was lost or compromised,
   remove it, rotate the secrets at the services that issued them, and then
   save the new values in your vault.
+- **Removing a device does not sign it out of your account.** If the device
+  was lost, also sign it out under **Signed-in devices**. See
+  [See where you're signed in](/use/mobile#see-where-you’re-signed-in).
+  Command-line and agent tokens are revoked separately. See
+  [Review and revoke](/developers/cli#review-and-revoke). Signing out the
+  device doesn't disconnect apps connected through MCP sign-in either; you sign
+  those out on the computer itself. See
+  [Sign an app out](/connectors/mcp#sign-an-app-out).
 - **A device stays if any item is shared only with it.** Share those items
   with another enrolled device, or delete them, before removing the device.
   This applies even when other devices are enrolled in your vault.
@@ -177,6 +188,32 @@ and its **Items** list appears.
 - **Copy** puts a value on the clipboard and removes it after 1 minute on iOS
   and 45 seconds on Android. On iOS, the copied value stays on that iPhone.
 
+### Team key on a phone
+
+A team's end-to-end encryption uses one more key, the team key. Setting it up
+does not turn end-to-end encryption on. A team administrator creates it in
+Nuphos on a computer. After that, open **Account → the team's name → Team key**
+in the iOS or Android app to give a phone its own copy:
+
+1. Add the phone to your vault, then choose **Request access**.
+2. Ask a team administrator to check that they see the fingerprint your phone
+   shows, and to approve it.
+
+An administrator whose phone holds the team key can also approve other devices
+there. Compare the fingerprint on both screens and confirm that they match; only
+then can you choose **Approve**. After approval, a device can read all end-to-end
+encrypted content in the team. Removing it later stops future access only.
+
+In an end-to-end encrypted team, a phone that holds the team key shows messages,
+titles and Bot names as usual, and encrypts the messages, chat posts, titles, Bot
+names and written answers you send. The app asks for your fingerprint, face or
+screen lock before it uses the key, and forgets the key when the phone locks or
+soon after you leave the app: about 20 seconds on iOS, a minute on Android.
+Without the key, the phone says it can't decrypt a message, and it doesn't send
+yours. Files can't be sent in an end-to-end encrypted team yet. A paired Apple
+Watch reads and sends through the iPhone, so it works only while the iPhone has
+the key.
+
 ## Use the vault from the CLI
 
 ```bash
@@ -208,6 +245,42 @@ nuphos vault rm NAME                   # delete an item
   vault of another person who added the computer. A computer running Desktop has no device
   credential, so run `nuphos vault enroll` there instead.
 
+## Team key
+
+End-to-end encryption for a team uses one more key, the team key. Desktop
+manages it under **Settings → Encryption**. Setting it up does not turn
+end-to-end encryption on, and your personal vault items stay yours alone.
+
+Each device in your vault can hold a copy of the team key, encrypted for that
+device's own key. Nuphos stores only those encrypted copies.
+
+- **Create the key.** A team administrator selects **Create team key** on a
+  computer already in their vault. That computer is the first to hold it.
+- **Request access.** Each member selects **Request access** for each of their
+  vault devices, including the remote computers in their vault.
+- **Approve a request.** An administrator whose computer holds the key compares
+  the fingerprint on both screens, then approves. The device can then read all
+  end-to-end encrypted content in the team, including older content.
+- **Remove a device.** Its owner or an administrator can remove it. Then select
+  **Rotate key**, which makes a new version for the devices that remain. A
+  removed device can still read what it already received.
+
+### Recovery code
+
+An administrator creates the recovery code on a computer that holds the key. It
+has 32 characters and is shown once. Copy it or save it as a file, then type two
+of its groups back: until then it does not count as a backup.
+
+If no device that holds the key is left, an administrator requests access on a
+new computer and selects **Use recovery code…**. Creating a new code stops the
+old one from working.
+
+<Warning>
+Anyone with the recovery code can read the team's encrypted content. If every
+device that holds the team key and the recovery code are lost, nobody can
+recover the key, including Nuphos.
+</Warning>
+
 ## Limits
 
 - An item name is 1 to 128 characters: letters, digits, `.`, `_` or `-`,
@@ -217,9 +290,9 @@ nuphos vault rm NAME                   # delete an item
 - The vault is personal and is not automatically shared with your team.
   Sharing an item with a computer also makes it readable by people who can
   use that computer's account.
-- There is no recovery. Nuphos never holds a key that can decrypt your items,
-  so an item cannot be read if you lose every device it is shared with, even
-  if other devices are still enrolled.
+- Vault items have no recovery. Nuphos never holds a key that can decrypt your
+  items, so an item cannot be read if you lose every device it is shared with,
+  even if other devices are still enrolled.
 - Nuphos refuses to delete a computer from Nuphos while it is the only device
   an item is shared with. Share the item with another device or delete it
   first. Deleting a team still deletes its computers.

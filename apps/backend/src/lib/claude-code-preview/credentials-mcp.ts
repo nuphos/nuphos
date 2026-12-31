@@ -3,6 +3,7 @@
 // as `vend` (an internal dispatch to the existing per-provider vending routes)
 // so this module carries no authorization logic of its own — the routes' gate
 // is the gate.
+import { config } from '@/config'
 import { waitPastSessionCutoffs } from '@/lib/internal-token/revocation'
 import { selectedPersonalMcpServers } from '@/lib/mcp/personal-proxy'
 import { selectedConversationMcpServers } from '@/lib/mcp/session-servers'
@@ -67,7 +68,7 @@ export function previewSessionEnv(args: {
   sessionHomeEpoch?: number
 }): Record<string, string> {
   return {
-    ...skillSyncEnv(args.teamId, args.personalSkillsOf, args.base),
+    ...skillSyncEnv(args.teamId, args.personalSkillsOf, args.base, args.conversationId),
     // Native skills share the classic setup scripts. Give those scripts the
     // same variable names they already understand, but with the narrowly
     // scoped preview bearer rather than a user's general Nuphos token.
@@ -225,9 +226,9 @@ export async function previewSessionAccess(
         sessionActor: previewSessionActor(userId, conversationOwnerUserId),
         sessionHomeEpoch: options?.sessionHomeEpoch,
       }),
-      // Every session compacts at 200k, not the model's full window (the ~57k fixed prompt
-      // needs the headroom, #3970, #4195); a Bot skips the next-prompt suggestion nobody sees.
-      CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000',
+      // Every session compacts at 200k by default, not the model's full window (the ~57k fixed
+      // prompt needs the headroom, #3970, #4195); a Bot skips the next-prompt suggestion.
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(config.claudeCodePreview.autoCompactWindow),
       ...(options?.bot ? { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: '0' } : {}),
     },
   }

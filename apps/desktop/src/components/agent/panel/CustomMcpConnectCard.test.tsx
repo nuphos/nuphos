@@ -175,7 +175,9 @@ test('CustomMcpConnectCard handles sign-in completion and inline error without e
   })
   assert.equal(failEvent.defaultPrevented, true)
   assert.ok(
-    container.textContent?.includes("Sign-in didn't finish. Try again."),
+    container.textContent?.includes(
+      "Sign-in didn't finish: Access was denied on the sign-in page.",
+    ),
     container.textContent,
   )
 
@@ -185,6 +187,25 @@ test('CustomMcpConnectCard handles sign-in completion and inline error without e
 
   assert.ok(retryBtn)
   await act(() => (retryBtn as unknown as HTMLElement).click())
+  const refusedEvent = new dom.CustomEvent(personalCredentials.CUSTOM_MCP_OAUTH_CHANGED, {
+    detail: { provider: 'custom-mcp', error: 'reauth_required', reason: 'Enter a code.' },
+    cancelable: true,
+  })
+
+  await act(() => {
+    dom.dispatchEvent(refusedEvent)
+  })
+  assert.ok(
+    container.textContent?.includes("Sign-in didn't finish: Enter a code."),
+    container.textContent,
+  )
+
+  const againBtn = [...container.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Sign in',
+  )
+
+  assert.ok(againBtn)
+  await act(() => (againBtn as unknown as HTMLElement).click())
   const okEvent = new dom.CustomEvent(personalCredentials.CUSTOM_MCP_OAUTH_CHANGED, {
     detail: { provider: 'custom-mcp', serverId: SERVER_ID, teamId: 'team-1' },
     cancelable: true,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
@@ -39,7 +39,10 @@ export function TriggerCronJobDialog({
         if (!cancelled) setInfo(result)
       })
       .catch((e: unknown) => {
-        if (!cancelled) setLoadError(e instanceof Error ? e.message : t('Failed to load CronJob.'))
+        if (!cancelled)
+          setLoadError(
+            e instanceof Error ? parseAtlasError(e).message : t('Failed to load CronJob.'),
+          )
       })
 
     return () => {
@@ -71,7 +74,7 @@ export function TriggerCronJobDialog({
       await api.triggerCronJob(context, cronJob.namespace, cronJob.name, trimmed)
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('Failed to trigger CronJob.'))
+      setError(e instanceof Error ? parseAtlasError(e).message : t('Failed to trigger CronJob.'))
       setSubmitting(false)
     }
   }

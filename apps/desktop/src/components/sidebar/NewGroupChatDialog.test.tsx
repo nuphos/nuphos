@@ -7,6 +7,8 @@ import { act, createElement } from 'react'
 import type { ReactNode } from 'react'
 
 const calls: unknown[][] = []
+const toasts: string[] = []
+const failing = { dm: false, create: false }
 
 mock.module('../../api', () => ({
   api: {
@@ -18,7 +20,9 @@ mock.module('../../api', () => ({
     agentCreateChannel: (...args: unknown[]) => {
       calls.push(['create', ...args])
 
-      return Promise.resolve({ sessionId: 'made-group' })
+      return failing.create
+        ? Promise.reject(new Error('create failed'))
+        : Promise.resolve({ sessionId: 'made-group' })
     },
     agentInviteConversationParticipants: (...args: unknown[]) => {
       calls.push(['invite', ...args])
@@ -44,11 +48,13 @@ mock.module('../channels/botChannel', () => ({
   openChatWithBot: (...args: unknown[]) => {
     calls.push(['dm', ...args])
 
-    return Promise.resolve('bot-dm')
+    return failing.dm ? Promise.reject(new Error('dm failed')) : Promise.resolve('bot-dm')
   },
 }))
 mock.module('../channels/channelKind', () => ({ markChannel: () => null }))
-mock.module('../ui/toast', () => ({ toast: { apiError: () => null } }))
+mock.module('../ui/toast', () => ({
+  toast: { apiError: (title: string) => void toasts.push(title) },
+}))
 mock.module('../Modal', () => ({
   Modal: ({ children, title }: { children: ReactNode; title: string }) =>
     createElement('div', { 'data-modal': title }, children),
@@ -132,6 +138,7 @@ async function mount() {
         input.dispatchEvent(new dom.Event('input', { bubbles: true }) as unknown as Event)
       }),
     has: (selector: string) => container.querySelector(selector) !== null,
+    tellsOwner: () => container.textContent.includes('The Bot’s owner can view this chat.'),
     unmount: async () => {
       await act(() => root.unmount())
       await dom.happyDOM.close()
@@ -179,6 +186,26 @@ test('an empty name leaves the chat to be called by its members', async () => {
   }
 })
 
+test('a teammate Bot in a group chat tells that its owner can read it, until it is unpicked', async () => {
+  const ui = await mount()
+
+  try {
+    await ui.click('[data-pick="richard"]')
+    assert.equal(ui.tellsOwner(), false, 'people alone')
+    await ui.click('[data-pick="sre-bot"]')
+    assert.equal(ui.tellsOwner(), true, 'with a teammate, unnamed')
+    await ui.type('Launch')
+    assert.equal(ui.tellsOwner(), true, 'with a teammate, named')
+    await ui.click('[data-pick="richard"]')
+    assert.equal(ui.tellsOwner(), true, 'alone, named')
+    await ui.click('[data-pick="sre-bot"]')
+    await ui.click('[data-pick="support-bot"]')
+    assert.equal(ui.tellsOwner(), false, 'your own Bot, named')
+  } finally {
+    await ui.unmount()
+  }
+})
+
 test('Cancel creates nothing', async () => {
   calls.length = 0
   const ui = await mount()
@@ -200,9 +227,9 @@ test('one teammate Bot and nothing else opens a 1:1 chat with it, telling the ow
   const ui = await mount()
 
   try {
-    assert.equal(ui.has('p'), false)
+    assert.equal(ui.tellsOwner(), false)
     await ui.click('[data-pick="sre-bot"]')
-    assert.equal(ui.has('p'), true)
+    assert.equal(ui.tellsOwner(), true)
     await ui.click('button[type="submit"]')
     assert.deepEqual(calls, [['dm', 'team', 'sre-bot']])
     assert.deepEqual(ui.opened, ['bot-dm'])
@@ -217,7 +244,7 @@ test('your own Bot opens a 1:1 chat without the owner notice', async () => {
 
   try {
     await ui.click('[data-pick="support-bot"]')
-    assert.equal(ui.has('p'), false)
+    assert.equal(ui.tellsOwner(), false)
     await ui.click('button[type="submit"]')
     assert.deepEqual(calls, [['dm', 'team', 'support-bot']])
   } finally {
@@ -238,6 +265,42 @@ test('a name, or a second pick, keeps it a group chat', async () => {
       ['agent', 'made-group', 'team', 'sre-bot'],
     ])
   } finally {
+    await ui.unmount()
+  }
+})
+
+test('a Bot whose 1:1 chat fails to open says the chat failed to open', async () => {
+  calls.length = 0
+  toasts.length = 0
+  failing.dm = true
+  const ui = await mount()
+
+  try {
+    await ui.click('[data-pick="sre-bot"]')
+    await ui.click('button[type="submit"]')
+    assert.deepEqual(calls, [['dm', 'team', 'sre-bot']])
+    assert.deepEqual(toasts, ['Failed to open chat'])
+    assert.deepEqual(ui.opened, [])
+  } finally {
+    failing.dm = false
+    await ui.unmount()
+  }
+})
+
+test('a group chat that fails to be made says so', async () => {
+  calls.length = 0
+  toasts.length = 0
+  failing.create = true
+  const ui = await mount()
+
+  try {
+    await ui.type('Launch')
+    await ui.click('[data-pick="sre-bot"]')
+    await ui.click('button[type="submit"]')
+    assert.deepEqual(toasts, ['Could not create the group chat'])
+    assert.deepEqual(ui.opened, [])
+  } finally {
+    failing.create = false
     await ui.unmount()
   }
 })

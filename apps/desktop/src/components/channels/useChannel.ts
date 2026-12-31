@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect } from 'react'
 import { api } from '../../api.ts'
 import { WorkspaceTabContext } from '../../hooks/useWorkspaceTab.ts'
 import { useChatSwitchShown } from '../../lib/chatSwitchTiming.ts'
+import { getRuntimeStates } from '../../lib/agentRuntimeStates.ts'
 import { onChatTitleChanged } from '../../lib/chatTitleEvents.ts'
 import { queryKeys } from '../../lib/query/keys.ts'
 import { prefetchTask } from '../agent/panel/taskTranscript.ts'
@@ -11,6 +12,7 @@ import { prefetchTask } from '../agent/panel/taskTranscript.ts'
 import { pushed, useAgentChanges, usePushed } from './agentChanges.ts'
 import { channelRevision } from './channelRevision.ts'
 import { listedConversation } from './channelShared.ts'
+import { dropPostJump, usePostJump } from './postJump.ts'
 
 import type { AgentConversation, AgentConversationDetail, ChannelAgent } from '../../api'
 import type { QueryClient, QueryState } from '@tanstack/react-query'
@@ -20,10 +22,29 @@ const POLL_MS = 4_000
 // With the push up, a chat with Bots in it still reads who is here this often: no push says
 // that a Bot's computer came back, only the presence its agents list carries (#6843).
 const PRESENCE_MS = 10_000
+// While a Bot answers the chat, and just after a post that may wake one: a member who cannot
+// read the Bot's own session hears of its turn only from that list, so they read it closely.
+// Whoever has every Bot's state themselves, as an owner in a chat with their Bot, does not.
+const WORKING_MS = 2_000
+const WAKE_WINDOW_MS = 20_000
 const RETRY_MAX_MS = 60_000
-const TAIL = 200
 
-type Channel = { detail: AgentConversationDetail; agents: ChannelAgent[]; revision: string }
+type Own = { has: (sessionId: string) => boolean }
+const TAIL = 200
+// The most the backend sends at once, read for a link to a post further back than TAIL.
+const DEEP_TAIL = 1_000
+/** The channels on screen that a link opened at such a post, until they are left. */
+const deep = new Set<string>()
+/** How many views of each channel are on screen. */
+const views = new Map<string, number>()
+
+type Channel = {
+  detail: AgentConversationDetail
+  agents: ChannelAgent[]
+  revision: string
+  /** How many posts the read asked for. */
+  tail: number
+}
 
 /**
  * Who is here on every load, since their presence changes without the chat. With a copy on
@@ -32,8 +53,8 @@ type Channel = { detail: AgentConversationDetail; agents: ChannelAgent[]; revisi
  */
 export async function loadChannel(client: QueryClient, teamId: string, channelId: string) {
   const last = client.getQueryData<Channel>(queryKeys.channel(teamId, channelId))
-  const all = () =>
-    api.agentGetConversation(channelId, teamId, { tail: TAIL, runtimeState: 'omit' })
+  const tail = deep.has(channelId) ? DEEP_TAIL : TAIL
+  const all = () => api.agentGetConversation(channelId, teamId, { tail, runtimeState: 'omit' })
   const probe = () =>
     api.agentGetConversation(channelId, teamId, { tail: 1, messages: 'omit', runtimeState: 'omit' })
   const [read, listed] = await Promise.all([
@@ -44,7 +65,7 @@ export async function loadChannel(client: QueryClient, teamId: string, channelId
   if (last?.revision === channelRevision(read)) return { ...last, agents: listed.agents }
   const detail = last?.revision ? await all() : read
 
-  return { detail, agents: listed.agents, revision: channelRevision(detail) }
+  return { detail, agents: listed.agents, revision: channelRevision(detail), tail }
 }
 
 /** Loads a Bot chat before it is opened, so it opens from memory. */
@@ -114,16 +135,78 @@ export function channelRetryMs(state: QueryState<Channel>): number {
   return Math.min(RETRY_MAX_MS, Math.max(2 * POLL_MS, failingFor))
 }
 
-/** Where the backend pushes changes, only a chat with Bots in it polls, for their presence. */
-export const presencePollMs = (state: QueryState<Channel>) =>
-  state.data?.agents.length ? PRESENCE_MS : false
+/**
+ * Where the backend pushes changes, only a chat with Bots in it polls, for their presence:
+ * closely while a Bot whose state the viewer cannot read themselves answers it, or a post is
+ * fresh enough to have woken one. `own` is the sessions whose state the viewer has.
+ */
+export function presencePollMs(
+  state: QueryState<Channel>,
+  { own = getRuntimeStates(), now = Date.now() }: { own?: Own; now?: number } = {},
+) {
+  const { agents = [], detail } = state.data ?? {}
+  const unread = agents.filter((agent) => !own.has(agent.sessionId))
+  // A post dated after this computer's clock says nothing of how long ago it was made.
+  const since = now - Date.parse(detail?.transcriptUpdatedAt ?? '')
+  const fresh = since >= 0 && since < WAKE_WINDOW_MS
+  const close = unread.some((agent) => agent.runtimeState) || (unread.length > 0 && fresh)
+  const every = close ? WORKING_MS : PRESENCE_MS
+
+  return agents.length ? every : false
+}
+
+/**
+ * Reads further back for a post a link opens the channel at, where the copy on hand lacks it.
+ * One not there either is dropped, and the channel opens at its bottom.
+ */
+function useReadBackToPost(
+  teamId: string,
+  channelId: string,
+  data: Channel | undefined,
+  onScreen: boolean,
+) {
+  const client = useQueryClient()
+  const postId = usePostJump(channelId)
+
+  useEffect(() => {
+    if (!postId || !data || data.detail.messages.some((message) => message.id === postId)) return
+    if (!deep.has(channelId)) {
+      deep.add(channelId)
+      void refreshChannel(client, teamId, channelId)
+    } else if (data.tail === DEEP_TAIL && data.revision) dropPostJump(channelId)
+  }, [client, teamId, channelId, postId, data])
+
+  useEffect(
+    () => () => {
+      deep.delete(channelId)
+    },
+    [channelId],
+  )
+
+  // Left before the post was reached, by closing the chat or for another page that hides it: the
+  // next plain open is not a link to it. Not when another view of the chat is on screen, such as
+  // the one the link just opened in its place.
+  useEffect(() => {
+    if (!onScreen) return
+    views.set(channelId, (views.get(channelId) ?? 0) + 1)
+
+    return () => {
+      views.set(channelId, (views.get(channelId) ?? 1) - 1)
+      queueMicrotask(() => {
+        if (views.get(channelId)) return
+        views.delete(channelId)
+        dropPostJump(channelId)
+      })
+    }
+  }, [channelId, onScreen])
+}
 
 /**
  * A channel's messages and agents, read again when the backend says it changed (or polled
  * from a backend that predates that), and polled for its Bots' presence. A failing channel
  * backs off, longer the longer it has failed.
  */
-export function useChannel(teamId: string, channelId: string) {
+export function useChannel(teamId: string, channelId: string, visible = true) {
   const client = useQueryClient()
 
   useAgentChanges(teamId)
@@ -142,6 +225,8 @@ export function useChannel(teamId: string, channelId: string) {
         ? presencePollMs(query.state)
         : channelRetryMs(query.state),
   })
+
+  useReadBackToPost(teamId, channelId, data, visible && (tab?.isActive ?? true))
 
   const refresh = useCallback(
     () => void refreshChannel(client, teamId, channelId),

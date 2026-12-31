@@ -112,11 +112,21 @@ owner, so it can't unlock the owner's connections.
 A Slack message wakes the Bot in its own chat in Nuphos. It uses its own
 connections and its own [permission mode](/security/auto-mode); a Slack message
 can't widen what it may use. Destructive or high-risk cloud changes wait for your
-approval; routine Slack replies and actions follow
+approval unless the conversation is in Full Access; routine Slack replies and actions follow
 [Auto Mode and Full Access](/security/auto-mode) and don't ask for approval
 unless you explicitly ask the agent to confirm first. See
 [Approvals](/use/approvals). You answer those in the Nuphos
 [Inbox](/use/desktop-tour#inbox), not in Slack.
+
+Tool approvals have buttons in Slack only when you talk to the Nuphos app
+itself: in a direct message, or when you @mention it in the thread under a
+notification it posted. In Auto Mode, **Allow once** and **Reject** appear there,
+and only the person whose message started the turn can use them.
+
+When a message in a connected channel wakes a Bot in Auto Mode and Auto Mode holds
+a command or tool call, nobody is asked to approve it, whoever connected the
+channel. It isn't run, and the Bot is told so it can say what it skipped. To run
+it, the owner can ask the Bot in its chat in Nuphos and approve it there.
 
 Files and screenshots posted in the channel reach the Bot with the message,
 up to 25 MB each and 50 MB per message.

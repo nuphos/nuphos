@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { before, beforeEach, mock, test } from 'node:test'
 
+import { isEnvelope } from '../vault/envelope.ts'
+
+import { mockTeamKeys } from './team-keys.test-helper.ts'
 import { IMPORT_CHUNK_BYTES } from './transcript-import.ts'
 
 import type { syncConversationTranscript as SyncFn } from './conversations.ts'
@@ -9,6 +12,7 @@ const calls: { method: string; path: string; body: Record<string, unknown> }[] =
 let syncConversationTranscript: typeof SyncFn
 
 before(async () => {
+  mockTeamKeys()
   mock.module('./http.ts', {
     namedExports: {
       AtlasHttpError: class AtlasHttpError extends Error {
@@ -62,4 +66,23 @@ test('import sends workspace and permissionMode only on the first chunk', async 
   assert.equal(calls[1]?.body.workspace, undefined)
   assert.equal(calls[1]?.body.permissionMode, undefined)
   assert.equal(calls[1]?.body.baseIndex, 1)
+})
+
+test('an encrypted team uploads a fork or a sync only as ciphertext, its title too', async () => {
+  const messages = [
+    { id: 'm1', role: 'user' as const, parts: [{ type: 'text', text: 'Project secret' }] },
+  ]
+  const args = { sessionId: 'fork-2', teamId: 'sealed-team', title: 'Project task', messages }
+
+  await syncConversationTranscript({ ...args, import: true })
+  await syncConversationTranscript(args)
+
+  assert.equal(calls.length, 2)
+  for (const { body } of calls) {
+    const [sent] = body.messages as typeof messages
+
+    assert.match(String(body.title), /^sealed-for:name:e2e1\./u)
+    assert.ok(isEnvelope(sent!.parts[0]!.text))
+    assert.doesNotMatch(JSON.stringify(body), /Project/u)
+  }
 })

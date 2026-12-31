@@ -11,7 +11,7 @@ import { atlasErrorInfo, buildAtlasError } from '../../atlas/error.ts'
 
 import { googleCloudEnv, parseGoogleCloud } from './custom-provider-antigravity.ts'
 import { CODEX_KEY_ENV, prepareCodexCatalog } from './custom-provider-codex.ts'
-import { checkWithKey } from './custom-provider-probe.ts'
+import { checkWithKey, CODEX_REFUSED } from './custom-provider-probe.ts'
 
 import type { GoogleCloud } from './custom-provider-antigravity.ts'
 import type { CustomProviderCheck } from './custom-provider-probe.ts'
@@ -57,6 +57,8 @@ const MODEL_ID = /^[\w.:/@[\]-]{1,200}$/u
 const KEY = /^\S{1,4096}$/u
 const AZURE = /^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.openai\.azure\.com$/iu
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+// A pasted endpoint URL: each CLI appends its own. Matched in the path only, not a host or query.
+const ENDPOINT = /^([^/]+\/\/[^/?#]+(?:\/[^/?#]*)*?)\/(?:chat\/completions|responses)\/*$/u
 
 export const isAgent = (provider: unknown): provider is CustomProviderAgent =>
   typeof provider === 'string' && Object.hasOwn(PROVIDER_KEY_ENV, provider)
@@ -111,7 +113,7 @@ export function parseCustomProvider(
 
   return azure
     ? { baseUrl: url.origin, models: ids, type: 'azure' }
-    : { baseUrl: (baseUrl as string).trim(), models: ids }
+    : { baseUrl: (baseUrl as string).trim().replace(ENDPOINT, '$1'), models: ids }
 }
 
 export function readCustomProviders(
@@ -220,10 +222,9 @@ export async function saveCustomProvider(
   // An unreachable one may be saved: the gateway may simply not be running yet.
   const check = probeKey && (await checkWithKey(provider, parsed, probeKey))
 
-  if (check && 'failure' in check && check.failure?.reason === 'api')
-    throw new Error(
-      'Codex needs the OpenAI Responses API, which this URL doesn’t serve. Use the provider’s base URL, such as https://api.example.com/v1.',
-    )
+  const reason = check && 'failure' in check && check.failure?.reason
+
+  if (reason && reason !== 'key') throw new Error(CODEX_REFUSED[reason])
 
   if (parsed.type === 'google-cloud') {
     googleCloudEnv(parsed) // Signed in to gcloud, or this says how.

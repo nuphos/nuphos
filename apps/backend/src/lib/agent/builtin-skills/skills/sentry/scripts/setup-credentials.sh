@@ -35,13 +35,13 @@ trap 'rm -f "$tmp"' EXIT
 # which cannot use shared connectors) vs 404 (binding deleted) —
 # documented in SKILL.md — stay distinguishable, and the backend error body is
 # surfaced.
-status="$(curl -sSL -o "$tmp" -w '%{http_code}' \
+status="$(printf 'Authorization: Bearer %s\n' "${auth_token}" | curl -sSL -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 \
   --max-time 30 \
   --retry 3 \
   --retry-delay 1 \
   --retry-connrefused \
-  -H @<(printf 'Authorization: Bearer %s\n' "${auth_token}") \
+  -H @- \
   -H "Accept: application/json" \
   "${base}${path}")"
 

@@ -27,6 +27,7 @@ export function useMentionNotifications(
       void api
         .agentNotifyMention({
           messageId: mention.messageId,
+          byBot: !mention.invited && mention.sender?.type === 'agent',
           title: mention.invited
             ? t('{name} invited you to {title}', { name, title: mention.title })
             : t('{name} mentioned you in {title}', { name, title: mention.title }),

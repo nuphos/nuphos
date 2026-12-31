@@ -55,8 +55,8 @@ function byVersionDesc(a: string, b: string): number {
   return 0
 }
 
-/** Where the Claude desktop app keeps its data, including the copy a Microsoft Store
- *  install redirects into its package's private `LocalCache`. */
+/** Where the Claude desktop app keeps its data: `Claude-Data` on current Windows releases,
+ *  `Claude` before that, either one possibly inside its Store package's `LocalCache`. */
 function claudeDesktopDataDirs(env: NodeJS.ProcessEnv): string[] {
   const home = homeOf(env)
 
@@ -68,11 +68,16 @@ function claudeDesktopDataDirs(env: NodeJS.ProcessEnv): string[] {
   const appData = envValue(env, 'APPDATA') ?? path.join(home, 'AppData', 'Roaming')
   const localAppData = envValue(env, 'LOCALAPPDATA') ?? path.join(home, 'AppData', 'Local')
   const packages = path.join(localAppData, 'Packages')
-  const storeCopies = list(packages)
+  const caches = list(packages)
     .filter((name) => /claude/iu.test(name))
-    .map((name) => path.join(packages, name, 'LocalCache', 'Roaming', 'Claude'))
+    .map((name) => path.join(packages, name, 'LocalCache'))
 
-  return [path.join(appData, 'Claude'), ...storeCopies]
+  return [
+    path.join(localAppData, 'Claude-Data'),
+    ...caches.map((cache) => path.join(cache, 'Local', 'Claude-Data')),
+    path.join(appData, 'Claude'),
+    ...caches.map((cache) => path.join(cache, 'Roaming', 'Claude')),
+  ]
 }
 
 /** The Claude Code the Claude desktop app downloads for its Code tab:
@@ -108,11 +113,9 @@ export function claudeDesktopClis(env: NodeJS.ProcessEnv): string[] {
 const PACKAGE_TIMEOUT_MS = 10_000
 const PACKAGE_TTL_MS = 5 * 60_000
 const SEARCH_DEPTH = 4
-/** Microsoft Store packages that carry an agent CLI: the ChatGPT / Codex app ships codex.exe. */
-const STORE_PACKAGES: Partial<Record<LocalAgentProvider, RegExp>> = {
-  'claude-code': /claude/iu,
-  codex: /openai|chatgpt|codex/iu,
-}
+/** Microsoft Store packages that carry an agent CLI: the ChatGPT / Codex app ships codex.exe.
+ *  Claude's package is not one: its only claude.exe is the desktop app itself. */
+const CODEX_PACKAGE = /openai|chatgpt|codex/iu
 
 let storePackages: { at: number; locations: Promise<string[]> } | null = null
 
@@ -130,7 +133,7 @@ function windowsStorePackages(): Promise<string[]> {
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        "Get-AppxPackage | Where-Object { $_.Name -match 'openai|chatgpt|codex|claude' } | ForEach-Object { $_.Name + '|' + $_.InstallLocation }",
+        "Get-AppxPackage | Where-Object { $_.Name -match 'openai|chatgpt|codex' } | ForEach-Object { $_.Name + '|' + $_.InstallLocation }",
       ],
       { timeout: PACKAGE_TIMEOUT_MS, windowsHide: true },
       (error, stdout) =>
@@ -149,7 +152,7 @@ export function forgetWindowsStorePackages(): void {
 }
 
 /** The first `name` under `dir`, matched by exact case: Windows paths ignore case, and the
- *  Codex app's own Codex.exe (or Claude's Claude.exe) sits above the codex.exe CLI. */
+ *  Codex app's own Codex.exe sits above the codex.exe CLI. */
 export function findFile(dir: string, name: string, depth: number): string | null {
   const entries = list(dir)
 
@@ -167,17 +170,15 @@ export function findFile(dir: string, name: string, depth: number): string | nul
 
 /** The agent CLI inside an installed Microsoft Store app, such as codex.exe in the ChatGPT app. */
 export async function windowsStoreClis(provider: LocalAgentProvider): Promise<string[]> {
-  const pattern = STORE_PACKAGES[provider]
-  const name = provider === 'codex' ? 'codex.exe' : 'claude.exe'
   const found: string[] = []
 
-  if (!pattern) return found
+  if (provider !== 'codex') return found
 
   for (const line of await windowsStorePackages()) {
     const [pkg = '', location = ''] = line.split('|')
 
-    if (!location || !pattern.test(pkg)) continue
-    const file = findFile(location.trim(), name, SEARCH_DEPTH)
+    if (!location || !CODEX_PACKAGE.test(pkg)) continue
+    const file = findFile(location.trim(), 'codex.exe', SEARCH_DEPTH)
 
     if (file) found.push(file)
   }

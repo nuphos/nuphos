@@ -120,7 +120,6 @@
     <string name="shell_clear">清除</string>
     <string name="shell_technical_details">技术详情</string>
     <string name="shell_hide_technical_details">隐藏技术详情</string>
-    <string name="shell_table_swipe_hint">左右滑动以查看更多列</string>
     <string name="shell_status_proposed">已提议</string>
     <string name="shell_status_approved">已批准</string>
     <string name="shell_status_executing">执行中</string>
@@ -174,7 +173,7 @@
     <string name="shell_verifying">正在验证…</string>
     <string name="shell_auth_mfa_invalid">该验证码无效。请检查后重试。</string>
     <string name="shell_auth_mfa_too_many">错误验证码过多。请稍后再试。</string>
-    <string name="shell_two_factor_recovery_body">输入你在开启两步验证时保存的任一恢复码。</string>
+    <string name="shell_two_factor_recovery_body">输入你在开启双重验证时保存的任一恢复码。</string>
     <string name="shell_step_up_title">确认是你本人</string>
     <string name="shell_step_up_body">请输入验证器 App 中的验证码以继续。</string>
     <string name="shell_step_up_continue">继续</string>

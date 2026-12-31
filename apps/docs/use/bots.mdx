@@ -47,15 +47,36 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
   and **Import from Grok Bot…**, to bring your Bots over. You can also turn an
   existing Task into a Bot at any time — see
   [Turn a Task into a Bot](/use/tasks#turn-a-task-into-a-bot).
+
+  A Bot from a template or an import starts in
+  [Full Access](/security/auto-mode#full-access), like one you create yourself,
+  so it works without asking you first.
 </Tip>
 
 If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/runtimes/overview).
+
+## Skills from an imported Bot
+
+Skills that come with **Import from Grok Bot…** belong to the Bot you imported.
+Nuphos adds them only when you, its owner, have a turn:
+
+- in that Bot’s conversation
+- in a Task the Bot opened itself
+
+It doesn’t add them to Tasks opened by those Tasks, to other conversations, or
+to other people’s turns. This works only when the runtime is Claude Code. On
+other runtimes, such as Codex, these skills aren’t available.
+
+**Settings** → **Skills** doesn’t list them, and you can’t view, edit or remove
+them there after the import.
 
 ## Start from a template
 
 A template is a ready-made Bot for a common job, with its instructions already
 written. Each template adds one Bot. It belongs to you, and you can change it
-like any Bot you created yourself.
+like any Bot you created yourself. It starts in
+[Full Access](/security/auto-mode#full-access), so it works without asking you
+first.
 
 <Steps>
   <Step title="Open the templates">
@@ -114,7 +135,7 @@ who can see the chat.
 
 ## Your Bot’s personality
 
-A Bot talks in the personality you pick. Choose one in **Personality** when you create the Bot with **New Bot** in the Desktop app, and change it any time in **Edit Bot**. A Bot made this way starts on **Gentle**. A Bot made in the iOS or Android app, with the CLI, or by another Bot starts without a personality section, and **Personality** shows **No personality set** until you pick a style.
+A Bot talks in the personality you pick. Choose one in **Personality** when you create the Bot with **New Bot** in the Desktop app, and change it any time in **Bot details**. A Bot made this way starts on **Gentle**. A Bot made in the iOS or Android app, with the CLI, or by another Bot starts without a personality section, and **Personality** shows **No personality set** until you pick a style.
 
 - **Gentle**: warm, plain and polite. It never teases.
 - **Professional**: courteous and exact, like an executive assistant.
@@ -122,9 +143,11 @@ A Bot talks in the personality you pick. Choose one in **Personality** when you 
 - **Coach**: encouraging, and keeps you moving on the next step.
 - **Cheeky**: playful and teasing, with the facts kept right.
 
-To change it later, open the Bot’s details, select **Edit Bot**, and pick a style in **Personality** on the **General** page. The personality section of the Bot’s instructions is rewritten at once, which you can see in **Advanced**. Select **Save** and the Bot follows it from its next turn. The rest of the instructions stay as they are. A Bot’s instructions are limited to 8,000 characters, so a style that would not fit is greyed out and says how many characters it is over. Shorten the instructions in **Advanced** to make it available.
+To change it later, open the Bot’s details and pick a style in **Personality**, under **Instructions**. The personality section of the Bot’s instructions is rewritten and saved at once, and the Bot follows it from its next turn. The rest of the instructions stay as they are. A Bot’s instructions are limited to 8,000 characters, so a style that would not fit is greyed out and says how many characters it is over. Shorten the instructions to make it available.
 
-If you edit the personality section by hand in **Advanced**, **Personality** shows **Custom**. Picking a style then replaces that section from its heading to the end of the instructions, so keep your own rules above it. A Bot without a personality section gets one added at the end. You can also ask the Bot in its chat to change its tone.
+If you edit the personality section by hand under **Instructions**, **Personality** shows **Custom**. Picking a style then replaces that section from its heading to the end of the instructions, so keep your own rules above it. A Bot without a personality section gets one added at the end. You can also ask the Bot in its chat to change its tone.
+
+Saving instructions without the personality section, in **Edit Bot** or from the Bot itself, does not remove it: the section is added back and counts toward the 8,000 characters. A text that does not fit together with it is not saved.
 
 ## Pick a runtime and a model
 
@@ -149,6 +172,9 @@ You’ll know it worked when the **Runtime** and **Model** rows show your new ch
 
 Only you, the Bot’s owner, can change these. Teammates may see the runtime but can’t change either.
 
+To change a Task’s model, or to see what a model change affects, read
+[Change the model](/use/change-model).
+
 <Frame caption="Switch which computer and runtime your Bot runs on from the Bot details panel.">
   <img className="block dark:hidden" src="/images/shots/bot-runtime-picker-light.avif" alt="The Bot details Runtime menu open, showing Studio server (Claude Code and Codex), a computer from Nuphos, and offline Ada's MacBook" />
   <img className="hidden dark:block" src="/images/shots/bot-runtime-picker-dark.avif" alt="The Bot details Runtime menu open, showing Studio server (Claude Code and Codex), a computer from Nuphos, and offline Ada's MacBook" />
@@ -157,6 +183,8 @@ Only you, the Bot’s owner, can change these. Teammates may see the runtime but
 ## Chat with your Bot
 
 Each Bot has its own chat. Select the Bot under **Bots** and type your message. Your direct chat with your own Bot belongs only to you — teammates can’t read it.
+
+To show your Bot a picture or a clip and point to it in your message, see [Attach photos and videos](/use/tasks#attach-photos-and-videos).
 
 Ask for anything you’d ask a teammate. For bigger jobs, the Bot starts a Task and reports back. See [Tasks](/use/tasks).
 
@@ -168,6 +196,8 @@ Ask for anything you’d ask a teammate. For bigger jobs, the Bot starts a Task 
 When the Bot needs a decision from you, the question waits in your [Inbox](/use/inbox).
 
 ### Notifications
+
+When a Bot posts in a chat you watch, Nuphos Desktop shows a system notification while the app is running, unless that chat is already on screen. Several posts within 20 seconds show as one notification. Click it to open the chat.
 
 Replies to your messages and Inbox answers notify your phone as usual. Background turns that a Trigger, delegated Task report, scheduled task, or linked resource starts stay quiet when they finish normally — the Bot still notifies you on failures, approvals, plans, channel posts, or questions that haven’t already notified you in chat.
 
@@ -203,24 +233,38 @@ To check the same work from your phone, see [Mobile app](/use/mobile#check-on-ta
 
 A Bot is readable by its owner alone. A teammate who chats with your public Bot sees its replies, but not the Task count on its status pill or its **Sub-tasks** list. A Task card for a Task they can’t open reads **Item unavailable**.
 
+### See the chats teammates bring your Bot into
+
+If your Bot is public, teammates can talk to it without you. You can read those chats in the Desktop, iPhone, iPad, and Android apps.
+
+1. Select the Bot’s name at the top of its chat to open **Bot details**.
+2. Find **Teammates’ chats**, below **Sub-tasks**. It appears only when there is at least one such chat.
+3. Select a chat to read it. It opens as **Read only**: you can look, but you can’t reply there. You see at most its latest 1,000 messages, as text only, without attachments.
+
+The list includes direct chats and Group Chats that teammates added your Bot to and that you are not in. It also includes chats your Bot has with another Bot. The five most recent are shown first; select **Show more** to see the rest.
+
+For a teammate’s chat, you see only the messages posted while your Bot was in it. The chat stays in the list after your Bot leaves. See [Group chats](/team/group-chats) for what teammates are told.
+
 ## Give your Bot a photo
 
 A Bot can wear a photo instead of a face and a background.
 
 <Steps>
-  <Step title="Open the Bot’s settings">
-    Open the Bot’s details and select **Edit Bot**.
+  <Step title="Open the Bot’s details">
+    Select the Bot’s name at the top of its chat to open **Bot details**.
   </Step>
   <Step title="Upload a photo">
-    Under **General**, next to **Avatar**, select **Upload photo**, or drop an
-    image on the avatar. Use a PNG, JPEG or WebP image.
+    Select the avatar (**Change avatar**), then **Upload photo**, or drop an
+    image on the picker. Use a PNG, JPEG or WebP image.
   </Step>
   <Step title="Crop it">
     Crop the photo, then select **Save photo**.
   </Step>
 </Steps>
 
-The photo takes effect right away, without **Save**.
+The photo takes effect right away.
+
+On iPhone and Android, you can also upload a photo from the Nuphos mobile app. Open the Bot, select **Edit Bot**, then next to **Photo** select **Choose photo** (or **Change photo** if the Bot already wears one) and pick an image from your photo library. The app uses the center square of the image, so there is no crop step, and it can't take a new picture with the camera. As on desktop, the photo takes effect right away, without **Save**. Picking a face afterward replaces the photo.
 
 ## Control which faces a team can pick
 
@@ -246,25 +290,22 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 
 ## Let teammates use your Bot
 
-A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
+A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it, chat with it one-on-one and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
 
 <Steps>
-  <Step title="Open the Bot’s settings">
-    Open the Bot’s details and select **Edit Bot**.
+  <Step title="Open the Bot’s details">
+    Select the Bot’s name at the top of its chat to open **Bot details**.
   </Step>
   <Step title="Turn on Public">
-    Under **General**, check **Public**.
-  </Step>
-  <Step title="Save">
-    Select **Save**.
+    Check **Public**. The change is saved at once.
   </Step>
 </Steps>
 
 You’ll know it worked when teammates can find the Bot and add it to their chats.
 
-<Frame caption="Edit Bot dialog showing the Public option and its description.">
-  <img className="block dark:hidden" src="/images/shots/bot-public-toggle-light.avif" alt="The Edit Bot General panel with the checked Public option and its full three-line description" />
-  <img className="hidden dark:block" src="/images/shots/bot-public-toggle-dark.avif" alt="The Edit Bot General panel with the checked Public option and its full three-line description" />
+<Frame caption="Bot details with the checked Public option and its description.">
+  <img className="block dark:hidden" src="/images/shots/bot-public-toggle-light.avif" alt="Bot details with the checked Public option and its full description" />
+  <img className="hidden dark:block" src="/images/shots/bot-public-toggle-dark.avif" alt="Bot details with the checked Public option and its full description" />
 </Frame>
 
 <Warning>
@@ -276,6 +317,8 @@ You’ll know it worked when teammates can find the Bot and add it to their chat
   teammates to use that access, or narrow the connections selected for it.
   See [Access control](/security/access-control).
 </Warning>
+
+To chat with a teammate’s public Bot, select **+** next to **Bots** in the sidebar, then **Add a public Bot**, and pick the Bot. Its chat opens like a chat with your own Bot. Picking a Bot you already chat with opens that chat again instead of starting another. The Bot’s owner can view the chat.
 
 When you turn **Public** off again:
 

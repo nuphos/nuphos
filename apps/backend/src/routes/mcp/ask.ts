@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import {
   getConversationBySessionId,
   getConversationWithMessages,
@@ -17,9 +17,10 @@ import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
+import { plaintextRefused } from '@/lib/team-encryption'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
 import { startChoice } from '@/routes/mcp/ask-pick'
-import { actsForPerson } from '@/routes/mcp/bot-scope'
+import { FULL_ACCESS_REFUSED, mcpEventData } from '@/routes/mcp/bot-scope'
 import { queuedReply } from '@/routes/mcp/queue-hold'
 import { answerToolAuthorization } from '@/routes/mcp/tool-authorizations'
 import { persistedMessageToUiMessage, readLatestAnswer } from '@/routes/mcp/transcript'
@@ -38,7 +39,7 @@ async function maySendTo(
   teamId: string,
   userId: string,
 ): Promise<boolean> {
-  if ((conversation.teamId ?? undefined) !== teamId) return false
+  if (conversation.external || (conversation.teamId ?? undefined) !== teamId) return false
   if (conversation.userId === userId) return true
 
   return (
@@ -69,14 +70,15 @@ async function answerQuestion(
       conversation,
       requestId,
       answer: { text },
-      actor: { id: ctx.userId, displayName: sender.displayName, avatarURL: sender.avatarURL },
+      actor: { id: ctx.userId, displayName: sender.displayName, sentBy: sender },
+      byAgent: !ctx.principal.person,
       teamId,
     })
     recordAgentEvent({
       conversationId: conversation.sessionId,
       userId: ctx.userId,
       event: 'decision.answered',
-      data: { requestId, via: 'mcp', ...(ctx.client?.name ? { client: ctx.client.name } : {}) },
+      data: { requestId, ...mcpEventData(ctx) },
     })
   } catch (err) {
     if (err instanceof AppError) return toolError(err.message)
@@ -104,13 +106,13 @@ export async function nuphosAsk(
   args: Record<string, unknown>,
   ctx: McpCallContext,
 ): Promise<ToolResult> {
+  if (args.full_access === true && !ctx.principal.person) return toolError(FULL_ACCESS_REFUSED)
   const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : ''
 
   if (!prompt) return toolError('`prompt` is required and must be a non-empty string.')
 
-  // Required: every conversation must belong to a team so it stays visible and
-  // governable in that team's workspace (teamless sessions are invisible to
-  // team admins and audit).
+  // Required: every conversation must belong to a team so it stays visible and governable in that
+  // team's workspace (teamless sessions are invisible to team admins and audit).
   const teamId =
     typeof args.team_id === 'string' && args.team_id.trim() ? args.team_id.trim() : undefined
 
@@ -133,13 +135,13 @@ export async function nuphosAsk(
 
   if (existing && !(await maySendTo(existing, teamId, ctx.userId))) {
     return toolError(
-      existing.userId === ctx.userId
+      existing.userId === ctx.userId && !existing.external
         ? `Session ${sessionId} was started with a different team_id; pass the same team_id to continue it.`
         : `Session not found: ${sessionId}`,
     )
   }
   const ownerUserId = existing?.userId ?? ctx.userId
-  const start = await startChoice(args, existing, teamId, ctx.userId, actsForPerson(ctx))
+  const start = await startChoice(args, existing, teamId, ctx.principal)
 
   if ('refused' in start) return toolError(start.refused)
   const requestId = typeof args.request_id === 'string' ? args.request_id.trim() : ''
@@ -169,12 +171,14 @@ export async function nuphosAsk(
     : undefined
 
   const renderedText = `${prompt}${contextBlock}`
+  const unsealed = await plaintextRefused(teamId, renderedText)
+
+  if (unsealed) return toolError(unsealed)
   // The caller's own request, made through their MCP client: attributed to them.
   // Resolved before the claim below, which nothing would release if this threw.
   const attribution = await attribute(ctx)
-  // A prompt sent while this session is already running is handed to the turn
-  // in flight instead of being refused: the agent sees it at its next step and
-  // decides whether to ignore it, finish first, or change course.
+  // A prompt sent while this session is already running is handed to the turn in flight instead of
+  // being refused: the agent sees it at its next step and decides to ignore, finish or change course.
   const own = buildPendingUserMessage({
     renderedText,
     source: 'mcp',
@@ -215,23 +219,19 @@ export async function nuphosAsk(
     },
   ]
 
-  // runAgentForTrigger drives its own AbortController, so a dropped HTTP
-  // connection does not cancel the run: it finishes and persists, and
-  // nuphos_check can retrieve the answer.
+  // runAgentForTrigger drives its own AbortController, so a dropped HTTP connection
+  // does not cancel the run: it finishes and persists, for nuphos_check to retrieve.
   // The claim is released however the run ends, also when it fails to start.
   const run = (async () => {
     try {
       // Before the first prompt, so its first tool call already runs in the chosen mode.
-      if (start.fullAccess !== undefined) {
-        await initializeSessionBypass(sessionId, ctx.userId, start.fullAccess)
-        if (start.fullAccess)
-          recordAgentEvent({
-            conversationId: sessionId,
-            userId: ctx.userId,
-            event: 'auth.bypass_enabled',
-            data: { via: 'mcp', ...(ctx.client?.name ? { client: ctx.client.name } : {}) },
-          })
-      }
+      if (start.mode && (await startMode(sessionId, ctx.userId, start.mode)))
+        recordAgentEvent({
+          conversationId: sessionId,
+          userId: ctx.userId,
+          event: 'auth.bypass_enabled',
+          data: { via: 'mcp', ...(ctx.client?.name ? { client: ctx.client.name } : {}) },
+        })
       await runAgentForTrigger({
         userId: ctx.userId,
         conversationOwnerUserId: ownerUserId,
@@ -241,6 +241,7 @@ export async function nuphosAsk(
         firstMessage: prompt,
         source: 'mcp',
         client: ctx.client,
+        ...(ctx.principal.person ? {} : { byAgent: true }),
         ...(start.runtimeId ? { runtimeId: start.runtimeId } : {}),
         ...(start.pick ? { initialSessionConfig: start.pick } : {}),
         ...(start.bot ? { parentSessionId: start.bot.sessionId } : {}),

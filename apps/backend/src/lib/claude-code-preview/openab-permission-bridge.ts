@@ -1,4 +1,4 @@
-import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { hasWaitingMessageFrom } from '@/lib/agent/pending-queue'
 import { logEvent } from '@/lib/observability'
 import { capture } from '@/lib/posthog'
@@ -8,9 +8,9 @@ import {
   registerPreviewWait,
   supersedePendingAgentPermissions,
 } from './decision-waiter'
-import { asksAboutHostTool } from './host-tool-approval'
 import { allowOnce, cancelled, deniedOutcome, optionById } from './openab-permission-options'
 import { askableInOwnerBotChat } from './owner-bot-chat'
+import { nuphosAsksFirst } from './tool-approval'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
@@ -18,7 +18,8 @@ import { previewToolCall } from './decision-waiter'
 import type { PreviewDecision, PreviewToolCall, PreviewWait } from './decision-waiter'
 import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
-import type { KnownTool, UnattendedRun } from './unattended-permission'
+import type { KnownTool } from './requested-nuphos-tool'
+import type { UnattendedRun } from './unattended-permission'
 
 // OpenAB's ACP gateway currently gives a prompt roughly three minutes to
 // finish. Keep the human decision inside that envelope so a missed approval
@@ -31,7 +32,7 @@ const PERMISSION_SUPERSEDED_TEXT =
   'Not run: a new message cancelled the pending approval. Ask again if you still want it.'
 
 type PermissionBridgeDeps = {
-  getSessionBypass: (conversationId: string, userId: string) => Promise<boolean>
+  turnFullAccess: typeof turnFullAccess
   registerWait: (args: {
     userId: string
     sessionId: string
@@ -64,7 +65,7 @@ type PermissionBridgeDeps = {
 }
 
 const defaultDeps: PermissionBridgeDeps = {
-  getSessionBypass,
+  turnFullAccess,
   registerWait: registerPreviewWait,
   awaitDecision: awaitPreviewDecision,
   hasPendingMessages: hasWaitingMessageFrom,
@@ -107,11 +108,12 @@ export async function handleOpenAbPermissionRequest(
 
     return cancelled()
   }
-  const bypass = await deps.getSessionBypass(
+  const bypass = await deps.turnFullAccess(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
+    args.userId,
   )
-  const nuphosAsks = !bypass && asksAboutHostTool(request, args.knownTool)
+  const nuphosAsks = !bypass && nuphosAsksFirst(request, args.knownTool)
 
   // Nuphos MCP tool cards are normally hidden (the handler renders its own);
   // an approval request has nowhere to attach unless this card is visible.
@@ -204,17 +206,20 @@ export async function handleOpenAbPermissionRequest(
       sessionId: args.conversationId,
     })
 
+    // Analytics gets no user ids beyond its distinctId; the log keeps them.
     const properties = {
       session_id: args.conversationId,
-      conversation_owner_user_id: conversationOwnerUserId,
-      active_actor_user_id: args.userId,
       tool_call_id: toolCallId,
       superseded_count: superseded,
       source: 'openab_permission_bridge',
       race_order: 'message_before_permission',
     }
 
-    logEvent('info', 'agent.permission.superseded_by_user_message', properties)
+    logEvent('info', 'agent.permission.superseded_by_user_message', {
+      ...properties,
+      conversation_owner_user_id: conversationOwnerUserId,
+      active_actor_user_id: args.userId,
+    })
     capture('agent_permission_superseded_by_user_message', {
       distinctId: args.userId,
       properties,

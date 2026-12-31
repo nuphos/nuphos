@@ -1,4 +1,5 @@
 import { ownBody, withQuestionsInBody } from '@/lib/agent/tools-skilled/decision-tools'
+import { shownQuestion } from '@/lib/secrets/shown-text'
 import { queueWebhookEvents } from '@/lib/webhooks/store'
 
 import { closeInputRequest, closeInputRequestsWhere } from './closed-input-requests'
@@ -100,7 +101,7 @@ export async function addInputRequest(
   userId: string,
   request: Omit<InputRequest, 'status'>,
 ): Promise<void> {
-  const entry: InputRequest = { ...request, status: 'open' }
+  const entry: InputRequest = { ...request, ...(await shownQuestion(request)), status: 'open' }
 
   await agentConversations().updateOne(
     { sessionId, userId },
@@ -134,11 +135,9 @@ export async function updateInputRequest(
         }),
       }
   }
+  const shown = { ...patch, ...(await shownQuestion(patch)), updatedAt: new Date() }
   const set = Object.fromEntries(
-    Object.entries({ ...patch, updatedAt: new Date() }).map(([field, value]) => [
-      `inputRequests.$.${field}`,
-      value,
-    ]),
+    Object.entries(shown).map(([field, value]) => [`inputRequests.$.${field}`, value]),
   )
   const result = await agentConversations().updateOne(
     { sessionId, userId, inputRequests: { $elemMatch: { id, connectorChange: null } } },

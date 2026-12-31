@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { redeemDeviceJoinToken } from '@/lib/agent/devices/join-tokens'
 import { requestEmailOtp, verifyEmailOtp } from '@/lib/email-otp'
 import { AppError } from '@/lib/errors'
-import { signInWithGoogleCode } from '@/lib/identity'
+import { signInTime, signInWithGoogleCode } from '@/lib/identity'
 import { getDeletionRequest, requestAccountDeletion } from '@/lib/identity/account-deletion'
 import { MAX_AVATAR_UPLOAD_BYTES, removeAvatar, uploadAvatar } from '@/lib/identity/avatar-upload'
 import { setPasswordWithEmailCode, signInFromRequest } from '@/lib/identity/password'
@@ -24,38 +24,41 @@ import {
 import { clientIp, signInSource } from '@/lib/request-origin'
 import { zv } from '@/lib/validate'
 import * as authMiddleware from '@/middleware/auth' // per request: see auth.late-binding.test.ts
-import { authAIConsent } from '@/routes/auth-ai-consent'
+import { authMcpConnections } from '@/routes/auth-mcp-connections'
 import { authMfa } from '@/routes/auth-mfa'
+import { authPrivacy } from '@/routes/auth-privacy'
 import { authSessions } from '@/routes/auth-sessions'
-
-import { socialAuth } from './auth-social'
+import { socialAuth } from '@/routes/auth-social'
+import { createRouter } from '@/routes/registry/router'
 
 import type { NativeDeliveryTarget } from '@/lib/native-auth'
 import type { AuthVariables } from '@/middleware/auth'
 
 const requireAuth: typeof authMiddleware.requireAuth = (c, n) => authMiddleware.requireAuth(c, n)
 
-export const auth = new Hono<{ Variables: AuthVariables }>()
-auth.route('/social', socialAuth)
-auth.route('/sessions', authSessions)
-auth.route('/mfa', authMfa)
-auth.route('/ai-consent', authAIConsent)
+const router = createRouter('/auth', new Hono<{ Variables: AuthVariables }>())
 
-auth.get('/me', requireAuth, (c) => {
+router.include(socialAuth)
+router.include(authSessions)
+router.include(authMcpConnections)
+router.include(authMfa)
+router.include(authPrivacy)
+
+router.handle('auth.me.list', requireAuth, (c) => {
   const cliToken = c.get('cliToken')
 
   return c.json({ ...c.get('user'), ...(cliToken ? { cliToken } : {}) })
 })
 
-auth.get('/account-deletion', requireAuth, async (c) =>
+router.handle('auth.accountDeletion.list', requireAuth, async (c) =>
   c.json(await getDeletionRequest(c.get('userId'))),
 )
 
-auth.post('/account-deletion', requireAuth, async (c) =>
+router.handle('auth.accountDeletion.create', requireAuth, async (c) =>
   c.json(await requestAccountDeletion(c.get('user'), await c.req.json().catch(() => null)), 202),
 )
 
-auth.patch('/me', requireAuth, async (c) =>
+router.handle('auth.me.update', requireAuth, async (c) =>
   c.json(await updateProfile(c.get('userId'), await c.req.json())),
 )
 
@@ -74,29 +77,31 @@ export const avatarBodyLimit = bodyLimit({
     ),
 })
 
-auth.put('/me/avatar', requireAuth, avatarBodyLimit, async (c) =>
+router.handle('auth.me.avatar.put', requireAuth, avatarBodyLimit, async (c) =>
   c.json(await uploadAvatar(c.get('userId'), new Uint8Array(await c.req.arrayBuffer()))),
 )
 
-auth.delete('/me/avatar', requireAuth, async (c) => c.json(await removeAvatar(c.get('userId'))))
+router.handle('auth.me.avatar.delete', requireAuth, async (c) =>
+  c.json(await removeAvatar(c.get('userId'))),
+)
 
-auth.post('/password/sign-in', async (c) =>
+router.handle('auth.password.signIn.create', async (c) =>
   c.json(await startSession(c, await signInFromRequest(c))),
 )
 
-auth.post('/password/set', async (c) => {
+router.handle('auth.password.set.create', async (c) => {
   // Creates the account when the email is new.
-  const user = await setPasswordWithEmailCode(await c.req.json().catch(() => null))
+  const signIn = await setPasswordWithEmailCode(await c.req.json().catch(() => null))
 
-  await recordSignupSource(user, 'password', getCookie(c, FIRST_TOUCH_COOKIE))
+  await recordSignupSource(signIn.user, 'password', getCookie(c, FIRST_TOUCH_COOKIE))
 
-  return c.json(await startSession(c, user))
+  return c.json(await startSession(c, signIn))
 })
 
 // Email OTP sign-in/sign-up for teams not on Google Workspace. Errors follow
 // the AppError envelope (unlike /google/sign-in, whose GraphQL-ish shape is
 // what the external web login page expects).
-auth.post('/email/request-code', async (c) => {
+router.handle('auth.email.requestCode.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as { email?: unknown } | null
   const email = typeof body?.email === 'string' ? body.email : ''
 
@@ -105,7 +110,7 @@ auth.post('/email/request-code', async (c) => {
   return c.json({ ok: true })
 })
 
-auth.post('/email/verify-code', async (c) => {
+router.handle('auth.email.verifyCode.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as {
     email?: unknown
     code?: unknown
@@ -113,17 +118,18 @@ auth.post('/email/verify-code', async (c) => {
   const email = typeof body?.email === 'string' ? body.email : ''
   const code = typeof body?.code === 'string' ? body.code.trim() : ''
 
+  const signedInAt = signInTime()
   const user = await verifyEmailOtp(email, code)
 
   await recordSignupSource(user, 'email', getCookie(c, FIRST_TOUCH_COOKIE))
 
-  return c.json(await startSession(c, user))
+  return c.json(await startSession(c, { user, signedInAt }))
 })
 
 // ── Native-app sign-in (RFC 8252). These endpoints are unauthenticated by
 // necessity — see lib/native-auth.ts for why that is safe. ──
 
-auth.post('/native/session', async (c) => {
+router.handle('auth.native.session.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   const { handle, expiresInSec } = await registerNativeSession({
     redirectUri: body?.redirectUri,
@@ -138,7 +144,7 @@ auth.post('/native/session', async (c) => {
 // Strictly less powerful than redeem — see findNativeDeliveryTarget for the
 // invariants that keep it that way. POST, and the handle in the body rather
 // than the path, so it stays out of access logs and Referer headers.
-auth.post('/native/session/delivery', async (c) => {
+router.handle('auth.native.session.delivery.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
   const delivery = await findNativeDeliveryTarget(body?.handle)
 
@@ -149,11 +155,11 @@ auth.post('/native/session/delivery', async (c) => {
   return c.json(delivery)
 })
 
-auth.post('/native/session/redeem', async (c) => {
+router.handle('auth.native.session.redeem.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
-  const user = await redeemNativeSession(body?.handle, body?.codeVerifier, body?.code)
+  const signIn = await redeemNativeSession(body?.handle, body?.codeVerifier, body?.code)
 
-  return c.json(await startSession(c, user))
+  return c.json(await startSession(c, signIn))
 })
 
 // `nuphos agent --join`: a one-time token from the device's owner becomes a
@@ -165,7 +171,7 @@ const deviceJoinSchema = z.object({
   model: z.string().trim().min(1).max(64).optional(),
 })
 
-auth.post('/devices/join', zv('json', deviceJoinSchema), async (c) => {
+router.handle('auth.devices.join.create', zv('json', deviceJoinSchema), async (c) => {
   const { token, ...device } = c.req.valid('json')
   const joined = await redeemDeviceJoinToken(token, device)
 
@@ -175,7 +181,7 @@ auth.post('/devices/join', zv('json', deviceJoinSchema), async (c) => {
   return c.json(joined, 201)
 })
 
-auth.post('/google/sign-in', async (c) => {
+router.handle('auth.google.signIn.create', async (c) => {
   const body = (await c.req.json().catch(() => null)) as {
     code?: unknown
     redirectUri?: unknown
@@ -227,6 +233,7 @@ auth.post('/google/sign-in', async (c) => {
   }
 
   try {
+    const signedInAt = signInTime()
     const user = await signInWithGoogleCode(code, redirectUri)
 
     // nuphos.ai's server makes this call, so it forwards the browser's cookie.
@@ -235,7 +242,7 @@ auth.post('/google/sign-in', async (c) => {
     if (handle && delivery) {
       // No session here: the app starts its own by redeeming, so neither the
       // landing page nor the browser sees a credential.
-      const completed = await completeNativeSession(handle, user.id)
+      const completed = await completeNativeSession(handle, user.id, signedInAt)
 
       if (!completed) {
         return c.json(
@@ -266,7 +273,7 @@ auth.post('/google/sign-in', async (c) => {
     }
 
     // Without a handle, only the nuphos.ai website's server calls this.
-    return c.json({ data: { googleSignIn: await startSession(c, user, true) } })
+    return c.json({ data: { googleSignIn: await startSession(c, { user, signedInAt }, true) } })
   } catch (e) {
     if (handle) await abandonNativeSession(handle)
 
@@ -289,3 +296,5 @@ auth.post('/google/sign-in', async (c) => {
     )
   }
 })
+
+export const auth = router.mount()

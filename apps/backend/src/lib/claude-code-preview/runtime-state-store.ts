@@ -1,7 +1,9 @@
+import { logEvent } from '@/lib/observability'
 import { notifyLiveActivities } from '@/lib/push/live-activities'
 import { redisEnabled, withRedis } from '@/lib/redis'
 
-import { parseSessionExecutionState } from './runtime-execution-snapshot'
+import { logRedactionFailure } from './redaction-failure'
+import { parseShownExecutionState } from './runtime-execution-snapshot'
 
 import type { SessionExecutionState } from './runtime-execution-snapshot'
 
@@ -13,8 +15,10 @@ const TTL_SECONDS = 600
 
 // Keyed by team: a write comes only from a session this backend opened for that
 // team, and the list reads only its own team's keys.
+// Bump the version when redaction covers more: the same revision only extends an entry, so text
+// an older backend stored would otherwise stay for as long as someone keeps the session open.
 const key = (teamId: string, openabSessionId: string) =>
-  `agent:runtime-state:${teamId}:${openabSessionId}`
+  `agent:runtime-state:v3:${teamId}:${openabSessionId}`
 
 // Pushes and the detail probe race; within one runtime epoch the higher
 // revision is the newer snapshot, so an older one must never replace it. The
@@ -50,6 +54,33 @@ return 1`
 // own memory holds every session it observes.
 const local = new Map<string, { snapshot: SessionExecutionState; expiresAt: number }>()
 
+// A snapshot is stored and listed whole, so a very large one slows Redis for
+// everyone. Named at most once per quiet period, one that was cut on its own: a
+// running turn pushes often.
+const LARGE_SNAPSHOT_CHARS = 256 * 1024
+const LARGE_QUIET_MS = 10_000
+const largeLoggedAt = new Map<boolean, number>()
+
+function serialized(snapshot: SessionExecutionState, conversationId: string): string {
+  const json = JSON.stringify(snapshot)
+  const { cutFrom } = snapshot
+  const cut = cutFrom !== undefined
+
+  if (
+    (cut || json.length > LARGE_SNAPSHOT_CHARS) &&
+    performance.now() - (largeLoggedAt.get(cut) ?? -Infinity) >= LARGE_QUIET_MS
+  ) {
+    largeLoggedAt.set(cut, performance.now())
+    logEvent('warn', 'agent.runtime_state.large', {
+      conversation_id: conversationId,
+      bytes: Buffer.byteLength(json),
+      ...(cut ? { cut_from_chars: cutFrom } : {}),
+    })
+  }
+
+  return json
+}
+
 /** Stores the session's newest runtime state; a newer one also moves its
  *  Live Activity, so the card shows what the app shows. */
 export function rememberRuntimeState(
@@ -80,12 +111,14 @@ export function rememberRuntimeState(
 
     return
   }
+  const json = serialized(snapshot, conversationId)
+
   void withRedis((redis) =>
     redis.eval(
       WRITE_IF_NEWER,
       1,
       id,
-      JSON.stringify(snapshot),
+      json,
       snapshot.epoch ?? '',
       String(snapshot.revision ?? -1),
       String(TTL_SECONDS),
@@ -130,16 +163,17 @@ export function rememberPushedRuntimeState(connection: object, params: unknown) 
   if (typeof sessionId !== 'string' || update?.sessionUpdate !== 'runtime_state') return
   const holder = held.get(connection)?.get(sessionId)
 
-  if (!holder) return
+  if (!holder || !update.snapshot) return
   try {
     rememberRuntimeState(
       holder.teamId,
       sessionId,
-      parseSessionExecutionState(update.snapshot as Record<string, unknown>),
+      parseShownExecutionState(update.snapshot as Record<string, unknown>),
       holder.conversationId,
     )
-  } catch {
-    // Not a snapshot this backend can read; the list keeps the previous one.
+  } catch (error) {
+    // Not a snapshot this backend can read or check; the list keeps the previous one.
+    logRedactionFailure(error)
   }
 }
 

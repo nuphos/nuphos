@@ -40,7 +40,7 @@ Nuphos 透過 GitHub 的裝置驗證流程登入 GitHub Copilot：Nuphos 會顯�
     開啟**設定** → **電腦**（**⌘⇧E**，Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
   </Step>
   <Step title="開始登入">
-    選擇 **+** → **GitHub Copilot**（或**登入 GitHub Copilot**），或選取呈現灰色的 GitHub Copilot 圖示並選擇**登入**。
+    選擇 **+** → **GitHub Copilot**（或**登入 GitHub Copilot**），或打開卡片上的執行環境清單，選取 GitHub Copilot 並選擇**登入**。
   </Step>
   <Step title="在 GitHub 輸入代碼">
     開啟 `https://github.com/login/device`，輸入 Nuphos 顯示的代碼並授權 GitHub Copilot CLI，Nuphos 會自動偵測完成狀態。
@@ -59,14 +59,16 @@ Nuphos 透過 GitHub 的裝置驗證流程登入 GitHub Copilot：Nuphos 會顯�
 
 GitHub Copilot 在編輯檔案或執行指令前會先詢問，Nuphos 會像其他執行環境一樣在對話中顯示這個請求。開啟**完整存取**時，Nuphos 會替你核准。
 
-GitHub Copilot 另有幾種不經詢問就核准所有操作的方式，Nuphos 會將它們關閉，讓每次編輯與指令仍經過對話：
+執行環境的 `.copilot` 資料夾中已存的規則仍然有效，符合規則的請求不會再詢問。
+
+GitHub Copilot 另有幾種不經詢問就核准所有操作的方式，Nuphos 會將它們關閉：
 
 - 不提供 **Autopilot** 模式，切換到該模式會被拒絕。
 - 不提供 **allow-all** 工作階段選項，開啟它會被拒絕。
 - 不提供 `/allow-all`、`/yolo`、`/autopilot`、`/permissions` 與 `/escalate` 指令。以這些指令開頭的訊息會直接結束該輪，不會送給 GitHub Copilot。
 - 會從 GitHub Copilot 的環境中清除 `COPILOT_ALLOW_ALL`。
 
-當你對某個工具選擇**一律允許**時，GitHub Copilot 會把這條規則存在執行環境的 `.copilot` 資料夾中，之後符合規則的請求就不會再詢問。
+Nuphos 每次只核准一個請求，因此 GitHub Copilot 的請求沒有「一律允許」的選項。在桌面版、iPhone、iPad 與 Android App 中，請選擇**核准一次**或**拒絕**。在 Slack 與 Discord 中，按鈕是 **Allow once** 與 **Reject**。在 CLI 中，請按 `y` 或 `n`。
 
 ## 模型、用量與限制
 

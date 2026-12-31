@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.NuphosTapIcon
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.data.BackendOrigin
@@ -27,7 +28,6 @@ import ai.nuphos.android.ui.components.NuphosMenu
 import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -111,7 +111,7 @@ private fun AccountRow(account: SavedAccount, activeUser: ai.nuphos.android.mode
         if (activeUser != null) Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.profile_accounts_active),
             Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         Box {
-            IconButton(onClick = { menu = true }, enabled = !busy) {
+            NuphosTapIcon(onClick = { menu = true }, enabled = !busy) {
                 Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.profile_accounts_options, user.email),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

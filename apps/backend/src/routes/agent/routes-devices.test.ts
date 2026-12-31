@@ -27,6 +27,7 @@ let auditQueries: {
 let issued: { userId: string; options: { label?: string; expiresInSec?: number } }[]
 let credentials: Set<string>
 let disconnected: string[]
+let stoppedTurns: string[]
 let role: NuphosTeamRole | null
 let revoked: { deviceIds: string[]; actorIds: string[] }[]
 let metricsReads: string[]
@@ -126,6 +127,10 @@ function buildApp(box: BoxDeps | null = null) {
       getAgentDevice: async (userId, deviceId) => devices[key(userId, deviceId)] ?? null,
       listDevices: async (userId) => Object.values(devices).filter((d) => d.userId === userId),
       isOnline: async () => onlineNow,
+      stopDeviceTurns: async (userId, deviceId) => {
+        // Recorded only while the computer is still registered: afterwards it accepts no one.
+        if (devices[key(userId, deviceId)]) stoppedTurns.push(key(userId, deviceId))
+      },
       deleteDevice: async (userId, deviceId) => delete devices[key(userId, deviceId)],
       forgetDeviceShares,
       forgetOwnSignIn: async (userId, deviceId, provider) => {
@@ -200,6 +205,7 @@ beforeEach(() => {
   issued = []
   credentials = new Set()
   disconnected = []
+  stoppedTurns = []
   revoked = []
   metricsReads = []
   onlineNow = false
@@ -292,6 +298,14 @@ describe('agent device routes', () => {
     expect((await forget('b1')).status).toBe(404)
     expect((await forget('theirs')).status).toBe(404)
     expect((await forget('mac', 'opencode')).status).toBe(400)
+  })
+
+  test('DELETE /agent/devices/:id stops the turns on a computer before removing it', async () => {
+    registerDevice('user-1', 'live')
+
+    await buildApp().request('/agent/devices/live?teamId=team-1', { method: 'DELETE' })
+
+    expect(stoppedTurns).toEqual([key('user-1', 'live')])
   })
 
   test('DELETE /agent/devices/:id still removes a computer it could not disconnect', async () => {
@@ -635,6 +649,24 @@ describe('agent device routes', () => {
     expect(plain.boxAvailable).toBe(false)
   })
 
+  test('GET /devices tells who may delete each one: its owner, and an administrator any Box of the team', async () => {
+    devices[key('user-1', 'own')] = boxDevice('user-1', 'own')
+    devices[key('user-2', 'theirs')] = boxDevice('user-2', 'theirs')
+    registerDevice('user-1', 'mac')
+    const deletable = async () => {
+      const response = await buildApp(fakeBox([])).request('/agent/devices?teamId=team-1')
+      const body = (await response.json()) as {
+        devices: { deviceId: string; canDelete: boolean }[]
+      }
+
+      return Object.fromEntries(body.devices.map((d) => [d.deviceId, d.canDelete]))
+    }
+
+    expect(await deletable()).toEqual({ own: true, theirs: true, mac: true })
+    role = 'EDITOR'
+    expect(await deletable()).toEqual({ own: true, theirs: false, mac: true })
+  })
+
   test("GET /devices gives an online Box the viewer's session displays; an offline one none", async () => {
     devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
     const list = async () =>
@@ -769,6 +801,17 @@ describe('agent device routes', () => {
     expect(removed.status).toBe(200)
     expect(calls).toEqual(['pause b1', 'resume b1', 'delete b1'])
     expect(devices[key('user-1', 'b1')]).toBeUndefined()
+  })
+
+  test('the old desktop link of a Box says the computer is not connected', async () => {
+    devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
+    const response = await buildApp(fakeBox([])).request(
+      '/agent/devices/b1/box/desktop?teamId=team-1',
+      { method: 'POST' },
+    )
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ error: { code: 'box_state' } })
   })
 
   test('Pause and resume are also on the computer itself', async () => {

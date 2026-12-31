@@ -4,16 +4,19 @@
 // on a new streamId once it has decided).
 import { randomUUID } from 'node:crypto'
 
-import { unstoreRequeuedMessages } from '@/lib/agent/db'
+import { getConversationBySessionId, unstoreRequeuedMessages } from '@/lib/agent/db'
 import { takePendingUserMessages } from '@/lib/agent/pending-queue'
 import { usageResetsAtOf } from '@/lib/agent/reply-failed'
 import { requeueTurnQueue } from '@/lib/agent/session-released'
+import { lostSendSince } from '@/lib/agent/turn-offline'
 import { bindPreviewRunFrameBridge } from '@/lib/claude-code-preview/run-frame-bridge'
 import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 
+import { consumePreviewToolPresentation } from './chat-preview-tool-update'
 import {
   appendAgentRunDone,
+  appendAgentRunError,
   appendAgentRunFrame,
   appendAgentRunPhase,
   appendAgentRunTurnComplete,
@@ -21,12 +24,13 @@ import {
 } from './run-frames'
 import { createAgentRun, registerAgentRun } from './run-registry'
 
+import type { createPreviewToolLog } from './chat-preview-tool-log'
 import type { AgentChatBody, AgentRun } from './types'
+import type { LostPrompt } from '@/lib/agent/lost-turn'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { PendingUserMessage } from '@/lib/agent/pending-messages'
 import type { PreviewDecision, PreviewWait } from '@/lib/claude-code-preview/decision-waiter'
 import type { TurnUsageReport } from '@/lib/claude-code-preview/preview-agent-update'
-import type { PreviewFrameConsumer } from '@/lib/claude-code-preview/run-frame-bridge'
 import type { TeamRuntimeEndpoint } from '@/lib/claude-code-preview/team-openab-runtime'
 import type { UIMessage } from 'ai'
 
@@ -68,6 +72,8 @@ export type PreviewChatTurnArgs = {
   /** `queued` was sent just now and never waited there, so a Stop is aimed at it. */
   direct?: boolean
   onRunHandoff?: (next: AgentRun) => void
+  /** The connection dropped with the turn left to the runtime. */
+  onPromptLost?: (prompt: LostPrompt) => void
   /** The usage the runtime reported for this turn, for per-turn accounting. */
   onTurnUsage?: (report: TurnUsageReport) => void
 }
@@ -94,6 +100,9 @@ export function queuedHandOff(turn: PreviewChatTurnArgs, state: PreviewRunState)
 
       return taken
     },
+    /** A send lost before its prompt waits out the redial, as other messages do (#8866). */
+    waitsOutRedial: (error: unknown) =>
+      !state.signal.aborted && lostSendSince(error, turn.queued) !== undefined,
     /** requeueUnsent; a send this turn took from the queue is put back. */
     requeue: async (
       carried: PendingUserMessage[],
@@ -128,15 +137,19 @@ export async function requeueUnsent(
   const queued = stopped && turn.direct ? undefined : turn.queued
   const { teamId, userId, endpoint } = turn
   const usage = outOfUsageUntilReset(error) && {
-    until: await usageResetsAtOf({ teamId, userId, runtimeId: endpoint.runtimeId }).catch(
-      () => undefined,
-    ),
+    until: await getConversationBySessionId(turn.sessionId)
+      .then((conversation) =>
+        usageResetsAtOf({ ...conversation, teamId, userId, runtimeId: endpoint.runtimeId }),
+      )
+      .catch(() => undefined),
   }
 
   // A send that never left the queue is counted where it waits, unless taken back.
   const waiting = Boolean(queued) && !turn.direct && !handedOff
 
-  await requeueTurnQueue(turn.userId, turn.sessionId, carried, queued, usage, waiting)
+  const offlineSince = lostSendSince(error, queued)
+
+  await requeueTurnQueue(userId, turn.sessionId, carried, queued, { usage, waiting, offlineSince })
   steered.length = 0
   // A copy left behind still runs on the retry (turn-history), so a failed removal only shows it.
   await unstoreRequeuedMessages({
@@ -166,9 +179,8 @@ export type PreviewRunState = {
   onPause: (wait: PreviewWait) => void
   /** Moves the turn onto the decider's stream; true when a new run took over. */
   onResume: (decision: PreviewDecision) => boolean
-  consumeFrames: (consumer: PreviewFrameConsumer) => void
-  /** Closes the current run normally (turn-complete, done, finish). */
-  finish: () => void
+  /** Closes the current run: turn-complete, or `error` in its place, then done. */
+  finish: (error?: unknown) => void
   /** Drops the frame-bridge subscription without closing the run. */
   unbind: () => void
   /**
@@ -183,17 +195,17 @@ export function createPreviewRunState(args: {
   run: AgentRun
   userId: string
   sessionId: string
+  tools: ReturnType<typeof createPreviewToolLog>
 }): PreviewRunState {
   let current = args.run
   let handedOff = false
   // Every stream the turn has run on. The bridge and the watcher both report each answer, and
   // two answers can come before the watcher looks again: a stream already left is not taken back.
   const streams = new Set([current.streamId])
-  let frameConsumer: PreviewFrameConsumer | undefined
   const bindCurrent = () =>
-    bindPreviewRunFrameBridge(current, args.userId, args.sessionId, (frame) => {
-      return frameConsumer ? frameConsumer(frame) : false
-    })
+    bindPreviewRunFrameBridge(current, args.userId, args.sessionId, (frame) =>
+      consumePreviewToolPresentation(emit, args.tools, frame),
+    )
   let unbind = bindCurrent()
   const turnAbort = new AbortController()
   const follow = (run: AgentRun) => {
@@ -209,8 +221,9 @@ export function createPreviewRunState(args: {
   const emit = (frame: Record<string, unknown>) => {
     appendAgentRunFrame(current, `data: ${JSON.stringify({ ...frame, emittedAt: Date.now() })}\n\n`)
   }
-  const close = () => {
-    appendAgentRunTurnComplete(current)
+  const close = (error?: unknown) => {
+    if (error === undefined) appendAgentRunTurnComplete(current)
+    else appendAgentRunError(current, error)
     appendAgentRunDone(current)
     finishAgentRun(current)
   }
@@ -220,9 +233,6 @@ export function createPreviewRunState(args: {
     signal: turnAbort.signal,
     handedOff: () => handedOff,
     emit,
-    consumeFrames: (consumer) => {
-      frameConsumer = consumer
-    },
     onPause: (wait) => {
       if (current.done) return
       // The desktop reads the parked card from the last assistant message once
@@ -265,11 +275,11 @@ export function createPreviewRunState(args: {
 
       return true
     },
-    finish: () => {
+    finish: (error) => {
       if (current.done) return
       current.lastFinishReason = 'stop'
       unbind()
-      close()
+      close(error)
     },
     unbind: () => {
       unbind()

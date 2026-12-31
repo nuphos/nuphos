@@ -42,7 +42,7 @@ Hermes Agent 支援多個模型供應商——包括 Nous Portal、OpenAI、Anth
     開啟**設定** → **電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
   </Step>
   <Step title="開始登入">
-    選擇 **+** → **Hermes Agent**（或**登入 Hermes Agent**），或選取呈現灰色的 Hermes Agent 圖示並選擇**登入**。
+    選擇 **+** → **Hermes Agent**（或**登入 Hermes Agent**），或打開卡片上的執行環境清單，選取 Hermes Agent 並選擇**登入**。
   </Step>
   <Step title="選擇供應商並核准">
     從清單挑選模型供應商並完成 API 金鑰、裝置代碼或瀏覽器授權步驟；系統詢問時選擇預設模型。
@@ -53,7 +53,7 @@ Hermes Agent 支援多個模型供應商——包括 Nous Portal、OpenAI、Anth
 
 ### 沿用終端機登入
 
-在你自己的電腦上，如果終端機中的 `hermes` 已經登入（`~/.hermes/auth.json`），Nuphos 會自動連結該登入檔案，讓 Hermes Agent 一啟動即為登入狀態，同時保持設定彼此隔離。在 Nuphos 中登出只會移除連結，不會影響你的終端機登入；除非移除並重新加入該執行環境，否則不會再次自動連結。
+在你自己的電腦上，如果在 Nuphos 第一次設定這台電腦上的 Agent 時，終端機中的 `hermes` 就已經登入（`~/.hermes/auth.json`），Nuphos 會自動連結該登入檔案，讓 Hermes Agent 一啟動即為登入狀態，同時保持設定彼此隔離。在 Nuphos 中登出只會移除連結，不會影響你的終端機登入；之後用 **+** 加入的執行環境一開始是未登入的。這兩種情況要沿用終端機登入時，如果卡片上還有該執行環境就先移除，再用 **+** 加入，然後選擇**使用這台電腦的登入**。
 
 ## 模型、用量與限制
 
@@ -69,7 +69,7 @@ Hermes Agent 支援多個模型供應商——包括 Nous Portal、OpenAI、Anth
     Hermes 安裝程式會下載 Python 與 `uv`。請在終端機直接執行上方的安裝指令以查看網路或代理錯誤，完成後重新開啟 Nuphos。
   </Accordion>
   <Accordion title="在 Hermes Agent 中登入供應商失敗">
-    請確認你在所選供應商的帳號或 API 金鑰有效，並確認該供應商支援所選登入方式。選擇**重新登入**即可重試或改選其他供應商。
+    請確認你在所選供應商的帳號或 API 金鑰有效，並確認該供應商支援所選登入方式。重新登入 Hermes Agent 即可重試或改選其他供應商。
   </Accordion>
   <Accordion title="出現「The Nuphos tools could not start」">
     請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。

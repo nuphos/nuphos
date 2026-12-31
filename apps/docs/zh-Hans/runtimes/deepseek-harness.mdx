@@ -33,16 +33,16 @@ DeepSeek Harness 在 Nuphos 中支持三种登录方式：
 
 | 方式 | Nuphos 用量追踪 |
 | --- | --- |
-| **DeepSeek account（DeepSeek 账号）** | 不支持（显示为未知） |
-| **DeepSeek API key（DeepSeek API 密钥）** | 不支持（显示为未知） |
-| **OpenCode Go API key（OpenCode Go API 密钥）** | 支持（显示 OpenCode Go 返回的使用量窗口与重置时间） |
+| **DeepSeek account** | 不支持（显示为未知） |
+| **DeepSeek API key** | 不支持（显示为未知） |
+| **OpenCode Go API key** | 支持（显示 OpenCode Go 返回的使用量窗口与重置时间） |
 
 <Steps>
   <Step title="打开电脑">
     打开**设置** → **电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
   </Step>
   <Step title="开始登录">
-    选择 **+** → **DeepSeek Harness**（或**登录 DeepSeek Harness**），或选择灰色的 DeepSeek Harness 图标并选择**登录**。
+    选择 **+** → **DeepSeek Harness**（或**登录 DeepSeek Harness**），或打开卡片上的运行环境列表，选择 DeepSeek Harness 并选择**登录**。
   </Step>
   <Step title="选择登录方式">
     选择 **DeepSeek account**、**DeepSeek API key** 或 **OpenCode Go API key**，并完成浏览器授权或输入密钥。
@@ -53,7 +53,7 @@ DeepSeek Harness 在 Nuphos 中支持三种登录方式：
 
 ### 沿用终端登录
 
-在你自己的电脑上，如果终端中的 `dsh` 已经登录（`~/.dsh/.credentials.yaml`），Nuphos 会自动链接该登录文件，同时保持配置彼此隔离。在 Nuphos 中退出登录只会移除链接，不会影响你的终端登录；除非移除并重新添加该运行环境，否则不会再次自动链接。
+在你自己的电脑上，如果在 Nuphos 第一次设置这台电脑上的 Agent 时，终端中的 `dsh` 就已经登录（`~/.dsh/.credentials.yaml`），Nuphos 会自动链接该登录文件，同时保持配置彼此隔离。在 Nuphos 中退出登录只会移除链接，不会影响你的终端登录；之后用 **+** 添加的运行环境一开始是未登录的。这两种情况要沿用终端登录时，如果卡片上还有该运行环境就先移除，再用 **+** 添加，然后选择**使用本机的登录**。
 
 ## 模型、用量与限制
 

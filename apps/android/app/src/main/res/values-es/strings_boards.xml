@@ -10,4 +10,6 @@
     <string name="boards_board_failed">No se pudo cargar este tablero.</string>
     <string name="boards_deleted">Este tablero se eliminó.</string>
     <string name="boards_reload">Recargar</string>
+    <string name="boards_scroll_to_top">Volver arriba</string>
+    <string name="boards_refresh_failed">No se pudo actualizar</string>
 </resources>

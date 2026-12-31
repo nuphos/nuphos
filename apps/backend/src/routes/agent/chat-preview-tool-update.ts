@@ -11,6 +11,7 @@ import { INTERRUPTED_TOOL_ERROR } from '@/lib/claude-code-preview/preview-transc
 import type { createPreviewToolLog } from './chat-preview-tool-log'
 import type { PreviewAgentUpdate } from '@/lib/claude-code-preview/preview-agent-update'
 import type { PreviewToolAttribution } from '@/lib/claude-code-preview/preview-transcript'
+import type { KnownTool } from '@/lib/claude-code-preview/requested-nuphos-tool'
 
 const runtimeOwners = new WeakMap<object, Set<string>>()
 
@@ -20,8 +21,7 @@ export function consumePreviewToolPresentation(
   log: ReturnType<typeof createPreviewToolLog>,
   frame: Record<string, unknown>,
 ): boolean {
-  // A marked frame belongs to the runtime's own ACP call: the transcript stores that
-  // call's id, so the handler's id never becomes a card a client could keep beside it.
+  // Replicas on an older version still mark the handler's own frames during a rolling upgrade.
   const marked =
     frame[TOOL_PRESENTATION] === 'runtime' &&
     ['tool-input-available', 'tool-output-available', 'tool-output-error'].includes(
@@ -66,6 +66,18 @@ function emitToolError(
   emit(frame)
 }
 
+/** The Nuphos tool a call runs. Once its real name is known, a title no longer changes it. */
+function calledNuphosTool(
+  update: Extract<PreviewAgentUpdate, { kind: 'tool' }>,
+  known: KnownTool | undefined,
+): string | undefined {
+  const own = nuphosToolName(update.mcpToolId) ?? undefined
+
+  if (update.toolNamed) return own
+
+  return known?.toolNamed ? known.mcpToolName : (own ?? known?.mcpToolName)
+}
+
 export function handlePreviewToolUpdate(
   emit: (frame: Record<string, unknown>) => void,
   log: ReturnType<typeof createPreviewToolLog>,
@@ -74,7 +86,8 @@ export function handlePreviewToolUpdate(
   const known = log.states.get(update.toolCallId)
   const title = oneLineTitle(update.title)
   const name = title === '' ? (known?.name ?? 'tool') : title
-  const classic = nuphosToolName(update.mcpToolId) ?? known?.mcpToolName
+  const classic = calledNuphosTool(update, known)
+  const toolNamed = update.toolNamed ?? known?.toolNamed
   const result = classic ? runtimeToolResult(update.rawOutput) : null
 
   const runtimeOwned =
@@ -93,13 +106,17 @@ export function handlePreviewToolUpdate(
     ...(update.subagent === true || known?.subagent === true ? { subagent: true as const } : {}),
   }
 
-  if (!known || revealing || update.rawInput !== undefined || name !== known.name) {
+  // The real name can arrive on a later update that changes nothing else.
+  const identified = toolNamed !== known?.toolNamed || classic !== known?.mcpToolName
+
+  if (!known || revealing || identified || update.rawInput !== undefined || name !== known.name) {
     log.states.set(update.toolCallId, {
       name,
       toolName: classic ?? name,
       input,
       hidden,
       ...(classic ? { mcpToolName: classic } : {}),
+      ...(toolNamed ? { toolNamed } : {}),
       ...attribution,
     })
     if (!isToolSearchTitle(name)) log.record(update.toolCallId, classic ?? name, input ?? {})
@@ -117,6 +134,21 @@ export function handlePreviewToolUpdate(
   // recorded the step, so attribution is merged even when the fields above are
   // unchanged.
   if (update.parentToolUseId || update.subagent) log.attribute(update.toolCallId, attribution)
+  if (
+    update.terminalOutput?.data &&
+    !hidden &&
+    update.status !== 'completed' &&
+    update.status !== 'failed'
+  ) {
+    emit({
+      type: 'tool-output-delta',
+      toolCallId: update.toolCallId,
+      toolName: displayName,
+      stream: 'stdout',
+      delta: update.terminalOutput.data,
+      ...(update.terminalOutput.mode === 'replace' ? { replace: true } : {}),
+    })
+  }
   if (update.status === 'completed') {
     const output = result
       ? runtimeToolOutput(result)

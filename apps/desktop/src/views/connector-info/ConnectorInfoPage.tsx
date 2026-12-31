@@ -6,6 +6,7 @@ import { LinearMark } from '../../components/LinearMark'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { CATALOG } from '../addIntegrationCatalog'
+import { CopyableValue } from '../bind-account/shared'
 
 import type { ConnectorInfo } from './types'
 import type { ConnectorInfoProvider } from '../../lib/appRoutes'
@@ -133,7 +134,7 @@ function ConnectionDetails({
                   : 'min-w-0 break-words text-[12.5px] leading-5 text-main'
               }
             >
-              {field.value}
+              {field.copy ? <CopyableValue value={field.value} wrap /> : field.value}
             </dd>
           </div>
         ))}
@@ -161,7 +162,7 @@ export function ConnectorInfoPage({
     canDisconnect?: boolean
     disconnectLabel?: string
     statusLabel?: string
-    statusTone?: 'success' | 'warning' | 'neutral'
+    statusTone?: 'success' | 'attention' | 'neutral'
     /** Replaces "Connected" when the connection needs someone to act. */
     attention?: string
   }[]
@@ -238,8 +239,8 @@ export function ConnectorInfoPage({
                   <div className="flex items-center gap-1.5 rounded-full border border-line-control/55 bg-surface px-2.5 py-1 text-[11.5px] text-secondary">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        connection.attention || connection.statusTone === 'warning'
-                          ? 'bg-warning'
+                        connection.attention || connection.statusTone === 'attention'
+                          ? 'bg-status-attention'
                           : connection.statusTone === 'neutral'
                             ? 'bg-line-control'
                             : 'bg-status-success'

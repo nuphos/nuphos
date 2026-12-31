@@ -2,8 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:tes
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { runDueBoardRunners } from '@/lib/agent/board-runners'
 import { PanelExecError } from '@/lib/dashboards/exec/errors'
+import { runOnRuntime } from '@/lib/dashboards/exec/runtime-run'
 import { OUTPUT_SENTINEL } from '@/lib/dashboards/panel-output'
 import { dashboardPanelAgent, scriptCredentialSource } from '@/lib/dashboards/panel-principal'
 import { closeDb, connectDb } from '@/lib/db'
@@ -198,6 +200,122 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
     expect(jobs[1]).toMatchObject({ userId: ADMIN.toHexString(), code: 'emit({})' })
   })
 
+  test('a result larger than a hand-written item is stored, and kept through a failure', async () => {
+    const board = await createBoard()
+    const runner = await createRunner(board)
+    const blob = 'x'.repeat(100_000)
+
+    script = (job) => ({
+      output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ blob })}\n`),
+      durationMs: 1,
+    })
+    await run(board, runner.id)
+    expect((await item(board, runner.id)).data).toMatchObject({ output: { blob } })
+
+    script = () => {
+      throw new PanelExecError('timeout', 'panel exceeded 300s', false)
+    }
+    await run(board, runner.id)
+    expect((await item(board, runner.id)).data).toMatchObject({
+      output: { blob },
+      error: { kind: 'timeout' },
+    })
+  })
+
+  test('a result over the output limit is refused by the runtime job, keeping the last one', async () => {
+    const board = await createBoard()
+    const { id } = await createRunner(board)
+
+    await run(board, id)
+    // Three bytes a character: over the limit in bytes, well under it in characters.
+    const value = '鑽'.repeat(Math.ceil(config.dashboards.maxOutputBytes / 3))
+
+    script = (job) =>
+      runOnRuntime({
+        ...job,
+        nuphosToken: 'token',
+        runtime: {
+          endpoint: { url: 'wss://rt.example/acp', authKey: 'k', runtimeId: 'rt', external: true },
+          client: {
+            supportsRuntimeJob: () => true,
+            runJob: () =>
+              Promise.resolve({
+                exitCode: 0,
+                stdout: `${OUTPUT_SENTINEL}${JSON.stringify({ value })}\n`,
+              }),
+          },
+        },
+      })
+    await run(board, id)
+
+    expect((await item(board, id)).data).toMatchObject({
+      output: { value: 42 },
+      error: { kind: 'oversize' },
+    })
+  })
+
+  /** A Board with one stored result and `spare` bytes left under MongoDB's 16 MB cap. */
+  async function nearlyFullBoard(spare: number) {
+    const board = await createBoard()
+    const { id } = await createRunner(board)
+
+    await run(board, id)
+    const _id = new ObjectId(board.split('/').at(-1))
+    const fill = (length: number) =>
+      boards().updateOne(
+        { _id, 'items.id': 'filler' },
+        { $set: { 'items.$.dataJson': 'x'.repeat(length) } },
+      )
+
+    await boards().updateOne(
+      { _id },
+      { $push: { items: { id: 'filler', version: 1, dataJson: '' } } },
+    )
+    const [size] = await boards()
+      .aggregate<{ bytes: number }>([
+        { $match: { _id } },
+        { $project: { bytes: { $bsonSize: '$$ROOT' } } },
+      ])
+      .toArray()
+
+    await fill(16 * 1024 * 1024 - size!.bytes - spare)
+
+    return { board, id }
+  }
+
+  // Just over the cap and far over it are different server errors.
+  for (const [name, spare, length] of [
+    ['a few hundred bytes', 9_600, 10_000],
+    ['far', 9_600, 200_000],
+  ] as const) {
+    test(`a result ${name} over the Board's room is reported, and the runner is free`, async () => {
+      const { board, id } = await nearlyFullBoard(spare)
+
+      script = (job) => ({
+        output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ text: 'y'.repeat(length) })}\n`),
+        durationMs: 5,
+      })
+      await run(board, id)
+
+      expect((await item(board, id)).data).toMatchObject({
+        output: { value: 42 },
+        error: { kind: 'oversize' },
+      })
+    })
+  }
+
+  test('a Board with no room even for the error keeps its item and frees the runner', async () => {
+    const { board, id } = await nearlyFullBoard(40)
+
+    script = (job) => ({
+      output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ text: 'y'.repeat(500) })}\n`),
+      durationMs: 5,
+    })
+    await run(board, id)
+
+    expect(await item(board, id)).toMatchObject({ version: 2, data: { output: { value: 42 } } })
+  })
+
   test('a failed run keeps the last output and records error.kind on the same item', async () => {
     const board = await createBoard()
     const runner = await createRunner(board)
@@ -219,16 +337,6 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
     expect((await item(board, runner.id)).data.error).toEqual({
       kind: 'internal',
       message: 'Runner execution failed',
-    })
-
-    script = (job) => ({
-      output: job.parse(`${OUTPUT_SENTINEL}${JSON.stringify({ blob: 'x'.repeat(17_000) })}\n`),
-      durationMs: 1,
-    })
-    await run(board, runner.id)
-    expect((await item(board, runner.id)).data).toMatchObject({
-      output: { value: 42 },
-      error: { kind: 'oversize' },
     })
 
     // Success clears the error.

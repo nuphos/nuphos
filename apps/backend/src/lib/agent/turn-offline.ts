@@ -1,6 +1,11 @@
 import { config } from '@/config'
+import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { agentHostAway } from '@/lib/claude-code-preview/openab-acp-connect'
+import { OpenAbConnectionLostError } from '@/lib/claude-code-preview/openab-acp-errors'
+import { isRuntimeRefusal } from '@/lib/claude-code-preview/runtime-refusal'
+import { AppError } from '@/lib/errors'
 
+import type { AgentConversation } from './db'
 import type { PendingUserMessage } from './pending-messages'
 
 // A computer's tunnel redials for about 20s after it drops, so a turn that finds it
@@ -11,8 +16,56 @@ const OFFLINE_GRACE_MS = config.agent.turnOfflineGraceMs
 export const withinOfflineGrace = (message: PendingUserMessage) =>
   Date.now() - Date.parse(message.offlineSince ?? new Date().toISOString()) < OFFLINE_GRACE_MS
 
+/**
+ * Since when a send has waited for its computer, when the connection closed before its prompt
+ * (`lostBeforePrompt`, the only `runtime_offline` with that cause) and the grace has not passed.
+ */
+export const lostSendSince = (error: unknown, message?: PendingUserMessage) =>
+  message &&
+  error instanceof AppError &&
+  error.code === 'runtime_offline' &&
+  error.cause instanceof OpenAbConnectionLostError &&
+  withinOfflineGrace(message)
+    ? (message.offlineSince ?? new Date().toISOString())
+    : undefined
+
 export const reconnecting = (error: unknown, message: PendingUserMessage) =>
   agentHostAway(error) && withinOfflineGrace(message)
+
+// Timed out, too early, rate limited: each passes with time, however long it takes.
+const RETRYABLE_STATUS = new Set([408, 425, 429])
+
+/**
+ * A send that failed to start waits for another try when the failure can pass:
+ * a busy or rate-limited runtime. Anything else, other 409s included
+ * (an agent that is disabled or signed out, a declined computer), never will, so
+ * its sender is told instead of the queue being held behind it.
+ */
+export const mayStartLater = (error: unknown) =>
+  isRuntimeRefusal(error) || (error instanceof AppError && RETRYABLE_STATUS.has(error.status))
+
+/**
+ * A server error or an offline computer usually passes within moments. It is retried
+ * only for the grace a reconnecting computer gets, as `runTurn` does; then the sender is told.
+ */
+export const passesSoon = (error: unknown) =>
+  !(error instanceof AppError) || error.status >= 500 || error.code === 'runtime_offline'
+
+/** The computer is connected and does not report the agent; the error's message says why. */
+export const isAgentUnreported = (error: unknown) =>
+  error instanceof AppError && (error.details as { cause?: unknown })?.cause === 'agent_unreported'
+
+/** The refusal for a computer that is connected without this agent; undefined otherwise. */
+export async function absentAgentError(target: AgentConversation): Promise<AppError | undefined> {
+  if (!target.teamId) return undefined
+  try {
+    await resolveConversationChatRuntime(target.teamId, target, { purpose: 'control' })
+  } catch (error) {
+    if (error instanceof AppError && isAgentUnreported(error)) return error
+  }
+
+  return undefined
+}
 
 /** A thread whose runner started may have acted. One the host never took did not. */
 export const undeliveredLead = (source: string, started: boolean, error: unknown) =>

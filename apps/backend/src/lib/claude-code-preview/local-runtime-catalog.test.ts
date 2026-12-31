@@ -243,6 +243,26 @@ describe('local runtime catalog', () => {
     })
   })
 
+  test('the endpoint names the Nuphos the computer reports running', async () => {
+    const hostOf = async (reported: Record<string, unknown>, client?: string) => {
+      presence = { ...online(), client, status: { ...online().status!, ...reported } }
+
+      return await resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'control', deps)
+    }
+
+    expect(await hostOf({ app: { version: '0.180.0' } })).toMatchObject({
+      host: { app: 'desktop', version: '0.180.0' },
+    })
+    // A self-updating CLI host also reports its own version as `app`.
+    expect(await hostOf({ cliVersion: '0.41.7', app: { version: '0.41.7' } })).toMatchObject({
+      host: { app: 'cli', version: '0.41.7' },
+    })
+    expect(await hostOf({}, 'nuphos-desktop/0.119.2')).toMatchObject({
+      host: { app: 'desktop', version: '0.119.2' },
+    })
+    expect(await hostOf({})).not.toHaveProperty('host')
+  })
+
   test('each agent the computer runs is its own option with its own provider', async () => {
     presence = online(true, true)
     const listed = await listOwnLocalRuntimes('t1', 'owner', deps)
@@ -273,6 +293,36 @@ describe('local runtime catalog', () => {
     await expect(
       resolveLocalRuntimeEndpoint('t1', codexId, 'owner', 'transport', deps),
     ).rejects.toMatchObject({ code: 'runtime_not_found' })
+  })
+
+  test('a connected computer without the agent says why, instead of that it is offline', async () => {
+    const codexId = localRuntimeId({ ...ref, provider: 'codex' })
+    const presence = online()
+
+    presence.status!.agentErrors = { codex: 'The agent failed to start.' }
+    const found = registered('codex')
+    const connected = {
+      ...found,
+      access: {
+        ...found.access,
+        listDevices: async (owner: string) => {
+          const codex = await found.access.getDevice(owner, 'mac-1')
+
+          return codex ? [codex] : []
+        },
+      },
+      getPresence: async () => presence,
+    }
+
+    await expect(
+      resolveLocalRuntimeEndpoint('t1', codexId, 'owner', 'transport', connected),
+    ).rejects.toThrow('though its computer is connected. The agent failed to start.')
+    const listed = await listOwnLocalRuntimes('t1', 'owner', connected)
+
+    expect(listed.find((runtime) => runtime.id === codexId)?.local).toMatchObject({
+      online: false,
+      probeError: 'The agent failed to start.',
+    })
   })
 
   test('an agent of its own a host lists signed out waits for its computer while it is offline', async () => {

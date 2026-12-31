@@ -23,6 +23,24 @@ describe('runtime skills token', () => {
     expect(verifyRuntimeSkillsToken(`${prefix}.${forged}.${expiresAt}.${signature}`)).toBeNull()
   })
 
+  test('carries the conversation it is for', () => {
+    const token = mintRuntimeSkillsToken('team-1', 'user-1', undefined, 'conv-1')
+
+    expect(verifyRuntimeSkillsToken(token)).toEqual({
+      teamId: 'team-1',
+      userId: 'user-1',
+      conversationId: 'conv-1',
+    })
+  })
+
+  test('a changed conversation is refused', () => {
+    const token = mintRuntimeSkillsToken('team-1', 'user-1', undefined, 'conv-1')
+    const [prefix, , expiresAt, signature] = token.split('.')
+    const forged = Buffer.from('team-1:user-1:conv-2').toString('base64url')
+
+    expect(verifyRuntimeSkillsToken(`${prefix}.${forged}.${expiresAt}.${signature}`)).toBeNull()
+  })
+
   test('expires, and the expiry cannot be extended without the signature', () => {
     const minted = mintRuntimeSkillsToken('team-1')
     const [prefix, team, expiresAt, signature] = minted.split('.')
@@ -64,7 +82,7 @@ describe('skill bundle delivery over the session', () => {
     // An owner's own turn may load their personal skills.
     expect(
       verifyRuntimeSkillsToken(external.runtimeEnv?.NUPHOS_RUNTIME_SKILLS_TOKEN ?? ''),
-    ).toEqual({ teamId: 'team-1', userId: 'user-1' })
+    ).toEqual({ teamId: 'team-1', userId: 'user-1', conversationId: 'conv-1' })
     // A guest's turn names nobody: neither the guest's skills nor the owner's.
     const guest = await previewSessionAccess('conv-1', 'team-1', 'user-2', 'user-1', {
       external: true,

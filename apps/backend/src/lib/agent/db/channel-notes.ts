@@ -1,14 +1,9 @@
-import type { MessageMetadata } from '../message-metadata'
-import type { AgentConversation } from './shared'
+import { parseSystemSenderOrigin } from '../message-system-sender'
+
 import { agentConversations } from './shared'
 
-/** The sender id a chat's wake notice carries, which also picks its instructions. */
-export const CHANNEL_SENDER_PREFIX = 'channel:'
-/**
- * A Slack channel's or Telegram chat's notice (#3702) carries this instead: the apps draw `channel:`
- * as a chat to open, and a Slack channel's record is never opened in Nuphos.
- */
-export const SLACK_CHANNEL_SENDER_PREFIX = 'slack-channel:'
+import type { MessageMetadata } from '../message-metadata'
+import type { AgentConversation } from './shared'
 
 /**
  * A channel's wake notice as queued: fixed per channel, so the queue keeps one.
@@ -29,13 +24,29 @@ export const channelKind = (channel: Pick<AgentConversation, 'external'>) =>
 export const unansweredNotice = (channel: Pick<AgentConversation, 'sessionId' | 'external'>) =>
   `${channelNotice(channel)} Your last turn there ended without calling channel_post, so the post below still has no answer there: your turn's own text is never shown in the chat. Answer it with channel_post now. If it truly needs no answer, end the turn without posting.`
 
+/** What words take in a prompt's frame: posts are JSON inside its JSON, so quotes are escaped twice. */
+export const promptBytes = (words: string) =>
+  Buffer.byteLength(JSON.stringify(JSON.stringify(words)))
+
+/**
+ * A post's words as a notice carries them. The runtime refuses a prompt over 1 MiB, and a refused
+ * wake leaves its posts unread, so one long post, or many that together pass `room` bytes, would
+ * fail every later wake too: the agent reads them with channel_read instead.
+ */
+export function inlinePost(words: string, index: number, room = Infinity): string {
+  const pointer = `Too long to show here: call channel_read with before ${String(index + 1)} and limit 1 to read it whole.`
+  // Words no longer than the pointer to them are always shown.
+  const fits = promptBytes(words) <= Math.max(room, promptBytes(pointer))
+
+  return words.length <= 20_000 && fits ? words : pointer
+}
+
 /** The chat whose wake notice a sender id is, if it is one. */
 export function noticeChannelId(senderId: string | undefined): string | undefined {
-  const prefix = [CHANNEL_SENDER_PREFIX, SLACK_CHANNEL_SENDER_PREFIX].find((candidate) =>
-    senderId?.startsWith(candidate),
-  )
+  if (!senderId) return undefined
+  const origin = parseSystemSenderOrigin(senderId)
 
-  return prefix && senderId ? senderId.slice(prefix.length) || undefined : undefined
+  return origin.kind === 'channel' || origin.kind === 'slack-channel' ? origin.channelId : undefined
 }
 
 /** Who may read a Slack channel or Telegram chat (#3702). */

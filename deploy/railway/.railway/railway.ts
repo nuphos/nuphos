@@ -52,7 +52,7 @@ export default defineRailway(() => {
     },
   })
   const backend = service('backend', {
-    source: image('ghcr.io/nuphos/backend:v0.200.0'),
+    source: image('ghcr.io/nuphos/backend:v0.208.8'),
     replicas: { 'us-west2': 1 },
     deploy: { restartPolicyType: 'ALWAYS' },
     healthcheck: '/health/ready',
@@ -81,13 +81,17 @@ export default defineRailway(() => {
       ...(optional('ATLAS_ADMIN_TEAM_ID') && {
         ATLAS_ADMIN_TEAM_ID: required('ATLAS_ADMIN_TEAM_ID'),
       }),
-      // Optional: without a key, live voice calls in Desktop are off.
+      // Optional: without a key, live voice calls in Desktop, iOS and Android are off.
       ...(optional('GEMINI_API_KEY') && { GEMINI_API_KEY: required('GEMINI_API_KEY') }),
       ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {
         VOICE_CALL_MONTHLY_MINUTES: required('VOICE_CALL_MONTHLY_MINUTES'),
       }),
       // Optional: without a key, voice input in the mobile apps is off.
       ...(optional('OPENAI_API_KEY') && { OPENAI_API_KEY: required('OPENAI_API_KEY') }),
+      // Optional: when Claude Code compacts, in tokens; 200000 when unset.
+      ...(optional('CLAUDE_CODE_AUTO_COMPACT_WINDOW') && {
+        CLAUDE_CODE_AUTO_COMPACT_WINDOW: required('CLAUDE_CODE_AUTO_COMPACT_WINDOW'),
+      }),
       // Optional: without any of these, remote desktops use the WebSocket stream only.
       ...(optional('WEBRTC_STUN_URLS') && { WEBRTC_STUN_URLS: required('WEBRTC_STUN_URLS') }),
       ...(optional('WEBRTC_TURN_URLS') && { WEBRTC_TURN_URLS: required('WEBRTC_TURN_URLS') }),

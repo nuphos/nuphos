@@ -134,9 +134,12 @@ function Form({ questions, disabled, typeable, hint, onSubmit, voiceTeamId, chil
   const update = (index: number, state: QuestionState) => setStates(replaceAt(states, index, state))
   const left = unanswered(states)
   const several = questions.length > 1
-  // Return in a field sends the card once every question is answered, and does nothing before.
-  const send = (next: readonly QuestionState[]) => {
-    if (unanswered(next) === 0) onSubmit(formAnswer(next))
+  // Answers being dictated: their words are not in `states` yet, so the card waits for them.
+  const [takes, setTakes] = useState(0)
+  // Return in a field, or a take's ↑, sends the card once every question is answered and no
+  // other answer is being dictated, and does nothing before.
+  const send = (next: readonly QuestionState[], dictated = false) => {
+    if (unanswered(next) === 0 && takes === (dictated ? 1 : 0)) onSubmit(formAnswer(next))
   }
 
   return (
@@ -190,7 +193,10 @@ function Form({ questions, disabled, typeable, hint, onSubmit, voiceTeamId, chil
                 <AnswerField
                   text={state.words}
                   onText={(words) => update(index, { ...state, words })}
-                  onSend={(words) => send(replaceAt(states, index, { ...state, words }))}
+                  onSend={(words, dictated) =>
+                    send(replaceAt(states, index, { ...state, words }), dictated)
+                  }
+                  onTakes={setTakes}
                   onClose={() => !reply && update(index, toggleOther(state))}
                   action={null}
                   // A field shown from the start leaves the caret where it is.
@@ -208,7 +214,7 @@ function Form({ questions, disabled, typeable, hint, onSubmit, voiceTeamId, chil
           size="sm"
           // Sunken with a hairline, in muted text, until it can send.
           className="ml-auto h-8 px-3 disabled:!shadow-[0_0_0_1px_rgb(var(--color-line-control))]"
-          disabled={disabled || left > 0}
+          disabled={disabled || left > 0 || takes > 0}
           onClick={() => onSubmit(formAnswer(states))}
         >
           {left > 0 ? t('Answer {n} more', { n: left }) : t('Send')}

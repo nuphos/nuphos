@@ -30,7 +30,7 @@ struct RuntimePicker: View {
     @State private var managing = false
     @State private var pendingLocal: RuntimeInstance?
 
-    private var selectedId: String? { session == nil ? store.newConversationRuntime?.id : session?.runtimeId }
+    private var selectedId: String? { session == nil ? store.newConversationRuntime?.id : session?.runtimeId ?? session?.runtime?.id }
     /// Whether a runtime can take a turn now: not an offline computer or one waiting for a sign-in.
     private func ready(_ runtime: RuntimeInstance) -> Bool {
         runtime.isSelectable && runtime.local?.online != false && store.quotas[runtime.id]?.needsSignIn != true
@@ -113,9 +113,8 @@ struct RuntimePicker: View {
                                 Button { select(runtime) } label: {
                                     SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: runtime.id == selectedId)
                                         .padding(.leading, 12)
-                                        .opacity(ready(runtime) ? 1 : 0.45)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(RuntimeRowStyle())
                                 .disabled(!ready(runtime))
                                 .accessibilityIdentifier("agent-\(runtime.id)")
                                 .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
@@ -150,7 +149,7 @@ struct RuntimePicker: View {
     }
     private func select(_ runtime: RuntimeInstance) {
         if let session {
-            if runtime.id == session.runtimeId { dismiss() }
+            if runtime.id == selectedId { dismiss() }
             else if runtime.tier == .myComputers { pendingLocal = runtime }
             else { onMove(runtime); dismiss() }
         } else { store.selectRuntime(runtime); dismiss() }
@@ -249,7 +248,7 @@ struct SelectorBoxHeader: View {
 struct SelectorMetricsLine: View {
     let metrics: AgentDevice.Metrics
     private func part(_ title: String, _ value: Double) -> Text {
-        let tint: Color = value >= 95 ? Theme.attention : value >= 80 ? Theme.warning : Theme.muted
+        let tint: Color = Theme.usageTint(value) ?? Theme.muted
         return Text(verbatim: "\(title) \(Int(value.rounded()))%").foregroundStyle(tint)
     }
     var body: some View {
@@ -282,23 +281,30 @@ struct SelectorMeters: View {
 private struct SelectorMeter: View {
     let title: String
     let value: Double
-    private var tint: Color { value >= 95 ? Theme.attention : value >= 80 ? Theme.warning : Theme.link }
+    private var tint: Color? { Theme.usageTint(value) }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 3) {
                 Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.muted)
                 Spacer(minLength: 1)
                 Text("\(Int(value.rounded()))%").font(.system(size: 12, weight: .medium)).monospacedDigit()
-                    .foregroundStyle(value >= 80 ? tint : Theme.body)
+                    .foregroundStyle(tint ?? Theme.body)
             }
             Capsule().fill(Theme.hairline).frame(height: 3).overlay(alignment: .leading) {
-                GeometryReader { proxy in Capsule().fill(tint).frame(width: proxy.size.width * value / 100) }
+                GeometryReader { proxy in Capsule().fill(tint ?? Theme.link).frame(width: proxy.size.width * value / 100) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) usage")
         .accessibilityValue("\(Int(value.rounded())) percent used")
+    }
+}
+
+/// `.plain` fades a disabled row as a whole, the reason it can't be picked too.
+private struct RuntimeRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
     }
 }
 
@@ -310,6 +316,7 @@ struct SelectorAgentRow: View {
     var updating = false
     /// One line: the name, and its status or quota in small type at the end.
     var compact = false
+    @Environment(\.isEnabled) private var isEnabled
     /// Stands in for the runtime's own name, as a computer's name does when it has only this runtime.
     private var name: String { SelectorBox.agentName(runtime) }
     @ScaledMetric(relativeTo: .subheadline) private var titleSize = 16.0
@@ -319,11 +326,16 @@ struct SelectorAgentRow: View {
     }
 
     private var compactBody: some View {
-        HStack(spacing: 10) {
-            BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 16).frame(width: 28).foregroundStyle(Theme.heading)
-            Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
-            Spacer(minLength: 6)
-            compactTrailing
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 16).frame(width: 28).foregroundStyle(Theme.heading)
+                Text(name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(1)
+                Spacer(minLength: 6)
+                compactTrailing
+            }
+            if !updating, runtime.status == .active, let reason = runtime.local?.unavailableReason {
+                Text(reason).font(.system(size: 12)).foregroundStyle(Theme.muted).padding(.leading, 38)
+            }
         }
         .frame(minHeight: 32).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -334,15 +346,16 @@ struct SelectorAgentRow: View {
             Text("Updating…").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.status != .active {
             Text("Disabled").font(.system(size: 12)).foregroundStyle(Theme.muted)
+        } else if runtime.local?.unavailableReason != nil {
+            Text("Unavailable").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
             Text("Signed out").font(.system(size: 12)).foregroundStyle(Theme.muted)
-        } else if let window = quota?.tightest {
+        } else if let quota, let window = quota.tightest {
             HStack(spacing: 6) {
                 QuotaGauge(window: window).frame(width: 28)
-                Text([window.isExhausted ? String(localized: "Limit reached") : "\(window.leftPercent)%", RuntimeQuota.resetsDuration(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
-                    .font(.system(size: 12)).monospacedDigit().foregroundStyle(window.labelTint ?? Theme.muted)
+                QuotaText(family: quota.tightestFamily, window: window, left: window.isExhausted ? String(localized: "Limit reached") : "\(window.leftPercent)%", resets: RuntimeQuota.resetsDuration(window.resetsAt))
             }
         }
     }
@@ -350,8 +363,11 @@ struct SelectorAgentRow: View {
     private var fullBody: some View {
         HStack(spacing: 12) {
             BrandLogo(name: RuntimeInstance.Provider.logo(runtime.provider.rawValue), size: 20).frame(width: 28).foregroundStyle(Theme.heading)
+                .opacity(isEnabled ? 1 : 0.45)
             VStack(alignment: .leading, spacing: 5) {
+                // A row that can't be picked dims its name, not the reason under it.
                 Text(name).font(.system(size: titleSize, weight: .medium)).foregroundStyle(Theme.heading).fixedSize(horizontal: false, vertical: true)
+                    .opacity(isEnabled ? 1 : 0.45)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { details }
                     VStack(alignment: .leading, spacing: 2) { details }
@@ -368,6 +384,8 @@ struct SelectorAgentRow: View {
             Text("Updating…").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.status != .active {
             Text("Disabled").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
+        } else if let reason = runtime.local?.unavailableReason {
+            Text(verbatim: "\(String(localized: "Unavailable")) · \(reason)").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline · open Nuphos on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
@@ -410,7 +428,7 @@ struct ModelSettingsSheet: View {
                             Text(hint).font(.system(size: 13)).foregroundStyle(Theme.muted).listRowBackground(Color.clear)
                         }
                         if let error {
-                            Text(error).font(.system(size: 13)).foregroundStyle(.red).listRowBackground(Color.clear)
+                            Text(error).font(.system(size: 13)).foregroundStyle(Theme.danger).listRowBackground(Color.clear)
                             Button("Try again") { Task { await refresh() } }.disabled(saving)
                         }
                         ForEach(config.options) { option in
@@ -471,8 +489,8 @@ struct ModelSettingsSheet: View {
     }
 }
 
-/// "62% left · resets in 2h 10m" for the window closest to its limit,
-/// or the reason there's nothing to show.
+/// "62% left · resets in 2h 10m" for the window closest to its limit, after the model
+/// family it covers on Antigravity, or the reason there's nothing to show.
 struct QuotaLine: View {
     let quota: RuntimeQuota
 
@@ -480,17 +498,36 @@ struct QuotaLine: View {
         if let window = quota.tightest {
             HStack(spacing: 6) {
                 QuotaGauge(window: window).frame(width: 44)
-                Text([window.isExhausted ? String(localized: "Limit reached") : String(localized: "\(window.leftPercent)% left"), RuntimeQuota.resetsIn(window.resetsAt)].compactMap(\.self).joined(separator: " · "))
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(window.labelTint ?? Theme.muted)
+                QuotaText(family: quota.tightestFamily, window: window, left: window.isExhausted ? String(localized: "Limit reached") : String(localized: "\(window.leftPercent)% left"), resets: RuntimeQuota.resetsIn(window.resetsAt))
             }
             .accessibilityElement(children: .combine)
         } else if quota.needsSignIn {
             Text("\(Image("lucide-circle-alert")) Sign in required")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.warning)
+                .foregroundStyle(Theme.attention)
         }
+    }
+}
+
+/// The words beside a usage bar. With a model family in front they can need a second line,
+/// which never starts inside the time.
+private struct QuotaText: View {
+    let family: String?
+    let window: RuntimeQuota.Window
+    let left: String
+    let resets: String?
+
+    var body: some View {
+        let shown = family == nil ? resets : resets.map(RuntimeQuota.keepingTimeWhole)
+        Text(line(shown))
+            .font(.system(size: 12))
+            .monospacedDigit()
+            .foregroundStyle(window.labelTint ?? Theme.muted)
+            .accessibilityLabel(line(resets))
+    }
+
+    private func line(_ resets: String?) -> String {
+        [family, left, resets].compactMap(\.self).joined(separator: " · ")
     }
 }
 
@@ -506,12 +543,17 @@ struct QuotaGauge: View {
     }
 }
 
-extension RuntimeQuota.Window {
-    /// Amber from 80% used and red once spent, as on Desktop. The label
-    /// carries it too, since an empty bar has no fill left to colour.
-    var labelTint: Color? {
-        usedPercent >= 100 ? .red : usedPercent >= 80 ? Theme.warning : nil
+extension Theme {
+    /// Amber from 80% used and red from 95%, as on Desktop and Android, for quotas and a
+    /// computer's meters alike; nil below that.
+    static func usageTint(_ usedPercent: Double) -> Color? {
+        usedPercent >= 95 ? danger : usedPercent >= 80 ? warning : nil
     }
+}
+
+extension RuntimeQuota.Window {
+    /// The label carries it too, since an empty bar has no fill left to colour.
+    var labelTint: Color? { Theme.usageTint(usedPercent) }
 }
 
 extension View {

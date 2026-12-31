@@ -1,4 +1,4 @@
-import { consumeConversationRetracted } from '@/lib/agent/db'
+import { consumeConversationRetracted, markConversationRetracted } from '@/lib/agent/db'
 
 import type { TeamSession } from './team-openab-runtime'
 
@@ -10,9 +10,16 @@ export const RETRACTED_NOTICE =
   'The user took back their previous message before you answered it, and that turn was ' +
   'stopped. Disregard that message: do not act on it or refer to it.'
 
-/** The notice once after a retraction; a fresh session rebuilt from the transcript never saw it. */
-export async function retractedPrompt(session: TeamSession, fresh: boolean): Promise<string> {
+/** The notice once after a retraction; a session that lost the earlier turns never saw it. */
+export async function retractedPrompt(
+  session: TeamSession,
+  sessionLost: boolean,
+  putBack: (() => Promise<unknown>)[] = [],
+): Promise<string> {
   const retracted = await consumeConversationRetracted(session.conversationId, session.teamId)
 
-  return retracted && !fresh ? RETRACTED_NOTICE : ''
+  if (!retracted || sessionLost) return ''
+  putBack.push(() => markConversationRetracted(session.conversationId, session.teamId))
+
+  return RETRACTED_NOTICE
 }

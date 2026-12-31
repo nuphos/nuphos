@@ -12,6 +12,7 @@ import { captureException } from '@/lib/posthog'
 import { traceAgentChatError, traceAgentChatEvent } from './trace'
 
 import type { AgentRunTrace } from './types'
+import type { HostRelease } from '@/lib/claude-code-preview/host-release'
 
 /**
  * The provider's 403 for a plan that has ended (OpenCode Go: `The OpenCode Go subscription for this
@@ -55,7 +56,7 @@ export function recordTriggerRunFailure(
   error: unknown,
   trace: AgentRunTrace,
   source: string,
-  runtime: { buildSha?: string; adapterVersion?: string } = {},
+  runtime: { buildSha?: string; adapterVersion?: string; host?: HostRelease } = {},
   turn: { clientResendsRefusal?: boolean; waitsOutUsage?: boolean } = {},
 ): boolean {
   if (resentAfter(error, turn)) {
@@ -73,6 +74,7 @@ export function recordTriggerRunFailure(
     agent_state: state ?? null,
     build_sha: runtime.buildSha ?? null,
     adapter_version: runtime.adapterVersion ?? null,
+    ...(runtime.host ? { host_app: runtime.host.app, host_version: runtime.host.version } : {}),
   }
 
   traceAgentChatError('agent.trigger.request.error', error, trace, errorContext)

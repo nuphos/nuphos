@@ -6,7 +6,6 @@ import { trimTrailingSlash } from 'hono/trailing-slash'
 import openApiDocument from '@/generated/api/openapi.json'
 import { configureTurnRunner } from '@/lib/agent/turn-runner'
 import { errorHandler, notFoundHandler } from '@/lib/errors'
-import { analyticsMiddleware } from '@/middleware/analytics'
 import { responseCompression } from '@/middleware/compression'
 import { jsonEtag } from '@/middleware/etag'
 import { requestLog } from '@/middleware/request-log'
@@ -62,7 +61,7 @@ import { vaultRoutes } from '@/routes/vault'
 import { webhooksRoutes } from '@/routes/webhooks'
 import { internalWellKnownRoutes, wellKnownRoutes } from '@/routes/well-known'
 
-export { websocket } from 'hono/bun'
+export { websocket } from '@/lib/websocket'
 
 configureTurnRunner(agentRoutes)
 
@@ -94,10 +93,7 @@ app.use(
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   }),
 )
-// Capture every request as a PostHog `api_request` event. After cors so
-// preflights are visible to the skip filter; reads userId/teamId post-next.
-app.use('*', analyticsMiddleware)
-// Innermost, so request logs, spans and analytics record the 304 that is sent;
+// Innermost, so request logs and spans record the 304 that is sent;
 // still inside compression, so the tag hashes the uncompressed body.
 app.use('*', jsonEtag())
 
@@ -124,7 +120,7 @@ app.route('/teams', teamsRoutes)
 app.route('/invitations', invitationsRoutes)
 app.route('/agent/triggers', agentTriggersRoutes)
 app.route('/agent/reminders', agentRemindersRoutes)
-app.route('/agent', botImportRoutes)
+app.route('/agent', botImportRoutes.mount())
 app.route('/agent', agentRoutes.agent)
 
 app.route('/agent-journal', agentJournal)

@@ -41,7 +41,7 @@ test('the setting never builds the client before the app is ready, and toggles i
   analytics.setMainAnalyticsEnabled(true)
   assert.deepEqual(calls, [])
 
-  analytics.initMainAnalytics()
+  analytics.initMainAnalytics('9.8.7')
   assert.deepEqual(calls, ['construct'])
 
   analytics.setMainAnalyticsEnabled(false)
@@ -56,88 +56,94 @@ test('a client that is off at launch is never built, so nothing can be sent', as
 
   // What crash-reporter.ts passes for a self-hosted backend, or with the setting off.
   fresh.setMainAnalyticsEnabled(false)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   fresh.setAnalyticsUser('user-1', { email: 'someone@example.com' })
   fresh.captureMain('app_launched')
   fresh.captureMainException(new Error('boom'))
   assert.equal(calls.length, before)
 })
 
-// A fake key built at runtime, so no key-shaped literal sits in the source.
-const fakeKey = `sk-${'fake0123'.repeat(6)}`
-
 // A module instance of its own per test, as at a launch.
 const freshAnalytics = async (label: string) =>
   (await import(`./analytics.ts?case=${label}`)) as typeof Analytics
 
-test('an exception reaches PostHog with its message, stack and causes redacted', async () => {
-  const fresh = await freshAnalytics('redact')
+// Made-up content of the kind an error message quotes.
+const QUOTED =
+  'Command failed: cd /Users/fake-user/fake-project && deploy fake-host.example.test\n' +
+  '    at fake-host.example.test:443:1'
+
+// A fake key built at runtime, so no key-shaped literal sits in the source.
+const fakeKey = `sk-${'fake0123'.repeat(6)}`
+
+const everything = (error: unknown): string =>
+  error instanceof Error
+    ? `${error.name}\n${error.message}\n${error.stack}\n${everything(error.cause)}`
+    : ''
+
+test('an exception reaches PostHog with its type and frames, not what it quotes', async () => {
+  const fresh = await freshAnalytics('content')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
-  const root = new Error(`upstream said ${fakeKey}`)
-  const original = new TypeError(`Missing environment variable: \`${fakeKey}\``, { cause: root })
+  const original = new TypeError(QUOTED, { cause: new RangeError(QUOTED) })
 
   fresh.captureMainException(original, { kind: 'uncaught_exception' })
-  fresh.captureMainException(`plain rejection ${fakeKey}`, { kind: 'unhandled_rejection' })
+  fresh.captureMainException({ body: QUOTED }, { kind: 'unhandled_rejection' })
 
   assert.equal(exceptions.length, 2)
   const [sent, rejection] = exceptions as Error[]
 
   assert.equal(sent.name, 'TypeError')
-  assert.equal(sent.message, 'Missing environment variable: `[redacted_key]`')
-  assert.ok(!String(sent.stack).includes(fakeKey), String(sent.stack))
-  assert.match(String(sent.stack), /\n {4}at /, 'stack frames are kept')
-  assert.ok(!(sent.cause as Error).message.includes(fakeKey))
-  assert.ok(!String((sent.cause as Error).stack).includes(fakeKey))
-  assert.ok(!rejection.message.includes(fakeKey), rejection.message)
+  assert.equal((sent.cause as Error).name, 'RangeError')
+  assert.doesNotMatch(everything(sent), /fake/)
+  assert.match(String(sent.stack), /\n {4}at .*analytics\.test\.ts:\d+:\d+/)
+  assert.equal(rejection.message, 'Non-Error value thrown')
+  assert.doesNotMatch(everything(rejection), /fake/)
   // The caller's error is left as it was.
-  assert.ok(original.message.includes(fakeKey))
+  assert.equal(original.message, QUOTED)
 })
 
-test('package paths in stack frames survive redaction', async () => {
+test('stack frames name the file, not the folders it is installed under', async () => {
   const fresh = await freshAnalytics('frames')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
   const error = new Error('socket hang up')
-  const frame =
-    '    at get (/app/node_modules/.pnpm/posthog-node@5.1.0/node_modules/posthog-node/index.js:1:2)'
 
-  error.stack = `Error: socket hang up\n${frame}`
+  error.stack = [
+    'Error: socket hang up',
+    '    at get (file:///Users/Fake User/Applications/Nuphos.app/app.asar/main.js:1:2)',
+    '    at async C:\\Users\\fake-user\\AppData\\Local\\Nuphos\\main.js:3:4',
+    '    at send (/home/fake-user/nuphos/analytics.js:5:6)',
+    '    at paint (app://./assets/index.js:7:8)',
+    '    at run (\\\\fake-server\\fake-share\\app\\preload.js:9:10)',
+    '    at node:internal/process/task_queues:95:5',
+  ].join('\n')
   fresh.captureMainException(error)
 
-  assert.equal((exceptions[0] as Error).stack, `Error: socket hang up\n${frame}`)
+  assert.equal(
+    (exceptions[0] as Error).stack,
+    [
+      'Error',
+      '    at get (main.js:1:2)',
+      '    at async main.js:3:4',
+      '    at send (analytics.js:5:6)',
+      '    at paint (app://./assets/index.js:7:8)',
+      '    at run (preload.js:9:10)',
+      '    at node:internal/process/task_queues:95:5',
+    ].join('\n'),
+  )
 })
 
-test('a message line that looks like a frame is still redacted as message text', async () => {
-  const fresh = await freshAnalytics('frame-like-message')
-
-  fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
-  exceptions.length = 0
-
-  const email = 'alice@example.com'
-  const error = new Error(`request failed\n    at ${email} said hi`)
-
-  fresh.captureMainException(error)
-
-  const sent = exceptions[0] as Error
-
-  assert.ok(!String(sent.stack).includes(email), String(sent.stack))
-  assert.match(String(sent.stack), /\n {4}at \[redacted_email\] said hi\n/)
-  assert.match(String(sent.stack), /\n {4}at .*analytics\.test\.ts/, 'stack frames are kept')
-})
-
-test('an email address in a stack frame is redacted, a package version is not', async () => {
+test('an email address in a stack frame is redacted', async () => {
   const fresh = await freshAnalytics('frame-email')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
   const error = new Error('request failed')
@@ -154,14 +160,14 @@ test('an email address in a stack frame is redacted, a package version is not', 
 
   assert.ok(!stack.includes('someone@example.com'), stack)
   assert.ok(stack.includes('[redacted_email]'), stack)
-  assert.ok(stack.includes(pkg), stack)
+  assert.match(stack, /at get \(index\.js:3:4\)/)
 })
 
 test('the properties sent with an exception are redacted too', async () => {
   const fresh = await freshAnalytics('properties')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
   exceptionProperties.length = 0
 
   fresh.captureMainException(new Error('boom'), {
@@ -171,30 +177,45 @@ test('the properties sent with an exception are redacted too', async () => {
   })
 
   assert.deepEqual(exceptionProperties[0], {
+    current_version: '9.8.7',
     kind: 'uncaught_exception',
     detail: 'while loading [redacted_key]',
     attempt: 2,
   })
 })
 
-test('when the stack no longer holds the message, frames are found from the top', async () => {
-  const fresh = await freshAnalytics('message-not-found')
+test('every exception carries the app version', async () => {
+  const fresh = await freshAnalytics('version')
 
   fresh.setMainAnalyticsEnabled(true)
-  fresh.initMainAnalytics()
+  fresh.initMainAnalytics('9.8.7')
+  exceptionProperties.length = 0
+
+  fresh.captureMainException(new Error('boom'), { kind: 'uncaught_exception' })
+  fresh.captureMainException(new Error('boom'))
+
+  assert.deepEqual(exceptionProperties, [
+    { current_version: '9.8.7', kind: 'uncaught_exception' },
+    { current_version: '9.8.7' },
+  ])
+})
+
+test('a changed message or a stack that is not a string sends no lines', async () => {
+  const fresh = await freshAnalytics('odd-stacks')
+
+  fresh.setMainAnalyticsEnabled(true)
+  fresh.initMainAnalytics('9.8.7')
   exceptions.length = 0
 
-  const email = 'alice@example.com'
-  const error = new Error(`lookup failed for ${email}`)
+  const changed = new Error('first\n    at fake-secret (/fake/file.js:1:2)')
 
-  // The message is changed after the error was created, so the stack header
-  // still holds the old one and the new message is not found in the stack.
-  error.message = 'request timed out'
-  fresh.captureMainException(error)
+  assert.ok(changed.stack?.includes('fake-secret'))
+  changed.message = 'changed'
+  fresh.captureMainException(changed)
+  fresh.captureMainException(Object.assign(new Error('boom'), { stack: 42 }))
 
-  const stack = String((exceptions[0] as Error).stack)
-
-  assert.ok(!stack.includes(email), stack)
-  assert.ok(stack.startsWith('Error: request timed out\n'), stack)
-  assert.match(stack, /\n {4}at .*analytics\.test\.ts/, 'stack frames are kept')
+  assert.deepEqual(
+    (exceptions as Error[]).map((error) => error.stack),
+    ['Error', 'Error'],
+  )
 })

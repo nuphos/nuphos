@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { readBotBundle } from './archive'
 import { botBundleSchema, bundlePath } from './manifest'
+import { refusal } from './refusal.fixture'
 
 const manifest = () => ({
   format: 'nuphos-bot-bundle',
@@ -97,57 +98,87 @@ describe('independent Bot bundle admission', () => {
     'private-key.pem',
   ])('refuses unsafe path %s', async (path) => {
     expect(bundlePath(path)).toBe(false)
-    await expect(readBotBundle(bundle([[path, 'unsafe']]))).rejects.toThrow()
+    await refusal(readBotBundle(bundle([[path, 'unsafe']])))
   })
 
   test('refuses a ZIP over 100 MB, the most a Cloudflare-fronted server takes in one request', async () => {
-    await expect(readBotBundle(new Uint8Array(100_000_001))).rejects.toThrow('upload limit')
+    expect((await refusal(readBotBundle(new Uint8Array(100_000_001)))).message).toContain(
+      'upload limit',
+    )
   })
 
   test('does not refuse a ZIP of exactly 100 MB at the size check', async () => {
-    await expect(readBotBundle(new Uint8Array(100_000_000))).rejects.not.toThrow('upload limit')
+    expect((await refusal(readBotBundle(new Uint8Array(100_000_000)))).message).not.toContain(
+      'upload limit',
+    )
+  })
+
+  test('lets other work run between the entries of a large bundle', async () => {
+    const names = Array.from({ length: 50 }, (_, index) => `notes/${index}.md`)
+    const value = manifest()
+    const bot = { ...value.bots[0], files: names.map((path) => ({ path, destination: path })) }
+    const files = names.map((path): [string, string] => [path, 'Weekly notes.'])
+    let turns = 0
+    let parsing = true
+    const tick = () => {
+      turns++
+      if (parsing) setImmediate(tick)
+    }
+
+    setImmediate(tick)
+    await readBotBundle(bundle(files, { ...value, bots: [bot] }))
+    parsing = false
+
+    // One turn per entry while inflating, and one per scanned name and content.
+    expect(turns).toBeGreaterThanOrEqual(names.length * 3)
   })
 
   test('rejects links, encrypted archives and normalized duplicate paths', async () => {
     const files: [string, string][] = [['manifest.json', JSON.stringify(manifest())]]
 
-    await expect(readBotBundle(zip(files, { mode: 0xa1ff }))).rejects.toThrow('links')
-    await expect(readBotBundle(zip(files, { flags: 1 }))).rejects.toThrow('encryption')
+    expect((await refusal(readBotBundle(zip(files, { mode: 0xa1ff })))).message).toContain('links')
+    expect((await refusal(readBotBundle(zip(files, { flags: 1 })))).message).toContain('encryption')
     expect(
       (await readBotBundle(zip(files, { flags: 0x802, deflate: true }))).manifest.bots,
     ).toHaveLength(1)
-    await expect(readBotBundle(bundle([['Manifest.json', '{}']]))).rejects.toThrow('duplicate')
-    await expect(
-      readBotBundle(
-        bundle([
-          ['é.txt', 'a'],
-          ['e\u0301.txt', 'b'],
-        ]),
-      ),
-    ).rejects.toThrow('duplicate')
+    expect((await refusal(readBotBundle(bundle([['Manifest.json', '{}']])))).message).toContain(
+      'duplicate',
+    )
+    expect(
+      (
+        await refusal(
+          readBotBundle(
+            bundle([
+              ['é.txt', 'a'],
+              ['e\u0301.txt', 'b'],
+            ]),
+          ),
+        )
+      ).message,
+    ).toContain('duplicate')
   })
 
   test('checks CRC and does not trust the local header name', async () => {
     const damaged = bundle()
 
     damaged[45] = damaged[45]! ^ 1
-    await expect(readBotBundle(damaged)).rejects.toThrow('integrity')
+    expect((await refusal(readBotBundle(damaged))).message).toContain('integrity')
     const mismatch = bundle()
 
     mismatch[30] = 88
-    await expect(readBotBundle(mismatch)).rejects.toThrow('headers disagree')
+    expect((await refusal(readBotBundle(mismatch))).message).toContain('headers disagree')
   })
 
   test('rejects undeclared files and missing referenced files', async () => {
-    await expect(
-      readBotBundle(bundle([['notes.txt', 'do not silently carry me']])),
-    ).rejects.toThrow('undeclared')
+    expect(
+      (await refusal(readBotBundle(bundle([['notes.txt', 'do not silently carry me']])))).message,
+    ).toContain('undeclared')
     const value = {
       ...manifest(),
       bots: [{ ...manifest().bots[0], files: [{ path: 'files/plan.md', destination: 'plan.md' }] }],
     }
 
-    await expect(readBotBundle(bundle([], value))).rejects.toThrow('missing file')
+    expect((await refusal(readBotBundle(bundle([], value)))).message).toContain('missing file')
     expect(
       (await readBotBundle(bundle([['files/plan.md', '# Plan']], value))).files.has(
         'files/plan.md',
@@ -162,7 +193,9 @@ describe('independent Bot bundle admission', () => {
       fake.replace('g', '\\u0067'),
     )
 
-    await expect(readBotBundle(zip([['manifest.json', escaped]]))).rejects.toThrow('secret-bearing')
+    expect((await refusal(readBotBundle(zip([['manifest.json', escaped]])))).message).toContain(
+      'secret-bearing',
+    )
     const value = {
       ...manifest(),
       bots: [
@@ -170,14 +203,14 @@ describe('independent Bot bundle admission', () => {
       ],
     }
 
-    await expect(readBotBundle(bundle([['files/notes.md', fake]], value))).rejects.toThrow(
-      'secret-bearing',
-    )
+    expect(
+      (await refusal(readBotBundle(bundle([['files/notes.md', fake]], value)))).message,
+    ).toContain('secret-bearing')
     const withComment = bundle([])
     const comment = Buffer.from(fake)
 
     withComment.writeUInt16LE(comment.length, withComment.length - 2)
-    await expect(readBotBundle(Buffer.concat([withComment, comment]))).rejects.toThrow(
+    expect((await refusal(readBotBundle(Buffer.concat([withComment, comment])))).message).toContain(
       'secret-bearing',
     )
   })
@@ -201,23 +234,44 @@ describe('independent Bot bundle admission', () => {
     const key = `OPENAI_API_KEY=sk-proj-${'a1B2'.repeat(8)}`
     const inline = { ...manifest(), bots: [{ ...manifest().bots[0], instructions: key }] }
 
-    await expect(readBotBundle(zip([['manifest.json', JSON.stringify(inline)]]))).rejects.toThrow(
-      'secret-bearing',
-    )
+    expect(
+      (await refusal(readBotBundle(zip([['manifest.json', JSON.stringify(inline)]])))).message,
+    ).toContain('secret-bearing')
     const value = {
       ...manifest(),
       bots: [{ ...manifest().bots[0], files: [{ path: 'files/run.sh', destination: 'run.sh' }] }],
     }
 
-    await expect(
-      readBotBundle(bundle([['files/run.sh', `deploy --token ${'x9Y8'.repeat(6)}`]], value)),
-    ).rejects.toThrow('secret-bearing')
+    expect(
+      (
+        await refusal(
+          readBotBundle(bundle([['files/run.sh', `deploy --token ${'x9Y8'.repeat(6)}`]], value)),
+        )
+      ).message,
+    ).toContain('secret-bearing')
   })
 
+  test('reads a large skill file quickly', async () => {
+    const value = manifest()
+    const skills = [{ key: 'demo', directory: 'skills/demo' }]
+    const input = bundle([['skills/demo/SKILL.md', 'token'.repeat(40_000)]], {
+      ...value,
+      bots: [{ ...value.bots[0], skills }],
+    })
+    const started = performance.now()
+
+    await readBotBundle(input)
+    expect(performance.now() - started).toBeLessThan(1500)
+  }, 30_000)
+
   test('rejects highly expanding ZIP data before inflation', async () => {
-    await expect(
-      readBotBundle(zip([['manifest.json', 'a'.repeat(100_000)]], { deflate: true })),
-    ).rejects.toThrow('ratio')
+    expect(
+      (
+        await refusal(
+          readBotBundle(zip([['manifest.json', 'a'.repeat(100_000)]], { deflate: true })),
+        )
+      ).message,
+    ).toContain('ratio')
   })
 
   test('validates keys, chat membership, versions and schedule timezones', async () => {
@@ -275,7 +329,5 @@ test('template bundles preserve complete skill packages and require all referenc
 
   expect(bundle.files.has('skills/research/references/guide.md')).toBe(true)
   expect(bundle.files.has('skills/research/scripts/research.ts')).toBe(true)
-  await expect(
-    readBotBundle(zip(files.filter(([path]) => !path.endsWith('SKILL.md')))),
-  ).rejects.toThrow()
+  await refusal(readBotBundle(zip(files.filter(([path]) => !path.endsWith('SKILL.md')))))
 })

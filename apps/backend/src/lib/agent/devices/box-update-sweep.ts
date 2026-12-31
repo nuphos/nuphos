@@ -5,7 +5,6 @@
 // Box stays paused.
 
 import { config } from '@/config'
-import { agentBusy, hostAgents } from '@/lib/claude-code-preview/computer-update'
 import {
   newerRuntimeVersion,
   stableRuntimeVersion,
@@ -13,7 +12,7 @@ import {
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
 
-import { runningBoxes } from './box-free-sweep'
+import { hostBusy, runningBoxes } from './box-free-sweep'
 import { runOnBox } from './box-instabox'
 import { BOX_UPDATE_COMMAND, downloadEnv, requireBackendUrl } from './box-instabox-client'
 import { markBoxUpdateStarted } from './box-updating'
@@ -46,12 +45,7 @@ const tried = new Set<string>()
 export const boxUpdateSweepDeps: UpdateSweepDeps = {
   running: runningBoxes,
   presence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
-  busy: async (teamId, box, status) => {
-    for (const id of hostAgents(box, status))
-      if (await agentBusy(teamId, id, box.userId)) return true
-
-    return false
-  },
+  busy: hostBusy,
   claim: async (deviceId, version) => {
     const key = `agent:box-auto-update:${deviceId}:${version}`
 

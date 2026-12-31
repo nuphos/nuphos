@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { Hono } from 'hono'
 
 import { visibleBindings } from '@/lib/byos/access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import {
   buildAuthorizeUrl,
   getAccessTokenWithExpiry,
@@ -25,11 +25,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { asanaPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables, AsanaAccountVariables } from '@/middleware/auth'
 import type { AsanaAccountBinding } from '@/models'
 
-export const asanaAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/asana-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // `default` grants the app the full set of permissions the authorising user
 // holds — read/write access to their workspaces, projects, tasks and users.
@@ -50,7 +54,7 @@ export function publicView(b: AsanaAccountBinding) {
   }
 }
 
-asanaAccountsRoutes.get('/', async (c) => {
+router.handle('teams.asanaAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -62,75 +66,91 @@ asanaAccountsRoutes.get('/', async (c) => {
   })
 })
 
-asanaAccountsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  if (!isAsanaConfigured()) {
-    throw new AppError(
-      503,
-      'asana_oauth_not_configured',
-      'Asana OAuth is not configured on the server (set ASANA_OAUTH_CLIENT_ID/SECRET, ASANA_OAUTH_SETUP_REDIRECT, ASANA_TOKEN_ENCRYPTION_KEY)',
-    )
-  }
-  const credentials = getDefaultClientCredentials()
-  const setupRedirect = getSetupRedirect()
+router.handle(
+  'teams.asanaAccounts.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    if (!isAsanaConfigured()) {
+      throw new AppError(
+        503,
+        'asana_oauth_not_configured',
+        'Asana OAuth is not configured on the server (set ASANA_OAUTH_CLIENT_ID/SECRET, ASANA_OAUTH_SETUP_REDIRECT, ASANA_TOKEN_ENCRYPTION_KEY)',
+      )
+    }
+    const credentials = getDefaultClientCredentials()
+    const setupRedirect = getSetupRedirect()
 
-  if (!credentials || !setupRedirect) {
-    throw new AppError(503, 'asana_oauth_not_configured', 'Asana OAuth is not fully configured')
-  }
+    if (!credentials || !setupRedirect) {
+      throw new AppError(503, 'asana_oauth_not_configured', 'Asana OAuth is not fully configured')
+    }
 
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const requesterUserId = c.get('userId')
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const requesterUserId = c.get('userId')
 
-  const state = crypto.randomBytes(24).toString('hex')
-  const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
+    const state = crypto.randomBytes(24).toString('hex')
+    const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
 
-  await asanaPendingOAuth().insertOne({
-    ...(await requestedBindingShare(c)),
-    _id: state,
-    teamId,
-    requesterUserId,
-    expiresAt,
-  })
+    await asanaPendingOAuth().insertOne({
+      ...(await requestedBindingShare(c)),
+      _id: state,
+      teamId,
+      requesterUserId,
+      expiresAt,
+    })
 
-  const authorizeUrl = buildAuthorizeUrl({
-    clientId: credentials.clientId,
-    redirectUri: setupRedirect,
-    state,
-    scope: DEFAULT_SCOPE,
-  })
+    const authorizeUrl = buildAuthorizeUrl({
+      clientId: credentials.clientId,
+      redirectUri: setupRedirect,
+      state,
+      scope: DEFAULT_SCOPE,
+    })
 
-  return c.json({
-    authorizeUrl,
-    state,
-    expiresAt: expiresAt.toISOString(),
-  })
-})
+    return c.json({
+      authorizeUrl,
+      state,
+      expiresAt: expiresAt.toISOString(),
+    })
+  },
+)
 
-asanaAccountsRoutes.delete('/start-oauth/:state', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  // Allow the desktop to cancel a pending grant if the user closes the dialog
-  // before authorising in the browser. Idempotent.
-  const state = c.req.param('state')
+router.handle(
+  'teams.asanaAccounts.startOauth.delete',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    // Allow the desktop to cancel a pending grant if the user closes the dialog
+    // before authorising in the browser. Idempotent.
+    const state = c.req.param('state')
 
-  if (!state || !/^[a-f0-9]{1,128}$/i.test(state)) {
-    throw new AppError(400, 'invalid_state', 'Invalid state token')
-  }
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    if (!state || !/^[a-f0-9]{1,128}$/i.test(state)) {
+      throw new AppError(400, 'invalid_state', 'Invalid state token')
+    }
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
 
-  await asanaPendingOAuth().deleteOne({ _id: state, teamId })
+    await asanaPendingOAuth().deleteOne({ _id: state, teamId })
 
-  return c.body(null, 204)
-})
+    return c.body(null, 204)
+  },
+)
 
-const bindingScoped = new Hono<{ Variables: AsanaAccountVariables }>()
+const bindingRouter = createRouter(
+  '/teams/:teamId/asana-accounts/:bindingId',
+  new Hono<{ Variables: AsanaAccountVariables }>(),
+)
 
-bindingScoped.use('*', requireAsanaAccount())
-registerBindingAccessRoutes(bindingScoped, 'asanaAccounts', (c) => c.get('asanaBinding'))
+bindingRouter.use(requireAsanaAccount())
+handleBindingAccess(
+  bindingRouter,
+  { get: 'teams.asanaAccounts.access.list', put: 'teams.asanaAccounts.access.put' },
+  'asanaAccounts',
+  (c) => c.get('asanaBinding'),
+)
 
-bindingScoped.get('/', (c) => {
+bindingRouter.handle('teams.asanaAccounts.get', (c) => {
   return c.json(publicView(c.get('asanaBinding')))
 })
 
-bindingScoped.delete(
-  '/',
+bindingRouter.handle(
+  'teams.asanaAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('asanaAccess'),
   async (c) => {
@@ -167,27 +187,33 @@ bindingScoped.delete(
 // exchanges its NUPHOS_TOKEN for a fresh (auto-refreshed) Asana access token and
 // calls app.asana.com/api/1.0 directly. Gated by the per-binding member
 // allow-list.
-bindingScoped.get('/credentials', requireAsanaMemberAccess(), async (c) => {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const binding = c.get('asanaBinding')
-  const { token, expiresAt } = await getAccessTokenWithExpiry(teamId, binding)
+bindingRouter.handle(
+  'teams.asanaAccounts.credentials.list',
+  requireAsanaMemberAccess(),
+  async (c) => {
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const binding = c.get('asanaBinding')
+    const { token, expiresAt } = await getAccessTokenWithExpiry(teamId, binding)
 
-  if (expiresAt) c.header('X-Credentials-Expires-At', expiresAt.toISOString())
-  // A reusable bearer token over GET must never be cached by intermediaries.
-  c.header('Cache-Control', 'no-store, private')
-  c.header('Pragma', 'no-cache')
+    if (expiresAt) c.header('X-Credentials-Expires-At', expiresAt.toISOString())
+    // A reusable bearer token over GET must never be cached by intermediaries.
+    c.header('Cache-Control', 'no-store, private')
+    c.header('Pragma', 'no-cache')
 
-  return c.json({
-    bindingId: binding.id.toHexString(),
-    accountGid: binding.accountGid,
-    accountName: binding.accountName,
-    accountEmail: binding.accountEmail,
-    apiBaseUrl: ASANA_API_BASE_URL,
-    scope: binding.scope,
-    accessToken: token,
-    expiresAt: expiresAt?.toISOString() ?? null,
-    authType: 'oauth_bearer',
-  })
-})
+    return c.json({
+      bindingId: binding.id.toHexString(),
+      accountGid: binding.accountGid,
+      accountName: binding.accountName,
+      accountEmail: binding.accountEmail,
+      apiBaseUrl: ASANA_API_BASE_URL,
+      scope: binding.scope,
+      accessToken: token,
+      expiresAt: expiresAt?.toISOString() ?? null,
+      authType: 'oauth_bearer',
+    })
+  },
+)
 
-asanaAccountsRoutes.route('/:bindingId', bindingScoped)
+router.include(bindingRouter)
+
+export const asanaAccountsRoutes = router.mount()

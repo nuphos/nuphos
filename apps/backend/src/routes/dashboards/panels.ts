@@ -27,11 +27,13 @@ import { cadenceSchema } from './dashboards'
 import { assertNoEmbeddedKey } from './panel-code'
 import { appendScriptVersion, serializePanel, serializeSnapshot } from './serialize'
 
+import type { DashboardsArea, DashboardsRouter } from './router'
 import type { AgentCredentialAccess } from '@/lib/agent/db'
 import type { AgentRef } from '@/lib/agents/identity'
-import type { TeamAuthVariables } from '@/middleware/auth'
 import type { NuphosDashboard, DashboardPanel, DashboardPanelScriptVersion } from '@/models'
-import type { Hono } from 'hono'
+
+/** How often a save is applied again when other saves of the panel come first. */
+const MAX_SAVE_TRIES = 3
 
 const panelKindSchema = z.enum(['chart', 'scalar', 'table'])
 
@@ -94,10 +96,8 @@ const updatePanelSchema = z.object({
 
 const snapshotListSchema = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) })
 
-export function registerDashboardPanelRoutes(
-  nuphosDashboardsRoutes: Hono<{ Variables: TeamAuthVariables }>,
-): void {
-  nuphosDashboardsRoutes.post('/:dashboardId/panels', zv('json', createPanelSchema), async (c) => {
+export function registerDashboardPanelRoutes(router: DashboardsRouter, area: DashboardsArea): void {
+  router.handle(`teams.${area}.panels.create`, zv('json', createPanelSchema), async (c) => {
     const { teamId, dashboard } = await loadDashboard(
       c.get('teamId'),
       c.req.param('dashboardId'),
@@ -151,10 +151,9 @@ export function registerDashboardPanelRoutes(
     return c.json(serializePanel(doc, { ...dashboard, ...cadence }, snapshot, null, true), 201)
   })
 
-  nuphosDashboardsRoutes.put(
-    '/:dashboardId/panels/:panelId',
-    zv('json', updatePanelSchema),
-    async (c) => {
+  router.handle(`teams.${area}.panels.put`, zv('json', updatePanelSchema), async (c) => {
+    const input = c.req.valid('json')
+    const save = async () => {
       const { teamId, dashboard, panel } = await loadPanel(
         c.get('teamId'),
         c.req.param('dashboardId'),
@@ -162,10 +161,10 @@ export function registerDashboardPanelRoutes(
         viewerOf(c),
         'edit',
       )
-      const input = c.req.valid('json')
 
       if (input.code !== undefined) await assertNoEmbeddedKey(input.code)
-      const now = new Date()
+      // Later than the save it builds on, also within the same millisecond.
+      const now = new Date(Math.max(Date.now(), panel.updatedAt.getTime() + 1))
       const set: Partial<DashboardPanel> = { updatedAt: now }
       const unset: Record<string, ''> = {}
 
@@ -197,34 +196,41 @@ export function registerDashboardPanelRoutes(
         }
       }
 
+      // Update the panel only as it was read, so a concurrent save is not undone.
       const updated = await dashboardPanels().findOneAndUpdate(
-        { _id: panel._id, teamId },
+        { _id: panel._id, teamId, updatedAt: panel.updatedAt },
         Object.keys(unset).length ? { $set: set, $unset: unset } : { $set: set },
         { returnDocument: 'after' },
       )
 
-      if (!updated) throw new AppError(404, 'panel_not_found', 'Panel not found')
-      const scheduled = await setDashboardCadence(dashboard, input.cadence)
-      const [snapshots, successfulSnapshots] = await Promise.all([
-        resolvePanelSnapshots(teamId, dashboard, [updated]),
-        resolveLastSuccessfulPanelSnapshots(teamId, [updated]),
-      ])
+      return updated && { teamId, dashboard, updated }
+    }
+    let saved = await save()
 
-      const panelId = updated._id.toHexString()
+    // Another save came first: apply this one to the panel as it is now.
+    for (let tries = 1; !saved && tries < MAX_SAVE_TRIES; tries++) saved = await save()
+    if (!saved) throw new AppError(409, 'panel_conflict', 'The panel kept changing. Save again.')
+    const { teamId, dashboard, updated } = saved
+    const scheduled = await setDashboardCadence(dashboard, input.cadence)
+    const [snapshots, successfulSnapshots] = await Promise.all([
+      resolvePanelSnapshots(teamId, dashboard, [updated]),
+      resolveLastSuccessfulPanelSnapshots(teamId, [updated]),
+    ])
 
-      return c.json(
-        serializePanel(
-          updated,
-          scheduled,
-          snapshots.get(panelId) ?? null,
-          successfulSnapshots.get(panelId) ?? null,
-          true,
-        ),
-      )
-    },
-  )
+    const panelId = updated._id.toHexString()
 
-  nuphosDashboardsRoutes.delete('/:dashboardId/panels/:panelId', async (c) => {
+    return c.json(
+      serializePanel(
+        updated,
+        scheduled,
+        snapshots.get(panelId) ?? null,
+        successfulSnapshots.get(panelId) ?? null,
+        true,
+      ),
+    )
+  })
+
+  router.handle(`teams.${area}.panels.delete`, async (c) => {
     const { teamId, panel } = await loadPanel(
       c.get('teamId'),
       c.req.param('dashboardId'),
@@ -246,8 +252,8 @@ export function registerDashboardPanelRoutes(
     return c.body(null, 204)
   })
 
-  nuphosDashboardsRoutes.get(
-    '/:dashboardId/panels/:panelId/snapshots',
+  router.handle(
+    `teams.${area}.panels.snapshots.list`,
     zv('query', snapshotListSchema),
     async (c) => {
       const { teamId, panel } = await loadPanel(
@@ -268,7 +274,7 @@ export function registerDashboardPanelRoutes(
     },
   )
 
-  nuphosDashboardsRoutes.get('/:dashboardId/panels/:panelId/snapshots/:snapshotId', async (c) => {
+  router.handle(`teams.${area}.panels.snapshots.get`, async (c) => {
     const { teamId, panel } = await loadPanel(
       c.get('teamId'),
       c.req.param('dashboardId'),

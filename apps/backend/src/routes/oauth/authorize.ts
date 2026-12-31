@@ -1,11 +1,13 @@
 import { getCookie } from 'hono/cookie'
 
-import { authenticateUserFromCookies } from '@/lib/cookie-auth'
+import { authenticateFromCookies } from '@/lib/cookie-auth'
 import { requestEmailOtp, verifyEmailOtp } from '@/lib/email-otp'
 import { AppError } from '@/lib/errors'
+import { signInTime } from '@/lib/identity/auth'
 import { isMfaEnabled } from '@/lib/identity/mfa'
 import { createMfaChallenge, verifyMfaChallenge } from '@/lib/identity/mfa-challenge'
 import { FIRST_TOUCH_COOKIE, recordSignupSource } from '@/lib/identity/signup-source'
+import { isRecentlyVerified } from '@/lib/identity/step-up'
 import { clientIp, signInSource } from '@/lib/request-origin'
 import { getClient, issueAuthCode } from '@/lib/oauth/store'
 import { signConsentToken, verifyConsentToken } from '@/lib/oauth/tokens'
@@ -14,11 +16,12 @@ import { consentPage, mfaPage, oneClickConsentPage } from '@/routes/oauth/consen
 import { CONSENT_TOKEN_TTL_SEC, consentPageHeaders, escapeHtml } from '@/routes/oauth/shared'
 
 import type { NuphosUser } from '@/lib/identity/types'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
+import type { BlankEnv } from 'hono/types'
 
-export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
+export function registerOauthAuthorizeRoutes(router: Router<'/oauth', BlankEnv>) {
   // GET /oauth/authorize — render consent + login.
-  oauthRoutes.get('/authorize', async (c) => {
+  router.handle('oauth.authorize.list', async (c) => {
     const q = c.req.query()
     const validation = await validateAuthorize({
       responseType: q.response_type ?? '',
@@ -55,7 +58,7 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
     // A browser that already carries a valid Nuphos session skips the OTP and
     // gets a one-click Authorize button. `prompt=login` forces the login form.
     if (c.req.query('prompt') !== 'login') {
-      const cookieUser = await authenticateUserFromCookies(c.req.header('Cookie'))
+      const cookieUser = (await authenticateFromCookies(c.req.header('Cookie')))?.user
 
       if (cookieUser) {
         return c.html(
@@ -76,7 +79,7 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
   })
 
   // POST /oauth/authorize/email — send the OTP to the entered address.
-  oauthRoutes.post('/authorize/email', async (c) => {
+  router.handle('oauth.authorize.email.create', async (c) => {
     const body = (await c.req.json().catch(() => null)) as { email?: unknown } | null
     const email = typeof body?.email === 'string' ? body.email : ''
 
@@ -92,7 +95,10 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
   })
 
   // POST /oauth/authorize — verify OTP, mint the code, redirect back.
-  oauthRoutes.post('/authorize', async (c) => {
+  router.handle('oauth.authorize.create', async (c) => {
+    // Taken before anything about the person is checked, so a sign-out
+    // everywhere that happens meanwhile is later than the grant.
+    const approvedAt = new Date()
     const form = await c.req.parseBody()
     const get = (k: string) => (typeof form[k] === 'string' ? (form[k] as string) : '')
 
@@ -126,17 +132,19 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
       )
     }
 
+    // For a challenge made below: dated before either first factor is checked.
+    const signedInAt = signInTime()
     let userId: string
     const consentToken = get('consent_token')
 
     if (consentToken) {
       // Cookie-session consent: re-authenticate the cookie and check the CSRF
       // token binds to this user + client and hasn't expired.
-      const cookieUser = await authenticateUserFromCookies(c.req.header('Cookie'))
+      const identity = await authenticateFromCookies(c.req.header('Cookie'))
 
       if (
-        !cookieUser ||
-        !verifyConsentToken(consentToken, cookieUser.id, validation.params.clientId)
+        !identity ||
+        !verifyConsentToken(consentToken, identity.user.id, validation.params.clientId)
       ) {
         const client = await getClient(validation.params.clientId)
 
@@ -148,9 +156,21 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
           400,
         )
       }
-      userId = cookieUser.id
+      // A grant outlives the session, so it needs a recent check like a new token does.
+      if (!(await isRecentlyVerified(identity.user.id, identity.sessionId))) {
+        const client = await getClient(validation.params.clientId)
+
+        return c.html(
+          mfaPage(validation.params, {
+            clientName: client?.clientName ?? null,
+            mfaToken: await createMfaChallenge(identity.user.id, false, signedInAt),
+          }),
+        )
+      }
+      userId = identity.user.id
     } else if (get('mfa_token')) {
-      // The second step of an email sign-in, as POST /auth/mfa/verify is for the app.
+      // The second step of an email sign-in, as POST /auth/mfa/verify is for the app,
+      // or of a one-click consent from a session not verified recently.
       const mfaToken = get('mfa_token')
 
       try {
@@ -196,7 +216,7 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
         return c.html(
           mfaPage(validation.params, {
             clientName: client?.clientName ?? null,
-            mfaToken: await createMfaChallenge(user.id),
+            mfaToken: await createMfaChallenge(user.id, false, signedInAt),
           }),
         )
       }
@@ -210,6 +230,7 @@ export function registerOauthAuthorizeRoutes(oauthRoutes: Hono) {
       codeChallenge: validation.params.codeChallenge,
       scope: validation.params.scope,
       resource: validation.params.resource,
+      approvedAt,
     })
 
     const url = new URL(validation.params.redirectUri)

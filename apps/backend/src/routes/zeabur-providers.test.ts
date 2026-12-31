@@ -9,7 +9,7 @@ import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { ZeaburProviderBinding } from '@/models'
 
 const teamId = new ObjectId()
@@ -18,6 +18,7 @@ const shared = { zeaburId: 'shared-team', kind: 'team' as const, name: 'Zeabur I
 let bindings: ZeaburProviderBinding[] = []
 let teamRole: TeamAuthVariables['teamRole'] = 'ADMINISTRATOR'
 let writes = 0
+let updates: unknown[][] = []
 let decrypted: string[] = []
 
 function binding(identities: ZeaburProviderBinding['identities'], tokenSource: string) {
@@ -45,10 +46,11 @@ function source(index: number) {
 useModels({
   teamByosBindings: () => ({
     findOne: () => ({ _id: teamId, zeaburProviders: bindings }),
-    updateOne: () => {
+    updateOne: (...args: unknown[]) => {
       writes += 1
+      updates.push(args)
 
-      return { modifiedCount: 1 }
+      return { matchedCount: 1, modifiedCount: 1 }
     },
   }),
   // The member's own Personal Credentials are listed with the options; none here.
@@ -59,6 +61,14 @@ useByosAccount({
   syncZeaburProviderBindings: () => bindings,
 })
 useByosSecrets({
+  encryptZeaburToken: (token) => ({
+    v: 1,
+    alg: 'A256GCM',
+    keyId: 'test',
+    iv: '',
+    authTag: '',
+    ciphertext: token,
+  }),
   decryptZeaburToken: (encrypted) => {
     decrypted.push(encrypted.ciphertext)
 
@@ -74,8 +84,9 @@ const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.onError(errorHandler)
 app.use('*', async (c, next) => {
-  c.set('teamId', teamId.toHexString())
+  c.set('teamId', teamId.toHexString() as VerifiedTeamId)
   c.set('teamRole', teamRole)
+  c.set('userId', userId)
   await next()
 })
 app.route('/', zeaburProvidersRoutes)
@@ -101,6 +112,7 @@ beforeEach(() => {
     binding([{ zeaburId: 'user-c', kind: 'user', name: 'Can' }, shared], 'third'),
   ]
   writes = 0
+  updates = []
   decrypted = []
 })
 test('GET and credential inventory expose the same five unique remote identities', async () => {
@@ -164,6 +176,25 @@ test('single-binding POST projection is compatible and unknown credentials remai
 })
 
 for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
+  test(`${role} listing through a shared connector follows the credential roles`, async () => {
+    teamRole = role
+    const realFetch = globalThis.fetch
+
+    globalThis.fetch = (async () => Response.json({ data: {} })) as unknown as typeof fetch
+    try {
+      for (const list of ['projects', 'servers']) {
+        const res = await app.request(`/shared-team/${list}`)
+
+        expect(res.status).toBe(role === 'VIEWER' ? 403 : 200)
+      }
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    if (role === 'VIEWER') expect(decrypted).toEqual([])
+  })
+}
+
+for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
   test(`${role} credential use is separate from connector management`, async () => {
     teamRole = role
     const credentials = await app.request('/shared-team/credentials')
@@ -182,5 +213,95 @@ for (const role of ['ADMINISTRATOR', 'EDITOR', 'VIEWER'] as const) {
       ).toBe(403)
       expect(writes).toBe(0)
     }
+  })
+}
+
+test('disconnecting one identity removes the whole connection, so a sync cannot bring it back', async () => {
+  const id = source(1).id
+
+  expect((await app.request('/design-team', { method: 'DELETE' })).status).toBe(204)
+  expect(updates).toHaveLength(1)
+  expect(updates[0]?.[1]).toMatchObject({ $pull: { zeaburProviders: { id } } })
+})
+
+const other = new ObjectId().toHexString()
+
+function personalTo(owner: string) {
+  return { memberAllowList: [owner], ownerUserId: owner, updatedAt: new Date(), updatedBy: owner }
+}
+
+function json(method: string, body: unknown) {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+test("another member's personal connection is neither listed, used nor removed", async () => {
+  bindings = [binding([shared], 'theirs')]
+  source(0).access = personalTo(other)
+
+  expect(await readProviders(await app.request('/'))).toEqual([])
+  expect((await getAgentCredentialOptions(teamId.toHexString(), userId)).zeaburProviders).toEqual(
+    [],
+  )
+  for (const path of ['credentials', 'projects', 'servers', 'access']) {
+    expect((await app.request(`/shared-team/${path}`)).status).toBe(404)
+  }
+  expect((await app.request('/shared-team', { method: 'DELETE' })).status).toBe(404)
+  expect(decrypted).toEqual([])
+  expect(writes).toBe(0)
+})
+
+test('the owner of a personal connection uses it ahead of a shared one', async () => {
+  bindings = [binding([shared], 'team'), binding([shared], 'mine')]
+  source(1).access = personalTo(userId)
+
+  expect(await (await app.request('/shared-team/credentials')).json()).toMatchObject({
+    token: 'test-token-mine',
+  })
+  expect((await readProviders(await app.request('/')))[0]?.providerId).toBe(
+    source(1).id.toHexString(),
+  )
+})
+
+test('only the owner switches a connection between personal and shared', async () => {
+  bindings = [binding([shared], 'mine')]
+  source(0).access = personalTo(userId)
+  const share = json('PUT', { memberAllowList: ['*'] })
+  const shown = await app.request('/shared-team/access')
+
+  expect(await shown.json()).toMatchObject({ ownerUserId: userId, memberAllowList: [userId] })
+  expect((await app.request('/shared-team/access', share)).status).toBe(200)
+  expect(JSON.stringify(updates[0])).toContain('zeaburProviders.$.access')
+
+  writes = 0
+  delete source(0).access
+  expect((await app.request('/shared-team/access', share)).status).toBe(403)
+  expect(writes).toBe(0)
+})
+
+for (const [share, list] of [
+  [undefined, [userId]],
+  [{ mode: 'private' }, [userId]],
+  [{ mode: 'team' }, ['*']],
+] as const) {
+  test(`a new connection shared as ${share?.mode ?? 'nothing named'}`, async () => {
+    const realFetch = globalThis.fetch
+
+    globalThis.fetch = (async () =>
+      Response.json({
+        data: { me: { _id: 'fixture-user', name: 'Fixture' }, teams: [] },
+      })) as unknown as typeof fetch
+    try {
+      const response = await app.request('/', json('POST', { token: 'fixture-token', share }))
+
+      expect(response.status).toBe(201)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    const pushed = updates.at(-1)?.[1] as { $push: { zeaburProviders: ZeaburProviderBinding } }
+
+    expect(pushed.$push.zeaburProviders.access).toMatchObject({
+      ownerUserId: userId,
+      memberAllowList: [...list],
+    })
   })
 }

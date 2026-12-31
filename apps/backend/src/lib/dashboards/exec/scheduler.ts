@@ -287,12 +287,3 @@ async function failSnapshot(run: Pick<Run, 'snapshot' | 'leaseId'>, err: unknown
     },
   )
 }
-
-export async function recoverDashboardPanelExecutions(): Promise<void> {
-  for await (const snapshot of dashboardPanelSnapshots().find(
-    { status: 'running' },
-    { projection: { _id: 1 } },
-  )) {
-    queueSnapshot(snapshot._id)
-  }
-}

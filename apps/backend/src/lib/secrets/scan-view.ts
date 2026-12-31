@@ -6,6 +6,7 @@
 
 const HIDDEN_TEST = /[\p{Cf}\u00AD\p{Variation_Selector}]/u
 const HIDDEN_ALL = /[\p{Cf}\u00AD\p{Variation_Selector}]/gu
+const BLANK_RUN = /[\s\p{Cf}\u00AD\p{Variation_Selector}]{2,}/gu
 
 type Bounds = readonly [number, number]
 
@@ -14,6 +15,20 @@ export type ScanView = {
   text: string
   /** Maps a range in `text` to the same range of the original, covering any hidden characters inside it. */
   toOriginal: (range: Bounds) => Bounds
+}
+
+/** `text` with each run of spaces and invisible characters cut to one of each kind it has. */
+export function shortenBlanks(text: string): string {
+  return text.replace(BLANK_RUN, (run) => {
+    const hidden = HIDDEN_TEST.exec(run)?.[0] ?? ''
+
+    return (withoutHidden(run)[0] ?? '') + hidden
+  })
+}
+
+/** `text` without its invisible characters. */
+export function withoutHidden(text: string): string {
+  return scanView(text)?.text ?? text
 }
 
 /** A view of `text` without invisible format characters, or null when it has none. */

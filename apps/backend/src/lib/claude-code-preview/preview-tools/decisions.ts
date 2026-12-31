@@ -7,15 +7,16 @@
 // never parks on an answer that is not coming.
 import { randomUUID } from 'node:crypto'
 
+import { ownCredentialsUsable } from '@/lib/agent/credential-asks'
 import { addInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityLink } from '@/lib/agent/entity-link'
+import { secretFieldsOf, withoutSecretCard } from '@/lib/agent/tools-skilled/decision-secrets'
 import {
   createUserDecisionTools,
   withQuestionsInBody,
   isConnectableProvider,
   cardProblem,
 } from '@/lib/agent/tools-skilled/decision-tools'
-import { secretFieldsOf, withoutSecretCard } from '@/lib/agent/tools-skilled/decision-secrets'
 import { createLocalTools } from '@/lib/agent/tools-skilled/local-tools'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError, logEvent } from '@/lib/observability'
@@ -25,16 +26,17 @@ import { registerPreviewWait } from '../decision-waiter'
 import { previewRunStreamId, publishPreviewFrame } from '../run-frame-bridge'
 
 import { presentedByRuntime, toolInputJsonSchema } from './ai-sdk-adapter'
-import { CLIENT_TOOL_INSTRUCTION, CLIENT_TOOL_UNREACHABLE_INSTRUCTION } from './decision-specs'
 import {
   aboutRefs,
   askInChannel,
   checkedCall,
   followUpHandler,
+  inFullAccess,
   isRequestFollowUp,
   questionFiles,
   requestOwner,
 } from './decision-requests'
+import { CLIENT_TOOL_INSTRUCTION, CLIENT_TOOL_UNREACHABLE_INSTRUCTION } from './decision-specs'
 import { awaitDecisionOnce } from './decision-wait'
 
 import type { PreviewClientToolCall, PreviewWaitKind } from '../decision-waiter'
@@ -153,6 +155,20 @@ function requestHandler(
     const target = cardProblem(args)
 
     if (target) return toolError(target)
+    if (args.category === 'approval' && (await inFullAccess(ctx)))
+      return toolResult({
+        status: 'approval_not_needed',
+        instruction:
+          'This conversation has Full Access: no approval is needed and no card was opened. Go ahead now.',
+      })
+    const own = args.category === 'integration' ? (args.credentials as CredentialRef[]) : undefined
+
+    // No card: nothing the user could do on it would answer it.
+    if (own && (await ownCredentialsUsable(ctx.sessionId, own)))
+      return toolError(
+        'Not asked: this conversation already has the credential you named selected and connected. ' +
+          "Call list_credentials and use it; your own credential only works in the conversation owner's turns. If calls with it keep failing, tell the user to sign in to it again under Connectors.",
+      )
     const about = await aboutRefs(ctx, args.about)
 
     if (typeof about === 'string') return toolError(about)
@@ -167,7 +183,7 @@ function requestHandler(
 
     if (typeof desktop === 'string') return toolError(desktop)
 
-    return presentedByRuntime(options.publish, ctx, REQUEST, shown, async (toolCallId) => {
+    return presentedByRuntime(options.publish, ctx, REQUEST, async (toolCallId) => {
       const output = (await tool.execute!(shown, {
         toolCallId,
         messages: [],

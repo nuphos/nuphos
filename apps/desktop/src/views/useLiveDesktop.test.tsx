@@ -10,7 +10,12 @@ import type { DesktopPhase } from '../lib/desktopConnection'
 // connects nor disconnects until it is told to.
 const views: { disconnected: boolean }[] = []
 const rfbs: SilentRfb[] = []
-const channels: { refused?: number }[] = []
+const channels: {
+  refused?: number
+  reason?: string
+  opened?: () => void
+  onsignal?: ((rtc: unknown) => void) | null
+}[] = []
 
 class SilentRfb extends EventTarget {
   viewOnly = false
@@ -36,6 +41,7 @@ mock.module('../lib/ipcVncChannel', () => ({
 
       return this
     }
+    signal() {}
   },
 }))
 
@@ -114,7 +120,6 @@ test('a stream whose handshake never completes fails in time and reconnects', as
 })
 
 test('a stream the backend refused stops with its reason and does not reconnect', async () => {
-  const { refusalMessage } = await import('../lib/desktopConnection')
   const { root, phases, View } = await renderDesktop()
 
   jest.useFakeTimers()
@@ -126,14 +131,14 @@ test('a stream the backend refused stops with its reason and does not reconnect'
     const attempts = views.length
 
     await act(async () => {
-      channels.at(-1)!.refused = 409
+      Object.assign(channels.at(-1)!, { refused: 409, reason: 'Sharing was stopped.' })
       rfbs.at(-1)!.dispatchEvent(new Event('disconnect'))
       await Promise.resolve()
     })
     assert.deepEqual(phases.at(-1), {
       kind: 'stopped',
       reason: 'denied',
-      message: refusalMessage(409),
+      message: 'Sharing was stopped.',
     })
 
     await act(async () => {
@@ -145,5 +150,55 @@ test('a stream the backend refused stops with its reason and does not reconnect'
   } finally {
     await act(() => root.unmount())
     jest.useRealTimers()
+  }
+})
+
+test('a WebRTC picture that comes before noVNC has drawn one keeps its connection', async () => {
+  const { root, phases, View } = await renderDesktop()
+  const peers: { ondatachannel?: (event: unknown) => void }[] = []
+  const before = { views: views.length, channels: channels.length }
+
+  class Peer {
+    ondatachannel?: (event: unknown) => void
+    constructor() {
+      peers.push(this)
+    }
+    close() {}
+  }
+  const real = { peer: globalThis.RTCPeerConnection, style: globalThis.getComputedStyle }
+
+  Object.assign(globalThis, {
+    RTCPeerConnection: Peer,
+    getComputedStyle: () => ({ position: 'relative' }),
+  })
+  jest.useFakeTimers()
+  try {
+    await act(async () => {
+      root.render(createElement(View))
+      await import('@novnc/novnc')
+    })
+    const channel = channels[before.channels]
+
+    channel?.opened?.()
+    channel?.onsignal?.({ kind: 'config', iceServers: [] })
+    await act(async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve()
+      peers[0]?.ondatachannel?.({ channel: { label: 'input', readyState: 'open' } })
+      const video = document.querySelector('video')
+
+      video?.dispatchEvent(new window.Event('playing'))
+    })
+    assert.equal(phases.at(-1)?.kind, 'connected')
+
+    await act(async () => {
+      jest.advanceTimersByTime(8_500)
+      await Promise.resolve()
+    })
+    assert.equal(phases.at(-1)?.kind, 'connected')
+    assert.equal(views.length, before.views + 1)
+  } finally {
+    await act(async () => root.unmount())
+    jest.useRealTimers()
+    Object.assign(globalThis, { RTCPeerConnection: real.peer, getComputedStyle: real.style })
   }
 })

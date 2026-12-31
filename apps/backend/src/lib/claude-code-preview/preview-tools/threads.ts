@@ -139,8 +139,8 @@ export function threadToolModule(
       {
         name: 'send_message_to_thread',
         description:
-          'Send work or a completion report to another Nuphos thread you own in this team. ' +
-          'The target keeps its own runtime. status is "started" when an ' +
+          'Send work to a Task, or a report to its parent. To message another Bot use channel_create ' +
+          'and channel_post. The target keeps its own runtime. status is "started" when an ' +
           'idle thread started a turn now, "queued" when a busy thread will run it as its own turn ' +
           'after the turns ahead of it; neither means the task is done. ' +
           'An archived target is restored when the message runs. ' +
@@ -190,15 +190,13 @@ export function threadToolModule(
           "always. A thread under a parent always runs in its top conversation's mode, so " +
           'fullAccess is refused for it. runtimeId moves it, with ' +
           'its conversation history, to another agent from list_agent_runtimes ' +
-          'that is ready; its next turn ' +
-          "runs there. model, effort and fast set the Task's model picker for its " +
+          "that is ready; its next turn runs there. model, effort and fast set the Task's model picker for its " +
           'next turn, after any runtimeId move; a value its agent does not offer is refused with ' +
           'the choices. With your own session id as taskId, only model, effort and fast apply, ' +
           'from your next turn: this reply keeps its settings. Use it to move yourself to a ' +
           'lighter model for mechanical work or a stronger one for a hard step. ' +
           "A new Task already starts on this conversation's " +
-          "agent unless create_thread named another. Its credentials and computers are always the top conversation's, " +
-          'so there is nothing to grant.',
+          "agent unless create_thread named another. Its credentials and computers are always the top conversation's, so there is nothing to grant.",
         inputSchema: toolInputJsonSchema(update),
       },
       {
@@ -232,10 +230,12 @@ export function threadToolModule(
       return {
         create_thread: async (args) => {
           const parsed = create.safeParse(args)
+          const refused = parsed.success && (await plaintextRefused(ctx.teamId, parsed.data.prompt))
 
           if (!parsed.success) return toolError(parsed.error.message)
+          if (refused) return toolError(refused)
 
-          return presentedByRuntime(publish, ctx, 'create_thread', parsed.data, () =>
+          return presentedByRuntime(publish, ctx, 'create_thread', () =>
             createAgentThread(ctx, parsed.data.prompt, parsed.data.title, parsed.data),
           )
         },
@@ -246,7 +246,7 @@ export function threadToolModule(
           if (!parsed.success) return toolError(parsed.error.message)
           if (refused) return toolError(refused)
 
-          return presentedByRuntime(publish, ctx, 'send_message_to_thread', parsed.data, () =>
+          return presentedByRuntime(publish, ctx, 'send_message_to_thread', () =>
             sendAgentThreadMessage(ctx, parsed.data.threadId, parsed.data.prompt),
           )
         },

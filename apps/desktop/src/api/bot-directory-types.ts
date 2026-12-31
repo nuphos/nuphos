@@ -9,6 +9,9 @@ export type TeamDirectoryMember = {
   bots: TeamDirectoryBot[]
 }
 
+/** A Board pinned to a Bot's details, as its readers see it. */
+export type BotPinnedBoard = { id: string; title: string }
+
 /** A chat a teammate brought a Bot into without its owner, as the owner's audit list shows it. */
 export type BotGuestChat = {
   sessionId: string
@@ -27,7 +30,18 @@ export type BotGuestChat = {
 
 export type BotGuestMessage = {
   index: number
-  sender: { type: string; id: string; name: string } | null
+  /**
+   * `avatarURL` is a person's photo; `avatar` and `avatarBackground` a Bot's face and tint.
+   * A backend from before #7293 sends none of them.
+   */
+  sender: {
+    type: string
+    id: string
+    name: string
+    avatarURL?: string
+    avatar?: string
+    avatarBackground?: string
+  } | null
   sentAt: string | null
   text: string
 }

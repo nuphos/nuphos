@@ -97,7 +97,7 @@ function fetchCredentials() {
     c.set('agent', { userId: USER_ID, sessionId: 's-1' } as AgentVars['agent'])
     await next()
   })
-  outer.route('/plaud-accounts/:bindingId', plaudScoped)
+  outer.route('/plaud-accounts/:bindingId', plaudScoped.mount())
 
   return outer.request(`/plaud-accounts/${bindingId.toHexString()}/credentials`)
 }
@@ -110,7 +110,6 @@ describe('GET plaud-accounts/:id/credentials (session)', () => {
     expect(res.headers.get('cache-control')).toBe('no-store, private')
     expect(await res.json()).toMatchObject({
       accessToken: 'pat_stored',
-      apiBaseUrl: 'https://platform.plaud.ai/developer/api',
       authType: 'oauth_bearer',
     })
     expect(tokenCalls).toBe(0)

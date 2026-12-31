@@ -26,11 +26,15 @@ const ID_KEY = /(?:^|[_-])id$|[a-z]Id$|^path$/
 // the margin lets a token that crosses the cut be seen whole.
 const SCAN_MARGIN = 1_024
 
+/** A caller's own masking. It runs before the cut, like the secret scan. */
+type Clean = (text: string) => string
+const asIs: Clean = (text) => text
+
 /** Every string in a log line passes here: masked, unless it is an id, then truncated. */
-function sanitizeString(value: string, field: string | undefined): string {
+function sanitizeString(value: string, field: string | undefined, clean: Clean): string {
   if (field !== undefined && ID_KEY.test(field)) return truncate(value)
 
-  return truncate(redactSecretsSync(value.slice(0, MAX_STRING_LENGTH + SCAN_MARGIN)))
+  return truncate(clean(redactSecretsSync(value.slice(0, MAX_STRING_LENGTH + SCAN_MARGIN))))
 }
 
 export function truncate(value: string, max = MAX_STRING_LENGTH): string {
@@ -96,16 +100,19 @@ function sanitizeValue(
   value: unknown,
   depth = 0,
   field?: string,
+  clean = asIs,
 ): Primitive | Primitive[] | Record<string, unknown> {
   if (value == null) return null
-  if (typeof value === 'string') return sanitizeString(value, field)
+  if (typeof value === 'string') return sanitizeString(value, field, clean)
   if (typeof value === 'number' || typeof value === 'boolean') return value
   if (typeof value === 'bigint') return value.toString()
-  if (value instanceof Error) return sanitizeValue(normalizeError(value), depth)
+  if (value instanceof Error) return sanitizeValue(normalizeError(value), depth, undefined, clean)
   if (depth >= 3) return '[Object]'
   if (Array.isArray(value))
-    return value.slice(0, 20).map((item) => sanitizeValue(item, depth + 1, field) as Primitive)
-  if (!isRecord(value)) return sanitizeString(describeUnknown(value), field)
+    return value
+      .slice(0, 20)
+      .map((item) => sanitizeValue(item, depth + 1, field, clean) as Primitive)
+  if (!isRecord(value)) return sanitizeString(describeUnknown(value), field, clean)
 
   const sanitized: Record<string, unknown> = {}
 
@@ -114,7 +121,7 @@ function sanitizeValue(
       sanitized[key] = REDACTED
       continue
     }
-    sanitized[key] = sanitizeValue(child, depth + 1, key)
+    sanitized[key] = sanitizeValue(child, depth + 1, key, clean)
   }
 
   return sanitized
@@ -122,6 +129,7 @@ function sanitizeValue(
 
 export function sanitizeProperties(
   properties: ObservabilityProperties | undefined,
+  clean = asIs,
 ): Record<string, Primitive | Primitive[]> {
   const sanitized: Record<string, Primitive | Primitive[]> = {}
 
@@ -131,7 +139,7 @@ export function sanitizeProperties(
       sanitized[key] = REDACTED
       continue
     }
-    const safe = sanitizeValue(value, 0, key)
+    const safe = sanitizeValue(value, 0, key, clean)
 
     if (
       typeof safe === 'string' ||
@@ -192,11 +200,11 @@ function errorResponseSummary(error: Record<string, unknown>): Record<string, Pr
       const status = nested.status
       const message = nested.message ?? parsed.message
 
-      if (typeof code === 'string') summary.provider_error_code = truncate(code, 200)
-      if (typeof status === 'string') summary.provider_error_status = truncate(status, 200)
-      if (typeof message === 'string') summary.provider_error_message = truncate(message)
+      if (typeof code === 'string') summary.provider_error_code = code
+      if (typeof status === 'string') summary.provider_error_status = status
+      if (typeof message === 'string') summary.provider_error_message = message
     } else {
-      summary.provider_response_body = truncate(responseBody)
+      summary.provider_response_body = responseBody
     }
   }
   const responseHeaders = error.responseHeaders
@@ -214,13 +222,13 @@ function safeUrl(value: unknown): string | undefined {
 
     return `${url.origin}${url.pathname}`
   } catch {
-    return truncate(value, 500)
+    return value
   }
 }
 
 export function normalizeError(error: unknown): Record<string, Primitive> {
   if (error == null) return { error_message: 'Unknown error' }
-  if (typeof error === 'string') return { error_message: truncate(error) }
+  if (typeof error === 'string') return { error_message: error }
 
   const record = isRecord(error) ? error : {}
   const name = error instanceof Error ? error.name : record.name
@@ -230,13 +238,12 @@ export function normalizeError(error: unknown): Record<string, Primitive> {
   const cause = record.cause
 
   const normalized: Record<string, Primitive> = {
-    error_name: typeof name === 'string' ? truncate(name, 200) : 'Error',
-    error_message:
-      typeof message === 'string' && message ? truncate(message) : truncate(describeUnknown(error)),
+    error_name: typeof name === 'string' ? name : 'Error',
+    error_message: typeof message === 'string' && message ? message : describeUnknown(error),
   }
 
   if (error instanceof Error && typeof error.stack === 'string') {
-    normalized.error_stack = truncate(error.stack, 4_000)
+    normalized.error_stack = error.stack
   }
 
   const status =
@@ -264,13 +271,12 @@ export function normalizeError(error: unknown): Record<string, Primitive> {
   if (url) normalized.provider_url = url
 
   if (typeof record.retryable === 'boolean') normalized.retryable = record.retryable
-  if (typeof record.code === 'string') normalized.provider_error_code = truncate(record.code, 200)
+  if (typeof record.code === 'string') normalized.provider_error_code = record.code
   // An unreachable runtime names itself, so a log tells which computer was offline.
   const details = isRecord(record.details) ? record.details : undefined
 
-  if (typeof details?.runtimeId === 'string')
-    normalized.runtime_id = truncate(details.runtimeId, 200)
-  if (typeof details?.deviceId === 'string') normalized.device_id = truncate(details.deviceId, 200)
+  if (typeof details?.runtimeId === 'string') normalized.runtime_id = details.runtimeId
+  if (typeof details?.deviceId === 'string') normalized.device_id = details.deviceId
 
   Object.assign(normalized, errorResponseSummary(record))
 
@@ -279,9 +285,9 @@ export function normalizeError(error: unknown): Record<string, Primitive> {
     const causeCode = cause.code
     const causeMessage = cause.message
 
-    if (typeof causeName === 'string') normalized.cause_name = truncate(causeName, 200)
-    if (typeof causeCode === 'string') normalized.cause_code = truncate(causeCode, 200)
-    if (typeof causeMessage === 'string') normalized.cause_message = truncate(causeMessage)
+    if (typeof causeName === 'string') normalized.cause_name = causeName
+    if (typeof causeCode === 'string') normalized.cause_code = causeCode
+    if (typeof causeMessage === 'string') normalized.cause_message = causeMessage
   }
 
   return normalized

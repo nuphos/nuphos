@@ -5,6 +5,7 @@ import { test } from 'bun:test'
 import { failedReplyNotice } from './botPresenceRuntime'
 
 const noop = () => null
+const instance = (id: string) => ({ id, status: 'active' }) as never
 
 // #7045: a Bot's own chat said nothing when its reply failed; only the sidebar's mark did.
 const failed = (message: string | undefined, extra: object = {}) => ({
@@ -25,7 +26,24 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'The conversation is too long for the model',
     ],
     ['Conversation history too large to compact', 'The conversation is too long for the model'],
+    [
+      'Session too large to compact - context exceeds model limit even after stripping media',
+      'The conversation is too long for the model',
+    ],
     ['API Error: Unable to connect to API (ECONNRESET)', 'Couldn’t reach the model provider'],
+    [
+      'API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)',
+      'Couldn’t reach the model provider',
+    ],
+    [
+      '**Internal Error** (code: -32603)\nInternal error: Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly.\n> {"errorName":"APIError","service":"session"}',
+      'Couldn’t reach the model provider',
+    ],
+    ['Internal error: workspace routing discovery timed out', 'Couldn’t reach the model provider'],
+    [
+      '**Internal Error** (code: -32603)\nInternal error\n> workspace routing discovery failed',
+      'Codex couldn’t check the ChatGPT account',
+    ],
     [
       'litellm.BadRequestError: Invalid model name passed in model=gpt-9 at https://llm.internal/v1',
       'The model isn’t available',
@@ -45,10 +63,22 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
     ],
     ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
     [
+      "**Server Error** (code: -32003)\nRate limited\n> API error (status 429 Too Many Requests): subscription:free-usage-exhausted: You've used all the included free usage for model example-model for now. Usage resets over a rolling 24-hour window — tokens (actual/limit): 700000/600000. Upgrade to a Grok subscription for higher limits: https://grok.com/supergrok",
+      'Usage limit reached',
+    ],
+    [
       '**Agent Output**\nError: Standalone server exited before reporting readiness\n    at <anonymous> (B:/~BUN/root/chunk-6ba1690c.js:2:1020)',
       'The runtime couldn’t start',
     ],
     ["Internal error: You've hit your 5-hour limit · resets 3pm", 'Usage limit reached'],
+    [
+      'Internal error: API Error: 400 You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+      'Usage limit reached',
+    ],
+    [
+      'Internal error: API Error: 400 You have reached your specified workspace API usage limits.',
+      'Usage limit reached',
+    ],
     // As production relayed them: OpenCode's free tier, Codex's workspace and an OpenRouter balance.
     [
       'Internal error: The model provider refused the request: Free usage exceeded, subscribe to Go',
@@ -101,15 +131,40 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
   assert.equal(failedReplyNotice(failed('x'), false)?.kind, 'failed')
 })
 
-test("the Bot's owner can switch its runtime from the notice, unless the chat is too long", () => {
+test("the Bot's owner picks another runtime from the notice, also when the chat is too long", () => {
   let opened = 0
-  const notice = failedReplyNotice(failed('Authentication required'), true, () => opened++)
+  const here = { id: 'a', provider: 'codex' as const, label: 'A' }
+  const runtime = {
+    value: here,
+    options: [instance('a'), instance('b')],
+    onSelect: noop,
+    onSettings: () => {
+      opened++
+    },
+  }
+  const notice = (message: string, owned = true, control: typeof runtime = runtime) =>
+    failedReplyNotice(failed(message), owned, control)
 
-  assert.equal(notice?.action?.label, 'Switch runtime')
-  notice?.action?.run()
+  assert.equal(notice('Authentication required')?.pickRuntime, true)
+  assert.equal(notice('Authentication required', false)?.pickRuntime, undefined)
+  assert.equal(notice('prompt is too long')?.pickRuntime, true)
+  // Nothing to move to: the button leads to where one is added.
+  const alone = notice('Authentication required', true, { ...runtime, options: [instance('a')] })
+
+  assert.equal(alone?.pickRuntime, undefined)
+  assert.equal(alone?.action?.label, 'Manage computers and runtimes')
+  alone?.action?.run()
   assert.equal(opened, 1)
-  assert.equal(failedReplyNotice(failed('Authentication required'), false, noop)?.action, null)
-  assert.equal(failedReplyNotice(failed('prompt is too long'), true, noop)?.action, null)
+  // A runtime that is enabled but offline or signed out is nothing to move to either.
+  for (const local of [{ online: false }, { signedIn: false }]) {
+    const other = { id: 'b', status: 'active', local } as never
+
+    assert.equal(
+      notice('Authentication required', true, { ...runtime, options: [instance('a'), other] })
+        ?.pickRuntime,
+      undefined,
+    )
+  }
 })
 
 test('a resting, working or unreachable Bot gets no failure notice', () => {
@@ -121,4 +176,23 @@ test('a resting, working or unreachable Bot gets no failure notice', () => {
   )
   assert.equal(failedReplyNotice(failed('x', { state: 'disconnected' }), true), undefined)
   assert.equal(failedReplyNotice(failed('x', { state: 'unsupported' }), true), undefined)
+})
+
+// A custom agent's program is the owner's own: only its words say what to fix.
+test("the owner of a Bot on a custom agent sees the program's error and where its sign-in goes", () => {
+  const said = 'turn failed: Provider is not configured: acme-cloud'
+  const state = {
+    ...failed(said),
+    lastOutcome: { error: { message: `**Internal Error** (code: -32603)\n${said}`, said } },
+  } as never
+  const runtime = (provider: string) => ({ value: { id: 'a', provider, label: 'A' } }) as never
+  const custom =
+    'Couldn’t reply: turn failed: Provider is not configured: acme-cloud\nEach conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.'
+  const hidden = 'Couldn’t reply: Something went wrong'
+
+  assert.equal(failedReplyNotice(state, true, runtime('custom'))?.text, custom)
+  assert.equal(failedReplyNotice(state, false, runtime('custom'))?.text, hidden)
+  assert.equal(failedReplyNotice(state, true, runtime('claude-code'))?.text, hidden)
+  // No `said`: a failure Nuphos explains itself, such as a full disk.
+  assert.equal(failedReplyNotice(failed(said), true, runtime('custom'))?.text, hidden)
 })

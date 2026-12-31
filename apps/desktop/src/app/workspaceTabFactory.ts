@@ -2,6 +2,7 @@ import {
   DEFAULT_GITHUB_NAV,
   DEFAULT_REPO_PROVIDER,
   pageLocationForNavigation,
+  routeTemplate,
 } from '../lib/appRoutes.ts'
 import { clusterConnectionKey } from '../lib/clusterConnectionIdentity.ts'
 import { inheritNavigation } from '../lib/navHistory.ts'
@@ -91,6 +92,7 @@ export function createWorkspaceTabFromNavigation(
     logDatasourceTarget: navigation.logDatasourceTarget,
     githubNav: navigation.githubNav,
     gitlabNav: navigation.gitlabNav,
+    repoProvider: navigation.repoProvider,
     agentSessionId: navigation.agentSessionId,
     s3Detail: navigation.s3Detail,
     awsDetail: navigation.awsDetail ?? null,
@@ -123,6 +125,7 @@ export function retargetWorkspaceTabToNavigation(
     logDatasourceTarget: navigation.logDatasourceTarget,
     githubNav: navigation.githubNav,
     gitlabNav: navigation.gitlabNav,
+    repoProvider: navigation.repoProvider,
     agentSessionId: navigation.agentSessionId,
     s3Detail: navigation.s3Detail,
     awsDetail: navigation.awsDetail ?? null,
@@ -174,6 +177,11 @@ export function isFreshTeamTab(tab: WorkspaceTabState): boolean {
 
 export function pageLocationForTab(tab: WorkspaceTabState): PageLocation {
   return pageLocationForNavigation(navigationSnapshot(tab), tab)
+}
+
+/** The tab's route with ids, names and paths left out: what a pageview reports. */
+export function pageTemplateForTab(tab: WorkspaceTabState): PageLocation {
+  return routeTemplate(() => pageLocationForTab(tab))
 }
 
 export function navigationSnapshot(tab: WorkspaceTabState): NavigationSnapshot {

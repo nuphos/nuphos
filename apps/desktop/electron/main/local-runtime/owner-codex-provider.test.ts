@@ -8,7 +8,11 @@ import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { withHostProvider } from './host-provider.ts'
-import { ownerCodexProvider, ownerCodexProviderConfig } from './owner-codex-provider.ts'
+import {
+  applyOwnerCodexProvider,
+  ownerCodexProvider,
+  ownerCodexProviderConfig,
+} from './owner-codex-provider.ts'
 import { withOwnerGateway } from './owner-gateway.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -299,4 +303,72 @@ test('signing Codex out in Nuphos drops the terminal provider, and the next star
   assert.doesNotMatch(readFileSync(path.join(f.prepare(), 'config.toml'), 'utf8'), /relay/u)
   await f.start()
   assert.equal(f.started[0], undefined)
+})
+
+test('the terminal catalog is imported with its path resolved against the terminal home, once', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'owner-codex-catalog-'))
+
+  try {
+    const ownerHome = path.join(dir, 'terminal')
+    const home = path.join(dir, 'nuphos')
+
+    mkdirSync(ownerHome)
+    mkdirSync(home)
+    writeFileSync(
+      path.join(ownerHome, 'config.toml'),
+      TERMINAL.replace('approval_policy', 'model_catalog_json = "models.json"\napproval_policy'),
+    )
+    applyOwnerCodexProvider(home, ownerHome, true)
+    const config = path.join(home, 'config.toml')
+    const imported = readFileSync(config, 'utf8')
+
+    assert.ok(
+      imported.includes(
+        `model_catalog_json = ${JSON.stringify(path.join(ownerHome, 'models.json'))}`,
+      ),
+    )
+    // Applying again keeps a single key.
+    applyOwnerCodexProvider(home, ownerHome, true)
+    assert.equal(readFileSync(config, 'utf8').match(/model_catalog_json/gu)?.length, 1)
+
+    // A line the user added by hand outside the markers is not written a second time.
+    const manual = 'model_catalog_json = "/mine/models.json"\n'
+
+    writeFileSync(config, manual)
+    applyOwnerCodexProvider(home, ownerHome, true)
+    assert.equal(readFileSync(config, 'utf8').match(/model_catalog_json/gu)?.length, 1)
+    assert.ok(readFileSync(config, 'utf8').includes('/mine/models.json'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a home-relative or escaped terminal catalog path is imported as Codex reads it', () => {
+  const ownerHome = path.join(tmpdir(), 'terminal-codex')
+  const catalogLine = (value: string) =>
+    ownerCodexProvider(
+      TERMINAL.replace('approval_policy', `model_catalog_json = ${value}\napproval_policy`),
+      ownerHome,
+    )?.root.find((line) => line.startsWith('model_catalog_json'))
+
+  // Codex expands `~` itself, so the line is kept as written instead of joined to the Codex home.
+  assert.equal(catalogLine('"~/.codex/models.json"'), 'model_catalog_json = "~/.codex/models.json"')
+  assert.equal(catalogLine("'~\\models.json'"), "model_catalog_json = '~\\models.json'")
+  // A basic string's escapes are decoded before the path is resolved against the terminal home.
+  assert.equal(
+    catalogLine('"catalogs\\\\models.json"'),
+    `model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, 'catalogs\\models.json'))}`,
+  )
+  // A value that cannot be read is dropped rather than copied with a path that would not resolve.
+  assert.equal(catalogLine('"broken\\q"'), undefined)
+  // An `=` in a trailing comment is not taken for the value.
+  assert.equal(
+    catalogLine(`"models.json" # was = 'old.json'`),
+    `model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, 'models.json'))}`,
+  )
+  // An escaped backslash before `U` is not read as a `\U` escape.
+  assert.equal(
+    catalogLine('"cat\\\\Uabcdef01\\\\models.json"'),
+    `model_catalog_json = ${JSON.stringify(path.resolve(ownerHome, 'cat\\Uabcdef01\\models.json'))}`,
+  )
 })

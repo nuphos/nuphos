@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { tool } from 'ai'
 import { z } from 'zod'
 
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { addInputRequest } from '@/lib/agent/db/pending-decision'
 import {
   checkedFields,
@@ -24,8 +25,8 @@ import { getTeamMembership } from '@/lib/identity'
 
 import { requestOwner } from './decision-requests'
 
-import type { ConnectorKind } from '@/lib/byos/connector-kinds'
 import type { PreviewToolContext } from '../preview-tool-context'
+import type { ConnectorKind } from '@/lib/byos/connector-kinds'
 
 const KINDS = Object.keys(CONNECTOR_KIND_COLLECTIONS) as [ConnectorKind, ...ConnectorKind[]]
 
@@ -50,10 +51,10 @@ export const manageConnectorInput = z
 type Input = z.infer<typeof manageConnectorInput>
 
 export const MANAGE_CONNECTOR_DESCRIPTION =
-  "Create, update or delete a connector of the current team, through the same route and checks as the Nuphos app: team Admins only. Cloud kinds take create_connector's fields. Only betterstack, uptime-kuma and mcp-servers can be updated. Kinds added by a sign-in in the app can only be deleted. " +
+  "Create, update or delete a connector of the current team, with the Nuphos app's route and checks: team Admins only. Cloud kinds take create_connector's fields. Only betterstack, uptime-kuma and mcp-servers can be updated. Kinds added by a sign-in in the app can only be deleted. " +
   'List them first with GET /teams/<teamId>/connectors and /teams/<teamId>/mcp-servers. ' +
   'Never pass a secret: ask for each with request_user_decision, category `credential`, a `secretName` and `forConnector: true`, and pass the `nuphos-sealed:` handle its answer gives where the value goes. A handle works once, in this conversation, for 15 minutes. ' +
-  'A delete, an update of a URL, header, secret or `share`, and a create with a handle or `share` return `confirmation_required` and a `requestId`, and show a team Admin a card. After they approve, call again with the same arguments and `confirm: <requestId>`. An approval works once, even if that call fails.'
+  'A delete, an update of a URL, header, secret or `share`, and a create with a handle or `share` return `confirmation_required` and a `requestId`, and show a team Admin a card (not with Full Access). Once approved, call again with the same arguments and `confirm: <requestId>`. An approval works once, even if that call fails.'
 
 type Dependencies = {
   role: (userId: string, teamId: string) => Promise<string | undefined>
@@ -61,6 +62,7 @@ type Dependencies = {
   ask: typeof addInputRequest
   approved: typeof takeConnectorApproval
   secret: typeof takeConnectorSecret
+  bypass: typeof turnFullAccess
 }
 
 const defaults: Dependencies = {
@@ -69,6 +71,7 @@ const defaults: Dependencies = {
   ask: addInputRequest,
   approved: takeConnectorApproval,
   secret: takeConnectorSecret,
+  bypass: turnFullAccess,
 }
 
 export function manageConnectorTool(ctx: PreviewToolContext, dependencies = defaults) {
@@ -84,7 +87,10 @@ export function manageConnectorTool(ctx: PreviewToolContext, dependencies = defa
       // Before a card: a member who isn't an Admin would get the route's own 403 after one.
       if ((await dependencies.role(ctx.userId, ctx.teamId)) !== 'ADMINISTRATOR')
         throw new AppError(403, 'forbidden', 'Only a team Admin can manage connectors')
-      if (needsApproval(input)) {
+      if (
+        needsApproval(input) &&
+        !(await dependencies.bypass(ctx.sessionId, requestOwner(ctx), ctx.userId))
+      ) {
         const change = fingerprint(input)
 
         if (!confirm) {

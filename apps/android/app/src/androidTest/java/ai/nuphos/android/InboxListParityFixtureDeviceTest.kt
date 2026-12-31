@@ -5,6 +5,7 @@ import ai.nuphos.android.data.TransferDownloadGroup
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.AgentConversationDetail
 import ai.nuphos.android.model.ChannelAgent
+import ai.nuphos.android.model.ComputerDesktop
 import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.session.OpenQuestions
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -39,6 +41,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -63,7 +67,7 @@ class InboxListParityFixtureDeviceTest {
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup = error("No files in this fixture")
         override suspend fun upload(attachments: List<ai.nuphos.android.model.ComposerAttachment>): String = error("Not posting in this fixture")
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("Not posting in this fixture")
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
         override suspend fun pending() = asked
     }
 
@@ -110,7 +114,7 @@ class InboxListParityFixtureDeviceTest {
     private val body get() = if (dark) Color(0xFFB8B4AD) else Color(0xFF5C5852)
     private val muted get() = if (dark) Color(0xFFA09C95) else Color(0xFF69645D)
 
-    @Test fun eachSourceIsOneCardOfOneLineRows() {
+    @Test fun eachSourceHasRowsWithOptionalMetadata() {
         show(asked)
         val page = compose.onNodeWithTag("inbox").bounds()
         val headers = all("inbox-source")
@@ -148,16 +152,16 @@ class InboxListParityFixtureDeviceTest {
         assertEquals(FontWeight.SemiBold, header.style().fontWeight)
         assertEquals(body, header.style().color)
 
-        // The row: one 15sp line; a Bot's question names its Task in the muted colour; a 16 chevron.
+        // Task metadata appears below the title.
         val line = compose.onAllNodesWithTag("inbox-question-text", useUnmergedTree = true)
         val first = line[1]
-        assertEquals(15.sp, first.style().fontSize)
+        assertEquals(16.sp, first.style().fontSize)
         val text = first.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single()
-        assertEquals("Which region should the docs site deploy to? · Docs deploy", text.text)
-        assertEquals(muted, text.spanStyles.last().item.color)
+        assertEquals("Which region should the docs site deploy to?", text.text)
+        assertEquals(muted, compose.onNodeWithText("Docs deploy", useUnmergedTree = true).style().color)
         val task = line[0].fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single()
         assertEquals("A Task's own question has no suffix", "Rotate the staging certificate tonight?", task.text)
-        assertTrue("One line", first.bounds().height < px(24.dp))
+        assertTrue("At most two lines", first.bounds().height <= px(43.dp))
         val chevrons = all("inbox-chevron")
         assertEquals(3, chevrons.size)
         assertEquals(px(16.dp), chevrons[0].width, 1f)
@@ -175,7 +179,7 @@ class InboxListParityFixtureDeviceTest {
 
         // Picking a row still opens its question.
         compose.onNodeWithText("Which region should the docs site deploy to?", substring = true).performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
     }
 
     @Test fun theSnoozedSectionSitsInTheSameCards() {
@@ -188,6 +192,22 @@ class InboxListParityFixtureDeviceTest {
         assertEquals("14 inside a card 16 from the edge", px(30.dp), row.left - page.left, 1f)
         compose.onNodeWithText("Tag the release now?").assertIsDisplayed()
         compose.onNodeWithTag("inbox-unsnooze").assertIsDisplayed()
+    }
+
+    @Test fun tasksAskingForOneScreenListOneCard() {
+        fun ask(task: String, at: String) = AgentConversation(sessionId = task, title = "Check the $task", isOwner = true, agentRuntime = "codex",
+            inputRequests = listOf(InputRequest("q-$task", "computer", "Sign in to the example $task", askedAt = at,
+                desktop = ComputerDesktop("mac", 1, "Northwind Mac"))))
+        val inbox = show(listOf(ask("calendar", "2026-11-17T09:05:00Z"), ask("mail", "2026-11-17T09:00:00Z")))
+        assertEquals("Rows for the one screen", 1, all("inbox-question").size)
+        compose.onNodeWithText("Sign in to the example mail").assertIsDisplayed()
+        val scope = MainScope()
+        try {
+            compose.runOnIdle { inbox.answer(inbox.waiting.single(), "Done.", scope, inInbox = true) }
+            compose.waitForIdle()
+            compose.onNodeWithText("Sign in to the example calendar").assertDoesNotExist()
+            compose.onNodeWithTag("inbox.empty").assertIsDisplayed()
+        } finally { scope.cancel() }
     }
 
     @Test fun anEmptyInboxIsThePageEmptyState() {
@@ -220,7 +240,7 @@ class InboxListParityFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         Thread.sleep(500)
-        val dir = inst.targetContext.getExternalFilesDir(null)!!.apply { mkdirs() }
+        val dir = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         val bitmap = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
         try { File(dir, "$name-${if (dark) "dark" else "light"}.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
         finally { bitmap.recycle() }

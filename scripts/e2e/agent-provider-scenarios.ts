@@ -1,35 +1,37 @@
 // A Codex on Azure OpenAI and a Claude Code on a gateway, each added on this computer with a
 // provider of its own, run a real turn on a loopback stub; removing one deletes its own. Every key
 // is fictional, and a dev build keeps it in memory.
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   renameSync,
   rmSync,
   symlinkSync,
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { promisify } from 'node:util'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
 import { artifacts, home, until } from './processes.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { openRuntime } from './runtime-list.ts'
+import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
 /** A vendor's CLI from npm where this computer looks for it; whatever was there comes back after. */
-function install(bin: string, pkg: string): () => void {
+export async function install(bin: string, pkg: string): Promise<() => void> {
   const link = join(home, '.local', 'bin', bin)
   const aside = `${link}.e2e-aside`
   const dir = mkdtempSync(join(tmpdir(), `nuphos-e2e-${bin}-`))
 
-  execFileSync('npm', ['install', '--no-audit', '--no-fund', pkg], { cwd: dir, stdio: 'ignore' })
+  // Not the sync call: the stack's stubs run in this process and must keep answering meanwhile.
+  await promisify(execFile)('npm', ['install', '--no-audit', '--no-fund', pkg], { cwd: dir })
   mkdirSync(dirname(link), { recursive: true })
   if (existsSync(link)) renameSync(link, aside)
   symlinkSync(join(dir, 'node_modules', '.bin', bin), link)
@@ -72,15 +74,14 @@ async function turn(page: Page, computer: string, label: string, reply: string) 
 /** An added runtime's provider in its details, opened for editing and never saved. */
 async function details(page: Page, label: string, name: string) {
   await openComputers(page)
-  await page.getByRole('button', { name: `Open ${label} details` }).click()
+  await openRuntime(page, label)
   const card = page.getByRole('complementary', { name: new RegExp(label) })
 
   await card.getByRole('button', { name: 'Edit', exact: true }).click()
   await card.getByText('•••• saved').waitFor()
   await shot(page, name)
   await card.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+  await escapeRuntimeSettings(page)
 }
 
 const turns = (seen: Request[], path: RegExp) =>
@@ -131,8 +132,8 @@ export const agentProviderScenarios: Scenario[] = [
         )
 
       try {
-        uninstall.push(install('codex', '@openai/codex@0.172.0'))
-        uninstall.push(install('claude', '@anthropic-ai/claude-code@2.1.332'))
+        uninstall.push(await install('codex', '@openai/codex@0.172.0'))
+        uninstall.push(await install('claude', '@anthropic-ai/claude-code@2.1.332'))
         await page.evaluate(() => {
           document.documentElement.classList.remove('dark')
           document.documentElement.classList.add('light')
@@ -199,12 +200,12 @@ export const agentProviderScenarios: Scenario[] = [
           (await page.evaluate(() => window.api.localRuntimeGetState())).workspace ?? ''
         const instanceDir = (id: string) =>
           join(dirname(dirname(dirname(workspace))), 'instances', id)
-        const config = (
-          readdirSync(instanceDir(codex), { recursive: true, encoding: 'utf8' }) as string[]
+        // Read that one file: Codex adds and removes scratch directories in its home as it runs,
+        // so walking the whole instance can find one already gone.
+        const config = readFileSync(
+          join(instanceDir(codex), 'users', basename(dirname(workspace)), 'codex-home/config.toml'),
+          'utf8',
         )
-          .filter((file) => file.endsWith('config.toml'))
-          .map((file) => readFileSync(join(instanceDir(codex), file), 'utf8'))
-          .join('')
 
         if (!config.includes('name = "Azure"') || config.includes('e2e-fictional-key'))
           throw new Error(`Codex's config.toml: ${config}`)

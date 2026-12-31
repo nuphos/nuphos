@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
+import { PersonActor } from '@/lib/identity/principal'
+
 import { dispatchDiscordInteraction, processDiscordInteraction } from './interactions'
 import { handleDiscordModeCommand } from './mode-command'
 
@@ -143,6 +145,31 @@ describe('Discord approvals', () => {
 })
 
 describe('Discord thread mode commands', () => {
+  test("a member's auto reply does not claim the owner's Full Access is off", async () => {
+    const reply = async (byOwner: boolean) => {
+      const dependencies = {
+        discordAgentThreads: () => ({
+          findOne: async () => ({ teamId: 'team', sessionId: 'session', agentUserId: 'owner' }),
+        }),
+        discordInstallations: () => ({ findOne: async () => ({}) }),
+        discordChannelMappings: () => ({ findOne: async () => ({}) }),
+        discordUserMappings: () => ({ findOne: async () => ({ nuphosUserId: 'actor' }) }),
+        getTeamMembership: async () => ({ role: 'MEMBER' }),
+        setFullAccess: async () => byOwner,
+      } as unknown as DiscordModeDependencies
+
+      return handleDiscordModeCommand(
+        { ...interaction, data: { name: 'nuphos', options: [{ type: 1, name: 'auto' }] } },
+        dependencies,
+      )
+    }
+
+    expect(await reply(false)).toBe(
+      'Your own Full Access is off in this thread. If the conversation owner has Full Access on, your turns still use it.',
+    )
+    expect(await reply(true)).toBe('Your turns in this thread now use Auto Mode.')
+  })
+
   test('a linked ordinary member can change only their own mode', async () => {
     const changes: unknown[] = []
     const dependencies = {
@@ -159,8 +186,8 @@ describe('Discord thread mode commands', () => {
       discordChannelMappings: () => ({ findOne: async () => ({}) }),
       discordUserMappings: () => ({ findOne: async () => ({ nuphosUserId: 'actor' }) }),
       getTeamMembership: async () => ({ role: 'MEMBER' }),
-      setSessionBypass: async (...args: unknown[]) => {
-        changes.push(args)
+      setFullAccess: async (conversation: unknown, person: PersonActor, enabled: boolean) => {
+        changes.push([conversation, PersonActor.read(person), enabled])
       },
     } as unknown as DiscordModeDependencies
 
@@ -170,9 +197,12 @@ describe('Discord thread mode commands', () => {
         dependencies,
       )
     }
+    const conversation = { sessionId: 'session', ownerUserId: 'owner' }
+    const actor = { userId: 'actor', via: 'chat' }
+
     expect(changes).toEqual([
-      ['session', 'actor', true],
-      ['session', 'actor', false],
+      [conversation, actor, true],
+      [conversation, actor, false],
     ])
   })
 })

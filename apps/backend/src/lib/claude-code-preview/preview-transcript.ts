@@ -5,14 +5,10 @@
 import { getCompactionSummary } from '@/lib/agent/db'
 
 import { CodexTurnFailedError } from './codex-turn-failure'
+import { customAgentInterruption } from './custom-agent-interruption'
 import { outdatedHint } from './host-minimum-version'
-import {
-  OpenAbConnectionLostError,
-  claudeNotice,
-  sanitizeUpstreamErrorText,
-  turnFailureCause,
-} from './openab-acp-errors'
-import { plainTurnFailure, userSetupFailure } from './plain-failure'
+import { OpenAbConnectionLostError, claudeNotice, shownErrorText } from './openab-acp-errors'
+import { interruptedTurnCause, plainTurnFailure } from './plain-failure'
 import { runtimeFailure } from './runtime-failure'
 import { RuntimeStateProbeError } from './turn-diagnostics'
 
@@ -61,17 +57,15 @@ const INTERRUPTION_MESSAGES: Record<PreviewTurnInterruption['reason'], string> =
 export function classifyPreviewInterruption(
   error: unknown,
   aborted: boolean,
+  provider?: string,
 ): PreviewTurnInterruption {
-  const raw = interruptionOf(error, aborted)
-  const found = { ...raw, message: sanitizeUpstreamErrorText(raw.message) }
+  const own = !aborted && provider === 'custom' ? customAgentInterruption(error) : undefined
+  const raw = own ?? interruptionOf(error, aborted)
+  const found = { ...raw, message: shownErrorText(raw.message) }
   // The line noteOutdated added to the error is the one part of it the summary keeps.
   const hint = outdatedHint(error)
   const interruption = hint ? { ...found, message: `${found.message} ${hint}` } : found
-  const cause = aborted
-    ? 'other'
-    : userSetupFailure(error) === 'agent_cli_unstartable'
-      ? 'cli'
-      : turnFailureCause(error)
+  const cause = aborted ? 'other' : interruptedTurnCause(error)
 
   return cause === 'other' ? interruption : { ...interruption, cause }
 }
@@ -140,7 +134,7 @@ export function turnInterruptedPart(id: string, interruption: PreviewTurnInterru
     type: 'turn-interrupted' as const,
     id,
     reason: interruption.reason,
-    message: sanitizeUpstreamErrorText(interruption.message),
+    message: shownErrorText(interruption.message),
     ...(interruption.cause ? { cause: interruption.cause } : {}),
     createdAt: new Date().toISOString(),
   }
@@ -227,7 +221,7 @@ export function createPreviewAssistantPartAccumulator() {
   }
 
   return {
-    /** A receipt seen again, now with its sender, keeps its place and takes the sender. */
+    /** A receipt seen again, now with its sender and files, keeps its place and takes them. */
     appendSteering: (receipt: SteeringReceipt) => {
       const placed = entries.find(
         (entry): entry is SteeringEntry =>
@@ -235,7 +229,12 @@ export function createPreviewAssistantPartAccumulator() {
       )
 
       if (!placed) entries.push({ type: 'data-steering', data: { ...receipt } })
-      else if (receipt.metadata) placed.data.metadata ??= receipt.metadata
+      else {
+        // Only the recorded receipt is attributed, and its text replaces the echo's.
+        if (receipt.metadata && !placed.data.metadata)
+          Object.assign(placed.data, { metadata: receipt.metadata, text: receipt.text })
+        if (receipt.upload) placed.data.upload ??= receipt.upload
+      }
     },
     appendText: (text: string, metadata?: PreviewTextMetadata) => {
       return appendTextLike('text', text, metadata)

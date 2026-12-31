@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 
 import { useDb } from '@/lib/test/doubles/db'
+import { signIn } from '@/lib/test/sign-in'
 
 import { isFirstTurn, shouldInitializePermissionMode } from './chat-permission-mode'
 
@@ -34,8 +35,10 @@ useDb({
   }),
 })
 
-const { initializeSessionBypass, setSessionBypass, getSessionBypass } =
-  await import('@/lib/agent/auto-mode/store')
+const { startMode, setFullAccess, getSessionBypass } = await import('@/lib/agent/auto-mode/store')
+const chosenBy = signIn('owner').person!
+const toggle = (on: boolean) =>
+  setFullAccess({ sessionId: 'session', ownerUserId: 'owner' }, chosenBy, on)
 const body: AgentChatBody = {
   id: 'session',
   permissionMode: 'bypass',
@@ -47,22 +50,22 @@ beforeEach(() => docs.clear())
 test('Full Access initializes even when transcript sync created the conversation first', async () => {
   for (const conversation of [null, { messageCount: 1 }]) {
     expect(shouldInitializePermissionMode(body, conversation)).toBe(true)
-    await initializeSessionBypass(body.id, 'owner', true)
+    await startMode(body.id, 'owner', { chosenBy })
     expect(await getSessionBypass(body.id, 'owner')).toBe(true)
   }
 })
 
 test('a retried first turn preserves an explicit switch to Auto Mode', async () => {
-  await initializeSessionBypass(body.id, 'owner', true)
-  await setSessionBypass(body.id, 'owner', false)
-  await initializeSessionBypass(body.id, 'owner', true)
+  await startMode(body.id, 'owner', { chosenBy })
+  await toggle(false)
+  await startMode(body.id, 'owner', { chosenBy })
   expect(await getSessionBypass(body.id, 'owner')).toBe(false)
 })
 
 test('a retried Auto Mode request preserves an explicit switch to Full Access', async () => {
-  await initializeSessionBypass(body.id, 'owner', false)
-  await setSessionBypass(body.id, 'owner', true)
-  await initializeSessionBypass(body.id, 'owner', false)
+  await startMode(body.id, 'owner', 'ask')
+  await toggle(true)
+  await startMode(body.id, 'owner', 'ask')
   expect(await getSessionBypass(body.id, 'owner')).toBe(true)
 })
 

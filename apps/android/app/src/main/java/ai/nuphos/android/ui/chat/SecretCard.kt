@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosFormField
+import ai.nuphos.android.ui.components.NuphosSpinner
 import kotlinx.coroutines.CancellationException
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosColor
@@ -19,7 +23,6 @@ import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.ChatSession
 import ai.nuphos.android.ui.LocalAgentStore
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -33,13 +36,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +72,7 @@ internal fun AskedSecretCard(question: BotQuestion, part: ChatPart.Tool) {
     val error = session.loadError
     when {
         error != null -> Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-        !session.loaded -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        !session.loaded -> NuphosSpinner(Modifier.size(20.dp))
         else -> SecretCard(part, reply = null, session = session)
     }
 }
@@ -205,7 +205,7 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                                 }
                             },
                         )
-                        Button(
+                        NuphosFilledButton(
                             onClick = ::submit,
                             enabled = complete && !saving && blocked == null,
                             modifier = Modifier.widthIn(max = actionMaxWidth).heightIn(min = 48.dp),
@@ -223,7 +223,7 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                 }
             } else {
                 fields.forEachIndexed { index, field ->
-                    OutlinedTextField(
+                    NuphosFormField(
                         value = values[index],
                         onValueChange = { new -> values = values.toMutableList().also { it[index] = new } },
                         enabled = blocked == null && !saving,
@@ -244,11 +244,11 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                     )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Button(onClick = ::submit, enabled = complete && !saving && blocked == null) {
+                    NuphosFilledButton(onClick = ::submit, enabled = complete && !saving && blocked == null) {
                         Text(if (saving) stringResource(R.string.composer_saving) else stringResource(R.string.composer_send_securely))
                     }
                     // A mistyped ID number or date is costly, so a form's details can be checked before sending.
-                    TextButton(onClick = { revealed = !revealed }, modifier = Modifier.testTag("secret-reveal:${part.toolCallId}")) {
+                    NuphosTextButton(onClick = { revealed = !revealed }, modifier = Modifier.testTag("secret-reveal:${part.toolCallId}")) {
                         Text(stringResource(if (revealed) R.string.composer_secret_hide else R.string.composer_secret_reveal))
                     }
                 }

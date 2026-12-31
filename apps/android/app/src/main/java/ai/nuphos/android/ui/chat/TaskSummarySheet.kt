@@ -1,10 +1,19 @@
 package ai.nuphos.android.ui.chat
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosPullBox
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosCloseButton
 import ai.nuphos.android.ui.components.NuphosIconButton
 import ai.nuphos.android.ui.components.NuphosSheetHeader
 import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
+import ai.nuphos.android.data.BotGuestChat
+import ai.nuphos.android.data.BotGuestChatsApi
 import ai.nuphos.android.data.ConversationTrigger
 import ai.nuphos.android.data.ConversationTriggersApi
 import ai.nuphos.android.data.JsonValue
@@ -26,6 +35,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.CancellationException
 import ai.nuphos.android.session.ChatSession
+import ai.nuphos.android.session.LiveToolOutput
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.chats.BotQuestionCard
 import ai.nuphos.android.ui.chats.rememberQuestionConnect
@@ -45,13 +55,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -61,11 +69,9 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,6 +105,7 @@ internal fun TaskSummarySheet(
     allowed: () -> Boolean,
     onOpen: (String) -> Unit,
     onDismiss: () -> Unit,
+    onLink: (String) -> Unit,
     /** A Bot's card: with one, this is the Bot's details, its dispatched Tasks listed right after its questions. */
     lead: (@Composable () -> Unit)? = null,
     /** Under Needs your input: what the Bot may use, as iOS `AgentSummaryPanel.access`. */
@@ -107,6 +114,10 @@ internal fun TaskSummarySheet(
     canManage: Boolean = true,
     /** Archives the Task and leaves it. With it, a Task's summary has iOS's Task actions card. */
     onArchive: (suspend () -> Unit)? = null,
+    /** Starts a message asking the agent to change a Trigger; the summary closes so the composer is in view. */
+    onEditTrigger: ((String) -> Unit)? = null,
+    /** The viewer owns this Bot, so its details list the chats it is in without them. */
+    listsGuestChats: Boolean = false,
 ) {
     val showsTriggers = lead == null || canManage
     val inbox = remember(session, token) { OpenQuestions(OpenQuestions.Api(token, session.teamId)) }
@@ -117,6 +128,11 @@ internal fun TaskSummarySheet(
     var triggers by remember(inbox) { mutableStateOf<List<ConversationTrigger>?>(null) }
     var triggersFailed by remember(inbox) { mutableStateOf(false) }
     var showTriggers by remember(inbox) { mutableStateOf(false) }
+    var guestChats by remember(inbox) { mutableStateOf(emptyList<BotGuestChat>()) }
+    var guestChat by remember(inbox) { mutableStateOf<BotGuestChat?>(null) }
+    // Kept here: the details leave the screen while a chat is open.
+    var showsAllGuestChats by remember(inbox) { mutableStateOf(false) }
+    val detailsScroll = rememberScrollState()
     val uriHandler = LocalUriHandler.current
     val childIds = remember(children) { children.mapTo(mutableSetOf()) { it.sessionId } }
     suspend fun refreshTriggers() {
@@ -130,13 +146,26 @@ internal fun TaskSummarySheet(
             triggersFailed = true
         }
     }
-    // Needs your input, as the Inbox: a snoozed question waits on nobody till its time (#6542).
-    val questions = inbox.waiting.filter { it.sessionId == session.sessionId || it.sessionId in childIds }
+    // Needs your input: a snoozed question waits on nobody till its time (#6542).
+    val questions = inbox.waitingIn(childIds + session.sessionId)
     val selected = questions.firstOrNull { it.id == selectedId }
     val snapshot = session.runtimeObservation?.snapshot
-    val background = remember(snapshot) { taskSummaryBackground(snapshot) }
+    val liveOutput = session.liveToolOutput
+    val background = remember(snapshot, liveOutput) { taskSummaryBackground(snapshot, liveOutput) }
+    suspend fun refreshGuestChats() {
+        if (!allowed()) return
+        // A failed read keeps what was listed; the next poll tries again.
+        try { guestChats = BotGuestChatsApi.list(token, session.teamId, session.sessionId) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) {}
+    }
+    val openGuestChat = guestChat.takeIf { listsGuestChats && selected == null }
     fun closePane() {
-        if (selectedId != null) selectedId = null else onDismiss()
+        when {
+            selectedId != null -> selectedId = null
+            guestChat != null -> guestChat = null
+            else -> onDismiss()
+        }
     }
 
     var refreshing by remember(inbox) { mutableStateOf(false) }
@@ -150,78 +179,94 @@ internal fun TaskSummarySheet(
         { session.refreshResources() },
         { session.refreshDownloads() },
         if (showsTriggers) ({ refreshTriggers() }) else null,
+        if (listsGuestChats) ({ refreshGuestChats() }) else null,
     ).toTypedArray()
 
-    LaunchedEffect(inbox, allowed(), showsTriggers) { pollTaskSummary(allowed, *reads) }
+    LaunchedEffect(inbox, allowed(), showsTriggers, listsGuestChats) { pollTaskSummary(allowed, *reads) }
     LaunchedEffect(selectedId, selected) {
         if (selectedId != null && selected == null) selectedId = null
     }
     if (showTriggers && allowed()) {
-        ConversationTriggersSheet(token, session.teamId, session.sessionId) {
+        ConversationTriggersSheet(token, session.teamId, session.sessionId, onEdit = onEditTrigger) {
             showTriggers = false
             scope.launch { refreshTriggers() }
         }
     }
-    ModalBottomSheet(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         // The large detent stops 8dp under the status bar, with the Task dimmed above it.
-        modifier = Modifier.statusBarsPadding().padding(top = 8.dp),
         // The sheet sits on the page's canvas with its cards on the surface, as on iOS.
         containerColor = MaterialTheme.colorScheme.background,
-        // iOS's grabber: 36 by 5, its middle 7dp under the sheet's edge. Material pads its handle by 22dp, so it
-        // is laid out past a 14dp box and the title sits where iOS's does.
-        dragHandle = {
-            Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
-        },
+        // No grabber: the X at the top-left closes it, as the other sheets.
+        dragHandle = null,
     ) {
-        BackHandler(enabled = selected != null) { selectedId = null }
+        BackHandler(enabled = selected != null || openGuestChat != null) { closePane() }
+        // A chat is its own pane, outside the details' scroll and pull to refresh.
+        if (openGuestChat != null) Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            NuphosSheetHeader(
+                title = openGuestChat.label,
+                titleModifier = Modifier.testTag("task-summary-title"),
+                modifier = Modifier.padding(bottom = 8.dp),
+                leading = { NuphosCloseButton(onClick = ::closePane, contentDescription = stringResource(R.string.chat_summary_close)) },
+            )
+            BotGuestTranscript(openGuestChat, session.sessionId, session.teamId, token, onLink, Modifier.weight(1f))
+        } else
         // iOS `.refreshable`: a pull reads the questions, links, files and triggers again.
         // `.presentationDetents([.large])`: the sheet is as tall with one card as with seven.
-        PullToRefreshBox(isRefreshing = refreshing, modifier = Modifier.fillMaxHeight(), onRefresh = {
+        NuphosPullBox(isRefreshing = refreshing, modifier = Modifier.fillMaxHeight(), onRefresh = {
             if (!refreshing) scope.launch {
                 refreshing = true
                 try { refreshTaskSummary(allowed, *reads) } finally { refreshing = false }
             }
         }) {
-        Column(
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = {
+
+            // As iOS's inline title: the name centred at 17sp, with a close mark at the leading edge on a Bot's details,
+            // and a close mark on a Task's summary and on a question.
+            // The bar is as tall as its 48dp button and leaves 24dp over the first card, which puts the title 38dp
+            // and the card 86dp under the sheet's edge, where iOS's bar puts them.
+            val headerName = stringResource(when {
+                selected != null -> R.string.chat_summary_question
+                lead != null -> R.string.chat_bot_details_title
+                else -> R.string.chat_summary_title
+            })
+            // No visible title: the cards say what the sheet is, and the name stays as the accessibility heading.
+            // The bar is laid out 16dp wider each side so its X sits on the cards' left edge.
+            NuphosSheetHeader(
+                title = "",
+                titleModifier = Modifier.testTag(if (lead != null && selected == null) "bot-details-title" else "task-summary-title")
+                    .semantics { contentDescription = headerName },
+                leading = {
+                    NuphosCloseButton(onClick = if (selectedId != null) ::closePane else ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), contentDescription = stringResource(when {
+                        selected != null -> R.string.chat_summary_close_question
+                        lead != null -> R.string.shell_close
+                        else -> R.string.chat_summary_close
+                    }), modifier = if (lead != null && selected == null) Modifier.testTag("bot-details-close") else Modifier)
+                },
+            )
+}) {
+Column(
             // The keyboard takes its height off the sheet, so an editor's buttons scroll above it (#4084).
-            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+            Modifier.fillMaxWidth().imePadding().verticalScroll(detailsScroll).nuphosSheetTopInset()
                 // iOS's 16dp around and between the cards (AgentSummaryPanel.swift). The title bar is the top edge.
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag("task-summary"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // As iOS's inline title: the name centred at 17sp, with Done where a Bot's details are confirmed
-            // and a close mark on a Task's summary and on a question.
-            // The bar is as tall as its 48dp button and leaves 24dp over the first card, which puts the title 38dp
-            // and the card 86dp under the sheet's edge, where iOS's bar puts them.
-            NuphosSheetHeader(
-                title = stringResource(when {
-                    selected != null -> R.string.chat_summary_question
-                    lead != null -> R.string.chat_bot_details_title
-                    else -> R.string.chat_summary_title
-                }),
-                titleModifier = Modifier.testTag(if (lead != null && selected == null) "bot-details-title" else "task-summary-title"),
-                modifier = Modifier.padding(bottom = 8.dp),
-                leading = if (lead != null && selected == null) null else ({
-                    NuphosCloseButton(onClick = ::closePane, contentDescription = stringResource(
-                        if (selected == null) R.string.chat_summary_close else R.string.chat_summary_close_question,
-                    ))
-                }),
-                actions = {
-                    if (lead != null && selected == null) NuphosSheetTextAction(stringResource(R.string.done), onDismiss, Modifier.testTag("bot-details-done"), emphasized = true)
-                },
-            )
-            if (selected != null) {
-                key(selected.id) {
+            ai.nuphos.android.ui.components.NuphosSheetPages(selectedId) { pageId ->
+            val page = questions.firstOrNull { it.id == pageId }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (page != null) {
+                key(page.id) {
                     BotQuestionCard(
-                        selected,
-                        showsFrom = selected.sessionId != session.sessionId,
-                        onOpen = { onOpen(selected.sessionId) },
-                        onAnswer = { if (allowed()) inbox.answer(selected, it, scope) },
-                        onForm = { if (allowed()) inbox.answer(selected, it, scope) },
-                        failure = inbox.failures[selected.id],
-                        onConnect = { connect(selected) },
+                        page,
+                        showsFrom = page.sessionId != session.sessionId,
+                        onOpen = { onOpen(page.sessionId) },
+                        onAnswer = { if (allowed()) inbox.answer(page, it, scope) },
+                        onForm = { if (allowed()) inbox.answer(page, it, scope) },
+                        failure = inbox.failures[page.id],
+                        onConnect = { connect(page) },
+                        onLink = onLink,
                     )
                 }
             } else {
@@ -230,8 +275,8 @@ internal fun TaskSummarySheet(
                 SummaryCard {
                     SectionTitle(R.string.chat_summary_needs_input)
                     when {
-                        !inbox.loaded && !attempted -> CircularProgressIndicator()
-                        !inbox.loaded -> TextButton(onClick = { scope.launch { inbox.refresh() } }) {
+                        !inbox.loaded && !attempted -> NuphosSpinner()
+                        !inbox.loaded -> NuphosTextButton(onClick = { scope.launch { inbox.refresh() } }) {
                             Text(stringResource(R.string.shell_retry))
                         }
                         questions.isEmpty() -> SummaryNote(stringResource(R.string.chat_summary_no_questions))
@@ -246,7 +291,7 @@ internal fun TaskSummarySheet(
                 if (lead == null && !session.isBot && onArchive != null) SummaryCard {
                     SectionTitle(R.string.chat_task_actions)
                     // iOS's bordered button: a tinted fill, not a ring, with a 16dp mark and the panel's footnote.
-                    FilledTonalButton(
+                    NuphosTonalButton(
                         onClick = {
                             archiving = true
                             archiveError = null
@@ -324,6 +369,7 @@ internal fun TaskSummarySheet(
                         }
                     }
                 }
+                if (listsGuestChats && guestChats.isNotEmpty()) BotGuestChatsCard(guestChats, showsAllGuestChats, { showsAllGuestChats = it }) { guestChat = it }
                 val files = if (session.canReadDownloads) session.downloads else emptyList()
                 if (files.isNotEmpty()) SummaryCard {
                     SectionTitle(R.string.chat_summary_files)
@@ -344,17 +390,17 @@ internal fun TaskSummarySheet(
                 if (showsTriggers) SummaryCard {
                     SectionTitle(R.string.chat_summary_triggers)
                     when {
-                        triggersFailed && listedTriggers.isNullOrEmpty() -> TextButton(
+                        triggersFailed && listedTriggers.isNullOrEmpty() -> NuphosTextButton(
                             onClick = { scope.launch { refreshTriggers() } },
                         ) { Text(stringResource(R.string.shell_retry)) }
-                        listedTriggers == null -> CircularProgressIndicator()
+                        listedTriggers == null -> NuphosSpinner()
                         listedTriggers.isEmpty() -> SummaryNote(stringResource(
                             if (lead != null) R.string.chat_bot_details_no_triggers else R.string.chat_summary_no_triggers))
                         else -> listedTriggers.forEach { trigger ->
                             SummaryRow(trigger.name,
                                 if (trigger.enabled) trigger.schedule else stringResource(R.string.chat_summary_paused),
                                 painterResource(R.drawable.ic_task_summary_clock),
-                                Modifier.clickable(enabled = canManage) { if (allowed()) showTriggers = true })
+                                Modifier.clickable { if (allowed()) showTriggers = true }.testTag("summary-trigger-${trigger.id}"))
                         }
                     }
                 }
@@ -362,7 +408,10 @@ internal fun TaskSummarySheet(
                     SummaryEmpty()
                 }
             }
+            }
+            }
         }
+}
         }
     }
 }
@@ -484,9 +533,8 @@ internal fun BotTaskRow(task: AgentConversation, onClick: () -> Unit) {
         Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
             when (state) {
                 AgentStore.TaskState.Waiting -> WaitingDot()
-                // On its track, so a frame early in the sweep still reads as a spinner.
-                AgentStore.TaskState.Running -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp,
-                    color = LocalMuted.current, trackColor = MaterialTheme.colorScheme.outlineVariant)
+                AgentStore.TaskState.Running -> NuphosSpinner(Modifier.size(14.dp),
+                    color = LocalMuted.current)
                 AgentStore.TaskState.Idle -> {}
             }
         }
@@ -503,12 +551,12 @@ internal data class TaskSummaryWork(
 
 private const val MAX_SUMMARY_OUTPUT = 6_000
 
-internal fun taskSummaryBackground(snapshot: JsonValue?): List<TaskSummaryWork> {
+internal fun taskSummaryBackground(snapshot: JsonValue?, live: LiveToolOutput = LiveToolOutput()): List<TaskSummaryWork> {
     val terminals = snapshot?.get("tools")?.arrayValue.orEmpty().mapNotNull { tool ->
         val terminal = tool["terminal"] ?: return@mapNotNull null
         if (terminal["status"]?.stringValue != "running") return@mapNotNull null
         val id = tool["id"]?.stringValue ?: return@mapNotNull null
-        val output = terminal["output"]?.stringValue.orEmpty()
+        val output = live.text(id).ifEmpty { terminal["output"]?.stringValue.orEmpty() }
         var start = (output.length - MAX_SUMMARY_OUTPUT).coerceAtLeast(0)
         if (start > 0 && output[start].isLowSurrogate()) start++
         TaskSummaryWork(id, terminal["command"]?.stringValue, output.substring(start), outputTruncated = start > 0)

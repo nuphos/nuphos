@@ -16,6 +16,29 @@ export type Draft = {
   scopes: string
 }
 
+// Mirrors `MCP_SERVER_NAME_PATTERN` and the reserved names in the backend's lib/mcp/team-servers.ts.
+const SERVER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+const OWN_SERVER_NAME = /^nuphos([-_]*(credentials|tools)([-_].*)?)?$/i
+
+/** Why the backend would refuse this name, unless it is the one saved; an empty one is left to Save. */
+export function serverNameProblem(raw: string, saved?: string): 'invalid' | 'reserved' | null {
+  const name = raw.trim()
+
+  if (!name) return null
+  if (!SERVER_NAME_PATTERN.test(name)) return 'invalid'
+
+  return name !== saved && OWN_SERVER_NAME.test(name) ? 'reserved' : null
+}
+
+/** Whether saving this browser sign-in server again drops every member's sign-in, as the
+ *  backend decides it: a different URL or Client ID. */
+export function signsEveryoneOut(draft: Draft, target: McpServerEditorTarget): boolean {
+  if (target === null || target === 'new') return false
+  if (target.authType !== 'oauth' || draft.authType !== 'oauth') return false
+
+  return draft.url.trim() !== target.url || draft.clientId.trim() !== (target.oauth?.clientId ?? '')
+}
+
 export function parseScopes(raw: string): string[] {
   return raw
     .split(/[\s,]+/)

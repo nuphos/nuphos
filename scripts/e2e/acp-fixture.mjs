@@ -12,7 +12,7 @@ import { askSteps, credentialsSelected } from './fixture-ask.mjs'
 import { answerChannel } from './fixture-channel.mjs'
 import { scriptedPlan, scriptedUpdates } from './fixture-commands.mjs'
 import { fileLink } from './fixture-file-link.mjs'
-import { answerPermission, askPermission, titledCall } from './fixture-permission.mjs'
+import { answerPermission, askPermission, scriptedCall } from './fixture-permission.mjs'
 import { hop, inherit, startThread } from './fixture-hop.mjs'
 import {
   call,
@@ -38,7 +38,7 @@ import {
 import { discoveryFails, initialize, opening, updatedRule } from './fixture-session.mjs'
 import { reportWorking, steer } from './fixture-steering.mjs'
 import { pickOwnModel, retune } from './fixture-retune.mjs'
-import { refuse } from './fixture-turn-refusals.mjs'
+import { refuse, refuseOpening } from './fixture-turn-refusals.mjs'
 import { CLAUDE_TURN_QUOTA, CLAUDE_TURN_USAGE } from './fixture-usage.mjs'
 import { visualize } from './fixture-visualize.mjs'
 
@@ -168,8 +168,7 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
       prompt: 'Run it again E2E_PERMISSION E2E_DELIVERY:thread-again',
     })
   }
-  if (text.includes('E2E_PERMISSION'))
-    await permission(sessionId, marker, text.includes('_TITLED') ? titledCall : undefined)
+  if (text.includes('E2E_PERMISSION')) await permission(sessionId, marker, scriptedCall(text))
   scriptedUpdates({ send, sessionId, text })
   fileLink({ send, sessionId, text })
   visualize({ send, sessionId, text })
@@ -202,6 +201,8 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
     return { stopReason: 'cancelled' }
   }
   await new Promise((resolve) => setTimeout(resolve, 1000))
+  // #8643: a turn with no message at all, as Codex's is once its transport warning is dropped.
+  if (text.includes('E2E_SAY_NOTHING')) return { stopReason: 'end_turn' }
   send({
     method: 'session/update',
     params: {
@@ -228,11 +229,11 @@ async function answer(request) {
 
       if (discoveryFails(log)) throw new Error('The fixture cannot list its models yet')
       log({ event: 'opening' })
+      refuseOpening(log)
       // A slow agent start: the session does not open while this file exists.
       while (existsSync(process.env.E2E_HOLD_OPENING)) {
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
-
       setToolsServer(
         sessionId,
         request.params.mcpServers?.find(({ name }) => name === 'nuphos-tools'),

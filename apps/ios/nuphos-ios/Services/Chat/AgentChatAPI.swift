@@ -53,7 +53,7 @@ enum AgentChatAPI {
         let message = ChatMessage(role: .user, parts: [.text(.init(text: text, state: .done))])
         let request = try chatRequest(token: token, body: .init(
             id: sessionId, teamId: teamId, messages: [message], streamId: UUID().uuidString.lowercased()))
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let (bytes, response) = try await URLSession.shared.bytes(for: TeamTextTransport.sealed(request))
         bytes.task.cancel()
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw NuphosAPI.Failure.invalidResponse
@@ -77,18 +77,15 @@ enum AgentChatAPI {
         return AbortStatus(rawValue: json["status"]?.stringValue ?? "") ?? .local
     }
 
-    /// Why a transcript PUT was accepted without being stored.
-    enum TranscriptSkip: String { case serverAuthoritative = "server_authoritative", slackBound = "slack_bound" }
-
     /// `PUT /agent/conversations/:id/transcript` — delete-absent sync.
     /// Throws `Conflict.transcriptOutOfSync(storedMessageCount:)` on 409.
-    /// Returns the skip reason when the server owns this transcript.
+    /// Returns whether it was stored: the server can accept a transcript and skip it.
     @discardableResult
     static func putTranscript(
         token: String, teamId: String, sessionId: String,
         title: String, messages: [ChatMessage], baseIndex: Int?,
         agentRuntime: String? = nil, runtimeId: String? = nil
-    ) async throws -> TranscriptSkip? {
+    ) async throws -> Bool {
         struct Body: Encodable {
             var title: String
             var messages: [ChatMessage]
@@ -106,7 +103,7 @@ enum AgentChatAPI {
             query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: body
         )
         let json = try? JSONDecoder().decode(JSONValue.self, from: data)
-        return json?["skipped"]?.stringValue.flatMap(TranscriptSkip.init)
+        return json?["skipped"] == nil
     }
 
     struct PushDevice: Encodable {
@@ -175,11 +172,31 @@ enum AgentChatAPI {
         )
     }
 
+    /// `PUT …/avatar/image` — a photo for a Bot's face, as Desktop uploads it. The backend re-encodes
+    /// it to a 256px WebP and answers with the URL it now serves it from.
+    static func uploadAvatar(token: String, teamId: String, sessionId: String, image: Data) async throws -> String {
+        struct Uploaded: Decodable { let avatar: String }
+        let data = try await send(
+            "PUT", "agent/conversations/\(sessionId)/avatar/image",
+            query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: nil as String?, timeout: 60, imageBody: image
+        )
+        return try JSONDecoder().decode(Uploaded.self, from: data).avatar
+    }
+
     /// `GET /agent/bot-faces` — the faces this team can pick, by name without `.svg`.
     static func botFaces(token: String, teamId: String) async throws -> Set<String> {
         struct Faces: Decodable { let faces: [String] }
         let data = try await send("GET", "agent/bot-faces", query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: nil as String?)
         return Set(try JSONDecoder().decode(Faces.self, from: data).faces)
+    }
+
+    /// `GET /agent/team-directory` — the team's people, each with their Bots, public or not.
+    static func teamDirectory(token: String, teamId: String) async throws -> [TeamDirectoryMember] {
+        struct Directory: Decodable { let members: [TeamDirectoryMember] }
+        let data = try await send("GET", "agent/team-directory", query: [URLQueryItem(name: "teamId", value: teamId)], token: token, body: nil as String?)
+        let members = try JSONDecoder().decode(Directory.self, from: data).members
+        await BotFaces.shared.learn(members)
+        return members
     }
 
     /// `PATCH …/instructions` — the owner rewrites a Bot's standing instructions; returns them as saved.
@@ -602,10 +619,10 @@ enum AgentChatAPI {
     @discardableResult
     static func send<B: Encodable>(
         _ method: String, _ path: String, query: [URLQueryItem] = [], token: String, body: B?, encodeNulls: Bool = false,
-        timeout: TimeInterval = 30, zipBody: Data? = nil
+        timeout: TimeInterval = 30, zipBody: Data? = nil, imageBody: Data? = nil
     ) async throws -> Data {
         try await StepUp.retrying(token: token) {
-            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody)
+            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody, imageBody: imageBody)
         }
     }
 
@@ -620,7 +637,7 @@ enum AgentChatAPI {
     }
 
     private static func sendOnce<B: Encodable>(
-        _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval, zipBody: Data?
+        _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval, zipBody: Data?, imageBody: Data?
     ) async throws -> Data {
         guard isSafeRequestPath(path) else { throw URLError(.badURL) }
         var components = URLComponents(url: NuphosAPI.baseURL(for: token).appending(path: path), resolvingAgainstBaseURL: false)!
@@ -636,13 +653,16 @@ enum AgentChatAPI {
         if let zipBody {
             request.setValue("application/zip", forHTTPHeaderField: "content-type")
             request.httpBody = zipBody
+        } else if let imageBody {
+            request.setValue("application/octet-stream", forHTTPHeaderField: "content-type")
+            request.httpBody = imageBody
         } else if let body {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
             let data = try encoder.encode(body)
             if path.hasSuffix("/transcript") { try ChatPayload.check(data) }
             request.httpBody = data
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw NuphosAPI.Failure.invalidResponse }
         switch http.statusCode {
         case 200..<300: return data

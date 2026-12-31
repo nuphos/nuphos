@@ -200,7 +200,7 @@ export async function startChat(args: StartChatArgs): Promise<void> {
           { streamId, sessionId },
           {
             attempt: state.reconnectAttempts,
-            error: e instanceof Error ? e.message : String(e),
+            error: e,
             resume_from: state.resumeFrom,
           },
           'warn',

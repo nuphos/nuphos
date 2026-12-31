@@ -22,6 +22,7 @@ chat_sources=(
   nuphos-ios/Models/AgentConversation.swift \
   nuphos-ios/Services/ConversationNesting.swift \
   nuphos-ios/Services/Chat/BotQuestions.swift \
+  nuphos-ios/Services/Chat/QuestionReading.swift \
   nuphos-ios/Models/CredentialCatalog.swift \
   nuphos-ios/Models/Connector.swift \
   nuphos-ios/Models/OnboardingConnectors.swift \
@@ -46,8 +47,13 @@ chat_sources=(
   nuphos-ios/Services/NuphosAPI+Members.swift \
   nuphos-ios/Services/StepUp.swift \
   nuphos-ios/Views/Home/LucideIcon.swift \
+  Shared/DesignTokens.generated.swift \
   Shared/Theme.swift \
   nuphos-ios/Services/Passkeys.swift \
+  nuphos-ios/Services/Vault/TeamEnvelope.swift \
+  nuphos-ios/Services/Vault/TeamText.swift \
+  nuphos-ios/Services/Vault/TeamKeys.swift \
+  nuphos-ios/Services/Vault/TeamTextTransport.swift \
   nuphos-ios/Services/Chat/SSEClient.swift \
   nuphos-ios/Services/Chat/TeamChanges.swift \
   ShareSupport/SubmissionAdmission.swift \

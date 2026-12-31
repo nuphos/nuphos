@@ -12,7 +12,19 @@ struct ChannelAgent: Decodable, Equatable, Identifiable, Sendable {
     var avatarBackground: String? = nil
     /// Whether it can reply now, as the server works it out; nil from a server without it.
     var presence: BotPresence? = nil
+    /// Its turn that answers this chat, which the server tells every member with none of the
+    /// turn's words (#8055); nil when no turn does, or from a server without it.
+    var runtimeState: JSONValue? = nil
     var id: String { sessionId }
+
+    /// Whether a line in the chat says it is at work. `own` is this device's reading of its
+    /// runtime, which only those who can open its Task have; it wins over the chat's listing
+    /// (Desktop's `stateIn`). A turn held on a question or a tool approval shows no line: its
+    /// card answers it.
+    func working(in channelId: String, own: RuntimeObservation?) -> Bool {
+        guard let turn = own ?? runtimeState.map({ RuntimeObservation(snapshot: $0, observedAt: 0) }) else { return false }
+        return turn.typing(in: channelId) && !turn.holdsRequest
+    }
 }
 
 /// Whether a Bot can reply now (`presence`), read as Desktop and Android read it.
@@ -32,7 +44,7 @@ struct BotPresence: Codable, Hashable, Sendable {
         case ("busy", _): (.ready, String(localized: "Busy"))
         case (_, "computer_offline"): (.down, String(localized: "Offline"))
         case (_, "sign_in_required"): (.waiting, String(localized: "Needs sign-in"))
-        case (_, "usage_limit"): (.waiting, String(localized: "Out of usage"))
+        case (_, "usage_limit"): (.down, String(localized: "Out of usage"))
         default: (.down, String(localized: "Unavailable"))
         }
     }
@@ -52,12 +64,15 @@ struct BotPresence: Codable, Hashable, Sendable {
     }
 
     /// The line above the composer while a Bot's own chat has its computer away, said as its
-    /// Task does. A group chat says nothing: its Bots list shows whether each can reply, and
+    /// Task does, or its agent not available on a connected one, in the backend's words. A group chat says nothing: its Bots list shows whether each can reply, and
     /// only a Bot's owner can bring it back.
     static func offlineStrip(_ agents: [ChannelAgent], botId: String?) -> String? {
-        guard agents.contains(where: { $0.sessionId == botId && $0.presence?.state == "offline" && $0.presence?.reason == "computer_offline" })
-        else { return nil }
-        return String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
+        guard let presence = agents.first(where: { $0.sessionId == botId })?.presence, presence.state == "offline" else { return nil }
+        switch presence.reason {
+        case "computer_offline": return String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
+        case "agent_unavailable": return presence.note()
+        default: return nil
+        }
     }
 }
 
@@ -93,6 +108,8 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
     var isRecord = false
     /// The question card this post answers, when its answer was given in the Inbox (#3548).
     var inboxRequest: String?
+    /// The question card this post answers, when its answer was given in the chat.
+    var chatRequest: String?
     /// The emoji people and agents reacted with, under the post.
     var reactions: [MessageReaction] = []
     /// The Nuphos objects it names, shown under it as live cards (#6602).
@@ -148,7 +165,10 @@ struct ChannelPost: Equatable, Identifiable, Sendable {
                   avatar: attributed?.avatar, runtime: sender["agentRuntime"]?.stringValue,
                   text: text, uploads: uploads, downloads: downloads, sentAt: sentAt, replyTo: replyTo)
         isRecord = type == "system"
-        inboxRequest = metadata?["answeredIn"]?.stringValue == "inbox" ? metadata?["requestId"]?.stringValue : nil
+        let request = metadata?["requestId"]?.stringValue
+        let inInbox = metadata?["answeredIn"]?.stringValue == "inbox"
+        inboxRequest = inInbox ? request : nil
+        chatRequest = inInbox || replyTo == nil ? nil : request
         reactions = message.reactions
         self.refs = refs
     }
@@ -178,6 +198,8 @@ enum ChannelItem: Equatable, Sendable {
     case record(String)
     /// "Answered in Inbox", under the last answer of a question card.
     case answeredInInbox(ChannelPost)
+    /// The viewer's own answer to a question card, on one line that opens to what was asked.
+    case submitted(SubmittedAnswer)
     /// Agents in a turn right now, or a 1:1 Bot's compact fallback working line.
     case typing([ChannelAgent], fallback: Bool = false)
     /// In a Bot's chat: a question the Bot or an agent under it waits on (#1848).
@@ -195,10 +217,12 @@ extension ChannelPost {
         return sending.filter { !ids.contains($0.id) }
     }
 
-    /// Posts, the loop guard's lines and the typing bubble, as rows.
+    /// Posts, the loop guard's lines and the typing bubble, as rows. `submitted`, answers given here
+    /// that the chat has not returned yet, stand in for their posts.
     static func items(posts: [ChannelPost], events: [AgentConversationDetail.TimelineEvent],
                       typing: [ChannelAgent], questions: [BotQuestion] = [],
                       cards: [(at: Date, card: ToolCard)] = [],
+                      submitted: [SubmittedAnswer] = [],
                       fallback: ChannelAgent? = nil) -> [(id: String, item: ChannelItem)] {
         var rows: [(at: Date, id: String, item: ChannelItem)] = []
         var previous: Date?
@@ -218,6 +242,10 @@ extension ChannelPost {
             if let request = post.inboxRequest, index == posts.count - 1 || posts[index + 1].inboxRequest != request {
                 rows.append((at: at, id: "answered.\(post.id)", item: ChannelItem.answeredInInbox(post)))
             }
+        }
+        let recorded = Set(posts.compactMap { $0.chatRequest ?? $0.inboxRequest })
+        for answer in submitted where !recorded.contains(answer.id) {
+            rows.append((at: answer.at ?? .distantPast, id: "submitted.\(answer.id)", item: ChannelItem.submitted(answer)))
         }
         for event in events where event.kind == "agents_paused" {
             rows.append((at: event.at, id: "paused.\(event.at.timeIntervalSince1970)", item: ChannelItem.paused(event.text)))
@@ -252,9 +280,45 @@ enum ChannelLeave: Equatable {
 }
 
 extension [AgentConversation] {
-    /// The viewer's own Bots not in the chat yet: only a Bot's owner may add it.
+    /// The viewer's own Bots not in the chat yet; teammates' public ones are `teammateBots`.
     func addable(to agents: [ChannelAgent]) -> [AgentConversation] {
         let here = Set(agents.map(\.sessionId))
         return filter { $0.isBot && !here.contains($0.sessionId) }
+    }
+}
+
+/// A teammate and their Bots (`GET /agent/team-directory`).
+struct TeamDirectoryMember: Decodable, Equatable, Sendable {
+    struct Bot: Decodable, Equatable, Sendable {
+        let sessionId: String
+        let name: String
+        let avatar: String?
+        let `public`: Bool
+    }
+
+    let id: String
+    let name: String
+    let email: String
+    let bots: [Bot]
+}
+
+/// A teammate's public Bot, which anyone on the team may add to a chat.
+struct TeammateBot: Equatable, Identifiable, Sendable {
+    let id: String
+    /// Named with its owner, as on Desktop: "Atlas · Riley Chen".
+    let name: String
+    /// Its owner's, to search by and not shown.
+    let email: String
+}
+
+extension [TeamDirectoryMember] {
+    /// Teammates' public Bots not in the chat yet, as Desktop's `teammateBots`. A private Bot is never listed.
+    func teammateBots(viewerId: String?, notIn agents: [ChannelAgent]) -> [TeammateBot] {
+        guard let viewerId else { return [] }
+        let here = Set(agents.map(\.sessionId))
+        return filter { $0.id != viewerId }.flatMap { member in
+            member.bots.filter { $0.public && !here.contains($0.sessionId) }
+                .map { TeammateBot(id: $0.sessionId, name: "\($0.name) · \(member.name)", email: member.email) }
+        }
     }
 }

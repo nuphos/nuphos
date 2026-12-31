@@ -10,6 +10,8 @@ import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
+import { MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
+import { titleOf } from '@/lib/agent/title-schema'
 import { filesField } from '@/lib/agent/tools-skilled/decision-fields'
 import { toolError } from '@/lib/mcp/protocol'
 
@@ -60,7 +62,7 @@ const post = z
       .string()
       .trim()
       .min(1)
-      .max(20_000)
+      .max(MAX_BOT_POST_CHARS)
       .describe('One short message: one idea, no headings or long tables.'),
     files: filesField.optional(),
     replyTo: z
@@ -89,7 +91,7 @@ const post = z
 const create = z
   .object({
     label,
-    name: z.string().trim().min(1).max(200).describe('Channel name, shown in the sidebar.'),
+    name: titleOf(200).describe('Channel name, shown in the sidebar.'),
     people: z
       .array(z.string().trim().min(1))
       .max(20)
@@ -239,7 +241,7 @@ export function channelToolModule(inChat = false): PreviewToolModule {
         const { channelId: id, text, files = [], replyTo, refs = [], decision } = parsed.data
 
         return answer(
-          speakerIn(ctx, id, text).then(async ({ channel, self, speaker }) => {
+          speakerIn(ctx, id, text, decision).then(async ({ channel, self, speaker }) => {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
             // Before the post, so it carries the card; the post goes out even if the card fails.

@@ -2,6 +2,7 @@
 // person joins, and Members shows only the two Bots rather than listing the record owner.
 import { randomUUID } from 'node:crypto'
 
+import { agentLog } from './agent-log.ts'
 import {
   botNamed,
   conversationOf,
@@ -13,7 +14,9 @@ import { artifacts, until } from './processes.ts'
 
 import type { Scenario } from './ui.ts'
 
-const title = 'E2E Bot DM'
+// Not "E2E Bot …": later scenarios pick the Bot's row by that text, and the app can still list this
+// chat after it is deleted below (#8001).
+const title = 'Two Bots chat'
 const dmId = 'e2e-bot-dm'
 
 export const botDmScenarios: Scenario[] = [
@@ -193,6 +196,59 @@ export const botDmScenarios: Scenario[] = [
           body: JSON.stringify({ teamId: stack.teamId, archived: true }),
         })
       }
+    },
+  },
+  {
+    name: 'a Bot is refused messaging another Bot by its thread and posts in their Bot DM instead',
+    run: async (page, stack) => {
+      const bot = botNamed(stack, 'E2E Bot')
+      const owner = bot && conversationOf(stack, bot.sessionId)
+
+      if (!owner) throw new Error('The E2E Bot is not stored yet')
+      const peerBotId = randomUUID()
+
+      storeConversation(stack, peerBotId, {
+        userId: owner.userId,
+        teamId: owner.teamId,
+        title: 'E2E Reviewer',
+        avatar: '07-ada',
+        firstMessage: '',
+        messageCount: 0,
+      })
+      // One E2E_CALL per line, in one message; its answer is that of the newest such call.
+      const call = async (name: string, args: object) => {
+        const calls = () =>
+          agentLog(stack).filter((entry) => entry.event === 'called' && entry.name === name)
+        const before = calls().length
+
+        await page
+          .getByRole('textbox', { name: 'Message' })
+          .fill(`E2E_CALL ${name} ${JSON.stringify({ label: 'Reach the reviewer', ...args })}`)
+        await page.keyboard.press('Enter')
+        await until(`${name} to answer`, async () => calls().length > before || undefined)
+
+        return JSON.stringify(calls().at(-1)?.result)
+      }
+
+      const refused = await call('send_message_to_thread', {
+        threadId: peerBotId,
+        prompt: 'Please review the release.',
+      })
+
+      if (!refused.includes('"isError":true') || !refused.includes('channel_post'))
+        throw new Error(`A send to another Bot was not refused: ${refused}`)
+      const opened = await call('channel_create', {
+        name: 'E2E Bot & E2E Reviewer',
+        agents: [peerBotId],
+      })
+      const channelId = /channelId[\\":\s]+([\w-]+)/.exec(opened)?.[1]
+
+      if (!channelId) throw new Error(`channel_create named no chat: ${opened}`)
+      const posted = await call('channel_post', { channelId, text: 'Please review the release.' })
+
+      if (posted.includes('"isError":true')) throw new Error(`The post was refused: ${posted}`)
+      // Archived, so later scenarios do not meet a second Bot.
+      updateBot(stack, peerBotId, { $set: { archivedAt: new Date().toISOString() } })
     },
   },
 ]

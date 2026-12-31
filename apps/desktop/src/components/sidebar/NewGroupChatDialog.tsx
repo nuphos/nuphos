@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
+import { BotOwnerNote } from '../agent/BotOwnerNote'
 import { addableAgents, teammateBots } from '../agent/channelPeople'
 import { TeammatePicker } from '../agent/TeammatePicker'
 import { useTeamDirectory } from '../agent/useTeamDirectory'
@@ -52,7 +54,6 @@ export function NewGroupChatDialog({
   ]
   const only = picked.length === 1 ? picked[0] : undefined
   const directBot = only?.agent && !name.trim() ? only : undefined
-  const teammateBot = teammates.some((bot) => bot.id === directBot?.id)
 
   const toggle = (member: Pickable) =>
     setPicked((current) =>
@@ -86,7 +87,10 @@ export function NewGroupChatDialog({
       ]).catch((err: unknown) => toast.apiError(t('Failed to add teammates'), err))
       onCreated(sessionId)
     } catch (err) {
-      toast.apiError(t('Could not create the group chat'), err)
+      toast.apiError(
+        directBot ? t('Failed to open chat') : t('Could not create the group chat'),
+        err,
+      )
       setBusy(false)
     }
   }
@@ -110,7 +114,7 @@ export function NewGroupChatDialog({
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Escape') event.stopPropagation()
-            if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
+            if (event.key === 'Enter' && isImeEnter(event.nativeEvent)) event.preventDefault()
           }}
           className="min-w-0 rounded-md border border-main bg-main px-3 py-2 text-[13px] text-main outline-none focus:border-line-focus"
         />
@@ -121,11 +125,7 @@ export function NewGroupChatDialog({
           disabled={busy}
           onToggle={toggle}
         />
-        {teammateBot && (
-          <p className="px-1 text-[12px] text-tertiary">
-            {t('The Bot’s owner can view this chat.')}
-          </p>
-        )}
+        <BotOwnerNote picked={picked} teammateBots={teammates} />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" size="sm" data-cancel onClick={onClose}>
             {t('Cancel')}

@@ -45,7 +45,17 @@ for await (const line of createInterface({ input: process.stdin })) {
 
   if (msg.method === 'account/read')
     result = { requiresOpenaiAuth: false, account: { type: 'apiKey' } }
-  if (msg.method === 'config/read') result = { config: { model_provider: 'openai' } }
+  if (msg.method === 'config/read') {
+    const config = { model_provider: 'openai' }
+    const layers = []
+
+    // A project file that defines a Nuphos server name.
+    if (msg.params.cwd?.endsWith('/configured')) {
+      config.mcp_servers = { 'nuphos-tools': { enabled: false } }
+      layers.push({ name: { type: 'project', dotCodexFolder: '/configured/.codex' }, config })
+    }
+    result = { config, layers }
+  }
   if (msg.method === 'model/list')
     result = {
       data: [
@@ -134,9 +144,24 @@ for await (const line of createInterface({ input: process.stdin })) {
   )
     for (const message of [
       "Codex couldn't save diagnostic logs to its local database. Run `codex doctor` for diagnostics.",
+      'Falling back from WebSockets to HTTPS transport. request timed out',
       'Fixture warning',
     ])
       send({ method: 'warning', params: { threadId: null, message } })
+  // The model stream drops during a search; Codex silently asks again and
+  // searches anew.
+  if (
+    msg.method === 'turn/start' &&
+    msg.params.input.some((item) => item.text === 'Fixture dropped search')
+  ) {
+    const turn = { threadId: 'smoke-thread', turnId: 'smoke-turn' }
+    const search = (method, id) =>
+      send({ method, params: { ...turn, item: { type: 'webSearch', id, query: '' } } })
+
+    search('item/started', 'dropped-search')
+    search('item/started', 'retried-search')
+    search('item/completed', 'retried-search')
+  }
   const usage =
     msg.method === 'turn/start' && /^Fixture usage (\d)$/.exec(msg.params.input[0]?.text)
 

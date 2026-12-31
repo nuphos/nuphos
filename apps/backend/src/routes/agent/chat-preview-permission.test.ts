@@ -50,7 +50,12 @@ function startTurn(timeoutMs = 60_000) {
   })
 
   registerAgentRun(run)
-  const state = createPreviewRunState({ run, userId: 'u1', sessionId: 'conv-1' })
+  const state = createPreviewRunState({
+    run,
+    userId: 'u1',
+    sessionId: 'conv-1',
+    tools: createPreviewToolLog(),
+  })
   const log = createPreviewToolLog()
   const handleTool = (update: Parameters<typeof handlePreviewToolUpdate>[2]) => {
     handlePreviewToolUpdate(state.emit, log, update)
@@ -66,7 +71,7 @@ function startTurn(timeoutMs = 60_000) {
       onDecision: (decision) => state.onResume(decision),
     },
     {
-      getSessionBypass: async () => false,
+      turnFullAccess: async () => false,
       registerWait: registerPreviewWait,
       awaitDecision: (args) => awaitPreviewDecision({ ...args, timeoutMs, pollMs: 5 }),
       hasPendingMessages: async () => false,
@@ -252,7 +257,12 @@ describe('answers that move the turn to another stream', () => {
     })
 
     registerAgentRun(run)
-    const state = createPreviewRunState({ run, userId: 'u1', sessionId: 'conv-1' })
+    const state = createPreviewRunState({
+      run,
+      userId: 'u1',
+      sessionId: 'conv-1',
+      tools: createPreviewToolLog(),
+    })
     const answer = (id: string) => ({
       payload: { decision: 'approved' },
       streamId: id,

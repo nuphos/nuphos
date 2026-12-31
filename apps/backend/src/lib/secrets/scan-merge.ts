@@ -12,6 +12,7 @@ const KIND_ORDER = [
   'nuphos-token',
   'github-token',
   'slack-token',
+  'supabase-key',
   'instabox-api-key',
   'api-key',
   'url-credentials',
@@ -33,7 +34,8 @@ export function kindRank(kind: string): number {
 // sweep flags every one, and redacting it would destroy it. Token shapes still count inside one:
 // text dressed up as an envelope must not hide a key. Its payload holds no `.`, so one envelope
 // ends where the next `e2e1.` begins; its payload is at least salt, nonce and tag (44 bytes).
-const SEALED = /(?<![\w.-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/gu
+const SEALED =
+  /(?<![\w.-])(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59}[\w-]*)+(?<!e2e1(?=\.))(?!(?!e2e1\.)[\w-])/gu
 
 export function sealedSpans(text: string): Bounds[] {
   return Array.from(text.matchAll(SEALED), ({ index, 0: run }): Bounds => [

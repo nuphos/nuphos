@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 
 import { envValue } from './agent-cli-apps.ts'
+import { claudeCodeScript } from './agent-cli-find.ts'
 import { codexModeEnv } from './codex-mode.ts'
 import { LOCAL_AGENT_PROVIDERS, shimEnv } from './providers.ts'
 import { shellGuardEnv } from './shell-guard.ts'
@@ -55,6 +56,8 @@ const AGENT_ENV_PASSTHROUGH = [
   'LANG',
   'LC_ALL',
   'TMPDIR',
+  'TEMP',
+  'TMP',
   'TERM',
   'NODE_EXTRA_CA_CERTS',
   'SSL_CERT_FILE',
@@ -88,10 +91,9 @@ function providerEnv(launch: AgentCliLaunch): Record<string, string> {
   if (launch.provider !== 'claude-code') return shimEnv(launch.cliPath, launch.agentHome)
 
   return {
-    CLAUDE_CODE_EXECUTABLE: launch.cliPath,
+    CLAUDE_CODE_EXECUTABLE: claudeCodeScript(launch.cliPath),
     CLAUDE_CONFIG_DIR: launch.agentHome,
-    // On macOS reuse the terminal's Keychain entry, without loading its settings.
-    // Claude uses the unsuffixed default entry when this value is empty.
+    // On macOS reuse the terminal's Keychain entry (empty: the default one), not its settings.
     CLAUDE_SECURESTORAGE_CONFIG_DIR:
       process.platform === 'darwin'
         ? (launch.env.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? launch.env.CLAUDE_CONFIG_DIR ?? '')
@@ -120,6 +122,7 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
 
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
   const hostHome = envValue(launch.env, 'HOME')
+  const backendProxyFile = envValue(launch.env, 'NUPHOS_BACKEND_PROXY_FILE')
 
   return {
     ...agentCliEnv(launch),
@@ -128,6 +131,8 @@ export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
     NUPHOS_MCP_BRIDGE: launch.adapter.bridge,
+    // Only the bridge reads it, so the agent's own traffic keeps the environment it had.
+    ...(backendProxyFile ? { NUPHOS_BACKEND_PROXY_FILE: backendProxyFile } : {}),
     NUPHOS_CUA_PERMISSION_CLIENT: path.join(launch.bundle.root, 'cua-permission'),
     NUPHOS_RUNTIME_WORKSPACE: launch.workspace,
     ...shellGuardEnv(launch),

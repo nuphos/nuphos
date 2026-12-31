@@ -34,7 +34,7 @@ OpenCode lets you run on built-in free models without an account, sign in to any
     Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and Linux) and find the computer's card.
   </Step>
   <Step title="Add or open OpenCode">
-    Choose **+** → **OpenCode** (or **Sign in to OpenCode**), or select the OpenCode tile and choose **Sign in**.
+    Choose **+** → **OpenCode** (or **Sign in to OpenCode**), or open the card's runtimes list, select OpenCode and choose **Sign in**.
   </Step>
   <Step title="Pick a provider">
     - **Free models (no sign-in needed):** Choose **Free models** to start right away on OpenCode's curated free models.
@@ -53,15 +53,32 @@ On **This computer** in the desktop app, you can connect an OpenAI-compatible ga
     In **Settings** → **Computers**, select OpenCode on **This computer** and choose **Set up** under **Custom provider** (or choose the provider in **Provider** when adding a new OpenCode runtime).
   </Step>
   <Step title="Fill in the fields">
-    - **Custom endpoint:** Enter the **Base URL**, an optional **API key** (optional for a local gateway on this computer), and at least one **Model ID** (one per line; the first one is the default).
+    - **Custom endpoint:** Enter the **Base URL**, an optional **API key** (optional for a local gateway on this computer), and at least one **Model ID** (one per line; the first one is the default). If you paste an endpoint URL, a trailing `/responses` or `/chat/completions` is left off.
     - **Azure OpenAI:** Enter your Azure **Resource name** (from `https://<resource>.openai.azure.com`), **API key**, and at least one **Deployment name**.
   </Step>
   <Step title="Test and save">
-    Choose **Test connection**, then **Save**.
+    Choose **Test connection**, then **Save**. The test follows a redirect only within the same host and port, so enter the URL your provider answers at.
   </Step>
 </Steps>
 
 You'll know it worked when **Custom provider** displays your endpoint and model IDs, and OpenCode shows **Online**.
+
+## Project settings
+
+A folder can carry its own OpenCode settings in `opencode.json` or `.opencode/`, and those settings
+can run programs on the computer. Before Nuphos sends a message to OpenCode in such a folder, it asks
+whether to use them. It also asks when the settings are added after the conversation opened the
+folder.
+
+- **Approve once:** OpenCode loads the folder's settings. Nuphos does not ask again in this
+  conversation, also if the settings change later.
+- **Deny**, or no answer: OpenCode does not run, and your next message asks again.
+
+In an automatic turn, such as one a Trigger starts, OpenCode does not run unless the settings are
+already approved or someone approves the request, and the conversation says why. To let later
+automatic turns run, send a message in that conversation and choose **Approve once**.
+
+In a conversation with **Full Access**, the question is allowed automatically.
 
 ## Models, usage, and limits
 

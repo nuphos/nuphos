@@ -37,7 +37,7 @@ const answer = (id: string) => ({
     renderedText: `Answered ${id}`,
     source: 'agent.resource',
     actorUserId: 'owner',
-    metadata: systemSender('nuphos:decision', 'Nuphos'),
+    metadata: systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
   }),
   answers: { id, category: 'preference', question: 'Which?', status: 'open' } as InputRequest,
 })

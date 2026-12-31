@@ -10,25 +10,18 @@ import type { PreviewToolContext } from '@/lib/claude-code-preview/preview-tool-
 const ctx: PreviewToolContext = { userId: 'u', teamId: 't', sessionId: 's', locale: 'en' }
 const page = '<!doctype html><html><body><h1>Hi</h1></body></html>'
 
-function artifactModule() {
-  const frames: Record<string, unknown>[] = []
+function artifactModule(renderArtifact = createArtifactTool()) {
   const module = toolModuleFromAiSdkTools(
-    { render_artifact: createArtifactTool() },
-    {
-      publish: (_ctx, frame) => {
-        frames.push(frame)
-
-        return Promise.resolve()
-      },
-    },
+    { render_artifact: renderArtifact },
+    { publish: () => Promise.resolve() },
   )
 
-  return { frames, call: module.handlers(ctx).render_artifact! }
+  return { call: module.handlers(ctx).render_artifact! }
 }
 
 describe('render_artifact', () => {
-  test('the card gets the whole artifact, the agent only a short receipt', async () => {
-    const { frames, call } = artifactModule()
+  test('the agent gets only a short receipt, not its own content back', async () => {
+    const { call } = artifactModule()
     const input = {
       label: 'Showing the launch page',
       artifactId: 'launch-page',
@@ -39,11 +32,6 @@ describe('render_artifact', () => {
 
     const result = await call(input)
 
-    expect(frames[0]).toMatchObject({
-      type: 'tool-input-available',
-      toolName: 'render_artifact',
-      input,
-    })
     expect(result.structuredContent).toEqual({
       artifactId: 'launch-page',
       title: 'Launch page',
@@ -80,6 +68,59 @@ describe('render_artifact', () => {
       (await call({ ...base, kind: 'markdown', content: 'x'.repeat(ARTIFACT_MAX_CHARS + 1) }))
         .isError,
     ).toBe(true)
+  })
+})
+
+describe('render_artifact and a Board saved from it', () => {
+  const input = {
+    label: 'Updating the tracker',
+    artifactId: 'tracker',
+    title: 'Tracker',
+    kind: 'html',
+    content: page,
+  }
+
+  test('names the Board the artifact was saved to', async () => {
+    const asked: unknown[] = []
+    const { call } = artifactModule(
+      createArtifactTool({ teamId: 't', sessionId: 's' }, (teamId, source) => {
+        asked.push({ teamId, ...source })
+
+        return Promise.resolve('b1')
+      }),
+    )
+
+    const result = await call(input)
+
+    expect(asked).toEqual([{ teamId: 't', sessionId: 's', artifactId: 'tracker' }])
+    expect(result.structuredContent).toMatchObject({
+      artifactId: 'tracker',
+      savedBoard: { id: 'b1' },
+    })
+  })
+
+  test('an unsaved artifact, a failed lookup or no chat leave the plain receipt', async () => {
+    const plain = {
+      artifactId: 'tracker',
+      title: 'Tracker',
+      kind: 'html',
+      characters: page.length,
+      shown: 'The artifact is open beside the chat.',
+    }
+    const scope = { teamId: 't', sessionId: 's' }
+    const tools = [
+      createArtifactTool(scope, () => Promise.resolve(null)),
+      createArtifactTool(scope, () => Promise.reject(new Error('down'))),
+      createArtifactTool(undefined, () => Promise.resolve('b1')),
+    ]
+
+    for (const tool of tools) {
+      expect((await artifactModule(tool).call(input)).structuredContent).toEqual(plain)
+    }
+  })
+
+  test('the description points data that must persist to a Board', () => {
+    expect(createArtifactTool().description).toContain('make it a Board instead')
   })
 })
 

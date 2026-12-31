@@ -98,11 +98,12 @@ export async function usageResetsAt(
   teamId: string,
   userId: string,
   runtimeId: string,
+  model?: string,
 ): Promise<string | undefined> {
   const instance = (await listRuntimeInstances(teamId, userId)).find(
     (entry) => entry.id === runtimeId,
   )
   const [quota] = instance ? await listRuntimeQuotas([instance]) : []
 
-  return usedUp(quota)?.resetsAt
+  return usedUp(quota, model)?.resetsAt
 }

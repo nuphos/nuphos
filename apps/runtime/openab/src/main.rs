@@ -1185,6 +1185,12 @@ async fn main() -> anyhow::Result<()> {
             #[cfg(feature = "acp")]
             {
                 gw_state_inner.acp_tunnel_registry = Some(acp_tunnel_registry.clone());
+                gw_state_inner.acp_undelivered_prompts = Some(Arc::new(
+                    openab_gateway::adapters::undelivered_prompts::UndeliveredPrompts::open(
+                        openab_gateway::adapters::runtime_credentials::state_dir()
+                            .join("undelivered-prompts"),
+                    ),
+                ));
                 let snapshot_pool = pool.clone();
                 gw_state_inner.acp_session_snapshot = Some(Arc::new(move |channel: String| {
                     let pool = snapshot_pool.clone();
@@ -1237,6 +1243,16 @@ async fn main() -> anyhow::Result<()> {
                         })
                     },
                 ));
+                let background_pool = pool.clone();
+                gw_state_inner.acp_session_stop_background =
+                    Some(Arc::new(move |channel: String| {
+                        let pool = background_pool.clone();
+                        Box::pin(async move {
+                            pool.stop_background_tasks(&format!("acp:{channel}"))
+                                .await
+                                .map_err(|error| error.to_string())
+                        })
+                    }));
                 let direct_cancel_pool = pool.clone();
                 gw_state_inner.acp_session_cancel = Some(Arc::new(move |channel: String| {
                     let pool = direct_cancel_pool.clone();

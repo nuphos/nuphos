@@ -121,6 +121,27 @@ class TeamBoardsTest {
         assertEquals(1, Regex("name=\"viewport\"").findAll(own).count())
     }
 
+    @Test fun documentHoldsThePageScaleUnlessThePageIsDrawnWiderOrZoomedOut() {
+        fun viewports(page: String) = Regex("<meta\\b[^>]*\\bviewport\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(document(page)).map { it.value }.toList()
+        assertEquals(listOf("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover\">"), viewports("<p>x</p>"))
+        for ((page, held) in listOf(
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" to
+                "<meta name=\"viewport\" content=\"minimum-scale=1,width=device-width, initial-scale=1\">",
+            "<meta content='width=device-width' name='viewport'>" to "<meta content='minimum-scale=1,width=device-width' name='viewport'>",
+            "<META NAME=viewport CONTENT=width=device-width>" to "<META NAME=viewport CONTENT=minimum-scale=1,width=device-width>",
+        )) assertEquals(listOf(held), viewports("$page<p>x</p>"))
+        for (content in listOf(
+            "width=1024",
+            "width=1024,initial-scale=0.4",
+            "width=device-width,initial-scale=0.5",
+            "width=device-width,initial-scale=1,minimum-scale=0.5",
+            "width=device-width,minimum-scale=.25",
+        )) {
+            val own = "<meta name=\"viewport\" content=\"$content\">"
+            assertEquals(listOf(own), viewports("$own<p>x</p>"))
+        }
+    }
+
     @Test fun responsePolicyIsThePagesOwnWithASandbox() {
         val header = TeamBoardSandbox.RESPONSE_HEADERS.getValue("Content-Security-Policy")
         assertTrue(header.startsWith(TeamBoardSandbox.CSP))
@@ -309,5 +330,96 @@ class TeamBoardsTest {
         backend.on("GET teams/team-1/boards/b1") { refused(404, "board_not_found") }
         detail.reload(restart = true)
         assertEquals(TeamBoardDetail.State.Deleted, detail.state)
+    }
+
+    private fun openBoard() = Backend().apply {
+        on("GET teams/team-1/boards/b1") { """{"id":"b1","title":"One","html":"<p>1</p>"}""" }
+        on("GET teams/team-1/boards/b1/items") { """{"items":[]}""" }
+    }
+
+    @Test fun anEditorsRefreshRunsTheIdleRunnersThenReadsWhatTheyWrote() = runTest {
+        val backend = openBoard()
+        var lists = 0
+        backend.on("GET teams/team-1/boards/b1/runners") {
+            // Running for two reads after the start, then idle again.
+            val running = lists++ in 1..2
+            """{"runners":[{"id":"r1","running":$running},{"id":"r2","running":${lists == 1}}]}"""
+        }
+        backend.on("POST teams/team-1/boards/b1/runners/r1/run") { """{"started":true}""" }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        var failed = false
+        detail.refresh(canEdit = true) { failed = true }
+        // The button is free again while the runs go on.
+        assertFalse(detail.starting)
+        assertTrue(detail.following)
+        detail.follow()
+        val calls = backend.calls.map { "${it.first} ${it.second.removePrefix("teams/team-1/boards/b1")}" }
+        assertEquals(listOf("POST /runners/r1/run"), calls.filter { it.startsWith("POST") })
+        assertEquals(4, lists)
+        // Read at once, and after each look at the runners.
+        assertEquals(4, calls.count { it == "GET /items" })
+        assertEquals(listOf("GET /runners", "GET /items"), calls.takeLast(2))
+        assertFalse(failed)
+        assertFalse(detail.following)
+    }
+
+    @Test fun aRunnerThatCannotStartDoesNotStopTheOthersOrTheirResults() = runTest {
+        val backend = openBoard()
+        var lists = 0
+        backend.on("GET teams/team-1/boards/b1/runners") {
+            // One failed look on the way is not the end of the runs.
+            when (lists++) {
+                1 -> refused(500, "internal_error")
+                else -> """{"runners":[{"id":"r1","running":false},{"id":"r2","running":${lists == 3}}]}"""
+            }
+        }
+        backend.on("POST teams/team-1/boards/b1/runners/r1/run") { refused(500, "internal_error") }
+        backend.on("POST teams/team-1/boards/b1/runners/r2/run") { """{"started":true}""" }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        var failures = 0
+        detail.refresh(canEdit = true) { failures += 1 }
+        detail.follow()
+        assertEquals(1, failures)
+        assertEquals(2, backend.calls.count { it.first == "POST" })
+        assertEquals(4, lists)
+    }
+
+    @Test fun followingGivesUpWhenTheRunnersCannotBeRead() = runTest {
+        val backend = openBoard()
+        backend.on("GET teams/team-1/boards/b1/runners") { refused(500, "internal_error") }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        detail.refresh(canEdit = true) {}
+        detail.follow()
+        assertEquals(6, backend.calls.count { it.second.endsWith("/runners") })
+        assertFalse(detail.following)
+    }
+
+    @Test fun aBackendWithoutRunnersIsNotAFailedRefresh() = runTest {
+        val backend = openBoard()
+        backend.on("GET teams/team-1/boards/b1/runners") { refused(404, "route_not_found") }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        detail.refresh(canEdit = true) { error("no runners is not a failure") }
+        detail.follow()
+        assertFalse(detail.following)
+    }
+
+    @Test fun aViewersRefreshOnlyReloads() = runTest {
+        val backend = openBoard()
+        TeamBoardDetail(backend.api, "b1").refresh(canEdit = false) { error("nothing to fail") }
+        assertEquals(setOf("GET teams/team-1/boards/b1", "GET teams/team-1/boards/b1/items"), backend.calls.map { "${it.first} ${it.second}" }.toSet())
+    }
+
+    @Test fun aRunnerThatCannotStartIsReportedButOneAlreadyRunningIsNot() = runTest {
+        val backend = openBoard()
+        backend.on("GET teams/team-1/boards/b1/runners") { """{"runners":[{"id":"r1","running":false}]}""" }
+        val detail = TeamBoardDetail(backend.api, "b1")
+        var failures = 0
+        backend.on("POST teams/team-1/boards/b1/runners/r1/run") { refused(409, "board_runner_running") }
+        detail.refresh(canEdit = true) { failures += 1 }
+        assertEquals(0, failures)
+        backend.on("POST teams/team-1/boards/b1/runners/r1/run") { refused(500, "internal_error") }
+        detail.refresh(canEdit = true) { failures += 1 }
+        assertEquals(1, failures)
+        assertTrue(detail.state is TeamBoardDetail.State.Open)
     }
 }

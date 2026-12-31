@@ -49,6 +49,8 @@ struct ProfileSheet: View {
                 }
                 .listRowBackground(Theme.surface)
 
+                if WhatsNew.isOffered(token: session.token) { whatsNewSection }
+
                 if let store { teamSection(store) }
 
                 Section("Preferences") {
@@ -159,6 +161,23 @@ struct ProfileSheet: View {
         }
         .imageScale(.small)
         .tint(Theme.heading)
+    }
+
+    private var whatsNewSection: some View {
+        Section {
+            NavigationLink { WhatsNewView() } label: {
+                HStack {
+                    Label { Text("What's New") } icon: { LucideIcon("sparkles") }
+                    Spacer(minLength: 0)
+                    if WhatsNew.shared.unread { ListRowMetrics.dot() }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(WhatsNew.shared.unread ? "What's New, new posts" : "What's New")
+            }
+            .accessibilityIdentifier("account.whats-new")
+        }
+        .listRowBackground(Theme.surface)
+        .task { await WhatsNew.shared.refresh() }
     }
 
     /// The team the Home screen shows, as one row that opens its detail page, and beneath it either
@@ -323,6 +342,7 @@ private struct DataSharingSettingsView: View {
                     .accessibilityIdentifier("privacy.usageData")
                     .onChange(of: sendUsageData) { _, on in
                         Analytics.shared.setSendUsageData(on, user: session.user)
+                        session.reportUsageData()
                     }
                 Link("Privacy policy", destination: URL(string: "https://nuphos.ai/privacy")!)
                 if session.aiConsentAccepted {
@@ -337,7 +357,7 @@ private struct DataSharingSettingsView: View {
                 }
                 if let privacyError { Text(privacyError).foregroundStyle(.red) }
             } footer: {
-                Text("Usage data shows Nuphos which features are used, never what you write. It is sent only while you use Nuphos Cloud. This setting is saved on this device.")
+                Text("Usage data shows Nuphos which features are used, never what you write. It is sent only while you use Nuphos Cloud. This setting is saved on this device. Turning it off also stops usage analytics on Nuphos servers for your account.")
             }
             .listRowBackground(Theme.surface)
         }
@@ -502,6 +522,7 @@ private struct TeamSwitchSheet: View {
 private struct TeamDetailView: View {
     let store: AgentStore
     let team: Team
+    @Environment(AuthSession.self) private var session
     @State private var showMembers = false
 
     var body: some View {
@@ -519,6 +540,12 @@ private struct TeamDetailView: View {
                         .frame(minHeight: 36)
                 }
                 .accessibilityIdentifier("team-members")
+                if let token = session.token, let user = session.user {
+                    NavigationLink { TeamKeyView(team: team, token: token, userId: user.id) } label: {
+                        Label("Team key", systemImage: "key").frame(minHeight: 36)
+                    }
+                    .accessibilityIdentifier("team-key-link")
+                }
             }
             .listRowBackground(Theme.surface)
         }

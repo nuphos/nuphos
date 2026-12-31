@@ -1,22 +1,27 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { createHash, generateKeyPairSync, sign } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 
 import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
 import { authenticateToken } from '@/lib/identity/auth'
+import { base32Decode, base32Encode, totpCode } from '@/lib/identity/mfa-codes'
 import { createUserSession, revokeUserSession } from '@/lib/identity/sessions'
 import { signInSocial } from '@/lib/identity/social'
 import { registerNativeSession, redeemNativeSession } from '@/lib/native-auth'
+import { sealers } from '@/lib/byos/secrets'
 import { useDb } from '@/lib/test/doubles/db'
 import { legacyRunJwt } from '@/lib/test/legacy-run-jwt'
 import { socialAuth } from '@/routes/auth-social'
 import { createCliAuthRoutes } from '@/routes/cli-auth'
 import { createDeviceApproval } from '@/routes/device-approval'
 
+// Sealing the two-factor secret needs a key even when this file runs on its own.
+process.env.LINODE_BYOK_ENCRYPTION_KEY ??= 'a'.repeat(64)
+
 type Doc = Record<string, unknown>
-const app = new Hono().onError(errorHandler).route('/', socialAuth)
+const app = new Hono().onError(errorHandler).route('/', socialAuth.mount())
 const docs = new Map<string, Doc[]>()
 const matches = (doc: Doc, filter: Doc) =>
   Object.entries(filter).every(([key, value]) => {
@@ -242,6 +247,37 @@ const originalFetch = globalThis.fetch
 afterEach(() => {
   globalThis.fetch = originalFetch
 })
+/** Answers Google's token and key endpoints for the attempt behind `start`, then calls back. */
+async function googleCallback(start: Response) {
+  const authorization = new URL(start.headers.get('location')!)
+  const state = authorization.searchParams.get('state')!
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const kid = `key-${state}`
+  const payload = {
+    iss: 'https://accounts.google.com',
+    aud: 'test-client',
+    sub: 'native-subject',
+    email: 'native@example.com',
+    email_verified: true,
+    nonce: authorization.searchParams.get('nonce'),
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + 300,
+  }
+  const unsigned = `${Buffer.from(JSON.stringify({ alg: 'RS256', kid })).toString('base64url')}.${Buffer.from(JSON.stringify(payload)).toString('base64url')}`
+  const token = `${unsigned}.${sign('RSA-SHA256', Buffer.from(unsigned), rsa.privateKey).toString('base64url')}`
+
+  globalThis.fetch = (async (url: unknown) =>
+    Response.json(
+      String(url).endsWith('/token')
+        ? { id_token: token }
+        : { keys: [{ ...rsa.publicKey.export({ format: 'jwk' }), kid, alg: 'RS256' }] },
+    )) as typeof fetch
+
+  return app.request(`/google/callback?state=${state}&code=provider-code`, {
+    headers: { cookie: `__Host-nuphos-oauth=${state}` },
+  })
+}
+
 for (const native of [true, false]) {
   test(
     native
@@ -258,32 +294,7 @@ for (const native of [true, false]) {
       const start = await app.request(
         native ? `/google/start?handle=${registration.handle}` : '/google/start',
       )
-      const authorization = new URL(start.headers.get('location')!)
-      const state = authorization.searchParams.get('state')!
-      const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
-      const kid = native ? 'native-integration-key' : 'browser-integration-key'
-      const payload = {
-        iss: 'https://accounts.google.com',
-        aud: 'test-client',
-        sub: 'native-subject',
-        email: 'native@example.com',
-        email_verified: true,
-        nonce: authorization.searchParams.get('nonce'),
-        iat: Math.floor(Date.now() / 1000),
-        exp: Math.floor(Date.now() / 1000) + 300,
-      }
-      const unsigned = `${Buffer.from(JSON.stringify({ alg: 'RS256', kid })).toString('base64url')}.${Buffer.from(JSON.stringify(payload)).toString('base64url')}`
-      const token = `${unsigned}.${sign('RSA-SHA256', Buffer.from(unsigned), rsa.privateKey).toString('base64url')}`
-
-      globalThis.fetch = (async (url: unknown) =>
-        Response.json(
-          String(url).endsWith('/token')
-            ? { id_token: token }
-            : { keys: [{ ...rsa.publicKey.export({ format: 'jwk' }), kid, alg: 'RS256' }] },
-        )) as typeof fetch
-      const response = await app.request(`/google/callback?state=${state}&code=provider-code`, {
-        headers: { cookie: `__Host-nuphos-oauth=${state}` },
-      })
+      const response = await googleCallback(start)
 
       if (!native) {
         expect(response.status).toBe(200)
@@ -314,13 +325,98 @@ for (const native of [true, false]) {
       const code = callback.searchParams.get('code')!
 
       await expect(redeemNativeSession(registration.handle, 'x'.repeat(43), code)).rejects.toThrow()
-      expect((await redeemNativeSession(registration.handle, verifier, code)).email).toBe(
+      expect((await redeemNativeSession(registration.handle, verifier, code)).user.email).toBe(
         'native@example.com',
       )
       await expect(redeemNativeSession(registration.handle, verifier, code)).rejects.toThrow()
     },
   )
 }
+
+async function turnOnTwoFactor(next?: string) {
+  await signInSocial('google', {
+    sub: 'native-subject',
+    email: 'native@example.com',
+    email_verified: true,
+  })
+  const secret = base32Encode(randomBytes(20))
+
+  docs.get('users')![0]!.mfa = { totp: sealers.mfa.seal(secret), lastStep: 0, recoveryCodes: [] }
+  const start = await app.request(
+    next ? `/google/start?next=${encodeURIComponent(next)}` : '/google/start',
+  )
+  const response = await googleCallback(start)
+  const html = await response.text()
+
+  return {
+    response,
+    html,
+    mfaToken: /name="mfa_token" value="([^"]+)"/.exec(html)?.[1] ?? '',
+    code: (stepsAgo = 0) =>
+      totpCode(base32Decode(secret), Math.floor(Date.now() / 30_000) - stepsAgo),
+  }
+}
+
+const enterCode = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  app.request('/mfa', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      'sec-fetch-site': 'same-origin',
+      ...headers,
+    },
+    body: new URLSearchParams(fields).toString(),
+  })
+
+test('browser callback asks a two-factor account for its code before any session', async () => {
+  const { response, html, mfaToken } = await turnOnTwoFactor()
+
+  expect(response.status).toBe(200)
+  expect(html).toContain('action="/auth/social/mfa"')
+  expect(mfaToken).not.toBe('')
+  expect(response.headers.get('set-cookie')).not.toContain('__Host-nuphos-social=')
+  expect(docs.get('user_sessions') ?? []).toHaveLength(0)
+})
+test('a right code finishes the sign-in and returns to the page that started it', async () => {
+  const next = '/auth/social/device?code=ABCD-EFGH'
+  const { html, mfaToken, code } = await turnOnTwoFactor(next)
+
+  expect(html).toContain(`name="next" value="${next}"`)
+  const response = await enterCode({ mfa_token: mfaToken, code: code(), next })
+
+  expect(response.status).toBe(302)
+  expect(response.headers.get('location')).toBe(next)
+  expect(response.headers.get('set-cookie')).toContain('__Host-nuphos-social=nus_')
+  expect(docs.get('user_sessions')).toHaveLength(1)
+  expect((await enterCode({ mfa_token: mfaToken, code: code() })).status).toBe(401)
+  expect(docs.get('user_sessions')).toHaveLength(1)
+})
+test('a wrong code asks again; an expired sign-in reads as a page', async () => {
+  const { mfaToken, code } = await turnOnTwoFactor()
+  // A digit code only: this database double accepts any recovery code.
+  const wrong = await enterCode({ mfa_token: mfaToken, code: code(1000) })
+  const again = await wrong.text()
+
+  expect(wrong.status).toBe(401)
+  expect(again).toContain('That code is not valid')
+  expect(again).toContain(`value="${mfaToken}"`)
+  docs.get('mfa_challenges')![0]!.expiresAt = new Date(0)
+  const expired = await enterCode({ mfa_token: mfaToken, code: code() })
+
+  expect(expired.headers.get('content-type')).toContain('text/html')
+  expect(await expired.text()).toContain('This sign-in has expired')
+  expect(docs.get('user_sessions') ?? []).toHaveLength(0)
+})
+test('the code form is only accepted from its own page', async () => {
+  const { mfaToken, code } = await turnOnTwoFactor()
+  const response = await enterCode(
+    { mfa_token: mfaToken, code: code() },
+    { 'sec-fetch-site': 'cross-site' },
+  )
+
+  expect(response.status).toBe(403)
+  expect(docs.get('user_sessions') ?? []).toHaveLength(0)
+})
 
 test('device page asks for sign-in and returns to itself with the code', async () => {
   const response = await app.request('/device?code=abcd-efgh')
@@ -385,7 +481,7 @@ test('device page counts every code lookup and decision against the approval quo
       keys.push(key)
 
       return allow
-    }),
+    }).mount(),
   )
   const { user } = await signInSocial('google', {
     sub: 'google-sub',

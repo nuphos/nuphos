@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { AppError } from '@/lib/errors'
+import * as push from '@/lib/push/notify'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
@@ -40,14 +41,25 @@ let wake: () => Promise<boolean> = async () => false
 // Every write to the Trigger, in order.
 const writes: { op: string; filter: Record<string, unknown>; update: Record<string, unknown> }[] =
   []
+// Whether a write finds the Trigger's row, so that its owner is told.
+let useDroppedTrigger = false
 const write = (op: string) => async (filter: never, update: never) => {
   writes.push({ op, filter, update })
 
-  return null
+  return useDroppedTrigger
+    ? { name: 'Hourly check', userId: 'owner', teamId: 'team', targetSessionId: 'target' }
+    : null
 }
 
+// What runtime resolution refuses with, if it does.
+let unresolved: Error | undefined
+
 useConversationChatRoute({
-  resolveConversationChatRuntime: async () => ({ runtime: 'claude-code' }),
+  resolveConversationChatRuntime: async () => {
+    if (unresolved) throw unresolved
+
+    return { runtime: 'claude-code' }
+  },
 })
 useBoxWake({ wakeOfflineBox: () => wake() })
 useDb({
@@ -72,7 +84,7 @@ function fire(offlineSince?: string, triggerId = TRIGGER_ID) {
       renderedText: 'check the deploy',
       source: 'agent.resource',
       actorUserId: 'owner',
-      metadata: systemSender(`trigger:${triggerId}`, 'Hourly check'),
+      metadata: systemSender({ kind: 'trigger', triggerId }, 'Hourly check'),
     }),
     ...(offlineSince ? { offlineSince } : {}),
   }
@@ -81,8 +93,10 @@ function fire(offlineSince?: string, triggerId = TRIGGER_ID) {
 beforeEach(() => {
   online = false
   failure = undefined
+  unresolved = undefined
   wake = async () => false
   writes.length = 0
+  useDroppedTrigger = false
   triggerWoken = undefined
   installTurnRunner({
     claimAgentRunForSession: async () => () => {},
@@ -121,6 +135,26 @@ test('a fire whose computer stays offline past the grace is a missed run', async
   expect(writes[0]?.op).toBe('findOneAndUpdate')
   expect(String(writes[0]?.filter._id)).toBe(TRIGGER_ID)
   expect(writes[0]?.update).toEqual({ $set: { missedRunAt: new Date(message.receivedAt) } })
+})
+
+test('a fire whose connected computer has no agent is missed with the reason', async () => {
+  const notify = spyOn(push, 'notifyNudge').mockImplementation(() => {})
+  const reason = 'Codex is not available, though its computer is connected. It failed to start.'
+
+  unresolved = new AppError(409, 'runtime_offline', reason, { cause: 'agent_unreported' })
+  useDroppedTrigger = true
+  await enqueuePendingUserMessage(
+    'owner',
+    'target',
+    fire(new Date(Date.now() - 61_000).toISOString()),
+  )
+
+  // A conversation on a connected runtime: its status read is what finds no agent.
+  target.claudeCodePreview = {} as AgentConversation['claudeCodePreview']
+  await startQueuedTurn('owner', 'target')
+  delete target.claudeCodePreview
+  expect(notify.mock.calls[0]?.[1].body).toEndWith(`and did not run. ${reason}`)
+  notify.mockRestore()
 })
 
 test('a fire that runs once the computer is back records the run and ends the outage', async () => {

@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">リクエストの状況を更新</string>
     <string name="profile_close">閉じる</string>
     <string name="profile_devices_title">サインイン中のデバイス</string>
-    <string name="profile_devices_intro">アカウントにサインインしているデバイスです。心当たりのないものはサインアウトしてから、パスワードを変更してください。</string>
+    <string name="profile_devices_intro">アカウントにサインインしているデバイスです。心当たりのないものはサインアウトし、サインインに使うメールアドレスまたはソーシャルアカウントを安全な状態にしてください。二要素認証がオフの場合は、オンにしてください。</string>
     <string name="profile_devices_sign_in_again_title">デバイスを管理するには再度サインインしてください。</string>
     <string name="profile_devices_sign_in_again_body">このデバイスはデバイス管理機能の導入前にサインインしました。</string>
     <string name="profile_sign_out_and_sign_in_again">サインアウトして再度サインイン</string>
@@ -81,7 +81,6 @@
     <string name="profile_withdraw_confirm">撤回</string>
     <string name="profile_group_accounts">アカウント</string>
     <string name="profile_group_app_icon">アプリアイコン</string>
-    <string name="profile_group_privacy">プライバシー</string>
     <string name="profile_withdraw_action">AI 共有への同意を撤回</string>
     <string name="profile_ai_sharing_off">AI データ共有はオフです。お知らせを読むには「アカウント」を閉じてください。</string>
     <string name="profile_edit_image_unreadable">この画像を読み込めませんでした。</string>
@@ -116,11 +115,10 @@
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">他の %1$d 台のデバイスからサインアウトしました。</item>
     </plurals>
-    <plurals name="profile_two_factor_recovery_codes_left">
-        <item quantity="other">リカバリーコード残り %1$d 個</item>
-    </plurals>
-    <string name="account_danger_zone">危険な操作</string>
     <string name="account_delete_account">アカウントを削除</string>
     <string name="profile_usage_data">利用状況データを送信</string>
-    <string name="profile_usage_data_help">この設定はこのデバイスに保存されます。Android 版 Nuphos はまだ利用状況データを送信しません。</string>
+    <string name="profile_usage_data_help">この設定はこのデバイスに保存されます。Android 版 Nuphos はまだ利用状況データを送信しません。オフにすると、Nuphos のサーバーでもあなたのアカウントの利用状況分析を停止します。</string>
+    <string name="profile_two_factor_status">ステータス</string>
+    <string name="profile_two_factor_recovery_codes_label">残りのリカバリーコード</string>
+    <string name="profile_edit_photo_footer">写真がない場合はイニシャルが表示されます。</string>
 </resources>

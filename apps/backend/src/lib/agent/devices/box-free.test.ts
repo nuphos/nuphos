@@ -107,21 +107,25 @@ function deps(over: Partial<FreeSweepDeps> = {}) {
           { teamId: 'free', userId: 'u1', deviceId: 'unjoined' },
           { teamId: 'paid', userId: 'u2', deviceId: 'paid-idle' },
         ]),
+      lastReadRunning: () => Promise.resolve([]),
       subscribed: () => Promise.resolve(new Set(['paid'])),
       monthVcpuHours: () => Promise.resolve(10),
-      usedAt: (_userId: string, deviceId: string) =>
-        Promise.resolve(
-          (
-            {
-              idle: now - IDLE_PAUSE_MS,
-              recent: now - 60_000,
-              'silent-turn': now - 2 * IDLE_PAUSE_MS,
-              'paid-idle': 0,
-            } as Record<string, number | undefined>
-          )[deviceId],
-        ),
+      presence: (_userId: string, deviceId: string) => {
+        const usedAt = (
+          {
+            idle: now - IDLE_PAUSE_MS,
+            recent: now - 60_000,
+            'silent-turn': now - 2 * IDLE_PAUSE_MS,
+            'paid-idle': 0,
+          } as Record<string, number | undefined>
+        )[deviceId]
+
+        return Promise.resolve(
+          usedAt === undefined ? null : { conn: 'c1', seenAt: now, usedAt, status: { agents: {} } },
+        )
+      },
       // An agent mid-turn whose tool has printed nothing for longer than the idle time.
-      busy: (_teamId: string, _userId: string, deviceId: string) =>
+      busy: (_teamId: string, { deviceId }: { deviceId: string }) =>
         Promise.resolve(deviceId === 'silent-turn'),
       pause: (_userId: string, deviceId: string) => {
         paused.push(deviceId)

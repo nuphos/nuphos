@@ -90,7 +90,7 @@ until someone re-reviews the patch.
 
 | Path in the image                           | What it does                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.357), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
+| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.358), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
 | `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.180.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
 | `/usr/local/bin/nuphos-runtime-start`       | The entrypoint: checks a password set in the environment and derives the operator key from it, points openab's console at a password file from an earlier version, lays out `/workspace` the way a provisioned pod does, then becomes openab                                                                                                                   |
 | `/etc/openab/config.toml`                   | The gateway config openab reads, so the container starts with nothing mounted; a mount at this path replaces it                                                                                                                                                                                                                                                |
@@ -388,6 +388,12 @@ unless a process still runs with that HOME. A turn after unarchiving starts like
 a new conversation. Re-run credential setup inside the conversation after upgrading.
 The agent provider's own login remains runtime-owned so this does not require a
 new Claude/Codex login. Desktop bundles use the same adapter behavior.
+
+A runtime also removes a home nobody has used for a week. While its disk is more than
+80% full, a home with no process and no change for 6 hours loses only what can be
+rebuilt: `node_modules` beside a lockfile, `target` beside a `Cargo.toml` (neither
+inside a dot directory, where global installs live) and a few download caches. A
+directory holding a checkout or a file git tracks stays.
 
 This prevents accidental configuration collisions, not access by another process
 running as the same OS user. Shared workspaces, installed tools, provider settings
@@ -734,6 +740,15 @@ transfer. If the session workspace is the entire home directory, all supported
 images beneath that directory are eligible: use a dedicated workspace for a narrow
 read boundary.
 
+### CodeBuddy sign-in
+
+`codebuddy-login.mjs` first asks which kind of CodeBuddy account to use: WeChat
+(`copilot.tencent.com`) or Google / GitHub (`codebuddy.ai`). These are the `internal` and
+`external` sign-ins of CodeBuddy Code's ACP server; its iOA and enterprise domain sign-ins are not
+offered. When the CLI gives no sign-in page within 60 seconds, or refuses before it has one,
+the sign-in fails with the reason `codebuddy_no_page_internal` or `codebuddy_no_page_external`,
+and the app says to check that the computer can reach that site.
+
 ### Terminal sign-in on a person's computer
 
 On a person's computer, the computer's own Grok Build, DeepSeek Harness, Hermes Agent,
@@ -743,7 +758,8 @@ so its config, MCP servers and sessions stay apart from the terminal's:
 `~/.grok/auth.json`, `~/.dsh/.credentials.yaml`, `~/.hermes/auth.json`,
 Cursor's `auth.json` (`~/.cursor` on macOS, `~/.config/cursor`
 elsewhere), CodeBuddy's `Tencent-Cloud.coding-copilot.info` under its data directory, and
-MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/en/mcode-public`.
+MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/{en,cn}/mcode-public`
+with its region choice, `~/.minimax/preferences/mcode-region.json`.
 Only a file the terminal has is linked, never copied, so a sign-in made from Nuphos stays in
 the runtime's home. DeepSeek Harness takes its route from the `acp` profile, not the login, so a
 linked OpenCode Go or DeepSeek account login gets the profile overlay a sign-in from Nuphos
@@ -757,7 +773,9 @@ refresh there would spend the terminal's single-use refresh token. Oh My Pi is n
 either: its logins are in an encrypted database (`~/.omp/agent/agent.db`), not a file a link
 can stand in for, so `omp-login.mjs` signs it in to the runtime's own store (`omp auth import`
 for an API key, `omp login` in a terminal of its own for an account). An added runtime
-and every runtime on a computer from Nuphos keep a login of their own. A login the CLI keeps in an OS keyring
+and every runtime on a computer from Nuphos keep a login of their own. When the runtime that uses
+the terminal's login is not listed, adding one in Desktop offers **Use this computer's sign-in**,
+which lists that runtime again instead. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
 GitHub Copilot is never linked to the terminal's login: its `~/.copilot/config.json` also holds
@@ -788,7 +806,9 @@ declaration budget with no error. It uses `agy acp --process-per-session`; the w
 flag is required for HTTP MCP servers. The explicit `--gemini-dir` flag keeps
 the runtime-owned CLI directory stable when a conversation changes HOME. The shim keeps Nuphos turns sequential,
 forwards the advertised ACP capabilities, and uses the same load/resume, cancel
-and process-exit handling as the other native ACP providers.
+and process-exit handling as the other native ACP providers. It also keeps a hook in
+`.gemini/config/hooks.json` under the agent's home that refuses the CLI's `schedule` tool: its
+timer holds the turn open in silence until the inactivity limit ends it.
 
 Sign in from Nuphos or run `agy acp --login` in the runtime. Google shows an
 authorization code (or callback URL) to paste back. When the sign-in fails, Nuphos
@@ -857,7 +877,7 @@ services.
 
 Use CLI 1.5.26 or newer on desktop hosts to include the upstream ACP lifecycle fixes and lazy MCP tool loading.
 
-A computer's own Claude Code older than 2.1.326 cannot read MCP servers over stdin, which is how the Claude Agent SDK sends them. Desktop and `nuphos agent` still start it and offer the update; the adapter sends MCP servers on the command line (`mcpServersDelivery: 'argv'`) for that version, for a version that cannot be read or is a prerelease, and for runtime images whose operator sets `CLAUDE_CODE_EXECUTABLE`.
+A computer's own Claude Code older than 2.1.326 cannot read MCP servers over stdin, which is how the Claude Agent SDK sends them. Desktop and `nuphos agent` still start it and offer the update; the adapter sends MCP servers on the command line (`mcpServersDelivery: 'argv'`) for that version, for a version that cannot be read or is a prerelease, and for runtime images whose operator sets `CLAUDE_CODE_EXECUTABLE`. There the servers are written to a file only the runtime's user can read, `--mcp-config` names it, and it is deleted once Claude Code has started.
 
 Antigravity authentication boundary: on desktop hosts each added Antigravity runtime keeps
 its sign-in as a file in its own home, so one computer can run several independently

@@ -3,6 +3,8 @@ import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
+import { isImeEscape } from '../../lib/imeEscape'
 
 import { PRIMARY } from './helpers'
 
@@ -73,8 +75,8 @@ export function EditableTitle({
       onBlur={finish}
       onKeyDown={(e) => {
         e.stopPropagation()
-        if (e.key === 'Enter') finish()
-        if (e.key === 'Escape') setDraft(null)
+        if (e.key === 'Enter' && !isImeEnter(e.nativeEvent)) finish()
+        if (e.key === 'Escape' && !isImeEscape(e.nativeEvent)) setDraft(null)
       }}
       aria-label={t('Title')}
       className={clsx(
@@ -112,7 +114,7 @@ export function TextEditor({
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     e.stopPropagation()
-    if (e.key === 'Escape') onCancel()
+    if (e.key === 'Escape' && !isImeEscape(e.nativeEvent)) onCancel()
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) onCommit(draft)
   }
 

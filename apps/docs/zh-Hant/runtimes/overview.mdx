@@ -18,7 +18,7 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
 | **你的筆電** | 否 | 任何成員 | 試用 Nuphos，以及處理你已開啟的程式碼的任務 |
 | **你自己的伺服器** | 是，只要伺服器保持開機 | 任何成員 | 在你既有的硬體或雲端帳號上全天候運作 |
 
-這三種都會一起出現在**設定 → 電腦**。你可以從團隊選單的**電腦與執行環境**開啟，或按 **⌘⇧E**（Windows 和 Linux 為 **Ctrl+Shift+E**）。每台電腦都有一張卡片，列出它的執行環境與狀態。
+這三種都會一起出現在**設定 → 電腦**。你可以從頭像選單的**電腦與執行環境**開啟，或按 **⌘⇧E**（Windows 和 Linux 為 **Ctrl+Shift+E**）。每台電腦都有一張卡片，上面的執行環境按鈕會依名稱列出每個執行環境，並標示哪些需要處理。
 
 <Frame caption="設定 → 電腦會列出每台電腦、它的狀態，以及已安裝的執行環境。">
   <img className="block dark:hidden" src="/zh-Hant/images/shots/computers-overview-light.avif" alt="設定 → 電腦頁面，顯示 Ada's MacBook（離線）、Studio server（執行中…）與 Nuphos 提供的電腦（執行中…）" />
@@ -44,8 +44,9 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
 | [**Pi**](/zh-Hant/runtimes/pi) *（預覽）* | 模型供應商（API 金鑰或 OAuth） | 支援 | 支援（Node.js 22.19+） |
 | [**Cursor**](/zh-Hant/runtimes/cursor) *（預覽）* | Cursor 帳號 | 支援 | 僅限 macOS 與 Linux |
 | [**CodeBuddy**](/zh-Hant/runtimes/codebuddy) *（預覽）* | CodeBuddy 帳號 | 支援 | 僅限 macOS 與 Linux |
-| [**MiniMax Code**](/zh-Hant/runtimes/minimax) *（預覽）* | MiniMax 國際站帳號 | 支援 | 僅限 macOS 與 Linux（Node.js 22.19–22.x 或 24–26） |
+| [**MiniMax Code**](/zh-Hant/runtimes/minimax) *（預覽）* | MiniMax 帳號（國際站或中國區） | 支援 | 僅限 macOS 與 Linux（Node.js 22.19–22.x 或 24–26） |
 | [**GitHub Copilot**](/zh-Hant/runtimes/copilot) *（預覽）* | 有 Copilot 方案的 GitHub 帳號 | 支援 | 僅限 macOS 與 Linux |
+| [**Oh My Pi**](/zh-Hant/runtimes/omp) *（預覽）* | 模型供應商（API 金鑰，或 Claude、ChatGPT、GitHub Copilot 帳號） | 支援 | 支援 |
 
 工具缺少時，Nuphos 會自動安裝上述所有內建執行環境。想在電腦上執行其他 Agent 程式（macOS 與 Linux，預覽），請見[自訂 ACP](/zh-Hant/agent/custom-acp)。
 
@@ -82,7 +83,10 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
 
 當電腦卡片上的執行環境顯示**線上**，就代表成功了。
 
-如果顯示**需要登入**，請開啟該執行環境的 **⋯** 選單，選擇**重新登入**。如果整台電腦都離線，請確認它已開機，且 Nuphos 正在上面執行。
+如果顯示**需要登入**，請開啟該執行環境的 **⋯** 選單，選擇**登入**。如果整台電腦都離線，請確認它已開機，且 Nuphos 正在上面執行。
+
+如果顯示**無法使用**，代表電腦已連線，但上面的 Agent 沒有在執行。
+執行環境詳情和 Trigger 漏跑通知會說明原因。
 
 ## 與隊友共享你的電腦
 
@@ -110,7 +114,9 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
   **使用**權限會共享這台電腦的帳號：包含它的檔案、登入狀態、桌面與進行中的聊天。隊友的 Agent 可以存取你在那台電腦上所有登入所能觸及的一切。請只與你信任的人共享。
 </Warning>
 
-在**設定 → 電腦**中，你只會看到自己擁有或與你共享的電腦。**移除電腦**（個人筆電或伺服器）與**刪除**（Nuphos 提供的電腦，需再確認**刪除電腦**）只會出現在該電腦的擁有者面前。管理員無法在隊友的電腦上執行工作，除非它有與管理員共享（後端 API 允許管理員刪除團隊向 Nuphos 租用的電腦，但筆電與伺服器只有擁有者可以移除）。
+在**設定 → 電腦**中，你只會看到自己擁有或與你共享的電腦。**移除電腦**（個人筆電或伺服器）只會出現在該電腦的擁有者面前，**刪除**（Nuphos 提供的電腦，需再確認**刪除電腦**）則會出現在擁有者與管理員面前。
+
+管理員還會看到**團隊的電腦**：團隊向 Nuphos 租用的每台電腦，以及與團隊共享的每台筆電與伺服器，包括已離開成員的。管理員可以刪除 Nuphos 提供的電腦，或將筆電、伺服器從團隊中移除；移除後，它仍歸擁有者保留。管理員無法在隊友的電腦上執行工作，除非它有與管理員共享。
 
 ## 當執行環境用量耗盡時
 

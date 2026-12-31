@@ -38,7 +38,14 @@ export function useQueueActions({
       const tab = tabsRef.current.find((candidate) => candidate.id === tabId)
       const draft = tab?.queued?.find((candidate) => candidate.id === queuedId)
 
-      if (!tab || !draft || draft.steering || !runtimeAllows(tab.runtimeState, 'steer')) return
+      if (
+        !tab ||
+        !draft ||
+        draft.steering ||
+        draft.unreadable ||
+        !runtimeAllows(tab.runtimeState, 'steer')
+      )
+        return
       await sendSteering(tabId, draft.text, draft.filePaths, queuedId)
     },
     [sendSteering, tabsRef],

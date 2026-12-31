@@ -270,7 +270,7 @@ struct RuntimesPage: View {
     /// A runtime whose CLI, or the Nuphos on its computer, is restarting for an update.
     private func updating(_ runtime: RuntimeInstance, in box: SelectorBox) -> Bool {
         guard let device = box.device else { return false }
-        return restarts[device.deviceId] != nil || ComputerUpdate.updating(updates[device.deviceId])?.id == runtime.provider.rawValue
+        return restarts[device.deviceId] != nil || device.running && ComputerUpdate.updating(updates[device.deviceId])?.id == runtime.provider.rawValue
     }
 
     /// A computer's software, once its host reported it: Update while anything is outdated,
@@ -278,7 +278,8 @@ struct RuntimesPage: View {
     @ViewBuilder private func softwareChip(_ box: SelectorBox) -> some View {
         if let target = softwareTargets.first(where: { "device:\($0.deviceId)" == box.id }),
            let update = updates[target.deviceId],
-           restarts[target.deviceId] != nil || ComputerUpdate.updating(update) != nil || ComputerUpdate.outdated(update) {
+           restarts[target.deviceId] != nil
+            || box.device?.running == true && (ComputerUpdate.updating(update) != nil || ComputerUpdate.outdated(update)) {
             Button { software = target } label: {
                 if restarts[target.deviceId] != nil || ComputerUpdate.updating(update) != nil {
                     HStack(spacing: 4) {
@@ -306,7 +307,7 @@ struct RuntimesPage: View {
             let desktopRuntimeId = waitsForThisIPhone(box) ? nil : device.desktopRuntimeId
             // Adding a runtime configures the computer, so it is for its managers, exactly as Desktop's + is.
             let addsRuntime = device.canAddRuntime && !waitsForThisIPhone(box)
-            let deletable = NewBox.deletable(isBox: device.box != nil, access: device.access)
+            let deletable = NewBox.deletable(isBox: device.box != nil, canDelete: device.canDelete, access: device.access)
             // Software has no chevron on the row, so the menu leads there instead.
             let softwareTarget = softwareTargets.first(where: { "device:\($0.deviceId)" == box.id })
             if desktopRuntimeId != nil || addsRuntime || deletable || softwareTarget != nil {

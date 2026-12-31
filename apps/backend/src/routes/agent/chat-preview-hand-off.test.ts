@@ -52,7 +52,7 @@ async function askFromQueuedTurn(sessionId: string, withdraw = false) {
       beforeAsk: handOff.take,
     },
     {
-      getSessionBypass: async () => false,
+      turnFullAccess: async () => false,
       registerWait: registerPreviewWait,
       awaitDecision: (args) => awaitPreviewDecision({ ...args, pollMs: 5 }),
       hasPendingMessages: hasWaitingMessageFrom,

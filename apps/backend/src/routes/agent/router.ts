@@ -5,7 +5,10 @@ import { findAgentDeviceByCredentialHash } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { authenticateToken, getNuphosUserForCredential } from '@/lib/identity'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
+import { mintPrincipal } from '@/lib/identity/principal'
 import { requireAuth } from '@/middleware/auth'
+
+import { refuseExternalRecord } from './external-record-gate'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { NuphosUser } from '@/lib/identity'
@@ -89,10 +92,12 @@ export function requireAuthOrDeviceCredential(
     // A Box's userId only keys its row; the tunnel names no person.
     if (!user) {
       c.set('userId', device.userId)
+      c.set('principal', mintPrincipal('device', device.userId))
 
       return next()
     }
     c.set('userId', user.id)
+    c.set('principal', mintPrincipal('device', user.id))
     c.set('userEmail', user.email)
     c.set('userName', user.name)
     c.set('user', user)
@@ -103,3 +108,4 @@ export function requireAuthOrDeviceCredential(
 export const agent = new Hono<{ Variables: AuthVariables }>()
 
 agent.use('*', requireAuthOrDeviceCredential())
+agent.use('/conversations/:sessionId/*', refuseExternalRecord)

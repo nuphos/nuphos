@@ -67,11 +67,13 @@ from. Ask it things like:
 Team Administrators connect this binding. A new connection is a personal connector: only the member who connected it
 can use it, switch it to a shared connector or remove it. A shared connector
 can be used by every team member except Viewers, and any Administrator can
-remove it. See [Access control](/security/access-control). Select the connection for the
+remove it. A Viewer can read through a GitLab connection that is private to them
+and link its merge requests to their Tasks, but agents never get its token for
+them, so they can't run `git` or `glab` with it. See [Access control](/security/access-control). Select the connection for the
 conversation before asking the agent to use it. Provider permissions remain the
 outer limit, regardless of the prompt or permission mode.
 
-Destructive or high-risk cloud changes wait for your approval; tickets, repository writes and other routine actions follow [Auto Mode and Full Access](/security/auto-mode) and don't ask for approval unless you explicitly ask the agent to confirm first. See [Approvals](/use/approvals).
+Destructive or high-risk cloud changes wait for your approval unless the conversation is in Full Access; tickets, repository writes and other routine actions follow [Auto Mode and Full Access](/security/auto-mode) and don't ask for approval unless you explicitly ask the agent to confirm first. See [Approvals](/use/approvals).
 
 ## Good to know
 

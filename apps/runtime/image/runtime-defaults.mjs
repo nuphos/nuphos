@@ -294,8 +294,10 @@ export async function nuphosApplyRuntimeDefaults(agent, params, response) {
     )
       return 'effort'
     if (['fast-mode', 'fast_mode', 'fast'].includes(option.id)) return 'fast'
+    // The backend sends none: the shim does, for what a folder's settings choose.
+    if (option.category === 'mode' || option.id === 'mode') return 'mode'
   }
-  for (const kind of ['model', 'fast', 'effort']) {
+  for (const kind of ['model', 'fast', 'effort', 'mode']) {
     const value = defaults[kind]
     if (value === undefined) continue
     const option = options?.find((entry) => kindOf(entry) === kind)
@@ -304,12 +306,18 @@ export async function nuphosApplyRuntimeDefaults(agent, params, response) {
     // reopened alike: the session reports what it runs with.
     if (!option?.options?.some((choice) => choice.value === value)) continue
     if (option.currentValue === value) continue
-    const updated = await agent.setSessionConfigOption({
-      sessionId: response.sessionId ?? params.sessionId,
-      configId: option.id,
-      value,
-    })
-    options = updated?.configOptions ?? options
+    try {
+      const updated = await agent.setSessionConfigOption({
+        sessionId: response.sessionId ?? params.sessionId,
+        configId: option.id,
+        value,
+      })
+      options = updated?.configOptions ?? options
+    } catch {
+      // Claude Code checks a model with the provider before switching to it. Failing the
+      // session over that would fail every turn of the conversation.
+      process.stderr.write(`runtime default not applied: ${kind}\n`)
+    }
   }
   const model = options?.find((entry) => kindOf(entry) === 'model')
   return {

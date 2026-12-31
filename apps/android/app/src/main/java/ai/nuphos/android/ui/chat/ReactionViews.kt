@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosFormField
 import ai.nuphos.android.R
 import ai.nuphos.android.model.EmojiCatalog
 import ai.nuphos.android.model.MessageReaction
@@ -32,7 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -174,15 +174,15 @@ internal fun ReactionPicker(onPick: (String) -> Unit, onDismiss: () -> Unit) {
         RecentReactionStore.remember(context, emoji)
         onPick(emoji)
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = Modifier.testTag("reaction-picker")) {
-        Column(Modifier.fillMaxWidth().height(440.dp).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = Modifier.testTag("reaction-picker"), dragHandle = null) {
+        Column(Modifier.fillMaxWidth().height(440.dp).padding(start = 12.dp, end = 12.dp, top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().testTag("reaction-recent"), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 recent.forEach { emoji -> EmojiCell(emoji, null, Modifier.weight(1f, fill = false)) { pick(emoji) } }
             }
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("reaction-search"), singleLine = true,
+            NuphosFormField(query, { query = it }, Modifier.fillMaxWidth().testTag("reaction-search"), singleLine = true,
                 placeholder = { Text(stringResource(R.string.reactions_search)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) }, shape = RoundedCornerShape(12.dp))
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) })
             val loaded = catalog
             val groups = remember(loaded, query) { loaded?.search(query).orEmpty() }
             Box(Modifier.weight(1f).fillMaxWidth()) {

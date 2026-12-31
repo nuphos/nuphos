@@ -63,7 +63,7 @@ agent.use('*', async (c, next) => {
   c.set('userId', 'viewer')
   await next()
 })
-agent.route('/', sessionConfigRoutes)
+agent.route('/', sessionConfigRoutes.mount())
 agent.onError((error, c) =>
   error instanceof AppError
     ? c.json({ code: error.code }, error.status)

@@ -13,8 +13,10 @@ import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { describeDevices, pickDevice } from '@/lib/agent/tools-skilled/local-tools'
 import { toolError } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
+import { teamCapabilities } from '@/lib/team-encryption'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
 
+import { TOOL_PRESENTATION_FRAME } from '../preview-tool-presentation'
 import { publishPreviewFrame } from '../run-frame-bridge'
 
 import { approveAppForComputerUse } from './local-cua-approval'
@@ -66,6 +68,8 @@ export type DeviceTool = {
     args: Record<string, unknown>,
     ctx: PreviewToolContext,
   ) => Record<string, unknown> | Promise<Record<string, unknown>>
+  /** How the call's input reached the app, shown beside it in the transcript. */
+  delivery?: (args: Record<string, unknown>, result: ToolResult) => string | undefined
   /** What the device audit log records as the command. */
   audit: (args: Record<string, unknown>) => string
   errorReason: string
@@ -94,10 +98,13 @@ export const defaultDeviceToolDeps: DeviceToolDeps = {
 }
 
 /** Screenshots go to the model, not into the conversation's stored frames. */
-function framesOutput(result: ToolResult): unknown {
-  return result.content.map((part) =>
+function framesOutput(result: ToolResult, delivery: string | undefined): unknown {
+  const content = result.content.map((part) =>
     part.type === 'image' ? { type: 'image', mimeType: part.mimeType } : part,
   )
+
+  // The person sees whether the call stayed in the background or took over their screen.
+  return delivery ? [...content, { type: 'delivery', mode: delivery }] : content
 }
 
 function dispatch(
@@ -218,14 +225,16 @@ export function createDeviceToolHandler(
 
     const toolCallId = `nuphos-${randomUUID()}`
     const requestedAt = new Date()
+    const { plaintextTurns } = await teamCapabilities(ctx.teamId)
 
+    // An end-to-end encrypted team shows the runtime's own call instead, which its computer sealed.
     await deps
-      .publish(ctx, {
-        type: 'tool-input-available',
-        toolCallId,
-        toolName: tool.name,
-        input: args,
-      })
+      .publish(
+        ctx,
+        plaintextTurns
+          ? { type: 'tool-input-available', toolCallId, toolName: tool.name, input: args }
+          : { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: tool.name },
+      )
       .catch(() => {})
     const intent = {
       operationId: toolCallId,
@@ -259,6 +268,7 @@ export function createDeviceToolHandler(
           : tool.unsupported,
       )
 
+    if (!plaintextTurns) return final
     await deps
       .publish(
         ctx,
@@ -270,7 +280,11 @@ export function createDeviceToolHandler(
                 .map((part) => (part.type === 'text' ? part.text : ''))
                 .join('\n'),
             }
-          : { type: 'tool-output-available', toolCallId, output: framesOutput(final) },
+          : {
+              type: 'tool-output-available',
+              toolCallId,
+              output: framesOutput(final, tool.delivery?.(args, final)),
+            },
       )
       .catch(() => {})
 

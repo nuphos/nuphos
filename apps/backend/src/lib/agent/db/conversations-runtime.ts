@@ -223,6 +223,27 @@ export async function keepFirstSessionPick(
   )
 }
 
+/** A person's Stop, kept for a prompt the runtime has not had: it never hears of the Stop. */
+export async function markConversationStopped(userId: string, sessionId: string): Promise<void> {
+  await agentConversations().updateOne({ userId, sessionId }, { $set: { stoppedAt: new Date() } })
+}
+
+export async function conversationStoppedSince(sessionId: string, since: Date): Promise<boolean> {
+  return Boolean(
+    await agentConversations().findOne(
+      { sessionId, stoppedAt: { $gte: since } },
+      { projection: { _id: 1 } },
+    ),
+  )
+}
+
+export async function markConversationRetracted(sessionId: string, teamId: string): Promise<void> {
+  await agentConversations().updateOne(
+    { sessionId, teamId },
+    { $set: { claudeCodePreviewRetractedAt: new Date() } },
+  )
+}
+
 /** Reads and clears a retraction's mark atomically: whether the runtime holds a taken-back prompt. */
 export async function consumeConversationRetracted(
   sessionId: string,
@@ -247,4 +268,18 @@ export async function setConversationInstructionsDigest(
     { sessionId, teamId },
     { $set: { instructionsDigest: digest } },
   )
+}
+
+/**
+ * Whether computer access was lost for this turn. A cancel sent while the turn was still being
+ * prepared found nothing at the runtime to stop.
+ */
+export async function isTurnRevoked(sessionId: string, turnKey?: string): Promise<boolean> {
+  if (!turnKey) return false
+  const revoked = await agentConversations().findOne(
+    { sessionId, 'claudeCodePreviewContext.revokedTurnKey': turnKey },
+    { projection: { _id: 1 } },
+  )
+
+  return revoked !== null
 }

@@ -68,6 +68,15 @@ export async function setupAgentIndexes(): Promise<void> {
       { agentSessionIds: 1 },
       { background: true, partialFilterExpression: { agentSessionIds: { $exists: true } } },
     )
+    // The chats teammates brought a Bot into (`botGuestChats`), which Desktop polls.
+    // Without it that read goes through the team's whole history to find a few.
+    await c.createIndex(
+      { 'guestSpans.agentSessionId': 1 },
+      {
+        background: true,
+        partialFilterExpression: { 'guestSpans.agentSessionId': { $exists: true } },
+      },
+    )
     // The agents on a computer, read each time it reconnects (`onDevice`).
     await c.createIndex(
       { runtimeId: 1 },
@@ -111,8 +120,40 @@ export async function setupAgentIndexes(): Promise<void> {
     // Per-conversation timeline + cross-conversation per-event-type analytics.
     await agentEvents().createIndex({ conversationId: 1, ts: 1 }, { background: true })
     await agentEvents().createIndex({ event: 1, ts: -1 }, { background: true })
+    // Not awaited either, and one at a time, so deploys do not wait and the database builds
+    // one of them at once.
+    void buildReadIndexes()
   } catch (err) {
     logError('agent.db.indexes_create_failed', err)
+  }
+}
+
+/** Without these, three reads of the turn and send paths scan whole conversations. */
+async function buildReadIndexes(): Promise<void> {
+  const m = agentMessages()
+
+  try {
+    // Which of two agents wrote to the other first (thread-unreported.ts).
+    await m.createIndex(
+      { sessionId: 1, 'metadata.sourceSessionId': 1, index: 1 },
+      { partialFilterExpression: { 'metadata.sourceSessionId': { $exists: true } } },
+    )
+    // A conversation's typed messages, newest first, past its agents' deliveries
+    // (ancestor-user-texts.ts). The sender comes before `index` so those are never
+    // walked; MongoDB merges the two wanted senders in `index` order without a sort.
+    await m.createIndex({
+      sessionId: 1,
+      userId: 1,
+      role: 1,
+      'metadata.sender.type': 1,
+      index: 1,
+    })
+    // Whether a Task reported to its parent (thread-unreported.ts).
+    await db()
+      .collection('agent_task_reports')
+      .createIndex({ sessionId: 1, parentSessionId: 1, createdAt: 1 })
+  } catch (err) {
+    logError('agent.db.read_indexes_failed', err)
   }
 }
 

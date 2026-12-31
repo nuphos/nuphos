@@ -3,15 +3,12 @@ import { z } from 'zod'
 import { firebaseAppsSchema, firebaseProjectSchema } from './firebase-schemas'
 import { gcpProjectPathSchema, objectIdStringSchema } from './paths'
 
-import type { ApiOperation } from '../registry'
+import type { ApiOperations } from '../registry'
 
 const selection = z.object({ serviceAccountId: objectIdStringSchema.optional() })
 
-export const firebaseOperations = [
-  {
-    operationId: 'teams.gcpFirebase.project',
-    method: 'get',
-    path: '/teams/{teamId}/gcp-projects/{projectId}/firebase/project',
+export const firebaseOperations = {
+  'teams.gcpFirebase.project': {
     tags: ['Google Cloud Firebase'],
     summary: 'Inspect the bound Firebase project',
     description:
@@ -21,10 +18,7 @@ export const firebaseOperations = [
     querySchema: selection,
     responseSchema: firebaseProjectSchema,
   },
-  {
-    operationId: 'teams.gcpFirebase.apps',
-    method: 'get',
-    path: '/teams/{teamId}/gcp-projects/{projectId}/firebase/apps',
+  'teams.gcpFirebase.apps': {
     tags: ['Google Cloud Firebase'],
     summary: 'List registered Firebase apps',
     description:
@@ -34,4 +28,4 @@ export const firebaseOperations = [
     querySchema: selection.extend({ pageToken: z.string().max(4096).optional() }),
     responseSchema: firebaseAppsSchema,
   },
-] as const satisfies readonly ApiOperation[]
+} as const satisfies ApiOperations

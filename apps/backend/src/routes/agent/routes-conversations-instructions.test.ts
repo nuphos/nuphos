@@ -14,6 +14,8 @@ const teamId = 'aaaaaaaaaaaaaaaaaaaaaaaa'
 const owner = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 
 let caller = owner
+// What the write adds to the text it was sent, as a kept personality section does.
+let kept = ''
 const stored = new Map<string, string>()
 const writes: [string, string, string | undefined, BotSelfUpdate][] = []
 
@@ -23,12 +25,15 @@ useIdentity({
 })
 // Only the owner's Bot is written, as the real update matches on owner and face.
 useAgentDb({
+  getConversationBySessionId: async () => null,
   updateBotSelf: (sessionId, userId, team, update) => {
     writes.push([sessionId, userId, team, update])
     if (sessionId !== 'bot' || userId !== owner) return Promise.resolve(false)
-    stored.set(sessionId, update.instructions ?? '')
+    const instructions = `${update.instructions ?? ''}${kept}`
 
-    return Promise.resolve(true)
+    stored.set(sessionId, instructions)
+
+    return Promise.resolve({ instructions })
   },
 })
 const app = new Hono().route('/agent', agent)
@@ -38,6 +43,7 @@ app.onError((error, c) =>
 )
 beforeEach(() => {
   caller = owner
+  kept = ''
   stored.clear()
   writes.length = 0
 })
@@ -55,6 +61,15 @@ test("the owner rewrites a Bot's instructions through update_self's write", asyn
   expect(await response.json()).toEqual({ instructions: 'Review releases weekly.' })
   expect(writes).toEqual([['bot', owner, teamId, { instructions: 'Review releases weekly.' }]])
   expect(stored.get('bot')).toBe('Review releases weekly.')
+})
+
+test('the answer is the text as stored, not as sent (#8484)', async () => {
+  kept = '\n\nKept section.'
+  const response = await save('bot', { instructions: 'Review releases weekly.' })
+
+  expect(await response.json()).toEqual({
+    instructions: 'Review releases weekly.\n\nKept section.',
+  })
 })
 
 test('empty clears them, as update_self does', async () => {

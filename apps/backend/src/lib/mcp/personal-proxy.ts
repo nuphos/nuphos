@@ -1,8 +1,10 @@
 import { credentialSourceOf } from '@/lib/agent/db/credential-source'
 import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
+import { DatabaseNotConnectedError } from '@/lib/db-errors'
 import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch, resolvePublicTarget } from '@/lib/net/safe-outbound'
 import { logError } from '@/lib/observability'
+import { handOut } from '@/lib/personal-credentials/held'
 import {
   isRobinhoodMcpEnabled,
   personalRobinhoodToken,
@@ -134,11 +136,12 @@ export function createPersonalMcpProxyHandler(deps: PersonalMcpProxyDeps = {}) {
       )
     }
 
+    const { token: signIn } = await handOut(agent.sessionId, auth)
     const headers = passthroughMcpRequestHeaders(c.req.raw)
 
-    headers.set('Authorization', `Bearer ${auth.token}`)
+    headers.set('Authorization', `Bearer ${signIn}`)
 
-    return forwardMcpHttpRequest(c.req.raw, targetUrl, headers, fetchUpstream)
+    return forwardMcpHttpRequest(c.req.raw, targetUrl, headers, fetchUpstream, { provider })
   }
 }
 
@@ -158,10 +161,6 @@ export type SelectedPersonalMcpArgs = {
   mcpUrl?: string
   checkEgress?: (url: string) => Promise<void>
   listDeclaration?: typeof listRemoteMcpDeclaration
-}
-
-function databaseDisconnected(err: unknown): boolean {
-  return err instanceof Error && err.message.includes('Database not connected')
 }
 
 /**
@@ -185,7 +184,7 @@ export async function selectedPersonalMcpServers(
   try {
     source = await credentialSourceOf(args.conversationId)
   } catch (err) {
-    if (databaseDisconnected(err)) return empty
+    if (err instanceof DatabaseNotConnectedError) return empty
     logError('agent.personal_mcp.selection_unreadable', err, {
       session_id: args.conversationId,
       team_id: args.teamId,

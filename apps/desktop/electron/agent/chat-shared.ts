@@ -1,5 +1,6 @@
 import type { AgentProvider } from '../../src/types/runtime.ts'
 import type { SessionConfigPick } from '../../src/api/session-config-types.ts'
+import { redactedException } from '../../src/lib/secretRedaction.ts'
 import { captureMain } from '../analytics.ts'
 
 import { agentAccount } from './http.ts'
@@ -150,7 +151,7 @@ export function createChatStreamState(resumeFrom: number): ChatStreamState {
 }
 
 // Beacon a terminal client-side failure (auto-resume exhausted, etc.) to the
-// backend so the give-up is recorded server-side (stdout + OTel + MongoDB).
+// backend so the give-up is recorded server-side (stdout + OTel).
 // Best-effort and fire-and-forget — telemetry must never block the UI.
 export function reportFailure(streamId: string, payload: Record<string, unknown>): void {
   void (async () => {
@@ -170,6 +171,27 @@ export function reportFailure(streamId: string, payload: Record<string, unknown>
   })()
 }
 
+const JSON_ESCAPE = /\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})/g
+const MAX_JSON_DEPTH = 4
+
+// An error's text can quote what the backend or the runtime was asked about: a
+// path, an email, a cloud id. It can also hold JSON, whose escapes hide a value
+// from the patterns: a path after `\n`, or one written `C:\\Users`. So each level
+// of escapes is undone and the text redacted again. The text goes through as it
+// is first, while a plain Windows path such as `C:\new` is still in one piece.
+function redactedErrorText(text: string): string {
+  let redacted = redactedException(text).message
+
+  for (let depth = 0; depth < MAX_JSON_DEPTH; depth += 1) {
+    const decoded = redacted.replace(JSON_ESCAPE, (escape) => String(JSON.parse(`"${escape}"`)))
+
+    if (decoded === redacted) break
+    redacted = redactedException(decoded).message
+  }
+
+  return redacted
+}
+
 /**
  * One breadcrumb per transition in a chat stream's life.
  *
@@ -183,6 +205,9 @@ export function reportFailure(streamId: string, payload: Record<string, unknown>
  * the backend so the breadcrumb lands in the same Tempo trace as the
  * server-side turn — reserved for transitions that mean something is wrong,
  * because each one is its own HTTP request.
+ *
+ * `error` is the thrown value. Its message is free text: the backend gets it
+ * redacted, and PostHog gets only the error's type.
  */
 export function traceStream(
   event: string,
@@ -190,11 +215,15 @@ export function traceStream(
   properties?: Record<string, unknown>,
   beacon?: 'info' | 'warn',
 ): void {
+  const { error, ...rest } = properties ?? {}
+  const failed = error !== undefined
+
   captureMain('agent_stream_lifecycle', {
     phase: event,
     stream_id: ctx.streamId,
     session_id: ctx.sessionId,
-    ...properties,
+    ...rest,
+    ...(failed ? { error_type: error instanceof Error ? error.name : typeof error } : {}),
     // Debugging telemetry: skip PostHog person processing, billed per event.
     $process_person_profile: false,
   })
@@ -204,7 +233,14 @@ export function traceStream(
       phase: event,
       level: beacon,
       message: `agent stream: ${event}`,
-      detail: properties ?? null,
+      detail: failed
+        ? {
+            ...properties,
+            error: redactedErrorText(
+              error instanceof Error ? error.message : String(error as number | string),
+            ),
+          }
+        : (properties ?? null),
     })
   }
 }

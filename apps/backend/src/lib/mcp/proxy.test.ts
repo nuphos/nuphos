@@ -7,6 +7,8 @@ import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
 import { OutboundBlockedError } from '@/lib/net/safe-outbound'
 import { useDb } from '@/lib/test/doubles/db'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
+import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { createTeamMcpProxyHandler } from './proxy'
 
@@ -28,6 +30,16 @@ const BROKEN: EncryptedSecret = {
 type Doc = Record<string, unknown>
 const rows: Doc[] = []
 
+/** What the proxy noted, as [conversation, account]. */
+const noted: [string, string][] = []
+
+useHeldAccounts({
+  handOut: async (sessionId, given) => {
+    noted.push([sessionId, given.account])
+
+    return given
+  },
+})
 useDb({
   db: () => ({
     collection: () => ({
@@ -38,6 +50,9 @@ useDb({
     }),
   }),
 })
+
+// Everyone in these tests is a team Admin; all-credentials.test.ts covers the other roles.
+useIdentity({ getTeamMembership: async () => ({ role: 'ADMINISTRATOR', team: {} }) })
 
 const allowPrivateHosts = config.byos.outbound.allowPrivateHosts
 
@@ -362,7 +377,7 @@ describe('createTeamMcpProxyHandler', () => {
         seenActor = userId
         expect(expectedUrl).toBe(server.url)
 
-        return { status: 'connected', token: 'actor-personal-token' }
+        return { status: 'connected', token: 'actor-personal-token', account: 'acct' }
       },
       fetch: async (_url, init) => {
         seenAuth = new Headers(init?.headers).get('authorization') ?? ''
@@ -380,6 +395,7 @@ describe('createTeamMcpProxyHandler', () => {
     })
 
     expect(okRes.status).toBe(200)
+    expect(noted.map(([, account]) => account)).toEqual(['acct'])
     expect(seenActor).toBe('admin-1')
     expect(seenAuth).toBe('Bearer actor-personal-token')
 

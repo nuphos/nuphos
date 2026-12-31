@@ -3,12 +3,13 @@ import { useCallback, useEffect } from 'react'
 import { api } from '../../../api'
 import { useStableCallback } from '../../../hooks/useStableCallback'
 import { t } from '../../../i18n/index.ts'
+import { isImeEnter } from '../../../lib/imeEnter'
 import { toast } from '../../ui/toast'
 
 import { dropAttachmentPaths } from './composerClipboard'
 import {
   handleComposerPasteText,
-  insertImageRefs,
+  insertMediaRefs,
   insertMentionIntoEditor,
   insertTextIntoEditor,
 } from './composerSerialize'
@@ -68,7 +69,7 @@ export function useComposerActions(
     const attached = state.readFilePaths()
 
     state.setFilePaths((prev) => Array.from(new Set([...prev, ...paths])))
-    if (el && insertImageRefs(el, attached, paths, marker)) state.syncEmpty()
+    if (el && insertMediaRefs(el, attached, paths, marker)) state.syncEmpty()
   })
 
   function insertText(text: string, opts?: { appendToEnd?: boolean }) {
@@ -196,8 +197,7 @@ export function useComposerActions(
       !e.shiftKey &&
       !readOnly &&
       !state.composingRef.current &&
-      !native.isComposing &&
-      native.keyCode !== 229
+      !isImeEnter(native)
     ) {
       // Enter keeps the default send behavior; the send menu offers queueing.
       e.preventDefault()

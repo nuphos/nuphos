@@ -1,5 +1,4 @@
 import { assertPlanAccess, getPlan, listPlans } from '@/lib/agent/plans'
-import { planGetOperation, planListOperation } from '@/lib/api/plans'
 import { AppError } from '@/lib/errors'
 import { unreadableSessionIds } from '@/routes/agent-journal/shared'
 
@@ -7,7 +6,7 @@ import { defineAgentApiRoute } from './api-route'
 import { agent } from './router'
 import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
-defineAgentApiRoute(planListOperation, async (c, { query }) => {
+defineAgentApiRoute('plans.list', async (c, { query }) => {
   const userId = c.get('userId')
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, query.teamId))
   const mine = query.mine === '1' || query.mine === 'true'
@@ -34,7 +33,7 @@ defineAgentApiRoute(planListOperation, async (c, { query }) => {
   })
 })
 
-defineAgentApiRoute(planGetOperation, async (c, { path }) => {
+defineAgentApiRoute('plans.get', async (c, { path }) => {
   // `:planId` is the plan number (#N) — the public id. Lookup is scoped by
   // team (team plans) or the caller (personal plans).
   const userId = c.get('userId')

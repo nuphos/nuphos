@@ -46,7 +46,8 @@ COPY --chmod=755 sync-skills.sh /usr/local/bin/nuphos-sync-skills
 COPY --chmod=755 seed-codex-auth.sh /usr/local/bin/nuphos-seed-codex-auth
 COPY patch-session.mjs reply-image-stream.mjs reply-images.mjs runtime-defaults.mjs mcp-bridge-config.mjs session-home.mjs \
      process-death.mjs acp-shim.mjs agent-adopt.mjs hermes-session.mjs opencode-session.mjs pi-session.mjs native-question.mjs \
-     cmd-shell.mjs antigravity-provider.mjs copilot-session.mjs /opt/
+     cmd-shell.mjs antigravity-provider.mjs copilot-session.mjs minimax-auth.mjs omp-config.yml /opt/
+COPY opencode-mcp-ask/ /opt/opencode-mcp-ask/
 # Sourced via BASH_ENV, so it is read, never executed.
 COPY --chmod=644 runtime-guard.sh /opt/nuphos-runtime/runtime-guard.sh
 COPY codex-login.mjs claude-login.mjs mcp-http-bridge.mjs panel-job.mjs /opt/nuphos-runtime/
@@ -68,7 +69,7 @@ FROM common AS claude-code
 # Pin the SDK used by the adapter so the model picker lists current models and
 # retains the idle wakeup fixes introduced in SDK 0.3.238.
 # The committed lockfile is the integrity boundary for this build step.
-ARG CLAUDE_AGENT_SDK_VERSION=0.3.357
+ARG CLAUDE_AGENT_SDK_VERSION=0.3.358
 COPY claude-agent-acp/package.json claude-agent-acp/package-lock.json \
      claude-agent-acp/patch-adapter.mjs claude-agent-acp/session-state.mjs \
      claude-agent-acp/turn-completion.mjs claude-agent-acp/default-effort.mjs \
@@ -98,7 +99,7 @@ FROM common AS codex
 COPY codex-acp/package.json codex-acp/package-lock.json \
      codex-acp/patch-adapter.mjs codex-acp/session-config.mjs codex-acp/steering.mjs \
      codex-acp/restore-history.mjs codex-acp/process-death.mjs codex-acp/ask-user-input.mjs \
-     codex-acp/ultrafast.mjs codex-acp/turn-usage.mjs \
+     codex-acp/ultrafast.mjs codex-acp/turn-usage.mjs codex-acp/stderr-tail.mjs \
      /opt/nuphos-codex-acp/
 RUN cd /opt/nuphos-codex-acp \
  && npm ci --omit=dev --ignore-scripts --cache /tmp/npm-cache \
@@ -139,7 +140,8 @@ ENV OPENAB_AGENT_COMMAND="node /opt/acp-shim.mjs opencode" \
 # Hermes Agent speaks ACP itself too, but ships no binaries and its PyPI package is stale:
 # the tagged source installs from its own uv.lock, on the only Python it supports (3.14),
 # with the uv build Hermes's own installer pins. On-demand installs stay off: they build
-# a second environment, without ACP, and every later start moves to it.
+# a second environment, without ACP, and every later start moves to it. So a provider's
+# SDK comes in here: Anthropic, and the others that speak its API, need `anthropic`.
 FROM common AS hermes
 # The sign-in's provider list, regenerated from the pinned Hermes below and compared.
 COPY hermes-providers.py /tmp/hermes-providers.py
@@ -153,11 +155,11 @@ RUN arch=$(uname -m) \
       *) echo "unsupported architecture $arch" >&2; exit 1 ;; \
     esac \
  && cd /tmp \
- && curl -fsSLo uv.tar.gz \
+ && curl -fsSL --retry 8 -o uv.tar.gz \
       "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${arch}-unknown-linux-gnu.tar.gz" \
  && echo "${uv_sha256}  uv.tar.gz" | sha256sum -c - \
  && tar -xzf uv.tar.gz --strip-components=1 "uv-${arch}-unknown-linux-gnu/uv" \
- && curl -fsSLo hermes.tar.gz \
+ && curl -fsSL --retry 8 -o hermes.tar.gz \
       "https://github.com/NousResearch/hermes-agent/archive/refs/tags/v${HERMES_VERSION}.tar.gz" \
  && echo "${HERMES_SHA256}  hermes.tar.gz" | sha256sum -c - \
  && install -d -m 755 /opt/hermes \
@@ -166,7 +168,7 @@ RUN arch=$(uname -m) \
  && cd /opt/hermes \
  && UV_NO_CONFIG=1 UV_CACHE_DIR=/tmp/uv-cache UV_PYTHON_INSTALL_DIR=/opt/hermes-python \
       UV_PROJECT_ENVIRONMENT=/opt/hermes/.venv \
-      /tmp/uv sync --frozen --no-dev --extra acp --python 3.14.8 --compile-bytecode \
+      /tmp/uv sync --frozen --no-dev --extra acp --extra anthropic --python 3.14.8 --compile-bytecode \
  && rm -rf /tmp/uv /tmp/uv.tar.gz /tmp/hermes.tar.gz /tmp/uv-cache \
  && chmod -R a+rX /opt/hermes /opt/hermes-python \
  && ln -s /opt/hermes/.venv/bin/hermes /usr/local/bin/hermes \
@@ -208,7 +210,7 @@ COPY --from=openab /usr/local/bin/openab /usr/local/bin/openab
 
 # The `nuphos agent` host from that CLI release. A container given NUPHOS_JOIN_TOKEN runs
 # it instead of openab and joins Nuphos as a computer, like any other (runtime-start.sh).
-ARG NUPHOS_AGENT_VERSION=0.37.2
+ARG NUPHOS_AGENT_VERSION=0.43.7
 RUN arch=$(case "$(dpkg --print-architecture)" in amd64) echo x64 ;; *) dpkg --print-architecture ;; esac) \
  && asset="nuphos-agent-linux-${arch}.tar.gz" \
  && base="https://github.com/nuphos/nuphos/releases/download/cli-v${NUPHOS_AGENT_VERSION}" \
@@ -291,8 +293,9 @@ RUN install -d -o node -g node -m 755 /workspace
 
 COPY --chmod=755 runtime-start.sh /usr/local/bin/nuphos-runtime-start
 WORKDIR /home/node
+# A joined container runs the agent host, which starts openab only once it has an agent.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD pgrep -x openab || exit 1
+  CMD pgrep -x openab || pgrep -f '[h]ost.mjs' || exit 1
 # In the entrypoint so a replaced command still runs it.
 ENTRYPOINT ["tini", "--", "/usr/local/bin/nuphos-runtime-start"]
 CMD ["openab", "run", "-c", "/etc/openab/config.toml"]

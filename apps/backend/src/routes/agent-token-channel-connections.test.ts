@@ -8,10 +8,11 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import type * as dbActual from '@/lib/db'
 
 /**
- * An agent token or an agent run acts as its person but may not connect a Slack
- * or Lark channel to the team or take one out, nor connect or remove its
- * person's WhatsApp agent. These go through the real app and auth middleware,
- * so a route that moves or a rule that stops matching fails here.
+ * An agent token acts as its person but may not connect a Slack or Lark channel
+ * to the team or take one out, turn a Discord channel on or off, connect the
+ * team's Lark app or remove its Slack, Lark or Discord app, nor connect or
+ * remove its person's WhatsApp agent. These go through the real app and auth
+ * middleware, so a route that moves or a rule that stops matching fails here.
  */
 const USER = '64b5f1c2e4b0a1d2c3e4f5ab'
 const TEAM = '64b5f1c2e4b0a1d2c3e4f501'
@@ -19,7 +20,6 @@ const user = { id: USER, email: 'ada@example.com', name: 'Ada' }
 
 const signedIn: Record<string, Record<string, unknown>> = {
   agent: { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } },
-  run: { agentRun: true },
   personal: { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } },
 }
 
@@ -58,6 +58,20 @@ const connecting: [string, string, string][] = [
   ],
   ['PUT /lark/mappings', 'PUT', '/lark/mappings'],
   ['DELETE /lark/mappings/:chatId', 'DELETE', `/lark/mappings/oc_0123?teamId=${TEAM}`],
+  ['PUT /teams/:teamId/lark-installations', 'PUT', `/teams/${TEAM}/lark-installations`],
+  ['DELETE /teams/:teamId/lark-installations', 'DELETE', `/teams/${TEAM}/lark-installations`],
+  ['DELETE /teams/:teamId/slack-installations', 'DELETE', `/teams/${TEAM}/slack-installations`],
+  ['DELETE /teams/:teamId/discord-installations', 'DELETE', `/teams/${TEAM}/discord-installations`],
+  [
+    'PUT /teams/:teamId/discord-installations/channels/:channelId',
+    'PUT',
+    `/teams/${TEAM}/discord-installations/channels/1`,
+  ],
+  [
+    'DELETE /teams/:teamId/discord-installations/channels/:channelId',
+    'DELETE',
+    `/teams/${TEAM}/discord-installations/channels/1`,
+  ],
   ['PUT /whatsapp', 'PUT', '/whatsapp'],
   ['DELETE /whatsapp', 'DELETE', `/whatsapp?teamId=${TEAM}`],
 ]
@@ -71,6 +85,9 @@ const open: [string, string, string][] = [
     `/slack/mappings/T0123/C0456/bots/b-1?teamId=${TEAM}`,
   ],
   ['GET /lark/mappings', 'GET', `/lark/mappings?teamId=${TEAM}`],
+  ['GET /teams/:teamId/lark-installations', 'GET', `/teams/${TEAM}/lark-installations`],
+  ['GET /teams/:teamId/slack-installations', 'GET', `/teams/${TEAM}/slack-installations`],
+  ['GET /teams/:teamId/discord-installations', 'GET', `/teams/${TEAM}/discord-installations`],
   ['GET /whatsapp', 'GET', `/whatsapp?teamId=${TEAM}`],
 ]
 
@@ -87,20 +104,18 @@ const call = async (method: string, path: string, token: string) => {
 
 const refused = { status: 403, code: 'cli_token_forbidden' }
 
-describe('agent tokens and runs leave channel and WhatsApp connections to people', () => {
+describe('agent tokens leave channel and WhatsApp connections to people', () => {
   test.each([...connecting, ...open])('the app serves %s', (key) => {
     expect(routeKeys.has(key)).toBe(true)
   })
 
-  for (const token of ['agent', 'run']) {
-    test.each(connecting)(`${token}: %s via %s %s is refused`, async (_key, method, path) => {
-      expect(await call(method, path, token)).toEqual(refused)
-    })
+  test.each(connecting)('an agent token cannot reach %s via %s %s', async (_key, method, path) => {
+    expect(await call(method, path, 'agent')).toEqual(refused)
+  })
 
-    test.each(open)(`${token}: %s via %s %s stays open`, async (_key, method, path) => {
-      expect((await call(method, path, token)).code).not.toBe('cli_token_forbidden')
-    })
-  }
+  test.each(open)('an agent token still reaches %s via %s %s', async (_key, method, path) => {
+    expect((await call(method, path, 'agent')).code).not.toBe('cli_token_forbidden')
+  })
 
   test.each(connecting)(
     'a personal token still reaches %s via %s %s',

@@ -2,7 +2,7 @@
 // approval card that parks the turn like any other decision, so the answer
 // resumes the turn on the decider's stream. It waits as a runtime's own prompt does, so
 // the Bot chat, Slack and Discord answer it too.
-import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { getLocalActiveAgentRun, runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { toolError } from '@/lib/mcp/protocol'
@@ -12,6 +12,7 @@ import { OPENAB_PERMISSION_DECISION_TIMEOUT_MS } from '../openab-permission-brid
 import { listOwnCard } from '../own-card-waits'
 import { askableInOwnerBotChat } from '../owner-bot-chat'
 import { publishPreviewFrame } from '../run-frame-bridge'
+import { needsApproval } from '../tool-approval'
 import { unattendedDeniedText } from '../unattended-permission'
 
 import { onAnsweringStream } from './answering-stream'
@@ -21,7 +22,7 @@ import type { PreviewWait } from '../decision-waiter'
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
 export type AppApprovalDeps = {
-  bypass: typeof getSessionBypass
+  bypass: typeof turnFullAccess
   publish: typeof publishPreviewFrame
   register: typeof registerPreviewWait
   await: typeof awaitDecisionOnce
@@ -42,7 +43,7 @@ export async function turnChannels(ctx: PreviewToolContext): Promise<string[]> {
 }
 
 const defaultDeps: AppApprovalDeps = {
-  bypass: (...args) => getSessionBypass(...args),
+  bypass: (...args) => turnFullAccess(...args),
   publish: publishPreviewFrame,
   register: registerPreviewWait,
   await: awaitDecisionOnce,
@@ -124,7 +125,7 @@ function approvalCard(
 }
 
 const fullAccess = (ctx: PreviewToolContext, deps: AppApprovalDeps) =>
-  deps.bypass(ctx.sessionId, ctx.conversationOwnerUserId ?? ctx.userId)
+  deps.bypass(ctx.sessionId, ctx.conversationOwnerUserId ?? ctx.userId, ctx.userId)
 
 export async function approveAppForComputerUse(
   ctx: PreviewToolContext,
@@ -175,12 +176,11 @@ async function refusal(
 }
 
 /**
- * `module` with the tools in `names` approved before they run, on every runtime: Full
- * Access runs them, an automatic turn is refused, and anyone else is asked on a card.
+ * `module` with each tool approved before it runs unless `TOOL_APPROVAL` says otherwise, on
+ * every runtime: Full Access runs it, an automatic turn is refused, anyone else is asked on a card.
  */
 export function approvedFirst(
   module: PreviewToolModule,
-  names: readonly string[],
   deps: AppApprovalDeps = defaultDeps,
 ): PreviewToolModule {
   return {
@@ -192,7 +192,7 @@ export function approvedFirst(
         ...handlers,
         ...Object.fromEntries(
           Object.entries(handlers)
-            .filter(([name]) => names.includes(name))
+            .filter(([name]) => needsApproval(name))
             .map(([name, handler]) => [
               name,
               async (args: Record<string, unknown>) => {

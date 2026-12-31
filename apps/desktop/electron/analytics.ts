@@ -16,7 +16,9 @@ import { randomUUID } from 'node:crypto'
 
 import { PostHog } from 'posthog-node'
 
-import { redactedException, redactedExceptionProperties } from '../src/lib/secretRedaction.ts'
+import type { EventMessage } from 'posthog-node'
+
+import { redactedExceptionProperties, reportedException } from '../src/lib/secretRedaction.ts'
 
 import { isDev } from './main/env.ts'
 
@@ -29,6 +31,22 @@ import { isDev } from './main/env.ts'
 const DEFAULT_KEY = 'phc_tD7X8fho5ug5BcC6zTZRWDn7wKFqGk3t3Y5bVE9Z67a9'
 const KEY = process.env.POSTHOG_KEY || (isDev ? undefined : DEFAULT_KEY)
 const HOST = process.env.POSTHOG_HOST || 'https://us.i.posthog.com'
+
+/**
+ * posthog-node reads the file each frame names and attaches the lines around
+ * it. Only the frames themselves are to be sent.
+ */
+function withoutSourceLines(event: EventMessage | null): EventMessage | null {
+  for (const exception of event?.properties?.$exception_list ?? []) {
+    for (const frame of exception.stacktrace?.frames ?? []) {
+      delete frame.context_line
+      delete frame.pre_context
+      delete frame.post_context
+    }
+  }
+
+  return event
+}
 
 let client: PostHog | null = null
 // Per-instance anonymous id so pre-login events (app_launched, updater, deep
@@ -56,22 +74,23 @@ function resetAnonymousIdentity(): void {
 // The client is only built once the app is ready (initMainAnalytics), after
 // fetch is routed through Chromium; a toggle before that only records it.
 let enabled = false
-let ready = false
+let appVersion = ''
 
 export function setMainAnalyticsEnabled(on: boolean): void {
   enabled = on
   if (client) void (on ? client.enable() : client.disable())
-  else if (on && ready) initMainAnalytics()
+  else if (on && appVersion) initMainAnalytics(appVersion)
 }
 
-export function initMainAnalytics(): void {
-  ready = true
+export function initMainAnalytics(version: string): void {
+  appVersion = version
   if (client || !KEY || !enabled) return
   client = new PostHog(KEY, {
     host: HOST,
     flushAt: 1,
     flushInterval: 5_000,
     disableGeoip: false,
+    before_send: withoutSourceLines,
   })
 }
 
@@ -133,12 +152,12 @@ export function captureMain(event: string, properties?: Record<string, unknown>)
 
 export function captureMainException(error: unknown, properties?: Record<string, unknown>): void {
   try {
-    // A redacted copy: Error Tracking reads the message, stack and cause chain
-    // straight off the error.
+    // Error Tracking reads the message, stack and cause chain straight off the
+    // error.
     client?.captureException(
-      redactedException(error),
+      reportedException(error),
       distinctId,
-      withTeam(redactedExceptionProperties(properties)),
+      withTeam({ current_version: appVersion, ...redactedExceptionProperties(properties) }),
     )
   } catch {
     // ignore

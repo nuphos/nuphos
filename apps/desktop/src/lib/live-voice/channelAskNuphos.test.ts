@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 
+import { buildAtlasError } from '../../../electron/atlas/error.ts'
+
 import { MAX_WAIT_MS, createChannelAskNuphos } from './channelAskNuphos.ts'
 
 import type { AgentInputRequest, AgentPersistedMessage } from '../../api/agent-types.ts'
@@ -300,6 +302,63 @@ test('bounds runs that scroll past the recent tail or time out waiting', async (
   await settle()
   assert.match(String(timedOut.responses[0]?.response.error), /did not reply in time/)
   timedOut.bridge.close()
+})
+
+test('a post error tells the reason without the path, email or key in it', async () => {
+  // What the error says, and what the voice model is told of it. All values are invented.
+  const cases = [
+    [
+      'cannot read /Users/jane.doe/plan.txt for jane.doe@example.com, token=made-up-value',
+      'cannot read [redacted_path] for [redacted_email], token=[redacted]',
+    ],
+    ['The channel did not answer in 30 seconds', 'The channel did not answer in 30 seconds'],
+  ]
+
+  for (const [raw, told] of cases) {
+    const { responses, bridge, setPostError } = setup()
+
+    setPostError(new Error(raw, { cause: new Error(raw) }))
+    bridge.ask([ASK])
+    await settle()
+    // The whole response the call hands to the voice model.
+    assert.deepEqual(responses, [
+      { id: 'f1', name: 'ask_nuphos', response: { error: told }, scheduling: 'WHEN_IDLE' },
+    ])
+  }
+})
+
+test('a post the backend or the network refused tells only the reason', async () => {
+  // As Electron hands a rejected `ipcRenderer.invoke` to the renderer.
+  const wrapped = (error: Error) =>
+    new Error(`Error invoking remote method 'agent:postChannelMessage': ${String(error)}`)
+  const details = { requestId: 'req-1', attempt: 'made-up-detail' }
+  const cases: [Error, string][] = [
+    [buildAtlasError('This Bot is paused.', 'bot_paused', details), 'This Bot is paused.'],
+    [new TypeError('fetch failed'), 'fetch failed'],
+  ]
+
+  for (const [error, told] of cases) {
+    const { bridge, responses, setPostError } = setup()
+
+    setPostError(wrapped(error))
+    bridge.ask([ASK])
+    await settle()
+    assert.deepEqual(responses, [
+      { id: 'f1', name: 'ask_nuphos', response: { error: told }, scheduling: 'WHEN_IDLE' },
+    ])
+    bridge.close()
+  }
+
+  const secret = setup()
+
+  secret.setPostError(wrapped(buildAtlasError('Refused for ada@example.com', 'refused', details)))
+  secret.bridge.ask([ASK])
+  await settle()
+  const told = JSON.stringify(secret.responses)
+
+  assert.match(told, /Refused for /)
+  assert.doesNotMatch(told, /ada@example\.com|made-up-detail|ATLAS_API_ERROR/)
+  secret.bridge.close()
 })
 
 test('reports post errors, offline Bots, unknown requests, and honours cancel/close', async () => {

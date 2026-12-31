@@ -5,6 +5,8 @@ import '@/routes/agent'
 
 import { describe, expect, spyOn, test } from 'bun:test'
 
+import { config } from '@/config'
+import { agentTracer } from '@/lib/agent/tracing/shared'
 import { OpenAbConnectError } from '@/lib/claude-code-preview/openab-acp-connect'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -17,24 +19,25 @@ import { usePosthog } from '@/lib/test/doubles/posthog'
 
 import type { AgentCredentialOptions } from './types'
 import type { AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
+import type { TeamRuntimeEndpoint } from '@/lib/claude-code-preview/team-openab-runtime'
 import type { UIMessage } from 'ai'
 
-const ENDPOINT = { url: 'ws://openab-team-t1.openab-runtimes.svc:8080/acp', authKey: 'k' }
+const ENDPOINT: TeamRuntimeEndpoint = {
+  url: 'ws://openab-team-t1.openab-runtimes.svc:8080/acp',
+  authKey: 'k',
+}
 const seen = { previewArgs: [] as Record<string, unknown>[], sinkFrames: [] as string[], done: 0 }
 const capturedExceptions: { error: unknown; source: string }[] = []
+const capturedProperties: unknown[] = []
 let previewError: Error | null = null
 
 const initializedModes: unknown[] = []
-const traceEvents: Record<string, unknown>[] = []
 
 useDb({
   db: () => ({
     collection: (collection: string) => ({
       updateOne: async (filter: unknown, update: unknown) => {
         if (collection === 'auto_mode_authorizations') initializedModes.push({ filter, update })
-        if (collection === 'agent_trace_events') {
-          traceEvents.push((update as { $setOnInsert: Record<string, unknown> }).$setOnInsert)
-        }
       },
       findOne: async () => null,
     }),
@@ -78,6 +81,7 @@ useClaudeCodePreviewRuntime({
 usePosthog({
   captureException: (error, options) => {
     capturedExceptions.push({ error, source: options.source })
+    capturedProperties.push(options.properties)
   },
 })
 
@@ -121,7 +125,6 @@ useChatPreviewTurn({
 })
 
 const { runAgentForTrigger } = await import('./trigger-run')
-const { flushTraceWrites } = await import('@/lib/agent/trace-store/store')
 
 describe('runAgentForTrigger on the Claude Code runtime', () => {
   test('runs the turn on the OpenAB runtime and keeps the outcome shape', async () => {
@@ -174,22 +177,31 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
       { id: 'm3', role: 'user', parts: [{ type: 'text', text: body }] },
     ] as UIMessage[]
 
-    traceEvents.length = 0
-    await runAgentForTrigger({
-      userId: 'actor-1',
-      teamId: 'team-1',
-      sessionId: 'conv-trace',
-      messages,
-      firstMessage: body,
-      source: 'slack.mention',
-    })
-    await flushTraceWrites()
-    const turnStart = traceEvents.find((row) => row.name === 'turn' && row.kind === 'start')!
-    const payload = JSON.parse(turnStart.payload as string) as Record<string, unknown>
+    const saved = { enabled: config.otel.enabled, traces: config.otel.traces.enabled }
+    const startSpan = spyOn(agentTracer, 'startSpan')
 
-    expect(payload.metadata).toMatchObject({ messageCount: 3 })
-    expect(payload).not.toHaveProperty('input')
-    expect(JSON.stringify(traceEvents)).not.toContain(body)
+    Object.assign(config.otel, { enabled: true })
+    Object.assign(config.otel.traces, { enabled: true })
+    try {
+      await runAgentForTrigger({
+        userId: 'actor-1',
+        teamId: 'team-1',
+        sessionId: 'conv-trace',
+        messages,
+        firstMessage: body,
+        source: 'slack.mention',
+      })
+      const turn = startSpan.mock.calls.find(([name]) => name === 'turn')
+      const attributes = turn?.[1]?.attributes
+
+      expect(attributes).toMatchObject({ 'atlas.message_count': 3 })
+      expect(attributes).not.toHaveProperty(['input.preview'])
+      expect(JSON.stringify(startSpan.mock.calls.map(([, options]) => options))).not.toContain(body)
+    } finally {
+      Object.assign(config.otel, { enabled: saved.enabled })
+      Object.assign(config.otel.traces, { enabled: saved.traces })
+      startSpan.mockRestore()
+    }
   })
 
   test('opens the run with the message that started the turn, before any output', async () => {
@@ -318,6 +330,20 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     })
   })
 
+  test('a new MCP session an agent opens starts with today’s connections, not “All”', async () => {
+    credentialUpdates.length = 0
+    await mcpTurn('mcp-agent', { byAgent: true })
+
+    expect(credentialUpdates).toHaveLength(1)
+    expect(credentialUpdates[0]!.access).toMatchObject({
+      awsRoleIds: ['role-1'],
+      deviceIds: [],
+      mcpServerIds: [],
+    })
+    expect(credentialUpdates[0]!.access).not.toHaveProperty('allCredentials')
+    expect(credentialUpdates[0]!.access).not.toHaveProperty('allDevices')
+  })
+
   test('a later MCP turn leaves the selection as it was set', async () => {
     credentialUpdates.length = 0
     storedConversation = { sessionId: 'mcp-old', userId: 'caller' } as AgentConversation
@@ -335,6 +361,32 @@ describe('runAgentForTrigger on the Claude Code runtime', () => {
     await mcpTurn('mcp-task', { parentSessionId: 'bot-1' })
 
     expect(credentialUpdates).toEqual([])
+  })
+
+  test('a reported failure names the release of the host that ran the turn', async () => {
+    capturedProperties.length = 0
+    ENDPOINT.host = { app: 'desktop', version: '0.180.0' }
+    previewError = new Error('read ECONNRESET')
+
+    try {
+      await expect(
+        runAgentForTrigger({
+          userId: 'actor-1',
+          teamId: 'team-1',
+          sessionId: 'conv-host',
+          messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'cost' }] }],
+          firstMessage: 'cost',
+          source: 'slack.agent',
+        }),
+      ).rejects.toThrow('read ECONNRESET')
+    } finally {
+      delete ENDPOINT.host
+      previewError = null
+    }
+
+    expect(capturedProperties).toContainEqual(
+      expect.objectContaining({ host_app: 'desktop', host_version: '0.180.0' }),
+    )
   })
 
   test('logs a terminal preview failure as an error and reports it to error tracking', async () => {

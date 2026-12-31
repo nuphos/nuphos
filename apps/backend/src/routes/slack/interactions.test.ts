@@ -5,6 +5,9 @@ import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { useSlackAgentBot } from '@/lib/test/doubles/slack-agent-bot'
+import { createRouter } from '@/routes/registry/router'
+
+import type { AuthVariables } from '@/middleware/auth'
 
 const SECRET = randomUUID()
 const savedSecret = config.slack.signingSecret
@@ -19,9 +22,11 @@ useSlackAgentBot({
 })
 
 const { registerSlackInteractionRoutes } = await import('./interactions')
-const app = new Hono()
+const router = createRouter('/slack', new Hono<{ Variables: AuthVariables }>())
 
-registerSlackInteractionRoutes(app as never)
+registerSlackInteractionRoutes(router)
+
+const app = router.mount()
 
 beforeAll(() => {
   config.slack.signingSecret = SECRET

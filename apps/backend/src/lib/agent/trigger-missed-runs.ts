@@ -4,6 +4,7 @@ import { parseUtcCron } from '@/lib/cron'
 import { logError, logEvent } from '@/lib/observability'
 import { notifyNudge } from '@/lib/push/notify'
 
+import { parseSystemSenderOrigin } from './message-system-sender'
 import { agentTriggers, liveTriggerShapeFilter, triggerConfigRevisionFilter } from './trigger-db'
 
 import type { MessageMetadata } from './message-metadata'
@@ -131,11 +132,13 @@ function alertMissedRun(
   expected: Date,
   notify: typeof notifyNudge,
   cause: DroppedFireCause = 'did-not-run',
+  reason?: string,
 ): void {
   logEvent('warn', 'agent.trigger.missed_run', {
     trigger_id: trigger._id?.toString(),
     team_id: trigger.teamId,
     expected_at: expected.toISOString(),
+    ...(reason ? { reason } : {}),
   })
   if (trigger.targetSessionId && trigger.teamId) {
     const due = describeDueTime(expected, trigger.timeZone)
@@ -148,22 +151,21 @@ function alertMissedRun(
       // A cut-off fire ran its tools, so running it again may repeat what they did.
       body: cutOff
         ? `${trigger.name} started at ${due} and a restart cut it off after it ran tools. Check what it did before running it again.`
-        : `${trigger.name} was due at ${due} and did not run.`,
+        : [`${trigger.name} was due at ${due} and did not run.`, reason].filter(Boolean).join(' '),
     })
   }
 }
 
-export const TRIGGER_SENDER_PREFIX = 'trigger:'
-
 /** The Trigger a message is a fire of, if it is one. */
-export function triggerIdOf(message: { source?: string; metadata?: MessageMetadata }) {
+export function triggerIdOf(message: { source?: string; metadata?: Partial<MessageMetadata> }) {
   const id = message.metadata?.sender?.id
 
-  if (message.source !== 'agent.resource' || !id?.startsWith(TRIGGER_SENDER_PREFIX))
-    return undefined
-  const triggerId = id.slice(TRIGGER_SENDER_PREFIX.length)
+  if (message.source !== 'agent.resource' || !id) return
+  const origin = parseSystemSenderOrigin(id)
 
-  return ObjectId.isValid(triggerId) ? triggerId : undefined
+  if (origin.kind !== 'trigger') return
+
+  return ObjectId.isValid(origin.triggerId) ? origin.triggerId : undefined
 }
 
 export type TriggerRunDeps = {
@@ -182,16 +184,15 @@ export async function recordTriggerRan(triggerId: string, deps = runDeps()): Pro
 }
 
 /**
- * A fire reached the worker and was dropped because its computer stayed
- * offline: a missed run like one that never fired. Only the first of an outage
- * finds no earlier `missedRunAt` and alerts; the run that ends it clears it.
- * `cause` picks what the owner is told.
+ * A fire dropped because its computer stayed offline is a missed run. Only the first of an outage
+ * alerts, and the run that ends it clears `missedRunAt`. `cause` and `reason` pick what is told.
  */
 export async function recordDroppedFire(
   triggerId: string,
   firedAt: Date,
   deps = runDeps(),
   cause: DroppedFireCause = 'did-not-run',
+  reason?: string,
 ): Promise<void> {
   const before = await deps.triggers.findOneAndUpdate(
     { _id: new ObjectId(triggerId), enabled: true },
@@ -199,7 +200,7 @@ export async function recordDroppedFire(
     { returnDocument: 'before' },
   )
 
-  if (before && !before.missedRunAt) alertMissedRun(before, firedAt, deps.notify, cause)
+  if (before && !before.missedRunAt) alertMissedRun(before, firedAt, deps.notify, cause, reason)
 }
 
 /**

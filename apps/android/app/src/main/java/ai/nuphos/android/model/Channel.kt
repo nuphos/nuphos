@@ -15,16 +15,22 @@ data class ChannelAgent(val sessionId: String, val title: String = "", val owner
     /** The tint its face sits on; null for none. */
     val avatarBackground: String? = null,
     /** Whether it can reply now, as the server works it out. */
-    val presence: BotPresence? = null) {
+    val presence: BotPresence? = null,
+    /** Only that it is in a turn and which chat the turn answers, for members who cannot read the Bot's own Task. */
+    val runtimeState: JsonValue? = null) {
     companion object {
         /**
          * The strip above the composer while a Bot's own chat has its computer offline, in the Task's words,
-         * as on Desktop. A group chat says nothing: its members show whether each Bot can reply, and only
+         * as on Desktop, or its agent not available on a connected one, in the backend's words. A group chat says nothing: its members show whether each Bot can reply, and only
          * a Bot's owner can bring it back.
          */
         fun offlineStrip(agents: List<ChannelAgent>, botId: String?): String? {
-            val away = agents.any { it.sessionId == botId && it.presence?.state == "offline" && it.presence.reason == "computer_offline" }
-            return if (away) Words(R.string.convtext_runtime_offline) else null
+            val presence = agents.firstOrNull { it.sessionId == botId }?.presence?.takeIf { it.state == "offline" }
+            return when (presence?.reason) {
+                "computer_offline" -> Words(R.string.convtext_runtime_offline)
+                "agent_unavailable" -> presence.note()
+                else -> null
+            }
         }
     }
 }
@@ -35,7 +41,7 @@ data class ChannelAgent(val sessionId: String, val title: String = "", val owner
  */
 @Serializable
 data class BotPresence(val state: String, val reason: String? = null, val resetsAt: String? = null, val message: String? = null) {
-    /** The colour of its dot: green can reply, amber needs a person or a wait, red cannot run, as in the runtime menu. */
+    /** The colour of its dot: green can reply, amber needs a person, red cannot run or is out of usage, as in the runtime menu. */
     enum class Tone { Ready, Waiting, Down }
 
     /** What a chat's member list shows beside the Bot, in Desktop's words. */
@@ -44,7 +50,7 @@ data class BotPresence(val state: String, val reason: String? = null, val resets
         state == "busy" -> Tone.Ready to Words(R.string.chats_presence_busy)
         reason == "computer_offline" -> Tone.Down to Words(R.string.chats_presence_offline)
         reason == "sign_in_required" -> Tone.Waiting to Words(R.string.chats_presence_sign_in)
-        reason == "usage_limit" -> Tone.Waiting to Words(R.string.chats_presence_usage)
+        reason == "usage_limit" -> Tone.Down to Words(R.string.chats_presence_usage)
         else -> Tone.Down to Words(R.string.chats_presence_unavailable)
     }
 

@@ -39,6 +39,7 @@ export type BindingAccessProvider =
   | 'secureframe'
   | 'uptime-kuma'
   | 'onprem'
+  | 'zeabur'
 
 type ProviderConfig = {
   /** The noun shown to the user for the thing being scoped. */
@@ -146,4 +147,5 @@ export const PROVIDERS: Record<BindingAccessProvider, ProviderConfig> = {
   secureframe: generic('secureframe-integrations', t('Secureframe integration')),
   'uptime-kuma': generic('uptime-kuma-instances', t('Uptime Kuma instance')),
   onprem: generic('onprem-clusters', t('Kubernetes cluster')),
+  zeabur: generic('zeabur-providers', t('Zeabur account')),
 }

@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
+import { JUMP_UP_EVENT } from './chatTarget'
 import { followNewContent } from './conversationFollow'
 import { AUTO_SCROLL_BOTTOM_THRESHOLD, EARLIER_MESSAGES_SCROLL_THRESHOLD } from './model'
 import { useConversationFollowEffects } from './useConversationFollowEffects'
@@ -99,6 +100,16 @@ export function useConversationScroll({
     userLockedScrollRef.current = true
     setShowJumpToLatest(true)
   }, [handleUserScrollIntent, ref, setShowJumpToLatest, shouldFollowRef, userLockedScrollRef])
+
+  // A link to an earlier message holds the reader there, like a wheel scroll up.
+  useEffect(() => {
+    const el = ref.current
+
+    el?.addEventListener(JUMP_UP_EVENT, lockScrollToHistory)
+
+    return () => el?.removeEventListener(JUMP_UP_EVENT, lockScrollToHistory)
+  }, [lockScrollToHistory, ref])
+
   const handleWheel = useCallback(
     (event: ReactWheelEvent<HTMLDivElement>) => {
       if (event.deltaY < 0) {

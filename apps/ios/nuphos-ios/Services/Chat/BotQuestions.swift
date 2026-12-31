@@ -2,11 +2,6 @@ import Foundation
 
 /// An open question a Bot's chat shows: one request and the conversation that asked it.
 struct BotQuestion: Identifiable, Equatable, Sendable {
-    /// A question body of more than about four lines: its card shows it collapsed until asked for.
-    static func isLongBody(_ text: String) -> Bool {
-        text.split(separator: "\n", omittingEmptySubsequences: false).count > 4 || text.count > 240
-    }
-
     let sessionId: String
     let title: String
     let request: AgentConversation.InputRequest
@@ -154,8 +149,15 @@ enum BotQuestions {
     }
 
     /// The Inbox's questions at `now`: those not snoozed past it; with `snoozed`, only those, soonest back first.
-    static func inbox(_ list: [BotQuestion], now: Date, snoozed: Bool = false) -> [BotQuestion] {
-        let picked = list.filter { $0.request.isSnoozed(at: now) == snoozed }
+    /// One card per computer screen, as Desktop lists: the oldest in `list`, whose answer answers the rest.
+    /// It is picked before `answered` and snoozed ones leave, so a newer card never takes its place.
+    static func inbox(_ list: [BotQuestion], answered: Set<String> = [], now: Date, snoozed: Bool = false) -> [BotQuestion] {
+        var screens = Set<String>()
+        let cards = list.filter { question in
+            guard let desktop = question.request.desktop else { return true }
+            return screens.insert("\(desktop.deviceId):\(desktop.display)").inserted
+        }
+        let picked = cards.filter { !answered.contains($0.id) && $0.request.isSnoozed(at: now) == snoozed }
         return snoozed ? picked.sorted { $0.snoozedDate! < $1.snoozedDate! } : picked
     }
 
@@ -210,10 +212,14 @@ struct QuestionForm: Equatable {
     var picked: [[String]]
     var other: [Bool]
     var words: [String]
+    /// Dismiss was tapped: its reason box shows.
+    private(set) var asksReason = false
+    private let typed: Bool
 
     /// `typed`, a question with nothing to pick is answered in words from the start.
     init(_ questions: [AgentConversation.DecisionQuestion], typed: Bool) {
         self.questions = questions
+        self.typed = typed
         picked = questions.map { _ in [] }
         other = questions.map { typed && ($0.options ?? []).isEmpty }
         words = questions.map { _ in "" }
@@ -245,6 +251,14 @@ struct QuestionForm: Equatable {
     mutating func pickOther(at index: Int) {
         other[index].toggle()
         if other[index] { picked[index] = [] }
+        // One tap, one field: "Other…" takes the place of Dismiss's reason.
+        if instant { asksReason = false }
+    }
+
+    mutating func toggleReason() {
+        asksReason.toggle()
+        // And the reason takes the place of "Other…"; with nothing to pick, the box is back after.
+        if instant { other[0] = !asksReason && typed && (questions[0].options ?? []).isEmpty }
     }
 
     /// One question's picks or words, or one entry per question.

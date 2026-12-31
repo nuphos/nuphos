@@ -1,6 +1,8 @@
 // What an answer to a question card leaves in the channel it was asked in.
 import { randomUUID } from 'node:crypto'
 
+import { sealedFor } from '@/lib/identity/encryption'
+
 import {
   agentConversations,
   appendConversationMessages,
@@ -65,7 +67,13 @@ export async function questionsBotField(
 }
 
 /** The person answering, as their posts name them. */
-export type Actor = { id: string; displayName: string; avatarURL?: string }
+export type Actor = {
+  id: string
+  displayName: string
+  avatarURL?: string
+  /** Who sent the answer when it arrived with a token: a Bot token's is not the member's own. */
+  sentBy?: MessageMetadata['sender']
+}
 
 function said({ choices, text }: { choices?: string[]; text?: string }): string {
   return text?.trim() || choices?.join(', ') || '(no answer)'
@@ -86,7 +94,7 @@ export function answered(request: InputRequest, answer: DecisionAnswer) {
 /**
  * The answer in the channel the question was asked in: the person's reply to
  * each question, as their own post. Written here, not posted, so it wakes no
- * one: the agent that asked already has it.
+ * one: the agent that asked already has it. Sealed words stay sealed for the asker.
  */
 export async function recordInChannel(
   asker: AgentConversation,
@@ -98,7 +106,7 @@ export async function recordInChannel(
 
   if (!channel?.teamId) return
   const sentAt = new Date().toISOString()
-  const sender = {
+  const sender = actor.sentBy ?? {
     type: 'user' as const,
     id: actor.id,
     displayName: actor.displayName,
@@ -112,7 +120,7 @@ export async function recordInChannel(
     messages: answered(request, answer).map((entry) => ({
       id: randomUUID(),
       role: 'user',
-      parts: [{ type: 'text', text: entry.said }],
+      parts: [{ type: 'text', text: sealedFor(asker.sessionId, entry.said) }],
       metadata: {
         version: 1,
         sender,

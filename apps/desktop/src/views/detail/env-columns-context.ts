@@ -1,3 +1,5 @@
+import { isImeEnter } from '../../lib/imeEnter'
+
 import type { ContainerEnvDraft, EnvDraftRow, EnvEditingCell, EnvFromDraftRow } from './env-model'
 import type { DetailTarget } from './target'
 import type { ConfigMapItem, SecretItem } from '../../types'
@@ -82,7 +84,7 @@ export function createEnvColumnsContext({
   }
 
   function handleEditKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter' || event.key === 'Escape') {
+    if ((event.key === 'Enter' && !isImeEnter(event.nativeEvent)) || event.key === 'Escape') {
       event.currentTarget.blur()
       closeEditing()
     }

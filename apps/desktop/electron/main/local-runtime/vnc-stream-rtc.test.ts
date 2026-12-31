@@ -236,7 +236,7 @@ test("the viewer's input reaches the screen only while they hold control", { ski
 })
 
 test(
-  "once the viewer is connected over WebRTC, its window fit and input go to the peer's connection",
+  "a window fit and input go to the connection the viewer's picture comes from, and the fit moves with it",
   { skip },
   async () => {
     const { pool, clients, server } = await screen()
@@ -261,27 +261,24 @@ test(
       await tick()
       clients[0]?.on('data', (chunk: Buffer) => own.push(chunk))
       clients[1]?.on('data', (chunk: Buffer) => peers.push(chunk))
-      // Until the viewer connects it watches the picture of its own connection, and fits that.
+      // A viewer that reconnects takes control and fits at its first picture, which is its own connection's.
+      stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
       stream.send(fit.toString('base64'))
       await until(() => Buffer.concat(own).length >= fit.length)
       assert.deepEqual(Buffer.concat(own), fit)
       assert.deepEqual(Buffer.concat(peers), Buffer.alloc(0))
       own.length = 0
+      // Then WebRTC connects: the window is fitted where that picture comes from, unasked (#7903).
       stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'answer', connected: true } }))
-      await until(() => fake.frames().some(([type]) => type === 's'))
-      await tick(100)
+      await until(() => Buffer.concat(peers).includes(fit))
+      assert.ok(Buffer.concat(peers).includes(fit))
       peers.length = 0
-      stream.send(fit.toString('base64'))
       stream.send(pointer.toString('base64'))
-      await until(() => Buffer.concat(peers).length >= fit.length + pointer.length)
-      await tick()
-      // The window is fitted where the picture comes from, and pointed at in its coordinates (#7903).
-      assert.deepEqual(Buffer.concat(peers), Buffer.concat([fit, pointer]))
+      await until(() => Buffer.concat(peers).length >= pointer.length)
+      assert.deepEqual(Buffer.concat(peers), pointer)
       assert.deepEqual(Buffer.concat(own), Buffer.alloc(0))
       // Once the peer ends, the viewer's own connection carries the picture again, and the fit with it.
       stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'bye' } }))
-      await tick()
-      stream.send(fit.toString('base64'))
       await until(() => Buffer.concat(own).length >= fit.length)
       assert.deepEqual(Buffer.concat(own), fit)
     } finally {

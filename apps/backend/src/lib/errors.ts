@@ -3,7 +3,7 @@ import { routePath } from 'hono/route'
 import { ZodError } from 'zod'
 
 import { cloudErrorResponse } from '@/lib/cloud-errors'
-import { errorTelemetryProperties, logError } from '@/lib/observability'
+import { logError } from '@/lib/observability'
 import { captureException } from '@/lib/posthog'
 
 import type { Context, ErrorHandler, NotFoundHandler } from 'hono'
@@ -43,6 +43,9 @@ export const notFoundHandler: NotFoundHandler = (c: Context) => {
 export const errorHandler: ErrorHandler = (err, c) => {
   if (err instanceof AppError) {
     captureHttpError(err, c, err.status, err.code)
+    // A WebSocket client sees the status and headers of a refused handshake, never its body.
+    if (c.req.header('upgrade'))
+      c.header('x-nuphos-refusal', encodeURIComponent(err.message.slice(0, 300).toWellFormed()))
 
     return c.json(
       {
@@ -167,10 +170,6 @@ function captureHttpError(err: unknown, c: Context, status: number, code: string
     source: 'http.request',
     distinctId: typeof userId === 'string' ? userId : undefined,
     context: c,
-    properties: {
-      ...errorTelemetryProperties(err),
-      status,
-      error_code: code,
-    },
+    properties: { status, error_code: code },
   })
 }

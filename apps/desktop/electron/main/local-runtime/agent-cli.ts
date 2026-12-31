@@ -10,9 +10,10 @@ import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 import { readAccountKey } from './agent-account.ts'
 import { appManagedCli, homeOf } from './agent-cli-apps.ts'
 import { locateAgentCli } from './agent-cli-find.ts'
-import { OPENCODE_AUTH_LIST, parseOpenCodeAuthList } from './agent-cli-opencode.ts'
+import { ompLogin } from './agent-cli-omp.ts'
+import { OPENCODE_AUTH_LIST, openCodeStatus } from './agent-cli-opencode.ts'
 import { MIN_VERSIONS, olderThan, versionOf } from './agent-cli-version.ts'
-import { claudeKeychainService } from './claude-keychain.ts'
+import { claudeKeychainService, claudeSignInEnv } from './claude-keychain.ts'
 import { agentCliEnv } from './config.ts'
 import { homeLogin, LOCAL_AGENT_NAMES } from './providers.ts'
 
@@ -111,9 +112,11 @@ async function loginOf(
   if (!runtimeEnv || !agentHome) return { loggedIn: null }
   if (provider === 'antigravity') return { loggedIn: await antigravityStatus(file, runtimeEnv) }
   if (provider === 'opencode')
-    return run(file, OPENCODE_AUTH_LIST, runtimeEnv).then(parseOpenCodeAuthList, () => ({
-      loggedIn: true,
-    }))
+    return run(file, OPENCODE_AUTH_LIST, runtimeEnv).then(
+      (output) => openCodeStatus(output, agentHome),
+      () => ({ loggedIn: true }),
+    )
+  if (provider === 'omp') return ompLogin(run, file, runtimeEnv, agentHome)
   const fromHome = await homeLogin(provider, agentHome)
 
   if (fromHome !== undefined) return { loggedIn: fromHome }
@@ -255,11 +258,15 @@ export async function probeAgentCli(
       }
     }
   }
-  const [version, auth, accountKey] = await Promise.all([
+  const versionRead =
     provider === 'dsh'
       ? Promise.resolve(dshVersion)
-      : run(file, ['--version'], env).then(versionOf, () => {}),
-    loginOf(provider, file, runtimeEnv, agentHome),
+      : run(file, ['--version'], env).then(versionOf, () => {})
+  const [version, auth, accountKey] = await Promise.all([
+    versionRead,
+    provider === 'claude-code'
+      ? versionRead.then((v) => loginOf(provider, file, claudeSignInEnv(v, runtimeEnv), agentHome))
+      : loginOf(provider, file, runtimeEnv, agentHome),
     runtimeEnv ? readAccountKey(provider, runtimeEnv) : undefined,
   ])
 

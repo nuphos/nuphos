@@ -10,4 +10,6 @@
     <string name="boards_board_failed">Tidak dapat memuat papan ini.</string>
     <string name="boards_deleted">Papan ini telah dihapus.</string>
     <string name="boards_reload">Muat ulang</string>
+    <string name="boards_scroll_to_top">Kembali ke atas</string>
+    <string name="boards_refresh_failed">Gagal memuat ulang</string>
 </resources>

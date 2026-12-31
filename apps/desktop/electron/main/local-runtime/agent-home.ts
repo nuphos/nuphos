@@ -9,12 +9,15 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
+import { CUA_CLIENT, CUA_PLUGIN_CACHE } from './cua-paths.ts'
 import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
 import { applyOwnerCodexProvider } from './owner-codex-provider.ts'
 import { linkFrom, linkOwnerFile } from './owner-file-link.ts'
+import { routeOwnerDsh } from './owner-dsh.ts'
+import { importOwnerHermesModel } from './owner-hermes.ts'
 import { importOwnerPi, linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { prepareShimHome } from './providers.ts'
 
@@ -22,23 +25,6 @@ import type { LocalAgentProvider } from './agent-cli.ts'
 
 const CUA_PLUGIN = 'unified-computer-use@openai-bundled'
 const KEYCHAINS = path.join('Library', 'Keychains')
-
-export const CUA_PLUGIN_CACHE = path.join(
-  'plugins',
-  'cache',
-  'openai-bundled',
-  'unified-computer-use',
-)
-export const CUA_CLIENT = path.join(
-  'computer-use',
-  'Codex Computer Use.app',
-  'Contents',
-  'SharedSupport',
-  'SkyComputerUseClient.app',
-  'Contents',
-  'MacOS',
-  'SkyComputerUseClient',
-)
 
 /** The computer user's own Codex home, whose login the default Codex agent links to. */
 export function codexOwnerHome(env: NodeJS.ProcessEnv = process.env): string {
@@ -217,6 +203,8 @@ export function prepareAgentHome(
   if (home && provider === 'antigravity') linkKeychains(home, env)
   if (home && shareLogin && OWNER_LOGIN_PROVIDERS.includes(provider))
     linkOwnerLogin(provider, home, env)
+  if (home && shareLogin && provider === 'dsh') routeOwnerDsh(home, env)
+  if (home && shareLogin && provider === 'hermes') importOwnerHermesModel(home, env)
   if (home && shareLogin && provider === 'pi') importOwnerPi(home, env)
 
   return home

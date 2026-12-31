@@ -144,6 +144,18 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   assert.ok(names().includes('renderer_error'))
   assert.ok(!names().includes('$exception'), JSON.stringify(names()))
 
+  // What the failure says is not sent, only where it happened and its type.
+  analytics.trackError(
+    { source: 'toast', phase: 'fallback', message: 'Made-up title', description: 'made-up detail' },
+    new TypeError('made-up cause'),
+  )
+  await settle()
+  const rendererErrors = events.filter((event) => event.event === 'renderer_error')
+
+  assert.equal(rendererErrors.length, 2)
+  assert.doesNotMatch(JSON.stringify(rendererErrors), /Request failed|[Mm]ade-up/)
+  assert.match(JSON.stringify(rendererErrors.at(-1)), /"cause_type":"TypeError"/)
+
   // Debugging telemetry skips person processing; product events keep it.
   analytics.track('agent_end_effects_deferred', { stream_id: 'st1' })
   await settle()
@@ -167,12 +179,10 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   assert.deepEqual(requests, [])
 })
 
-test('a captured exception leaves the app with its message and stack redacted', async () => {
+test('a captured exception leaves the app without what its message quotes', async () => {
   const analytics = await import('./analytics')
   const posthog = (await import('posthog-js')).default as PostHog
   const exceptions: { properties?: Record<string, unknown> }[] = []
-  // A fake key built at runtime, so no key-shaped literal sits in the source.
-  const fakeKey = `sk-${'fake0123'.repeat(6)}`
 
   usage = true
   changed(true)
@@ -181,18 +191,75 @@ test('a captured exception leaves the app with its message and stack redacted', 
     if (event.event === '$exception') exceptions.push(event)
   })
 
-  const error = new Error(`Missing environment variable: \`${fakeKey}\``)
+  // Made-up content of the kind an error message quotes.
+  const quoted = 'Command failed: cd /Users/fake-user/fake-project && deploy fake-host.example.test'
+  const error = new TypeError(quoted, { cause: new Error(quoted) })
 
   analytics.captureRendererException(error, { kind: 'window_error' })
   await settle()
 
   assert.equal(exceptions.length, 1)
-  const exceptionList = JSON.stringify(exceptions[0].properties?.$exception_list)
+  const list = exceptions[0].properties?.$exception_list as { type: string; value: string }[]
 
-  assert.ok(exceptionList.includes('[redacted_key]'), exceptionList)
-  assert.ok(!JSON.stringify(exceptions).includes(fakeKey), exceptionList)
+  assert.deepEqual(
+    list.map(({ type, value }) => ({ type, value })),
+    [
+      { type: 'TypeError', value: 'Message not reported' },
+      { type: 'Error', value: 'Message not reported' },
+    ],
+  )
+  assert.doesNotMatch(JSON.stringify(exceptions), /fake-/)
   // The caller's error is left as it was.
-  assert.ok(error.message.includes(fakeKey))
+  assert.equal(error.message, quoted)
+})
+
+// Raises the app's own window events on a mounted error boundary, and returns
+// what each one sent.
+async function sentByErrorBoundary(raised: { type: string; props: Record<string, unknown> }[]) {
+  const { AppErrorBoundary } = await import('../components/AppErrorBoundary')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const sentExceptions: { type: string; value: string }[] = []
+  const boundary = new AppErrorBoundary({ children: null })
+
+  usage = true
+  changed(true)
+  await settle()
+  const stop = posthog.on(
+    'eventCaptured',
+    (event: { event: string; properties?: Record<string, unknown> }) => {
+      if (event.event !== '$exception') return
+      const [{ type, value }] = event.properties?.$exception_list as typeof sentExceptions
+
+      sentExceptions.push({ type, value })
+    },
+  )
+
+  boundary.componentDidMount()
+  for (const { type, props } of raised) dom.dispatchEvent(Object.assign(new dom.Event(type), props))
+  boundary.componentWillUnmount()
+  await settle()
+  stop()
+
+  return sentExceptions
+}
+
+test('a rejection or window error sends its type, never what it carried', async () => {
+  const value = { detail: 'read C:\\Users\\fake-user\\.kube\\config failed' }
+  const reasons = [new TypeError('fake-host.example.test'), value, 'fake text', null]
+
+  assert.deepEqual(
+    await sentByErrorBoundary([
+      { type: 'error', props: { error: value } },
+      ...reasons.map((reason) => ({ type: 'unhandledrejection', props: { reason } })),
+    ]),
+    [
+      { type: 'Error', value: 'Non-Error value thrown' },
+      { type: 'TypeError', value: 'Message not reported' },
+      { type: 'Error', value: 'Non-Error value thrown' },
+      { type: 'Error', value: 'Non-Error value thrown' },
+      { type: 'Error', value: 'Message not reported' },
+    ],
+  )
 })
 
 test('the component stack sent with an exception is redacted', async () => {
@@ -220,4 +287,50 @@ test('the component stack sent with an exception is redacted', async () => {
 
   assert.ok(!componentStack.includes(fakeKey), componentStack)
   assert.ok(componentStack.includes('at Panel ('), componentStack)
+})
+
+test('a pageview of a route template leaves the app without ids, paths or a visited address', async () => {
+  const analytics = await import('./analytics')
+  const { emptyNavigation, pageLocationForNavigation, routeTemplate } = await import('./appRoutes')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const pageviews: { properties?: Record<string, unknown> }[] = []
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$pageview') pageviews.push(event)
+  })
+
+  const team = { kind: 'team', teamId: 'team1' } as const
+  const aws = { kind: 'aws-account', teamId: 'team1', accountId: '682033483399' } as const
+  const pages = [
+    emptyNavigation(team, 'team.files', { filter: '/workspace/payroll.md' }),
+    emptyNavigation(team, 'team.browser', { browserUrl: 'https://example.com/?q=private' }),
+    emptyNavigation(aws, 'aws.s3', {
+      s3Detail: { bucket: 'payroll-bucket', region: '', prefix: 'exports/2026/' },
+    }),
+  ]
+
+  for (const nav of pages) {
+    analytics.trackPageview(routeTemplate(() => pageLocationForNavigation(nav)))
+  }
+  await settle()
+
+  assert.deepEqual(
+    pageviews.map((event) => [event.properties?.$current_url, event.properties?.pathname]),
+    [
+      ['/teams/:param/files', '/teams/:param/files'],
+      ['/teams/:param/browser', '/teams/:param/browser'],
+      [
+        '/teams/:param/infra/aws/:param/s3-buckets/:param/:param',
+        '/teams/:param/infra/aws/:param/s3-buckets/:param/:param',
+      ],
+    ],
+  )
+  const reported = JSON.stringify(pageviews)
+
+  for (const part of ['team1', '682033483399', 'payroll', 'exports', 'example.com', 'private']) {
+    assert.ok(!reported.includes(part), reported)
+  }
 })

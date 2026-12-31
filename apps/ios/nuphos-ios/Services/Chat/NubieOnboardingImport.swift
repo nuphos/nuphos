@@ -23,18 +23,24 @@ enum NubieOnboardingImport {
         let enableSchedules = false
     }
 
+    /// The Bot is created on the runtime the person just signed in, by its id and provider.
+    static func query(teamId: String, runtime: RuntimeInstance) -> [URLQueryItem] {
+        [
+            URLQueryItem(name: "teamId", value: teamId),
+            URLQueryItem(name: "runtimeId", value: runtime.id),
+            URLQueryItem(name: "agentRuntime", value: runtime.provider.rawValue),
+        ]
+    }
+
+    /// With no `avatar`, or one refused, the Bot keeps the face it was given.
     static func run(
-        token: String, teamId: String, runtime: RuntimeInstance, title: String, avatar: String, locale: Locale,
+        token: String, teamId: String, runtime: RuntimeInstance, title: String, avatar: String?, locale: Locale,
         connectors picks: [String]
     ) async throws -> PushTarget {
         let connectors = OnboardingConnectors.connectable(picks, connectKeys: CredentialCatalog.connectKeys)
         // Named before preview: apply starts the Bot's first turn, which introduces it by this name (#7009).
         let archive = try zipManifest(manifest(name: title, locale: locale, connectors: connectors))
-        let query = [
-            URLQueryItem(name: "teamId", value: teamId),
-            URLQueryItem(name: "runtimeId", value: runtime.id),
-            URLQueryItem(name: "agentRuntime", value: runtime.provider.rawValue),
-        ]
+        let query = query(teamId: teamId, runtime: runtime)
         let preview = try await AgentChatAPI.send(
             "POST", "agent/bot-imports/preview", query: query, token: token,
             body: Optional<Selection>.none, zipBody: archive
@@ -63,11 +69,18 @@ enum NubieOnboardingImport {
             throw NuphosAPI.Failure.http(422, message: item.error ?? String(localized: "Couldn’t set up Nubie. Try again."))
         }
         try await AgentChatAPI.rename(token: token, teamId: teamId, sessionId: item.sessionId, title: title)
-        _ = try await AgentChatAPI.send(
-            "PATCH", "agent/conversations/\(item.sessionId)/avatar",
-            query: [URLQueryItem(name: "teamId", value: teamId)], token: token,
-            body: ["avatar": avatar]
-        )
+        // The Bot is made by now, so a refused face (one the workspace can't pick) still opens its chat.
+        if let avatar {
+            do {
+                _ = try await AgentChatAPI.send(
+                    "PATCH", "agent/conversations/\(item.sessionId)/avatar",
+                    query: [URLQueryItem(name: "teamId", value: teamId)], token: token,
+                    body: ["avatar": avatar]
+                )
+            } catch {
+                try Task.checkCancellation()
+            }
+        }
         return PushTarget(
             teamId: teamId, sessionId: channelId, title: title,
             onboardingBotId: item.sessionId, onboardingConnectorKeys: connectors.map(\.key)

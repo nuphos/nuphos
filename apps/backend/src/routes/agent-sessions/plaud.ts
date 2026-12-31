@@ -1,25 +1,24 @@
 import { Hono } from 'hono'
 
 import { agentSubjectId } from '@/lib/agents/identity'
-import {
-  getPlaudAccessToken,
-  PLAUD_API_BASE_URL,
-  PLAUD_MCP_URL,
-  PlaudApiError,
-} from '@/lib/byos/plaud'
+import { getPlaudAccessToken, PLAUD_MCP_URL, PlaudApiError } from '@/lib/byos/plaud'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 import { requirePlaudAccount, requirePlaudMemberAccess } from '@/routes/plaud-accounts'
+import { createRouter } from '@/routes/registry/router'
 
 import type { AgentVars } from '@/routes/agent-sessions/shared'
 import type { PlaudAccountVariables } from '@/routes/plaud-accounts'
 
-export const plaudScoped = new Hono<{ Variables: AgentVars & PlaudAccountVariables }>()
+export const plaudScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/plaud-accounts/:bindingId',
+  new Hono<{ Variables: AgentVars & PlaudAccountVariables }>(),
+)
 
-plaudScoped.use('*', requirePlaudAccount())
-plaudScoped.use('*', requirePlaudMemberAccess())
-plaudScoped.use('*', async (c, next) => {
+plaudScoped.use(requirePlaudAccount())
+plaudScoped.use(requirePlaudMemberAccess())
+plaudScoped.use(async (c, next) => {
   const access = await getAgentCredentialAccess(c.get('agent'), c.get('teamId'))
 
   if (!access.plaudAccountIds.includes(c.get('plaudAccountId'))) {
@@ -32,7 +31,7 @@ plaudScoped.use('*', async (c, next) => {
   await next()
 })
 
-plaudScoped.get('/credentials', async (c) => {
+plaudScoped.handle('agentSessions.teams.plaudAccounts.credentials.list', async (c) => {
   const binding = c.get('plaudBinding')
   const { token, expiresAt } = await getPlaudAccessToken(
     parseObjectId(c.get('teamId'), 'teamId'),
@@ -63,7 +62,6 @@ plaudScoped.get('/credentials', async (c) => {
     label: binding.label,
     userName: binding.userName,
     userEmail: binding.userEmail,
-    apiBaseUrl: PLAUD_API_BASE_URL,
     mcpUrl: PLAUD_MCP_URL,
     accessToken: token,
     expiresAt: expiresAt?.toISOString() ?? null,

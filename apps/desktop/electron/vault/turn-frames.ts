@@ -1,9 +1,17 @@
-// The runtime's JSON-RPC frames as a sealed turn reads them (nuphos/nuphos#7150). A tool's
-// title, its description and its terminal's command can quote what the agent was asked, so
-// they go by the tool's kind instead, wherever the runtime names them: a tool call, an
-// approval request, and the runtime state it pushes or is asked for.
+// The runtime's JSON-RPC frames as a sealed turn reads them (nuphos/nuphos#7150). What a tool
+// was given and answered leaves sealed. A tool's title, its description and its terminal's
+// command can quote what the agent was asked, so they go by the tool's kind instead, or by its
+// name when it has no kind of its own, wherever the runtime names them: a tool call, an approval
+// request, and the runtime state it pushes or is asked for. A title that only names the tool
+// stays: the backend tells which tool ran by it.
+// Of any other update only what the server reads leaves.
 
-export type Fields = Record<string, unknown>
+import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
+
+import { answered, given, record, unpictured } from './turn-seal.ts'
+
+import type { Fields, Seal } from './turn-seal.ts'
+
 type Update = {
   sessionUpdate?: unknown
   content?: { text?: unknown }
@@ -45,31 +53,30 @@ export function chunkShape(message: Rpc): string | undefined {
   return JSON.stringify({ ...message, params: { ...params, update: blank } })
 }
 
-export const record = (value: unknown): Fields | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
+/** Whether a title only names the tool: by its own name, or as Codex and Antigravity name an MCP one. */
+function namesTool({ title, name, rawInput }: Fields, toolName: unknown) {
+  const { server, tool, ToolName } = record(rawInput) ?? {}
 
-function titled<T>(call: T): T {
+  return (
+    title === name ||
+    title === toolName ||
+    (typeof server === 'string' && typeof tool === 'string' && title === `mcp.${server}.${tool}`) ||
+    (typeof ToolName === 'string' && title === `MCP Tool ${ToolName}`)
+  )
+}
+
+function titled<T>(call: T, toolName?: unknown): T {
   const fields = record(call)
 
-  if (!fields || typeof fields.title !== 'string') return call
+  if (!fields || typeof fields.title !== 'string' || namesTool(fields, toolName)) return call
 
-  return { ...fields, title: typeof fields.kind === 'string' ? fields.kind : 'other' } as T
-}
+  const { kind, name } = fields
 
-function tool(value: unknown) {
-  const fields = record(titled(value))
+  if (typeof kind === 'string' && kind !== 'other') return { ...fields, title: kind } as T
 
-  if (!fields) return value
-  const { description: _description, terminal, ...rest } = fields
-  const { command: _command, ...shell } = record(terminal) ?? {}
-
-  return terminal ? { ...rest, terminal: shell } : rest
-}
-
-const request = (value: unknown) => {
-  const fields = record(value)
-
-  return fields?.toolCall ? { ...fields, toolCall: titled(fields.toolCall) } : value
+  // Only `name`, which leaves beside the title: the server goes by it before any title, so this
+  // one cannot make it allow a call it would have asked about.
+  return { ...fields, title: typeof name === 'string' && name ? name : 'other' } as T
 }
 
 /** A background task's name is the command it runs. */
@@ -89,37 +96,177 @@ function each(value: unknown, change: (one: unknown) => unknown) {
     : value
 }
 
-/** A runtime state, pushed or asked for, or a request list: its tools go by their kinds. */
-export function stateRetitled(value: unknown): unknown {
-  const fields = record(value)
+/** The fields of `value` that are named, when it is one. */
+function only(value: unknown, ...names: string[]): Fields {
+  const fields = record(value) ?? {}
+
+  return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
+}
+
+/** Any key an agent printed by mistake redacted; a text that came sealed is kept. */
+const redacted = <T>(value: T): T => redactTokenShapesIn(value as T & object, true)
+
+/** A tool call, or an approval's: its texts sealed, titled as above, what no reader needs left out. */
+function call(value: unknown, seal: Seal): Fields {
+  const claudeCode = record(record(value)?._meta)?.claudeCode
+  const ran = only(claudeCode, 'toolName', 'parentToolUseId', 'subagent')
+  // Only what leaves is scanned: a terminal's live output can come whole with each frame, and
+  // a picture takes seconds.
+  const { content, rawInput, rawOutput, ...named }: Fields = redacted({
+    ...only(value, 'sessionUpdate', 'toolCallId', 'title', 'name', 'kind', 'status'),
+    ...(unpictured(only(value, 'content', 'rawInput', 'rawOutput')) as Fields),
+    ...(claudeCode !== undefined && { _meta: { claudeCode: ran } }),
+  })
+  const sealed = { ...named, ...(rawInput !== undefined && { rawInput: given(rawInput, seal) }) }
+
+  return {
+    // The title is read against the sealed input, so it only keeps a name that stays there too.
+    ...titled(sealed, record(record(named._meta)?.claudeCode)?.toolName),
+    ...(Array.isArray(content) && {
+      // A terminal block only names its terminal.
+      content: content.map((block: unknown) =>
+        record(block)?.type === 'terminal' ? block : answered(block, seal),
+      ),
+    }),
+    ...(rawOutput !== undefined && { rawOutput: answered(rawOutput, seal) }),
+  }
+}
+
+/** The end of a terminal's output that still fits the server's limit once sealed. */
+function endOf(output: string, terminals: number) {
+  const bytes = Buffer.from(output)
+  let start = Math.max(0, bytes.length - Math.floor(200_000 / Math.max(terminals, 4)))
+
+  // Never from inside a character.
+  while (((bytes[start] ?? 0) & 0xc0) === 0x80) start++
+
+  return bytes.toString('utf-8', start)
+}
+
+function tool(value: unknown, seal: Seal, terminals: number) {
+  const fields = record(titled(value))
 
   if (!fields) return value
-  const { tools, requests, asyncTasks } = fields
+  const { description: _description, terminal, ...rest } = fields
+  const { command: _command, output, ...shell } = record(terminal) ?? {}
+  const end = typeof output === 'string' && output !== '' ? endOf(output, terminals) : ''
+
+  return terminal
+    ? { ...rest, terminal: { ...shell, ...(end && { output: seal(end, '') }) } }
+    : rest
+}
+
+/**
+ * A runtime state, pushed or asked for: its tools go by their kinds. Its requests are the server's
+ * own, kept here for it from approvals that left sealed, so they go back as they are.
+ */
+export function stateSealed(value: unknown, seal: Seal): unknown {
+  const fields = record(redacted(value))
+
+  if (!fields) return value
+  const { tools, asyncTasks, phase, label } = fields
+  const terminals = Object.values(tools ?? {}).filter((one) => record(one)?.terminal).length
 
   return {
     ...fields,
-    ...(tools !== undefined && { tools: each(tools, tool) }),
-    ...(requests !== undefined && { requests: each(requests, request) }),
+    // A plan's label is its current step, in the agent's words; any other is the runtime's own.
+    ...(phase === 'plan' && { label: answered(label, seal) }),
+    ...(tools !== undefined && { tools: each(tools, (one) => tool(one, seal, terminals)) }),
     ...(asyncTasks !== undefined && { asyncTasks: each(asyncTasks, task) }),
   }
 }
 
-/** A frame of a sealed turn with every tool it names going by its kind. */
-export function retitled(message: Rpc): Rpc {
+/** Updates that hold no conversation text, or whose text is sealed before it gets here. */
+const WHOLE = new Set([
+  'config_option_update',
+  'openab_session_interrupted',
+  'steering_message',
+  'turn_usage',
+  'usage_update',
+])
+
+/** What the server reads of a session's own news, with the next prompt it suggests sealed. */
+function news(meta: unknown, seal: Seal) {
+  const fields = only(meta, 'ai.nuphos/turnTiming', 'ai.nuphos/sessionState')
+  const suggested = record(record(meta)?.['ai.nuphos/promptSuggestion'])?.suggestion
+  const codex = record(record(meta)?.codex)
+
+  return {
+    ...fields,
+    ...(typeof suggested === 'string' && {
+      'ai.nuphos/promptSuggestion': { suggestion: answered(suggested, seal) },
+    }),
+    ...(codex && {
+      codex: {
+        threadStatus: only(codex.threadStatus, 'type'),
+        error: only(codex.error, 'willRetry'),
+      },
+    }),
+  }
+}
+
+function updateSealed(update: Update, seal: Seal): Update {
+  const kind = String(update.sessionUpdate)
+
+  if (WHOLE.has(kind)) return update
+  if (kind.startsWith('tool_call')) return call(update, seal)
+  if (kind === 'runtime_state')
+    return { sessionUpdate: kind, snapshot: stateSealed(update.snapshot, seal) }
+  if (kind === 'session_info_update')
+    return { sessionUpdate: kind, _meta: news(redacted(update._meta), seal) }
+
+  // A background task goes without its name; anything else, such as a plan, as its kind alone.
+  return only(update, 'sessionUpdate', 'asyncTaskId', 'toolCallId', 'state')
+}
+
+/**
+ * A terminal's live output does not leave. Claude Code sends a command's output only that way, so
+ * a call that ends without an answer gets what its terminal printed as its answer.
+ */
+export function terminalAnswers() {
+  const printed = new Map<string, string>()
+
+  return (message: Rpc): Rpc => {
+    const { sessionId, update } = message.params ?? {}
+
+    if (update?.sessionUpdate !== 'tool_call_update') return message
+    const id = `${String(sessionId)} ${String(update.toolCallId)}`
+    const output = record(update._meta)?.terminal_output
+    const data = record(output)?.data
+
+    // Text is all of the output so far; an object's is the next part of it.
+    if (typeof output === 'string') printed.set(id, output)
+    if (typeof data === 'string') printed.set(id, (printed.get(id) ?? '') + data)
+    if (update.status !== 'completed' && update.status !== 'failed') return message
+    const rawOutput = update.rawOutput ?? printed.get(id)
+
+    printed.delete(id)
+
+    return { ...message, params: { ...message.params, update: { ...update, rawOutput } } }
+  }
+}
+
+/** A frame of a sealed turn with what it says of the agent's work sealed or left out. */
+export function frameSealed(message: Rpc, seal: Seal): Rpc {
   const { params = {} } = message
-  const { update } = params
-  const kind = String(update?.sessionUpdate)
+  const { update, options, toolCall } = params
 
   if (message.method === 'session/request_permission')
-    return { ...message, params: { ...params, toolCall: titled(params.toolCall) } }
-  if (message.method !== 'session/update' || !update) return message
-  if (kind.startsWith('tool_call'))
-    return { ...message, params: { ...params, update: titled(update) } }
-  if (kind === 'runtime_state')
     return {
       ...message,
-      params: { ...params, update: { ...update, snapshot: stateRetitled(update.snapshot) } },
+      params: {
+        ...params,
+        toolCall: call(toolCall, seal),
+        // An option can quote the command it allows; the server picks one by its kind or id.
+        ...(Array.isArray(options) && {
+          options: options.map((one: unknown) => ({
+            ...only(one, 'optionId', 'kind'),
+            name: String(record(one)?.kind),
+          })),
+        }),
+      },
     }
+  if (message.method !== 'session/update' || !update) return message
 
-  return message
+  return { ...message, params: { ...params, update: updateSealed(update, seal) } }
 }

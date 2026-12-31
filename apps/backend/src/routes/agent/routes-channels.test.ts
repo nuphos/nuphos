@@ -26,8 +26,6 @@ const MEMBERS = [OWNER, TEAMMATE]
 let viewer = OWNER
 // The CLI token the request was signed with, as `requireAuth` sets it.
 let token: CliTokenPrincipal | undefined
-// The request came with a token minted for an agent run.
-let agentRun = false
 // The product events the routes captured.
 let events: { event: string; distinctId?: string | null; properties?: unknown }[] = []
 let memory = portabilityDb()
@@ -65,12 +63,25 @@ const channelChat = useChannelChat({
 // Agents whose owner's turn is running, and what was steered into it.
 let running = new Set<string>()
 let steers: { sessionId: string; text: string; senderId?: string }[] = []
+// The chats each running turn answers, by its stream, as the shared store keeps them.
+let answers = new Map<string, string[]>()
+const streamOf = (sessionId: string) => (sessionId === 'agent-a' ? 's' : `s-${sessionId}`)
+const runOf = (userId: string, sessionId: string) =>
+  running.has(sessionId)
+    ? { streamId: streamOf(sessionId), startedAt: null, actorUserId: userId, runtimeOwned: false }
+    : null
 
 useAgentRunStore({
-  getActiveAgentRunForSession: async (userId, sessionId) =>
-    running.has(sessionId)
-      ? { streamId: 's', startedAt: null, actorUserId: userId, runtimeOwned: false }
-      : null,
+  getActiveAgentRunForSession: async (userId, sessionId) => runOf(userId, sessionId),
+  getActiveAgentRunsForSessions: async (sessions) =>
+    sessions.map(({ userId, sessionId }) => {
+      const run = runOf(userId, sessionId)
+
+      return run ? { ...run, channelIds: answers.get(run.streamId) ?? [] } : null
+    }),
+  addRunChannels: async (_userId, streamId, channelIds) => {
+    answers.set(streamId, [...(answers.get(streamId) ?? []), ...channelIds])
+  },
 })
 useSessionExecutionState({
   steerConversationRuntime: async (conversation, steer) => {
@@ -96,18 +107,20 @@ useIdentity({
 
 const { channelRoutes } = await import('./routes-channels')
 const { conversationParticipantsRoutes } = await import('./routes-conversation-participants')
-const { agentConversations } = await import('@/lib/agent/db')
+const { agentConversations, agentMessages } = await import('@/lib/agent/db')
 const { authorizeThreadDelivery } = await import('@/lib/agent/thread-bridge')
+const { channelNoticeSender, steerRunningTurn } = await import('@/lib/agent/channel-wake')
+const { agentRuns } = await import('@/lib/agent/run-admission')
+const { rememberRuntimeState } = await import('@/lib/claude-code-preview/runtime-state-store')
 const app = new Hono<{ Variables: AuthVariables }>()
 
 app.use('*', async (c, next) => {
   c.set('userId', viewer)
   if (token) c.set('cliToken', token)
-  if (agentRun) c.set('agentRun', true)
   await next()
 })
-app.route('/', channelRoutes)
-app.route('/', conversationParticipantsRoutes)
+app.route('/', channelRoutes.mount())
+app.route('/', conversationParticipantsRoutes.mount())
 app.onError(errorHandler)
 
 function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
@@ -154,12 +167,12 @@ async function agentIds(channelId: string) {
 beforeEach(() => {
   viewer = OWNER
   token = undefined
-  agentRun = false
   events = []
   memory = portabilityDb()
   appended = []
   running = new Set()
   steers = []
+  answers = new Map()
 })
 
 describe('creating a channel', () => {
@@ -203,6 +216,13 @@ describe('creating a channel', () => {
     }
 
     expect((await agentConversations().findOne({ sessionId: named.sessionId }))?.group).toBe(true)
+  })
+
+  test('takes a sealed name longer than one in words may be', async () => {
+    const title = `sealed-for:name:e2e1.1.${'A'.repeat(300)}`
+
+    expect((await send('POST', '/channels', { title })).status).toBe(201)
+    expect((await send('POST', '/channels', { title: `${title} x` })).status).toBe(400)
   })
 
   test('needs a short title, if any, and a team the caller belongs to', async () => {
@@ -429,6 +449,105 @@ describe('agents in a channel', () => {
     expect((await send('DELETE', `/conversations/${channelId}/agents/agent-a`)).status).toBe(403)
   })
 
+  // What a member who does not own the Bot is given of it by the chat's listing.
+  async function listedBot(channelId: string) {
+    viewer = TEAMMATE
+    const response = await send('GET', `/conversations/${channelId}/agents`)
+    const body = (await response.json()) as { agents: Record<string, unknown>[] }
+
+    viewer = OWNER
+
+    return { status: response.status, bot: body.agents[0], text: JSON.stringify(body) }
+  }
+
+  test('a member is told the Bot is at work for the chat, and no more', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('agent-a', OWNER, { claudeCodePreview: { openabSessionId: 'openab-a' } })
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
+    await send('POST', `/conversations/${channelId}/participants`, { userIds: [TEAMMATE] })
+    expect((await listedBot(channelId)).bot).not.toHaveProperty('runtimeState')
+
+    // The owner starts a turn in private: its words are about work the chat cannot read.
+    running.add('agent-a')
+    rememberRuntimeState(
+      TEAM,
+      'openab-a',
+      {
+        state: 'active',
+        schemaVersion: 2,
+        phase: 'plan',
+        label: 'Drafting the offer for Northwind',
+        tools: [{ id: 't', status: 'in_progress', description: 'Reading contract.pdf' } as never],
+      },
+      'agent-a',
+    )
+    answers.set('s', ['private-chat'])
+    expect((await listedBot(channelId)).bot).not.toHaveProperty('runtimeState')
+
+    // A member posts in the chat: the post is steered into the private turn.
+    await agentMessages().insertOne({
+      sessionId: channelId,
+      userId: OWNER,
+      index: 0,
+      messageId: 'm0',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Is the release out?' }],
+      metadata: {
+        version: 1,
+        sender: { type: 'user', id: TEAMMATE, displayName: 'Tom' },
+        source: 'nuphos',
+        sentAt: new Date().toISOString(),
+      },
+    } as never)
+    await agentConversations().updateOne({ sessionId: channelId }, { $set: { messageCount: 1 } })
+    const [bot, channel] = await Promise.all(
+      ['agent-a', channelId].map((sessionId) => agentConversations().findOne({ sessionId })),
+    )
+
+    expect(await steerRunningTurn(bot!, channel!, channelNoticeSender(TEAM, channel!, 'Tom'))).toBe(
+      true,
+    )
+    expect(answers.get('s')).toEqual(['private-chat', channelId])
+    const listed = await listedBot(channelId)
+
+    expect(listed.status).toBe(200)
+    expect(listed.bot?.runtimeState).toEqual({
+      state: 'active',
+      schemaVersion: 2,
+      phase: 'working',
+      channelIds: [channelId],
+    })
+    expect(listed.text).not.toMatch(/Northwind|contract|private-chat|Drafting|Reading/)
+
+    // Held on a question, or over: the line goes.
+    running.delete('agent-a')
+    expect((await listedBot(channelId)).bot).not.toHaveProperty('runtimeState')
+  })
+
+  test('a turn this backend runs itself is read from its own channels', async () => {
+    const channelId = await createChannel()
+    const turn = { userId: OWNER, sessionId: 'agent-a', streamId: 'local', done: false }
+
+    await seedAgent('agent-a', OWNER)
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'agent-a' })
+    await send('POST', `/conversations/${channelId}/participants`, { userIds: [TEAMMATE] })
+    try {
+      agentRuns.set('local', { ...turn, createdAt: 1, channelIds: [channelId] } as never)
+      expect((await listedBot(channelId)).bot?.runtimeState).toEqual({
+        state: 'active',
+        schemaVersion: 2,
+        phase: 'working',
+        channelIds: [channelId],
+      })
+      // The same turn is no news to a chat it does not answer.
+      agentRuns.set('local', { ...turn, createdAt: 1, channelIds: ['elsewhere'] } as never)
+      expect((await listedBot(channelId)).bot).not.toHaveProperty('runtimeState')
+    } finally {
+      agentRuns.delete('local')
+    }
+  })
+
   test('an ordinary conversation has no agents to list', async () => {
     await seedAgent('agent-a', OWNER)
     expect((await agentIds('agent-a')).status).toBe(404)
@@ -509,6 +628,21 @@ describe('posting to a channel', () => {
     ])
   })
 
+  // A paste shows as a one-line chip, so nobody can see it is long (the old cap was 20,000).
+  test('takes whatever length a Task chat takes, and stores it whole', async () => {
+    const channelId = await createChannel()
+    const path = `/conversations/${channelId}/channel-messages`
+    const text = 'x'.repeat(1_000_000)
+
+    expect((await send('POST', path, { text })).status).toBe(201)
+    expect(appended).toMatchObject([{ messages: [{ parts: [{ type: 'text', text }] }] }])
+    const refused = await send('POST', path, { text: 'x'.repeat(12_000_001) })
+
+    expect(refused.status).toBe(413)
+    expect(await refused.text()).toContain('message_too_large')
+    expect(appended).toHaveLength(1)
+  })
+
   test('takes reply access, a channel and some text', async () => {
     const channelId = await createChannel()
 
@@ -524,6 +658,45 @@ describe('posting to a channel', () => {
       (await send('POST', `/conversations/${channelId}/channel-messages`, { text: 'hi' })).status,
     ).toBe(403)
     expect(appended).toHaveLength(0)
+  })
+})
+
+describe('posting in an end-to-end encrypted team', () => {
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+  const post = (channelId: string, body: unknown) =>
+    send('POST', `/conversations/${channelId}/channel-messages`, body)
+
+  test('takes sealed text, and neither unsealed text nor a file', async () => {
+    const channelId = await createChannel()
+
+    await memory
+      .collection('teams')
+      .insertOne({ _id: new ObjectId(TEAM), encryption: { state: 'on' } })
+    for (const body of [{ text: 'typed' }, { upload: 'u1' }, { text: sealed, upload: 'u1' }]) {
+      const response = await post(channelId, body)
+
+      expect(response.status).toBe(409)
+      expect(await response.text()).toContain('team_end_to_end_encrypted')
+    }
+    expect(appended).toHaveLength(0)
+    expect((await post(channelId, { text: sealed })).status).toBe(201)
+    expect(appended).toHaveLength(1)
+  })
+
+  test('holds a Bot token to the same rule', async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('bot-a', OWNER, { avatar: 'x' })
+    await send('POST', `/conversations/${channelId}/agents`, { sessionId: 'bot-a' })
+    await memory
+      .collection('teams')
+      .insertOne({ _id: new ObjectId(TEAM), encryption: { state: 'on' } })
+    token = { id: 't', kind: 'agent', name: 'Bot', teamId: TEAM, botSessionId: 'bot-a' }
+    const before = appended.length
+    const response = await post(channelId, { text: 'typed' })
+
+    expect(response.status).toBe(409)
+    expect(appended).toHaveLength(before)
   })
 })
 
@@ -574,7 +747,7 @@ describe('capturing a person posting to a channel', () => {
     expect(events).toHaveLength(1)
   })
 
-  test('a Bot token, an agent token and an agent run post as agents and are not captured', async () => {
+  test('a Bot token and an agent token post as agents and are not captured', async () => {
     const channelId = await createChannel()
 
     await seedAgent('bot-a', OWNER)
@@ -585,9 +758,6 @@ describe('capturing a person posting to a channel', () => {
     token = { id: 't', kind: 'agent', name: 'Bot', teamId: TEAM, botSessionId: 'bot-a' }
     expect((await post(channelId)).status).toBe(201)
     token = { id: 't', kind: 'agent', name: 'Script', teamId: TEAM }
-    expect((await post(channelId)).status).toBe(201)
-    token = undefined
-    agentRun = true
     expect((await post(channelId)).status).toBe(201)
     expect(events).toEqual([])
   })
@@ -658,6 +828,14 @@ describe("a Bot's token", () => {
     expect((await agentConversations().findOne({ sessionId: 'bot-a' }))?.channelWakes).toEqual([
       'other-chat',
     ])
+  })
+
+  test('a script posts no more at once than its Bot can', async () => {
+    const path = `/conversations/${await botInChannel()}/channel-messages`
+
+    expect((await send('POST', path, { text: 'x'.repeat(20_000) })).status).toBe(201)
+    expect((await send('POST', path, { text: 'x'.repeat(20_001) })).status).toBe(400)
+    expect(appended).toHaveLength(1)
   })
 
   test('wakes no one when its Bot left the channel mid-post', async () => {

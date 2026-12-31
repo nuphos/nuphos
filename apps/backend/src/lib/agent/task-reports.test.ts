@@ -247,3 +247,54 @@ test('a report keeps its data, and a retry cannot change it', async () => {
   await report(data)
   await expect(report({ ...data, merged: true })).rejects.toThrow('cannot be reused')
 })
+
+test('a key in a report is masked in every stored copy, names included, and sealed text is kept', async () => {
+  const key = `ghp_${'abcDEF123456'.repeat(3)}`
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+  const send = (sessionId: string) =>
+    reportTask('u', 't', sessionId, {
+      reportId: 'masked',
+      status: 'done',
+      summary: `used ${key}`,
+      data: { steps: [{ token: key, [key]: 'tried' }], sealed },
+    })
+
+  await send('child')
+  await send('child')
+  await send('parent')
+
+  const stored = JSON.stringify(store.rows)
+
+  expect(stored).not.toContain(key)
+  expect(stored).toContain(sealed)
+})
+
+test('report data is cleaned field by field in every stored copy', async () => {
+  const value = 'Ab1/'.repeat(10)
+  const sealed = `e2e1.1.${'A'.repeat(59)}`
+  const mask = '[REDACTED:aws-secret]'
+
+  const send = (sessionId: string) =>
+    reportTask('u', 't', sessionId, {
+      reportId: 'fields',
+      status: 'done',
+      summary: 's',
+      data: {
+        Credentials: { SecretAccessKey: value, note: 'kept' },
+        aws_secret_access_key: [value],
+        SessionToken: sealed,
+      },
+    })
+  const masked = {
+    Credentials: { SecretAccessKey: mask, note: 'kept' },
+    aws_secret_access_key: [mask],
+    SessionToken: sealed,
+  }
+
+  await send('child')
+  await send('parent')
+
+  expect(store.rows.agent_task_reports![0]!.data).toEqual(masked)
+  expect(store.rows.agent_conversations![0]!.taskReport.data).toEqual(masked)
+  expect(store.rows.agent_conversations![1]!.taskReport.data).toEqual(masked)
+})

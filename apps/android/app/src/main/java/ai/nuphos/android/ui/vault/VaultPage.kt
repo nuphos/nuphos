@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.vault
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosFormField
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.NuphosSpinner
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
@@ -269,7 +274,7 @@ private fun SecureWindow() {
 internal fun vaultTargets(devices: List<VaultDevice>, isNew: Boolean, existing: List<String>) =
     devices.filter { it.enrolled && (if (isNew) it.computer != true else it.id in existing) }
 
-private fun fingerprintOf(publicKey: String) = VaultCrypto.fingerprint(VaultCrypto.fromB64(publicKey))
+internal fun fingerprintOf(publicKey: String) = VaultCrypto.fingerprint(VaultCrypto.fromB64(publicKey))
 
 private fun copySensitive(context: Context, value: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -303,16 +308,16 @@ private fun VaultContent(
     onDelete: (String) -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.vault_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             failed -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.vault_load_failed), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.profile_retry)) }
+                NuphosTextButton(onClick = onRetry) { Text(stringResource(R.string.profile_retry)) }
             }
-            snapshot == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
+            snapshot == null -> NuphosSpinner(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
             else -> {
                 val mine = snapshot.devices.firstOrNull { it.id == me?.deviceId }
                 if (mine == null) {
@@ -320,7 +325,7 @@ private fun VaultContent(
                         stringResource(if (secure) R.string.vault_set_up_body else R.string.vault_needs_lock),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    Button(onClick = onSetUp, enabled = secure && !busy) { Text(stringResource(R.string.vault_set_up)) }
+                    NuphosFilledButton(onClick = onSetUp, enabled = secure && !busy) { Text(stringResource(R.string.vault_set_up)) }
                 }
                 if (snapshot.devices.isNotEmpty()) {
                     Text(stringResource(R.string.vault_devices), style = MaterialTheme.typography.titleSmall)
@@ -336,7 +341,7 @@ private fun VaultContent(
                     mine?.enrolled == true -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.vault_items), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            TextButton(onClick = onAdd, enabled = !busy) { Text(stringResource(R.string.vault_add)) }
+                            NuphosTextButton(onClick = onAdd, enabled = !busy) { Text(stringResource(R.string.vault_add)) }
                         }
                         if (snapshot.items.isEmpty()) {
                             Text(stringResource(R.string.vault_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -376,8 +381,8 @@ private fun DeviceRow(device: VaultDevice, publicKey: String, mine: Boolean, can
             Text(fingerprintOf(publicKey), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!device.enrolled) Text(stringResource(R.string.vault_waiting), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
-        if (!device.enrolled && canApprove && !mine) TextButton(onClick = onApprove, enabled = enabled) { Text(stringResource(R.string.vault_approve)) }
-        TextButton(onClick = onRemove, enabled = enabled) { Text(stringResource(R.string.vault_remove), color = MaterialTheme.colorScheme.error) }
+        if (!device.enrolled && canApprove && !mine) NuphosTextButton(onClick = onApprove, enabled = enabled) { Text(stringResource(R.string.vault_approve)) }
+        NuphosTextButton(onClick = onRemove, enabled = enabled) { Text(stringResource(R.string.vault_remove), color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -403,13 +408,13 @@ private fun ItemRow(
         )
         if (shown && value != null) Text(value, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (openable) TextButton(onClick = onShow, enabled = enabled) { Text(stringResource(if (shown) R.string.vault_hide else R.string.vault_show)) }
+            if (openable) NuphosTextButton(onClick = onShow, enabled = enabled) { Text(stringResource(if (shown) R.string.vault_hide else R.string.vault_show)) }
             if (shown) {
-                TextButton(onClick = onCopy) { Text(stringResource(R.string.vault_copy)) }
-                TextButton(onClick = onEdit, enabled = enabled) { Text(stringResource(R.string.vault_edit)) }
+                NuphosTextButton(onClick = onCopy) { Text(stringResource(R.string.vault_copy)) }
+                NuphosTextButton(onClick = onEdit, enabled = enabled) { Text(stringResource(R.string.vault_edit)) }
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDelete, enabled = enabled) { Text(stringResource(R.string.vault_delete), color = MaterialTheme.colorScheme.error) }
+            NuphosTextButton(onClick = onDelete, enabled = enabled) { Text(stringResource(R.string.vault_delete), color = MaterialTheme.colorScheme.error) }
         }
     }
 }
@@ -426,24 +431,26 @@ private fun DraftDialog(draft: Draft, busy: Boolean, onChange: (Draft) -> Unit, 
             SecureWindow()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (draft.seen == null) {
-                    OutlinedTextField(
+                    NuphosFormField(
                         draft.name, { onChange(draft.copy(name = it)) }, singleLine = true,
                         label = { Text(stringResource(R.string.vault_name)) },
                         isError = draft.name.isNotEmpty() && !nameOk,
+                        errorMessage = stringResource(R.string.vault_name_rules),
                         supportingText = { Text(stringResource(R.string.vault_name_rules)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     )
                 } else Text(draft.name, style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(
+                NuphosFormField(
                     draft.value, { onChange(draft.copy(value = it)) },
                     label = { Text(stringResource(R.string.vault_value)) },
                     isError = tooLong,
+                    errorMessage = stringResource(R.string.vault_too_large),
                     supportingText = if (tooLong) ({ Text(stringResource(R.string.vault_too_large)) }) else null,
                     visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.heightIn(min = 96.dp),
                 )
-                TextButton(onClick = { visible = !visible }) { Text(stringResource(if (visible) R.string.vault_hide else R.string.vault_show)) }
+                NuphosTextButton(onClick = { visible = !visible }) { Text(stringResource(if (visible) R.string.vault_hide else R.string.vault_show)) }
             }
         },
         confirmButton = { NuphosDialogButton(onClick = onSave, enabled = nameOk && draft.value.isNotEmpty() && !tooLong && !busy) { Text(stringResource(R.string.vault_save)) } },

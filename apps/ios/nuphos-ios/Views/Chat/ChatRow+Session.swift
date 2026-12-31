@@ -56,7 +56,7 @@ extension ChatRow {
         if session.sending != nil {
             rows.append(.sending)
         } else if session.failedSubmission != nil {
-            rows.append(.failed)
+            rows.append(.failed(error: session.error))
         } else if session.isNativeRuntime {
             if let status = session.runtimeStatus, session.isStreaming || failure == nil {
                 rows.append(.activity(text: status, live: session.isStreaming))
@@ -64,8 +64,9 @@ extension ChatRow {
         } else if session.isStreaming {
             rows.append(.activity(text: session.phaseLabel ?? String(localized: "Thinking…"), live: true))
         }
-        if let error = session.error, !session.stoppedByUser, error != failure, session.failedSubmission == nil {
-            rows.append(.hint(id: "error", text: error, isError: true))
+        if let error = presence.reword(session.error), !session.stoppedByUser, error != failure, session.failedSubmission == nil {
+            // A reworded refusal keeps its Switch runtime.
+            rows.append(.hint(id: error == session.error ? "error" : "runtime-offline", text: error, isError: true))
         } else if session.error == nil, session.sending == nil, !session.isStreaming, session.serverQueued.isEmpty {
             // A queued send is already waking or waiting for its computer.
             switch presence {
@@ -74,6 +75,8 @@ extension ChatRow {
                 if let offline = AgentChatAPI.Conflict.runtimeOffline.errorDescription {
                     rows.append(.hint(id: "runtime-offline", text: offline, isError: true))
                 }
+            case .unavailable(let reason):
+                rows.append(.hint(id: "runtime-offline", text: reason, isError: true))
             case .paused(let name):
                 // Sending resumes a paused Box, so nothing points away from it.
                 rows.append(.hint(id: "runtime-paused", text: String(localized: "\(name) is paused. It resumes when you send."), isError: false))

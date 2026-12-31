@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { toast } from '../../components/ui/toast'
 import { useWorkspaceTab } from '../../hooks/useWorkspaceTab'
 import { t } from '../../i18n'
@@ -113,7 +113,8 @@ function loadState({
   data?: InfiniteData<AgentMemoryPage>
   error: Error | null
 }): LoadState {
-  if (!data) return error ? { kind: 'error', message: error.message } : { kind: 'loading' }
+  if (!data)
+    return error ? { kind: 'error', message: parseAtlasError(error).message } : { kind: 'loading' }
   const last = data.pages.at(-1)
 
   return {

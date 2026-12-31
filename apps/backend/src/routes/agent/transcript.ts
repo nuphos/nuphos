@@ -9,12 +9,13 @@ import { withCostUsd } from '@/lib/agent/model-pricing'
 import { AppError } from '@/lib/errors'
 
 import type { ConversationTriggerRun } from '@/lib/agent/conversation-trigger-run'
-import type { AgentClientMeta, AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
+import type { AgentClientMeta, AgentConversation } from '@/lib/agent/db'
 import type { ConversationInputRequests } from '@/lib/agent/db/pending-decision'
 import type { MessageMetadata } from '@/lib/agent/message-metadata'
 import type { AgentMessageOrigin } from '@/lib/agent/message-origin'
 import type { AgentTokenUsageSummary } from '@/lib/agent/token-usage'
 import type { UIMessage } from 'ai'
+import type { RequestedAccess } from './credential-requested'
 
 export { getFirstUserMessage, getUserMessageTexts } from './transcript-text'
 
@@ -217,46 +218,36 @@ export function uiMessagesToTranscript(messages: UIMessage[]): TranscriptMessage
   })
 }
 
-export async function persistAcceptedConversationTurn(args: {
-  sessionId: string
-  userId: string
-  teamId: string | undefined
-  messages: UIMessage[]
-  firstMessage: string
-  locale: string
-  credentialAccess: AgentCredentialAccess | undefined
-  source?: string
-  trigger?: ConversationTriggerRun
-  client?: AgentClientMeta
-  agentRuntime?: NonNullable<AgentConversation['agentRuntime']>
-  runtimeId?: string
-  runtimeLabel?: string
-  parentSessionId?: string
-  webhookId?: string
-}): Promise<{ isNew: boolean } | null> {
-  const transcriptMessages = uiMessagesToTranscript(args.messages)
+export async function persistAcceptedConversationTurn(
+  args: RequestedAccess & {
+    sessionId: string
+    userId: string
+    teamId: string | undefined
+    messages: UIMessage[]
+    firstMessage: string
+    locale: string
+    source?: string
+    trigger?: ConversationTriggerRun
+    client?: AgentClientMeta
+    agentRuntime?: NonNullable<AgentConversation['agentRuntime']>
+    runtimeId?: string
+    runtimeLabel?: string
+    parentSessionId?: string
+    webhookId?: string
+  },
+): Promise<{ isNew: boolean } | null> {
+  const { messages, firstMessage, ...turn } = args
+  const transcriptMessages = uiMessagesToTranscript(messages)
 
   if (transcriptMessages.length === 0) return null
 
   return await appendTranscriptMessages({
-    sessionId: args.sessionId,
-    userId: args.userId,
-    teamId: args.teamId,
+    ...turn,
     title: '',
-    firstMessage: getFirstTranscriptMessage(transcriptMessages, args.firstMessage || 'New chat'),
+    firstMessage: getFirstTranscriptMessage(transcriptMessages, firstMessage || 'New chat'),
     messages: transcriptMessages,
-    locale: args.locale,
     provider: args.agentRuntime,
-    source: args.source,
-    trigger: args.trigger,
-    client: args.client,
     preserveTitle: true,
-    credentialAccess: args.credentialAccess,
-    agentRuntime: args.agentRuntime,
-    runtimeId: args.runtimeId,
-    runtimeLabel: args.runtimeLabel,
-    parentSessionId: args.parentSessionId,
-    webhookId: args.webhookId,
   })
 }
 
@@ -274,6 +265,9 @@ export function serializeConversationDoc(
     watcherIds: _watcherIds,
     memberArchivedAt: _memberArchivedAt,
     groupPhoto: _groupPhoto,
+    // Analytics only: it names another of the owner's agents.
+    resetSuggestion: _resetSuggestion,
+    personalHeld: _personalHeld,
     // Sent as the open requests only. pendingDecision is the field documents
     // kept before inputRequests; it is no longer read or sent.
     pendingDecision: _pendingDecision,

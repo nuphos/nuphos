@@ -17,8 +17,8 @@ You can also join other teams:
 
 - **If a teammate invited you,** a small envelope button appears at the bottom left of
   the sidebar. Click it to open **Team invitations**, then click **Accept**.
-- **If a team allows sign-ups from your email domain,** open the team menu at the top of
-  the sidebar, choose **Create or join team**, and click **Join** next to the team under
+- **If a team allows sign-ups from your email domain,** open the avatar menu at the bottom of
+  the sidebar, open the team row, choose **Create or join team**, and click **Join** next to the team under
   **Join a team**.
 
 To create another team, choose **Create or join team** from the same menu.
@@ -45,6 +45,11 @@ Only an Admin can invite people.
     Click **Invite**.
   </Step>
 </Steps>
+
+If your account has two-factor authentication on and you haven't confirmed it
+in the last 10 minutes, Nuphos asks for your second factor before it sends the
+invitation.
+Turning joining by email domain on or off asks the same way.
 
 You'll know it worked when your teammate shows up in the list with **Invited** under
 their email.
@@ -76,8 +81,10 @@ Every member has exactly one role (**Admin** is shown as **Administrator** in th
 | Create and edit team Skills | Yes | Yes | No |
 | Delete team Skills | Yes | No | No |
 | Write team memory and team Instructions | Yes | Yes | No |
+| Turn team Instructions off or on | Yes | No | No |
+| Turn Bot memory off or on | Yes | No | No |
 | Create Triggers | Yes | Yes | No |
-| Use a non-cloud connection that is private to them alone (except GitHub and GitLab) | Yes | Yes | Yes |
+| Use a non-cloud connection that is private to them alone | Yes | Yes | Yes (GitHub and GitLab only for reading) |
 | Use a teammate's computer | Only if shared | Only if shared | Only if shared |
 
 In short:
@@ -90,9 +97,10 @@ In short:
   edits dashboards and Boards.
 - **Viewer** can see the team's pages and chat with Bots, but
   can't change connections, dashboards or settings. A Viewer can't receive cloud
-  credentials, kubeconfigs, or GitHub/GitLab tokens, even on a connection private to
-  them. They can still use other non-cloud connections that are private to them alone
-  (such as Linear or Jira), as well as their own personal accounts.
+  credentials, kubeconfigs, or the token of a GitHub or GitLab connection, even on a
+  connection private to them. They can still use non-cloud connections that are private to them alone (such as
+  Linear or Jira, and GitHub or GitLab only for reading), as well as their own
+  personal accounts.
 
 <Warning>
   Being an Admin doesn't let you use other people's computers. Computer access comes

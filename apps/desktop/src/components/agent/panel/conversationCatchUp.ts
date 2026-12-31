@@ -1,13 +1,16 @@
 import { wakeupTailLeavesHole } from '../../../lib/runtimeWakeup.ts'
 
 /** Transcript ownership is transport bookkeeping, independent of runtime activity.
- * During a fresh retry the runtime is idle and no backend run exists yet. */
+ * During a fresh retry the runtime is idle and no backend run exists yet. Until a
+ * stream connects, the backend may still name the run it continues from. */
 export function shouldDeferTranscriptCatchUp(
-  tab: { streaming: boolean; streamId: string | null },
+  tab: { streaming: boolean; streamId: string | null; connected: boolean },
   activeRun: { streamId: string } | null | undefined,
 ): boolean {
   return (
-    tab.streaming && Boolean(tab.streamId) && (!activeRun || activeRun.streamId === tab.streamId)
+    tab.streaming &&
+    Boolean(tab.streamId) &&
+    (!tab.connected || !activeRun || activeRun.streamId === tab.streamId)
   )
 }
 

@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 
+import { isImeEscape } from '../../../lib/imeEscape'
+
 import { caretAtEdge, historyStep, IDLE_CURSOR, recallKey } from './composerRecall'
 import { focusAtEnd, restoreEditorText, serializeNode } from './composerSerialize'
 
@@ -79,11 +81,17 @@ export function useComposerRecall(
   /** True when the key was a recall and is handled. */
   function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>): boolean {
     const native = e.nativeEvent as globalThis.KeyboardEvent & { keyCode?: number }
+    // Asked before any other check, so it always sees the Escape the input method took.
+    const imeEscape = e.key === 'Escape' && isImeEscape(native)
     const key =
       recall && !readOnly
         ? recallKey({
             key: e.key,
-            composing: state.composingRef.current || native.isComposing || native.keyCode === 229,
+            composing:
+              imeEscape ||
+              state.composingRef.current ||
+              native.isComposing ||
+              native.keyCode === 229,
             modified: e.shiftKey || e.altKey || e.metaKey || e.ctrlKey,
           })
         : null

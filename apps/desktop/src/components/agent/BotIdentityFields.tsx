@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { t } from '../../i18n'
 import { botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
+import { isImeEnter } from '../../lib/imeEnter'
 import { Field } from '../../views/settings/shared'
 import { inputClasses } from '../../views/settings/styles'
 import { Modal } from '../Modal'
@@ -72,7 +73,7 @@ export function BotIdentityFields({
         title={t('Change avatar')}
         disabled={busy || identityLocked}
         onClick={() => setPicking(true)}
-        className="group relative self-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus disabled:cursor-default"
+        className="group relative self-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-line-focus disabled:cursor-default"
       >
         {face('size-16')}
         {/* Says the face is editable; a bare avatar doesn't read as a button. */}
@@ -92,7 +93,7 @@ export function BotIdentityFields({
           onChange={(event) => onNameChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Escape') event.stopPropagation()
-            if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
+            if (event.key === 'Enter' && isImeEnter(event.nativeEvent)) event.preventDefault()
           }}
           className={inputClasses}
         />

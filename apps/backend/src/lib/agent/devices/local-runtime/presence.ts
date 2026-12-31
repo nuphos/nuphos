@@ -48,8 +48,20 @@ export function publishAtOnce(
   )
 }
 
+let failedReads = 0
+
+/** How many presence reads failed: unchanged across a check means none of its reads did. */
+export function failedPresenceReads(): number {
+  return failedReads
+}
+
 export type LocalRuntimePresenceStore = {
-  get(userId: string, deviceId: string): Promise<LocalRuntimePresence | null>
+  /** Null when the store cannot be read either, unless `orThrow`: that says nothing about the computer. */
+  get(
+    userId: string,
+    deviceId: string,
+    options?: { orThrow: boolean },
+  ): Promise<LocalRuntimePresence | null>
   /** Takes the computer for `conn`, as `presence` when given, and names the tunnel it replaced. */
   claim(
     userId: string,
@@ -73,10 +85,12 @@ return 0`
 
 export function createRedisPresenceStore(): LocalRuntimePresenceStore {
   // Reads issued in the same tick share one MGET, so a list of N computers costs one
-  // round trip and one timeout rather than N.
+  // round trip and one timeout rather than N. Each key is asked for once: a page of
+  // conversations on one computer would otherwise fetch its record once per row.
   let batch: { keys: string[]; values: Promise<(string | null)[] | null> } | null = null
 
-  function read(key: string): Promise<string | null> {
+  /** Undefined when the read failed, null when nothing is stored. */
+  function read(key: string): Promise<string | null | undefined> {
     if (!batch) {
       const keys: string[] = []
 
@@ -89,14 +103,18 @@ export function createRedisPresenceStore(): LocalRuntimePresenceStore {
         }),
       }
     }
-    const index = batch.keys.push(key) - 1
+    const at = batch.keys.indexOf(key)
+    const index = at < 0 ? batch.keys.push(key) - 1 : at
 
-    return batch.values.then((values) => values?.[index] ?? null)
+    return batch.values.then((values) => (values ? (values[index] ?? null) : undefined))
   }
 
   return {
-    async get(userId, deviceId) {
+    async get(userId, deviceId, options) {
       const raw = await read(presenceKey(userId, deviceId))
+
+      if (raw === undefined) failedReads++
+      if (raw === undefined && options?.orThrow) throw new Error('Device presence unavailable')
 
       const presence = raw ? parseJson<LocalRuntimePresence>(raw) : null
 

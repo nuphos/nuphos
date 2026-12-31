@@ -111,14 +111,15 @@ const presence = createMemoryPresenceStore()
 useLocalRuntimePresence({ runtimePresenceStore: () => presence })
 let bypass = false
 
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(bypass) })
+useAutoModeStore({ turnFullAccess: () => Promise.resolve(bypass) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 const { localExecToolModule, resolveAvailableLocalExecDevices, resolveLocalExecDevices } =
   await import('./local-exec')
 const { localBrowserToolModule } = await import('./local-browser')
 const { localCuaToolModule } = await import('./local-cua')
-const { HOST_TOOLS } = await import('../host-tool-approval')
+const { approvedFirst } = await import('./local-cua-approval')
+const { TOOL_APPROVAL } = await import('../tool-approval')
 
 const ctx = { userId: 'u1', teamId: 't1', sessionId: 'conv-1', locale: 'en' }
 
@@ -222,32 +223,8 @@ test('says why each other selected computer is not offered', async () => {
   ])
 })
 
-describe('approval on every runtime', () => {
-  const computerTools = {
-    local_upload: { label: 'upload', device: 'locked', path: 'notes.txt' },
-    local_download: { label: 'download', device: 'locked', groupId: 'g1', path: 'notes.txt' },
-    local_terminal: { label: 'open', device: 'locked', action: 'open' },
-    local_exec: { label: 'list', device: 'locked', command: 'ls' },
-    vault_get: { label: 'get', device: 'locked', owner: 'alice', item: 'note' },
-  }
-  const automatic = { ...ctx, turnOrigin: 'trigger' as const }
-
-  test.each(
-    ['opencode', 'codex', 'claude-code', 'antigravity'].flatMap((agentRuntime) =>
-      Object.entries(computerTools).map(([name, args]) => [agentRuntime, name, args] as const),
-    ),
-  )('an automatic %s turn in Auto mode does not run %s', async (agentRuntime, name, args) => {
-    const run = { ...automatic, agentRuntime }
-    const result = await (await localExecToolModule(run)).handlers(run)[name]!(args)
-
-    expect((result.content[0] as { text: string }).text).toStartWith(
-      `Not run: nuphos-tools: ${name} needs approval`,
-    )
-    expect(result.isError).toBe(true)
-  })
-})
-
 describe('every host tool waits for approval', () => {
+  const asked = Object.keys(TOOL_APPROVAL).filter((name) => TOOL_APPROVAL[name] === 'ask')
   const automatic = { ...ctx, turnOrigin: 'trigger' as const, agentRuntime: 'codex' }
   const modules = async () => [
     await localExecToolModule(automatic),
@@ -263,13 +240,13 @@ describe('every host tool waits for approval', () => {
     const sorted = (list: readonly string[]) => [...list].sort((a, b) => a.localeCompare(b))
 
     // vault_list names the items only; reading one is vault_get.
-    expect(sorted(names.filter((name) => name !== 'vault_list'))).toEqual(sorted(HOST_TOOLS))
+    expect(sorted(names.filter((name) => name !== 'vault_list'))).toEqual(sorted(asked))
   })
 
-  test.each(HOST_TOOLS.map((name) => [name]))('%s is approved before it runs', async (name) => {
+  test.each(asked.map((name) => [name]))('%s is approved before it runs', async (name) => {
     const handlers: ReturnType<PreviewToolModule['handlers']> = Object.assign(
       {},
-      ...(await modules()).map((module) => module.handlers(automatic)),
+      ...(await modules()).map((module) => approvedFirst(module).handlers(automatic)),
     )
     const result = await handlers[name]!({})
 

@@ -11,7 +11,13 @@ import { OverflowMarquee } from './overflow-marquee'
 import type { IntegrationPlatformRow } from './team-home-bind'
 import type { AddIntegrationKey, CatalogItem } from '../addIntegrationCatalog'
 
-type ConnectedSummary = { text: string; attention: boolean }
+export type ConnectedSummary = {
+  text: string
+  attention: boolean
+  limitReached?: boolean
+  /** Why it needs attention: the row may show who shares it instead of `text`. */
+  reason?: string
+}
 
 /** One catalog row. The whole row opens the connector: its detail view once connected, the add flow before. */
 export function CatalogConnector({
@@ -34,6 +40,8 @@ export function CatalogConnector({
   onOpen: (rows: IntegrationPlatformRow[]) => void
 }) {
   const connected = installed.length > 0 || connectedSummary !== null
+  const reason = connectedSummary?.attention ? connectedSummary.reason : undefined
+  const says = sharingSummary ?? connectedSummary?.text ?? ''
   const open = () => {
     if (onActivate) onActivate()
     else if (connected) onOpen(installed)
@@ -51,7 +59,11 @@ export function CatalogConnector({
       <button
         type="button"
         aria-label={
-          connected ? t('Open {name}', { name: item.name }) : t('Add {name}', { name: item.name })
+          reason
+            ? t('Open {name}, {detail}', { name: item.name, detail: reason })
+            : connected
+              ? t('Open {name}', { name: item.name })
+              : t('Add {name}', { name: item.name })
         }
         className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:shadow-none focus-visible:!outline-none"
       >
@@ -69,18 +81,29 @@ export function CatalogConnector({
           </span>
           {connectedSummary ? (
             <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-secondary">
-              <Tooltip content={connectedSummary.attention ? t('Needs attention') : t('Connected')}>
+              <Tooltip
+                content={
+                  connectedSummary.attention ? (reason ?? t('Needs attention')) : t('Connected')
+                }
+              >
                 <span
                   className={clsx(
                     'h-1.5 w-1.5 flex-none rounded-full',
-                    connectedSummary.attention ? 'bg-warning' : 'bg-success',
+                    !connectedSummary.attention
+                      ? 'bg-success'
+                      : connectedSummary.limitReached
+                        ? 'bg-status-danger'
+                        : 'bg-status-attention',
                   )}
                 />
               </Tooltip>
               <span className="sr-only">
                 {connectedSummary.attention ? t('Needs attention:') : t('Connected:')}{' '}
               </span>
-              <OverflowMarquee text={sharingSummary ?? connectedSummary.text} className="min-w-0" />
+              <OverflowMarquee
+                text={reason && !says.includes(reason) ? `${reason} · ${says}` : says}
+                className="min-w-0"
+              />
             </span>
           ) : (
             <OverflowMarquee

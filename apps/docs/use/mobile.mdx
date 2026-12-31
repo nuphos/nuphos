@@ -12,6 +12,8 @@ phone.
 - **iPhone:** [Nuphos on the App Store](https://apps.apple.com/app/nuphos/id6812533633)
 - **Android:** [Nuphos on Google Play](https://play.google.com/store/apps/details?id=ai.nuphos.android)
 
+On iPhone, the app may offer an update when it opens to your Bots or Tasks list. Select **Update** to open the App Store page, or **Not now** to keep your version. It doesn’t ask again for that release.
+
 ## Sign in
 
 <Note>
@@ -47,7 +49,10 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
 - **Talk to your Bots.** Open a Bot's chat and send a message, just like on
   your computer.
 - **Speak instead of typing.** Tap the microphone in a chat and your words
-  become text. Voice input comes with a Nuphos subscription. If your team doesn't
+  become text. On iPhone, iPad and Android, the Inbox has the same microphone
+  when you answer a question with **Other…**. Tap stop to read and edit the words
+  first, or the arrow to send them as soon as they are ready.
+  Voice input comes with a Nuphos subscription. If your team doesn't
   have one, the app tells you before it records anything. On iPhone and iPad it
   also shows the plans, and an Admin can
   [subscribe there](/billing#subscribe-from-iphone-or-ipad).
@@ -65,11 +70,17 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
   subscription and shares your team's monthly voice minutes (an Admin can
   [subscribe from iPhone or iPad](/billing#subscribe-from-iphone-or-ipad)). On a
   [self-hosted server](/developers/self-host#operate-and-upgrade), the call
-  button appears once the server's admin configures live voice. On Android, the
+  button appears once the server's admin configures live voice. On iPhone and iPad,
+  the call keeps going when you connect or remove a headset, and after you remove
+  one the Bot speaks through the loudspeaker. On Android, the
   call ends when you leave the chat or the app goes to the background, and a
   team without a subscription is told so instead of being offered one in the app.
 - **Start new work.** Create a new Bot, Task or
   [Group Chat](/concepts#group-chat).
+- **Give a Bot a photo.** Open a Bot, select **Edit Bot**, then next to
+  **Photo** select **Choose photo** to pick an image from your photo library.
+  It takes effect right away. See
+  [Give your Bot a photo](/use/bots#give-your-bot-a-photo).
 - **Follow a Task.** Watch its progress and send a correction while it works.
 - **Browse your team's Boards.** Open the **Boards** tab to view pinned Boards and folders in your team's shared order, open a Board inside a sandboxed viewer, and reload it. Editors and Administrators can pin or unpin Boards for the team. See [Boards](/use/boards#boards-in-the-mobile-app).
 - **Watch a desktop.** Watch and control the desktop of a
@@ -78,9 +89,11 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
   from a phone or another computer signed in to the same account. It needs no
   Mac password. macOS
   asks once for Screen Recording and Accessibility access, and your Mac shows a
-  notice while your phone has control. If the computer shows no picture within
-  8 seconds, for example because it is off or offline, the viewer says so and
-  offers **Try again** instead of spinning.
+  notice while your phone has control. Choosing **Stop Sharing** in the Mac's
+  menu bar closes the screen for everyone watching; to open it again, wait two
+  minutes first. If the computer shows no picture within 8 seconds, for example
+  because it is off or offline, the viewer says so and offers **Try again**
+  instead of spinning.
 - **Manage your connectors.** Open **Connectors** to connect your own accounts,
   such as GitHub, Gmail or Outlook, and to see what your team has connected.
   Only an Admin can connect a team connector. See
@@ -176,12 +189,15 @@ your public Bot, see
 ## Sign in a runtime
 
 On Android, the first-run tour for Nuphos Cloud adds a step after you claim your
-free computer: **Connect your AI subscription**. Pick a provider, such as
-Claude Code, Codex (ChatGPT), Grok, or CodeBuddy (Preview), and sign in on your
+free computer: **Connect an AI subscription**. Pick a provider, such as
+Claude Code, Codex (ChatGPT), Grok, Antigravity, or CodeBuddy (Preview), and sign in on your
 computer. Your first Bot then uses that runtime. Other providers need the
-desktop app for now. If you have no subscription, the step explains which ones
-work, and you can go back. Self-hosted
-servers have no free computer to claim, so they don't see this step.
+desktop app for now. If you don't have a subscription yet, tap **I don’t have a
+subscription yet**, then **Start with free OpenCode**. Your first Bot uses the
+OpenCode that is ready on your free computer, which includes limited free AI
+usage. You can sign in to your own subscription later from **Computers &
+runtimes**. Self-hosted servers have no free computer to claim, so they don't
+see this step.
 
 When a runtime on an online computer asks you to sign in, you can complete the
 sign-in from iPhone, iPad, or Android.
@@ -204,7 +220,7 @@ sign-in from iPhone, iPad, or Android.
       serves it** (with your own **Base URL**), then enter your key in a hidden
       field.
     - **Google Cloud** — enter your **Google Cloud project ID** and
-      **Location** (such as `global` or `us-central1`), then choose that
+      **Location** (`global`, `us`, or `eu`), then choose that
       computer's `gcloud` Application Default Credentials (when already set up
       there) or paste a **Service account key (JSON on one line)** in a hidden
       field.
@@ -218,6 +234,30 @@ removes a saved key or Google Cloud choice.
 
 See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline) for
 more on Antigravity sign-in options.
+
+## Connect an AI subscription
+
+After you claim your free cloud computer in the app, it asks you to connect an AI
+subscription so your first Bot can think. You sign in on the computer you just
+claimed, from your phone. These providers are available on mobile:
+
+- Claude Code
+- Codex (ChatGPT). ChatGPT asks you to switch on device code login in its
+  security settings first. The app walks you through it.
+- Grok
+- Antigravity
+- CodeBuddy
+
+A provider that is already signed in on that computer shows **Connected**. Other
+runtimes, such as Hermes Agent, Pi, Cursor, DeepSeek Harness and MiniMax Code,
+need the desktop app for now. Sign them in from **Computers & runtimes** on your
+computer.
+
+On iPhone and iPad, if you don't have a subscription yet, tap
+**I don’t have a subscription yet**, then **Start with free OpenCode**. Your
+first Bot uses the OpenCode that is ready on your free computer, which includes
+limited free AI usage. You can sign in to your own subscription later from
+**Computers & runtimes**.
 
 ## Chat on Apple Watch
 
@@ -243,6 +283,15 @@ To stop sharing, open **Apple Watch** in Nuphos on your iPhone and tap
 Turn sync on again after you switch teams, sign back in or restart the phone
 app. If you host Nuphos yourself, use an HTTPS server address. After changing
 the address, sign in to that server again before you enable sync.
+
+## See what's new
+
+On your phone, tap your profile picture to open **Account**, then choose
+**What's New** to read the latest news about Nuphos. A dot on your profile
+picture and on the row means there is something you haven't seen yet; it goes
+away once you open the list. Articles are written in English.
+
+If your account is on a server you host yourself, this row isn't shown.
 
 ## Switch teams
 
@@ -271,7 +320,17 @@ any you no longer use.
 </Steps>
 
 You'll know it worked when that phone or computer leaves the list. It has to
-sign in again before it can use Nuphos.
+sign in again.
+
+Command-line and agent tokens are separate: they aren't on this list, and
+signing out a device doesn't revoke them. That includes a CLI signed in with
+`nuphos login --device`. Revoke them with `nuphos token revoke <id>`, or on
+Nuphos Cloud at [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens).
+See [Review and revoke](/developers/cli#review-and-revoke).
+
+Apps you connected through [MCP](/connectors/mcp) sign-in, such as Claude Code
+or Codex, aren't on this list either. Signing out a device, or all other
+devices, doesn't disconnect them. See [Sign an app out](/connectors/mcp#sign-an-app-out).
 
 A sign-in also ends on its own after 30 days without use; using the device
 resets that 30-day window.

@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">Actualizar el estado de la solicitud</string>
     <string name="profile_close">Cerrar</string>
     <string name="profile_devices_title">Dispositivos con sesión iniciada</string>
-    <string name="profile_devices_intro">Dónde está iniciada tu cuenta. Cierra la sesión en lo que no reconozcas y después cambia tu contraseña.</string>
+    <string name="profile_devices_intro">Dónde está iniciada la sesión de tu cuenta. Cierra la sesión en lo que no reconozcas. Después, activa la verificación en dos pasos si está desactivada y protege el correo o la cuenta social con los que inicias sesión.</string>
     <string name="profile_devices_sign_in_again_title">Vuelve a iniciar sesión para administrar tus dispositivos.</string>
     <string name="profile_devices_sign_in_again_body">Este dispositivo inició sesión antes de que existiera la administración de dispositivos.</string>
     <string name="profile_sign_out_and_sign_in_again">Cerrar sesión y volver a iniciarla</string>
@@ -81,7 +81,6 @@
     <string name="profile_withdraw_confirm">Retirar</string>
     <string name="profile_group_accounts">Cuentas</string>
     <string name="profile_group_app_icon">Icono de la app</string>
-    <string name="profile_group_privacy">Privacidad</string>
     <string name="profile_withdraw_action">Retirar el consentimiento para compartir datos con IA</string>
     <string name="profile_ai_sharing_off">El uso compartido de datos con IA está desactivado. Cierra Cuenta para leer el aviso.</string>
     <string name="profile_edit_image_unreadable">No se pudo leer esta imagen.</string>
@@ -117,12 +116,10 @@
         <item quantity="one">Se cerró la sesión en otro dispositivo.</item>
         <item quantity="other">Se cerró la sesión en otros %1$d dispositivos.</item>
     </plurals>
-    <plurals name="profile_two_factor_recovery_codes_left">
-        <item quantity="one">Queda %1$d código de recuperación</item>
-        <item quantity="other">Quedan %1$d códigos de recuperación</item>
-    </plurals>
-    <string name="account_danger_zone">Zona de peligro</string>
     <string name="account_delete_account">Eliminar cuenta</string>
     <string name="profile_usage_data">Enviar datos de uso</string>
-    <string name="profile_usage_data_help">Este ajuste se guarda en este dispositivo. Nuphos para Android todavía no envía datos de uso.</string>
+    <string name="profile_usage_data_help">Este ajuste se guarda en este dispositivo. Nuphos para Android todavía no envía datos de uso. Al desactivarlo también se detienen las analíticas de uso de tu cuenta en los servidores de Nuphos.</string>
+    <string name="profile_two_factor_status">Estado</string>
+    <string name="profile_two_factor_recovery_codes_label">Códigos de recuperación restantes</string>
+    <string name="profile_edit_photo_footer">Sin foto, se muestran tus iniciales.</string>
 </resources>

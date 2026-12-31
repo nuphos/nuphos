@@ -81,7 +81,11 @@ Slack 的設定分成兩種角色：
 
 ## Bot 能從 Slack 做什麼
 
-Slack 訊息會在 Nuphos 中喚醒 Bot 自己的聊天。它使用自己的連線與自己的[權限模式](/zh-Hant/security/auto-mode)；Slack 訊息無法擴大它可以使用的範圍。破壞性或高風險的雲端變更會等待你的核准；例行的 Slack 回覆與動作則依循[自動模式與完整存取](/zh-Hant/security/auto-mode)，除非你明確要求代理先確認，否則不會請求核准。請參閱[核准](/zh-Hant/use/approvals)。你要在 Nuphos 的[收件匣](/zh-Hant/use/desktop-tour#收件匣)中回覆這些請求，而不是在 Slack 中。
+Slack 訊息會在 Nuphos 中喚醒 Bot 自己的聊天。它使用自己的連線與自己的[權限模式](/zh-Hant/security/auto-mode)；Slack 訊息無法擴大它可以使用的範圍。在完整存取之外，破壞性或高風險的雲端變更會等待你的核准；例行的 Slack 回覆與動作則依循[自動模式與完整存取](/zh-Hant/security/auto-mode)，除非你明確要求 agent 先確認，否則不會請求核准。請參閱[核准](/zh-Hant/use/approvals)。你要在 Nuphos 的[收件匣](/zh-Hant/use/desktop-tour#收件匣)中回覆這些請求，而不是在 Slack 中。
+
+只有直接與 Nuphos App 對話時，工具核准才會在 Slack 中顯示按鈕：私訊它，或在它發出的通知底下的討論串中 @提及它。在自動模式下，那裡會顯示 **Allow once** 與 **Reject**，只有發送訊息觸發該輪的人可以使用。
+
+已連接頻道中的訊息喚醒自動模式的 Bot 時，如果自動模式攔下某個指令或工具呼叫，不論頻道是由誰連接的，都不會詢問任何人是否核准。該指令或工具呼叫不會執行，Bot 會得知並可說明略過了什麼。要執行它，擁有者可以到 Nuphos，在與 Bot 的對話中提出並核准。
 
 頻道中發布的檔案與螢幕截圖會隨訊息一起傳給 Bot，每個檔案上限 25 MB，每則訊息上限 50 MB。
 

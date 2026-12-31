@@ -4,6 +4,8 @@ import type { SessionConfigPick } from '../../src/api/session-config-types'
 import type { UpdateRuntimeInput } from '../../src/types/runtime'
 
 export const runtimeApi = {
+  atlasSetTeamAgentMemory: (teamId: string, enabled: boolean) =>
+    ipcRenderer.invoke('atlas:setTeamAgentMemory', teamId, enabled),
   atlasReadRuntimeFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
     ipcRenderer.invoke('atlas:readRuntimeFile', teamId, runtimeId, sessionId, path),
   atlasReadLinkedFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
@@ -55,8 +57,8 @@ export const runtimeApi = {
     ipcRenderer.invoke('atlas:removeRuntimeInstance', teamId, runtimeId),
   atlasGetRuntimeModelConfig: (teamId: string, runtimeId: string, pick: SessionConfigPick) =>
     ipcRenderer.invoke('atlas:getRuntimeModelConfig', teamId, runtimeId, pick),
-  atlasRequestRuntimeUpdate: (teamId: string, runtimeId: string) =>
-    ipcRenderer.invoke('atlas:requestRuntimeUpdate', teamId, runtimeId),
+  atlasRequestRuntimeUpdate: (teamId: string, runtimeId: string, target?: string) =>
+    ipcRenderer.invoke('atlas:requestRuntimeUpdate', teamId, runtimeId, target),
   atlasGetRuntimeInstanceStatus: (teamId: string, runtimeId: string, wake?: boolean) =>
     ipcRenderer.invoke('atlas:getRuntimeInstanceStatus', teamId, runtimeId, wake),
   atlasGetRuntimeInstanceMetrics: (teamId: string, runtimeId: string, hours: number) =>

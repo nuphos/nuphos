@@ -3,6 +3,7 @@ import type {
   TeamBoardChange,
   TeamBoardItem,
   TeamBoardFolder,
+  TeamBoardRunner,
   TeamBoardSummary,
   TeamBoardUpdate,
 } from './team-board-types'
@@ -31,5 +32,7 @@ export type WindowTeamBoardsApi = {
     itemId: string,
     version: number,
   ): Promise<void>
+  teamBoardRunners(teamId: string, boardId: string): Promise<TeamBoardRunner[]>
+  teamBoardRunnerRun(teamId: string, boardId: string, runnerId: string): Promise<void>
   onTeamBoardChanges(cb: (change: TeamBoardChange) => void): () => void
 }

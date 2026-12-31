@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto'
-import { inflateRawSync } from 'node:zlib'
+import { setImmediate } from 'node:timers/promises'
+import { crc32, inflateRawSync } from 'node:zlib'
 
+import { AppError } from '@/lib/errors'
 import { findSecrets } from '@/lib/secrets/scan'
 
-import { BUNDLE_LIMITS, botBundleSchema, bundlePath } from './manifest'
+import { checkFileReferences } from './files'
+import { BUNDLE_LIMITS, BUNDLE_VERSION, botBundleSchema, bundlePath } from './manifest'
 
 import type { BotBundle } from './manifest'
 
@@ -22,25 +25,15 @@ function invalid(reason: string): never {
 // anywhere. Its keyword and entropy rules match ordinary prose, code, links and
 // compressed bytes, so text instead refuses a secret keyword followed by a
 // key-shaped value (20+ characters, letters and digits).
+// The lookbehind starts one attempt per word.
 const KEYED_VALUE =
   // eslint-disable-next-line sonarjs/regex-complexity -- key names mirror the scanner's assignment rule
-  /(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth)[\w-]*["']?(?:\s*[=:]\s*|\s+)["']?(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{20,}/i
+  /(?<![\w-])(?=[\w-]*?(?:secret|token|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth))[\w-]+["']?(?:\s*[=:]\s*|\s+)["']?(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{20,}/i
 
 const secretBearing = () => invalid('secret-bearing content; remove credentials and export again')
 
 /** Checks text now for keyed values and queues it for the async key-shape scan. */
 type Check = (text: string, prose?: boolean) => void
-
-function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff
-
-  for (const byte of bytes) {
-    crc ^= byte
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
-  }
-
-  return (crc ^ 0xffffffff) >>> 0
-}
 
 function endOffset(bytes: Buffer): number {
   for (let at = bytes.length - 22; at >= Math.max(0, bytes.length - 65557); at--) {
@@ -158,6 +151,21 @@ function decodeEntry(bytes: Buffer, entry: Entry, payloads: [number, number][]):
   return output
 }
 
+/** A bundle of a later version is named as such. Any other version is a broken bundle. */
+function checkVersion(parsed: unknown) {
+  if (!parsed || typeof parsed !== 'object') return
+  const { format, version } = parsed as { format?: unknown; version?: unknown }
+
+  if (format !== 'nuphos-bot-bundle' || typeof version !== 'number') return
+  if (!Number.isSafeInteger(version) || version <= BUNDLE_VERSION) return
+  throw new AppError(
+    400,
+    'unsupported_bundle_version',
+    `This file uses format version ${String(version)}, and this Nuphos server reads version ${String(BUNDLE_VERSION)}. Update the server, then import the file again.`,
+    { version, supported: BUNDLE_VERSION },
+  )
+}
+
 function manifestReferences(manifest: BotBundle, files: Map<string, Uint8Array>) {
   const declared = new Set(['manifest.json'])
 
@@ -223,9 +231,12 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
 
   checkSecret(text)
   const parsed: unknown = JSON.parse(text)
+
+  checkVersion(parsed)
   const result = botBundleSchema.safeParse(parsed)
 
-  if (!result.success) invalid('manifest does not match nuphos-bot-bundle version 1')
+  if (!result.success)
+    invalid(`manifest does not match nuphos-bot-bundle version ${String(BUNDLE_VERSION)}`)
   // Walk parsed strings separately: JSON escaping must not conceal a secret from the scanner.
   const strings: string[] = []
   const scan = (value: unknown): void => {
@@ -243,12 +254,15 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
 
   for (const entry of directory) {
     if (entry.name === 'manifest.json') continue
+    // Inflating and checking an entry is synchronous: let other requests run between entries.
+    await setImmediate()
     const data = decodeEntry(bytes, entry, payloads)
 
     checkAsset(entry.name, data, avatars, checkSecret)
     files.set(entry.name, data)
   }
   manifestReferences(result.data, files)
+  checkFileReferences(result.data)
   // Staging keeps the raw ZIP, so scan everything outside entry payloads too (comments,
   // extra fields, gaps). Payloads are scanned above once decoded.
   const outside: string[] = []
@@ -260,7 +274,11 @@ export async function readBotBundle(input: Uint8Array): Promise<BotBundleArchive
   }
   outside.push(new TextDecoder().decode(bytes.subarray(from)))
   queued.push(outside.join('\n'))
-  for (const text of queued) if ((await findSecrets(text, 'tokenShapes')).length) secretBearing()
+  for (const text of queued) {
+    // A short text resolves in microtasks alone, so thousands of them would never yield.
+    await setImmediate()
+    if ((await findSecrets(text, 'tokenShapes')).length) secretBearing()
+  }
 
   return {
     digest: createHash('sha256').update(bytes).digest('hex'),

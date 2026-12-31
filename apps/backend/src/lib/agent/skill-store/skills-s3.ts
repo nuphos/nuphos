@@ -41,12 +41,32 @@ function toSkillObject(obj: _Object): SkillS3Object | null {
   }
 }
 
+let kept: { options: string; client: S3Client } | undefined
+
+// Every sync lists the store, so reads keep their client and its connections for
+// as long as the configuration stays the same.
+function keptReader(options: Parameters<typeof makeS3Client>[0]): S3Client {
+  const key = JSON.stringify(options)
+
+  if (kept?.options !== key) {
+    // Turns wait on reads, so a server that stops answering has to fail them. No
+    // socket cap: reads stuck on the store must not keep the others waiting.
+    const client = makeS3Client({ ...options, idleTimeoutMs: 5_000, maxSockets: Infinity })
+
+    kept = { options: key, client }
+  }
+
+  return kept.client
+}
+
 export class SkillsS3Client {
   readonly bucket: string
   private readonly client: S3Client
+  private readonly reader: S3Client
 
-  private constructor(client: S3Client, bucket: string) {
+  private constructor(client: S3Client, reader: S3Client, bucket: string) {
     this.client = client
+    this.reader = reader
     this.bucket = bucket
   }
 
@@ -58,16 +78,17 @@ export class SkillsS3Client {
       throw new AppError(503, 'skills_store_unconfigured', unconfiguredMessage(bucket))
     }
 
-    return new SkillsS3Client(
-      makeS3Client({
-        region,
-        accessKeyId,
-        secretAccessKey,
-        endpoint,
-        requestChecksumCalculation: 'WHEN_REQUIRED',
-      }),
-      bucket,
-    )
+    const options = {
+      region,
+      accessKeyId,
+      secretAccessKey,
+      endpoint,
+      requestChecksumCalculation: 'WHEN_REQUIRED' as const,
+    }
+
+    // Writes have no time limit, since retrying a conditional write that was applied
+    // reports a conflict. So each gets a client, and a connection, of its own.
+    return new SkillsS3Client(makeS3Client(options), keptReader(options), bucket)
   }
 
   async listCommonPrefixes(prefix: string): Promise<string[]> {
@@ -75,7 +96,7 @@ export class SkillsS3Client {
     let continuationToken: string | undefined
 
     do {
-      const page = await this.client.send(
+      const page = await this.reader.send(
         new ListObjectsV2Command({
           Bucket: this.bucket,
           Prefix: prefix,
@@ -93,17 +114,18 @@ export class SkillsS3Client {
     return out
   }
 
-  async listUnderPrefix(prefix: string): Promise<SkillS3Object[]> {
+  async listUnderPrefix(prefix: string, signal?: AbortSignal): Promise<SkillS3Object[]> {
     const out: SkillS3Object[] = []
     let continuationToken: string | undefined
 
     do {
-      const page = await this.client.send(
+      const page = await this.reader.send(
         new ListObjectsV2Command({
           Bucket: this.bucket,
           Prefix: prefix,
           ContinuationToken: continuationToken,
         }),
+        { abortSignal: signal },
       )
 
       for (const obj of page.Contents ?? []) {
@@ -119,20 +141,21 @@ export class SkillsS3Client {
 
   async getObjectBody(
     key: string,
-    options?: { ifMatch: string; maxBytes: number },
+    options?: { ifMatch?: string; maxBytes?: number; signal?: AbortSignal },
   ): Promise<Buffer> {
-    const out = await this.client.send(
+    const out = await this.reader.send(
       new GetObjectCommand({
         Bucket: this.bucket,
         Key: key,
-        IfMatch: options ? `"${options.ifMatch}"` : undefined,
+        IfMatch: options?.ifMatch ? `"${options.ifMatch}"` : undefined,
       }),
+      { abortSignal: options?.signal },
     )
 
     if (!out.Body) {
       throw new AppError(404, 'skill_object_not_found', `S3 object not found: ${key}`)
     }
-    if (!options) return Buffer.from(await out.Body.transformToByteArray())
+    if (!options?.maxBytes) return Buffer.from(await out.Body.transformToByteArray())
     const chunks: Uint8Array[] = []
     let size = 0
 
@@ -153,7 +176,7 @@ export class SkillsS3Client {
     lastModified: Date | undefined
   } | null> {
     try {
-      const out = await this.client.send(
+      const out = await this.reader.send(
         new HeadObjectCommand({
           Bucket: this.bucket,
           Key: key,

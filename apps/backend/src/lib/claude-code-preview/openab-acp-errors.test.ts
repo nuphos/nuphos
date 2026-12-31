@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { AppError } from '@/lib/errors'
 
+import { CodexTurnFailedError } from './codex-turn-failure'
 import {
   acpErrorCode,
   claudeNotice,
@@ -67,6 +68,77 @@ describe('outOfUsageUntilReset', () => {
         ),
       ),
     ).toBe(false)
+  })
+
+  test('Codex at an API spend limit is out of usage until the reset, compacting or not', () => {
+    for (const lead of ['', 'Error running remote compact task: ']) {
+      for (const scope of ['key', 'project', 'organization']) {
+        const notice = `Your API ${scope} has reached its spend limit.`
+        // codex-acp 1.1.4 streams it as text and answers `end_turn`.
+        const failed = new CodexTurnFailedError(`${lead}${notice}\n\n`)
+
+        expect(turnFailureCause(failed)).toBe('usage_limit')
+        expect(runtimeUsageExhaustedMessage(failed)).toBe(notice)
+        expect(outOfUsageUntilReset(failed)).toBe(true)
+      }
+    }
+  })
+
+  test('a limit with no reset has none when Codex streams it as text either', () => {
+    for (const notice of [
+      'Quota exceeded. Check your plan and billing details.',
+      'Key limit exceeded (total limit): $1.01 of $1.00',
+    ]) {
+      const failed = new CodexTurnFailedError(notice)
+
+      expect(turnFailureCause(failed)).toBe('usage_limit')
+      expect(outOfUsageUntilReset(failed)).toBe(false)
+    }
+  })
+
+  test('Codex out of API quota is out of usage with no reset, compacting or not', () => {
+    // As the runtime relays codex-acp 1.1.4's `usageLimitExceeded` for `insufficient_quota`.
+    for (const lead of ['', 'Error running remote compact task: ']) {
+      const notice = 'Quota exceeded. Check your plan and billing details.'
+      const refused = new OpenAbRpcError(
+        `**Internal Error** (code: -32603)\nInternal error\n> ${lead}${notice}`,
+        -32603,
+        { code: -32603, message: 'Internal error' },
+      )
+
+      expect(turnFailureCause(refused)).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+      expect(outOfUsageUntilReset(refused)).toBe(false)
+    }
+  })
+
+  test('a provider key past its total limit has no reset to wait for; a periodic one does', () => {
+    for (const lead of ['', 'The model provider refused the request: ']) {
+      const adjust = "To increase, visit https://openrouter.ai/keys and adjust the key's"
+
+      for (const spent of [
+        (limit: string) => `Key limit exceeded (${limit} limit): $1.01 of $1.00`,
+        (limit: string) =>
+          `This request requires more credits, or fewer max_tokens. You requested up to 64000 tokens, but can only afford 12789. ${adjust} ${limit} limit`,
+        (limit: string) => `Prompt tokens limit exceeded: 42000 > 12000. ${adjust} ${limit} limit`,
+      ]) {
+        const refused = (limit: string) => wrapped(`${lead}${spent(limit)}`)
+
+        expect(turnFailureCause(refused('total'))).toBe('usage_limit')
+        expect(outOfUsageUntilReset(refused('total'))).toBe(false)
+        for (const period of ['daily', 'weekly', 'monthly'])
+          expect(outOfUsageUntilReset(refused(period))).toBe(true)
+      }
+    }
+  })
+
+  test('an Anthropic API spend limit is the agent out of usage', () => {
+    for (const scope of ['', 'workspace ']) {
+      const notice = `API Error: 400 You have reached your specified ${scope}API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.`
+
+      expect(turnFailureCause(wrapped(notice))).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(wrapped(notice))).toBe(notice)
+    }
   })
 
   test('a usage limit that stopped automatic compaction is out of usage until the reset', () => {
@@ -200,7 +272,6 @@ describe('turnFailureCause', () => {
     )
 
     expect(turnFailureCause(spent)).toBe('usage_limit')
-    expect(outOfUsageUntilReset(spent)).toBe(true)
     expect(turnFailureCause(disabled)).toBe('auth')
     expect(isRuntimeAuthRequired(disabled)).toBe(true)
   })
@@ -266,7 +337,7 @@ describe('turnFailureCause', () => {
       const shown = runtimeUsageExhaustedMessage(refused)
 
       expect(turnFailureCause(refused)).toBe('usage_limit')
-      expect(outOfUsageUntilReset(refused)).toBe(true)
+      expect(outOfUsageUntilReset(refused)).toBe(false)
       expect(shown).toContain('no usage left')
       expect(shown).toContain('switch to another agent')
       expect(shown).not.toContain('example-workspace')
@@ -286,6 +357,8 @@ describe('turnFailureCause', () => {
     expect(shown).toContain('no usage left')
     expect(shown).not.toContain('example-workspace')
     expect(shown).not.toContain('0123456789abcdef')
+    // A total limit never resets, so nobody is told to wait for it (#8995).
+    expect(shown).not.toContain('reset')
   })
 
   test('a DeepSeek balance run out, as DeepSeek Harness fails the turn, is the agent out of usage', () => {

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   boxAgentName,
   diskMeterHint,
+  quotaChoices,
   selectorBoxes,
   selectorMetrics,
   sharedBoxOwner,
@@ -126,6 +127,62 @@ test('runtimes group per computer in listed order; an offline computer is one ro
     ['signed-out', 'ready'],
     [],
   ])
+})
+
+/** A Claude Code runtime's usage: its 5-hour and weekly windows, and an Opus one if given. */
+const usage = (
+  id: string,
+  session: number,
+  week: number,
+  opus?: number,
+): [string, RuntimeQuota] => [
+  id,
+  {
+    runtimeId: id,
+    provider: 'claude-code',
+    fetchedAt: '2026-10-22T00:00:00Z',
+    available: true,
+    windows: [
+      { id: 'five_hour', label: '5-hour', usedPercent: session, resetsAt: null },
+      { id: 'seven_day', label: 'Weekly', usedPercent: week, resetsAt: null },
+      ...(opus === undefined
+        ? []
+        : [{ id: 'seven_day_opus', label: 'Weekly · Opus', usedPercent: opus, resetsAt: null }]),
+    ],
+  },
+]
+
+test('runtimes run by the share left in the window their row shows; used-up ones go to their own group', () => {
+  const quotas = new Map([
+    // 18% left in its week; its Opus window, kept for the tooltip, does not count.
+    usage('claude', 0, 82, 88),
+    usage('codex', 38, 100),
+    usage('dsh', 10, 25),
+    usage('grok', 45, 20),
+    usage('agy', 100, 15),
+  ])
+  const agents = ['none', 'claude', 'codex', 'dsh', 'grok', 'agy'].map((id) => agent(id, 'box'))
+  const ids = ({ listed, outOfQuota }: ReturnType<typeof quotaChoices>) => [
+    listed.map((item) => item.id),
+    outOfQuota.map((item) => item.id),
+  ]
+
+  // Most left first, no usage after the ranked ones, the used-up ones behind one entry.
+  assert.deepEqual(ids(quotaChoices(agents, quotas)), [
+    ['dsh', 'grok', 'claude', 'none'],
+    ['codex', 'agy'],
+  ])
+  // The selected agent stays first and listed, used up or not.
+  assert.deepEqual(ids(quotaChoices(agents, quotas, 'codex')), [
+    ['codex', 'dsh', 'grok', 'claude', 'none'],
+    ['agy'],
+  ])
+  assert.deepEqual(ids(quotaChoices(agents, quotas, 'claude')), [
+    ['claude', 'dsh', 'grok', 'none'],
+    ['codex', 'agy'],
+  ])
+  // Without usage the connection order holds and nothing is used up.
+  assert.deepEqual(ids(quotaChoices(agents)), [agents.map((item) => item.id), []])
 })
 
 test('metrics are a live, sane reading or nothing', () => {
@@ -267,4 +324,11 @@ test('the disk meter tells anyone a computer is shared with that it is almost fu
   assert.equal(diskMeterHint(shared('use')), 'Studio Mac’s disk is almost full (96%).')
   assert.equal(diskMeterHint(shared('manage')), 'Studio Mac’s disk is almost full (96%).')
   assert.equal(diskMeterHint({ label: 'm5', device: device('m5') }), null)
+})
+
+test('a connected computer whose agents are absent is not grouped as offline', () => {
+  const absent = agent('a', 'mac')
+
+  absent.local = { ...absent.local!, online: false, probeError: 'The agent stopped.' }
+  assert.equal(selectorBoxes([absent], [])[0]?.unavailable, null)
 })

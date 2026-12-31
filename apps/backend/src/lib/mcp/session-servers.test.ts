@@ -6,8 +6,10 @@ import { ObjectId } from 'mongodb'
 import { config } from '@/config'
 import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { previewSessionAccess } from '@/lib/claude-code-preview/credentials-mcp'
+import { DatabaseNotConnectedError } from '@/lib/db-errors'
 import { useCredentialListing } from '@/lib/test/doubles/claude-code-credential-listing'
-import { useDb } from '@/lib/test/doubles/db'
+import { real, useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
 import { useObservability } from '@/lib/test/doubles/observability'
 
 import {
@@ -15,6 +17,7 @@ import {
   ANTIGRAVITY_NUPHOS_RESERVE,
   appendMcpServerNotices,
 } from './declaration-budget'
+import { selectedPersonalMcpServers } from './personal-proxy'
 import {
   listRemoteMcpDeclaration,
   mcpListFailure,
@@ -44,6 +47,9 @@ const BROKEN: EncryptedSecret = {
   authTag: 'aaaa',
   ciphertext: 'aaaa',
 }
+
+// Everyone in these tests is a team Admin; all-credentials.test.ts covers the other roles.
+useIdentity({ getTeamMembership: async () => ({ role: 'ADMINISTRATOR', team: {} }) })
 
 type Doc = Record<string, unknown>
 const tables = new Map<string, Doc[]>()
@@ -84,12 +90,23 @@ function collection(name: string) {
   }
 }
 
-useDb({ db: () => ({ collection }) })
+let dbFailure: Error | undefined
+const errors: string[] = []
+
+useDb({
+  db: () => {
+    if (dbFailure) throw dbFailure
+
+    return { collection }
+  },
+})
 useObservability({
   logEvent: (_level, event, properties) => {
     logs.push({ event, properties })
   },
-  logError: () => {},
+  logError: (event) => {
+    errors.push(event)
+  },
 })
 useCredentialListing({
   listSelectedCredentials: async () => [],
@@ -118,6 +135,8 @@ const sse = (message: unknown) => `event: message\r\ndata: ${JSON.stringify(mess
 beforeEach(() => {
   tables.clear()
   logs.length = 0
+  errors.length = 0
+  dbFailure = undefined
   config.byos.outbound.allowPrivateHosts = false
 })
 
@@ -130,6 +149,7 @@ describe('assembleConversationMcpServers', () => {
       headers: [{ name: 'Authorization', value: BROKEN }],
     })
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen, skipped],
       agentRuntime: 'codex',
@@ -154,6 +174,7 @@ describe('assembleConversationMcpServers', () => {
   test('omits a stored server whose name is now reserved', async () => {
     const chosen = stored({ _id: new ObjectId(), name: 'nuphos-tools_nuphos' })
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
       agentRuntime: 'antigravity',
@@ -170,6 +191,7 @@ describe('assembleConversationMcpServers', () => {
   test('omits a server the outbound policy refuses, without the header value', async () => {
     const chosen = stored({ _id: new ObjectId(), url: 'https://127.0.0.1/mcp' })
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
       agentRuntime: 'codex',
@@ -184,6 +206,7 @@ describe('assembleConversationMcpServers', () => {
     const chosen = stored({ _id: new ObjectId(), name: 'Huge' })
     const listed: string[] = []
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
       agentRuntime: 'antigravity',
@@ -214,6 +237,7 @@ describe('assembleConversationMcpServers', () => {
   test('a small Antigravity declaration fits beside the nuphos servers', async () => {
     const chosen = stored({ _id: new ObjectId(), name: 'Tiny' })
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
       agentRuntime: 'antigravity',
@@ -231,6 +255,7 @@ describe('assembleConversationMcpServers', () => {
   test('other runtimes are not size-probed', async () => {
     const chosen = stored({ _id: new ObjectId() })
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
       agentRuntime: 'codex',
@@ -247,6 +272,7 @@ describe('assembleConversationMcpServers', () => {
   test('an unread Antigravity tool list is left out instead of attached blind', async () => {
     const chosen = stored({ _id: new ObjectId(), name: 'Down' })
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
       agentRuntime: 'antigravity',
@@ -264,6 +290,7 @@ describe('assembleConversationMcpServers', () => {
   test('matches uppercase selectedIds and fills Antigravity up to the budget, no further', async () => {
     const chosen = stored({ _id: new ObjectId(), name: 'Edge' })
     const upper = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString().toUpperCase()],
       servers: [chosen],
       agentRuntime: 'codex',
@@ -277,6 +304,7 @@ describe('assembleConversationMcpServers', () => {
     // '{"name":"x"}' is 12 bytes, so instructions fill the rest of the room exactly.
     const sized = (bytes: number) =>
       assembleConversationMcpServers({
+        staticHeadersAllowed: true,
         selectedIds: [chosen._id.toHexString()],
         servers: [chosen],
         agentRuntime: 'antigravity',
@@ -480,6 +508,42 @@ describe('selectedConversationMcpServers', () => {
   })
 })
 
+describe('a selection that cannot be read', () => {
+  const read = async () => {
+    const args = { conversationId: 'conversation', teamId: 'team-1', actorUserId: 'user-1' }
+
+    await selectedConversationMcpServers(args)
+    await selectedPersonalMcpServers({
+      ...args,
+      conversationOwnerUserId: 'user-1',
+      humanTurn: true,
+      isSubAgent: false,
+      isEnabled: () => true,
+    } as never)
+  }
+
+  test('is silent without a database', async () => {
+    // What `db()` itself throws before `connectDb()`.
+    try {
+      real.db()
+    } catch (err) {
+      dbFailure = err as Error
+    }
+    expect(dbFailure).toBeInstanceOf(DatabaseNotConnectedError)
+    await read()
+    expect(errors).toEqual([])
+  })
+
+  test('is logged for any other error, whatever its message says', async () => {
+    dbFailure = new Error('Database not connected, the server said')
+    await read()
+    expect(errors).toEqual([
+      'agent.mcp.selection_unreadable',
+      'agent.personal_mcp.selection_unreadable',
+    ])
+  })
+})
+
 describe('listRemoteMcpDeclaration', () => {
   test('reads tools and does not put the response body into an error', async () => {
     const seen: Record<string, string>[] = []
@@ -601,6 +665,7 @@ describe('listRemoteMcpDeclaration', () => {
     }
 
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [chosen._id.toHexString()],
       servers: [chosen],
       agentRuntime: 'antigravity',
@@ -702,11 +767,16 @@ describe('assembleConversationMcpServers (OAuth 2.1 via team proxy)', () => {
     }
 
     const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [id.toHexString()],
       servers: [oauthServer],
       proxy: { baseUrl: 'https://backend.test/mcp-servers', authorization: 'Bearer conv-tok' },
       checkEgress: async () => undefined,
-      resolveOAuthToken: async () => ({ status: 'connected', token: 'user-personal-oauth-secret' }),
+      resolveOAuthToken: async () => ({
+        status: 'connected',
+        token: 'user-personal-oauth-secret',
+        account: 'acct',
+      }),
       log: (fields) => logged.push(fields),
     })
 
@@ -738,6 +808,7 @@ describe('assembleConversationMcpServers (OAuth 2.1 via team proxy)', () => {
     }
 
     const unsigned = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [id.toHexString()],
       servers: [oauthServer],
       checkEgress: async () => undefined,
@@ -748,6 +819,7 @@ describe('assembleConversationMcpServers (OAuth 2.1 via team proxy)', () => {
     expect(unsigned.notices[0]).toContain('sign in with your own account')
 
     const expired = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [id.toHexString()],
       servers: [oauthServer],
       checkEgress: async () => undefined,
@@ -758,6 +830,7 @@ describe('assembleConversationMcpServers (OAuth 2.1 via team proxy)', () => {
     expect(expired.notices[0]).toContain('sign-in expired')
 
     const unavailable = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
       selectedIds: [id.toHexString()],
       servers: [oauthServer],
       checkEgress: async () => undefined,

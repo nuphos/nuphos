@@ -6,6 +6,10 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     private let stepUp = StepUpPrompt.shared
     @State private var leftApp = false
+    #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+    /// A page only a computer can show was tapped or handed over, and nothing has said so yet.
+    @State private var computerNotice = false
+    #endif
 
     var body: some View {
         Group {
@@ -43,10 +47,23 @@ struct RootView: View {
         }
         #endif
         .task { await session.restore() }
+        // The notice was turned off on another device: its answer closes Home, and a call with it.
+        .onReceive(NotificationCenter.default.publisher(for: TeamTextTransport.noticeRequired)) { _ in
+            if session.aiConsentAccepted { Task { await session.loadAIConsent() } }
+        }
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
         // This iPhone as a computer follows the signed-in account (off unless the build has the runtime).
         .task(id: "\(session.token ?? "")\n\(session.user?.id ?? "")") {
             ThisIPhone.shared.signedIn(token: session.token, userId: session.user?.id)
+            TeamKeyVault.signedIn(token: session.token, userId: session.user?.id)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { TeamKeyVault.appLeft() }
+            if phase == .active { TeamKeyVault.appBack() }
+        }
+        // The device was locked.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            TeamKeyVault.drop()
         }
         // Team plans bought in the App Store that billing hasn't confirmed yet.
         .task(id: session.token) {
@@ -54,9 +71,30 @@ struct RootView: View {
         }
         #endif
         // nuphos.ai's "Open in Nuphos" hands the page over as nuphos://open.
-        .onOpenURL { PushNotifications.shared.open($0) }
+        .onOpenURL { url in
+            if PushNotifications.shared.open(url) { return }
+            #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+            if needsComputer(url) { computerNotice = true }
+            #endif
+        }
+        #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+        // Every screen and sheet opens the links it has no page for through this.
+        .environment(\.openURL, OpenURLAction { url in
+            guard needsComputer(url) else { return .systemAction }
+            computerNotice = true
+            return .handled
+        })
+        // A link that opened the app waits until it is on screen.
+        .onChange(of: computerNotice && scenePhase == .active, initial: true) { _, show in
+            guard show else { return }
+            computerNotice = false
+            presentComputerNotice()
+        }
+        #endif
         .onChange(of: scenePhase, initial: true) { _, phase in
             Analytics.shared.setActive(phase == .active)
+            // A usage data choice made offline is sent once the app is back.
+            if phase == .active { session.reportUsageData() }
             if phase == .background { leftApp = true }
             // A Home painted offline checks its token again once the app is back.
             if phase == .active, leftApp {
@@ -83,6 +121,13 @@ struct RootView: View {
     }
 
     private var isSignedIn: Bool { session.user != nil }
+
+    #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+    /// A self-hosted server's account keeps opening nuphos.ai in Safari.
+    private func needsComputer(_ url: URL) -> Bool {
+        NuphosAPI.baseURL(for: session.token) == NuphosAPI.defaultBaseURL && AppLink.needsComputer(url)
+    }
+    #endif
 }
 
 /// Shown while a saved session is being validated on launch, and while a new account is checked
@@ -105,11 +150,25 @@ struct SplashView: View {
 #if os(iOS) && !NUPHOS_SHARE_EXTENSION
 /// Over whatever is on screen, settings sheets included: a SwiftUI sheet on the
 /// root view would not show while another sheet is up.
-@MainActor private func presentStepUp(_ prompt: StepUpPrompt) {
+@MainActor private func topViewController() -> UIViewController? {
     let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         .first { $0.activationState == .foregroundActive }
-    guard var top = scene?.keyWindow?.rootViewController else { return prompt.cancel() }
+    guard var top = scene?.keyWindow?.rootViewController else { return nil }
     while let next = top.presentedViewController { top = next }
+    return top
+}
+
+/// Says where a page the app has no screen for opens.
+@MainActor private func presentComputerNotice() {
+    let message = String(localized: "Open this in Nuphos on your computer")
+    guard let top = topViewController(), (top as? UIAlertController)?.title != message else { return }
+    let alert = UIAlertController(title: message, message: nil, preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+    top.present(alert, animated: true)
+}
+
+@MainActor private func presentStepUp(_ prompt: StepUpPrompt) {
+    guard let top = topViewController() else { return prompt.cancel() }
     top.present(UIHostingController(rootView: StepUpSheet(prompt: prompt)), animated: true)
 }
 #endif

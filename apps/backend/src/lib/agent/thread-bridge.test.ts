@@ -9,8 +9,9 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 import { useRuntimeModels } from '@/lib/test/doubles/runtime-models'
 import { useSessionConfig } from '@/lib/test/doubles/session-config'
+import { signIn } from '@/lib/test/sign-in'
 
-import { getSessionBypass, setSessionBypass } from './auto-mode/store'
+import { getSessionBypass, setFullAccess } from './auto-mode/store'
 import { threadReadGrants } from './db/access'
 import { clearPendingUserMessages } from './pending-messages'
 import {
@@ -86,6 +87,8 @@ useIdentity({
   getTeamMembership: async () => (member ? { role: 'MEMBER' } : null),
 })
 const bypass = new Map<string, Record<string, unknown>>()
+const sourceMode = (on: boolean) =>
+  setFullAccess({ sessionId: 'source', ownerUserId: 'owner' }, signIn('owner').person!, on)
 const events: { conversationId: string; event: string }[] = []
 const moves: { sessionId: string; runtimeId: string; userId: string }[] = []
 
@@ -200,7 +203,9 @@ useSessionConfig({
     }))
 
     if (!selection) return { status: 'ready', options }
-    if (!offered[selection.configId as 'model'].includes(selection.value)) {
+    const choices = (offered as Record<string, string[] | undefined>)[selection.configId]
+
+    if (!choices?.includes(selection.value)) {
       const { AppError } = await import('@/lib/errors')
 
       throw new AppError(400, 'invalid_runtime_config', 'no longer available')
@@ -382,18 +387,18 @@ describe('conversation-scoped thread tools', () => {
   })
 
   test("a thread runs in its parent's mode and follows it when it changes", async () => {
-    await setSessionBypass('source', 'owner', true)
+    await sourceMode(true)
     const { threadId } = await createAgentThread(actor, 'Work', 'Task')
 
     expect(await getSessionBypass(threadId, 'owner')).toBe(true)
     // Nothing is stored for the thread itself.
     expect([...bypass.keys()]).toEqual(['owner:source'])
-    await setSessionBypass('source', 'owner', false)
+    await sourceMode(false)
     expect(await getSessionBypass(threadId, 'owner')).toBe(false)
   })
 
   test("a thread's mode cannot be changed on the thread, and nothing else changes with it", async () => {
-    await setSessionBypass('source', 'owner', true)
+    await sourceMode(true)
     const { threadId } = await createAgentThread(actor, 'Work', 'Task')
 
     await expect(
@@ -406,14 +411,14 @@ describe('conversation-scoped thread tools', () => {
 
   test('changes any other conversation the owner has in this team, nested or not', async () => {
     await expect(updateThread(actor, 'target', { fullAccess: true })).rejects.toThrow('Full Access')
-    await setSessionBypass('source', 'owner', true)
+    await sourceMode(true)
     await updateThread(actor, 'target', { fullAccess: true })
     expect(await getSessionBypass('target', 'owner')).toBe(true)
     await expect(updateThread(actor, 'source', { fullAccess: true })).rejects.toThrow()
   })
 
   test("a thread never moves onto a teammate's computer", async () => {
-    await setSessionBypass('source', 'owner', true)
+    await sourceMode(true)
     const { threadId } = await createAgentThread(actor, 'Work', 'Task')
 
     await expect(updateThread(actor, threadId, { runtimeId: 'local-1' })).rejects.toThrow(
@@ -592,6 +597,13 @@ describe('conversation-scoped thread tools', () => {
     } finally {
       delete speeds.fast
     }
+  })
+
+  test('tells the caller to omit fast instead of listing "none" when the agent offers no fast mode', async () => {
+    await expect(createAgentThread(actor, 'Work', 'Task', { fast: 'none' })).rejects.toThrow(
+      "The thread's agent does not offer a fast choice. Omit fast.",
+    )
+    expect(archives).toHaveLength(1)
   })
 
   test('update_thread and create_thread name the calling agent and the person it acts for', async () => {

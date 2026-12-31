@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict'
+
+import { beforeEach, mock, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act, createElement } from 'react'
+
+import type { BotImportPreview } from '../../api/bot-import-types'
+
+const dom = new Window()
+const browser: Record<string, unknown> = {
+  window: dom,
+  document: dom.document,
+  navigator: dom.navigator,
+  Event: dom.Event,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}
+
+for (const key of Object.getOwnPropertyNames(dom))
+  if (!(key in globalThis)) browser[key] = Reflect.get(dom, key)
+for (const [key, value] of Object.entries(browser))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+Reflect.set(dom, 'api', { apiUrlSync: () => 'https://api.example.test' })
+
+const bot = (key: string, name: string) => ({
+  key,
+  name,
+  instructions: 'Help out.',
+  memories: [],
+  schedules: [],
+  manualTasks: [],
+  skills: [],
+  files: [],
+})
+const preview: BotImportPreview = {
+  id: 'preview',
+  digest: 'digest',
+  target: { runtimeId: 'box', agentRuntime: 'claude-code' },
+  expiresAt: '2030-01-01T00:00:00Z',
+  manifest: {
+    source: { application: 'grok-bot' },
+    bots: [
+      {
+        ...bot('scout', 'Scout'),
+        schedules: [
+          {
+            key: 'poll',
+            name: 'Poll',
+            prompt: 'Poll.',
+            requestedEnabled: true,
+            timeZone: 'UTC',
+            schedule: { kind: 'interval', seconds: 90 },
+          },
+        ],
+        manualTasks: [{ name: 'Watch inbox', prompt: 'Watch.', reason: 'Reconnect mail.' }],
+      },
+      bot('writer', 'Writer'),
+    ],
+    chats: [],
+  },
+  items: ['scout', 'writer'].map((key) => ({
+    key,
+    kind: 'bot' as const,
+    sessionId: key,
+    state: 'pending' as const,
+    warnings: [],
+  })),
+}
+const applied = (running: boolean): BotImportPreview => ({
+  ...preview,
+  running,
+  items: [
+    { ...preview.items[0]!, state: 'applied', warnings: ['Reconnect Gmail.'] },
+    { ...preview.items[1]!, state: 'failed', error: 'The avatar could not be uploaded.' },
+  ],
+})
+
+let choose = () => Promise.resolve(preview)
+let apply = () => Promise.resolve(applied(false))
+
+mock.module('../../api', () => ({
+  api: {
+    agentChooseBotImport: () => choose(),
+    agentApplyBotImport: () => apply(),
+  },
+}))
+mock.module('../agent/panel/useNewConversationRuntime', () => ({
+  useNewConversationRuntime: () => ({
+    runtimeInstances: [
+      { id: 'box', label: 'Box', provider: 'claude-code', status: 'active', local: {} },
+    ],
+    runtimeInstancesLoading: false,
+    runtimeInstancesError: null,
+  }),
+}))
+
+const { BotImportDialog } = await import('./BotImportDialog')
+const { createRoot } = await import('react-dom/client')
+
+const text = () => dom.document.body.textContent ?? ''
+const button = (name: string) =>
+  [...dom.document.querySelectorAll('button')].find((entry) => entry.textContent === name)
+
+async function click(target: unknown) {
+  assert.ok(target)
+  await act(async () => (target as HTMLElement).click())
+}
+
+async function openReview() {
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(BotImportDialog, { teamId: 'team', onClose: () => {}, onOpen: () => {} }),
+    ),
+  )
+  await click(button('Choose ZIP…'))
+
+  return root
+}
+
+beforeEach(() => {
+  choose = () => Promise.resolve(preview)
+  apply = () => Promise.resolve(applied(false))
+})
+
+test('the review keeps warnings outside the fold and toggles a Bot by its name', async () => {
+  const root = await openReview()
+  const fold = [...dom.document.querySelectorAll('details')]
+    .map((entry) => entry.textContent)
+    .join('')
+
+  // happy-dom has no layout, so this checks the wrapping class the row's text sits in.
+  for (const words of ['Manual setup: Watch inbox', 'Poll · '])
+    assert.ok(
+      [...dom.document.querySelectorAll('section p')]
+        .find((entry) => entry.textContent?.startsWith(words))
+        ?.closest('.break-words'),
+    )
+  assert.match(text(), /Manual setup: Watch inbox/)
+  assert.match(text(), /Requires manual setup/)
+  assert.match(text(), /Requested active/)
+  assert.doesNotMatch(fold, /Manual setup|Requires manual setup|Requested active/)
+
+  assert.ok(button('Import 2'))
+  await click([...dom.document.querySelectorAll('label')][1])
+  assert.ok(button('Import 1'))
+  await click(dom.document.querySelector('[role="checkbox"]'))
+  assert.equal(button('Import 0')?.disabled, true)
+  await act(() => root.unmount())
+})
+
+test('only a Grok Bot export offers to turn on its schedules, others list them as disabled', async () => {
+  const scheduleSwitch = () => dom.document.querySelector('[aria-label="Turn on schedules"]')
+  let root = await openReview()
+
+  assert.ok(scheduleSwitch())
+  await act(() => root.unmount())
+
+  choose = () =>
+    Promise.resolve({
+      ...preview,
+      manifest: { ...preview.manifest, source: { application: 'nuphos-bot' } },
+    })
+  root = await openReview()
+  assert.match(text(), /Poll · .* · Disabled/)
+  assert.doesNotMatch(text(), /Requested active/)
+  assert.equal(scheduleSwitch(), null)
+  await act(() => root.unmount())
+})
+
+test('the results show each outcome and offer Retry only for an incomplete item', async () => {
+  const root = await openReview()
+
+  await click(button('Import 2'))
+  assert.match(text(), /1 of 2 imported/)
+  assert.match(text(), /Reconnect Gmail\./)
+  assert.match(text(), /The avatar could not be uploaded\./)
+  assert.equal(button('Retry')?.disabled, false)
+  // happy-dom has no layout, so this checks the wrapping class each row's text sits in.
+  for (const words of ['Scout', 'Reconnect Gmail.', 'The avatar could not be uploaded.'])
+    assert.ok(
+      [...dom.document.querySelectorAll('section p')]
+        .find((entry) => entry.textContent === words)
+        ?.closest('.break-words'),
+    )
+  assert.ok(button('Done'))
+
+  apply = () => Promise.resolve(applied(true))
+  await click(button('Retry'))
+  assert.match(text(), /Still importing…/)
+  assert.equal(button('Retry')?.disabled, true)
+  await act(() => root.unmount())
+})
+
+test('a failed import is reported beside the pinned action', async () => {
+  apply = () => Promise.reject(new Error('This import has expired.'))
+  const root = await openReview()
+
+  await click(button('Import 2'))
+  const alert = dom.document.querySelector('[role="alert"]')
+
+  assert.match(alert?.textContent ?? '', /This import has expired\./)
+  assert.ok(alert?.parentElement?.contains(button('Import 2') ?? null))
+  await act(() => root.unmount())
+})

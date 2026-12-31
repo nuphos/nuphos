@@ -5,13 +5,13 @@ import path from 'node:path'
 import { byCodeUnit } from '@/lib/agent/sort-order'
 
 import { collectSkillFiles, getBuiltinSkillsDirectory } from './inject'
+import { refreshScope } from './refresh'
 import { safeJoinUnder } from './safe-path'
 import {
   getScopeCacheDir,
   getScopeSyncRevision,
   getSkillsCacheRoot,
   isSkillsStoreConfigured,
-  syncScope,
 } from './sync'
 
 const FINGERPRINT_FILE = '.merge-fingerprint'
@@ -256,14 +256,11 @@ async function removeOtherTrees(teamId: string | null | undefined, keep: string)
 
 export async function resolveSkillsDirectory(teamId?: string | null): Promise<string> {
   if (isSkillsStoreConfigured()) {
-    try {
-      await syncScope('global')
-      if (teamId) {
-        await syncScope(`teams/${teamId}`)
-      }
-    } catch {
-      // Fall through to last-cached revision or builtin skills when sync is transiently unavailable.
-    }
+    // Side by side: each asks the store, and a turn waits for this answer. A scope that fails
+    // or is slow keeps its last-cached revision, or leaves the builtin skills.
+    await Promise.allSettled(
+      ['global', ...(teamId ? [`teams/${teamId}`] : [])].map((scope) => refreshScope(scope)),
+    )
   }
 
   const globalRevision = await getScopeSyncRevision('global')

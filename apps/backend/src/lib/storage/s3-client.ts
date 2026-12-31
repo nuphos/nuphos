@@ -25,10 +25,23 @@ export type S3StoreClientOptions = {
   // (the SDK default, WHEN_SUPPORTED) for the journal sealer, which writes
   // through the SDK directly and wants its WORM objects checksummed.
   requestChecksumCalculation: 'WHEN_REQUIRED' | undefined
+  // How long a connection may take to open, or stay silent, before the attempt
+  // fails. Unset ⇒ the SDK default, which sets no limit.
+  idleTimeoutMs?: number
+  // Connections the client may hold at once. Unset ⇒ the SDK default of 50.
+  maxSockets?: number
 }
 
 export function makeS3Client(opts: S3StoreClientOptions): S3Client {
-  const { region, accessKeyId, secretAccessKey, endpoint, requestChecksumCalculation } = opts
+  const {
+    region,
+    accessKeyId,
+    secretAccessKey,
+    endpoint,
+    requestChecksumCalculation,
+    idleTimeoutMs,
+    maxSockets,
+  } = opts
 
   return new S3Client({
     region,
@@ -41,5 +54,17 @@ export function makeS3Client(opts: S3StoreClientOptions): S3Client {
     // this undefined keeps the SDK default for callers that do not presign.
     ...(requestChecksumCalculation ? { requestChecksumCalculation } : {}),
     ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
+    // Not `requestTimeout`: it stops counting at the response headers, so a body
+    // that stalls would still hang. These two also leave a slow transfer alone.
+    ...(idleTimeoutMs || maxSockets
+      ? {
+          requestHandler: {
+            ...(idleTimeoutMs
+              ? { connectionTimeout: idleTimeoutMs, socketTimeout: idleTimeoutMs }
+              : {}),
+            ...(maxSockets ? { httpAgent: { maxSockets }, httpsAgent: { maxSockets } } : {}),
+          },
+        }
+      : {}),
   })
 }

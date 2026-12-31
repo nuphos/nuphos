@@ -2,7 +2,7 @@ import { t } from '../../i18n'
 
 import { runtimeUpdatePresentation } from './runtimeUpdatePresentation'
 
-import type { RuntimeUpdateStatus } from '../../types/team'
+import type { RuntimeUpdateStatus } from '../../types/runtime-update'
 
 export function RuntimeUpdateNotice({
   update,

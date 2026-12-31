@@ -76,6 +76,8 @@ description: "把你维护的服务器添加为全天候在线的电脑，可通
 
 你不需要自己编写服务文件。如果你已经写了一个，请移除它，以免两个同时运行。
 
+服务会保留你上次运行 `nuphos agent` 时 shell 里的代理和证书变量，例如 `HTTPS_PROXY` 和 `NODE_EXTRA_CA_CERTS`。要更改或移除，请再运行一次。请参阅[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline)。
+
 在 Linux 上，用户服务只有在该账号启用 lingering 时才会在开机时启动。当服务器允许不输入密码就能开启时，Nuphos 会自行开启。否则它会打印提醒，这时请运行：
 
 ```bash
@@ -86,9 +88,26 @@ sudo loginctl enable-linger "$USER"
 
 当 `systemctl --user status nuphos-agent` 显示 **active (running)**，或在 macOS 上，重启后服务器在**设置 → 电脑**下的卡片显示其运行环境为**在线**，就说明成功了。
 
+## 自动更新
+
+当 `nuphos agent` 以服务运行时，它会在没有任何 Task 运行时让服务器保持最新：
+包括 Nuphos 本身，以及运行环境所使用、且通过 npm 安装的 Claude Code、Codex、OpenCode 和 Pi CLI。
+用其他方式安装的 CLI 仍由原本的安装方式更新。
+
+更新某个 CLI 只会重启该运行环境，以及在它旁边添加的运行环境。如果安装新版本期间
+有 Task 开始运行，重启会等到它结束。你自己在服务器上（例如通过 SSH）启动的代理会话
+不算 Task。安装失败的版本会在电脑卡片上显示错误，要等到有更新的版本或 Nuphos 重启
+后才会再试。
+
+CLI 版本要发布满 7 天才会自动安装，让有问题的版本有时间撤回。厂商的紧急修复
+也要等这段时间；电脑卡片上的**更新**按钮会立即安装最新版本。
+
+要关闭，请打开电脑的 **⋯** 菜单，选择**设置…**，关闭**自动安装更新**。这也会停止
+Nuphos 更新自身。
+
 ## 在 Docker 中运行
 
-`ghcr.io/nuphos/runtime` 镜像以同样的方式加入你的团队。每个镜像标签都带有一个编程工具，名称在标签的结尾，例如 `0.1.115-claude-code`。当前的标签请见 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器内，Nuphos 以前台方式运行，并由 Docker 的重启策略让它持续运行。
+`ghcr.io/nuphos/runtime` 镜像以同样的方式加入你的团队。每个镜像标签都带有一个编程工具，名称在标签的结尾，例如 `0.1.133-claude-code`。当前的标签请见 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器内，Nuphos 以前台方式运行，并由 Docker 的重启策略让它持续运行。
 
 <Steps>
   <Step title="保存令牌">
@@ -104,18 +123,20 @@ sudo loginctl enable-linger "$USER"
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.115-claude-code
+      ghcr.io/nuphos/runtime:0.1.133-claude-code
     ```
 
     容器会把自己的登录状态保存在 `nuphos-runtime-home` 卷中，所以重启后会自动重新连接。请把令牌留在 `nuphos.env` 中：它只会使用一次，但没有它而启动的容器会忘记自己的登录状态。
 
   </Step>
   <Step title="登录编程工具">
-    当容器出现在**设置 → 电脑**之下，选中它的运行环境图块（例如 **Claude Code**），再选择**登录**，即可从 Nuphos 登录；或者对 Claude Code 选择**使用 Vault 中的 token**（请见[添加运行环境](/zh-Hans/runtimes/overview#添加运行环境)）。因为加入的容器会把每个运行环境的登录信息存放在 `nuphos-runtime-home` 卷中它自己的隔离目录内（Claude Code 为 `CLAUDE_CONFIG_DIR`），所以单纯运行 `docker exec … claude auth login` 会写入容器的默认主目录，并让运行环境保持未登录状态。
+    当容器出现在**设置 → 电脑**之下，在它的卡片上选择 **+**，选择编程工具（例如 **Claude Code**），再按提示登录；或者对 Claude Code 选择**使用 Vault 中的 token**（请见[添加运行环境](/zh-Hans/runtimes/overview#添加运行环境)）。因为加入的容器会把每个运行环境的登录信息存放在 `nuphos-runtime-home` 卷中它自己的隔离目录内（Claude Code 为 `CLAUDE_CONFIG_DIR`），所以单纯运行 `docker exec … claude auth login` 会写入容器的默认主目录，并让运行环境保持未登录状态。
   </Step>
 </Steps>
 
 当容器出现在**设置 → 电脑**之下，且它的运行环境显示**在线**，就说明成功了。如果它没有出现，请运行 `docker logs nuphos-runtime`。
+
+在容器中，**低内存自动保护**默认是关闭的，因为它测量的是整台机器的内存，而不是容器的上限。要开启它，请打开电脑的 **⋯** 菜单并选择**设置…**。
 
 如果你的团队使用自托管的 Nuphos，也请在 `nuphos.env` 中把 `NUPHOS_API_URL` 设为你的后端地址。请见[自托管 Nuphos](/zh-Hans/developers/self-host)。
 

@@ -2,9 +2,13 @@ import Foundation
 
 /// Account operations deliberately do not use the agent transport.
 enum AccountAPI {
-    /// Bump together with the displayed notice and backend AI_CONSENT_VERSION.
-    static let aiConsentVersion = "2026-11-23"
-    struct Consent: Codable { let version: String; let accepted: Bool }
+    static let aiConsentVersion = SharedShareSession.aiConsentVersion
+    struct Consent: Codable {
+        let version: String
+        let accepted: Bool
+        /// Data sharing was turned off, rather than a notice not agreed to yet; nil from an older backend.
+        var declined: Bool?
+    }
     struct SignIn: Decodable { let token: String; let user: NuphosUser }
     struct OK: Decodable { let ok: Bool }
     /// For a 204 reply.
@@ -143,5 +147,10 @@ enum AccountAPI {
         request.timeoutInterval = 10
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         _ = try? await URLSession.shared.data(for: request)
+    }
+
+    /// Best effort: the backend's own usage analytics follows this installation's choice.
+    static func setUsageData(_ send: Bool, deviceID: String, token: String) async {
+        let _: [String: Bool]? = try? await request("usage-data", method: "PUT", token: token, body: ["deviceId": deviceID, "send": send])
     }
 }

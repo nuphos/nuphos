@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
 import { BOT_AVATAR_BACKGROUNDS, FACE_NAME } from '@/lib/agent/bot-avatars'
 import { faceUnavailable } from '@/lib/agent/bot-faces'
 import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
@@ -8,13 +9,13 @@ import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { getReadableConversation, setConversationAvatar, updateBotSelf } from '@/lib/agent/db'
 import { leaveChats, setBotPublic } from '@/lib/agent/db/bot-membership'
+import { titleOf } from '@/lib/agent/title-schema'
 import {
   validateRequestedAgentRuntime,
   validateRequestedRuntimeId,
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
 import { pruneAvatars, storeAvatar } from '@/lib/identity/avatar-upload'
-import { isAgentCredential } from '@/lib/identity/cli-token-access'
 import { avatarBodyLimit } from '@/routes/auth'
 
 import { agent } from './router'
@@ -78,11 +79,11 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
     throw new AppError(400, 'invalid_request', 'Instructions must be at most 8000 characters')
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
   const { instructions } = body.data
+  const saved = await updateBotSelf(sessionId, userId, teamId, { instructions })
 
-  if (!(await updateBotSelf(sessionId, userId, teamId, { instructions })))
-    throw new AppError(404, 'not_found', 'Bot not found')
+  if (!saved) throw new AppError(404, 'not_found', 'Bot not found')
 
-  return c.json({ instructions })
+  return c.json({ instructions: saved.instructions })
 })
 
 const personaBody = z
@@ -174,7 +175,7 @@ const createBotBody = z
     persona: z.enum(BOT_PERSONAS).optional(),
     starter: z.literal('coordinate').optional(),
     locale: z.string().min(2).max(35).optional(),
-    title: z.string().trim().min(1).max(120).optional(),
+    title: titleOf(120).optional(),
     avatar: z.string().regex(FACE_NAME).optional(),
     background: z.enum(BOT_AVATAR_BACKGROUNDS).optional(),
     runtimeId: z.unknown().optional(),
@@ -200,11 +201,10 @@ agent.post('/bots', async (c) => {
 
   // A Bot works on its own, so it starts in full access, as a new chat would set it.
   // That is its person's to give: one a task or agent token makes starts without.
-  const fromAgent = isAgentCredential(c.get('agentRun'), c.get('cliToken'))
-  const fullAccess = !fromAgent
+  const principal = c.get('principal')
 
   // Making a Bot public shares it with the team: that is its person's to choose.
-  if (body.data.public && fromAgent)
+  if (body.data.public && !principal.person)
     throw new AppError(
       403,
       'cli_token_forbidden',
@@ -212,8 +212,9 @@ agent.post('/bots', async (c) => {
     )
 
   return c.json(
-    await createBot(c.get('userId'), teamId, fullAccess, {
+    await createBot(c.get('userId'), teamId, fullAccessFrom(principal), {
       source: { via: 'new_bot' },
+      byAgent: !principal.person,
       onboarding: body.data.onboarding,
       persona: body.data.persona,
       starter: body.data.starter,

@@ -127,15 +127,14 @@ export async function renameAgentDevice(
 export async function insertJoinedAgentDevice(
   userId: string,
   device: AgentDeviceRegistration,
-  credentialHash: string,
+  credential: { credentialHash: string; credentialIssuedAt: Date },
 ): Promise<void> {
   const now = new Date()
 
   await agentDevices().insertOne({
     ...device,
     userId,
-    credentialHash,
-    credentialIssuedAt: now,
+    ...credential,
     createdAt: now,
     updatedAt: now,
   })
@@ -258,14 +257,15 @@ export async function setAgentDeviceBoxSandbox(
   return result.matchedCount > 0
 }
 
-/** vCPUs of the team's Boxes still being ordered: rows without their machine yet. */
-export async function teamOrderingVcpus(teamId: string): Promise<number> {
+/** vCPUs of the team's Boxes being ordered: no machine yet, made after `since` so still answerable. */
+export async function teamOrderingVcpus(teamId: string, since: Date): Promise<number> {
   const rows = await agentDevices()
     .find(
       {
         'box.teamId': teamId,
         'box.provider': { $ne: 'k8s' },
         'box.sandboxId': { $exists: false },
+        createdAt: { $gt: since },
       },
       { projection: { 'box.vcpus': 1 } },
     )

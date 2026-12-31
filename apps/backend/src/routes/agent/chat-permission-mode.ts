@@ -1,5 +1,9 @@
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
+
 import type { AgentChatBody } from './types'
+import type { StartMode } from '@/lib/agent/auto-mode/start-mode'
 import type { AgentConversation } from '@/lib/agent/db'
+import type { Principal } from '@/lib/identity/principal'
 
 /** The turn that starts a conversation, including a row transcript sync created first. */
 export function isFirstTurn(
@@ -24,3 +28,8 @@ export function shouldInitializePermissionMode(
     isFirstTurn(body, conversation)
   )
 }
+
+export const requestedStartMode = (
+  body: Pick<AgentChatBody, 'permissionMode'>,
+  principal: Principal | undefined,
+): StartMode => (body.permissionMode === 'bypass' ? fullAccessFrom(principal) : 'ask')

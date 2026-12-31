@@ -4,6 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, before, mock, test } from 'node:test'
 
+import { isEnvelope } from '../vault/envelope.ts'
+
+import { mockTeamKeys } from './team-keys.test-helper.ts'
+
 let importLocalSession: typeof import('./local-session-import.ts').importLocalSession
 const calls: { method: string; route: string; body: unknown }[] = []
 // Conversations whose import the backend fails.
@@ -30,6 +34,7 @@ before(async () => {
     sessionPath,
     `${JSON.stringify({ type: 'user', message: { role: 'user', content: 'Scale the cluster' } })}\n`,
   )
+  mockTeamKeys()
   mock.module('./http.ts', {
     namedExports: {
       callJson: (method: string, route: string, body: unknown) => {
@@ -52,7 +57,12 @@ after(() => {
   process.env.APPDATA = originalAppData
 })
 
-const args = { teamId: 'team', runtimeId: 'runtime-1', agentRuntime: 'claude-code' as const }
+const args = {
+  teamId: 'team',
+  runtimeId: 'runtime-1',
+  agentRuntime: 'claude-code' as const,
+  permissionMode: 'bypass' as const,
+}
 
 test('refuses an id the session list does not contain', async () => {
   await assert.rejects(
@@ -72,6 +82,7 @@ test('imports a listed session as a new conversation stamped with the runtime', 
   const body = call?.body as {
     runtimeId: string
     agentRuntime: string
+    permissionMode?: string
     baseIndex?: number
     messages: { role: string }[]
   }
@@ -83,12 +94,29 @@ test('imports a listed session as a new conversation stamped with the runtime', 
   )
   assert.equal(body.runtimeId, 'runtime-1')
   assert.equal(body.agentRuntime, 'claude-code')
+  // Without it the backend leaves the new conversation in Auto Mode.
+  assert.equal(body.permissionMode, 'bypass')
   // A fresh conversation must carry the whole transcript, never a windowed tail.
   assert.equal(body.baseIndex, undefined)
   assert.deepEqual(
     body.messages.map((message) => message.role),
     ['user'],
   )
+})
+
+test('an encrypted team imports the history only as ciphertext, its title too', async () => {
+  calls.length = 0
+  await importLocalSession({
+    source: 'claude-code',
+    id: sessionPath,
+    ...args,
+    teamId: 'sealed-team',
+  })
+  const body = calls[0]?.body as { title: string; messages: { parts: { text: string }[] }[] }
+
+  assert.match(body.title, /^sealed-for:name:e2e1\./u)
+  assert.ok(isEnvelope(body.messages[0]!.parts[0]!.text))
+  assert.doesNotMatch(JSON.stringify(body), /Scale the cluster/u)
 })
 
 // Claude Desktop keeps one record per session; a side session names the record
@@ -167,6 +195,13 @@ test('imports a Claude Desktop session with its side sessions nested under it', 
       ['Write the footer', 'Plan the demo site'],
       ['Check the footer links', 'Write the footer'],
     ]),
+  )
+  // Side sessions start in the same mode as the session they came from.
+  assert.deepEqual(
+    calls
+      .filter((call) => call.route.includes('/transcript'))
+      .map((call) => (call.body as { permissionMode?: string }).permissionMode),
+    ['bypass', 'bypass', 'bypass'],
   )
 })
 

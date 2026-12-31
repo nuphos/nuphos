@@ -15,12 +15,15 @@ struct AgentSummaryPanel: View {
     let openSession: (AgentConversation) -> Void
     @Environment(AgentStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openURL) private var openURL
     @State private var questions: OpenQuestions?
     @State private var triggers: [ConversationTrigger] = []
     @State private var triggersFailed = false
     @State private var loading = true
     @State private var showTriggers = false
     @State private var selectedQuestion: BotQuestion?
+    @State private var guestChats: [BotGuestChat] = []
+    @State private var guestChat: BotGuestChat?
 
     private var children: [AgentConversation] { store.tasks(under: session.sessionId, team: session.teamId) }
     private var isBotDetails: Bool { lead != nil }
@@ -29,14 +32,15 @@ struct AgentSummaryPanel: View {
     private var title: LocalizedStringKey { isBotDetails ? "Bot details" : "Task summary" }
     private var pending: [BotQuestion] {
         let ids = Set([session.sessionId] + children.map(\.sessionId))
-        // Needs your input, as the Inbox: a snoozed question waits on nobody till its time (#6646).
-        return questions?.waiting.filter { ids.contains($0.sessionId) } ?? []
+        // Needs your input, less the snoozed, which wait on nobody till their time (#6646). Not the Inbox's
+        // `waiting`: that may list another Task's card for the same computer screen instead of this one's.
+        return questions?.list.filter { ids.contains($0.sessionId) && !$0.request.isSnoozed(at: .now) } ?? []
     }
     private var changes: [SessionResource] {
         session.resources.filter { $0.provider == "github" || $0.provider == "linear" }
     }
     private var background: [SummaryBackgroundWork] {
-        SummaryBackgroundWork.items(session.runtimeObservation?.snapshot)
+        SummaryBackgroundWork.items(session.runtimeObservation?.snapshot, live: session.liveToolOutput)
     }
     private var hasContent: Bool {
         !pending.isEmpty || !changes.isEmpty || !children.isEmpty || !background.isEmpty
@@ -73,11 +77,8 @@ struct AgentSummaryPanel: View {
                     SummaryCard("Background tasks") {
                         ForEach(background) { work in
                             DisclosureGroup {
-                                if !work.output.isEmpty {
-                                    Text(work.output).font(.caption.monospaced()).textSelection(.enabled)
-                                } else {
-                                    Text("Running").foregroundStyle(Theme.body)
-                                }
+                                // The group centers what is narrower than itself.
+                                BackgroundWorkOutput(work: work).frame(maxWidth: .infinity, alignment: .leading)
                             } label: { summaryRow(work.title, subtitle: "Running", icon: "terminal") }
                         }
                     }
@@ -104,6 +105,10 @@ struct AgentSummaryPanel: View {
                             }.buttonStyle(.plain).accessibilityIdentifier("summary.task")
                         }
                     }
+                }
+                // A Bot's details only, and only its owner's: the server answers no one else.
+                if isBotDetails && session.ownsChat && !guestChats.isEmpty {
+                    BotGuestChatsCard(chats: guestChats) { guestChat = $0 }
                 }
                 if !session.downloads.isEmpty {
                     SummaryCard("Files") {
@@ -187,29 +192,15 @@ struct AgentSummaryPanel: View {
                     do { try await Task.sleep(for: .seconds(20)) } catch { return }
                 }
             }
-            // Open while the question is: an answer closes it, and a refused one brings it back with why.
-            .sheet(item: Binding(get: { pending.first { $0.id == selectedQuestion?.id } }, set: { selectedQuestion = $0 })) { question in
-                NavigationStack {
-                    ScrollView {
-                        if let questions {
-                        BotQuestionCard(question: question, showsFrom: question.sessionId != session.sessionId,
-                            onOpen: { selectedQuestion = nil; openQuestion(question) },
-                            teamId: session.teamId, questions: questions,
-                            onAnswer: { answer in Task { await questions.answer(question, with: answer) } },
-                            onDismiss: { Task { await questions.dismiss(question) } })
-                            .padding()
-                        }
-                    }
-                    .navigationTitle("Question")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar(.visible, for: .navigationBar)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button { selectedQuestion = nil } label: { LucideIcon("x") }
-                                .accessibilityLabel("Close question")
-                        }
-                    }
+            .sheet(item: $selectedQuestion) { question in
+                if let questions {
+                    InboxRoundSheet(inbox: questions, round: InboxRound(only: question), openSource: openQuestion,
+                                    inInbox: false, botId: session.sessionId, open: open(link:))
                 }
+            }
+            .sheet(item: $guestChat) { chat in
+                BotGuestChatView(chat: chat, botId: session.sessionId, teamId: session.teamId, token: store.token,
+                                 close: { guestChat = nil }, openLink: open(link:))
             }
             .sheet(isPresented: $showTriggers) {
                 ConversationTriggers(teamId: session.teamId, sessionId: session.sessionId, token: store.token,
@@ -241,6 +232,15 @@ struct AgentSummaryPanel: View {
         else { close() }
     }
 
+    /// Nuphos pages open in the app, as a conversation's links do, with the question and the summary
+    /// closed over them; anything else leaves.
+    private func open(link url: URL) {
+        guard PushNotifications.shared.open(url) else { openURL(url); return }
+        selectedQuestion = nil
+        guestChat = nil
+        close()
+    }
+
     private func refresh(reloadSession: Bool = false) async {
         if reloadSession {
             await Task { await session.revalidate() }.value
@@ -250,6 +250,14 @@ struct AgentSummaryPanel: View {
         guard !Task.isCancelled else { return }
         await session.refreshResources()
         await session.refreshDownloads()
+        if isBotDetails && session.ownsChat {
+            let listed: BotGuestChats? = try? await WorkspaceAPI.request(
+                "agent/conversations/\(session.sessionId)/guest-chats",
+                query: [URLQueryItem(name: "teamId", value: session.teamId)], token: store.token)
+            guard !Task.isCancelled else { return }
+            // A failed read keeps what was listed; the next poll tries again.
+            if let listed { guestChats = listed.chats }
+        }
         guard showsTriggers else { loading = false; return }
         do {
             let result: [ConversationTrigger] = try await WorkspaceAPI.request("agent/triggers", query: [
@@ -293,17 +301,53 @@ struct SummaryCard<Content: View>: View {
     }
 }
 
-private struct SummaryBackgroundWork: Identifiable {
+/// An open row of Background tasks. A view of its own, so a closed row never cuts its output.
+private struct BackgroundWorkOutput: View {
+    let work: SummaryBackgroundWork
+    var body: some View {
+        let shown = work.shown
+        if shown.text.isEmpty {
+            Text("Running").foregroundStyle(Theme.body)
+        } else {
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                if shown.isCut {
+                    Text("Earlier output is hidden.").font(.footnote).foregroundStyle(Theme.body)
+                }
+                Text(shown.text).font(.caption.monospaced()).textSelection(.enabled)
+            }
+        }
+    }
+}
+
+struct SummaryBackgroundWork: Identifiable {
+    /// The most of a command's output a row shows, in UTF-16 units, as on Android.
+    private static let maxShown = 6_000
+
     let id: String
     let title: String
     let output: String
 
-    static func items(_ snapshot: JSONValue?) -> [Self] {
+    /// The end of the output, and whether earlier text is left out. Read from the
+    /// end, so a long output costs no more, and by whole characters.
+    var shown: (text: Substring, isCut: Bool) {
+        var start = output.endIndex
+        var length = 0
+        while start > output.startIndex {
+            let previous = output.index(before: start)
+            length += output[previous].utf16.count
+            guard length <= Self.maxShown else { return (output[start...], true) }
+            start = previous
+        }
+        return (output[...], false)
+    }
+
+    static func items(_ snapshot: JSONValue?, live: LiveToolOutput) -> [Self] {
         let terminals = (snapshot?["tools"]?.arrayValue ?? []).compactMap { tool -> Self? in
             guard let terminal = tool["terminal"], terminal["status"]?.stringValue == "running",
                   let id = tool["id"]?.stringValue else { return nil }
+            let printed = live.text(id)
             return Self(id: id, title: terminal["command"]?.stringValue ?? "Command",
-                        output: terminal["output"]?.stringValue ?? "")
+                        output: printed.isEmpty ? terminal["output"]?.stringValue ?? "" : printed)
         }
         let listed = Set(terminals.map(\.id))
         let tasks = (snapshot?["asyncTasks"]?.objectValue ?? [:]).sorted { $0.key < $1.key }.compactMap { key, task -> Self? in

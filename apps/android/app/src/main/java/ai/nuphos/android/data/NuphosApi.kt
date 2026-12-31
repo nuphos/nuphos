@@ -8,6 +8,8 @@ import ai.nuphos.android.model.ConversationScope
 import ai.nuphos.android.model.CredentialCatalog
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.Team
+import ai.nuphos.android.model.TeamDirectoryEnvelope
+import ai.nuphos.android.model.TeamDirectoryMember
 import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.model.TeamMembersEnvelope
 import ai.nuphos.android.model.TeamsEnvelope
@@ -75,6 +77,10 @@ object NuphosApi {
         return get<TeamMembersEnvelope>("teams/$teamId/members", token, query, timeoutSeconds = 20).members
     }
 
+    /** The team's people with the Bots they may be reached through; a teammate's private Bot is not in it. */
+    suspend fun teamDirectory(token: String, teamId: String): List<TeamDirectoryMember> =
+        get<TeamDirectoryEnvelope>("agent/team-directory", token, listOf("teamId" to teamId), timeoutSeconds = 20).members
+
     suspend fun conversations(
         token: String,
         teamId: String,
@@ -87,9 +93,10 @@ object NuphosApi {
         pendingDecision: Boolean = false,
         includeOnboarding: Boolean = false,
         archived: Boolean = false,
+        timeoutSeconds: Long = 20,
     ): AgentConversationsPage {
         val query = conversationQuery(teamId, cursor, limit, scope, includeArchived, channels, bots, pendingDecision, includeOnboarding, archived)
-        return get("agent/conversations", token, query, timeoutSeconds = 20)
+        return get("agent/conversations", token, query, timeoutSeconds = timeoutSeconds)
     }
 
     fun conversationQuery(
@@ -189,6 +196,22 @@ object NuphosApi {
         timeoutSeconds = 20,
         forbiddenIsUnauthorized = false,
         transport = client,
+    )
+
+    /** The 100 messages before the index [before]: only the messages and the index of the first are set. */
+    suspend fun messagesBefore(token: String, teamId: String, sessionId: String, before: Int): AgentConversationDetail {
+        val page: MessagesPage = get(
+            "agent/conversations/$sessionId/messages", token, listOf("teamId" to teamId, "before" to before.toString()),
+            timeoutSeconds = 20, forbiddenIsUnauthorized = false,
+        )
+        return AgentConversationDetail(messages = page.messages, messagesFirstIndex = page.firstIndex)
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class MessagesPage(
+        @kotlinx.serialization.Serializable(with = ai.nuphos.android.model.ReadableChatMessagesSerializer::class)
+        val messages: List<ai.nuphos.android.model.ChatMessage>,
+        val firstIndex: Int,
     )
 
     /** Same endpoint and team scope as iOS; a denial must not sign out the chat. */

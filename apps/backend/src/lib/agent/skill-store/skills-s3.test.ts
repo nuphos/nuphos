@@ -1,8 +1,12 @@
+import { createServer } from 'node:net'
+
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
 
 import { SkillsS3Client, isSkillsS3Configured } from './skills-s3'
+
+import type { AddressInfo, Socket } from 'node:net'
 
 const saved = { ...config.skillsStore.s3 }
 
@@ -132,3 +136,103 @@ describe('skills store credentials', () => {
     }
   })
 })
+
+test('a storage server that never answers fails the request', async () => {
+  const sockets: Socket[] = []
+  const silent = createServer((socket) => sockets.push(socket))
+
+  await new Promise<void>((done) => silent.listen(0, '127.0.0.1', done))
+  // One attempt, so the test waits for one time limit and not three.
+  const attempts = process.env.AWS_MAX_ATTEMPTS
+
+  process.env.AWS_MAX_ATTEMPTS = '1'
+  try {
+    Object.assign(config.skillsStore.s3, {
+      accessKeyId: 'fake',
+      secretAccessKey: 'fake',
+      endpoint: `http://127.0.0.1:${String((silent.address() as AddressInfo).port)}`,
+    })
+    const listed = SkillsS3Client.fromConfig().listUnderPrefix('teams/t/skills/')
+
+    expect(await listed.catch((error: unknown) => (error as Error).name)).toBe('TimeoutError')
+  } finally {
+    if (attempts === undefined) delete process.env.AWS_MAX_ATTEMPTS
+    else process.env.AWS_MAX_ATTEMPTS = attempts
+    for (const socket of sockets) socket.destroy()
+    silent.close()
+  }
+}, 10_000)
+
+test('an abort signal ends a read that is still receiving data', async () => {
+  // Sends a byte often enough that the idle time limit never applies.
+  const trickle = Bun.serve({
+    port: 0,
+    fetch: () =>
+      new Response(
+        new ReadableStream({
+          async pull(controller) {
+            controller.enqueue(new TextEncoder().encode(' '))
+            await Bun.sleep(100)
+          },
+        }),
+      ),
+  })
+
+  try {
+    Object.assign(config.skillsStore.s3, {
+      accessKeyId: 'fake',
+      secretAccessKey: 'fake',
+      endpoint: `http://127.0.0.1:${String(trickle.port ?? 0)}`,
+    })
+    const store = SkillsS3Client.fromConfig()
+    const reads = [
+      store.listUnderPrefix('teams/t/skills/', AbortSignal.timeout(500)),
+      store.getObjectBody('teams/t/skills/x/SKILL.md', { signal: AbortSignal.timeout(500) }),
+    ]
+
+    expect((await Promise.allSettled(reads)).map((read) => read.status)).toEqual([
+      'rejected',
+      'rejected',
+    ])
+  } finally {
+    await trickle.stop(true)
+  }
+})
+
+test('a conditional write answered late is not retried into a false conflict', async () => {
+  let etag = 'etag-1'
+  let puts = 0
+  // Applies the write at once, then takes longer than the read limit to say so.
+  const slow = Bun.serve({
+    port: 0,
+    async fetch(request) {
+      puts += 1
+      if (request.headers.get('if-match') !== `"${etag}"`) {
+        return new Response('<Error><Code>PreconditionFailed</Code></Error>', { status: 412 })
+      }
+      etag = 'etag-2'
+      await Bun.sleep(6_000)
+
+      return new Response('', { headers: { ETag: `"${etag}"` } })
+    },
+  })
+
+  try {
+    Object.assign(config.skillsStore.s3, {
+      accessKeyId: 'fake',
+      secretAccessKey: 'fake',
+      endpoint: `http://127.0.0.1:${String(slow.port ?? 0)}`,
+    })
+    const written = SkillsS3Client.fromConfig().putObject(
+      'teams/t/skills/x/SKILL.md',
+      Buffer.from('new'),
+      null,
+      { ifMatch: 'etag-1' },
+    )
+
+    expect(await written).toBe('etag-2')
+    expect(puts).toBe(1)
+  } finally {
+    await slow.stop(true)
+  }
+}, 30_000)

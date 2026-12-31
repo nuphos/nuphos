@@ -20,7 +20,7 @@ import {
   contentMatches,
   assertJournalSessionsReadable,
   journalConversationTitle,
-  normalizeRangeTimestamp,
+  normalizeJournalRange,
   unreadableSessionIds,
 } from '@/routes/agent-journal/shared'
 
@@ -28,7 +28,7 @@ import type { JournalDoc } from '@/lib/journal'
 import type { ComplianceExportBundle } from '@/lib/journal/compliance-export'
 import type { SealStateDoc } from '@/lib/journal/sealer'
 import type { AuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 /**
  * Complete compliance evidence export.
@@ -38,8 +38,10 @@ import type { Hono } from 'hono'
  * would break the evidence chain and could make an incomplete export look
  * valid. Limits fail explicitly; this endpoint never silently truncates.
  */
-export function registerAgentJournalExportRoute(agentJournal: Hono<{ Variables: AuthVariables }>) {
-  agentJournal.get('/export', async (c) => {
+export function registerAgentJournalExportRoute(
+  router: Router<'/agent-journal', { Variables: AuthVariables }>,
+) {
+  router.handle('agentJournal.export.list', async (c) => {
     const userId = c.get('userId')
     const scope = c.req.query('scope') === 'team' ? 'team' : 'mine'
     const teamId = await resolveVerifiedTeamId(c, c.req.query('teamId'))
@@ -84,12 +86,8 @@ export function registerAgentJournalExportRoute(agentJournal: Hono<{ Variables: 
       selected.sessionId = { $in: explicitSessionIds }
     }
 
-    const from = normalizeRangeTimestamp('from', c.req.query('from'))
-    const to = normalizeRangeTimestamp('to', c.req.query('to'))
+    const { from, to } = normalizeJournalRange(c.req.query('from'), c.req.query('to'))
 
-    if (from && to && from > to) {
-      throw new AppError(400, 'invalid_request', 'from must be before to')
-    }
     if (explicitSessionIds.length === 0 && (from || to)) {
       selected.ts = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) }
     }

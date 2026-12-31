@@ -30,8 +30,11 @@ nonisolated final class PreviewTransport: URLProtocol, @unchecked Sendable {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let entry = items.reversed().lazy.compactMap { responses["\(key)?\($0.name)=\($0.value ?? "")"] as? [String: Any] }.first
             ?? responses[key] as? [String: Any]
-        let status = entry?["status"] as? Int ?? 404
-        let body = entry?["body"] ?? ["error": ["message": "No preview response for \(key)"]]
+        // Every send first asks whether its team encrypts; a fixture that does not say has none that does.
+        let team = request.httpMethod == "GET" && url.pathComponents.dropLast().last == "teams"
+        let status = entry?["status"] as? Int ?? (team ? 200 : 404)
+        let missing: [String: Any] = team ? [:] : ["error": ["message": "No preview response for \(key)"]]
+        let body = entry?["body"] ?? missing
         // `$FIXTURE_DIR` in a body is the fixture's folder, so a transfer link can name a local image:
         // image views load with their own session, which this transport never sees.
         let json = (try? JSONSerialization.data(withJSONObject: body, options: [.fragmentsAllowed, .withoutEscapingSlashes])) ?? Data()

@@ -14,6 +14,8 @@ struct TransferDownloadGroup: Decodable, Equatable, Sendable {
         let downloadUrl: String?
         /// The link is presigned for minutes; past this it no longer loads.
         var downloadExpiresAt: String? = nil
+        /// In bytes, when the server says.
+        var size: Int? = nil
 
         /// Whether the link is out, or about to be before a card can load it.
         var linkExpired: Bool {
@@ -40,6 +42,13 @@ struct TransferDownloadGroup: Decodable, Equatable, Sendable {
     let files: [File]
 
     var readyFiles: [File] { files.filter { $0.status == "ready" } }
+
+    /// Whether a read failed because the group is gone: past its lifetime it is refused, then
+    /// deleted, and no retry brings it back. A missing chat is a 404 too, so the code decides.
+    static func isGone(_ error: Error) -> Bool {
+        guard case AgentChatAPI.Conflict.other(let code, _, _) = error else { return false }
+        return code == "transfer_expired" || code == "transfer_not_found"
+    }
 
     private enum CodingKeys: String, CodingKey { case groupId, createdAt, expiresAt, files }
 

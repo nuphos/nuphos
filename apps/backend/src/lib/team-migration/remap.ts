@@ -146,17 +146,18 @@ export function remapRecord(
         row.lineageId = ids.user(`lineage:${String(row.lineageId)}`)
         if (row.supersedesId)
           row.supersedesId = ids.object(part, `playbook:${row.supersedesId as string}`)
-        row.capsules = (row.capsules as Record<string, unknown>[]).map((capsule) => ({
-          ...capsule,
-          conversationId: ids.ids.has(`${sessions}:${String(capsule.conversationId)}`)
-            ? ids.ref(sessions, capsule.conversationId)
-            : '',
-          planId: undefined,
-          toolCallIds: [],
-          sourceMemoryIds: undefined,
-          authorUserId: ids.user(String(capsule.authorUserId)),
-          observedAt: new Date(String(capsule.observedAt)),
-        }))
+        // Plan and memory references are not carried over. Set to undefined, they are stored as null.
+        row.capsules = (row.capsules as Record<string, unknown>[]).map(
+          ({ planId: _planId, sourceMemoryIds: _sourceMemoryIds, ...capsule }) => ({
+            ...capsule,
+            conversationId: ids.ids.has(`${sessions}:${String(capsule.conversationId)}`)
+              ? ids.ref(sessions, capsule.conversationId)
+              : '',
+            toolCallIds: [],
+            authorUserId: ids.user(String(capsule.authorUserId)),
+            observedAt: new Date(String(capsule.observedAt)),
+          }),
+        )
       }
       delete row.kind
       break

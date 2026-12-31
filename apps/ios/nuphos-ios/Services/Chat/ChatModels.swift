@@ -36,6 +36,11 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
         self.createdAt = createdAt
     }
 
+    /// Unreadable, or with a sentence in place of a text this device could not decrypt.
+    var isIncomplete: Bool {
+        isUnreadable || (try? JSONEncoder().encode(parts)).map { $0.range(of: Data(TeamText.unreadable.utf8)) != nil } ?? false
+    }
+
     /// The placeholder for an undecodable message at server position `position`.
     static func unreadable(at position: Int) -> ChatMessage {
         var message = ChatMessage(id: "unreadable-message-\(position)", role: .system, parts: [], createdAt: nil)
@@ -49,7 +54,7 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     static func transcriptWindow(_ messages: [ChatMessage], base: Int, full: Bool) -> (messages: [ChatMessage], baseIndex: Int) {
         let lastUser = messages.lastIndex(where: { $0.role == .user }) ?? 0
         let from = full ? 0 : lastUser
-        let start = max(from, (messages.lastIndex(where: \.isUnreadable) ?? -1) + 1)
+        let start = max(from, (messages.lastIndex(where: \.isIncomplete) ?? -1) + 1)
         return (Array(messages[start...]), base + start)
     }
 
@@ -728,6 +733,8 @@ struct TransferUpload: Equatable, Sendable {
     struct File: Equatable, Sendable {
         var fileName: String
         var size: Int?
+        /// Which of the message's own photos this file is a copy of: the message shows that one.
+        var photo: Int?
     }
 
     var groupId: String
@@ -786,5 +793,26 @@ struct TransferUpload: Equatable, Sendable {
                 ])
             }),
         ])))
+    }
+}
+
+extension TransferUpload {
+    /// The files the message does not show itself: what its card draws.
+    var cardFiles: [File] { files.filter { $0.photo == nil } }
+    /// Names of the group's files that the message shows itself, so its card leaves them out.
+    var shownInline: [String] { files.filter { $0.photo != nil }.map(\.fileName) }
+}
+
+/// Names of the photos a message holds. Each stands for one uploaded file of that name.
+struct PhotoNames {
+    private var left: [String?]
+
+    init(_ names: [String?]) { left = names.map { $0?.trimmingCharacters(in: .whitespacesAndNewlines) } }
+
+    /// Which photo the file is, if one of its name is left.
+    mutating func take(_ fileName: String) -> Int? {
+        guard let index = left.firstIndex(of: fileName.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+        left[index] = nil
+        return index
     }
 }

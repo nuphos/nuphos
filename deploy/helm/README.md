@@ -117,7 +117,7 @@ Both voice features are off until their key is set:
 
 ```yaml
 voice:
-  geminiApiKey: <key>   # live voice calls in Desktop; Google bills the key's project
+  geminiApiKey: <key>   # live voice calls in Desktop, iOS and Android; Google bills the key's project
   monthlyMinutes: 600   # optional: call minutes per team per month; empty is unlimited
   openaiApiKey: <key>   # voice input in the mobile apps; OpenAI bills the key's account
 ```

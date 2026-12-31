@@ -23,6 +23,8 @@ export const authPolicies = {
   'auth.email.requestCode.create': { access: 'public', scope: 'none' },
   'auth.email.verifyCode.create': { access: 'public', scope: 'none' },
   'auth.google.signIn.create': { access: 'public', scope: 'none' },
+  'auth.mcpConnections.list': { access: 'user', scope: 'user' },
+  'auth.mcpConnections.delete': { access: 'user', scope: 'user' },
   'auth.me.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'auth.me.update': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'auth.me.avatar.delete': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
@@ -53,5 +55,7 @@ export const authPolicies = {
   'auth.social.device.list': { access: 'public', scope: 'none' },
   'auth.social.device.create': { access: 'public', scope: 'none' },
   'auth.social.login.list': { access: 'public', scope: 'none' },
+  'auth.social.mfa.create': { access: 'public', scope: 'none' },
   'auth.social.session.list': { access: 'public', scope: 'none' },
+  'auth.usageData.put': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
 } as const satisfies PolicyFor<typeof authRoutes>
