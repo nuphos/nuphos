@@ -250,13 +250,28 @@ export const codexAccountBotScenarios: Scenario[] = [
     name: 'a Bot chat names Codex failing to check the ChatGPT account',
     // The fixture fails it on purpose; the backend still logs the agent's error.
     expected: /workspace routing discovery failed/,
-    run: async (page) => {
+    run: async (page, stack) => {
       await page.getByRole('tab', { name: 'Bots' }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
       await page.getByText('Message E2E Bot', { exact: true }).waitFor()
+      const since = new Date().toISOString()
+
       await send(page, 'Check it E2E_CODEX_ROUTING_FAILED E2E_DELIVERY:codex-routing-bot')
       await page.getByText('Couldn’t reply: Codex couldn’t check the ChatGPT account').waitFor()
       await page.screenshot({ path: `${artifacts}/codex-routing-failed-bot-chat.png` })
+      // The wake is queued and tried again: wait until the queue gives up, so its last
+      // failure is logged in this scenario and not in the next one.
+      await until(
+        'the Bot’s wake to be given up',
+        async () =>
+          inDatabase(
+            stack.mongoUri,
+            `const bot = await db.collection('agent_conversations').findOne({ title: 'E2E Bot' })
+            const row = bot && await db.collection('agent_conversations').findOne({ timelineEvents: { $elemMatch: { kind: 'agent_reply_failed', agentId: bot.sessionId, at: { $gt: new Date(process.argv[2]) } } } })
+            console.log(row ? 'yes' : 'no')`,
+            since,
+          ) === 'yes',
+      )
     },
   },
 ]
