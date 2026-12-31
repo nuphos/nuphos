@@ -8,6 +8,9 @@ overrides:
   katex@<0.18.2: ^0.19.1
 
 patchedDependencies:
+  '@novnc/novnc@1.7.0':
+    hash: a1f038b4a938e3450959485b9b7b1e34d497a1b35b43bdccd728b75a12fadee8
+    path: patches/@novnc__novnc@1.7.0.patch
   app-builder-lib@26.15.7:
     hash: 4688f96749e3d76cf27bc535d874470bf264610a331db13644df7715d699acf1
     path: patches/app-builder-lib@26.15.7.patch
@@ -64,7 +67,7 @@ importers:
         version: 3.3.1(@fortawesome/fontawesome-svg-core@7.2.0)(react@19.2.5)
       '@novnc/novnc':
         specifier: 1.7.0
-        version: 1.7.0
+        version: 1.7.0(patch_hash=a1f038b4a938e3450959485b9b7b1e34d497a1b35b43bdccd728b75a12fadee8)
       '@streamdown/cjk':
         specifier: ^1.0.3
         version: 1.0.3(@types/mdast@4.0.4)(micromark-util-types@2.0.2)(micromark@4.0.2)(react@19.2.5)(unified@11.0.5)
@@ -5258,7 +5261,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.1
 
-  '@novnc/novnc@1.7.0': {}
+  '@novnc/novnc@1.7.0(patch_hash=a1f038b4a938e3450959485b9b7b1e34d497a1b35b43bdccd728b75a12fadee8)': {}
 
   '@oxc-project/types@0.139.0': {}
 
