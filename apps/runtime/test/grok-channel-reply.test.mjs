@@ -125,6 +125,8 @@ const own = {}
 rl.on('line', (line) => {
   const m = JSON.parse(line)
   if (['session/new', 'session/load', 'session/resume'].includes(m.method)) {
+    if (m.params?.mcpServers?.some((server) => server.name === 'fail-open'))
+      return out({ id: m.id, error: { code: -32603, message: 'failed to open' } })
     const sessionId = m.params?.sessionId ?? 's' + String(++counter)
     const first = m.params?.mcpServers?.[0]?.name
     if (first) own[sessionId] = first
@@ -235,4 +237,18 @@ test('reopening one Grok session without our tools server clears only its alias'
   assert.match(calls[0].title, /^nuphos-tools-[0-9a-f]{8}__channel_post$/u)
   assert.equal(calls[0].title, calls[0].rawInput.tool_name)
   assert.equal(calls[1].title, 'mcp__nuphos-tools__channel_post')
+})
+
+test('a failed reopen leaves the working session’s channel alias intact', async () => {
+  const failOpen = { type: 'http', name: 'fail-open', url: 'http://127.0.0.1:1', headers: [] }
+  const calls = await sessionPermissionRequests(
+    [
+      { mcpServers: [TOOLS_SERVER] },
+      { method: 'session/load', sessionId: 's1', mcpServers: [TOOLS_SERVER, failOpen] },
+    ],
+    [{ sessionId: 's1', text: '$own__channel_post' }],
+  )
+
+  assert.equal(calls[0].title, 'mcp__nuphos-tools__channel_post')
+  assert.deepEqual(calls[0].rawInput, { channelId: 'c1' })
 })
