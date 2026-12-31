@@ -238,6 +238,26 @@ test('a started turn that hits a usage limit reports incomplete execution once',
   expect(noticeText()).toContain('Handed back: PR is green')
 })
 
+test('a sealed failure is named as its target’s in the notice to the sender', async () => {
+  const sealed = `e2e1.1.${'A'.repeat(80)}`
+
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      if (args.sessionId === 'target') throw new OpenAbRpcError(`Internal error: ${sealed}`, -32603)
+
+      return { status: 'completed' }
+    },
+  })
+
+  const { run } = await startThreadTurn(data)
+
+  await expect(run).rejects.toThrow(sealed)
+  await settle()
+  expect(noticeText()).toContain(`sealed-for:target:${sealed}`)
+})
+
 // Every caller of startConversationTurn logs what its run rejects with; only a person can
 // sign in again, so that is not an error to page on.
 for (const [name, refused] of [

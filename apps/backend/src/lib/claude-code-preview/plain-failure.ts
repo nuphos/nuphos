@@ -1,5 +1,15 @@
 import { AppError } from '@/lib/errors'
 
+import {
+  AGENT_CLI_UNSTARTABLE,
+  CODEX_ACCOUNT_UNCHECKED,
+  COMPACTION_THRASH,
+  CONTEXT_TOO_LONG,
+  HISTORY_BEYOND_COMPACTION,
+  MODEL_UNAVAILABLE,
+  OPENCODE_START_COLLISION,
+  PROVIDER_UNREACHABLE,
+} from './failure-words'
 import { runtimeProductStateMessage, turnFailureCause } from './openab-acp-errors'
 
 export const CONTEXT_TOO_LONG_MESSAGE =
@@ -18,62 +28,6 @@ const CODEX_ACCOUNT_UNCHECKED_MESSAGE =
   "Codex couldn't check your ChatGPT account. Resend your message. If it keeps failing, check this computer's network, proxy or VPN, and whether Codex works there on its own."
 const OPENCODE_START_COLLISION_MESSAGE =
   "OpenCode couldn't start, usually because several OpenCode sessions on this computer started at once and collided while preparing its local data. Resend your message; it usually works the second time. If it keeps failing, update OpenCode on that computer or switch this Bot to another runtime."
-
-/**
- * How each provider words a prompt over its model's context, through any adapter. DeepSeek
- * caps a request's text at 8 MB, which a long conversation can reach before its token limit, and
- * the agent's CLI gives up when even compacting the history would not fit.
- */
-const CONTEXT_TOO_LONG =
-  /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|too large to compact/iu
-/** The agent's CLI giving up on compaction: its session cannot take another prompt. */
-const HISTORY_BEYOND_COMPACTION = /too large to compact/iu
-/**
- * How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI;
- * OpenCode Go's region block (`This model is not available in your country`, relayed by
- * OpenCode with no status and by Codex as a 403 RegionError); MiniMax's code 2013 (`unknown
- * model 'gpt-…'`); and a model outside an OpenCode Go plan (`Model gpt-… isn't included in
- * OpenCode Go`, also through the CC Switch proxy).
- */
-const MODEL_UNAVAILABLE =
-  /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist|\bThis model is not available in your country\b|\bunknown model '[^'\n]+'|\bModel \S+ isn['’]t included in\b/iu
-/**
- * The agent's CLI could not connect to its provider's API: Claude Code's `Unable to connect to
- * API (<code>)`, its `Connection refused — … (ECONNREFUSED)`, or OpenCode's
- * `Cannot connect to API: <code>: …` for a TLS failure, a refusal, a reset or a timeout, which the
- * computer's own network, proxy, VPN or base URL causes. Codex says `workspace routing
- * discovery timed out` when ChatGPT does not answer it in time.
- */
-const PROVIDER_UNREACHABLE =
-  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]*\(ECONNREFUSED|workspace routing discovery timed out)\b/u
-/**
- * Codex could not look up the ChatGPT account before the turn. It drops the reason: ChatGPT may
- * be unreachable or may have refused the request, so this is neither PROVIDER_UNREACHABLE nor a
- * sign-in to renew.
- */
-const CODEX_ACCOUNT_UNCHECKED = /\bworkspace routing discovery failed\b/u
-/**
- * Node's refusal to start the agent's CLI: missing, not executable, not a program (npm's
- * placeholder claude.exe before its postinstall ran, which Windows reports as UNKNOWN), or a
- * Windows .cmd spawned without a shell. Node names the path when it has one, npm's `codex`
- * wrapper names the platform package it cannot find, and the Claude Agent SDK checks the file
- * before it spawns; another program an agent spawns is not its CLI.
- */
-const AGENT_CLI_UNSTARTABLE =
-  /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
-/**
- * Claude Code giving up after three compactions that refilled at once. Its own advice names
- * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which the backend sets and the user cannot.
- */
-const COMPACTION_THRASH = /\bAutocompact is thrashing\b/u
-/**
- * OpenCode 2.x's `opencode acp` when the server it starts first exits before it is ready. Its
- * stderr, the real cause, is dropped; the usual one is several OpenCode processes on one data
- * directory racing its database migration on their first start after an update, which a
- * resend gets past. Unlike a CLI that cannot start, the install is not broken, so this is not
- * a lasting setup failure.
- */
-const OPENCODE_START_COLLISION = /\bStandalone server exited before reporting readiness\b/u
 
 /** The sentence for each failure the user's own setup caused. */
 export const USER_SETUP_MESSAGE = {

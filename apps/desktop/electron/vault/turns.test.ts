@@ -1366,9 +1366,106 @@ test('of any other update only what the server reads leaves', async () => {
           codex: { threadStatus: { type: 'idle' }, error: { willRetry: true } },
         },
       },
-      { sessionUpdate: 'usage_update', used: 5, size: 9 },
+      { sessionUpdate: 'usage_update' },
     ].map(session),
   )
+})
+
+test('settings, usage, an interruption and a steer leave with only what is read of them', async () => {
+  const { out, reply, ask } = setup()
+  const extra = { note: 'Ask Mateo', _meta: { preview: 'Ask Mateo' } }
+  const option = { id: 'model', category: 'model', name: 'Model', currentValue: 'a' }
+  const tokens = { inputTokens: 3, outputTokens: 4 }
+  const updates = [
+    {
+      sessionUpdate: 'config_option_update',
+      configOptions: [{ ...option, options: [{ value: 'a', name: 'A' }] }],
+    },
+    {
+      sessionUpdate: 'turn_usage',
+      stopReason: 'end_turn',
+      usage: tokens,
+      quota: { model_usage: [{ model: 'a', token_count: tokens }] },
+    },
+    { sessionUpdate: 'openab_session_interrupted', reason: 'agent_exited', message: 'Ask Mateo' },
+    { sessionUpdate: 'steering_message', id: 'm', text: 'Ask Mateo' },
+  ]
+
+  await ask(prompt(seal('go')))
+  for (const one of updates) reply(session({ ...one, ...extra }))
+  reply(
+    session({
+      sessionUpdate: 'usage_update',
+      used: 5,
+      _meta: { '_claude/origin': { kind: 'task', note: 'Ask Mateo' } },
+    }),
+  )
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  assert.deepEqual(
+    reopen(out),
+    [
+      ...updates,
+      { sessionUpdate: 'usage_update', _meta: { '_claude/origin': { kind: 'task' } } },
+    ].map(session),
+  )
+})
+
+const FAILURE = {
+  code: -32603,
+  message: '**Internal Error** (code: -32603)\nInternal error: Prompt is too long: Ask Mateo',
+  data: { code: -32603, kind: 'agent', message: 'Prompt is too long: Ask Mateo' },
+}
+
+test('a failed turn leaves with only the words it is told by readable', async () => {
+  const { out, reply, ask } = setup()
+  const details = { ...FAILURE.data, details: 'Ask Mateo' }
+  const error = { ...FAILURE, data: details }
+
+  await ask(prompt(seal('go')))
+  reply(
+    session({
+      sessionUpdate: 'runtime_state',
+      snapshot: { state: 'idle', lastOutcome: { requestId: 1, error } },
+    }),
+  )
+  await ask({ id: 2, method: '_openab/session/state', params: { sessionId: 's1' } })
+  reply({ jsonrpc: '2.0', id: 2, result: { state: 'idle', lastOutcome: { requestId: 1, error } } })
+  await ask({
+    id: 3,
+    method: '_openab/session/steer',
+    params: { sessionId: 's1', prompt: [{ type: 'text', text: seal('steer') }] },
+  })
+  reply({ jsonrpc: '2.0', id: 3, error })
+  reply({ jsonrpc: '2.0', id: 1, error })
+
+  const said = JSON.stringify(out)
+
+  assert.equal(out.length, 4)
+  assert.doesNotMatch(said, WORDS)
+  assert.equal(said.match(/Prompt is too long/g)?.length, 8, 'the server reads this of each')
+  const state = { state: 'idle', lastOutcome: { error: FAILURE } }
+
+  const whole = said.replace(/e2e1\.1\.[\w-]+/g, open)
+
+  assert.deepEqual(JSON.parse(whole), [
+    session({ sessionUpdate: 'runtime_state', snapshot: state }),
+    { jsonrpc: '2.0', id: 2, result: state },
+    { jsonrpc: '2.0', id: 3, error: FAILURE },
+    { jsonrpc: '2.0', id: 1, error: FAILURE },
+  ])
+})
+
+test('the runtime’s own refusal of a turn leaves as it is', async () => {
+  const { out, reply, ask } = setup()
+  const refused = {
+    jsonrpc: '2.0',
+    id: 1,
+    error: { code: -32005, message: 'Session busy: a prompt is already in progress' },
+  }
+
+  await ask(prompt(seal('go')))
+  reply(refused)
+  assert.deepEqual(out, [refused])
 })
 
 test('a runtime state leaves with its plan step and terminal output sealed', async () => {
