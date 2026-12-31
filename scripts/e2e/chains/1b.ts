@@ -8,6 +8,7 @@ import { chain } from '../chain.ts'
 import { computersEntryScenarios } from '../computers-entry-scenarios.ts'
 import { customProviderScenarios } from '../custom-provider-scenarios.ts'
 import { customRuntimeScenarios } from '../custom-runtime-scenarios.ts'
+import { dashboardRetirementScenario } from '../dashboard-retirement-scenario.ts'
 import { dashboardScenarios } from '../dashboard-scenarios.ts'
 import { dashboardUiScenarios } from '../dashboard-ui-scenarios.ts'
 import { deleteTeamStepUpScenario } from '../delete-team-step-up-scenario.ts'
@@ -64,7 +65,8 @@ chain('1b', [
   ...computersEntryScenarios,
   // It removes a member from the team.
   ...dashboardScenarios,
-  // Right after the one above: it opens the dashboards that scenario leaves behind.
+  dashboardRetirementScenario,
+  // It opens the dashboards the two above leave behind.
   ...dashboardUiScenarios,
   // Right after the one above, which leaves the app in another team: it switches back.
   ...teamSwitchTasksScenarios,

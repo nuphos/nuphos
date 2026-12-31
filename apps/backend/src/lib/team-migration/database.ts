@@ -15,7 +15,7 @@ import {
   agentInstructions,
   teamHomeLayouts,
 } from '@/models'
-import { serializeDashboard } from '@/routes/dashboards/serialize'
+import { portableDashboard } from '@/routes/dashboards/serialize'
 
 import { portableSchemas } from './format'
 import { personalDashboardIds } from './personal-dashboards'
@@ -254,16 +254,7 @@ export async function writeDatabase(
     'work/dashboards.ndjson',
     // Personal dashboards are their creator's, not the team's: they stay behind.
     nuphosDashboards().find({ teamId: teamObjectId, visibility: { $ne: 'personal' } }, { session }),
-    (row) => {
-      const {
-        nextRefreshAt: _next,
-        lastScheduledRefreshAt: _last,
-        visibility: _visibility,
-        ...portable
-      } = serializeDashboard(row)
-
-      return portable
-    },
+    portableDashboard,
   )
   await writeRows(
     archive,

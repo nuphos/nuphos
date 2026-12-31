@@ -9,7 +9,7 @@ import type { TeamAuthVariables } from '@/middleware/auth'
 import type { DashboardPanel, DashboardVisibility, NuphosDashboard } from '@/models'
 import type { ObjectId } from 'mongodb'
 
-export const WRITE_ROLES = 'Requires one of: ADMINISTRATOR, EDITOR'
+const WRITE_ROLES = 'Requires one of: ADMINISTRATOR, EDITOR'
 
 /** The member asking, as the visibility rules read them. */
 export function viewerOf(c: {

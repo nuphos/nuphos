@@ -138,3 +138,17 @@ export function serializePanel(
     updatedAt: doc.updatedAt.toISOString(),
   }
 }
+
+/** A dashboard as a team archive carries it. */
+export function portableDashboard(row: NuphosDashboard) {
+  const {
+    nextRefreshAt: _next,
+    lastScheduledRefreshAt: _last,
+    visibility: _visibility,
+    // Boards are not archived, so an imported copy is an ordinary, editable dashboard.
+    convertedAt: _converted,
+    ...portable
+  } = serializeDashboard(row)
+
+  return portable
+}

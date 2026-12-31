@@ -8,6 +8,7 @@ import { createRouter } from '@/routes/registry/router'
 
 import { registerDashboardAlertRoutes } from './alerts'
 import { registerDashboardRoutes } from './dashboards'
+import { registerDashboardExecutionRoutes } from './execution'
 import { registerDashboardPanelRoutes } from './panels'
 
 import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
@@ -105,6 +106,7 @@ const router = createRouter('/teams/:teamId/dashboards', app)
 registerDashboardRoutes(router, 'dashboards')
 registerDashboardPanelRoutes(router, 'dashboards')
 registerDashboardAlertRoutes(router, 'dashboards')
+registerDashboardExecutionRoutes(router, 'dashboards')
 
 type Who = { user: string; role: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' }
 const member = (role: Who['role']): Who => ({ user: new ObjectId().toHexString(), role })
@@ -298,6 +300,34 @@ describe('retirement', () => {
 
     expect(panel.status).toBe(409)
     expect(rowsOf('cost_dashboards')).toContain(shared)
+  })
+
+  test.each([
+    ['PUT', '/panels/:panel', { title: 'Renamed' }],
+    ['DELETE', '/panels/:panel', undefined],
+    ['POST', '/panels/:panel/execute', {}],
+    ['POST', '/refresh', {}],
+    [
+      'PUT',
+      '/panels/:panel/alert',
+      {
+        enabled: true,
+        metric: { extract: 'scalar' },
+        condition: { op: 'gt', threshold: 1 },
+        channels: [{ type: 'slack', channelId: 'C1' }],
+      },
+    ],
+    ['DELETE', '/panels/:panel/alert', undefined],
+  ])('a converted dashboard refuses %s %s', async (method, path, body) => {
+    Object.assign(shared, { convertedAt: new Date('2026-12-30T00:00:00Z') })
+    const res = await call(
+      owner,
+      method,
+      `/${shared._id.toHexString()}${path.replace(':panel', panelId.toHexString())}`,
+      body,
+    )
+
+    expect(res.status).toBe(409)
   })
 })
 
