@@ -38,9 +38,9 @@ Nuphos uses OIDC workload identity federation here (like AWS/Tencent): the custo
 
 ## Calling ARM
 
-The token is a standard `management.azure.com` bearer. The sandbox runtime
-pre-installs `az`; prefer `az rest` for ARM requests and use raw `curl` when you
-need exact control over headers or response handling:
+The token is a standard `management.azure.com` bearer. Call ARM with `curl` and
+pass the header on stdin (`-H @-`), which keeps the token out of command
+arguments:
 
 ```bash
 # Which subscription/tenant is this token for?
@@ -54,12 +54,6 @@ printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN" | curl -sS -H @- \
 # List AKS clusters (prefer the Nuphos route above unless you need raw ARM)
 printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN" | curl -sS -H @- \
   "https://management.azure.com/subscriptions/$AZURE_SUBSCRIPTION_ID/providers/Microsoft.ContainerService/managedClusters?api-version=2024-05-01"
-```
-
-```bash
-az rest --method get \
-  --url "https://management.azure.com/subscriptions/$AZURE_SUBSCRIPTION_ID/resourcegroups?api-version=2021-04-01" \
-  --headers "Authorization=Bearer $AZURE_ACCESS_TOKEN"
 ```
 
 Always confirm which subscription you are about to operate on, and tell the user before doing anything mutating.
