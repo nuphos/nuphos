@@ -157,6 +157,7 @@ export function BoxRow({
       <DeskArt model={deskModel(device)} on={!away && !dim}>
         <DeskReadings device={device} metricsStatus={restart ? 'connecting' : metricsStatus} />
         <DeskAgents
+          teamId={teamId}
           device={device}
           agents={agents}
           starting={settingUp || restart !== undefined}

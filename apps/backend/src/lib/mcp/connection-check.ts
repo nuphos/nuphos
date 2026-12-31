@@ -78,7 +78,7 @@ async function offersBrowserSignIn(url: string): Promise<boolean> {
   )
 }
 
-/** Reads the tool list with the stored headers, exactly as a conversation would. */
+/** Reads the tool list with the stored headers. */
 export async function checkMcpServerConnection(
   server: TeamMcpServer,
   staticHeadersAllowed: boolean,

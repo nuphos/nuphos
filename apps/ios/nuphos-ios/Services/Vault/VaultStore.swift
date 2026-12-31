@@ -109,6 +109,13 @@ final class VaultStore {
         await load()
     }
 
+    /// Why this phone cannot open an item, as the list stands; nil when it can.
+    func refusal(_ name: String) -> String? {
+        guard canOpenItems, let mine else { return String(localized: "Approve this device from a device already in your Vault first.") }
+        guard let item = items.first(where: { $0.name == name }), !item.deviceIds.contains(mine.deviceId) else { return nil }
+        return String(localized: "This item is not shared with this device.")
+    }
+
     /// An item's value and the `updatedAt` it was read at.
     func read(_ name: String) async throws -> (value: String, seen: String) {
         guard canOpenItems, let mine else { throw Failure(String(localized: "Approve this device from a device already in your Vault first.")) }

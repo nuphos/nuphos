@@ -130,3 +130,24 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
     { providers: [], instanceIds: [] },
   )
 })
+
+test('watchRefreshTargets re-probes agents and instances that leave the host provider unused', () => {
+  const signedIn = { installed: true as const, path: '/bin/claude', loggedIn: true }
+  const added = { instanceId: 'own-key', provider: 'claude-code', online: true, cli: signedIn }
+  const state = runtimeState({ 'claude-code': { online: true, cli: signedIn } }, [
+    { ...added, available: true, adopted: true } as NonNullable<
+      LocalRuntimeState['instances']
+    >[number],
+  ])
+  const claudeOnly = { ANTHROPIC_API_KEY: 'host-key' }
+
+  assert.deepEqual(watchRefreshTargets(state, claudeOnly), {
+    providers: ['claude-code'],
+    instanceIds: ['own-key'],
+  })
+  // Without a host provider, or once the agent uses it, there is nothing to watch.
+  assert.deepEqual(watchRefreshTargets(state), { providers: [], instanceIds: [] })
+  state.agents['claude-code'].cli = { ...signedIn, customProvider: 'Anthropic API' }
+  state.instances![0]!.cli = { ...signedIn, customProvider: 'Anthropic API' }
+  assert.deepEqual(watchRefreshTargets(state, claudeOnly), { providers: [], instanceIds: [] })
+})

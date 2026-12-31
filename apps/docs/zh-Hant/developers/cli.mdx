@@ -183,6 +183,12 @@ sudo loginctl enable-linger "$USER"
 
 若要停止服務，在 Linux 上執行 `systemctl --user disable --now nuphos-agent`，在 macOS 上則執行 `nuphos agent` 印出的 `launchctl bootout` 指令。新增執行環境與共享電腦的方式，請見[執行環境與電腦](/zh-Hant/runtimes/overview)。
 
+要從其他裝置為這台電腦新增[自訂 ACP](/zh-Hant/agent/custom-acp#從其他裝置新增) 程式，請先以執行 `nuphos agent` 的使用者身分在這裡允許：
+
+```bash
+nuphos agent --allow-custom-acp on   # 改用 off 可再次關閉
+```
+
 ## 指令
 
 **任務**

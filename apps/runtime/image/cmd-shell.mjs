@@ -14,9 +14,12 @@ const quoted = (value) => `"${value.replaceAll('"', '\\"')}"`
  * For the paths and flags this runtime builds itself, not for anything a user or a remote
  * caller supplies: a quoted argument still goes through cmd.exe, which expands `%VAR%` and
  * reads a backslash before the closing quote as escaping it.
+ *
+ * Only Windows has cmd.exe: elsewhere a `.cmd` is a program like any other, and a shell
+ * there would read these quotes by other rules.
  */
-export function cmdShell(file, args = []) {
-  if (!file.endsWith('.cmd')) return { file, args, shell: false }
+export function cmdShell(file, args = [], platform = process.platform) {
+  if (platform !== 'win32' || !file.endsWith('.cmd')) return { file, args, shell: false }
 
   return { file: quoted(file), args: args.map(quoted), shell: true }
 }

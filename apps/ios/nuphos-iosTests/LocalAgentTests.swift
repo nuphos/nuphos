@@ -23,6 +23,7 @@ enum LocalAgentTests {
         tintsUsageFromEightyAndNinetyFive()
         saysWhenUsageResets()
         namesTheFamilyAntigravityMeters()
+        showsTheFamilyTheModelDrawsOn()
         neverWrapsUsageInsideTheTime()
         print("Local agents passed")
     }
@@ -241,6 +242,27 @@ enum LocalAgentTests {
         // Every other runtime, and a backend that names no provider, reads as before.
         #expect(family("claude-code", [("Weekly · Opus", 60)]) == nil && family("opencode", [("Free credit", 60)]) == nil)
         #expect(family(nil, [("Gemini · Weekly", 60)]) == nil)
+    }
+
+    /// #9378: one family running out does not stop the other, so it does not hide it either.
+    private static func showsTheFamilyTheModelDrawsOn() {
+        func quota(gemini: Int, others: Int, provider: String = "antigravity") -> RuntimeQuota {
+            let windows = [("gemini-5h", "Gemini · 5-hour", gemini), ("gemini-weekly", "Gemini · Weekly", 1),
+                           ("3p-5h", "Claude & GPT · 5-hour", 2), ("3p-weekly", "Claude & GPT · Weekly", others)]
+            let body: [String: Any] = ["runtimeId": "rt", "provider": provider, "available": true,
+                                       "windows": windows.map { ["id": $0.0, "label": $0.1, "usedPercent": $0.2] }]
+            return try! JSONDecoder().decode(RuntimeQuota.self, from: JSONSerialization.data(withJSONObject: body))
+        }
+        func shown(_ quota: RuntimeQuota) -> String { "\(quota.tightestFamily ?? "") \(quota.tightest?.leftPercent ?? -1)" }
+        #expect(shown(quota(gemini: 15, others: 100).withMostLeft) == "Gemini 85")
+        #expect(shown(quota(gemini: 38, others: 12).withMostLeft) == "Claude & GPT 88")
+        #expect(shown(quota(gemini: 100, others: 100).withMostLeft) == "Gemini 0")
+        let spent = quota(gemini: 15, others: 100)
+        #expect(shown(spent.forModel("Gemini 4 Argon")) == "Gemini 85")
+        for model in ["claude-sonnet-4-6", "gpt-oss-120b"] { #expect(shown(spent.forModel(model)) == "Claude & GPT 0", "\(model)") }
+        for model in [nil, "", "default"] { #expect(shown(spent.forModel(model)) == "Claude & GPT 0", "\(model ?? "nil")") }
+        let other = quota(gemini: 15, others: 100, provider: "opencode")
+        #expect(other.forModel("gemini-3-flash").windows.count == 4 && other.withMostLeft.windows.count == 4)
     }
 
     /// #8195: at every width that fits the time, no line breaks inside it, in the words of each language.

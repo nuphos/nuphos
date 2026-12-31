@@ -4,6 +4,7 @@
 //! this CLI release, fetched on first use and run on the user's own Node, or
 //! on Node.js 22 fetched from nodejs.org when the computer has no new enough one.
 
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -44,6 +45,31 @@ pub(crate) fn agent_home() -> Result<PathBuf> {
 /// it is still valid; this only decides whether to sign in first.
 pub fn joined() -> bool {
     agent_home().is_ok_and(|dir| dir.join("device-credential.json").is_file())
+}
+
+/// Sets whether the computer's owner may add a Custom ACP from another device, and says what that
+/// means. The host in `home` watches the file (custom-agent-request.ts), so it needs no restart.
+pub fn allow_custom_acp(home: &Path, allow: bool) -> Result<&'static str> {
+    // Without one, this is not where the agents of this computer run from.
+    if !home.join("device-identity.json").is_file() && !home.join("device-credential.json").is_file() {
+        bail!("no `nuphos agent` has run from {}; run this as the user who runs it", home.display());
+    }
+    let file = home.join("custom-agent-remote");
+    let set = match allow {
+        true => std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&file).map(drop),
+        false => std::fs::remove_file(&file),
+    };
+    use std::io::ErrorKind::{AlreadyExists, NotFound};
+    match set {
+        Err(error) if !matches!((allow, error.kind()), (true, AlreadyExists) | (false, NotFound)) => {
+            Err(error).with_context(|| format!("could not change {}", file.display()))
+        }
+        _ if allow => Ok("The owner of this computer can now add a Custom ACP to it from another of their devices.\n\
+             It is a program they choose, and it runs here as this user, with this user's files and sign-ins.\n\
+             Turn this off with `nuphos agent --allow-custom-acp off`."),
+        _ => Ok("A Custom ACP can no longer be added to this computer from another device.\n\
+             One added earlier stays until its owner removes it in Nuphos."),
+    }
 }
 
 /// Replaces this process with the host, so Ctrl-C reaches it directly and
@@ -222,7 +248,7 @@ fn unpack(archive: &[u8], expected: &str, asset: &str, root: &Path, dir: &Path, 
 mod tests {
     use sha2::{Digest, Sha256};
 
-    use super::{fetched_node, node_asset, unpack};
+    use super::{allow_custom_acp, fetched_node, node_asset, unpack};
 
     const SUMS: &str = "\
 1111  node-v22.21.1-darwin-arm64.tar.gz
@@ -232,6 +258,25 @@ mod tests {
 5555  node-v22.21.1-linux-x64-musl.tar.gz
 6666  node-v22.21.1-win-x64.zip
 ";
+
+    #[test]
+    fn allows_a_custom_acp_only_where_the_agents_run_from() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = std::env::temp_dir().join(format!("nuphos-custom-acp-test-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let file = home.join("custom-agent-remote");
+        assert!(allow_custom_acp(&home, true).is_err());
+        assert!(!file.exists());
+        std::fs::write(home.join("device-identity.json"), "{}").unwrap();
+        for allow in [true, true, false, false] {
+            allow_custom_acp(&home, allow).unwrap();
+            assert_eq!(file.exists(), allow);
+            if allow {
+                assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+            }
+        }
+        std::fs::remove_dir_all(&home).unwrap();
+    }
 
     #[test]
     fn picks_this_platforms_tar_gz() {

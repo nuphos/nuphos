@@ -10,7 +10,8 @@ import { toast } from '../../components/ui/toast'
 import { useTeamMemberList } from '../../hooks/useTeamMemberList'
 import { t } from '../../i18n'
 
-import { badge, vaultCard } from './VaultDevices'
+import { badge } from './styles'
+import { vaultCard } from './VaultDevices'
 
 import type { TeamKeyRecipient, TeamKeyStatus, VaultStatus } from '../../types/vault'
 import type { ReactNode } from 'react'

@@ -7,17 +7,9 @@ import { logError, logEvent } from '@/lib/observability'
 import { personalCustomMcpToken } from '@/lib/personal-credentials/custom-mcp-oauth-store'
 import { withAllExpanded } from '@/routes/agent/credential-access'
 
-import {
-  ANTIGRAVITY_DECLARATION_BUDGET,
-  ANTIGRAVITY_NUPHOS_RESERVE,
-  customDeclarationFits,
-  declarationBytes,
-} from './declaration-budget'
-import { listRemoteMcpDeclaration, mcpListFailure } from './remote-declaration'
 import { canUseStaticHeaders, resolveServerHeaders } from './server-headers'
 import { mcpServerUrlReason, reservedMcpServerName, teamMcpServers } from './team-servers'
 
-import type { McpToolDeclaration } from './declaration-budget'
 import type { ResolveCustomMcpOAuthToken } from './server-headers'
 import type { TeamMcpServer } from './team-servers'
 import type { AcpHttpMcpServer } from '@/lib/claude-code-preview/openab-acp-session'
@@ -33,8 +25,6 @@ export type PreviewSessionAccess = {
   runtimeEnv?: Record<string, string>
 }
 
-type Declaration = { tools: McpToolDeclaration[]; instructions: string }
-
 export type CustomMcpProxyTarget = {
   /** Backend mount prefix ending in `/mcp-servers` (e.g. `${mount}/mcp-servers`). */
   baseUrl: string
@@ -45,8 +35,6 @@ export type CustomMcpProxyTarget = {
 export type AssembleMcpServersArgs = {
   selectedIds: readonly string[]
   servers: readonly TeamMcpServer[]
-  /** Antigravity is the runtime that drops tools past the shared budget with no error. */
-  agentRuntime?: string
   /**
    * When set, hand the runtime a backend proxy URL and the conversation bearer
    * instead of the upstream URL and decrypted secrets. Every proxied request
@@ -58,12 +46,6 @@ export type AssembleMcpServersArgs = {
   staticHeadersAllowed: boolean
   /** Classifies the host the way a dial would. Defaults to `resolvePublicTarget`. */
   checkEgress?: (url: string) => Promise<void>
-  /** Reads the server's tool declaration. Defaults to a streamable-HTTP `tools/list`. */
-  listDeclaration?: (input: {
-    url: string
-    headers: { name: string; value: string }[]
-    maxBytes?: number
-  }) => Promise<Declaration>
   log?: (fields: Record<string, unknown>) => void
 }
 
@@ -111,48 +93,6 @@ function egressNotice(name: string, err: unknown): string {
   return `${name} was not added: ${reason}`
 }
 
-function sizeNotice(name: string, bytes: number): string {
-  return (
-    `${name} was not added: its tool declaration is ${String(bytes)} bytes, which would exceed ` +
-    `Antigravity's ${String(ANTIGRAVITY_DECLARATION_BUDGET)}-byte MCP budget and drop other tools with no error.`
-  )
-}
-
-function unreadNotice(name: string, err: unknown): string {
-  return (
-    `${name} was not added: its tool list could not be read: ${mcpListFailure(err)}. ` +
-    'Antigravity drops tools that do not fit its budget, with no error, so an unread server is left out.'
-  )
-}
-
-type ListDeclaration = NonNullable<AssembleMcpServersArgs['listDeclaration']>
-
-// Antigravity shares one declaration budget across every MCP server (#4148). A server
-// that does not fit is omitted; attaching it would drop other tools with no error.
-async function antigravityRoom(
-  server: TeamMcpServer,
-  headers: { name: string; value: string }[],
-  used: number,
-  listDeclaration: ListDeclaration,
-): Promise<{ notice?: string; used: number }> {
-  let declared: Declaration
-
-  try {
-    declared = await listDeclaration({
-      url: server.url,
-      headers,
-      maxBytes: ANTIGRAVITY_DECLARATION_BUDGET - used,
-    })
-  } catch (err) {
-    return { used, notice: unreadNotice(server.name, err) }
-  }
-  const bytes = declarationBytes(declared.tools, declared.instructions)
-
-  if (!customDeclarationFits(used, bytes)) return { used, notice: sizeNotice(server.name, bytes) }
-
-  return { used: used + bytes }
-}
-
 /**
  * Selected servers as ACP HTTP entries, in selection order.
  *
@@ -161,22 +101,15 @@ async function antigravityRoom(
  * When `proxy` is set (always in `previewSessionAccess`), the runtime receives a backend
  * proxy URL and the conversation bearer rather than the upstream URL and decrypted
  * headers; the backend injects the decrypted headers and dials the upstream via
- * `pinnedFetch` on every call (DNS-pinned, redirects blocked). On Antigravity,
- * `tools/list` also goes through `pinnedFetch`.
+ * `pinnedFetch` on every call (DNS-pinned, redirects blocked).
  */
 export async function assembleConversationMcpServers(
   args: AssembleMcpServersArgs,
 ): Promise<ConversationMcpServers> {
-  const antigravity = args.agentRuntime === 'antigravity'
   const checkEgress = args.checkEgress ?? defaultEgress
-  const listDeclaration =
-    args.listDeclaration ??
-    ((input: { url: string; headers: { name: string; value: string }[]; maxBytes?: number }) =>
-      listRemoteMcpDeclaration(input.url, input.headers, undefined, input.maxBytes))
   const byId = new Map(args.servers.map((server) => [server._id.toHexString(), server]))
   const notices: string[] = []
   const servers: AcpHttpMcpServer[] = []
-  let used = ANTIGRAVITY_NUPHOS_RESERVE
 
   for (const id of args.selectedIds) {
     const server = byId.get(id.toLowerCase())
@@ -208,15 +141,6 @@ export async function assembleConversationMcpServers(
       notices.push(egressNotice(server.name, err))
       continue
     }
-    if (antigravity) {
-      const room = await antigravityRoom(server, headers, used, listDeclaration)
-
-      if (room.notice) {
-        notices.push(room.notice)
-        continue
-      }
-      used = room.used
-    }
     if (args.proxy) {
       const base = args.proxy.baseUrl.endsWith('/')
         ? args.proxy.baseUrl.slice(0, -1)
@@ -246,7 +170,6 @@ export async function selectedConversationMcpServers(args: {
   teamId: string
   /** Active turn actor; personal OAuth MCP grants are resolved only for this user. */
   actorUserId: string
-  agentRuntime?: string
   proxy?: CustomMcpProxyTarget
 }): Promise<ConversationMcpServers> {
   const empty: ConversationMcpServers = { servers: [], notices: [] }
@@ -278,7 +201,6 @@ export async function selectedConversationMcpServers(args: {
   const built = await assembleConversationMcpServers({
     selectedIds,
     servers: found,
-    agentRuntime: args.agentRuntime ?? source.agentRuntime,
     proxy: args.proxy,
     staticHeadersAllowed: await canUseStaticHeaders(args.teamId, [args.actorUserId, source.userId]),
     resolveOAuthToken: (server) =>
@@ -288,9 +210,19 @@ export async function selectedConversationMcpServers(args: {
   logEvent('info', 'agent.mcp.custom_servers', {
     session_id: args.conversationId,
     team_id: args.teamId,
-    runtime: args.agentRuntime ?? source.agentRuntime,
     ...customMcpLogFields(built.servers, built.notices),
   })
 
   return built
+}
+
+/** The notice block appended to a turn's system prompt. Empty when nothing was skipped. */
+export function appendMcpServerNotices(
+  prompt: string | undefined,
+  notices: readonly string[],
+): string | undefined {
+  if (notices.length === 0) return prompt
+  const block = ['## Custom MCP servers', '', ...notices.map((notice) => `- ${notice}`)].join('\n')
+
+  return prompt ? `${prompt}\n\n${block}` : block
 }

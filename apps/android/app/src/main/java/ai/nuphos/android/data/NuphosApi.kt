@@ -262,7 +262,7 @@ object NuphosApi {
                     Http.json.decodeFromString<T>(body)
                 }.getOrElse { throw Failure.InvalidResponse }
                 // A step-up refusal the user cancelled (StepUp.kt) is not a signed-out session.
-                response.code == 401 || (response.code == 403 && forbiddenIsUnauthorized && !StepUp.needsCode(body)) ->
+                response.code == 401 || (response.code == 403 && forbiddenIsUnauthorized && StepUp.method(body) == null) ->
                     throw Failure.Unauthorized
                 else -> {
                     val message = runCatching {

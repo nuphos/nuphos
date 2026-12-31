@@ -165,6 +165,14 @@ test('a valid code cannot be redeemed concurrently twice', async () => {
 })
 
 describe('email OTP abuse limits', () => {
+  test('keeps counting here while the shared quota is unavailable', async () => {
+    config.email.devLogOtp = true
+    const send = (i: number) => requestEmailOtp(`many-${String(i)}@example.com`, '192.0.2.44')
+
+    for (let i = 0; i < 30; i++) await send(i)
+    await expect(send(30)).rejects.toMatchObject({ code: 'otp_cooldown' })
+  })
+
   test('a request the cooldown rejects does not spend the quota', async () => {
     config.email.devLogOtp = true
     cooldownActive = true

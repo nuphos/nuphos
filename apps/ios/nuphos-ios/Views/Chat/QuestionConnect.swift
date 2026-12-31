@@ -52,11 +52,9 @@ struct QuestionConnect: View {
 
     private func connect() async {
         if let own = question.personalCredentials {
-            let signedIn = { store.credentialCatalog.map { catalog in
-                Set(catalog.allItems.filter { $0.provider.selectionKey == "personalCredentialIds" }.map(\.id))
-            } }
-            await store.loadCredentialOptions()
-            var connected = signedIn()
+            // Read afresh: a provider can refuse an account after the list was last loaded.
+            await store.loadCredentialOptions(force: true)
+            var connected = store.credentialCatalog?.connectedPersonal
             // One not connected yet is signed in to here, as onboarding does, then selected.
             if let missing = connected.map({ c in own.filter { !c.contains($0) } }), !missing.isEmpty, let connectors {
                 questions.fail(question, nil)
@@ -71,7 +69,7 @@ struct QuestionConnect: View {
                 }
                 // Reloaded so the next question finds it; counted even if the list lags the sign-in.
                 await store.loadCredentialOptions(force: true)
-                connected = (signedIn() ?? connected)?.union(missing)
+                connected = (store.credentialCatalog?.connectedPersonal ?? connected)?.union(missing)
             }
             await questions.useOwn(own, for: question, connected: connected)
             return
