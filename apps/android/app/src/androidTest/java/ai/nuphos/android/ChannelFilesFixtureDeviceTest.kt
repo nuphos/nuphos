@@ -63,7 +63,26 @@ class ChannelFilesFixtureDeviceTest {
         val request = chain.request()
         val name = request.url.pathSegments.last()
         fetched.getOrPut(name) { AtomicInteger() }.incrementAndGet()
-        val bytes = images[name] ?: ByteArray(16)
+        val bytes = when (name) {
+            "guide" -> """# Project notes
+
+這是一份測試文件。讀完後可以直接儲存原始檔案。
+
+| Item | Status |
+| --- | --- |
+| Reader | Ready |
+| Export | Ready |
+
+```swift
+let answer = 42
+```
+
+[Guide](https://example.invalid/guide)
+""".toByteArray()
+            "large" -> ByteArray((1 shl 20) - 1) { 65 }
+            "invalid" -> byteArrayOf(-1)
+            else -> images[name] ?: ByteArray(16)
+        }
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
             .body(bytes.toResponseBody(null)).build()
     }.build())
@@ -247,5 +266,42 @@ class ChannelFilesFixtureDeviceTest {
         scrollTo("Single upload: the text sits below the image.")
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("five.png").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(bounds("five.png").bottom <= words("Single upload: the text sits below the image.").top)
+    }
+
+    @Test fun markdownFilesPreviewAndKeepSaveAvailable() {
+        groups["docs"] = listOf(
+            file("guide", "guide.MD", "text/markdown"),
+            file("invalid", "bad.md", "text/plain"),
+            file("large", "large.md", "text/markdown"),
+        )
+        render(listOf(post("docs", 0, "Files", downloads = listOf("docs"))))
+        fun waitFor(label: String) {
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(label, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        waitFor("guide.MD")
+        val chip = compose.onNodeWithText("guide.MD")
+        val action = androidx.compose.ui.semantics.SemanticsActions.OnClick
+        chip
+            .assert(SemanticsMatcher("Opens the document") { it.config[action].label == "Open guide.MD" })
+        chip.performClick()
+        waitFor("Project notes")
+        waitFor("Reader")
+        waitFor("answer")
+        waitFor("Guide")
+        compose.onNodeWithContentDescription("Save guide.MD").assertExists()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300, 3_000)
+        shot("markdown-preview")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("bad.md").performClick()
+        waitFor("Preview unavailable")
+        compose.onNodeWithContentDescription("Save bad.md").assertExists()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300, 3_000)
+        shot("markdown-unavailable")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("large.md").performClick()
+        waitFor("Preview unavailable")
+        compose.onNodeWithContentDescription("Save large.md").assertExists()
     }
 }

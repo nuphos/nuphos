@@ -40,6 +40,7 @@ describe.skipIf(!client)('a send that waits in the session queue', () => {
     } as never
     const response = await streamAgentRunFromRedis(
       userId,
+      sessionId,
       streamId,
       0,
       { userId, sessionId, streamId },
@@ -84,7 +85,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const streamId = randomUUID()
 
     await markAgentRunAdopting(userId, sessionId, streamId)
-    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+    const response = await streamAgentRunFromRedis(userId, sessionId, streamId, 0, {
       userId,
       sessionId,
       streamId,
@@ -95,11 +96,13 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
       release = startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
       mirrorAgentRunFrame(
         userId,
+        sessionId,
         streamId,
         `data: ${JSON.stringify({ type: 'text-delta', delta: 'continued' })}\n\n`,
       )
       mirrorAgentRunFrame(
         userId,
+        sessionId,
         streamId,
         `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
       )
@@ -125,7 +128,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const streamId = randomUUID()
     const startedAt = Date.now()
 
-    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+    const response = await streamAgentRunFromRedis(userId, sessionId, streamId, 0, {
       userId,
       sessionId,
       streamId,
@@ -147,7 +150,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const startedAt = Date.now()
 
     await markAgentRunAdopting(userId, sessionId, streamId)
-    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+    const response = await streamAgentRunFromRedis(userId, sessionId, streamId, 0, {
       userId,
       sessionId,
       streamId,
@@ -170,7 +173,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const releaseClaim = await reserveActiveAgentRunForSession(userId, sessionId, randomUUID())
 
     await markAgentRunAdopting(userId, sessionId, streamId)
-    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+    const response = await streamAgentRunFromRedis(userId, sessionId, streamId, 0, {
       userId,
       sessionId,
       streamId,
@@ -181,6 +184,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
       release = startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
       mirrorAgentRunFrame(
         userId,
+        sessionId,
         streamId,
         `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
       )
@@ -203,7 +207,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     const startedAt = Date.now()
 
     await markAgentRunAdopting(userId, sessionId, streamId)
-    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+    const response = await streamAgentRunFromRedis(userId, sessionId, streamId, 0, {
       userId,
       sessionId,
       streamId,
@@ -238,11 +242,13 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
       release = startAgentRunOwnership(userId, sessionId, streamId, { heartbeatMs: 1e9 })
       mirrorAgentRunFrame(
         userId,
+        sessionId,
         streamId,
         `data: ${JSON.stringify({ type: 'text-delta', delta: 'after-slow-preflight' })}\n\n`,
       )
       mirrorAgentRunFrame(
         userId,
+        sessionId,
         streamId,
         `data: ${JSON.stringify({ type: 'atlas-stream-done' })}\n\n`,
       )
@@ -250,7 +256,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     })
 
     await new Promise((resolve) => setTimeout(resolve, 50))
-    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+    const response = await streamAgentRunFromRedis(userId, sessionId, streamId, 0, {
       userId,
       sessionId,
       streamId,
@@ -282,7 +288,7 @@ describe.skipIf(!client)('a preview-wait continuation waiting to be adopted', ()
     }).catch(() => {})
 
     await new Promise((resolve) => setTimeout(resolve, 50))
-    const response = await streamAgentRunFromRedis(userId, streamId, 0, {
+    const response = await streamAgentRunFromRedis(userId, sessionId, streamId, 0, {
       userId,
       sessionId,
       streamId,

@@ -7,6 +7,7 @@ import ai.nuphos.android.model.splitAtTables
 import ai.nuphos.android.model.TextSegment
 import ai.nuphos.android.ui.components.NuphosFadeEdge
 import ai.nuphos.android.ui.components.nuphosBackdropSource
+import ai.nuphos.android.ui.components.nuphosClearOfTopBar
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.ui.components.NuphosScaffold
@@ -1125,7 +1126,7 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         }
         // iOS `latestButton` (TranscriptList.swift): a filled capsule with the arrow, 16 from the side and 12 up,
         // as in a Task. It also says how many posts came in below.
-        androidx.compose.animation.AnimatedVisibility(!atLatest, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + composer),
+        androidx.compose.animation.AnimatedVisibility(!atLatest, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + composer).nuphosClearOfTopBar(),
             enter = fadeIn(jumpSpring()), exit = fadeOut(jumpSpring())) {
             val count = below.size
             val arrived = if (count > 0) pluralStringResource(R.plurals.chats_scroll_to_latest_new, count, count) else null
@@ -1285,7 +1286,7 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                 post.text,
             )
             // A person's files show above their words, as on iOS.
-            if (post.uploads.isNotEmpty()) ChannelFiles(post.uploads, mine, session::transferGroup, allowed, downloads, refs = refs)
+            if (post.uploads.isNotEmpty()) ChannelFiles(post.uploads, mine, session::transferGroup, allowed, downloads, refs = refs, onLink = onLink)
             // A post on its way shows the photos and files it is uploading: up to four 84dp thumbnails, 6 apart,
             // 10 corners.
             if (post.sending) session.sendingAttachments[post.id]?.takeIf { it.isNotEmpty() }?.let { attachments ->
@@ -1357,7 +1358,7 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                 ai.nuphos.android.ui.chat.UploadProgressBar(progress, Modifier.testTag("channel-upload-progress"))
             }
             // An agent's files show below its words, every group in one grid.
-            if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads)
+            if (post.downloads.isNotEmpty()) ChannelFiles(post.downloads.map { TransferUpload(it, emptyList()) }, mine, session::transferGroup, allowed, downloads, onLink = onLink)
             post.artifacts.forEach { ai.nuphos.android.ui.chat.ToolCardView(it, onLink) }
             // The objects it names, under its words (#6602).
             if (post.refs.isNotEmpty()) EntityTray(post.refs, session.entities) { onLink(it.ref.url) }

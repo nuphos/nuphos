@@ -7,7 +7,8 @@ import { AUTO_INSTALL_IDLE_SECONDS, shouldAutoInstall } from '../auto-update.ts'
 
 import { askInTurn } from './runtime-turn.ts'
 import { RuntimeTaskActivity } from './sleep-prevention.ts'
-import { RuntimeTunnelClient, TUNNEL_IDLE_TIMEOUT_MS, tunnelIdleTimeout } from './tunnel-client.ts'
+import { RuntimeTunnelClient } from './tunnel-client.ts'
+import { TUNNEL_IDLE_TIMEOUT_MS, tunnelIdleTimeout } from './tunnel-idle.ts'
 
 type Listener = (event: { data?: unknown; code?: number }) => void
 

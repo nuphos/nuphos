@@ -5,14 +5,14 @@ import SwiftUI
 /// and a branch stops at its last thread.
 struct ThreadTree: View {
     /// A nested row's indent per level.
-    static let indent: CGFloat = 32
+    static let indent: CGFloat = 20
     /// Per ancestor level, whether that branch continues below this row.
     let trail: [Bool]
     /// This row's own threads are showing, so a line drops from its avatar.
     let expanded: Bool
-    /// `ListRow`'s avatar, vertically centred in the row after the state gutter.
-    private let avatar = ListRowMetrics.avatar
-    private let gutter = ListRowMetrics.gutter
+    /// The branch starts below the centre of the provider mark.
+    private let avatar = ListRowMetrics.taskMark
+    private let gutter = ListRowMetrics.taskInset
     private let corner: CGFloat = 6
 
     var body: some View {

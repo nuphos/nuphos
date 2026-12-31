@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -71,6 +74,11 @@ class PeopleMentionFixtureDeviceTest {
     @Volatile private var failMembers = false
     @Volatile private var heldMembers: CountDownLatch? = null
     private val memberReads = AtomicInteger()
+    private val haptics = AtomicInteger()
+    /** Counts instead of vibrating, so [send] can tell when an accepted send is over. */
+    private val haptic = object : HapticFeedback {
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { haptics.incrementAndGet() }
+    }
     private val posts = CopyOnWriteArrayList<JSONObject>()
 
     private fun json(person: Person, more: String = "") =
@@ -158,7 +166,7 @@ class PeopleMentionFixtureDeviceTest {
         compose.setContent {
             val density = LocalDensity.current
             NuphosTheme(darkTheme = argument("fixtureDark")) {
-                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth,
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth, LocalHapticFeedback provides haptic,
                     LocalDensity provides Density(density.density, if (argument("fixtureLarge")) 2f else density.fontScale)) {
                     ChannelScreen("chat-launch", onBack = { fail("The chat closed itself") }, onLink = {})
                 }
@@ -191,8 +199,11 @@ class PeopleMentionFixtureDeviceTest {
         .performScrollTo().performClick()
     private fun send(): JSONObject {
         val before = posts.size
+        val felt = haptics.get()
         compose.onNodeWithTag("composer-send").performClick()
         compose.waitUntil(10_000) { posts.size > before }
+        // The send is still running after its POST. Left to finish after the test, it vibrates off the main thread as the activity closes.
+        if (!failPosts) compose.waitUntil(10_000) { haptics.get() > felt }
         return posts.last()
     }
     private fun JSONObject.ids() = optJSONArray("mentions")?.let { list -> List(list.length()) { list.getString(it) } }

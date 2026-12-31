@@ -344,9 +344,8 @@ struct AgentPage: View {
                 Label { Text(item.conversation.title) } icon: { LucideIcon(item.id == ConversationNesting.noProject ? "circle-dashed" : "folder") }
                     .font(Theme.Text.label.weight(.medium))
                     .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.leading, ListRowMetrics.gutter + CGFloat(item.depth) * ThreadTree.indent)
-                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: ListRowMetrics.taskHeight, alignment: .leading)
+                    .padding(.leading, ListRowMetrics.taskInset + CGFloat(item.depth) * ThreadTree.indent)
                     .background(alignment: .leading) {
                         ThreadTree(trail: item.trail, expanded: item.hasChildren && !store.isFolded(item.id))
                     }
@@ -400,7 +399,7 @@ struct AgentPage: View {
                         Color.clear
                     }
                 })
-                // The state gutter starts at the screen's edge; the row's own metrics place the rest.
+                // Each row sets its own leading inset.
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 16))
                 .listSectionSeparator(.hidden, edges: .top)
                 // A separator would cut through the lines of an open tree.
@@ -443,16 +442,13 @@ struct AgentPage: View {
         if item.hasChildren {
             let folded = store.isFolded(item.id)
             Button { store.toggleFolded(item.id) } label: {
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
                     Text("\(item.threads)")
-                    LucideIcon(systemName: folded ? "chevron.down" : "chevron.up")
-                        .font(Theme.Text.caption.weight(.semibold))
+                        .font(.caption.monospacedDigit().weight(.medium))
+                    LucideIcon(systemName: folded ? "chevron.down" : "chevron.up", size: 14)
                 }
-                .font(Theme.Text.label.weight(.medium))
                 .foregroundStyle(Theme.muted)
-                .padding(.horizontal, 8)
-                .frame(height: 24)
-                .background(Capsule().fill(Theme.muted.opacity(0.12)))
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
@@ -578,14 +574,6 @@ struct AgentPage: View {
             } else {
                 Section {
                     ForEach(store.nestedConversations) { item in
-                        // Tasks that need the viewer sit above this line, as on Desktop.
-                        if item.divider {
-                            Theme.separator
-                                .frame(height: 1)
-                                .listRowInsets(EdgeInsets(top: 8, leading: ListRowMetrics.gutter, bottom: 8, trailing: 16))
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                        }
                         agentRow(item)
                     }
                     if !store.archived.isEmpty || store.archivedFailed {
@@ -598,7 +586,7 @@ struct AgentPage: View {
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 8, leading: ListRowMetrics.gutter, bottom: 8, trailing: 16))
+                        .listRowInsets(EdgeInsets(top: 8, leading: ListRowMetrics.taskInset, bottom: 8, trailing: 16))
                         .listRowSeparator(.hidden)
                     }
                 }

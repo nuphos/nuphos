@@ -38,7 +38,7 @@ async function shoot(page: Page, name: string) {
   await page.screenshot({ path: `${artifacts}/bot-details-${name}.png` })
 }
 
-/** Replies to the newest post, then scrolls up a little so posts pass under the reply bar (#3553). */
+/** Replies to the newest post, then scrolls up a little, away from the chat's bottom (#3553). */
 async function replyAndScroll(page: Page) {
   const row = page.locator('.group\\/post:visible').last()
 
@@ -89,7 +89,7 @@ async function expectOpen(page: Page, open: boolean, why: string) {
     throw new Error(`${why}: the details are ${state === 'true' ? 'open' : 'closed'}`)
 }
 
-/** Floating, the panel ends above a bar the composer holds over the chat. */
+/** Floating, the panel ends above the composer, or a bar it holds over the chat. */
 async function stopsAbove(page: Page, bar: Locator) {
   await checkBotDetailsFloating(page)
   const panel = await details(page).boundingBox()
@@ -169,7 +169,7 @@ const scenario: Scenario = {
     for (const moved of ['Bot instructions', 'Triggers'])
       await details(page).getByText(moved, { exact: true }).waitFor({ state: 'detached' })
     await shoot(page, 'owner-wide-open')
-    // Replying: the transcript runs under the reply bar, beside the details.
+    // Replying: the reply row sits in the composer, beside the details.
     await replyAndScroll(page)
     await shoot(page, 'owner-wide-replying')
     await page.getByRole('button', { name: 'Cancel reply' }).click()
@@ -264,13 +264,12 @@ const scenario: Scenario = {
       await setBotDetails(page, true)
       await checkBotDetailsFloating(page)
       await shoot(page, 'owner-narrow-open')
-      // Replying, the popover ends above the reply bar. A press on a post is a press outside, so
-      // the reply starts first.
+      // Replying, the popover ends above the composer that holds the reply row. A press on a post
+      // is a press outside, so the reply starts first.
       await setBotDetails(page, false)
       await replyAndScroll(page)
       await setBotDetails(page, true)
-      // The reply bar, not the status banner the composer always holds, closed and inert.
-      await stopsAbove(page, page.locator('[data-composer-overlay]:not([inert])'))
+      await stopsAbove(page, page.locator('.composer-surface:visible').last())
       await shoot(page, 'owner-narrow-replying')
       await page.getByRole('button', { name: 'Cancel reply' }).click()
       await openChat(page, GROUP)

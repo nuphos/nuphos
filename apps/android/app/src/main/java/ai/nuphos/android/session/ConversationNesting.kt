@@ -14,8 +14,6 @@ object ConversationNesting {
         val folded: Boolean,
         val hidden: List<AgentConversation> = emptyList(),
         val trail: List<Boolean> = emptyList(),
-        /** The first family that asks nothing of the viewer, after those that do. */
-        val divider: Boolean = false,
     )
     data class Result(val rows: List<Row>)
 
@@ -27,7 +25,7 @@ object ConversationNesting {
     /**
      * With [attention], the top-level rows are ordered as Desktop's Tasks: a family with an
      * open question first, then by the newest activity anywhere in it, and the families that
-     * need the viewer before a divider and the rest.
+     * need the viewer before the rest.
      */
     fun nest(
         conversations: List<AgentConversation>,
@@ -99,14 +97,12 @@ object ConversationNesting {
         val hiddenChildren = mutableMapOf<String, MutableList<AgentConversation>>()
         val trails = mutableMapOf<String, List<Boolean>>()
         val visible = mutableListOf<Row>()
-        var divider: String? = null
         if (byFamily) {
             val rank = { row: AgentConversation -> familyRanks[row.sessionId] ?: familyRank(row) }
             val sorted = finalChildren[null].orEmpty().sortedWith(
                 compareByDescending<AgentConversation> { rank(it).waiting }.thenByDescending { rank(it).activity },
             )
             val (asking, rest) = sorted.partition { rank(it).asks }
-            if (asking.isNotEmpty()) divider = rest.firstOrNull()?.sessionId
             val roots = asking + rest
             order.clear()
             roots.asReversed().forEach(stack::addLast)
@@ -127,7 +123,7 @@ object ConversationNesting {
                 hiddenChildren.getOrPut(foldedRoot) { mutableListOf() }.add(row)
                 continue
             }
-            visible += Row(row, sections.getValue(id), depths.getValue(id), counts[id] ?: 0, id in folded, trail = trails[id].orEmpty(), divider = id == divider)
+            visible += Row(row, sections.getValue(id), depths.getValue(id), counts[id] ?: 0, id in folded, trail = trails[id].orEmpty())
         }
         val displayed = if (groupSections) Section.entries.flatMap { section -> visible.filter { it.section == section } } else visible
         return Result(displayed.map { it.copy(hidden = hiddenChildren[it.conversation.sessionId].orEmpty()) })
