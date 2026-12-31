@@ -649,7 +649,7 @@ struct ProviderIcon: View {
     var size: CGFloat = 30
 
     var body: some View {
-        BrandLogo(name: provider == .custom ? "lucide-terminal" : RuntimeInstance.Provider.logo(provider.rawValue), size: size * 0.58)
+        BrandLogo(name: RuntimeInstance.Provider.logo(provider.rawValue), size: size * 0.58)
             .foregroundStyle(Theme.heading)
             .frame(width: size, height: size)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))

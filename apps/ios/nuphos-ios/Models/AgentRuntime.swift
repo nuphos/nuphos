@@ -131,7 +131,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
 extension RuntimeInstance.Provider {
     /// Asset catalog mark: Claude's for Claude Code, OpenAI's for Codex. None until the provider is known.
     static func logo(_ raw: String?) -> String? {
-        BotAvatars.runtimeLogo(raw)
+        raw == "custom" ? "lucide-terminal" : BotAvatars.runtimeLogo(raw)
     }
 
     /// Provider and instance are separate identities, even when an instance has a custom name.
