@@ -15,7 +15,7 @@ import ai.nuphos.android.ui.theme.NuphosRadius
 import ai.nuphos.android.ui.theme.isLargeText
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -92,7 +92,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import ai.nuphos.android.model.AgentConversation
-import ai.nuphos.android.model.HistoryTime
 import ai.nuphos.android.session.HistoryStatus
 import ai.nuphos.android.session.RuntimeObservation
 import ai.nuphos.android.session.AgentStore
@@ -478,8 +477,8 @@ internal fun ProjectRow(row: ConversationNesting.Row, onToggle: () -> Unit) {
             .clickable(onClick = onToggle)
             .semantics { stateDescription = foldState }
             .testTag("task-project:${row.conversation.sessionId}")
-            .heightIn(min = 44.dp)
-            .padding(top = 8.dp, bottom = 8.dp, end = TreeGeometry.TRAILING_INSET.dp),
+            .heightIn(min = TreeGeometry.ROW_HEIGHT.dp)
+            .padding(end = TreeGeometry.TRAILING_INSET.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The folder takes a Task's runtime mark place, so the tree line runs from its centre.
@@ -506,32 +505,15 @@ internal fun ProjectRow(row: ConversationNesting.Row, onToggle: () -> Unit) {
 
 /** The list's geometry, matching iOS `ListRowMetrics` and `ThreadTree`: a line runs through the centre of each level's mark. */
 internal object TreeGeometry {
-    /** iOS `ListRowMetrics.gutter`: state column at the leading edge before the runtime mark. */
-    const val GUTTER = 26
-    /** iOS `ListRowMetrics.avatar`: circular runtime tile. */
-    const val MARK = 45
-    /** iOS `ConversationRow.swift` `RuntimeMark` size inside the tile. */
-    const val RUNTIME_LOGO = 22
-    /** iOS `ListRow` `HStack(spacing: 13)` between avatar and text column. */
-    const val AVATAR_TEXT_SPACING = 13
-    /** iOS `ListRow` vertical row padding. */
-    const val ROW_TOP = 12f
-    const val ROW_BOTTOM = 14.5f
-    /** iOS `ListRowMetrics.dot()` diameter. */
-    const val STATUS_DOT = 10.7f
-    /** A project's folder icon size, centred in the mark's place. */
+    const val GUTTER = 16
+    const val MARK = 18
+    const val AVATAR_TEXT_SPACING = 10
+    const val ROW_HEIGHT = 56
+    const val STATUS_DOT = 7f
     const val FOLDER = 16
-    /** iOS `ThreadTree.indent`: nested row indent per level. */
-    const val INDENT = 32
-    /** iOS `ThreadTree.corner`: rounded curve radius for branch turns. */
+    const val INDENT = 20
     const val CORNER = 6f
-    /** iOS `AgentPage.swift` trailing inset. */
     const val TRAILING_INSET = 16
-    /** iOS `AgentPage.swift` sub-thread pill metrics. */
-    const val THREAD_PILL_HEIGHT = 24
-    const val THREAD_PILL_HORIZONTAL_PADDING = 8
-    const val THREAD_PILL_SPACING = 3
-    const val THREAD_PILL_CHEVRON = 12
     fun x(level: Int): Float = GUTTER + level * INDENT + MARK / 2f
 }
 
@@ -618,7 +600,6 @@ internal fun ConversationRow(
     }
     val heading = MaterialTheme.colorScheme.onSurface
     val muted = LocalMuted.current
-    val stamp = heading.copy(alpha = 0.28f)
     val surfaceColor = MaterialTheme.colorScheme.surface
     val rowBackground = if (selected) muted.copy(alpha = 0.12f).compositeOver(surfaceColor) else surfaceColor
     val needsInput = stringResource(R.string.agent_needs_your_input)
@@ -636,155 +617,101 @@ internal fun ConversationRow(
                 .then(surface)
                 .background(rowBackground)
                 .then(if (treeRow != null) Modifier.treeLines(treeRow, muted.copy(alpha = 0.4f)) else Modifier)
-                // No trailing chevron (as the iOS rows): the time and text end 16dp from the edge.
-                .padding(top = TreeGeometry.ROW_TOP.dp, bottom = TreeGeometry.ROW_BOTTOM.dp, end = 16.dp),
+                .heightIn(min = TreeGeometry.ROW_HEIGHT.dp)
+                .padding(
+                    start = (TreeGeometry.GUTTER + depth.coerceAtMost(4) * TreeGeometry.INDENT).dp,
+                    end = TreeGeometry.TRAILING_INSET.dp,
+                    top = 4.dp,
+                    bottom = 4.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(TreeGeometry.AVATAR_TEXT_SPACING.dp),
         ) {
-            // As on iOS `ListRowMetrics.gutter`: 26dp state column at the leading edge, plain ink dots (no amber/red per #6459).
             Box(
-                Modifier.width(TreeGeometry.GUTTER.dp).testTag("task-gutter:${conversation.sessionId}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    shownStatus == HistoryStatus.Indicator.Waiting -> {
-                        Box(
-                            Modifier
-                                .size(TreeGeometry.STATUS_DOT.dp)
-                                .clip(CircleShape)
-                                .background(heading)
-                                .semantics { stateDescription = needsInput }
-                                .testTag("task-dot:${conversation.sessionId}"),
-                        )
-                    }
-                    shownStatus == HistoryStatus.Indicator.Running -> {
-                        NuphosSpinner(
-                            Modifier.size(12.dp).semantics { stateDescription = runningLabel },
-                            color = muted,
-                        )
-                    }
-                    shownStatus == HistoryStatus.Indicator.Paused -> {
-                        Icon(
-                            painterResource(R.drawable.task_circle_alert),
-                            contentDescription = null,
-                            tint = muted,
-                            modifier = Modifier
-                                .size(14.dp)
-                                .semantics { stateDescription = pausedLabel }
-                                .testTag("task-paused:${conversation.sessionId}"),
-                        )
-                    }
-                    shownStatus == HistoryStatus.Indicator.Background -> {
-                        Box(
-                            Modifier
-                                .size(TreeGeometry.STATUS_DOT.dp)
-                                .clip(CircleShape)
-                                .background(heading)
-                                .semantics { stateDescription = backgroundDesc }
-                                .testTag("task-dot:${conversation.sessionId}"),
-                        )
-                    }
-                    shownStatus == HistoryStatus.Indicator.Unread || HistoryStatus.unread(conversation) -> {
-                        Box(
-                            Modifier
-                                .size(TreeGeometry.STATUS_DOT.dp)
-                                .clip(CircleShape)
-                                .background(heading)
-                                .semantics { stateDescription = unreadDesc }
-                                .testTag("task-dot:${conversation.sessionId}"),
-                        )
-                    }
-                }
-            }
-            // A thread indents after the gutter, so every state stays at the list's edge, as on iOS.
-            if (depth > 0) Spacer(Modifier.width((depth * TreeGeometry.INDENT).dp))
-            Box(
-                Modifier
-                    .size(TreeGeometry.MARK.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                Modifier.size(TreeGeometry.MARK.dp)
                     .alpha(if (conversation.owner?.deactivated == true) 0.5f else 1f)
+                    .semantics { contentDescription = meta(conversation, detailStatus) }
                     .testTag("task-avatar:${conversation.sessionId}"),
                 contentAlignment = Alignment.Center,
             ) {
-                RuntimeMark(conversation.agentRuntime, TreeGeometry.RUNTIME_LOGO.dp)
+                RuntimeMark(conversation.agentRuntime, TreeGeometry.MARK.dp)
             }
-            Spacer(Modifier.width(TreeGeometry.AVATAR_TEXT_SPACING.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        conversation.displayTitle,
-                        Modifier.weight(1f).testTag("task-title:${conversation.sessionId}"),
-                        style = IosText.headline,
-                        color = heading,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        HistoryTime.stamp(conversation.lastActiveAt),
-                        Modifier.testTag("task-stamp:${conversation.sessionId}"),
-                        style = IosText.footnote.copy(fontFeatureSettings = "tnum"),
-                        color = stamp,
-                        maxLines = 1,
-                    )
-                }
+            Text(
+                conversation.displayTitle,
+                Modifier.weight(1f).testTag("task-title:${conversation.sessionId}"),
+                style = IosText.callout,
+                fontWeight = FontWeight.Medium,
+                color = heading,
+                maxLines = if (isLargeText) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            when {
+                shownStatus == HistoryStatus.Indicator.Waiting -> Icon(
+                    painterResource(R.drawable.task_circle_help),
+                    contentDescription = needsInput,
+                    tint = heading,
+                    modifier = Modifier.size(15.dp).testTag("task-waiting:${conversation.sessionId}"),
+                )
+                shownStatus == HistoryStatus.Indicator.Running -> NuphosSpinner(
+                    Modifier.size(14.dp).semantics { stateDescription = runningLabel },
+                    color = heading,
+                )
+                shownStatus == HistoryStatus.Indicator.Paused -> Icon(
+                    painterResource(R.drawable.task_circle_alert),
+                    contentDescription = pausedLabel,
+                    tint = muted,
+                    modifier = Modifier.size(14.dp).testTag("task-paused:${conversation.sessionId}"),
+                )
+                shownStatus == HistoryStatus.Indicator.Background -> Icon(
+                    painterResource(R.drawable.task_no_project),
+                    contentDescription = backgroundDesc,
+                    tint = muted,
+                    modifier = Modifier.size(13.dp),
+                )
+                shownStatus == HistoryStatus.Indicator.Unread || HistoryStatus.unread(conversation) -> Box(
+                    Modifier.size(TreeGeometry.STATUS_DOT.dp)
+                        .clip(CircleShape)
+                        .background(heading)
+                        .semantics { stateDescription = unreadDesc }
+                        .testTag("task-dot:${conversation.sessionId}"),
+                )
+            }
+            if (threads > 0) {
+                val foldState = stringResource(if (folded) R.string.agent_collapsed else R.string.agent_expanded)
+                val description = pluralStringResource(
+                    if (folded) R.plurals.agent_show_sub_agents else R.plurals.agent_hide_sub_agents,
+                    threads,
+                    threads,
+                )
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.clickable(role = Role.Button, onClick = onToggle)
+                        .widthIn(min = 48.dp).heightIn(min = 48.dp)
+                        .semantics { stateDescription = foldState }
+                        .testTag("task-threads:${conversation.sessionId}"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                 ) {
                     Text(
-                        meta(conversation, detailStatus),
-                        Modifier.weight(1f).testTag("task-meta:${conversation.sessionId}"),
-                        style = IosText.subheadline,
-                        color = heading.copy(alpha = 0.52f),
-                        maxLines = if (isLargeText) Int.MAX_VALUE else 1,
-                        overflow = TextOverflow.Ellipsis,
+                        "$threads",
+                        style = IosText.footnote.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                        color = muted,
+                        maxLines = 1,
                     )
-                    if (threads > 0) {
-                        val foldState = stringResource(if (folded) R.string.agent_collapsed else R.string.agent_expanded)
-                        val pillDescription = pluralStringResource(
-                            if (folded) R.plurals.agent_show_sub_agents else R.plurals.agent_hide_sub_agents,
-                            threads,
-                            threads,
-                        )
-                        // Drawn at 24dp height inside the single-line detail height without inflating row pitch.
-                        Box(Modifier.height(20.dp).wrapContentHeight(unbounded = true)) {
-                            Row(
-                                Modifier
-                                    .height(TreeGeometry.THREAD_PILL_HEIGHT.dp)
-                                    .clip(CircleShape)
-                                    .background(muted.copy(alpha = 0.12f))
-                                    .clickable(role = Role.Button, onClick = onToggle)
-                                    .padding(horizontal = TreeGeometry.THREAD_PILL_HORIZONTAL_PADDING.dp)
-                                    .semantics { stateDescription = foldState }
-                                    .testTag("task-threads:${conversation.sessionId}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(TreeGeometry.THREAD_PILL_SPACING.dp),
-                            ) {
-                                Text(
-                                    "$threads",
-                                    style = IosText.footnote.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-                                    color = muted,
-                                    maxLines = 1,
-                                )
-                                Icon(
-                                    painterResource(if (folded) R.drawable.home_toolbar_chevron_down else R.drawable.task_chevron_up),
-                                    contentDescription = pillDescription,
-                                    tint = muted,
-                                    modifier = Modifier.size(TreeGeometry.THREAD_PILL_CHEVRON.dp),
-                                )
-                            }
-                        }
-                    }
-                    if (conversation.isArchived) {
-                        Icon(
-                            Icons.Outlined.Archive,
-                            contentDescription = stringResource(R.string.agent_archived),
-                            tint = MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    Icon(
+                        painterResource(if (folded) R.drawable.home_toolbar_chevron_down else R.drawable.task_chevron_up),
+                        contentDescription = description,
+                        tint = muted,
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
+            }
+            if (conversation.isArchived) {
+                Icon(
+                    Icons.Outlined.Archive,
+                    contentDescription = stringResource(R.string.agent_archived),
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

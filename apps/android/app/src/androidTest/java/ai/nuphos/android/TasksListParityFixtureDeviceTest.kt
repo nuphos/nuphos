@@ -283,66 +283,44 @@ class TasksListParityFixtureDeviceTest {
 
         // Row geometry matches iOS ListRowMetrics & ThreadTree.
         val listBounds = compose.onNodeWithTag("tasks-list").fetchSemanticsNode().boundsInRoot
-        val gutterBounds = compose.onNodeWithTag("task-gutter:task-waiting", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val avatarBounds = compose.onNodeWithTag("task-avatar:task-waiting", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val childAvatarBounds = compose.onNodeWithTag("task-avatar:task-child-1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val titleNode = compose.onNodeWithTag("task-title:task-waiting", useUnmergedTree = true)
         val titleBounds = titleNode.fetchSemanticsNode().boundsInRoot
-        val stampNode = compose.onNodeWithTag("task-stamp:task-waiting", useUnmergedTree = true)
-        val stampBounds = stampNode.fetchSemanticsNode().boundsInRoot
-        val metaNode = compose.onNodeWithTag("task-meta:task-waiting", useUnmergedTree = true)
-        val metaBounds = metaNode.fetchSemanticsNode().boundsInRoot
-
-        assertEquals(0f, dp(gutterBounds.left - listBounds.left), 0.75f)
-        assertEquals(TreeGeometry.GUTTER.toFloat(), dp(gutterBounds.width), 0.75f)
-        assertEquals(TreeGeometry.GUTTER.toFloat(), dp(avatarBounds.left - listBounds.left), 0.75f)
-        assertEquals(TreeGeometry.MARK.toFloat(), dp(avatarBounds.width), 0.75f)
-        assertEquals(TreeGeometry.MARK.toFloat(), dp(avatarBounds.height), 0.75f)
-        assertEquals((TreeGeometry.GUTTER + TreeGeometry.INDENT).toFloat(), dp(childAvatarBounds.left - listBounds.left), 0.75f)
-        assertEquals(TreeGeometry.AVATAR_TEXT_SPACING.toFloat(), dp(titleBounds.left - avatarBounds.right), 1.0f)
-
-        // Typography matches iOS .headline (17sp SemiBold), .subheadline (15sp), .footnote (13sp).
-        assertEquals(17.sp, titleNode.textStyle().fontSize)
-        assertEquals(FontWeight.SemiBold, titleNode.textStyle().fontWeight)
-        assertEquals(15.sp, metaNode.textStyle().fontSize)
-        assertEquals(13.sp, stampNode.textStyle().fontSize)
-
-        // Right-aligned timestamp + chevron share the title line; meta sits below without relative age.
-        assertTrue("Timestamp must sit to the right of title", stampBounds.left >= titleBounds.right)
-        // iOS list rows have no trailing chevron.
-        compose.onNodeWithTag("task-chevron:task-waiting", useUnmergedTree = true).assertDoesNotExist()
-        val titleCenterY = (titleBounds.top + titleBounds.bottom) / 2f
-        val stampCenterY = (stampBounds.top + stampBounds.bottom) / 2f
-        assertTrue("Timestamp shares title line", abs(dp(stampCenterY - titleCenterY)) <= 4f)
-        assertTrue("Meta sits below title", metaBounds.top >= titleBounds.bottom - 1f)
-        compose.onNodeWithText("Needs your input · Claude Code", useUnmergedTree = true).assertIsDisplayed()
-
-        // Waiting dot is 10.7dp plain ink (no amber/red per iOS #6459).
-        val dotNode = compose.onNodeWithTag("task-dot:task-waiting", useUnmergedTree = true)
+        compose.onNodeWithTag("task-stamp:task-waiting", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("task-meta:task-waiting", useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(16f, dp(avatarBounds.left - listBounds.left), 0.75f)
+        assertEquals(18f, dp(avatarBounds.width), 0.75f)
+        assertEquals(20f, dp(childAvatarBounds.left - avatarBounds.left), 0.75f)
+        assertEquals(10f, dp(titleBounds.left - avatarBounds.right), 1.0f)
+        assertEquals(16.sp, titleNode.textStyle().fontSize)
+        assertEquals(FontWeight.Medium, titleNode.textStyle().fontWeight)
+        val waiting = compose.onNodeWithTag("task-waiting:task-waiting", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Waiting mark follows the title", waiting.left >= titleBounds.right)
+        assertEquals(16f, dp(listBounds.right - waiting.right), 1f)
+        val dotNode = compose.onNodeWithTag("task-dot:task-unread", useUnmergedTree = true)
         val dotBounds = dotNode.fetchSemanticsNode().boundsInRoot
         assertEquals(TreeGeometry.STATUS_DOT, dp(dotBounds.width), 0.75f)
         assertEquals(TreeGeometry.STATUS_DOT, dp(dotBounds.height), 0.75f)
         val dotPixels = dotNode.captureToImage().toPixelMap()
         val dotCenterColor = dotPixels[dotPixels.width / 2, dotPixels.height / 2]
-        assertColorClose(if (dark) BrandDark else BrandLight, dotCenterColor, "waiting dot ink color")
+        assertColorClose(if (dark) BrandDark else BrandLight, dotCenterColor, "unread dot ink color")
 
         // Paused row shows muted circle-alert (no amber dot).
         compose.onNodeWithTag("task-paused:task-paused", useUnmergedTree = true).assertExists()
 
         compose.onNodeWithTag("tasks-attention-divider").assertDoesNotExist()
 
-        // Sub-thread capsule pill sits on the detail line at 24dp height without inflating row height.
-        val pillBounds = compose.onNodeWithTag("task-threads:task-parent", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val parentStampBounds = compose.onNodeWithTag("task-stamp:task-parent", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(TreeGeometry.THREAD_PILL_HEIGHT.toFloat(), dp(pillBounds.height), 0.75f)
-        assertTrue("Thread pill sits below timestamp line", pillBounds.top >= parentStampBounds.bottom - 4f)
+        val toggle = compose.onNodeWithTag("task-threads:task-parent", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Keep a full touch target", dp(toggle.width) >= 47.5f && dp(toggle.height) >= 47.5f)
         val parentRowBounds = compose.onNodeWithTag("conversation-row:task-parent").fetchSemanticsNode().boundsInRoot
         val childRowBounds = compose.onNodeWithTag("conversation-row:task-child-1").fetchSemanticsNode().boundsInRoot
+        assertEquals(56f, dp(parentRowBounds.height), 1.0f)
         assertEquals(dp(childRowBounds.height), dp(parentRowBounds.height), 1.0f)
 
         capture("tasks-list")
 
-        // Collapsing and expanding via the capsule pill hides/shows sub-threads.
+        // Collapsing and expanding via the thread count hides/shows sub-threads.
         compose.onNodeWithTag("task-threads:task-parent", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("conversation-row:task-child-1").assertDoesNotExist()
         compose.onNodeWithTag("conversation-row:task-child-2").assertDoesNotExist()

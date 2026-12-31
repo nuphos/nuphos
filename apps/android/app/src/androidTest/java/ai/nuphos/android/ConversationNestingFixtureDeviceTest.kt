@@ -197,14 +197,14 @@ class ConversationNestingFixtureDeviceTest {
         assertEquals(4, compose.onAllNodesWithTag("runtime-provider-mark", useUnmergedTree = true).fetchSemanticsNodes().size)
         // The folder sits in a runtime mark's place, so a project's Tasks start one indent past its name.
         val left = { text: String -> compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left }
-        val indent = with(compose.density) { 32.dp.toPx() }
+        val indent = with(compose.density) { 20.dp.toPx() }
         assertEquals(indent, left("Summarize standup notes") - left("No project"), 0.5f)
         assertEquals(indent, left("Refresh landing page") - left("site"), 0.5f)
-        // An unread Task's dot stays in the 26dp gutter at the list's edge, clear of the tree lines.
-        val rowLeft = compose.onNodeWithTag("task-project:project:/work/api").fetchSemanticsNode().boundsInRoot.left
+        // Nested tasks keep the unread dot at the trailing edge.
+        val rowRight = compose.onNodeWithTag("task-project:project:/work/api").fetchSemanticsNode().boundsInRoot.right
         val dot = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.expectValue(
             androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Unread reply"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("dot at ${dot.left - rowLeft}..${dot.right - rowLeft}", dot.left >= rowLeft && dot.right - rowLeft <= with(compose.density) { 26.dp.toPx() })
+        assertEquals(with(compose.density) { 16.dp.toPx() }, rowRight - dot.right, 1f)
         shot("projects")
         compose.onNodeWithTag("task-project:project:/work/site").performClick()
         compose.onNodeWithText("Refresh landing page").assertDoesNotExist()
