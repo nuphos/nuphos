@@ -144,6 +144,13 @@ async function selector() {
 
       return [...found.querySelectorAll('[role="meter"]')].map((meter) => meter.textContent)
     },
+    /** The pointer comes onto the list of computers, or leaves it. */
+    pointer: (over: boolean) =>
+      act(async () => {
+        const event = new dom.MouseEvent(over ? 'pointerover' : 'pointerout', { bubbles: true })
+
+        row(on[0] ?? STUDIO)?.dispatchEvent(event as unknown as Event)
+      }),
     done: () => act(async () => root.unmount()),
   }
 }
@@ -250,5 +257,27 @@ test('each computer keeps its own meters when the list of computers changes', as
   // One leaves the list, and another takes its place.
   await menu.list(computer('Render Mac', [70, 45, 60]), computer(STUDIO, [70, 45, 40]))
   assert.deepEqual([menu.meters('Render Mac'), menu.meters(STUDIO)], [[], ['CPU70%']])
+  await menu.done()
+})
+
+test('no meter comes or goes while the pointer is on the menu, so no row moves under it', async () => {
+  const menu = await selector()
+
+  await menu.setOpen(true)
+  await menu.list(computer(STUDIO, [85, 45, 40]), computer(OFFICE, [20, 45, 40]))
+  await menu.setOpen(false)
+  await menu.setOpen(true)
+  await menu.pointer(true)
+  // The list left from the last menu is replaced, and another reading crosses the line.
+  await menu.list(computer(STUDIO, [70, 45, 40]), computer(OFFICE, [20, 90, 40]))
+  assert.deepEqual([menu.meters(STUDIO), menu.meters(OFFICE)], [['CPU70%'], []])
+  await menu.pointer(false)
+  assert.deepEqual([menu.meters(STUDIO), menu.meters(OFFICE)], [[], ['MEM90%']])
+  // Closing with the pointer still on it does not hold the next menu.
+  await menu.pointer(true)
+  await menu.setOpen(false)
+  await menu.setOpen(true)
+  await menu.list(computer(STUDIO, [96, 45, 40]), computer(OFFICE, [20, 45, 40]))
+  assert.deepEqual([menu.meters(STUDIO), menu.meters(OFFICE)], [['CPU96%'], []])
   await menu.done()
 })
