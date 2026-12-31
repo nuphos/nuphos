@@ -19,6 +19,7 @@ import { lastMessage } from '@/lib/agent/last-message'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunsForSessions } from '@/lib/agent/run-store'
 import { sessionThreadResources } from '@/lib/agent/session-thread-resources'
+import { forgottenFailureState } from '@/lib/claude-code-preview/forgotten-failure'
 import { withRunChannels } from '@/lib/claude-code-preview/runtime-execution-snapshot'
 import { readRuntimeStates } from '@/lib/claude-code-preview/runtime-state-store'
 import { sessionDesktops, withDesktops } from '@/lib/claude-code-preview/session-desktops'
@@ -200,7 +201,10 @@ export async function serializeConversationList<T extends ListedConversation>(
     const run = activeRuns[index]
     const runtimeState = withRunChannels(
       withDesktops(
-        restingRuntimeState(runtimeStates[index], Boolean(run)),
+        restingRuntimeState(
+          runtimeStates[index] ?? (run ? null : forgottenFailureState(conversation)),
+          Boolean(run),
+        ),
         desktops[index] ?? { tools: [], canOpen: false },
       ),
       run,

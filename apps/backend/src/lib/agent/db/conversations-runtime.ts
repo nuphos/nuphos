@@ -184,7 +184,7 @@ export async function setConversationPreviewAttachment(
   // The settings the agent confirmed for a new session, its defaults included.
   await updateConversationSettings(
     { sessionId, teamId },
-    { $set: { claudeCodePreview: attachment } },
+    { $set: { claudeCodePreview: attachment }, $unset: { forgottenFailure: '' } },
     { actorId: 'system', via: 'session_start' },
   )
 }
@@ -192,19 +192,27 @@ export async function setConversationPreviewAttachment(
 /**
  * Forgets a session its agent lost, so the next prompt opens a new one, as a brand-new
  * conversation does, starting from the settings the lost one ran with. An empty pick leaves the
- * stored one alone. Only that session: one opened since is kept.
+ * stored one alone. Only that session: one opened since is kept. What failed is kept until the
+ * next session opens: the runtime's record of it goes with the session.
  */
 export async function forgetConversationPreviewSession(
   sessionId: string,
   teamId: string,
   openabSessionId: string,
   initialSessionConfig?: RuntimeDefaults,
+  failure?: string,
 ): Promise<void> {
   const pick = initialSessionConfig && Object.keys(initialSessionConfig).length > 0
 
   await updateConversationSettings(
     { sessionId, teamId, 'claudeCodePreview.openabSessionId': openabSessionId },
-    { $unset: { claudeCodePreview: '' }, ...(pick ? { $set: { initialSessionConfig } } : {}) },
+    {
+      $unset: { claudeCodePreview: '' },
+      $set: {
+        ...(pick ? { initialSessionConfig } : {}),
+        ...(failure ? { forgottenFailure: failure } : {}),
+      },
+    },
     { actorId: 'system', via: 'session_lost' },
   )
 }

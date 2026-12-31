@@ -105,7 +105,7 @@ test.each([
   promptError = error
 
   await expect(run()).rejects.toBe(error)
-  expect(forgotten).toEqual(['conversation', 'team', 'session', { model: 'opus' }])
+  expect(forgotten).toEqual(['conversation', 'team', 'session', { model: 'opus' }, error.message])
 })
 
 test.each([

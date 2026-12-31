@@ -2,7 +2,7 @@ import { forgetConversationPreviewSession } from '@/lib/agent/db'
 import { logError } from '@/lib/observability'
 
 import { OpenAbConnectError } from './openab-acp-connect'
-import { acpErrorCode, OpenAbRpcError } from './openab-acp-errors'
+import { acpErrorCode, OpenAbRpcError, shownErrorText } from './openab-acp-errors'
 import { codexAccountLookupFailed } from './plain-failure'
 import { refusal } from './runtime-refusal'
 
@@ -68,6 +68,7 @@ export async function promptFailure(
       session.teamId,
       session.openabSessionId,
       defaults,
+      shownErrorText((error as Error).message).slice(0, 2_000),
     ).catch((writeError: unknown) => {
       logError('agent.openab_session.forget_failed', writeError, {
         team_id: session.teamId,

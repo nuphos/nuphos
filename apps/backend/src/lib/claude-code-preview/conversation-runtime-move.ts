@@ -175,6 +175,7 @@ export async function moveConversationRuntime(
           runtimeOperation: '',
           claudeCodePreviewContext: '',
           claudeCodePreview: '',
+          forgottenFailure: '',
           ...(pick ? {} : { initialSessionConfig: '' }),
         },
       },
