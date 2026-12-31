@@ -971,13 +971,22 @@ impl AdapterRouter {
         // The agent lost the session before showing anything. Restore it the way a dead
         // connection is restored (session/load, or a new session where that is gone too)
         // and run the prompt once more; a second loss fails the turn as usual.
+        let began = std::time::Instant::now();
         self.pool.suspend_session(thread_key).await;
-        keep_alive_while(
+        let restored = keep_alive_while(
             adapter.as_ref(),
             thread_channel,
             self.pool.get_or_create(thread_key, None, &[], None),
         )
-        .await?;
+        .await;
+        // A Stop ends the restart as it ends a first start: cancelled, with no error text.
+        if self.pool.stopped_since(thread_key, began).await {
+            adapter
+                .send_terminal_message(thread_channel, "", Some("cancelled"))
+                .await?;
+            return Ok(());
+        }
+        restored?;
         self.run_prompt(
             adapter,
             thread_key,
