@@ -201,18 +201,18 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
     })
   const box = await on('box')
 
-  expect(box).toContain('running as Codex on Box 1, the computer this conversation runs on')
-  expect(box).toContain('the `nuphos-desktop` tools for this computer’s desktop')
   expect(box).toContain(
-    'a page or website the user asks to open, or "a browser", goes to local_browser, the Nuphos browser, shown to them with its show action',
+    'running as Codex on Box 1, your cloud computer, which this conversation runs on',
   )
-  expect(box).toContain(
-    'use this desktop’s Web Browser launcher, with get_app_state and click and not the shell, only when they ask for this desktop',
-  )
+  expect(box).toContain('the `nuphos-desktop` tools operate this computer and its desktop')
+  expect(box).toContain('goes in this desktop’s Web Browser, opened with get_app_state and click')
+  // A Box's browser tabs are headless, where `show` is refused.
+  expect(box).not.toContain('local_browser show')
+  expect(box).toContain('when they ask to see or operate this computer’s screen')
   expect(box).toContain("local_exec is for the user's other devices, only when they ask for one")
   expect(box).not.toContain('inside the team sandbox')
   // A sign-in only the user can do is handed to them on this desktop.
-  expect(box).toContain('handed to them with a request_user_decision `computer` card')
+  expect(box).toContain('hand it to them with a request_user_decision `computer` card')
   expect(box).toContain('ignore MACHINE.md’s notes')
   expect(box).not.toContain('no screen to hand over')
   // A computer with no screen to hand over says so, and points the agent at another selected
@@ -247,8 +247,8 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   // A Linux computer with a desktop pool hands its session's desktop over, as a Box does.
   const pool = await on('linux-desktops')
 
-  expect(pool).toContain('the `nuphos-desktop` tools for this computer’s desktop')
-  expect(pool).toContain('handed to them with a request_user_decision `computer` card')
+  expect(pool).toContain('the `nuphos-desktop` tools operate this computer and its desktop')
+  expect(pool).toContain('hand it to them with a request_user_decision `computer` card')
   expect(pool).not.toContain('MACHINE.md')
   expect(mac).not.toContain(noScreen)
   expect(pool).not.toContain(noScreen)

@@ -36,14 +36,22 @@ export function patchDesktopBridge(source) {
  * adapters (in its own module), and the desktop's skills sync.
  */
 export function patchDesktopShim(source) {
-  const patched = replaceOnce(
+  let patched = replaceOnce(
     source,
     'await nuphosSyncRuntimeSkills(message.params)',
     'await nuphosLocalSyncSkills(message.params)',
   )
 
+  // The same `nuphos-desktop` server as Claude's and Codex's, added before the provider's
+  // own hooks read the list, so its names and permission rules cover it too.
+  patched = replaceOnce(
+    patched,
+    'const opened = spec.opened?.(message.params, agentHome(runtimeEnv))',
+    'if (message.params?.mcpServers)\n      message = { ...message, params: { ...message.params, mcpServers: nuphosBoxDesktopMcpServers(message.params.mcpServers, context?.env, runtimeEnv) } }\n    const opened = spec.opened?.(message.params, agentHome(runtimeEnv))',
+  )
+
   // Appended: a declaration hoists, and the shim's #! line has to stay first.
-  return `${patched}\n${nuphosLocalSyncSkills.toString()}\n`
+  return `${patched}\n${nuphosLocalSyncSkills.toString()}\n${nuphosBoxDesktopMcpServers.toString()}\n`
 }
 
 export function patchDesktopAdapter(source, provider) {

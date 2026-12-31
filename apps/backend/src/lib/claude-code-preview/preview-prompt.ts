@@ -112,16 +112,16 @@ async function runtimeWhere(runtimeId: string | null | undefined): Promise<strin
         : '; this computer has no screen to hand over: for a sign-in or human check only the user can do, open it on another computer selected for this conversation that has one and hand it over with a request_user_decision `computer` card, its deviceId in `device`; with none, ask for what they can type with a `credential` card, or tell them plainly it cannot be shown to them'
 
   const card = COMPUTER_CARDS
-    ? '; a sign-in or human check only the user can do is handed to them with a request_user_decision `computer` card for the computer its page is open on, this desktop or another'
+    ? '; when they ask to see or operate this computer’s screen, or a sign-in or human check only they can do comes up, hand it to them with a request_user_decision `computer` card'
     : ''
   const machineNote = device.box
     ? '; ignore MACHINE.md’s notes about display :1 and an instabox dashboard'
     : ''
   const desktopTools = ownDesktop
-    ? ` and the \`nuphos-desktop\` tools for this computer’s desktop (the user watches it in Nuphos; a page or website the user asks to open, or "a browser", goes to local_browser, the Nuphos browser, shown to them with its show action; use this desktop’s Web Browser launcher, with get_app_state and click and not the shell, only when they ask for this desktop or local_browser cannot run${card}${machineNote})`
-    : ''
+    ? ` and the \`nuphos-desktop\` tools operate this computer and its desktop (the user can watch it in Nuphos, but not local_browser’s headless tabs, so a page they need to see or use goes in this desktop’s Web Browser, opened with get_app_state and click, not the shell${card}${machineNote})`
+    : ' are there'
 
-  return `on ${safePromptField(device.label)}, the computer this conversation runs on: your shell, files${desktopTools} are there${handOver}, and local_exec is for the user's other devices, only when they ask for one`
+  return `on ${safePromptField(device.label)}, ${device.box ? 'your cloud computer, which' : 'the computer'} this conversation runs on: your shell, files${desktopTools}${handOver}, and local_exec is for the user's other devices, only when they ask for one`
 }
 
 const DASHBOARDS_RUNTIME_NOTE =
