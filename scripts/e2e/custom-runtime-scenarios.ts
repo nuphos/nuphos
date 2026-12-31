@@ -5,6 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 
+import { backendLines, backendLog } from './backend-log.ts'
 import { must } from './binding-access-scenarios.ts'
 import { artifacts, home, until } from './processes.ts'
 import { findRuntime } from './runtime-list.ts'
@@ -70,6 +71,23 @@ const customListed = (page: Page, stack: Stack, listed: boolean) =>
 const openCustomAcp = async (page: Page) => {
   await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
   await page.getByRole('menuitem', { name: 'Custom ACP' }).click()
+}
+
+/** Runs `add` with a new task's composer open, and returns once it has read the models of the
+ *  program added back: removing it under that read is refused 409. */
+async function addAndAwaitModelRead(page: Page, add: () => Promise<void>) {
+  await newTask(page)
+  const picked = page.getByRole('button', { name: /^Runtime: .*Echo from my phone/ })
+
+  await page.getByRole('button', { name: /^Runtime: / }).waitFor()
+  await picked.waitFor({ state: 'hidden' })
+  const mark = backendLines()
+
+  await add()
+  await picked.waitFor()
+  await until('the composer to read its models', async () =>
+    backendLog(mark).some((line) => /_custom\/model-config","status":(200|304)/.test(line)),
+  )
 }
 
 export const customRuntimeScenarios: Scenario[] = [
@@ -195,7 +213,9 @@ export const customRuntimeScenarios: Scenario[] = [
       // Removing it takes the saved program too, so another can be added.
       await page.evaluate(() => window.api.localRuntimeSetCustomAgent(null))
       await customListed(page, stack, false)
-      must((await add()).status === 201, 'a program to be added after the last was removed')
+      await addAndAwaitModelRead(page, async () => {
+        must((await add()).status === 201, 'a program to be added after the last was removed')
+      })
       await page.evaluate(() => window.api.localRuntimeAllowRemoteCustomAgent(false))
       await page.evaluate(() => window.api.localRuntimeSetCustomAgent(null))
       await customListed(page, stack, false)

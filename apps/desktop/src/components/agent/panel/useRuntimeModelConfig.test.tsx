@@ -4,9 +4,8 @@ import { jest, mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
-import type { SessionConfigPick, SessionConfigState } from '../../../api/session-config-types'
-import type { RuntimeInstance } from '../../../types/runtime'
 import type { ModelControl } from './ModelSelector'
+import type { SessionConfigPick, SessionConfigState } from '../../../api/session-config-types'
 
 type Read = { pick: SessionConfigPick; resolve: (state: SessionConfigState) => void }
 
@@ -34,8 +33,7 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-const { MODEL_WAIT_POLL_MS, modelRuntimeId, useRuntimeModelConfig } =
-  await import('./useRuntimeModelConfig')
+const { MODEL_WAIT_POLL_MS, useRuntimeModelConfig } = await import('./useRuntimeModelConfig')
 const { createRoot } = await import('react-dom/client')
 
 const sonnet: SessionConfigState = {
@@ -138,14 +136,4 @@ test('an open picker whose computer has not reported its models reads again unti
     jest.useRealTimers()
     await act(() => picker.root.unmount())
   }
-})
-
-test('no models are read from an agent its computer has not reported yet', () => {
-  const runtime = { id: 'local_1', status: 'active' } as RuntimeInstance
-  const on = (online: boolean) => ({ ...runtime, local: { online } }) as RuntimeInstance
-
-  // Listed as soon as it is added, reported once it starts: asking between gets 409.
-  assert.equal(modelRuntimeId(on(false)), undefined)
-  assert.equal(modelRuntimeId(on(true)), 'local_1')
-  assert.equal(modelRuntimeId(runtime), 'local_1')
 })

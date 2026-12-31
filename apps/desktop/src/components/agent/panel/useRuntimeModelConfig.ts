@@ -6,22 +6,13 @@ import { t } from '../../../i18n/index.ts'
 import { refreshLocalModels } from './refreshLocalModels'
 import { withEffortPicks } from './sessionConfigSync'
 
-import type { SessionConfigPick, SessionConfigState } from '../../../api/session-config-types'
-import type { RuntimeInstance } from '../../../types/runtime'
 import type { ModelControl } from './ModelSelector'
+import type { SessionConfigPick, SessionConfigState } from '../../../api/session-config-types'
 
 type Result = { key: string; runtimeId: string; data: SessionConfigState; error?: string }
 
 /** How often an open picker asks again while its computer has not reported its models. */
 export const MODEL_WAIT_POLL_MS = 3_000
-
-/** The agent a new chat can read models from, if any. */
-export function modelRuntimeId(runtime: RuntimeInstance | null | undefined): string | undefined {
-  // A computer lists an agent before it reports it running; asking in between is refused.
-  return runtime?.status === 'active' && !runtime.starting && runtime.local?.online !== false
-    ? runtime.id
-    : undefined
-}
 
 /** Model settings for a conversation that has no session yet, read from the
  *  runtime itself. Picks stay with the caller and go out with the first

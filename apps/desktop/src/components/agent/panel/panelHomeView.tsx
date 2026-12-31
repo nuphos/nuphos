@@ -15,10 +15,10 @@ import { useLocalSessionImport } from './importLocalSession'
 import { ModelSelector } from './ModelSelector'
 import { noAgentToRun } from './runtimeControlSignOut'
 import { useAddAgent } from './useAddAgent'
-import { modelRuntimeId, useRuntimeModelConfig } from './useRuntimeModelConfig'
+import { useRuntimeModelConfig } from './useRuntimeModelConfig'
 
-import type { RuntimeInstance } from '../../../types/runtime'
 import type { PanelViewCtx } from './ctx'
+import type { RuntimeInstance } from '../../../types/runtime'
 
 export function PanelHomePage({ c }: { c: PanelViewCtx }) {
   const {
@@ -66,10 +66,14 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
     ? () => openAgentSetup(teamId)
     : undefined
 
-  const modelId = modelRuntimeId(newConversationRuntime)
+  // A local agent still starting has no models to report yet.
+  const modelRuntimeId =
+    newConversationRuntime?.status === 'active' && !newConversationRuntime.starting
+      ? newConversationRuntime.id
+      : undefined
   const modelControl = useRuntimeModelConfig(
     teamId,
-    modelId,
+    modelRuntimeId,
     newConversationSessionConfig,
     pickNewConversationSessionConfig,
   )
@@ -80,7 +84,7 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
     options: runtimeInstances,
     quotas: runtimeQuotas,
     // A new chat's banner warns about a Box's free model before the first message goes.
-    model: modelId ? currentModel(modelControl.data) : undefined,
+    model: modelRuntimeId ? currentModel(modelControl.data) : undefined,
     onSelect: (runtimeId: string) => {
       const agent = runtimeInstances.find((instance) => instance.id === runtimeId)
 
@@ -93,7 +97,7 @@ export function PanelHomePage({ c }: { c: PanelViewCtx }) {
     ...addAgent.control,
     onConnectAgent,
   }
-  const newConversationModelControl = modelId && (
+  const newConversationModelControl = modelRuntimeId && (
     <ModelSelector control={modelControl} disabled={false} hero={variant === 'page'} />
   )
 
