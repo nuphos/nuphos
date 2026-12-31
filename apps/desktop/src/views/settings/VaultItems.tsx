@@ -36,6 +36,8 @@ export function VaultItems({ userId, thisDeviceId, devices }: Props) {
   // Values read on request, never in the query cache.
   const [revealed, setRevealed] = useState<Record<string, string>>({})
   const [deleting, setDeleting] = useState<string | null>(null)
+  // Only a computer an item is shared with has the key to read it or to share it further.
+  const canOpen = (item: VaultItemSummary) => item.deviceIds.includes(thisDeviceId)
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.vaultItems(userId) })
 
   const save = useMutation({
@@ -141,6 +143,7 @@ export function VaultItems({ userId, thisDeviceId, devices }: Props) {
                   <span className="shrink-0">{relativeTimeFromNow(item.updatedAt)} ·</span>
                   <VaultSharePicker
                     variant="chip"
+                    readOnly={!canOpen(item)}
                     devices={devices}
                     thisDeviceId={thisDeviceId}
                     chosen={item.deviceIds}
@@ -154,14 +157,16 @@ export function VaultItems({ userId, thisDeviceId, devices }: Props) {
                   />
                 </div>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => void reveal(item.name)}
-              >
-                {item.name in revealed ? t('Hide') : t('Show')}
-              </Button>
+              {canOpen(item) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void reveal(item.name)}
+                >
+                  {item.name in revealed ? t('Hide') : t('Show')}
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -171,7 +176,7 @@ export function VaultItems({ userId, thisDeviceId, devices }: Props) {
                 {t('Delete')}
               </Button>
             </div>
-            {item.name in revealed && (
+            {canOpen(item) && item.name in revealed && (
               <pre className="mt-2 max-h-40 overflow-auto rounded bg-state-selected px-3 py-2 font-mono text-[12px] break-all whitespace-pre-wrap text-main">
                 {revealed[item.name]}
               </pre>

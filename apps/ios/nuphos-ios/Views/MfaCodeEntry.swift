@@ -132,7 +132,7 @@ struct StepUpSheet: View {
                     if let unsent { Text(unsent).font(.footnote).foregroundStyle(.red) }
                     MfaCodeEntry(submitLabel: "Continue", submit: { try await prompt.submitSignIn(email: email, code: $0) },
                                  allowsRecovery: false)
-                    Button("Resend code") { Task { await sendCode(again: true) } }
+                    Button("Resend code") { Task { await sendCode() } }
                         .font(.subheadline).buttonStyle(.plain).foregroundStyle(Theme.body).frame(minHeight: 44)
                         .disabled(sending)
                 } else {
@@ -152,18 +152,16 @@ struct StepUpSheet: View {
         // Cancel answers the waiting request; a swipe would leave it hanging.
         .interactiveDismissDisabled()
         .onChange(of: prompt.token) { _, token in if token == nil { dismiss() } }
-        .task { if prompt.signIn { await sendCode(again: false) } }
+        .task { if prompt.signIn { await sendCode() } }
     }
 
-    private func sendCode(again: Bool) async {
+    private func sendCode() async {
         sending = true
         unsent = nil
         defer { sending = false }
         do {
             let _: AccountAPI.OK = try await AccountAPI.request("email/request-code", method: "POST", body: ["email": email])
         } catch {
-            // Asked again right after Cancel: the code already sent still works.
-            if !again, case NuphosAPI.Failure.http(429, _) = error { return }
             unsent = error.localizedDescription
         }
     }

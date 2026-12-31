@@ -3,7 +3,6 @@
 // A conversation's text is bound to its team and session, as computers seal agent replies: it
 // opens in no other team or conversation, though nothing stops reordering within one.
 
-import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
 import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
@@ -20,10 +19,10 @@ import {
   sealName,
 } from './envelope.ts'
 import { teamKeys } from './team.ts'
-import { answered, given, unpictured } from './turn-seal.ts'
+import { sealMessage } from './turn-seal.ts'
 
 import type { Place } from './envelope.ts'
-import type { Seal } from './turn-seal.ts'
+import type { Fields, Seal } from './turn-seal.ts'
 
 const place = (teamId: string, sessionId: string, key?: string): Place =>
   key === 'title'
@@ -84,7 +83,7 @@ async function sealingKey(teamId: string | undefined) {
   return { teamId, version, key }
 }
 
-/** The turn's text and its tools' answers sealed, if the team encrypts; without the team key it throws, sending nothing. */
+/** The turn's text and what its tools were given and answered sealed, if the team encrypts; without the team key it throws, sending nothing. */
 export async function sealMessages(
   teamId: string | undefined,
   sessionId: string,
@@ -96,19 +95,7 @@ export async function sealMessages(
   const seal: Seal = (text, field) =>
     sealField(sealing.key, sealing.version, place(sealing.teamId, sessionId, field), text)
 
-  return messages.map((message) => {
-    const { parts, role } = message as { parts?: object[]; role?: unknown }
-
-    if (!Array.isArray(parts)) return message
-
-    // An agent may print a key by mistake; what a person wrote reaches the agent as they wrote it.
-    const clean =
-      role === 'assistant'
-        ? parts.map((part) => redactTokenShapesIn(unpictured(part) as object))
-        : parts
-
-    return { ...(message as object), parts: clean.map((part) => sealPart(part, seal)) }
-  })
+  return messages.map((message) => sealMessage(message as Fields, seal))
 }
 
 /** A conversation's title or a Bot's name, sealed if the team encrypts. */
@@ -129,41 +116,6 @@ export async function sealTranscript<M>(
   const title = transcript.title.startsWith(UNREADABLE) ? '' : transcript.title.slice(0, 120)
 
   return { title: await sealTitle(teamId, title), messages }
-}
-
-/** The field that holds a part's own words, by its type. */
-const WORDS = new Map<unknown, string>([
-  ['text', 'text'],
-  ['reasoning', 'text'],
-  ['memory-ingest', 'text'],
-  ['turn-interrupted', 'message'],
-  ['local-file', 'path'],
-])
-
-/**
- * A part's conversation text sealed: its own, a steer's the transcript keeps, or what a tool
- * was given and answered, as the computer that ran the tool sealed it. What a memory says is left
- * out: the server keeps that itself.
- */
-function sealPart(sent: unknown, seal: Seal) {
-  const { memories: _memories, labels: _labels, ...part } = sent as Record<string, unknown>
-  const { type, input, output, errorText } = part
-  const data = part.data as { text?: unknown } | undefined
-  const field = WORDS.get(type)
-  const words = field && part[field]
-
-  if (field && typeof words === 'string') return { ...part, [field]: seal(words, 'text') }
-  if (type === 'data-steering' && typeof data?.text === 'string')
-    return { ...part, data: { ...data, text: seal(data.text, 'text') } }
-  if (input !== undefined || output !== undefined || errorText !== undefined)
-    return {
-      ...part,
-      ...(input !== undefined && { input: given(input, seal) }),
-      ...(output !== undefined && { output: answered(output, seal) }),
-      ...(errorText !== undefined && { errorText: answered(errorText, seal) }),
-    }
-
-  return part
 }
 
 /** Steering text, sealed as the turn's messages are. */

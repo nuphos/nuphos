@@ -28,7 +28,7 @@ protocol LiveVoiceAudioController: AnyObject {
 /// - Ends cleanly on audio interruptions and media service resets
 final class LiveVoiceAudioEngine: LiveVoiceAudioController {
     enum Failure: LocalizedError {
-        case invalidAudioFormat
+        case invalidAudioFormat, missingCarRoute
 
         var errorDescription: String? {
             String(localized: "Couldn't start the microphone for this call.")
@@ -57,8 +57,14 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         didSet { tapProcessor?.setMuted(isMuted) }
     }
 
+    private let fromCar: Bool
+    #if os(iOS)
+    private var previousInterruptionPreference: Bool?
+    #endif
+
     /// Tests pass an engine in manual rendering mode, which needs no audio hardware.
-    init(engine: AVAudioEngine = AVAudioEngine()) {
+    init(engine: AVAudioEngine = AVAudioEngine(), fromCar: Bool = false) {
+        self.fromCar = fromCar
         self.engine = engine
     }
 
@@ -75,14 +81,23 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(
             .playAndRecord,
-            mode: .voiceChat,
-            options: [.defaultToSpeaker, .allowBluetoothHFP]
+            mode: fromCar ? .default : .voiceChat,
+            options: fromCar ? [] : [.defaultToSpeaker, .allowBluetoothHFP]
         )
         try? session.setPreferredSampleRate(LiveVoiceProtocol.outputSampleRate)
         try? session.setPreferredIOBufferDuration(0.02)
-        try session.setActive(true)
+        if fromCar {
+            previousInterruptionPreference = session.prefersInterruptionOnRouteDisconnect
+            try session.setPrefersInterruptionOnRouteDisconnect(true)
+        }
+        do {
+            try session.setActive(true)
+        } catch {
+            restoreInterruptionPreference()
+            throw error
+        }
         #if !NUPHOS_SHARE_EXTENSION
-        UIApplication.shared.isIdleTimerDisabled = true
+        if !fromCar { UIApplication.shared.isIdleTimerDisabled = true }
         #endif
 
         observers.append(NotificationCenter.default.addObserver(
@@ -109,7 +124,7 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         })
         #endif
 
-        try? engine.inputNode.setVoiceProcessingEnabled(true)
+        if !fromCar { try? engine.inputNode.setVoiceProcessingEnabled(true) }
 
         // The engine stops itself and posts this when the hardware format changes: voice
         // processing taking effect, or a headset switching to its call mode. Set it up again.
@@ -132,8 +147,24 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         started = true
     }
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    static func hasCarRoute(inputs: [AVAudioSession.Port], outputs: [AVAudioSession.Port]) -> Bool {
+        inputs.contains(.carAudio) && outputs.contains(.carAudio)
+    }
+    #endif
+
     /// Connects playback and the microphone in the current hardware format, then starts the engine.
     private func startEngine(onAudio: @escaping @Sendable (Data) -> Void) throws {
+        // Check the route after activation, before the first tap and on every
+        // restart. A missing route must never fall back to the phone microphone.
+        #if os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+        if fromCar {
+            let route = AVAudioSession.sharedInstance().currentRoute
+            guard Self.hasCarRoute(inputs: route.inputs.map(\.portType), outputs: route.outputs.map(\.portType)) else {
+                throw Failure.missingCarRoute
+            }
+        }
+        #endif
         let inputNode = engine.inputNode
         removeTap()
 
@@ -233,6 +264,15 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         }
     }
 
+    #if os(iOS)
+    private func restoreInterruptionPreference() {
+        if let previousInterruptionPreference {
+            try? AVAudioSession.sharedInstance().setPrefersInterruptionOnRouteDisconnect(previousInterruptionPreference)
+            self.previousInterruptionPreference = nil
+        }
+    }
+    #endif
+
     func stop() {
         started = false
         playbackGeneration &+= 1
@@ -250,8 +290,9 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         engine.stop()
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        restoreInterruptionPreference()
         #if !NUPHOS_SHARE_EXTENSION
-        UIApplication.shared.isIdleTimerDisabled = false
+        if !fromCar { UIApplication.shared.isIdleTimerDisabled = false }
         #endif
         #endif
     }

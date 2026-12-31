@@ -12,6 +12,12 @@ test("todos are the agent's notebook, with no rule for what counts as a request"
   expect(rules).not.toContain('tidy it as a turn ends')
 })
 
+test('a language switch also reaches the questions already in the Inbox', () => {
+  expect(buildTurnRulesMessage()).toMatch(
+    /asks to switch to another language.*still-open Inbox questions.*`update_user_decision`/u,
+  )
+})
+
 test('turn rules use team-wide approval and neutral Chinese script guidance', () => {
   const rules = `${buildApprovalRules(false)}\n\n${buildTurnRulesMessage()}`
 

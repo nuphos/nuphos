@@ -1,9 +1,151 @@
 import AVFoundation
+#if os(iOS)
+import UIKit
+#endif
 import Foundation
 import Testing
 @testable import nuphos_ios
 
+@Suite(.serialized)
 struct LiveVoiceTests {
+    #if os(iOS) && DEBUG && !targetEnvironment(macCatalyst)
+    @MainActor private static func deviceCall() async throws
+        -> (LiveVoiceSession, MockVoiceAPI, MockAudio, MockConnection) {
+        let api = MockVoiceAPI()
+        api.startGrants = [
+            LiveVoiceGrant(callId: "test", token: "testing", websocketUrl: "wss://live.test/ws",
+                           model: "models/gemini-live", expiresAt: "2099-01-01T00:05:00.000Z", remainingSeconds: 600)
+        ]
+        let transport = MockTransport()
+        let audio = MockAudio()
+        let session = LiveVoiceSession(channelId: "chat", botName: "Voice", api: api,
+            link: MockChannelLink(botId: "b"), transport: transport, audioFactory: { _ in audio },
+            requestMicPermission: { true }, ownsDeviceAudio: true)
+        session.start(precheckedSubscribed: true)
+        for _ in 0..<100 where transport.connections.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        let socket = try #require(transport.connections.first)
+        socket.triggerOpen()
+        socket.triggerMessage(#"{"setupComplete":{}}"#)
+        try #require(session.startedAt != nil)
+        return (session, api, audio, socket)
+    }
+
+    @MainActor static func connectedCarSession() async throws -> LiveVoiceSession {
+        let (session, _, _, _) = try await deviceCall()
+        return session
+    }
+
+    @Test @MainActor func deviceAudioBelongsToOneCallAtATime() async throws {
+        let (first, _, audio, socket) = try await Self.deviceCall()
+        defer { first.end() }
+        let second = LiveVoiceSession(channelId: "second", botName: "Voice", api: MockVoiceAPI(),
+            link: MockChannelLink(botId: "b"), transport: MockTransport(), audioFactory: { _ in MockAudio() },
+            requestMicPermission: { Issue.record("A refused call must not request recording"); return false },
+            ownsDeviceAudio: true)
+        second.start(precheckedSubscribed: true)
+        #expect(second.phase == .ended(.failed(String(localized: "A voice call is already in progress."))))
+        #expect(LiveVoiceSession.currentCall === first)
+        #expect(first.isActive && !audio.stopped && !socket.closed)
+        first.end()
+        #expect(LiveVoiceSession.currentCall == nil && audio.stopped && socket.closed)
+        let next = try await Self.connectedCarSession()
+        defer { next.end() }
+        #expect(next.isActive && LiveVoiceSession.currentCall === next)
+    }
+
+    @Test @MainActor func dictationCannotInterruptDeviceCall() async throws {
+        let (call, _, audio, socket) = try await Self.deviceCall()
+        defer { call.end() }
+        let input = VoiceInput()
+        input.start(token: "unused", teamId: "test")
+        #expect(input.dictation == nil && input.failure == String(localized: "A voice call is already in progress."))
+        let take = VoiceDictation()
+        do {
+            try await take.start()
+            Issue.record("Dictation started during a device call")
+        } catch VoiceDictation.Failure.callActive {}
+        take.cancel()
+        #expect(!VoiceDictation.isRecording)
+        #expect(LiveVoiceSession.currentCall === call && !audio.stopped && !socket.closed)
+    }
+
+    @Test @MainActor func readAloudCannotInterruptDeviceCall() async throws {
+        let (call, _, audio, socket) = try await Self.deviceCall()
+        defer { call.end() }
+        let reader = ReadAloud.shared
+        let text = String(localized: "A voice call is already in progress.")
+        defer { reader.clearNotice(text, in: "blocked") }
+        reader.read("Hello", messageId: "msg", sessionId: "blocked")
+        #expect(reader.notice(in: "blocked") == text)
+        #expect(reader.state == .idle && reader.messageId == nil)
+        reader.stop()
+        #expect(LiveVoiceSession.currentCall === call && !audio.stopped && !socket.closed)
+    }
+
+    @Test @MainActor func carAudioRequiresBothDirections() {
+        #expect(LiveVoiceAudioEngine.hasCarRoute(inputs: [.carAudio], outputs: [.carAudio]))
+        #expect(!LiveVoiceAudioEngine.hasCarRoute(inputs: [.builtInMic], outputs: [.carAudio]))
+        #expect(!LiveVoiceAudioEngine.hasCarRoute(inputs: [.carAudio], outputs: [.builtInSpeaker]))
+        #expect(!LiveVoiceAudioEngine.hasCarRoute(inputs: [], outputs: []))
+    }
+
+    @Test(arguments: [false, true]) @MainActor func carPlayKeepsAudioUntilDisconnect(revoked: Bool) async throws {
+        let (session, api, audio, socket) = try await Self.deviceCall()
+        defer { session.end() }
+        var flow = CarVoiceFlow()
+        let connection = UUID()
+        let scope = CarVoiceFlow.Scope(user: "u", team: "t", generation: 1, connection: connection)
+        let target = CarVoiceFlow.Target(bot: "b", name: "Voice", avatar: nil, background: nil, pinned: true)
+        _ = flow.begin(scope: scope, target: target, choices: [target])
+        let suite = "car-history-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = CarVoiceHistory(defaults: defaults)
+        let car = CarVoiceConnection(connectedCall: session, activeFlow: flow, history: history)
+        car.finish(.phoneBackground)
+        #expect(car.call === session && audio.started && !audio.stopped)
+        car.call?.toggleMute()
+        car.finish(.carBackground)
+        #expect(session.isActive && !socket.closed && audio.isMuted)
+        car.disconnect(UUID())
+        #expect(car.call === session)
+        car.call?.toggleMute()
+        #expect(!audio.isMuted)
+        if revoked { car.consentRequired() }
+        else { car.disconnect(connection) }
+        #expect(audio.stopped && car.call == nil)
+        car.disconnect(connection)
+        #expect(audio.stopped && socket.closed && !session.isActive)
+        #expect(car.call == nil && car.flow.current == nil)
+        for _ in 0..<100 where api.endCalls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(api.endCalls.count == 1)
+        if revoked { return }
+        #expect(history.rows(scope, targets: [target]).count == 1)
+        #expect(history.rows(scope, targets: [target]).first?.connectedAt == session.startedAt)
+    }
+
+    @Test @MainActor func carPlayAudioDoesNotPreventScreenLock() async throws {
+        let previous = UIApplication.shared.isIdleTimerDisabled
+        defer { UIApplication.shared.isIdleTimerDisabled = previous }
+        UIApplication.shared.isIdleTimerDisabled = false
+        let preference = AVAudioSession.sharedInstance().prefersInterruptionOnRouteDisconnect
+        let audio = LiveVoiceAudioEngine(engine: try manualRenderingEngine(), fromCar: true)
+        try audio.start(onAudio: { _ in }, onPlaybackChange: { _ in }, onInterrupted: {})
+        defer { audio.stop() }
+        #expect(UIApplication.shared.isIdleTimerDisabled == false)
+        #expect(AVAudioSession.sharedInstance().category == .playAndRecord)
+        #expect(AVAudioSession.sharedInstance().mode == .default)
+        let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
+        if CarVoiceBootstrap.enabled { #expect(modes?.contains("audio") == true) }
+        #expect(AVAudioSession.sharedInstance().prefersInterruptionOnRouteDisconnect)
+        audio.stop()
+        #expect(AVAudioSession.sharedInstance().prefersInterruptionOnRouteDisconnect == preference)
+    }
+
+
+
+    #endif
+
     // MARK: - Protocol framing & parsing
 
     @Test func socketURLAppendsEncodedToken() {

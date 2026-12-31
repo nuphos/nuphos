@@ -80,6 +80,7 @@ private fun messageRowSpacing(row: ChatRow): Dp = when (row) {
 /**
  * Follow content only while the reader is at the end or explicitly asks for it.
  * [bottomInset] is what the screen lays over the list's bottom edge: the last row and the button stay above it.
+ * [jumpTo] is a row to bring to the top once, in place of the end; [onJumped] says it is there.
  */
 @Composable
 internal fun TranscriptList(
@@ -88,9 +89,11 @@ internal fun TranscriptList(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     bottomInset: Dp = 0.dp,
+    jumpTo: String? = null,
+    onJumped: () -> Unit = {},
     content: @Composable (ChatRow) -> Unit,
 ) {
-    var following by remember(state) { mutableStateOf(true) }
+    var following by remember(state) { mutableStateOf(jumpTo == null) }
     var autoScrolling by remember(state) { mutableStateOf(false) }
     var userScrolling by remember(state) { mutableStateOf(false) }
     var seenRequest by remember(state) { mutableStateOf(latestRequest) }
@@ -151,6 +154,24 @@ internal fun TranscriptList(
     }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val jumped by rememberUpdatedState(onJumped)
+    val shown by rememberUpdatedState(rows)
+    LaunchedEffect(state, jumpTo) {
+        if (jumpTo == null) return@LaunchedEffect
+        following = false
+        autoScrolling = true
+        try {
+            // Two frames: a scroll to the end that was already under way finishes first.
+            repeat(2) { withFrameNanos { } }
+            val index = shown.indexOfFirst { it.id == jumpTo }
+            if (index >= 0) state.scrollToItem(index)
+            // At the end anyway: keep following it.
+            following = !state.canScrollForward
+        } finally {
+            autoScrolling = false
+        }
+        jumped()
+    }
     val scrollToLatest = stringResource(R.string.chat_scroll_to_latest)
     Box(modifier) {
         LazyColumn(

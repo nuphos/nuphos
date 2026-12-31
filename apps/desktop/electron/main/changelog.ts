@@ -1,8 +1,11 @@
 import { BrowserWindow } from 'electron'
 
+import { siteUrl } from '../../src/lib/siteUrl.ts'
 import { isNuphosCloud } from '../api-endpoint.ts'
 
 import { CHANGELOG_FEED_URL, parseChangelogFeed } from './changelog-feed.ts'
+import { onMainLocaleChange } from './i18n-electron.ts'
+import { mainLanguage } from './i18n.ts'
 
 import type { ChangelogEntry } from './changelog-feed.ts'
 
@@ -26,6 +29,20 @@ export function getChangelogState(): ChangelogState {
   return changelogState
 }
 
+/** The entries at a feed address; null when it can't be read or lists none. */
+async function readFeed(url: string): Promise<ChangelogEntry[] | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+
+    if (!res.ok) throw new Error(`changelog feed http ${String(res.status)}`)
+    const entries = parseChangelogFeed(await res.json())
+
+    return entries && entries.length > 0 ? entries : null
+  } catch {
+    return null
+  }
+}
+
 export async function fetchChangelogOnce() {
   if (!isNuphosCloud()) {
     setChangelogState({ kind: 'unavailable' })
@@ -34,28 +51,23 @@ export async function fetchChangelogOnce() {
   }
   if (fetchInFlight) return
   fetchInFlight = true
-  try {
-    const res = await fetch(CHANGELOG_FEED_URL, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    })
+  const language = mainLanguage()
+  const url = siteUrl(CHANGELOG_FEED_URL, language)
+  let entries = await readFeed(url)
 
-    if (!res.ok) throw new Error(`changelog feed http ${String(res.status)}`)
-    const entries = parseChangelogFeed(await res.json())
-
-    if (isNuphosCloud() && entries && entries.length > 0)
-      setChangelogState({ kind: 'ready', entries })
-    else setChangelogState({ kind: 'unavailable' })
-  } catch {
-    // Expected until the landing-page feed ships, and on any network failure:
-    // the What's New UI simply stays hidden. Never surface this to the user.
-    setChangelogState({ kind: 'unavailable' })
-  } finally {
-    fetchInFlight = false
-  }
+  if (!entries && url !== CHANGELOG_FEED_URL) entries = await readFeed(CHANGELOG_FEED_URL)
+  fetchInFlight = false
+  // The language changed meanwhile, so this text is already the wrong one.
+  if (mainLanguage() !== language) return fetchChangelogOnce()
+  // Without a readable feed the What's New UI simply stays hidden. Never
+  // surface this to the user.
+  if (isNuphosCloud() && entries) setChangelogState({ kind: 'ready', entries })
+  else setChangelogState({ kind: 'unavailable' })
 }
 
 export function startChangelogPolling() {
   if (changelogTimer) return
+  onMainLocaleChange(() => void fetchChangelogOnce())
   void fetchChangelogOnce()
   changelogTimer = setInterval(() => void fetchChangelogOnce(), POLL_INTERVAL_MS)
 }

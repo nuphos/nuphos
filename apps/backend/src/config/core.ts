@@ -63,6 +63,9 @@ export function coreConfig() {
       teamId: optional('ATLAS_ADMIN_TEAM_ID')?.toLowerCase(),
       cookieNames: optionalList('ATLAS_ADMIN_COOKIE_NAMES'),
     },
+    // Administrators of this one team can read the instance-wide sign-in region counts, and
+    // nothing else through it. Unset: nothing is counted and nobody can read them.
+    signInRegionsTeamId: optional('SIGN_IN_REGIONS_TEAM_ID')?.toLowerCase(),
     auth: {
       jwtSecret: optional('NUPHOS_JWT_SECRET') ?? optional('JWT_SECRET_KEY'),
       publicBaseUrl: (

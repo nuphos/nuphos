@@ -573,6 +573,7 @@ internal fun HomeScreen(
 
     // The workspace's open questions, polled while in the foreground as Desktop's badge is.
     val inbox = remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.openQuestions() }
+    val mentions = remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.channelMentions() }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // An invitation can arrive while the app is open, so Home looks again each time it is shown.
     LaunchedEffect(invitations, lifecycle) {
@@ -583,6 +584,15 @@ internal fun HomeScreen(
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             while (true) {
                 inbox.refresh()
+                delay(15_000)
+            }
+        }
+    }
+    LaunchedEffect(mentions, lifecycle) {
+        if (mentions == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                mentions.refresh()
                 delay(15_000)
             }
         }
@@ -615,7 +625,7 @@ internal fun HomeScreen(
     val unreadTasks = remember(store.conversations, store.bots, store.selectedTeam?.id, selectedSessionId) {
         store.unreadTaskCount(readingSessionId = selectedSessionId)
     }
-    val inboxCount = inbox?.waiting?.size ?: 0
+    val inboxCount = (inbox?.waiting?.size ?: 0) + (mentions?.list?.size ?: 0)
     val profileLabel = stringResource(R.string.home_toolbar_account)
     val whatsNew = (context.applicationContext as ai.nuphos.android.NuphosApplication).whatsNew
     val offersWhatsNew = ai.nuphos.android.data.BackendOrigin.isCloud(auth.serverOrigin)
@@ -770,7 +780,8 @@ internal fun HomeScreen(
                             val team = store.selectedTeam?.id
                             ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
                                 AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                            })
+                            }, mentions = mentions?.list.orEmpty(), viewerName = auth.user?.let { it.name.ifBlank { it.email } },
+                                mentionsTried = mentions?.tried != false)
                         }
                         HomePage.Boards -> TeamBoardsPage(boards, canEdit = store.selectedTeam?.canEdit == true, wide = wide,
                             selectedId = selectedBoardId, detailEmpty = detailEmpty) { id ->

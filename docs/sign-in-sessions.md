@@ -16,6 +16,44 @@ These need a sign-in session. A CLI token has none and gets a `403`. A sign-in
 from before sessions existed is no longer accepted at all: every request with it
 gets `401 unauthorized`, and the user has to sign in again.
 
+## Sign-in regions
+
+On a deployment with `SIGN_IN_REGIONS_TEAM_ID` set, the backend counts new and active
+users per UTC day and **sign-in region**: the country on the last-used
+session that has one. It is where a sign-in came from, not where a person lives, and a
+VPN changes it. Each finished day is counted once, three to four hours after it ends, and stored in
+`sign_in_region_days` as counts only, so signing out later changes nothing. The wait
+is for queued messages, which are stored when their turn starts; one stored later than
+that does not count.
+
+A day that was missed, because the backend was down or the feature is new, is filled in
+if it is among the last 14 finished days; a stored day is never changed. Such a day is
+less exact: people whose sessions are gone by then count as `unknown`, and messages
+deleted since then do not count. Older days are absent. A day
+that fails is tried again every hour and holds up no other.
+
+One replica counts, one day at a time. It reads `agent_messages` an hour of messages at
+a time through the `_id` index, and rests between reads for as long as each one took, so
+it needs no index of its own.
+
+- A new user's account was created that day. An active user sent a message in
+  a Nuphos app that day. Messages from agents, triggers, other chat apps, MCP clients
+  and CLI tokens do not count, nor do imported ones. MCP messages from before the
+  release that added these counts carry no mark and do count, unless a CLI token sent them.
+- Accounts with usage data off on any installation, and deleted ones, are left
+  out before anything is stored.
+- `unknown` is everyone without a country, which is everybody unless
+  `CLIENT_IP_SOURCE=cloudflare`. Every counted day has this row, even at 0.
+- Counts are exact, however small, and a count of 1 can point to a person. A
+  dashboard panel shows its author's data to everyone who can open that dashboard,
+  so put these counts only on a dashboard whose viewers may see them.
+
+`GET /teams/:teamId/sign-in-regions?days=90` returns
+`{ rows: [{ date, country, newUsers, activeUsers }] }` to administrators of the
+team in `SIGN_IN_REGIONS_TEAM_ID`, and to their dashboard panels. The setting gives
+that team nothing else, and the admin team (`ATLAS_ADMIN_TEAM_ID`) does not get the
+counts from its own setting. Unset, nothing is counted and everyone gets a `403`.
+
 ## Two-factor authentication
 
 Optional, per account: an authenticator app (TOTP, RFC 6238: SHA-1, six digits,
@@ -153,12 +191,10 @@ window rather than dropping the cap, so an outage costs a replica its shared
 count and not the limit itself: each replica then allows 30 attempts per address
 per 15 minutes, and N replicas up to 30 x N between them.
 
-Email codes decide that last case the other way. An unreachable Redis leaves
-their send quota unavailable and they are sent anyway, logging
-`auth.email_otp.quota_unavailable`: a code that is never sent is a sign-in
-nobody can complete. A password attempt costs CPU rather than mail, and an
-unbounded stream of them is what makes the four-verification pool answer
-`429 login_busy` to legitimate users, so that path keeps its quota.
+Email code sends fall back the same way. An unreachable Redis logs
+`auth.email_otp.quota_unavailable` and the send is counted in the backend
+process, so codes within that window are still sent and an outage does not stop
+sign-in.
 
 A local dev stack (`NUPHOS_LOCAL_STACK`) is exempt from the process-local window:
 every account there signs in from one loopback address, so a window keyed on it
