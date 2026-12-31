@@ -63,7 +63,9 @@ struct CustomACPView: View {
                 } header: {
                     Text("Environment (NAME=value)")
                 } footer: {
-                    if draft.envProblem {
+                    if !draft.envProblem {
+                        Text("People who can use this computer can read these values.")
+                    } else {
                         Text("A name uses only letters, digits and _, and does not start with a digit.").foregroundStyle(.red)
                     }
                 }

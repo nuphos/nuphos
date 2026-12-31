@@ -139,8 +139,7 @@ final class CustomRuntimeUITests: XCTestCase {
         let app = try list()
         openNewRuntime(app)
         let custom = app.buttons["provider-custom"]
-        for _ in 0..<6 where !custom.exists { app.swipeUp() }
-        // A tap scrolls to the row by itself; asking whether it is hittable fails while an iPad sheet clips it.
+        reach(custom, in: app)
         custom.tap()
         let command = app.textFields["Command"]
         XCTAssertTrue(command.waitForExistence(timeout: 15))
@@ -152,7 +151,13 @@ final class CustomRuntimeUITests: XCTestCase {
         let value = app.secureTextFields["Value"].firstMatch
         XCTAssertTrue(value.waitForExistence(timeout: 5))
         app.typeText(fakeKey)
+        XCTAssertTrue(app.staticTexts["People who can use this computer can read these values."].exists)
         attach(app, "custom-acp-filled")
+        responses["PUT /agent/devices/mac-studio/agents/custom"] = ["status": 403, "body": ["error": [
+            "code": "reauth_required", "message": "Verify it is you.", "details": ["method": "sign_in"]]]]
+        try write()
+        app.navigationBars.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["For your security, sign in again to continue."].waitForExistence(timeout: 20))
         responses["PUT /agent/devices/mac-studio/agents/custom"] = ["status": 201, "body": ["provider": "custom", "runtimeId": "local_507f1f77bcf86cd799439011_mac-studio_custom"]]
         try write()
         app.navigationBars.buttons["Continue"].tap()
@@ -239,8 +244,10 @@ final class CustomRuntimeUITests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (field.value as? String)?.count ?? 0))
     }
 
+    /// A row below the sheet does not exist yet. A tap scrolls to the row by itself; asking whether
+    /// it is hittable fails while an iPad sheet clips it.
     private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<6 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<6 where !element.exists { app.swipeUp() }
     }
 
     /// The last JSON body sent with a request that ends this way.

@@ -666,10 +666,10 @@ enum AgentChatAPI {
         }
         let (data, response) = try await TeamTextTransport.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw NuphosAPI.Failure.invalidResponse }
+        if http.statusCode == 403, let failure = NuphosAPI.reauthFailure(data) { throw failure }
         switch http.statusCode {
         case 200..<300: return data
         case 401: throw NuphosAPI.Failure.unauthorized
-        case 403 where NuphosAPI.needsStepUp(data): throw NuphosAPI.Failure.reauthRequired
         default: throw conflict(status: http.statusCode, body: String(data: data, encoding: .utf8))
         }
     }

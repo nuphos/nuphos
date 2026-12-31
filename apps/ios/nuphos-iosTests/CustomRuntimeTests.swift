@@ -122,6 +122,14 @@ struct CustomRuntimeTests {
         #expect(draft.envProblem && !draft.complete)
     }
 
+    /// Without two-factor there is no code to ask for, only a new sign-in.
+    @Test func anOldSignInIsAskedForAgain() {
+        let failure = { (json: String) in NuphosAPI.reauthFailure(Data(json.utf8))?.localizedDescription }
+        #expect(failure(#"{"error":{"code":"reauth_required","details":{"method":"mfa"}}}"#) == NuphosAPI.Failure.reauthRequired.localizedDescription)
+        #expect(failure(#"{"error":{"code":"reauth_required","details":{"method":"sign_in"}}}"#) == NuphosAPI.Failure.signInRequired.localizedDescription)
+        #expect(failure(#"{"error":{"code":"forbidden"}}"#) == nil)
+    }
+
     /// Pasted lines leave the readable field at once, each value into a hidden one.
     @Test func pastedVariablesTakeARowEach() {
         var draft = CustomACP()

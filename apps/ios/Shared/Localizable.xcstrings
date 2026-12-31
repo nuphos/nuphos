@@ -45763,6 +45763,58 @@
         }
       }
     },
+    "People who can use this computer can read these values." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quienes pueden usar este equipo pueden leer estos valores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les personnes qui peuvent utiliser cet ordinateur peuvent lire ces valeurs."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orang yang dapat memakai komputer ini dapat membaca nilai-nilai ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピューターを使える人は、これらの値を読み取れます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 컴퓨터를 사용할 수 있는 사람은 이 값을 읽을 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คนที่ใช้คอมพิวเตอร์เครื่องนี้ได้จะอ่านค่าเหล่านี้ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以使用这台电脑的人能读取这些值。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以使用這台電腦的人能讀取這些值。"
+          }
+        }
+      }
+    },
     "Permission mode" : {
       "extractionState" : "stale",
       "localizations" : {

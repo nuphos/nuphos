@@ -119,13 +119,15 @@ struct SelectorBox: Identifiable {
 
     /// Desktop's `editsRuntime(instance, managesRuntime(...))` for computer runtimes:
     /// anyone the computer is listed for can remove its runtimes (online or offline).
+    /// Only its owner removes a Custom ACP runtime, as only they set it.
     /// Team (cloud) runtimes stay in `AgentDetailView`.
     func canRemove(_ runtime: RuntimeInstance) -> Bool {
         Self.canRemove(runtime, device: device)
     }
 
     static func canRemove(_ runtime: RuntimeInstance, device: AgentDevice?) -> Bool {
-        runtime.local != nil && device != nil
+        guard runtime.local != nil, let device else { return false }
+        return runtime.provider != .custom || device.access == "owner"
     }
 
     /// The same rule for an agent known only by its id, as a chat knows one the catalog may not list (#6055).
