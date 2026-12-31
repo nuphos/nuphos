@@ -90,8 +90,7 @@ extension QuestionForm {
     }
 }
 
-/// A card's answer as the chat keeps it: one line, which opens to each question and its answer.
-/// Shown until the server returns the reply posts.
+/// A card's answer given here, shown as the viewer's replies until the server returns the reply posts.
 struct SubmittedAnswer: Equatable, Identifiable, Sendable {
     struct Line: Equatable, Sendable {
         let question: String
@@ -101,7 +100,9 @@ struct SubmittedAnswer: Equatable, Identifiable, Sendable {
     /// The request it answers.
     let id: String
     var lines: [Line] = []
-    /// Said in place of the count: a secret was saved, which no post records.
+    /// Who asked, as the reply quotes them.
+    var author = ""
+    /// A secret was saved, which no post records: one line says so.
     var note: String? = nil
     let at: Date?
 
@@ -118,9 +119,21 @@ struct SubmittedAnswer: Equatable, Identifiable, Sendable {
         let answers = answer.questions ?? [answer]
         guard answers.count == questions.count else { return nil }
         self.init(id: question.request.id, lines: zip(questions, answers).map { asked, answer in
-            Line(question: asked.asked.title,
+            Line(question: asked.question,
                  answer: answer.text ?? (answer.choices ?? []).joined(separator: ", "))
         }, at: at)
+        author = question.title.isEmpty ? "Nuphos agent" : question.title
+    }
+
+    /// One reply per question, as the server records them.
+    func replies(by viewerId: String) -> [ChannelPost] {
+        lines.enumerated().map { index, line in
+            var post = ChannelPost(id: "submitted.\(id).\(index)", senderId: viewerId, isAgent: false, name: "You",
+                                   text: line.answer, sentAt: at,
+                                   replyTo: ChannelReply(id: id, authorName: author, text: line.question))
+            post.unstored = true
+            return post
+        }
     }
 
 }

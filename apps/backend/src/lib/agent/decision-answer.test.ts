@@ -24,6 +24,13 @@ const others: Record<string, Record<string, unknown>> = {
   stranger: { userId: 'u2', teamId: 't1' },
   room: { userId: 'owner', teamId: 't1', kind: 'channel' },
 }
+// The parent chain above a Task, as the walk up to its Bot reads it.
+const chain: Record<string, Record<string, unknown>> = {
+  middle: { parentSessionId: 'bot' },
+  bot: { avatar: 'face' },
+}
+// The Bots each lookup of the owner's private chats asked for.
+let chatsAskedFor: unknown[] = []
 // The conversations whose turn cannot start.
 const unreachable = new Set<string>()
 let reopened = 0
@@ -40,11 +47,16 @@ useDb({
         return { matchedCount }
       },
       // The open request, read before it is closed.
-      findOne: async (filter: Record<string, unknown>) => ({
-        encryption: { state: encryption },
-        inputRequests: [{ id: filter['inputRequests.id'], question: 'Ship it?' }],
-      }),
-      find: () => ({ toArray: async () => ownerChats }),
+      findOne: async (filter: Record<string, unknown>) =>
+        (!filter['inputRequests.id'] && chain[filter.sessionId as string]) || {
+          encryption: { state: encryption },
+          inputRequests: [{ id: filter['inputRequests.id'], question: 'Ship it?' }],
+        },
+      find: (filter: Record<string, unknown>) => {
+        chatsAskedFor.push(filter.agentSessionIds)
+
+        return { toArray: async () => ownerChats }
+      },
     }),
   }),
 })
@@ -109,6 +121,9 @@ const computer = (id: string) => ({
   status: 'open',
   askedAt: new Date(),
 })
+// The same question, asked by a Task below the Bot.
+const task = (parentSessionId: string, title = 'Scribe') =>
+  ({ ...(ask() as object), sessionId: 'task', parentSessionId, title }) as never
 const actor = { id: 'owner', displayName: 'Yuanlin' }
 const teammate = { id: 'u2', displayName: 'Sam' }
 
@@ -120,9 +135,55 @@ beforeEach(() => {
   reopened = 0
   encryption = 'off'
   ownerChats = [{ sessionId: 'chan-1', userId: 'owner' }]
+  chatsAskedFor = []
+})
+
+test("a Task's question is recorded in the owner's chat with the Bot it works under", async () => {
+  await answerDecision({
+    conversation: task('middle', 'Release notes'),
+    requestId: 'q1',
+    answer: { choices: ['us-east'] },
+    actor,
+    teamId: 't1',
+  })
+
+  expect(chatsAskedFor).toEqual([['bot']])
+  expect(channelRecords).toHaveLength(1)
+  expect(channelRecords[0]).toMatchObject({
+    sessionId: 'chan-1',
+    messages: [
+      {
+        role: 'user',
+        parts: [{ type: 'text', text: 'us-east' }],
+        metadata: {
+          requestId: 'q1',
+          askedBy: 'task',
+          askedCard: { question: 'Which regions?', at: expect.any(String) },
+          replyTo: { authorName: 'Release notes', text: 'Which regions?' },
+        },
+      },
+    ],
+  })
+  // The answer turn stays the Task's own: it neither types nor is reminded in the Bot's chat.
+  expect(turns[0]!.session).toBe('task')
+  expect(turns[0]!.answers).not.toHaveProperty('channelId')
+})
+
+test("a Task's question is recorded nowhere when the Bot has no private chat with its owner", async () => {
+  ownerChats = [{ sessionId: 'team-room', userId: 'owner', participantIds: ['owner', 'u2'] }]
+  await answerDecision({
+    conversation: task('bot'),
+    requestId: 'q1',
+    answer: { choices: ['us-east'] },
+    actor,
+    teamId: 't1',
+  })
+
+  expect(channelRecords).toEqual([])
 })
 
 test('an answer wakes the asking agent with the card and the answer, and sends no message', async () => {
+  ownerChats = []
   await answerDecision({
     conversation: ask({ about: ['res-1'] }, { linkedResources: [{ id: 'res-1' }] }),
     requestId: 'q1',
@@ -152,7 +213,8 @@ test("a question that names a channel other than the owner's chat with the Bot r
     actor,
     teamId: 't1',
   })
-  expect(channelRecords).toEqual([])
+  expect(channelRecords.map((record) => record.sessionId)).toEqual(['chan-1'])
+  channelRecords.length = 0
   expect(turns).toHaveLength(1)
   expect(turns[0]!.session).toBe('bot')
   // Nor does the Bot speak or get reminded there.
@@ -223,6 +285,8 @@ test("a question asked in a channel gets the answerer's replies there, one per q
       answeredIn: 'inbox',
       requestId: 'q1',
     })
+    // Both replies of one card point at the one question it showed.
+    expect(metadata).toHaveProperty('askedCard.question', 'Which regions?')
     expect((metadata.replyTo as Record<string, unknown>).id).toBeUndefined()
   })
   // The answerer's own posts, kept as they were written.

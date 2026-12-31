@@ -70,7 +70,10 @@ enum QuestionReadingTests {
         let asked = question(#"{"id":"q","category":"approval","question":"T","questions":[{"question":"When? Soon.","options":["Now (Recommended)"]},{"question":"Who?","options":["Ann"]}]}"#)
         let answer = DecisionAnswer(questions: [DecisionAnswer(choices: ["Now (Recommended)"]), DecisionAnswer(text: "Bob")])
         let line = SubmittedAnswer(asked, answer: answer, at: .now)
-        #expect(line?.lines == [.init(question: "When?", answer: "Now (Recommended)"), .init(question: "Who?", answer: "Bob")])
+        #expect(line?.lines == [.init(question: "When? Soon.", answer: "Now (Recommended)"), .init(question: "Who?", answer: "Bob")])
+        let replies = line?.replies(by: "me") ?? []
+        #expect(replies.map(\.text) == ["Now (Recommended)", "Bob"])
+        #expect(replies.allSatisfy { $0.replyTo?.id == "q" && !$0.stored && $0.isMine(viewerId: "me") })
         // One that answers fewer questions than asked is not a record of them.
         #expect(SubmittedAnswer(asked, answer: DecisionAnswer(text: "x"), at: .now) == nil)
     }
