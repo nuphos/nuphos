@@ -20,9 +20,10 @@ const FAILURE = 'turn failed: Provider is not configured: acme-cloud'
 const PROGRAM = `#!/usr/bin/env node
 const { createInterface } = require('node:readline')
 const out = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
+let turn
 
 createInterface({ input: process.stdin }).on('line', (line) => {
-  const { id, method, params } = JSON.parse(line)
+  const { id, method, params, result } = JSON.parse(line)
 
   if (id === undefined) return
   if (method === 'initialize') out({ id, result: { protocolVersion: 1, agentCapabilities: {} } })
@@ -30,14 +31,21 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   else if (method === 'session/prompt' && line.includes('Fail this turn')) {
     out({ id, error: { code: -32603, message: ${JSON.stringify(FAILURE)} } })
   } else if (method === 'session/prompt') {
+    const toolCall = { toolCallId: 'build', title: 'make build', kind: 'execute' }
+    const options = [{ optionId: 'yes', name: 'Allow', kind: 'allow_once' }]
+
+    turn = id
+    out({ id: 'ask', method: 'session/request_permission', params: { sessionId: 'custom-1', toolCall, options } })
+  } else if (id === 'ask') {
+    if (result.outcome.optionId !== 'yes') return
     out({
       method: 'session/update',
       params: {
-        sessionId: params.sessionId,
+        sessionId: 'custom-1',
         update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: ${JSON.stringify(REPLY)} } },
       },
     })
-    out({ id, result: { stopReason: 'end_turn' } })
+    out({ id: turn, result: { stopReason: 'end_turn' } })
   } else out({ id, result: {} })
 })
 `
@@ -90,11 +98,12 @@ export const customRuntimeScenarios: Scenario[] = [
     },
   },
   {
-    name: 'a Task on the custom runtime runs the program',
+    name: 'a Task on the custom runtime runs the program, and its tool without asking in Full Access',
     run: async (page) => {
       await newTask(page)
       await page.getByRole('button', { name: /^Runtime:/ }).click()
       await pickInRow(page, hostname(), /Custom ACP/)
+      await page.getByText('Full Access').filter({ visible: true }).first().waitFor()
       await send(page, 'Say hello, custom runtime')
       await page.getByText(REPLY).filter({ visible: true }).first().waitFor({ timeout: 120_000 })
       await page.waitForTimeout(500)
