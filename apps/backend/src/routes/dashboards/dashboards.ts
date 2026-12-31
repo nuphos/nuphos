@@ -7,11 +7,7 @@ import {
 } from '@/lib/dashboards/exec-service'
 import { currentMemberIds } from '@/lib/dashboards/members'
 import { dashboardCadenceUpdate } from '@/lib/dashboards/refresh-cadence'
-import {
-  canEditDashboard,
-  canReadDashboard,
-  readableFilter,
-} from '@/lib/dashboards/visibility'
+import { canEditDashboard, canReadDashboard, readableFilter } from '@/lib/dashboards/visibility'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
@@ -112,7 +108,11 @@ export function registerDashboardRoutes(router: DashboardsRouter, area: Dashboar
   })
 
   router.handle(`teams.${area}.create`, () => {
-    throw new AppError(410, 'dashboards_retired', 'Dashboards are retiring. Create a Board instead.')
+    throw new AppError(
+      410,
+      'dashboards_retired',
+      'Dashboards are retiring. Create a Board instead.',
+    )
   })
 
   router.handle(`teams.${area}.get`, zv('query', dashboardViewSchema), async (c) => {
