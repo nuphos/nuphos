@@ -78,6 +78,19 @@ export function usageHeld(head: PendingUserMessage | undefined) {
   return { reason: 'usage_limit' as const, ...(until ? { until } : {}) }
 }
 
+// With no reset to wait for, about 25 hours of tries: longer than a rolling daily allowance.
+const UNKNOWN_RESET_TRIES = 30
+
+/** Refused for usage this often with no reset ahead: the next refusal fails the message. */
+export const usageTriesSpent = (head: PendingUserMessage | undefined) =>
+  Boolean(head?.usageHold) &&
+  (Date.parse(head?.usageHold?.until ?? '') || 0) <= Date.now() &&
+  (head?.attempts ?? 0) >= UNKNOWN_RESET_TRIES
+
+/** An answer keeps its own wait, with its question (#3055). A message out of tries fails. */
+export const waitsForUsage = (messages: readonly PendingUserMessage[]) =>
+  !messages.some((message) => message.answers) && !usageTriesSpent(messages[0])
+
 /** A chat a turn shows typing in though no post there woke it: an answered question's, or a new Bot's own. */
 export const speaksInOf = (message: PendingUserMessage) =>
   message.answers?.channelId ?? message.speaksIn

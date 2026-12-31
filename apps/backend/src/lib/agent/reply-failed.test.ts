@@ -164,7 +164,7 @@ describe('a Bot refused for an allowance no reset gives back (#8995)', () => {
     })
   }
 
-  async function failedIn(bot: string, error: Error) {
+  async function failedIn(bot: string, error: Error, gaveUp = false) {
     await memory.collection('teams').insertOne({
       _id: new ObjectId(teamId),
       members: [{ userId: new ObjectId(ownerId) }],
@@ -175,7 +175,7 @@ describe('a Bot refused for an allowance no reset gives back (#8995)', () => {
       { $set: { kind: 'channel', agentSessionIds: [bot], teamId } },
     )
     await agentConversations().updateOne({ sessionId: bot }, { $set: { userId: ownerId, teamId } })
-    await noteReplyFailed(`${bot}-channel`, bot, error)
+    await noteReplyFailed(`${bot}-channel`, bot, error, undefined, gaveUp)
   }
 
   test('reads as out of usage until it replies again', async () => {
@@ -190,6 +190,11 @@ describe('a Bot refused for an allowance no reset gives back (#8995)', () => {
       'bot-spent',
     )
     expect(await presences('bot-spent')).toEqual(['online', 'online'])
+  })
+
+  test('reads as out of usage once the queue gives up on a limit that would reset', async () => {
+    await failedIn('bot-gave-up', refused('Key limit exceeded (daily limit): $1.00 of $1.00'), true)
+    expect(await presences('bot-gave-up')).toEqual(['usage_limit', 'usage_limit'])
   })
 
   test('is left to its queue hold when the limit resets', async () => {

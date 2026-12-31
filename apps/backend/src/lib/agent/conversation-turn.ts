@@ -9,6 +9,7 @@ import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 import { channelIdOf, remindUnanswered, withChannelPosts } from './channel-wake'
 import { agentMessages, getConversationBySessionId } from './db'
 import { systemSender } from './message-metadata'
+import { waitsForUsage } from './pending-message-types'
 import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pending-messages'
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
@@ -161,15 +162,14 @@ export async function runTurn(
         ...(!fresh.some(isHumanWake) ? { internalWoken: true } : {}),
         clientResendsRefusal: true,
         onPromptLost: (prompt) => lost.push(prompt),
-        // An answer keeps its own wait, with its question (#3055).
-        ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
+        ...(waitsForUsage(fresh) ? { waitsOutUsage: true } : {}),
         ...(data.trigger ? { trigger: data.trigger } : {}),
       })
       .catch(async (error: unknown) => {
         // Requeue transient refusals after a delay. Another replica handles draining.
         const offline = reconnecting(error, head)
         const draining = error instanceof AppError && error.code === 'server_draining'
-        const limited = outOfUsageUntilReset(error) && !fresh.some((message) => message.answers)
+        const limited = waitsForUsage(fresh) && outOfUsageUntilReset(error)
         // Only an unbroken run of offline tries counts; out of usage waits for its reset.
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }

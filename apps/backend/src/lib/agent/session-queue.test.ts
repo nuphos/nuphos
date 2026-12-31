@@ -11,7 +11,7 @@ import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-s
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import * as previewToken from '@/lib/claude-code-preview/mcp-token'
 import * as runtimeCatalog from '@/lib/claude-code-preview/runtime-catalog'
-import { refusal } from '@/lib/claude-code-preview/runtime-refusal'
+import { refusal, resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
 import * as lifecycle from '@/lib/lifecycle'
 import { createAgentRun } from '@/routes/agent/run-registry'
@@ -1643,6 +1643,77 @@ test.each([
     usageRuntime = undefined
     await clearPendingUserMessages(OWNER, session)
   }
+})
+
+const usageRefusal = () =>
+  new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error\n> You’ve hit your usage limit.',
+    -32603,
+  )
+
+test.each([
+  [2, 5],
+  [3, 10],
+  [4, 20],
+  [5, 40],
+  [6, 60],
+  [28, 60],
+])(
+  'out of usage with no known reset, after %i tries it waits %i minutes',
+  async (tries, minutes) => {
+    const session = 'usage-backoff-session'
+
+    try {
+      const refused = { ...agent('report'), attempts: tries }
+
+      await requeueTurnQueue(OWNER, session, [], refused, { usage: {} })
+      const [head] = await listPendingUserMessages(OWNER, session)
+      const wait = Date.parse(head?.retryAfter ?? '') - Date.parse(head?.refusedAt ?? '')
+
+      expect(wait).toBe(minutes * 60_000)
+    } finally {
+      await clearPendingUserMessages(OWNER, session)
+    }
+  },
+)
+
+test('a message out of usage with no known reset fails after its last try instead of waiting on', async () => {
+  const session = 'usage-cap-session'
+
+  installTurnRunner({
+    hasActiveAgentRunForSession: async () => false,
+    claimAgentRunForSession: async () => () => {},
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      throw usageRefusal()
+    },
+  })
+  try {
+    await enqueuePendingUserMessage(OWNER, session, {
+      ...agent('report'),
+      attempts: 30,
+      usageHold: {},
+    })
+    await expect(startQueuedTurn(OWNER, session)).rejects.toThrow('usage limit')
+
+    // The turn is told not to wait, so it records the failure itself.
+    expect(runs[0]?.waitsOutUsage).toBeUndefined()
+    expect(await listPendingUserMessages(OWNER, session)).toEqual([])
+  } finally {
+    await clearPendingUserMessages(OWNER, session)
+  }
+})
+
+test('a queued send is sent again until its tries are spent, unless a reset is ahead', () => {
+  const sent = (attempts: number, until?: string) => ({
+    queued: { ...human('hi'), attempts, usageHold: { until } },
+  })
+  const resent = (turn: ReturnType<typeof sent>) => resentAfter(usageRefusal(), turn)
+
+  expect(resent(sent(29))).toBe(true)
+  expect(resent(sent(30))).toBe(false)
+  expect(resent(sent(30, new Date(Date.now() - 1_000).toISOString()))).toBe(false)
+  expect(resent(sent(500, new Date(Date.now() + 60_000).toISOString()))).toBe(true)
 })
 
 test('a send held for a sign-in waits while the ask is open, and runs as its sender once settled', async () => {

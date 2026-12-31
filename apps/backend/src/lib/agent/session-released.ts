@@ -151,10 +151,14 @@ export async function requeueTurnQueue(
   // A known end of the wait, such as a usage reset, is waited out from the first try.
   const waited = attempts >= QUICK_REFUSALS
   const reset = Math.min(Date.parse((usage || undefined)?.until ?? ''), now + USAGE_WAIT_MS)
+  // Out of usage with no reset ahead, each wait doubles, up to the hourly look.
+  const wait = usage
+    ? Math.min(REFUSED_WAIT_MS * 2 ** (attempts - QUICK_REFUSALS), USAGE_WAIT_MS)
+    : REFUSED_WAIT_MS
   const retryAfter =
     reset > now
       ? new Date(reset).toISOString()
-      : (waited && new Date(now + REFUSED_WAIT_MS).toISOString()) || undefined
+      : (waited && new Date(now + wait).toISOString()) || undefined
 
   // A refused turn already closed its stream with `queued` + `atlas-stream-done`,
   // and clients ignore any activeRun whose streamId already ended. Rotate the

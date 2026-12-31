@@ -10,6 +10,7 @@ import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages, getConversationBySessionId } from './db'
 import { reopenInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
+import { usageTriesSpent } from './pending-message-types'
 import { requeueTurnQueue } from './session-released'
 import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
 
@@ -175,7 +176,13 @@ export async function keepUndelivered(
       message_id: message.id,
       reason,
     })
-    await noteReplyFailed(channelId, data.targetSessionId, error ?? new Error(reason))
+    await noteReplyFailed(
+      channelId,
+      data.targetSessionId,
+      error ?? new Error(reason),
+      undefined,
+      usageTriesSpent(message),
+    )
   }
   if (message.chat) await keepUndeliveredSend(data, message, `This message ${reason}`)
   // An answer whose turn was cut off was read: it stays answered (#5109), see noteUnsentTurn.
