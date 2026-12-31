@@ -3,7 +3,12 @@ import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
-import { dashboardPanels, dashboardPanelSnapshots, nuphosDashboards } from '@/models'
+import {
+  dashboardPanels,
+  dashboardPanelSnapshots,
+  nuphosDashboards,
+  teamHomeLayouts,
+} from '@/models'
 import { boards, ensureBoardIndexes } from '@/models/boards'
 
 import {
@@ -32,14 +37,14 @@ const dashboard = (over: Partial<NuphosDashboard> = {}): NuphosDashboard => ({
   ...over,
 })
 
-const panel = (of: NuphosDashboard): DashboardPanel => ({
+const panel = (of: NuphosDashboard, code = 'emit(1)'): DashboardPanel => ({
   _id: new ObjectId(),
   teamId: TEAM,
   dashboardId: of._id,
   title: 'Total',
   kind: 'scalar',
   scriptVersion: 1,
-  versions: [{ version: 1, code: 'emit(1)', codeHash: 'h', authoredBy: 'agent', createdAt: now }],
+  versions: [{ version: 1, code, codeHash: 'h', authoredBy: 'agent', createdAt: now }],
   createdBy: EDITOR.toHexString(),
   createdAt: now,
   updatedAt: now,
@@ -49,6 +54,16 @@ const shared = dashboard({ cadence: 'daily', nextRefreshAt: now })
 const personal = dashboard({ visibility: 'personal' })
 const empty = dashboard()
 const sharedPanel = panel(shared)
+// Added after `sharedPanel`, laid out before it.
+const firstPanel = panel(shared, 'emit("first")')
+
+shared.layout = [firstPanel, sharedPanel].map(({ _id }, y) => ({
+  panelId: _id,
+  x: 0,
+  y,
+  w: 6,
+  h: 4,
+}))
 const output = { kind: 'scalar' as const, title: 'Total', value: 7, unit: 'usd' as const }
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on MongoDB', () => {
@@ -66,7 +81,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
       updatedAt: now,
     })
     await nuphosDashboards().insertMany([shared, personal, empty])
-    await dashboardPanels().insertMany([sharedPanel, panel(personal)])
+    await dashboardPanels().insertMany([sharedPanel, firstPanel, panel(personal)])
     await dashboardPanelSnapshots().insertOne({
       _id: new ObjectId(),
       teamId: TEAM,
@@ -82,7 +97,44 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
       expiresAt: new Date(now.getTime() + 60_000),
       createdAt: now,
     })
+    await teamHomeLayouts().insertMany([
+      homeLayout(null, [
+        pin(shared, sharedPanel._id),
+        pin(personal, keptPanel),
+        pin(shared, firstPanel._id),
+      ]),
+      homeLayout(EDITOR.toHexString(), [pin(shared, firstPanel._id), pin(shared, sharedPanel._id)]),
+    ])
   })
+
+  const keptPanel = new ObjectId()
+  const pin = (of: NuphosDashboard, panelId: ObjectId) => ({
+    dashboardId: of._id.toHexString(),
+    panelId: panelId.toHexString(),
+  })
+  const cell = (of: NuphosDashboard, panelId: ObjectId) =>
+    `panel:${of._id.toHexString()}/${panelId.toHexString()}`
+  /** A home page with each pin on its own grid row. */
+  const homeLayout = (userId: string | null, panels: ReturnType<typeof pin>[]) => ({
+    _id: new ObjectId(),
+    teamId: TEAM,
+    userId,
+    layout: {
+      team: true,
+      github: [],
+      panels,
+      grid: panels.map((at, y) => ({
+        i: `panel:${at.dashboardId}/${at.panelId}`,
+        x: 6,
+        y,
+        w: 6,
+        h: 6,
+      })),
+    },
+    updatedAt: now,
+  })
+  const home = async (userId: string | null = null) =>
+    (await teamHomeLayouts().findOne({ teamId: TEAM, userId }))!.layout
 
   afterAll(async () => {
     await Promise.all(
@@ -91,6 +143,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
       ),
     )
     await boards().deleteMany({ teamId: TEAM.toHexString() })
+    await teamHomeLayouts().deleteMany({ teamId: TEAM })
     await teams().deleteMany({ _id: TEAM })
     await closeDb()
   })
@@ -102,6 +155,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
     expect(await run(false)).toMatchObject({ converted: 1, private: 1, empty: 1, failed: 0 })
     expect(await saved()).toEqual([])
     expect((await nuphosDashboards().findOne({ _id: shared._id }))?.cadence).toBe('daily')
+    expect((await home()).panels).toHaveLength(3)
+    expect((await home(EDITOR.toHexString())).panels).toHaveLength(2)
   })
 
   test('converts a team Dashboard once, with its last result, and leaves the private one', async () => {
@@ -111,7 +166,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
 
     expect(others).toEqual([])
     expect(board!._id).toEqual(shared._id)
-    expect(JSON.parse(board!.items[0]!.dataJson)).toEqual({ output, ranAt: now.toISOString() })
+    expect(JSON.parse(board!.items[1]!.dataJson)).toEqual({ output, ranAt: now.toISOString() })
     expect(board!.runners![0]!.cadence).toBe('daily')
 
     const source = await nuphosDashboards().findOne({ _id: shared._id })
@@ -119,6 +174,29 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
     expect(source?.convertedAt).toBeInstanceOf(Date)
     expect(source?.cadence).toBe('daily')
     expect(source?.nextRefreshAt).toBeUndefined()
+
+    const boardId = shared._id.toHexString()
+    const runnerFor = (script: string) =>
+      board!.runners!.find((runner) => runner.code.includes(script))!.id
+    const first = runnerFor('emit("first")')
+    const second = runnerFor('emit(1)')
+    const moved = (itemId: string) => ({ boardId, itemId })
+    const teamHome = await home()
+    const editorHome = await home(EDITOR.toHexString())
+
+    expect(teamHome.panels).toEqual([pin(personal, keptPanel)])
+    expect(teamHome.runners).toEqual([moved(second), moved(first)])
+    expect(teamHome.grid!.map((at) => at.i)).toEqual([
+      `runner:${boardId}/${second}`,
+      cell(personal, keptPanel),
+      `runner:${boardId}/${first}`,
+    ])
+    expect(editorHome.panels).toEqual([])
+    expect(editorHome.runners).toEqual([moved(first), moved(second)])
+    expect(editorHome.grid).toEqual([
+      { i: `runner:${boardId}/${first}`, x: 6, y: 0, w: 6, h: 6 },
+      { i: `runner:${boardId}/${second}`, x: 6, y: 1, w: 6, h: 6 },
+    ])
 
     // A Board deleted since is not brought back.
     await boards().deleteOne({ _id: shared._id })
@@ -156,8 +234,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Dashboard to Board conversion on
       createdAt: now,
       updatedAt: now,
     })
+    const bystander = new ObjectId().toHexString()
+
+    await teamHomeLayouts().insertOne(homeLayout(bystander, [pin(retried, source._id)]))
+    const before = await home(bystander)
 
     expect(await run(true)).toMatchObject({ converted: 0, failed: 1 })
+    expect(await home(bystander)).toEqual(before)
     const untouched = await nuphosDashboards().findOne({ _id: retried._id })
 
     expect(untouched?.convertedAt).toBeUndefined()

@@ -60,7 +60,7 @@ async function readForkSource(
   sourceSessionId: string,
   teamId: string | undefined,
   bypassBySession: Record<string, boolean> | undefined,
-): Promise<{ detail: AgentConversationDetail; sourceBypass: boolean | null | undefined }> {
+): Promise<{ detail: AgentConversationDetail; sourceBypass: boolean | undefined }> {
   if (bypassBySession && Object.hasOwn(bypassBySession, sourceSessionId)) {
     const detail = await api.agentGetConversation(sourceSessionId, teamId)
 
@@ -70,21 +70,20 @@ async function readForkSource(
     api.agentGetConversation(sourceSessionId, teamId),
     api.agentGetAutoModeBypass(sourceSessionId).then(
       ({ bypass }) => bypass,
-      () => null,
+      () => undefined,
     ),
   ])
 
   return { detail, sourceBypass }
 }
 
-/** The source's mode when it is the caller's own; otherwise the one their new task starts in. */
+/** The source's mode when it is the caller's own and could be read; otherwise the one their new task starts in. */
 function forkPermissionMode(
   detail: Pick<AgentConversationDetail, 'isOwner'>,
-  sourceBypass: boolean | null | undefined,
+  sourceBypass: boolean | undefined,
   defaultPermissionMode: PermissionMode,
-): PermissionMode | undefined {
-  if (detail.isOwner === false) return defaultPermissionMode
-  if (typeof sourceBypass !== 'boolean') return undefined
+): PermissionMode {
+  if (detail.isOwner === false || sourceBypass === undefined) return defaultPermissionMode
 
   return sourceBypass ? 'bypass' : 'auto'
 }
@@ -261,9 +260,7 @@ export async function runForkConversation(
       tab.sessionId,
       credentialSelectionSignature(tab.credentialAccess),
     )
-    if (permissionMode !== undefined) {
-      setBypassBySession((prev) => ({ ...prev, [tab.sessionId]: permissionMode === 'bypass' }))
-    }
+    setBypassBySession((prev) => ({ ...prev, [tab.sessionId]: permissionMode === 'bypass' }))
     if (edit) editResendRef.current = { tabId: tab.id, text: edit.text, sourceSessionId }
     setTabs([tab])
     setActiveId(tab.id)

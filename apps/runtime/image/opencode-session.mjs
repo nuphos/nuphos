@@ -51,10 +51,14 @@ import { cmdShell } from './cmd-shell.mjs'
 // they are told those denials again. Where the config cannot be read, the shell, edits, web
 // fetches and Nuphos tools still ask, and no rules are added for the servers, so the person's
 // own rules decide. 2.x never shows its config that way, so there a plugin adds the servers'
-// asks ahead of the person's rules.
+// asks ahead of the person's rules, and writes what they say of the shell, edits and web fetches
+// again after the content's `ask`, so their `deny` stays.
 
 // A directory beside this module: 2.x loads no plugin given as a file.
 const MCP_ASK_PLUGIN = new URL('opencode-mcp-ask', import.meta.url).href
+
+// The resource of an ask that plugin is to find. It matches as `*` does, and nobody writes it.
+const PLUGIN_ASK = '*'.repeat(9)
 
 const RULES = {
   bash: 'ask',
@@ -97,7 +101,7 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
   for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
     delete permission[key]
-    permission[key] = action
+    permission[key] = byPlugin && BUILT_IN.includes(key) ? { [PLUGIN_ASK]: action } : action
   }
   if (hidden.length) {
     const skill =
@@ -110,10 +114,14 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   }
   const content =
     theirs && !byPlugin ? afterServerAsks(config, permission, prefixes, theirs) : undefined
-  const plugin =
-    byPlugin && external.length
-      ? { plugin: [...(config.plugin ?? []), [MCP_ASK_PLUGIN, { prefixes: external }]] }
-      : {}
+  const plugin = byPlugin
+    ? {
+        plugin: [
+          ...(config.plugin ?? []),
+          [MCP_ASK_PLUGIN, { prefixes: external, ask: PLUGIN_ASK }],
+        ],
+      }
+    : {}
   return {
     OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, ...plugin, permission }),
   }
@@ -497,9 +505,10 @@ export async function openCodeRefusal(endpoint, sessionId, directory) {
  * Takes a refused prompt back out of OpenCode's history. OpenCode stores a prompt before it asks
  * the model and keeps it when the model refuses, so a message sent again until the allowance
  * resets would add a copy each time, until the history no longer fits the model nor its own
- * compaction. A turn that wrote anything or ran a tool stays. Says whether the prompt is gone.
+ * compaction. A turn that wrote anything or ran a tool stays. So does one that failed for
+ * anything but a 402 or 429, unless `cancelled` for its refusal. Says whether the prompt is gone.
  */
-export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since) {
+export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since, cancelled) {
   const query = new URLSearchParams(directory ? { directory } : {})
   const call = async (path, method, params = query) => {
     const response = await fetch(
@@ -523,7 +532,9 @@ export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since
         info.role === 'assistant' &&
         parts.some(({ type }) => ['text', 'reasoning', 'tool'].includes(type)),
     )
-    if (!turn.length || answered) return false
+    const refused =
+      cancelled || turn.some(({ info }) => [402, 429].includes(info.error?.data?.statusCode))
+    if (!turn.length || answered || !refused) return false
     for (const { info } of turn.reverse()) await call(`/${info.id}`, 'DELETE')
     return true
   } catch {

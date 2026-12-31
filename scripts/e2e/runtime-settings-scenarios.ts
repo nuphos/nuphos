@@ -147,7 +147,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         await test(base, 'The provider turned down this key.')
         await shot(page, 'runtime-settings-5-test-key')
         await card.getByLabel('API key', { exact: true }).fill('sk-e2e-provider')
-        await test(`${base}/chat/completions`, /Codex needs the OpenAI Responses API/u)
+        await test(new URL('/chat-only', base).href, /Codex needs the OpenAI Responses API/u)
         await shot(page, 'runtime-settings-6-test-api')
         await test(silent, /Couldn’t reach/u)
         await card.getByRole('button', { name: 'Save anyway' }).waitFor()

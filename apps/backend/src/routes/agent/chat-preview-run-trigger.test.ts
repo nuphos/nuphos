@@ -6,7 +6,7 @@ import { useRedis } from '@/lib/test/doubles/redis'
 
 useRedis({ redisEnabled: () => false })
 
-const { createPreviewRunState } = await import('./chat-preview-run')
+const { createPreviewRunState, createPreviewToolLog } = await import('./chat-preview-run')
 const { createAgentRun, registerAgentRun } = await import('./run-registry')
 const { noteAdoptedTriggerTurn, pendingTriggerTurn } =
   await import('@/lib/claude-code-preview/runtime-handoff-store')
@@ -16,7 +16,7 @@ function triggerRun(sessionId: string) {
 
   registerAgentRun(run)
 
-  return createPreviewRunState({ run, userId: 'u1', sessionId })
+  return createPreviewRunState({ run, userId: 'u1', sessionId, tools: createPreviewToolLog() })
 }
 
 test('a Trigger turn that parks for approval stays Trigger-woken on the stream it resumes on', () => {
@@ -59,7 +59,12 @@ test('a person steering into a Bot internal turn makes its end notify, across a 
   })
 
   registerAgentRun(run)
-  const state = createPreviewRunState({ run, userId: 'u1', sessionId: 'conv-bot-steer' })
+  const state = createPreviewRunState({
+    run,
+    userId: 'u1',
+    sessionId: 'conv-bot-steer',
+    tools: createPreviewToolLog(),
+  })
 
   state.personJoined()
   expect(state.current().internalWoken).toBeUndefined()

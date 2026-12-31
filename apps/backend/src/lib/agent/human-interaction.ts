@@ -1,6 +1,6 @@
 import { noteResetSuggestion } from '@/lib/claude-code-preview/runtime-reset-suggestion'
 import { isAgentCredential } from '@/lib/identity/cli-token-access'
-import { capture } from '@/lib/posthog'
+import { capture, identify } from '@/lib/posthog'
 import { requestClient } from '@/lib/request-origin'
 
 import type { AgentConversation } from '@/lib/agent/db/shared'
@@ -9,6 +9,18 @@ import type { Context } from 'hono'
 
 /** What a person did: sent a chat turn, posted in a channel, or answered an Inbox card. */
 type Surface = 'chat' | 'channel' | 'decision'
+
+// Each person is identified once per process, so their email and name are not sent with every action.
+const identifiedUsers = new Set<string>()
+
+/** Attaches email and name to the person's PostHog profile. */
+function identifyOnce(c: Context<{ Variables: AuthVariables }>): void {
+  const userId = c.get('userId')
+
+  if (identifiedUsers.has(userId)) return
+  identifiedUsers.add(userId)
+  identify(userId, { email: c.get('userEmail'), name: c.get('userName') })
+}
 
 /**
  * Counts one genuine human action, once the server has accepted it, the same way for every
@@ -22,6 +34,7 @@ export function captureHumanInteraction(
   channelKind?: 'group' | 'bot_chat',
 ): void {
   if (isAgentCredential(c.get('cliToken'))) return
+  identifyOnce(c)
   capture('user_interaction', {
     distinctId: c.get('userId'),
     properties: {

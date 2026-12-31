@@ -1245,6 +1245,8 @@ private final class TranscriptFrameProbe: NSObject {
 struct TranscriptRegressionScreen: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> TranscriptController {
         let controller = TranscriptController()
+        // Every chat has a composer, and an empty one takes the whole height.
+        controller.setComposer(AnyView(Color.clear.frame(height: 60)))
         Task { @MainActor [weak controller] in
             try? await Task.sleep(for: .milliseconds(500))
             await controller?.runScrollRegression()

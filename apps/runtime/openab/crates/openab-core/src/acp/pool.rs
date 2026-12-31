@@ -1143,6 +1143,7 @@ impl SessionPool {
         restore_only: bool,
     ) -> Result<bool, SessionStartError> {
         let working_dir_override = working_dir_override.or_else(|| meta_working_dir(session_meta));
+        let began = std::time::Instant::now();
         let credentials_lock = self.credentials_lock(thread_id);
         let credentials_guard = Arc::clone(&credentials_lock).lock_owned().await;
         let create_gate = {
@@ -1447,32 +1448,32 @@ impl SessionPool {
         let mut new_conn = match spare {
             Some(conn) => conn,
             None => {
-                spawn_initialized(
-                    &AgentCommand {
-                        command: &self.config.command,
-                        args: &self.config.args,
-                        working_dir: &effective_workdir,
-                        env: &spawn_env,
-                        inherit_env: &self.config.inherit_env,
-                    },
-                    &LOCKED_STATE_RETRY_DELAYS,
+                let agent = AgentCommand {
+                    command: &self.config.command,
+                    args: &self.config.args,
+                    working_dir: &effective_workdir,
+                    env: &spawn_env,
+                    inherit_env: &self.config.inherit_env,
+                };
+                self.unless_stopped(
+                    thread_id,
+                    began,
+                    spawn_initialized(&agent, &LOCKED_STATE_RETRY_DELAYS),
                 )
-                .await?
+                .await??
             }
         };
 
         let mut resumed = false;
         if let Some(ref sid) = saved_session_id {
             if new_conn.supports_load_session {
-                match new_conn
-                    .session_load(
-                        sid,
-                        &effective_workdir,
-                        &session_mcp_servers,
-                        session_meta.as_ref(),
-                    )
-                    .await
-                {
+                let load = new_conn.session_load(
+                    sid,
+                    &effective_workdir,
+                    &session_mcp_servers,
+                    session_meta.as_ref(),
+                );
+                match self.unless_stopped(thread_id, began, load).await? {
                     Ok(()) => {
                         info!(thread_id = %crate::redact::redact_session_ids(thread_id), session_id = %crate::redact::redact_session_ids(sid), "session resumed via session/load");
                         resumed = true;
@@ -1497,13 +1498,12 @@ impl SessionPool {
             if restore_only {
                 return Err(anyhow!("Agent does not support restoring the saved session").into());
             }
-            new_conn
-                .session_new(
-                    &effective_workdir,
-                    &session_mcp_servers,
-                    session_meta.as_ref(),
-                )
-                .await?;
+            let new = new_conn.session_new(
+                &effective_workdir,
+                &session_mcp_servers,
+                session_meta.as_ref(),
+            );
+            self.unless_stopped(thread_id, began, new).await??;
 
             // Surface the reset banner both for restored sessions and for stale
             // live entries that died before we could recover a resumable
@@ -1797,6 +1797,25 @@ impl SessionPool {
         };
         let mut conn = conn.lock().await;
         conn.get_usage().await
+    }
+
+    /// Runs one step of starting an agent, dropping it if Stop is asked after `began`.
+    /// The agent has no session to cancel yet, so dropping it ends its process.
+    async fn unless_stopped<T>(
+        &self,
+        thread_id: &str,
+        began: std::time::Instant,
+        step: impl std::future::Future<Output = T>,
+    ) -> Result<T> {
+        let stopped = async {
+            while !self.stopped_since(thread_id, began).await {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        };
+        tokio::select! {
+            output = step => Ok(output),
+            () = stopped => Err(anyhow!("Stopped before the agent started")),
+        }
     }
 
     /// Cancel the current in-flight operation for a session.
@@ -2627,6 +2646,50 @@ mod tests {
         assert!(!pool.stopped_since("acp:other", before).await);
         let later = std::time::Instant::now() + std::time::Duration::from_millis(1);
         assert!(!pool.stopped_since("acp:opening", later).await);
+    }
+
+    /// An agent that is still starting has no session to cancel: Stop ends its process instead.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_stop_ends_an_agent_that_is_still_initializing() {
+        let dir = tempfile::tempdir().unwrap();
+        let asked = dir.path().join("asked");
+        let pool = std::sync::Arc::new(super::SessionPool::new(
+            crate::config::AgentConfig {
+                command: "/bin/sh".into(),
+                // Reads `initialize` and never answers it.
+                args: vec!["-c".into(), "read line; echo $$ > asked; read line".into()],
+                working_dir: dir.path().display().to_string(),
+                ..Default::default()
+            },
+            1,
+            60,
+            HashMap::new(),
+        ));
+        let key = "acp:stopped-while-initializing";
+
+        let (started, ()) = tokio::join!(
+            tokio::time::timeout(
+                std::time::Duration::from_secs(20),
+                pool.get_or_create(key, None, &[], None),
+            ),
+            async {
+                while std::fs::read_to_string(&asked).map_or(true, |pid| pid.trim().is_empty()) {
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+                assert!(pool.cancel_session(key).await.is_err());
+            }
+        );
+
+        assert!(started.expect("Stop should end the start").is_err());
+        let pid: i32 = std::fs::read_to_string(&asked).unwrap().trim().parse().unwrap();
+        for _ in 0..100 {
+            if unsafe { libc::kill(pid, 0) } != 0 {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        panic!("the agent that was starting is still running");
     }
 
     /// The happy path still mints exactly once, for the right channel.

@@ -12,25 +12,6 @@ struct VoiceAccessTests {
         print("Voice access passed")
     }
 
-    /// Voice requests name the data sharing notice, and its refusal comes before recording. A call
-    /// can always be ended, so that request does not name it.
-    @Test static func namesTheDataSharingNotice() async throws {
-        URLProtocol.registerClass(VoiceBackend.self)
-        defer { URLProtocol.unregisterClass(VoiceBackend.self) }
-        let team = VoiceBackend.team
-        await #expect(throws: Whisper.Failure.self) { try await Whisper.checkAccess(token: "token", teamId: team) }
-        _ = try? await LiveVoiceAPI.usage(token: "token", teamId: team)
-        let calls = LiveVoiceAPI(token: "token", teamId: team)
-        _ = try? await calls.startCall(sessionId: "chat")
-        _ = try? await calls.renewCall(callId: "call")
-        await calls.endCall(callId: "call", usage: nil)
-        let notice = AccountAPI.aiConsentVersion
-        #expect(VoiceBackend.notices == [
-            "voice-transcriptions/access": notice, "voice-usage": notice, "voice-calls": notice,
-            "voice-calls/call/renew": notice, "voice-calls/call/end": "none",
-        ])
-    }
-
     private static func body(_ code: String, _ message: String) -> Data {
         Data(#"{"error":{"code":"\#(code)","message":"\#(message)"}}"#.utf8)
     }
@@ -56,7 +37,42 @@ struct VoiceAccessTests {
     }
 }
 
-/// Refuses every voice request for the notice, and keeps the notice each one named.
+// In the serialized suite that also counts `noticeRequired`, so neither counts the other's.
+extension TeamTextTransportTests {
+    /// Voice requests name the data sharing notice, and its refusal comes before recording. A call
+    /// can always be ended, so that request does not name it. Each refusal asks for the setting again.
+    @Test static func namesTheDataSharingNotice() async throws {
+        URLProtocol.registerClass(VoiceBackend.self)
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer {
+            URLProtocol.unregisterClass(VoiceBackend.self)
+            NotificationCenter.default.removeObserver(watch)
+        }
+        let team = VoiceBackend.team
+        await #expect(throws: Whisper.Failure.self) { try await Whisper.checkAccess(token: "token", teamId: team) }
+        _ = try? await LiveVoiceAPI.usage(token: "token", teamId: team)
+        let calls = LiveVoiceAPI(token: "token", teamId: team)
+        _ = try? await calls.startCall(sessionId: "chat")
+        _ = try? await calls.renewCall(callId: "call")
+        #expect(asked == 4)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [VoiceBackend.self]
+        let stream = URLRequest(url: URL(string: "https://example.invalid/teams/\(team)/agent-changes")!)
+        await #expect(throws: SSEClient.Failure.self) {
+            for try await _ in SSEClient.events(for: stream, configuration: configuration) {}
+        }
+        #expect(asked == 5)
+        await calls.endCall(callId: "call", usage: nil)
+        let notice = AccountAPI.aiConsentVersion
+        #expect(VoiceBackend.notices == [
+            "voice-transcriptions/access": notice, "voice-usage": notice, "voice-calls": notice,
+            "voice-calls/call/renew": notice, "agent-changes": "none", "voice-calls/call/end": "none",
+        ])
+    }
+}
+
+/// Refuses every request of its team for the notice, and keeps the notice each one named.
 private final class VoiceBackend: URLProtocol, @unchecked Sendable {
     static let team = "voice-notice"
     nonisolated(unsafe) static var notices: [String: String] = [:]

@@ -1,13 +1,13 @@
 import { AppError } from '@/lib/errors'
 
-import { runtimeProductStateMessage } from './openab-acp-errors'
+import { runtimeProductStateMessage, turnFailureCause } from './openab-acp-errors'
 
 export const CONTEXT_TOO_LONG_MESSAGE =
   'This conversation is too long for the model. Start a new Task, or switch to a model with a larger context.'
 export const MODEL_UNAVAILABLE_MESSAGE =
   "This model isn't available through the agent's current API endpoint or key. Pick another model, or check the endpoint's model list."
 export const PROVIDER_UNREACHABLE_MESSAGE =
-  "This computer couldn't reach the model provider's API. Check its network, proxy or VPN, then resend your message."
+  "This computer couldn't reach the model provider's API. Check its network, proxy, VPN or API base URL, or switch to another computer if you have one, then resend your message."
 export const AGENT_CLI_UNSTARTABLE_MESSAGE =
   "This runtime couldn't start on its computer. Switch this Bot to another runtime, or reinstall it there from its official installer, then resend your message."
 export const COMPACTION_THRASH_MESSAGE =
@@ -35,12 +35,13 @@ const MODEL_UNAVAILABLE =
   /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist|\bThis model is not available in your country\b|\bunknown model '[^'\n]+'|\bModel \S+ isn['’]t included in\b/iu
 /**
  * The agent's CLI could not connect to its provider's API: Claude Code's `Unable to connect to
- * API (<code>)` or OpenCode's `Cannot connect to API: <code>: …` for a TLS failure, a reset or a
- * timeout, which the computer's own network, proxy or VPN causes. Codex says `workspace routing
+ * API (<code>)`, its `Connection refused — … (ECONNREFUSED)`, or OpenCode's
+ * `Cannot connect to API: <code>: …` for a TLS failure, a refusal, a reset or a timeout, which the
+ * computer's own network, proxy, VPN or base URL causes. Codex says `workspace routing
  * discovery timed out` when ChatGPT does not answer it in time.
  */
 const PROVIDER_UNREACHABLE =
-  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNRESET|ETIMEDOUT)|workspace routing discovery timed out)\b/u
+  /\b(?:(?:Unable to connect to API \(|Cannot connect to API: )(?:EPROTO|ECONNREFUSED|ECONNRESET|ETIMEDOUT)|API Error: Connection refused\b[^\n]*\(ECONNREFUSED|workspace routing discovery timed out)\b/u
 /**
  * Codex could not look up the ChatGPT account before the turn. It drops the reason: ChatGPT may
  * be unreachable or may have refused the request, so this is neither PROVIDER_UNREACHABLE nor a
@@ -119,4 +120,9 @@ export function plainTurnFailure(error: unknown): string | undefined {
   return error instanceof AppError && error.code === 'attachment_failed'
     ? error.message
     : runtimeProductStateMessage(error)
+}
+
+/** The known cause that ended a turn; `cli` is the agent's CLI failing to start. */
+export function interruptedTurnCause(error: unknown) {
+  return userSetupFailure(error) === 'agent_cli_unstartable' ? 'cli' : turnFailureCause(error)
 }

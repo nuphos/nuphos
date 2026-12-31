@@ -2,6 +2,7 @@ package ai.nuphos.android
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.SystemClock
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -14,11 +15,13 @@ import ai.nuphos.android.data.SavedAccount
 import ai.nuphos.android.data.TokenStore
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.NuphosUser
+import ai.nuphos.android.model.PermissionMode
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.LaunchConsent
 import ai.nuphos.android.session.LaunchLists
+import ai.nuphos.android.session.PermissionPick
 import ai.nuphos.android.ui.NuphosRoot
 import ai.nuphos.android.ui.theme.NuphosTheme
 import java.io.File
@@ -52,6 +55,7 @@ class LaunchWithoutNetworkDeviceTest {
     private val token = "synthetic-launch-token"
     private val otherToken = "synthetic-other-token"
     private val ada = NuphosUser("synthetic-ada", "ada@example.invalid", "Ada Lovelace", "ada")
+    private val grace = NuphosUser("synthetic-grace", "grace@example.invalid", "Grace Hopper", "grace")
     private val team = "aaaaaaaaaaaaaaaaaaaaaaaa"
     private lateinit var tokens: TokenStore
     private lateinit var consent: LaunchConsent
@@ -84,6 +88,9 @@ class LaunchWithoutNetworkDeviceTest {
         inst.runOnMainSync { AiAccess.revoke() }
         consentBefore = consentPrefs.getString("accepted", null)
         consent = LaunchConsent.preferences(app)
+        // An earlier test may have left the lists it showed, and a launch would open on them.
+        lists.forget(token)
+        lists.forget(otherToken)
         val context = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
             override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("launch_fixture_$name", mode)
@@ -104,7 +111,10 @@ class LaunchWithoutNetworkDeviceTest {
                 return@addInterceptor when (me) {
                     "offline" -> throw IOException("Synthetic offline")
                     "rejected" -> reply(401, "{}")
-                    else -> reply(200, """{"id":"$meUser","name":"Ada Lovelace","username":"ada","email":"ada@example.invalid","avatarURL":""}""")
+                    else -> {
+                        val user = if (meUser == ada.id) ada else grace
+                        reply(200, """{"id":"${user.id}","name":"${user.name}","username":"${user.username}","email":"${user.email}","avatarURL":""}""")
+                    }
                 }
             }
             if (me == "offline") throw IOException("Synthetic offline")
@@ -361,6 +371,87 @@ class LaunchWithoutNetworkDeviceTest {
         compose.waitUntil(10_000) { auth.state is AuthSession.State.SignedOut }
         compose.waitForIdle()
         assertNull(lists.read(token))
+    }
+
+    /** Opens New Task and its settings, and returns the mode its Permissions row shows. */
+    private fun newTaskMode(): PermissionMode {
+        showTasks()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("home-create").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("composer-settings").fetchSemanticsNodes().isNotEmpty() }
+        compose.openComposerSettings("composer-setting-permissions")
+        return shownMode()
+    }
+
+    private fun shownMode(): PermissionMode {
+        val row = compose.onNodeWithTag("composer-setting-permissions").fetchSemanticsNode()
+        return PermissionMode.entries.single { hasText(it.title).matches(row) }
+    }
+
+    /** Switches from the account in use to [to], another saved one. */
+    private fun switchAccount(auth: AuthSession, to: SavedAccount) {
+        compose.runOnIdle { meUser = to.user.id; auth.selectAccount(to.id) }
+        compose.waitUntil(10_000) { auth.user?.id == to.user.id && auth.aiAllowed }
+    }
+
+    /** A switch can finish before a frame is drawn, which keeps Home on screen across accounts (#9223). */
+    @Test fun theTabsAnswerAfterASwitchWithNoFrameBetween() {
+        val first = tokens.accounts.single()
+        val second = SavedAccount(BackendOrigin.current, grace, otherToken)
+        tokens.accounts = listOf(first, second)
+        consent.remember(token, ada.id, AccountApi.AI_CONSENT_VERSION)
+        val auth = launch()
+        showTasks()
+        awaitText("Draft the release notes")
+        switchAccount(auth, second)
+        showTasks()
+
+        compose.mainClock.autoAdvance = false
+        inst.runOnMainSync { meUser = first.user.id; auth.selectAccount(first.id) }
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        var switched = false
+        while (!switched) {
+            assertTrue("The switch never finished", SystemClock.uptimeMillis() < deadline)
+            Thread.sleep(20)
+            inst.runOnMainSync { switched = auth.user?.id == first.user.id && auth.aiAllowed }
+        }
+        compose.mainClock.autoAdvance = true
+
+        showPage("agent")
+        compose.onNodeWithTag("home-tab-agent").assertIsSelected()
+    }
+
+    @Test fun aPermissionPickStaysWithItsAccount() {
+        val prefs = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE)
+        val keys = listOf("", ".", ".${ada.id}", ".${grace.id}").map { PermissionPick.DEVICE_KEY + it }
+        val before = keys.associateWith { prefs.getString(it, null) }
+        prefs.edit().apply { keys.forEach(::remove) }.commit()
+        try {
+            val first = tokens.accounts.single()
+            val second = SavedAccount(BackendOrigin.current, grace, otherToken)
+            tokens.accounts = listOf(first, second)
+            consent.remember(token, ada.id, AccountApi.AI_CONSENT_VERSION)
+            val auth = launch()
+            val start = newTaskMode()
+            val picked = PermissionMode.entries.first { it != start }
+            compose.onNodeWithTag("composer-setting-permissions").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("popover-choice-${picked.raw}").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("popover-choice-${picked.raw}").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("composer-setting-permissions").fetchSemanticsNodes().isNotEmpty() && shownMode() == picked }
+            capture("account-1-first-picks")
+
+            switchAccount(auth, second)
+            val other = newTaskMode()
+            capture("account-2-second-account")
+            assertEquals("The second account never picked, so it starts in the default", start, other)
+
+            switchAccount(auth, first)
+            val back = newTaskMode()
+            capture("account-3-first-again")
+            assertEquals("The first account keeps its pick", picked, back)
+        } finally {
+            prefs.edit().apply { before.forEach { (key, value) -> if (value == null) remove(key) else putString(key, value) } }.commit()
+        }
     }
 
     private fun capture(name: String) {

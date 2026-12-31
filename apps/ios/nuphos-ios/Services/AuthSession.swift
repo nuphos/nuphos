@@ -22,6 +22,7 @@ final class AuthSession {
             switch state {
             case .signedIn(let user):
                 Analytics.shared.identify(user)
+                reportUsageData()
                 if aiConsentAccepted, let version = aiConsentVersion {
                     LaunchCache.write(LaunchCache.User(user: user, aiConsentVersion: version))
                 }
@@ -30,6 +31,17 @@ final class AuthSession {
             }
         }
     }
+    /// Sent on every sign-in and launch too, so a choice made earlier or offline arrives.
+    /// Reports go one at a time, each reading the choice as it is sent, so the newest one lands last.
+    func reportUsageData() {
+        usageReport = Task { [previous = usageReport] in
+            await previous?.value
+            guard let token, let choice = Analytics.shared.usageDataChoice else { return }
+            await AccountAPI.setUsageData(choice.send, deviceID: choice.deviceID, token: token)
+        }
+    }
+    private var usageReport: Task<Void, Never>?
+
     private(set) var sharingLoginID: UUID?
     private(set) var token: String?
     private(set) var aiConsentAccepted = false {
@@ -318,7 +330,6 @@ final class AuthSession {
         accountError = nil
         sharingLoginID = nil
         SharedShareSession.revoke()
-        BotShareSuggestions.forgetAll()
         PushNotifications.shared.invalidateRouting()
         generation += 1
         unverified = false
@@ -331,9 +342,15 @@ final class AuthSession {
         aiConsentAccepted = false
         aiConsentVersion = nil
         aiConsentError = nil
+        clearLocalData()
+    }
+
+    /// What this device keeps for the account beside the widget's Bots, which `aiConsentAccepted` clears.
+    private func clearLocalData() {
         ComposerDrafts.clear()
         LaunchCache.clear()
         TransferFiles.clear()
+        BotShareSuggestions.forgetAll()
     }
 
     func activatePush() async {
@@ -392,6 +409,8 @@ final class AuthSession {
             guard generation == expected, self.token == token, aiConsentAccepted == before else { return }
             aiConsentVersion = result.version
             aiConsentAccepted = result.accepted
+            // Turned off on another device. A notice not agreed to yet, as after an update, keeps the drafts.
+            if !result.accepted, before || result.declined == true { clearLocalData() }
         } catch { if generation == expected, !Task.isCancelled { aiConsentError = error.localizedDescription } }
     }
 
@@ -404,12 +423,7 @@ final class AuthSession {
         let result: AccountAPI.Consent = try await AccountAPI.request("ai-consent", method: "PUT", token: token, body: ["version": version, "accepted": accepted])
         guard generation == expected, self.token == token else { return }
         aiConsentAccepted = result.accepted
-        if !accepted {
-            ComposerDrafts.clear()
-            LaunchCache.clear()
-            TransferFiles.clear()
-            BotShareSuggestions.forgetAll()
-        }
+        if !accepted { clearLocalData() }
     }
 
     func emailSignIn(email: String, credential: String, password: Bool, newPassword: String? = nil) async throws {

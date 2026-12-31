@@ -472,8 +472,24 @@ test('failed permission-mode lookup does not block forking or drop workspace', a
 
   await fork('source')
   assert.deepEqual(uploads[0]?.workspace, { kind: 'folder', path: '/Users/dev/project' })
-  assert.equal(uploads[0]?.permissionMode, undefined)
+  assert.equal(uploads[0]?.permissionMode, 'auto')
   assert.equal(errors.length, 0)
+})
+
+test('forking your own conversation whose mode cannot be read starts in the mode a new task would', async () => {
+  home.defaultPermissionMode = 'bypass'
+  await mount()
+  sourceDetail = { isOwner: true }
+  sourceBypassFetch = async () => {
+    throw new Error('offline')
+  }
+
+  await fork('source')
+  const created = uploads[0]
+
+  assert.ok(created)
+  assert.equal(created.permissionMode, 'bypass')
+  assert.equal(bypassBySession[created.sessionId], true)
 })
 
 test('editing a message while its turn runs stops that turn before the fork is stored', async () => {

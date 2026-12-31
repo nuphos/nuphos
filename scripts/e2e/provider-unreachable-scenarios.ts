@@ -9,7 +9,7 @@ import { newTask, pickAgent, send } from './ui.ts'
 import type { Scenario } from './ui.ts'
 
 const SENTENCE =
-  "This computer couldn't reach the model provider's API. Check its network, proxy or VPN, then resend your message."
+  "This computer couldn't reach the model provider's API. Check its network, proxy, VPN or API base URL, or switch to another computer if you have one, then resend your message."
 const UNCHECKED =
   "Codex couldn't check your ChatGPT account. Resend your message. If it keeps failing, check this computer's network, proxy or VPN, and whether Codex works there on its own."
 const REINSTALL =
@@ -53,6 +53,22 @@ export const providerUnreachableScenarios: Scenario[] = [
       await sentence.waitFor()
       await checkNoRaw('after a reload')
       await page.screenshot({ path: `${artifacts}/opencode-unreachable-reloaded.png` })
+    },
+  },
+  {
+    // Nothing listens at the base URL or proxy: Claude Code words a refused connection its own way.
+    name: 'a refused connection to the model API says to check the proxy or base URL',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /Connection refused/,
+    run: async (page) => {
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Refused E2E_API_REFUSED E2E_DELIVERY:api-refused')
+      await page.getByText(SENTENCE).filter({ visible: true }).first().waitFor()
+      await page.screenshot({ path: `${artifacts}/api-refused.png` })
+      const raw = await page.getByText(/ECONNREFUSED|firewall or proxy/).count()
+
+      if (raw > 0) throw new Error(`The chat shows the raw error ${raw} times`)
     },
   },
   {

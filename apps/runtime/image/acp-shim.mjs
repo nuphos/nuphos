@@ -50,7 +50,7 @@ import {
   openCodeTurnEvent,
   openCodeUnchosenModel,
 } from './opencode-session.mjs'
-import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
+import { piAgentDir, piTurnError, redactKeys, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
 import { nuphosProxyFetch } from './reply-images.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
@@ -121,6 +121,20 @@ function grokChannelCall(message) {
   if (tool) {
     call.name = call.title = `mcp__nuphos-tools__${tool}`
     call.rawInput = call.rawInput.tool_input
+  }
+  return message
+}
+
+// CodeBuddy runs an MCP tool through its own `DeferExecuteTool` and asks with that name alone, so
+// a channel tool is named here and its input put in the shape the backend reads.
+function codebuddyChannelCall(message) {
+  const call = message.method === 'session/request_permission' && message.params.toolCall
+  if (
+    call?._meta?.['codebuddy.ai/toolName'] === 'DeferExecuteTool' &&
+    CHANNEL_TOOLS.some((tool) => call.rawInput?.toolName === `mcp__nuphos-tools__${tool}`)
+  ) {
+    call.name = call.title = call.rawInput.toolName
+    call.rawInput = call.rawInput.params
   }
   return message
 }
@@ -220,6 +234,8 @@ export const PROVIDERS = {
     command: ['opencode', 'acp'],
     home: (providerHome, sessionHome, env, session, opened) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
+      // Its errors name the cause only in its log (runShim's readAgentLog).
+      OPENCODE_PRINT_LOGS: '1',
       // Until the conversation allows the folder's own OpenCode settings.
       ...(opened && !opened.ask ? {} : { OPENCODE_DISABLE_PROJECT_CONFIG: '1' }),
       // SQLite gets the path as written, and Windows refuses one of about 260 characters. The
@@ -350,6 +366,7 @@ export const PROVIDERS = {
     ],
     instruct: null,
     serialPrompts: true,
+    offers: (message) => [codebuddyChannelCall(message)],
   },
   minimax: {
     name: 'MiniMax Code',
@@ -653,6 +670,8 @@ function mergeUsage(first, second) {
   return merged
 }
 
+// How often a working subagent is reported, well inside the runtime's inactivity timeout.
+const SUBAGENT_REPORT_MS = 30_000
 // The servers a failed one is never dropped from: without them the session has no Nuphos tools.
 const NUPHOS_MCP_SERVERS = new Set(['nuphos-tools', 'nuphos-credentials'])
 
@@ -780,6 +799,26 @@ export function nuphosToolsProblem(servers, timeoutMs = 15_000) {
   })
 }
 
+/** The innermost cause in the `error` field of an ERROR line of OpenCode's log. */
+function openCodeLoggedCause(line) {
+  const start = line.indexOf(' error="')
+  if (start < 0 || !/^timestamp=\S+ level=ERROR /u.test(line)) return
+  const rest = line.slice(start + ' error="'.length)
+  // The quotes inside are escaped, so the first bare one ends the field.
+  const end = rest.search(/(?<!\\)"(?: |$)/u)
+  if (end < 0) return
+  const field = rest.slice(0, end)
+  // Each wrapping error adds a "(cause: …)". Only a named error on one line that ends the field
+  // is taken, so that nothing else of an unexpected shape comes along.
+  const at = field.lastIndexOf('(cause: ')
+  const tail = field.slice(at + '(cause: '.length)
+  if (at < 0 || tail.length > 1000 || tail.includes('\\n')) return
+
+  const named = /^(\w*Error: .+?)[)\]]+$/u.exec(tail)?.[1]
+  // Masked before the cut, which could leave the start of a key.
+  return named && redactKeys(named.replace(/\\(["\\])/gu, '$1')).slice(0, 300)
+}
+
 export function runShim({
   provider,
   input = process.stdin,
@@ -791,7 +830,12 @@ export function runShim({
     return spawn(launch.file, launch.args, {
       cwd,
       env,
-      stdio: ['pipe', 'pipe', 'inherit', ...(handoff ? ['pipe'] : [])],
+      stdio: [
+        'pipe',
+        'pipe',
+        provider === 'opencode' ? 'pipe' : 'inherit',
+        ...(handoff ? ['pipe'] : []),
+      ],
       shell: launch.shell,
       windowsHide: true,
     })
@@ -866,6 +910,9 @@ export function runShim({
   const refused = new Map()
   // Refused prompts still to be taken out of the agent's history once it answers the cancel.
   const forgetting = new Set()
+  // Prompts OpenCode failed, taken out of its history only once another prompt carries all of
+  // one: nothing else brings it back, and the history or updates ahead of it are sent once.
+  const failedPrompts = new Map()
   // When the agent last sent anything for each session.
   const heard = new Map()
   const activityVersion = new Map()
@@ -892,10 +939,28 @@ export function runShim({
     const input = await openCodeToolInput(endpoint, sessionId, toolCall.toolCallId, directory)
     return input ? { ...rest, rawInput: input } : rest
   }
-  const askForSubagent = async (endpoint, directory, asked) => {
-    let sessionId = asked.sessionID
+  // The ACP session a subagent's session works for, or the session itself if it is one.
+  const rootSession = async (endpoint, directory, sessionId) => {
     while (sessionId && !sessionDirectories.has(sessionId))
       sessionId = await openCodeParent(endpoint, sessionId, directory)
+    return sessionId
+  }
+  // OpenCode's ACP says nothing about a subagent's work, so a long one looks like a hung turn
+  // and the runtime ends it. Its output is reported as progress of the call still open.
+  const subagentReported = new Map()
+  const reportSubagentActivity = async (endpoint, directory, childId) => {
+    if (!childId || sessionDirectories.has(childId)) return
+    if (Date.now() - subagentReported.get(childId) < SUBAGENT_REPORT_MS) return
+    subagentReported.set(childId, Date.now())
+    const sessionId = await rootSession(endpoint, directory, childId)
+    if (!timings.has(sessionId)) return
+    const call = [...tools].findLast(([, tool]) => tool.session === sessionId)
+    if (!call) return
+    heard.set(sessionId, Date.now())
+    write(toolUpdate(sessionId, call[0], 'in_progress'))
+  }
+  const askForSubagent = async (endpoint, directory, asked) => {
+    const sessionId = await rootSession(endpoint, directory, asked.sessionID)
     // OpenCode asks for its ACP sessions itself.
     if (!sessionId || sessionId === asked.sessionID) return
     const id = `nuphos-shim-${String(++nextId)}`
@@ -941,6 +1006,12 @@ export function runShim({
       (event) => {
         if (event?.type === 'permission.asked')
           return void askForSubagent(endpoint, directory, event.properties)
+        if (event?.type === 'message.part.delta' || event?.type === 'message.part.updated')
+          void reportSubagentActivity(
+            endpoint,
+            directory,
+            event.properties?.sessionID ?? event.properties?.part?.sessionID,
+          )
         for (const [session, timing] of timings) {
           const seen = openCodeTurnEvent(event, session)
           if (!seen) continue
@@ -951,9 +1022,10 @@ export function runShim({
             if (seen.retry.message) timing.retryMessage = seen.retry.message
           }
           if (seen.error) timing.error = seen.error
-          log(
-            `model request ${seen.retry ? 'retry' : 'error'}: ${JSON.stringify({ session, model: timing.model, ...seen })}`,
+          const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
+            typeof value === 'string' ? redactKeys(value) : value,
           )
+          log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
       },
       () => {
@@ -1015,6 +1087,18 @@ export function runShim({
   let warmSession
   let warming
 
+  // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
+  // "OpenCode service failure", and the cause is in its log.
+  let logged
+  const readAgentLog = (stream) =>
+    createInterface({ input: stream }).on('line', (line) => {
+      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+      // It prints its whole log for this; only the extracted cause is passed on.
+      const cause = openCodeLoggedCause(line)
+      if (!cause) return
+      log(`OpenCode error: ${cause}`)
+      logged = { cause, at: Date.now() }
+    })
   const start = async (env, failedStarts = 0) => {
     const previous = agent
 
@@ -1055,6 +1139,7 @@ export function runShim({
       warm,
       folder,
     )
+    if (child.stderr) readAgentLog(child.stderr)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1167,6 +1252,16 @@ export function runShim({
       pendingInstructions.set(sessionId, givenInstructions.get(sessionId))
   }
   const fromAgent = (message) => {
+    if (
+      message.error?.message?.endsWith('OpenCode service failure') &&
+      Date.now() - logged?.at < 5000
+    ) {
+      message = {
+        ...message,
+        error: { ...message.error, message: `${message.error.message}: ${logged.cause}` },
+      }
+      logged = undefined
+    }
     const sessionId = message.params?.sessionId
     if (sessionId && (warmSession === true || sessionId === warmSession)) return
     if (sessionId) {
@@ -1262,23 +1357,11 @@ export function runShim({
     if (message.method === undefined && forgetting.has(message.id)) {
       const promptSession = prompts.get(message.id)
       forgetting.delete(message.id)
-      return void forgetOpenCodePrompt(
-        agentEndpoint,
-        promptSession,
-        sessionDirectories.get(promptSession),
-        timings.get(promptSession)?.sentAt,
-      ).then((forgotten) => {
-        // The history is as it was before the prompt. The empty context a refused turn reports
-        // is no compaction, and must not hide the next one.
-        if (forgotten) {
-          const { text, used } = promptStart.get(promptSession)
-          if (text) pendingInstructions.set(promptSession, text)
-          else pendingInstructions.delete(promptSession)
-          if (used === undefined) contextUsed.delete(promptSession)
-          else contextUsed.set(promptSession, used)
-        }
-        fromAgent(message)
-      })
+      return void forgetPrompt(promptSession, {
+        ...promptStart.get(promptSession),
+        since: timings.get(promptSession)?.sentAt,
+        cancelled: true,
+      }).then(() => fromAgent(message))
     }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
@@ -1301,6 +1384,11 @@ export function runShim({
       refused.delete(message.id)
       const timing = timings.get(promptSession)
       timings.delete(promptSession)
+      if (spec.refusal && message.error?.data?.errorName === 'APIError')
+        failedPrompts.set(promptSession, {
+          ...promptStart.get(promptSession),
+          since: timing?.sentAt,
+        })
       // Hermes fails a turn with a bare `admitted_turn_failed`; why is the last text it sent. Only
       // the provider's status goes in the error: the rest is reply text, which may hold the answer.
       if (message.error?.data?.details === 'admitted_turn_failed' && timing?.said) {
@@ -1392,7 +1480,11 @@ export function runShim({
       }
     const status = message.params?.update?.status
     if (kind === 'tool_call')
-      tools.set(toolCallId, { kind: message.params.update.kind, started: Date.now() })
+      tools.set(toolCallId, {
+        kind: message.params.update.kind,
+        started: Date.now(),
+        session: sessionId,
+      })
     if ((status === 'completed' || status === 'failed') && tools.has(toolCallId)) {
       const tool = tools.get(toolCallId)
       tools.delete(toolCallId)
@@ -1896,10 +1988,33 @@ export function runShim({
       if (!queued.has(sessionId)) queued.set(sessionId, [])
       return void queued.get(sessionId).push(message)
     }
+    const failed = failedPrompts.get(sessionId)
+    // Awaited here, so that a Stop sent meanwhile still follows the prompt.
+    const blocks = failed && promptBlocks(message)
+    if (failed?.blocks.every((block) => blocks.includes(block)))
+      await forgetPrompt(sessionId, failed)
     sendPrompt(message)
+  }
+  const promptBlocks = (message) => message.params.prompt.map((block) => JSON.stringify(block))
+  const forgetPrompt = async (sessionId, { since, cancelled, text, used }) => {
+    const forgotten = await forgetOpenCodePrompt(
+      agentEndpoint,
+      sessionId,
+      sessionDirectories.get(sessionId),
+      since,
+      cancelled,
+    )
+    // The history is as it was before the prompt. The empty context a refused turn reports
+    // is no compaction, and must not hide the next one.
+    if (!forgotten) return
+    if (text) pendingInstructions.set(sessionId, text)
+    else pendingInstructions.delete(sessionId)
+    if (used === undefined) contextUsed.delete(sessionId)
+    else contextUsed.set(sessionId, used)
   }
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
+    failedPrompts.delete(sessionId)
     prompts.set(message.id, sessionId)
     if (spec.promptSteering)
       turns.set(sessionId, {
@@ -1918,7 +2033,11 @@ export function runShim({
     write(sessionState(sessionId, 'active'))
     const text = pendingInstructions.get(sessionId)
     pendingInstructions.delete(sessionId)
-    promptStart.set(sessionId, { text, used: contextUsed.get(sessionId) })
+    promptStart.set(sessionId, {
+      blocks: promptBlocks(message),
+      text,
+      used: contextUsed.get(sessionId),
+    })
     send(
       text
         ? {

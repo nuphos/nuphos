@@ -439,7 +439,8 @@ final class InboxUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Other…"].exists, "A plan is answered in words")
     }
 
-    /// "Other…" and Dismiss's reason are one choice: only the last one tapped is open (#8851).
+    /// "Other…" and Dismiss's reason are one choice: the wide form keeps only the last one tapped
+    /// open (#8851), and iPhone's sheet asks for the reason in an alert. Neither loses what was typed.
     func testOtherAndDismissOpenOneFieldAtATime() throws {
         responses["POST /agent/conversations/agent-ops/decisions/q-deploy/resolve"] = ["status": 200, "body": ["ok": true]]
         // Launched once in each theme, for the screenshots: `XCUIDevice.appearance` does not reach the app on CI.
@@ -449,29 +450,36 @@ final class InboxUITests: XCTestCase {
             openQuestion("Roll out 1.4 to production?")
             XCTAssertTrue(app.buttons["Other…"].waitForExistence(timeout: 10), "No Other…")
             let words = app.textFields["Your answer"].firstMatch
-            let reason = app.textFields["Reason (optional)"].firstMatch
+            let reason = wideInbox ? app.textFields["Reason (optional)"].firstMatch : app.alerts.textFields.firstMatch
 
             app.buttons["Other…"].tap()
             XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
             words.typeText("After QA signs off")
+            showActions()
             app.buttons["Dismiss"].tap()
             XCTAssertTrue(reason.waitForExistence(timeout: 5), "Dismiss does not ask for a reason")
-            XCTAssertTrue(words.waitForNonExistence(timeout: 5), "Other…'s box is still open beside Dismiss's")
+            if wideInbox { XCTAssertTrue(words.waitForNonExistence(timeout: 5), "Other…'s box is still open beside Dismiss's") }
             reason.tap()
             reason.typeText("Shipped by hand")
-            app.buttons["Other…"].tap()
+            if wideInbox {
+                app.buttons["Other…"].tap()
+                XCTAssertTrue(reason.waitForNonExistence(timeout: 5), "Dismiss's box is still open beside Other…'s")
+            } else {
+                app.alerts.firstMatch.buttons["Cancel"].tap()
+                XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "Cancel does not close the reason's alert")
+            }
             XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open its box again")
-            XCTAssertTrue(reason.waitForNonExistence(timeout: 5), "Dismiss's box is still open beside Other…'s")
             XCTAssertEqual(words.value as? String, "After QA signs off", "The words typed were lost")
             shot("one-field-other-\(theme)")
+            showActions()
             app.buttons["Dismiss"].tap()
             XCTAssertTrue(reason.waitForExistence(timeout: 5), "Dismiss does not open its field again")
-            XCTAssertTrue(words.waitForNonExistence(timeout: 5), "Other…'s box is still open beside Dismiss's")
+            if wideInbox { XCTAssertTrue(words.waitForNonExistence(timeout: 5), "Other…'s box is still open beside Dismiss's") }
             XCTAssertEqual(reason.value as? String, "Shipped by hand", "The reason typed was lost")
             shot("one-field-dismiss-\(theme)")
         }
 
-        app.buttons["Dismiss question"].tap()
+        confirmDismissal()
         let body = try sentBody("POST /agent/conversations/agent-ops/decisions/q-deploy/resolve")
         XCTAssertEqual(body["reason"] as? String, "Shipped by hand")
     }
@@ -1442,7 +1450,8 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(body["text"] as? String, "Wait until the freeze ends")
     }
 
-    /// Several questions' Send waits for the take too, once every question is answered.
+    /// Several questions wait for the take too: the wide form's Send, once every question is
+    /// answered, and on iPhone, which asks them one at a time, the Next that leaves the question.
     func testSeveralQuestionsWaitForTheirDictation() throws {
         voice(says: said("the freeze ends", after: 6000))
         try openForVoice([InboxUITests.row(
@@ -1453,16 +1462,28 @@ final class InboxUITests: XCTestCase {
                 ["question": "When should it start?", "options": ["Today", "Tomorrow"]],
              ],
              "askedAt": "2026-11-03T09:40:00Z", "status": "open"])], "How should the rollout go?")
-        XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 10), "No options")
-        app.buttons["Today"].firstMatch.tap()
-        try expectSendWaitsForTheTake("several")
+        if wideInbox {
+            XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 10), "No options")
+            app.buttons["Today"].firstMatch.tap()
+            try expectSendWaitsForTheTake("several")
+        } else {
+            try expectSendWaitsForTheTake("several", button: "question.next", titled: "Next")
+            XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 10), "No second question")
+            app.buttons["Today"].tap()
+            app.buttons["question.next"].tap()
+            XCTAssertTrue(app.buttons["question.review.1"].waitForExistence(timeout: 10), "No review")
+            XCTAssertEqual(answersSent(), 0, "The form was sent before its review")
+            app.buttons["question.send"].tap()
+        }
         let answers = try XCTUnwrap(answerBody(session: "agent-ops", request: "q-two")["questions"] as? [[String: Any]])
         XCTAssertEqual(answers.first?["text"] as? String, "Wait until the freeze ends")
         XCTAssertEqual(answers.last?["choices"] as? [String], ["Today"])
     }
 
     /// Return in another question's box waits for the take as Send does, then sends as before.
+    /// Only the wide form shows two boxes at once.
     func testReturnInAnotherQuestionWaitsForTheDictation() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPhone asks one question at a time")
         voice(says: said("the freeze ends", after: 8000))
         try openForVoice([InboxUITests.row(
             "agent-ops", "Release ops",
@@ -1504,16 +1525,17 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
     }
 
-    /// On an open form: types under the first "Other…", records, and taps the footer's Send while it
-    /// records and while it is transcribed. Then the take is cancelled, and the next one sent.
-    private func expectSendWaitsForTheTake(_ name: String) throws {
-        let send = app.buttons["question.send"]
+    /// On an open question: types under the first "Other…", records, and taps the footer's button while
+    /// it records and while it is transcribed. Then the take is cancelled, the next one kept, and the
+    /// button tapped.
+    private func expectSendWaitsForTheTake(_ name: String, button: String = "question.send", titled: String = "Send") throws {
+        let send = app.buttons[button]
         let other = app.buttons["Other…"].firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 10), "No Other…")
         other.tap()
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
         words.typeText("Wait until")
-        XCTAssertTrue(send.isEnabled && send.label == "Send", "The form is not ready to send")
+        XCTAssertTrue(send.isEnabled && send.label == titled, "The form is not ready to send")
 
         startRecording(app, mic: mics.firstMatch, stop: finish)
         shot("voice-\(name)-send-waits")
@@ -1523,7 +1545,8 @@ final class InboxUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         XCTAssertEqual(answersSent(), 0, "Send left out what was being said")
         XCTAssertFalse(send.isEnabled, "Send can be tapped while a take is recorded")
-        XCTAssertTrue(app.buttons["Snooze"].isEnabled && app.buttons["Dismiss"].isEnabled, "Snooze or Dismiss waits for the take")
+        let aside = wideInbox ? ["Snooze", "Dismiss"] : ["question.more"]
+        XCTAssertTrue(aside.allSatisfy { app.buttons[$0].isEnabled }, "Snooze or Dismiss waits for the take")
         app.buttons["Cancel voice input"].tap()
         expectWords("Wait until", "A cancelled take changed what was typed")
         XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Send stays off after a cancelled take")

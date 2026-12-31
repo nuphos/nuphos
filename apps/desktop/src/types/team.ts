@@ -194,6 +194,9 @@ export type HomeGithubCard =
 /** A Nuphos Dashboards panel pinned to the home page. */
 export type HomePanel = { dashboardId: string; panelId: string }
 
+/** A Board runner pinned to home: the item it writes, on its Board. */
+export type HomeRunner = { boardId: string; itemId: string }
+
 /**
  * What the home page shows: the team activity card, the repositories each
  * GitHub card follows (a card with none is hidden) and the dashboard panels
@@ -204,6 +207,8 @@ export type HomeLayout = {
   /** Pull request and CI cards; there can be any number of each. */
   github: HomeGithubCard[]
   panels: HomePanel[]
+  /** Pinned Board runners; absent until the first one is pinned. */
+  runners?: HomeRunner[]
   /** Metric cards, each with its own range and scope. */
   metrics?: HomeMetricCard[]
   /** Where each card sits, in grid units; a card without an entry goes last. */
