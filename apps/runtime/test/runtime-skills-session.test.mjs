@@ -662,27 +662,22 @@ class Agent {
   })
 })
 
-test('storage that does not answer holds a turn briefly, and never keeps another member’s skills', async () => {
+test('after a failed refresh one prompt goes ahead on the synced skills, and the next waits', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'nuphos-workspace-'))
-  const claude = join(workspace, '.claude')
-  const hash = createHash('sha256').update(
-    `deploy/SKILL.md\0${Buffer.from('# Deploy').toString('base64')}\0`,
-  )
-
-  await mkdir(join(claude, 'skills/deploy'), { recursive: true })
-  await writeFile(join(claude, 'skills/deploy/SKILL.md'), '# Deploy')
-  await writeFile(join(claude, '.skills-revision'), hash.digest('hex'))
-  // Answers after as many seconds as the file says.
+  // Answers after the given seconds, installing the named skill for the named member.
   const body = [
-    'sleep "$(cat "$NUPHOS_TEST_DELAY")"',
+    'read -r seconds skill < "$NUPHOS_TEST_ANSWER"',
+    'sleep "$seconds"',
     'if [ -n "$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR" ]; then',
-    '  mkdir -p "$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR/.claude/skills/mine"',
+    '  dir="$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR/.claude/skills"',
+    '  rm -rf "$dir"; mkdir -p "$dir/$skill"',
     'fi',
   ].join('\n')
 
   try {
     await withFakeScript(body, async ({ script, directory }) => {
-      const delay = join(directory, 'delay')
+      const answerFile = join(directory, 'answer')
+      const answer = (seconds, skill) => writeFile(answerFile, `${seconds} ${skill}\n`)
       const credential = (member) =>
         writeFile(join(directory, 'NUPHOS_RUNTIME_SKILLS_TOKEN'), `v1.${member}.sig`)
       const personal = join(directory, 'personal-skills/.claude/skills')
@@ -691,9 +686,10 @@ test('storage that does not answer holds a turn briefly, and never keeps another
           script,
           sessionHome: directory,
           credentialsDir: directory,
-          env: { NUPHOS_RUNTIME_WORKSPACE: workspace, NUPHOS_TEST_DELAY: delay },
+          timeoutMs: 20_000,
+          env: { NUPHOS_RUNTIME_WORKSPACE: workspace, NUPHOS_TEST_ANSWER: answerFile },
         })
-      const timed = async (run) => {
+      const seconds = async (run) => {
         const started = Date.now()
 
         await run()
@@ -703,22 +699,40 @@ test('storage that does not answer holds a turn briefly, and never keeps another
       const prompt = () => globalThis.nuphosRefreshSkills()
 
       await credential('alice')
-      await writeFile(delay, '0')
+      await answer(0, 'deploy')
       await open()
-      await writeFile(delay, '60')
-      // A complete tree is on disk, so opening waits no longer than a prompt.
-      assert.equal(await timed(open), 5)
-      assert.equal(await timed(prompt), 2)
-      assert.deepEqual(await readdir(personal), ['mine'])
+      await answer(60, 'deploy')
+      assert.equal(await seconds(prompt), 5)
+      assert.equal(await seconds(prompt), 0)
+      assert.equal(await seconds(prompt), 5)
+
+      // Removed while the last refresh failed: one more turn has it, the next one does not.
+      await answer(3, 'review')
+      assert.equal(await seconds(prompt), 0)
+      assert.deepEqual(await readdir(personal), ['deploy'])
+      assert.equal(await seconds(prompt), 3)
+      assert.deepEqual(await readdir(personal), ['review'])
+
+      // Another member waits, and never starts on the previous member's skills.
+      await answer(60, 'review')
+      assert.equal(await seconds(prompt), 5)
       await credential('bob')
-      assert.equal(await timed(prompt), 2)
+      assert.equal(await seconds(prompt), 5)
       assert.deepEqual(await readdir(personal), [])
 
-      // An answer later than the short wait still lands, and brings the full wait back.
-      await writeFile(delay, '3')
-      assert.equal(await timed(prompt), 2)
-      await waitFor(async () => (await readdir(personal)).length === 1)
-      assert.equal(await timed(prompt), 3)
+      // A sync left behind a turn never writes over what a newer open installed.
+      await credential('alice')
+      await answer(3, 'older')
+      assert.equal(await seconds(prompt), 0)
+      await answer(0, 'newer')
+      await credential('bob')
+      await open()
+      await new Promise((resolve) => setTimeout(resolve, 3_500))
+      assert.deepEqual(await readdir(personal), ['newer'])
+      assert.equal(
+        await readFile(join(directory, 'personal-skills/.claude/.skills-holder'), 'utf8'),
+        'bob',
+      )
       delete globalThis.nuphosRefreshSkills
     })
   } finally {

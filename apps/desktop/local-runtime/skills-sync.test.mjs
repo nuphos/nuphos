@@ -582,36 +582,39 @@ test('the staged ACP shim keeps its #! line first and syncs skills through the d
   assert.ok(patched.includes(nuphosLocalSyncSkills.toString()))
 })
 
-test('storage that does not answer holds a turn briefly, and never keeps another member’s skills', async (t) => {
+test('after a failed refresh one prompt goes ahead on the synced skills, and the next waits', async (t) => {
   const workspace = mkdtempSync(join(tmpdir(), 'skills-'))
   const sessionHome = mkdtempSync(join(tmpdir(), 'home-'))
   const credentialsDir = mkdtempSync(join(tmpdir(), 'credentials-'))
   const credential = (member) =>
     writeFileSync(join(credentialsDir, 'NUPHOS_RUNTIME_SKILLS_TOKEN'), `v1.${member}.sig`)
   const personal = join(sessionHome, 'personal-skills', '.claude', 'skills')
-  // How long the backend takes to answer, and what it then holds.
+  const team = () => readdirSync(join(workspace, '.claude', 'skills'))
+  // How long the backend takes to answer, and the skills it then holds.
   let delay = 0
-  let skills = [file('deploy/SKILL.md', '# Deploy')]
-  let revision = createHash('sha256')
-    .update(`deploy/SKILL.md\0${skills[0].contentBase64}\0`)
-    .digest('hex')
+  let skill = 'deploy'
 
   t.mock.method(globalThis, 'fetch', (url, init) => {
-    const answer = () =>
-      String(url).includes('scope=personal')
-        ? new Response(JSON.stringify({ scope: 'personal', revision, files: skills }))
-        : bundle(revision, skills)
+    const held = [file(`${skill}/SKILL.md`, '#')]
+    const revision = `${skill}-1`
+    const answer = String(url).includes('scope=personal')
+      ? new Response(JSON.stringify({ scope: 'personal', revision, files: held }))
+      : bundle(revision, held)
 
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => resolve(answer()), delay)
+      const timer = setTimeout(() => resolve(answer), delay)
 
+      if (init.signal.aborted) {
+        clearTimeout(timer)
+        return reject(init.signal.reason)
+      }
       init.signal.addEventListener('abort', () => {
         clearTimeout(timer)
         reject(init.signal.reason)
       })
     })
   })
-  const timed = async (run) => {
+  const seconds = async (run) => {
     const started = Date.now()
 
     await run()
@@ -625,22 +628,41 @@ test('storage that does not answer holds a turn briefly, and never keeps another
   credential('alice')
   await open()
   delay = 60_000
-  // A complete tree is on disk, so opening waits no longer than a prompt.
-  assert.equal(await timed(open), 5)
-  assert.equal(await timed(prompt), 2)
-  assert.deepEqual(readdirSync(personal), ['deploy'])
+  assert.equal(await seconds(prompt), 5)
+  assert.equal(await seconds(prompt), 0)
+  assert.equal(await seconds(prompt), 5)
+
+  // Removed while the last refresh failed: one more turn has it, the next one does not.
+  delay = 3_000
+  skill = 'review'
+  assert.equal(await seconds(prompt), 0)
+  assert.deepEqual(team(), ['deploy'])
+  assert.equal(await seconds(prompt), 3)
+  assert.deepEqual(team(), ['review'])
+  assert.deepEqual(readdirSync(personal), ['review'])
+
+  // Another member waits, and never starts on the previous member's skills.
+  delay = 60_000
+  assert.equal(await seconds(prompt), 5)
   credential('bob')
-  assert.equal(await timed(prompt), 2)
+  assert.equal(await seconds(prompt), 5)
   assert.deepEqual(readdirSync(personal), [])
 
-  // An answer later than the short wait is still installed.
+  // A sync left behind a turn never writes over what a newer open installed.
+  credential('alice')
   delay = 3_000
-  skills = []
-  revision = 'r2'
-  assert.equal(await timed(prompt), 2)
-  await new Promise((resolve) => setTimeout(resolve, 1_500))
-  assert.deepEqual(readdirSync(join(workspace, '.claude', 'skills')), [])
-  // And a success brings the full wait back.
-  assert.equal(await timed(prompt), 3)
+  skill = 'older'
+  assert.equal(await seconds(prompt), 0)
+  delay = 0
+  skill = 'newer'
+  credential('bob')
+  await open()
+  await new Promise((resolve) => setTimeout(resolve, 3_500))
+  assert.deepEqual(team(), ['newer'])
+  assert.deepEqual(readdirSync(personal), ['newer'])
+  assert.equal(
+    readFileSync(join(sessionHome, 'personal-skills/.claude/.skills-holder'), 'utf8'),
+    'bob',
+  )
   delete globalThis.nuphosRefreshSkills
 })
