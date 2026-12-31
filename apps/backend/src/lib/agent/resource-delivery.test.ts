@@ -216,6 +216,27 @@ test('a PR turned into a draft and back marks every linked tag, keeping its heal
   }
 })
 
+test('a PR the merge queue removes wakes its linked session', async () => {
+  const dequeue = (reason: string, state: string, sender: { type: string; login: string }) =>
+    routeResourceWebhook(
+      'pull_request',
+      { ...payload, action: 'dequeued', reason, pull_request: { number: 56, state }, sender },
+      `delivery-${reason}`,
+    )
+  const queue = { type: 'Bot', login: 'github-merge-queue[bot]' }
+  const maintainer = { type: 'User', login: 'maintainer' }
+
+  await dequeue('CI_FAILURE', 'open', queue)
+  await dequeue('MERGE_CONFLICT', 'open', queue)
+  // Someone reordering the queue, and a merge, which its own closed event reports.
+  await dequeue('MANUAL', 'open', maintainer)
+  await dequeue('MERGE', 'closed', maintainer)
+  expect(queued.map((turn) => turn.summary)).toEqual([
+    'GitHub pull_request.dequeued (CI_FAILURE).',
+    'GitHub pull_request.dequeued (MERGE_CONFLICT).',
+  ])
+})
+
 const issue = {
   installation: { id: 12 },
   repository: { id: 34, full_name: 'acme/app' },

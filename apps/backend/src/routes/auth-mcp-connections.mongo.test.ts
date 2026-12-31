@@ -583,6 +583,41 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('connected AI tools', () => {
     await expectRefused(clientId, tokens)
   })
 
+  test('a sign-in that overlaps signing out ends with it', async () => {
+    const clientId = await register()
+    const approvedAt = new Date()
+    const insertOne = Reflect.get(Collection.prototype, 'insertOne') as Collection['insertOne']
+    let signedOut = false
+    // The code is already spent when the other request signs the person out.
+    const spy = spyOn(Collection.prototype, 'insertOne').mockImplementation(async function (
+      this: Collection,
+      ...args
+    ) {
+      if (this.collectionName === 'mcp_oauth_connections' && !signedOut) {
+        signedOut = true
+        await connections.revokeAllMcpOAuthGrants(userId)
+      }
+
+      return insertOne.apply(this, args)
+    })
+    let tokens: Tokens
+
+    try {
+      tokens = await signIn(clientId)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(signedOut).toBe(true)
+    await expectRefused(clientId, tokens)
+    // An approval from before it that is only stored now is refused too.
+    const late = await approve(clientId, LOOPBACK, userId, approvedAt)
+
+    expect((await exchange(clientId, late)).status).toBe(400)
+    // A new approval afterwards works.
+    await Bun.sleep(1100)
+    await expectWorks(clientId, await signIn(clientId))
+  })
+
   test('signing out the other devices ends every connection', async () => {
     const clientId = await register()
     const tokens = await signIn(clientId)

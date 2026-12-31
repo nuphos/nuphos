@@ -27,8 +27,9 @@ export async function readAgentRunFrames(
   }
 }
 
-/** Up to `count` mirrored frames of a run after entry id `after` ('-' from the
- *  start), oldest first, with their entry ids. Null when Redis is off. */
+/** Up to `count` entries of a run after entry id `after` ('-' from the start),
+ *  oldest first. A skipped entry keeps its id with an empty frame, so a
+ *  reader resuming from the last id always moves on. Null when Redis is off. */
 export async function readAgentRunFramesAfter(
   userId: string,
   sessionId: string,
@@ -45,6 +46,7 @@ export async function readAgentRunFramesAfter(
   if (!raw) return null
 
   return parseEntries(raw)
-    .filter((entry) => entry.id !== after && belongs(entry, sessionId))
+    .filter((entry) => entry.id !== after)
     .slice(0, count)
+    .map((entry) => ({ id: entry.id, frame: belongs(entry, sessionId) ? entry.frame : '' }))
 }

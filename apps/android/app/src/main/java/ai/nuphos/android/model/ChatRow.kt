@@ -87,6 +87,11 @@ sealed class ChatRow {
             return prompt.takeIf { it.isNotEmpty() }?.let { FailedTurn("interrupted.${reply.id}.${failure.id}", it) }
         }
 
+        /** The row that shows a person's message, sent on its own or into a running turn, or an answer's first text. */
+        fun rowId(rows: List<ChatRow>, messageId: String): String? =
+            (rows.firstOrNull { it.id == "user.$messageId" || it.id == "steering.$messageId" || it.id == "event.$messageId" }
+                ?: rows.firstOrNull { it is AssistantText && it.messageId == messageId })?.id
+
         /** Tools the desktop never renders as a row. */
         private fun isHidden(tool: ChatPart.Tool) = tool.toolName == "skill" || tool.isQuestionCard
 

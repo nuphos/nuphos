@@ -10,6 +10,8 @@ const EVENT_SUMMARIES: Partial<Record<string, () => string>> = {
   'google-calendar.event_canceled': () => t('Runs when a calendar event is canceled'),
 }
 
+export const isKnownComposioEvent = (event: string) => Object.hasOwn(EVENT_SUMMARIES, event)
+
 /**
  * How an email or calendar Trigger (one that wakes on an event of a connected
  * account) reads in place of a schedule. An event this build does not know is

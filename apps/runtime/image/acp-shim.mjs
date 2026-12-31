@@ -948,8 +948,8 @@ export function runShim({
   // Each session's model, as its settings last reported it.
   const models = new Map()
   // The chosen model of each session resumed on another one because it was not offered. Until
-  // the person picks again, it stays the reported choice, so the agent's default is never
-  // recorded over it.
+  // the agent takes a model, by a pick or once it lists this one, it stays the reported choice,
+  // so the agent's default is never recorded over it.
   const heldModels = new Map()
   // An empty list says nothing: the agent may still be loading it.
   const modelGone = (held) => !!held?.listed
@@ -962,6 +962,7 @@ export function runShim({
       heldModels.delete(sessionId)
       return configOptions
     }
+    held.configId = model.id
     held.listed ||= !!model.options?.length
     const missing = model.options?.some((choice) => choice.value === held.value)
       ? []
@@ -972,11 +973,11 @@ export function runShim({
         : option,
     )
   }
-  // A pick replaces the held choice. So does a refused pick of it, which the backend then drops.
-  const releaseModel = (sessionId, { configId, value }, reply) => {
+  // A pick the agent takes replaces the held choice. A refused one leaves it held.
+  const releaseModel = (sessionId, { configId }, reply) => {
     const held = heldModels.get(sessionId)
     const id = reply.result?.configOptions?.find(isModel)?.id ?? 'model'
-    if (held && (reply.error ? value === held.value : configId === id)) heldModels.delete(sessionId)
+    if (held && !reply.error && configId === id) heldModels.delete(sessionId)
   }
   const rememberModel = (sessionId, configOptions) => {
     const model = currentModel(configOptions)
@@ -1150,9 +1151,13 @@ export function runShim({
   // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
   // "OpenCode service failure", and the cause is in its log.
   let logged
-  const readAgentLog = (stream) =>
-    createInterface({ input: stream }).on('line', (line) => {
-      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+  const readAgentLog = (child) =>
+    createInterface({ input: child.stderr }).on('line', (line) => {
+      if (!/^timestamp=\S+ level=/u.test(line)) {
+        // Only known causes are reported when it exits while starting.
+        if (line.includes('database is locked')) child.cause = 'database is locked'
+        return void process.stderr.write(`${line}\n`)
+      }
       // It prints its whole log for this; only the extracted cause is passed on.
       const cause = openCodeLoggedCause(line)
       if (!cause) return
@@ -1200,7 +1205,7 @@ export function runShim({
       warm,
       folder,
     )
-    if (child.stderr) readAgentLog(child.stderr)
+    if (child.stderr) readAgentLog(child)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1221,8 +1226,23 @@ export function runShim({
         return
       }
       spec.unsent?.().forEach(fromAgent)
-      // Exiting drops what the output pipe has not taken yet.
-      if (!signal) return void output.write('', () => onExit(code ?? 1))
+      // After the lines its stderr still holds. Exiting drops what the output pipe has not taken
+      // yet, and a request that waited on the initialize is answered once its promise settles.
+      if (!signal)
+        return void setImmediate(() => {
+          // Nothing else answers the initialize of an agent that never started. A client that
+          // closed its input is stopping the agent and waits for nothing.
+          if (pendingInitialize && !input.readableEnded)
+            forward({
+              jsonrpc: '2.0',
+              id: pendingInitialize.id,
+              error: {
+                code: -32603,
+                message: `Internal error: ${spec.name} exited while starting${child.cause ? `: ${child.cause}` : ''}`,
+              },
+            })
+          setImmediate(() => output.write('', () => onExit(code ?? 1)))
+        })
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
@@ -1889,7 +1909,7 @@ export function runShim({
         configId,
         value,
       }))
-      releaseModel(sessionId, { configId, value }, { result: { configOptions } })
+      releaseModel(sessionId, { configId }, { result: { configOptions } })
       configOptions = heldView(sessionId, configOptions)
     }
     rememberModel(sessionId, configOptions)
@@ -2087,7 +2107,7 @@ export function runShim({
     const blocks = failed && promptBlocks(message)
     if (failed?.blocks.every((block) => blocks.includes(block)))
       await forgetPrompt(sessionId, failed)
-    sendPrompt(message)
+    await sendPrompt(message)
   }
   const promptBlocks = (message) => message.params.prompt.map((block) => JSON.stringify(block))
   const forgetPrompt = async (sessionId, { since, cancelled, text, used }) => {
@@ -2106,10 +2126,26 @@ export function runShim({
     if (used === undefined) contextUsed.delete(sessionId)
     else contextUsed.set(sessionId, used)
   }
-  const sendPrompt = (message) => {
+  const sendPrompt = async (message) => {
     const sessionId = message.params.sessionId
     const held = heldModels.get(sessionId)
+    // The agent may have the chosen model by now, so ask for it before refusing. Its answer
+    // ends the hold only if the session really is on that model.
     if (modelGone(held)) {
+      const params = { sessionId, configId: held.configId, value: held.value }
+      const reply = await call('session/set_config_option', params)
+      const configOptions = heldView(sessionId, reply.result?.configOptions)
+      // Back on the chosen model: its other settings are no longer the default model's.
+      if (!heldModels.has(sessionId)) {
+        rememberModel(sessionId, configOptions)
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { sessionId, update: { sessionUpdate: 'config_option_update', configOptions } },
+        })
+      }
+    }
+    if (modelGone(heldModels.get(sessionId))) {
       // A folder approval may have left the session active.
       write(sessionState(sessionId, 'idle'))
       write({

@@ -578,6 +578,7 @@ export const teamsRoutes = {
   'teams.sentryAccounts.credentials.list': { method: 'get', path: "/teams/:teamId/sentry-accounts/:bindingId/credentials" },
   'teams.sentryAccounts.startOauth.create': { method: 'post', path: "/teams/:teamId/sentry-accounts/start-oauth" },
   'teams.sentryAccounts.startOauth.delete': { method: 'delete', path: "/teams/:teamId/sentry-accounts/start-oauth/:state" },
+  'teams.signInRegions.list': { method: 'get', path: "/teams/:teamId/sign-in-regions" },
   'teams.skills.github.install.create': { method: 'post', path: "/teams/:teamId/skills/github/install" },
   'teams.skills.github.preview.create': { method: 'post', path: "/teams/:teamId/skills/github/preview" },
   'teams.skills.github.update.create': { method: 'post', path: "/teams/:teamId/skills/github/update" },

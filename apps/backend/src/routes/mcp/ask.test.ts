@@ -64,12 +64,13 @@ useDb({
 })
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
 useMessageAttribution({
-  createMessageMetadata: async (userId, _source, _device, cliToken) =>
+  createMessageMetadata: async (userId, _source, _device, cliToken, via) =>
     ({
       version: 1,
       sender: cliToken
         ? { type: 'agent', id: cliToken.id, displayName: cliToken.name }
         : { type: 'user', id: userId, displayName: 'Ada' },
+      ...(via ? { via } : {}),
     }) as never,
 })
 // The caller's runtimes: r1 is theirs to use; any other is gone.
@@ -328,6 +329,11 @@ describe('nuphos_ask on a teammate’s session', () => {
     const sent = nuphosAsk({ prompt: 'Use eu.', team_id: 't1', session_id: 's1', wait: false }, ctx)
 
     expect(body(await sent)).toMatchObject({ status: 'running', session_id: 's1' })
+    // Marked, so it is not taken for one typed in a Nuphos app.
+    expect((runs[0]!.messages as { metadata: unknown }[]).at(-1)!.metadata).toMatchObject({
+      sender: { type: 'user', id: ME },
+      via: 'mcp',
+    })
     // The session's queue is its owner's; the message stays the participant's.
     expect(claims).toEqual([{ userId: 'owner', actorUserId: ME }])
     expect(runs[0]).toMatchObject({
