@@ -39,10 +39,7 @@ final class ReplyFilesUITests: XCTestCase {
     }
 
     func testMarkdownPreview() throws {
-        let previous = XCUIDevice.shared.appearance
-        defer { XCUIDevice.shared.appearance = previous }
         for style in ["Light", "Dark"] {
-            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
             let app = try launch(style: style, document: "guide.MD")
             let file = app.buttons["Open guide.MD"]
             XCTAssertTrue(file.waitForExistence(timeout: 20))
@@ -121,7 +118,7 @@ final class ReplyFilesUITests: XCTestCase {
 
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-open-links",
-                               "https://nuphos.ai/teams/\(Self.team)/agent/dock-a", "-AppleInterfaceStyle", style,
+                               "https://nuphos.ai/teams/\(Self.team)/agent/dock-a", "-appTheme", style.lowercased(),
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
