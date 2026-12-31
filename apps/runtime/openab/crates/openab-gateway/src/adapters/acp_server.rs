@@ -556,19 +556,15 @@ pub(crate) fn acp_trace_enabled() -> bool {
 /// Truncate a frame for trace logging so a large prompt/reply doesn't dump a huge line
 /// (and doesn't record the *complete* content). Keeps the first `CAP` scalar values.
 fn trace_frame(s: &str) -> std::borrow::Cow<'_, str> {
-    if serde_json::from_str::<Value>(s)
-        .ok()
-        .and_then(|v| {
-            v["method"]
-                .as_str()
-                .map(|m| {
-                    m.starts_with("_openab/runtime/terminal/")
-                        || m.starts_with("_openab/runtime/login")
-                        || m == "_openab/runtime/job"
-                })
-        })
-        .unwrap_or(false)
-    {
+    // The method says what a frame carries, and only a JSON object has one to read.
+    let Ok(frame) = serde_json::from_str::<serde_json::Map<String, Value>>(s) else {
+        return std::borrow::Cow::Owned(format!("[{} bytes, not a JSON object]", s.len()));
+    };
+    if frame.get("method").and_then(Value::as_str).is_some_and(|m| {
+        m.starts_with("_openab/runtime/terminal/")
+            || m.starts_with("_openab/runtime/login")
+            || m == "_openab/runtime/job"
+    }) {
         // Terminal input, sign-in answers and job stdin can carry secrets (a secure input
         // card's value rides an attachment job's stdin), so none of them is ever traced.
         return std::borrow::Cow::Borrowed("[runtime terminal, login or job frame redacted]");
@@ -9418,6 +9414,19 @@ mod acp_ws_integration {
         for method in ["_openab/runtime/login/input", runtime_login::LOGIN_FRAME_METHOD] {
             let frame = json!({"jsonrpc":"2.0","id":3,"method":method,"params":{"attemptId":"one","text":"typed-value"}});
             assert!(!trace_frame(&frame.to_string()).contains("typed-value"));
+        }
+    }
+
+    #[test]
+    fn only_json_object_frames_are_traced() {
+        let request = json!({"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"text":"typed-value"}});
+        assert!(trace_frame(&request.to_string()).contains("typed-value"));
+        for frame in [
+            format!("[{request}]"),
+            format!("{request} x"),
+            json!("typed-value").to_string(),
+        ] {
+            assert!(!trace_frame(&frame).contains("typed-value"), "{frame}");
         }
     }
 
