@@ -176,10 +176,6 @@ export type WindowAppApi = WindowMacPermissionsApi & {
   designsDelete(teamId: string, designId: string): Promise<void>
   dashboardsList(teamId: string): Promise<import('../dashboards/schema').NuphosDashboard[]>
   dashboardsFormerMembers(teamId: string): Promise<import('../dashboards/schema').NuphosDashboard[]>
-  dashboardsCreate(
-    teamId: string,
-    input: import('../dashboards/schema').CreateDashboardInput,
-  ): Promise<import('../dashboards/schema').NuphosDashboard>
   dashboardsGet(
     teamId: string,
     dashboardId: string,

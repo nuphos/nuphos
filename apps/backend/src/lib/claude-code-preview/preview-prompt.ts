@@ -125,7 +125,7 @@ async function runtimeWhere(runtimeId: string | null | undefined): Promise<strin
 }
 
 const DASHBOARDS_RUNTIME_NOTE =
-  'For Nuphos Dashboards work (the Dashboards page of script-driven panels, not Grafana), use Claude Code’s native `nuphos-dashboards` skill FIRST, then build or update the dashboard through its API script exactly as that skill instructs.'
+  'For Nuphos Dashboards work (the Dashboards page of script-driven panels, not Grafana), use Claude Code’s native `nuphos-dashboards` skill FIRST, then work on the existing dashboard through its API script exactly as that skill instructs.'
 
 const BACKGROUND_MONITOR_NOTE = [
   '## Background monitoring',

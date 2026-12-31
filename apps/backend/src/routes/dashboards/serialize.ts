@@ -69,6 +69,8 @@ export function serializeDashboard(doc: NuphosDashboard) {
     createdBy: doc.createdBy,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
+    // Set once the dashboard has a Board; it is read-only from then on.
+    convertedAt: doc.convertedAt?.toISOString() ?? null,
   }
 }
 

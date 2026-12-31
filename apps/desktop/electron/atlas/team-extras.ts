@@ -81,9 +81,6 @@ export async function dashboardsFormerMembers(teamId: string): Promise<unknown> 
 
   return data.formerMembers ?? []
 }
-export async function dashboardsCreate(teamId: string, input: unknown): Promise<unknown> {
-  return call('POST', `${team(teamId)}/dashboards`, input, { retry: false })
-}
 export async function dashboardsGet(
   teamId: string,
   dashboardId: string,
