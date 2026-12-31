@@ -83,6 +83,7 @@ class BotDesktopFixtureDeviceTest {
     @Volatile private var quotaUsedPercent: Double? = null
     /** When true, fixture-runtime is an Antigravity out of its Claude & GPT pool with its Gemini one hardly used. */
     @Volatile private var quotaAntigravity = false
+    @Volatile private var antigravityModel = "claude-sonnet-4-6"
     @Volatile private var quotaResetsAfter = java.time.Duration.ofHours(3)
     private val fixtureAgent get() = if (quotaAntigravity) "antigravity" else "claude-code"
     /** When true, serves a Sign in required quota state for fixture-runtime. */
@@ -306,7 +307,7 @@ class BotDesktopFixtureDeviceTest {
                 citesFile && path.endsWith("/teams/${team.id}/file-transfers/$citedGroup/download") ->
                     """{"groupId":"$citedGroup","expiresAt":"2099-01-01T00:00:00Z","createdAt":"2026-11-02T09:00:00Z","files":[
                         {"id":"f1","fileName":"release-notes.pdf","status":"ready","contentType":"application/pdf","downloadUrl":"https://storage.example.test/release-notes.pdf","size":2048}]}"""
-                path.endsWith("/model-config") && quotaAntigravity -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"claude-sonnet-4-6","options":[{"value":"claude-sonnet-4-6","name":"Claude Sonnet 4.6"}]}]}"""
+                path.endsWith("/model-config") && quotaAntigravity -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"$antigravityModel","options":[{"value":"$antigravityModel","name":"$antigravityModel"}]}]}"""
                 path.endsWith("/model-config") && composerFixture -> """{"status":"ready","options":[{"id":"model","name":"Model","kind":"model","currentValue":"sonnet","options":[{"value":"sonnet","name":"Sonnet"},{"value":"opus","name":"Opus"}]}]}"""
                 chatId != null -> chat(chatId, bots.getValue(chatId))
                 ofBot != null -> bot(ofBot)
@@ -1122,6 +1123,30 @@ class BotDesktopFixtureDeviceTest {
         compose.onNodeWithTag("bot-details-usage")
             .assertTextContains("Claude & GPT · ${inst.targetContext.getString(R.string.agent_limit_reached)} · ", substring = true)
         compose.onNodeWithTag("bot-details-usage").assertResetTimeOnOneLine()
+    }
+
+    /** #9378: the other family running out says nothing about a Bot on a Gemini model. */
+    @Test fun usageBarShowsTheQuotaOfTheGeminiModel() {
+        composerFixture = true
+        quotaAntigravity = true
+        antigravityModel = "gemini-3-flash"
+        openPlainDetails()
+        // Until the model is read, the line shows the family that ran out.
+        val text = "Gemini · ${inst.targetContext.getString(R.string.agent_percent_left, "96")}"
+        compose.waitUntilAtLeastOneExists(hasTestTag("bot-details-usage") and hasText(text, substring = true), 10_000)
+        captureComposer("bot-details-android-usage-antigravity-gemini-${if (dark) "dark" else "light"}")
+    }
+
+    /** #9378: no family is known to be the Bot's, so the one that ran out is not hidden, as on Desktop. */
+    @Test fun usageBarShowsTheFamilyThatRanOutWhileTheModelIsUnknown() {
+        composerFixture = true
+        quotaAntigravity = true
+        antigravityModel = ""
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        captureComposer("bot-details-android-usage-antigravity-unknown-${if (dark) "dark" else "light"}")
+        compose.onNodeWithTag("bot-details-usage")
+            .assertTextContains("Claude & GPT · ${inst.targetContext.getString(R.string.agent_limit_reached)} · ", substring = true)
     }
 
     @Test fun antigravityUsageSharesTheTitleRowAtTheDefaultTextSize() = antigravityUsageIsWhole(fontScale = 1f, below = false)
