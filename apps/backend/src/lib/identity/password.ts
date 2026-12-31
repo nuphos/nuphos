@@ -70,11 +70,10 @@ async function admit(email: string, ip: string | undefined) {
       windowSeconds: IP_WINDOW_SECONDS,
     }
     const quota = await consumeQuota(window)
-    // Redis configured but not answering reads as 'unavailable', and unlike
-    // email-otp this path does not fail open on it. Argon2 is the scarce
-    // resource here: with no cap one caller rotating addresses holds the work
-    // pool until the global cap answers 429 login_busy to everybody, which is
-    // the denial the quota exists to prevent. The fallback is the in-process
+    // Redis configured but not answering reads as 'unavailable'. Argon2 is the
+    // scarce resource here: with no cap one caller rotating addresses holds the
+    // work pool until the global cap answers 429 login_busy to everybody, which
+    // is the denial the quota exists to prevent. The fallback is the in-process
     // window the backend already counts when Redis is not configured, so an
     // outage costs a replica its shared count, not its quota: 30 attempts per
     // address per 15 minutes, and the local dev stack stays exempt inside it.
