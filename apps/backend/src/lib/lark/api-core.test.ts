@@ -91,7 +91,7 @@ describe('larkApi', () => {
 
     expect(err.status).toBe(422)
     expect(err.code).toBe('lark_app_not_enabled')
-    expect(err.message).toContain('Publish and enable it')
+    expect(err.message).toContain('Admin Console')
     expect(err.details).toEqual({ larkCode: 232034 })
   })
 })

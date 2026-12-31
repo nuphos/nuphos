@@ -128,8 +128,8 @@ function platformPolicyError(logId: string | null): AppError {
   })
 }
 
-// The custom app is not available in the tenant (not published, or disabled), so
-// only its owner or a tenant admin can fix it.
+// The custom app is not installed or enabled in the tenant, so only its owner or a
+// tenant admin can fix it.
 const LARK_APP_NOT_ENABLED_CODE = 232034
 
 // Unauthenticated call to the token endpoint; asserts Lark's {code:0} envelope.
@@ -228,8 +228,9 @@ export async function larkApi(args: {
     throw new AppError(
       422,
       'lark_app_not_enabled',
-      'This app is not enabled in your Feishu / Lark organization (code 232034). Publish and ' +
-        'enable it in the developer console, then try again.',
+      'This app is not installed or enabled in your Feishu / Lark organization (code 232034). ' +
+        'Publish a version in the developer console, or ask an organization admin to enable the ' +
+        'app in the Admin Console, then try again.',
       { larkCode: LARK_APP_NOT_ENABLED_CODE },
     )
   }
