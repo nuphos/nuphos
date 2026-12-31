@@ -26,6 +26,8 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let minimax = Self(rawValue: "minimax")
         static let copilot = Self(rawValue: "copilot")
         static let omp = Self(rawValue: "omp")
+        /// The program a computer's owner sets as its Custom ACP runtime.
+        static let custom = Self(rawValue: "custom")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 

@@ -29,6 +29,10 @@ struct AgentDevice: Decodable, Sendable {
     var desktopRuntimeId: String? = nil
     /// Whether its host is connected now; nil from older backends.
     var online: Bool? = nil
+    /// The providers whose custom endpoint this computer can set from here; nil from older hosts.
+    var customProviders: [String]? = nil
+    /// Its owner lets their Custom ACP runtime be set from here; nil from older hosts.
+    var customAgentRemote: Bool? = nil
     /// A Box that brings its runtime by itself, as a new account's free one does: one coming up, or
     /// one whose host is up but whose runtime is not listed yet, as a host goes online before its
     /// runtime is listed (#4839). A running Box whose host is down is not on its way.
