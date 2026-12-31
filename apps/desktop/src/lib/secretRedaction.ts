@@ -118,7 +118,7 @@ export function redactSecrets(value: string, options: RedactSecretsOptions = {})
     )
     .replace(
       atStart(
-        /(?:(?:sk|phc|ghp|gho|glpat|xox[a-z]|nup|nus|xai)[-_]|AIza|AQ\.)[A-Za-z0-9_-]{8,}\b/g,
+        /(?:(?:sk|phc|ghp|gho|glpat|xox[a-z]|nup|nus)[-_]|xai-|AIza|AQ\.)[A-Za-z0-9_-]{8,}\b/g,
       ),
       '[redacted_key]',
     )

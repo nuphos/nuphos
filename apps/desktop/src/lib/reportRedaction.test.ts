@@ -14,6 +14,7 @@ test('bearer tokens and provider keys are redacted', () => {
   assert.equal(redactMessage('token AIzaSyA1234567890abc'), 'token [redacted_key]')
   assert.equal(redactMessage('token AQ.Ab0123456789abcdef'), 'token [redacted_key]')
   assert.equal(redactMessage('see FAQ.Abstractions'), 'see FAQ.Abstractions')
+  assert.equal(redactMessage('code xai_request_failed'), 'code xai_request_failed')
 })
 
 test('DevOps credentials are redacted', () => {
