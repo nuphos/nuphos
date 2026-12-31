@@ -107,7 +107,7 @@ Nuphos 更新自己。
 
 ## 在 Docker 中執行
 
-`ghcr.io/nuphos/runtime` 映像檔以同樣的方式加入你的團隊。每個映像檔標籤都帶有一個寫程式工具，名稱在標籤的結尾，例如 `0.1.133-claude-code`。目前的標籤請見 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器內，Nuphos 以前景方式執行，並由 Docker 的重新啟動政策讓它持續運作。
+`ghcr.io/nuphos/runtime` 映像檔以同樣的方式加入你的團隊。每個映像檔標籤都帶有一個寫程式工具，名稱在標籤的結尾，例如 `0.1.134-claude-code`。目前的標籤請見 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器內，Nuphos 以前景方式執行，並由 Docker 的重新啟動政策讓它持續運作。
 
 <Steps>
   <Step title="儲存權杖">
@@ -123,7 +123,7 @@ Nuphos 更新自己。
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.133-claude-code
+      ghcr.io/nuphos/runtime:0.1.134-claude-code
     ```
 
     容器會把自己的登入狀態儲存在 `nuphos-runtime-home` 磁碟區中，所以重新啟動後會自動重新連線。請把權杖留在 `nuphos.env` 中：它只會使用一次，但沒有它而啟動的容器會忘記自己的登入狀態。
@@ -135,6 +135,8 @@ Nuphos 更新自己。
 </Steps>
 
 當容器出現在**設定 → 電腦**之下，且它的執行環境顯示**線上**，就代表成功了。如果它沒有出現，請執行 `docker logs nuphos-runtime`。
+
+**低記憶體自動保護**在容器中預設為關閉，因為它測量的是整台機器的記憶體，而不是容器的上限。若要啟用，請開啟電腦的 **⋯** 選單，選擇**設定…**。
 
 在容器中，**低記憶體自動保護**預設是關閉的，因為它量測的是整台機器的記憶體，而不是容器的上限。若要開啟，請開啟電腦的 **⋯** 選單並選擇**設定…**。
 
