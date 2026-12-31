@@ -121,7 +121,7 @@ export function ChannelPane({
     !allMessages.length,
   )
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
-  const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
+  const cards = useBotChatCards(teamId, channelId, canOpenTask && bot, onOpenNuphosLink, messages)
   const fallbackBot = useBotChatFallback(teamId, channelId, bot, detail && agents, allMessages)
   const send: ComposerSend = (...args) => {
     void postDraft(...args)
