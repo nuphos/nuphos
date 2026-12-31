@@ -112,10 +112,12 @@ async function openBoard(teamWriter: boolean, board: Record<string, unknown> = {
   await act(settle)
   const has = (selector: string) => Boolean(container.querySelector(selector))
 
+  const find = (label: string) => container.querySelector(`button[aria-label="${label}"]`)
+
   return {
-    button: (label: string) => container.querySelector(`button[aria-label="${label}"]`),
+    button: find,
     click: async (label: string) => {
-      const button = container.querySelector(`button[aria-label="${label}"]`)
+      const button = find(label)
 
       assert.ok(button, `no ${label} button`)
       await act(async () => {
