@@ -79,7 +79,7 @@ data class CredentialCatalog(
                     "managedConnectors" -> includedUsage(row)
                     "monidIntegrations" -> detail?.let { Words(R.string.storetext_credentials_vault, it) }
                     else -> detail
-                }, unavailable)
+                }, unavailable, refused = row["status"]?.stringValue == "reconnect_required")
             }
             if (items.isEmpty()) null else Section(provider, items)
         },
