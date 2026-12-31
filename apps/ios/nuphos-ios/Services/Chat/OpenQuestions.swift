@@ -21,7 +21,7 @@ final class OpenQuestions {
     private(set) var attachments: [String: [TransferDownloadGroup.File]] = [:]
     /// Where a sheet closed without sending was left, by `BotQuestion.id`, so opening it again loses nothing.
     @ObservationIgnored var drafts: [String: QuestionDraft] = [:]
-    private let token: String
+    let token: String
 
     init(token: String, teamId: String) {
         self.token = token
@@ -34,15 +34,29 @@ final class OpenQuestions {
         try await WorkspaceAPI.request("teams/\(teamId)/file-transfers/\(groupId)/download", token: token)
     }
 
+    /// What `refs`, at most 50, are now for the viewer, or nil if they could not be read.
+    func resolve(_ refs: [EntityRef]) async -> [EntityRef: ResolvedEntity]? {
+        let body = JSONValue.object(["refs": .array(refs.map { .object(["kind": .string($0.kind.rawValue), "id": .string($0.id)]) })])
+        guard let read: Resolved = try? await WorkspaceAPI.request("teams/\(teamId)/entity-refs/resolve",
+                                                                 token: token, method: "POST", body: body) else { return nil }
+        let found = Dictionary(read.refs.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
+        // One the answer leaves out is one the viewer cannot see.
+        return Dictionary(uniqueKeysWithValues: refs.map { ($0, found[$0] ?? .unavailable($0)) })
+    }
+
+    private struct Resolved: Decodable { let refs: [ResolvedEntity] }
+
     /// Reads the files a question attaches, once: its card counts them and its sheet lists them.
-    func loadAttachments(_ question: BotQuestion) async {
-        guard attachments[question.id] == nil, let groups = question.request.files, !groups.isEmpty else { return }
+    /// Returns why they could not be read.
+    @discardableResult
+    func loadAttachments(_ question: BotQuestion) async -> Error? {
+        guard attachments[question.id] == nil, let groups = question.request.files, !groups.isEmpty else { return nil }
         var files: [TransferDownloadGroup.File] = []
         for group in groups {
-            guard let read = try? await transferGroup(group) else { return }
-            files += read.readyFiles
+            do { files += try await transferGroup(group).readyFiles } catch { return error }
         }
         attachments[question.id] = files
+        return nil
     }
 
     /// "11 attachments", or "Attachments · 11" with a `separator`; without the count until they are

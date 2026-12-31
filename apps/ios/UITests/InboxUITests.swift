@@ -24,7 +24,7 @@ final class InboxUITests: XCTestCase {
         // An answer goes to the answer API; no message is sent.
         for (session, request) in [("agent-ops", "q-deploy"), ("agent-staging", "q-staging"),
                                    ("agent-ops", "q-rollout"), ("bot-release", "q-deploy"), ("bot-release", "q-notes"), ("bot-release", "q-blog"),
-                                   ("agent-avery", "q-sign-in"), ("agent-rollout", "q-today")] {
+                                   ("agent-avery", "q-sign-in"), ("agent-calendar", "q-calendar"), ("agent-rollout", "q-today")] {
             responses["POST /agent/conversations/\(session)/decisions/\(request)/answer"] = ["status": 200, "body": ["ok": true]]
         }
         // The asking conversations, opened by "From …" and "Other…".
@@ -228,6 +228,98 @@ final class InboxUITests: XCTestCase {
                       "The asking conversation did not open")
     }
 
+    /// A question the body links opens as a question of the Inbox, over the one that names it.
+    func testAQuestionLinkedInAQuestionBodyIsAnsweredInTheInbox() throws {
+        try openObject("decision/q-notes")
+        let title = app.staticTexts.matching(NSPredicate(
+            format: "identifier == 'question.title' AND label == %@", "Which tone should the 1.4 release notes take?")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "The linked question did not open")
+        shot("inbox-linked-question")
+        app.buttons["Friendly"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'question.send' AND enabled == true")).firstMatch.tap()
+        let body = try answerBody(session: "bot-release", request: "q-notes")
+        XCTAssertEqual(body["choices"] as? [String], ["Friendly"])
+        XCTAssertEqual(body["answeredIn"] as? String, "inbox")
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "The answered question stayed open")
+        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 5), "The Inbox is not under it")
+    }
+
+    /// The Inbox lists one card per computer screen, the oldest; a link to a newer one still opens that one, to be answered.
+    func testALinkedQuestionTheInboxDoesNotListOpens() throws {
+        let newer = signIn.merging(["id": "q-calendar", "question": "Sign in to calendar.northwind.example", "askedAt": "2026-11-03T09:42:00Z"]) { $1 }
+        try openObject("decision/q-calendar", among: [InboxUITests.row("agent-avery", "Avery", signIn),
+                                                      InboxUITests.row("agent-calendar", "Book the review", newer)])
+        let title = app.staticTexts.matching(NSPredicate(
+            format: "identifier == 'question.title' AND label == %@", "Sign in to calendar.northwind.example")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "The linked question did not open")
+        XCTAssertFalse(title.waitForNonExistence(timeout: 3), "The linked question closed by itself")
+        shot("inbox-linked-question-not-listed")
+        app.buttons["I'm done"].firstMatch.tap()
+        let body = try answerBody(session: "agent-calendar", request: "q-calendar")
+        XCTAssertEqual(body["choices"] as? [String], ["I'm done"])
+        XCTAssertEqual(body["answeredIn"] as? String, "inbox")
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "The answered question stayed open")
+        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 5), "The Inbox is not under it")
+    }
+
+    /// The other objects open where a post's do, and one the viewer cannot see says only that.
+    func testObjectsLinkedInAQuestionBodyOpen() throws {
+        try openObject("todo/todo-notes")
+        XCTAssertTrue(app.navigationBars["Todo"].waitForExistence(timeout: 15), "The linked to-do did not open")
+        XCTAssertTrue(app.descendants(matching: .any)["entity.todo.todo-notes"].exists)
+        app.navigationBars["Todo"].buttons["Done"].tap()
+        XCTAssertTrue(app.navigationBars["Todo"].waitForNonExistence(timeout: 5))
+
+        try openObject("trigger/trigger-nightly")
+        XCTAssertTrue(app.staticTexts["trigger-instruction"].firstMatch.waitForExistence(timeout: 15), "The linked Trigger did not open")
+        XCTAssertFalse(app.staticTexts["trigger-instruction"].firstMatch.waitForNonExistence(timeout: 3), "The linked Trigger closed by itself")
+
+        try openObject("todo/todo-gone")
+        XCTAssertTrue(app.descendants(matching: .any)["Item unavailable"].waitForExistence(timeout: 15), "Nothing says it is unavailable")
+        XCTAssertFalse(app.buttons["entity.openTask"].exists)
+
+        try openObject("thread/agent-staging")
+        XCTAssertTrue(app.navigationBars.staticTexts["Check the staging cluster"].waitForExistence(timeout: 15), "The linked Task did not open")
+    }
+
+    /// Opens the deploy question from the Inbox and taps the link its body starts with, to the object at `path`. `others` ask too.
+    private func openObject(_ path: String, among others: [[String: Any]] = []) throws {
+        responses["POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/entity-refs/resolve"] = ["status": 200, "body": ["refs": [
+            ["kind": "decision", "id": "q-notes", "accessible": true, "title": "Which tone should the 1.4 release notes take?",
+             "status": "pending", "target": ["sessionId": "bot-release"]],
+            ["kind": "decision", "id": "q-calendar", "accessible": true, "title": "Sign in to calendar.northwind.example",
+             "status": "pending", "target": ["sessionId": "agent-calendar"]],
+            ["kind": "todo", "id": "todo-notes", "accessible": true, "title": "Ship the 1.4 release notes", "status": "open",
+             "target": ["sessionId": "agent-ops"]],
+            ["kind": "todo", "id": "todo-gone", "accessible": false],
+            ["kind": "trigger", "id": "trigger-nightly", "accessible": true, "title": "Nightly build check", "status": "paused",
+             "scheduleLabel": "Every day at 02:00", "target": ["sessionId": "agent-ops"]],
+            ["kind": "thread", "id": "agent-staging", "accessible": true, "title": "Check the staging cluster", "status": "idle",
+             "bot": false, "agentRuntime": "codex", "target": ["sessionId": "agent-staging"]],
+        ]]]
+        responses["GET /agent/triggers"] = ["status": 200, "body": [[
+            "id": "trigger-nightly", "name": "Nightly build check", "enabled": false, "triggerType": "cron",
+            "cronExpression": "0 2 * * *", "scheduleDescription": "Every day at 02:00", "canManage": true,
+            "messageTemplate": "Check last night's build and post the result here."]]]
+        var asking = deploy
+        var request = try XCTUnwrap((deploy["inputRequests"] as? [[String: Any]])?.first)
+        request["body"] = "[This object](nuphos://\(path)) comes first."
+        asking["inputRequests"] = [request]
+        try listQuestions([asking, notes] + others)
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+        if !wideInbox {
+            XCTAssertTrue(app.buttons["Background"].waitForExistence(timeout: 5))
+            app.buttons["Background"].tap()
+        }
+        // The sheet also says the body as plain text under its title, which has no links.
+        let text = app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS 'comes first.' AND identifier != 'question.context'")).firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 15), "The body did not show")
+        sleep(1) // past the sheet's entrance
+        text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 24, dy: 10)).tap()
+    }
+
     /// A file the body cites (`![…](https://nuphos.ai/_reply-images/<groupId>)`) shows as the
     /// group's files, read with the viewer's access, not as an image link nothing can load.
     func testAQuestionBodyShowsTheFilesItCites() throws {
@@ -249,6 +341,34 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The cited image never showed")
         XCTAssertFalse(app.buttons["https://nuphos.ai/_reply-images/\(group)"].exists, "The citation showed as a link")
         shot("inbox-cited-file")
+    }
+
+    func testAQuestionWhoseFilesFailToReadDoesNotSayTheyExpired() throws {
+        let group = "0123456789abcdef89abcdef"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 500, "body": ["error": ["code": "internal_error", "message": "The files could not be read"]]]
+        var attached = deploy
+        var request = (attached["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["files"] = [group]
+        attached["inputRequests"] = [request]
+        try listQuestions([attached])
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+        // The wide Inbox shows a question's files on a `TransferCard`.
+        try XCTSkipIf(wideInbox)
+        expandAttachments()
+        XCTAssertTrue(app.staticTexts["Unavailable"].waitForExistence(timeout: 10), "A failed read does not say the file is unavailable")
+        XCTAssertFalse(app.staticTexts["File expired — no longer available."].exists, "A failed read says the file expired")
+        shot("inbox-question-files-failed")
+
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"]],
+        ]]
+        try listQuestions([attached])
+        app.buttons["Retry"].firstMatch.tap()
+        XCTAssertTrue(attachment("wide.png").waitForExistence(timeout: 10), "Retry did not bring the file back")
+        shot("inbox-question-files-retried")
     }
 
     /// Files the agent attaches to a question (`files`) show under its body, in light and dark,

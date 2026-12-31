@@ -228,10 +228,7 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       assert.equal(withUrl.error.message, `Internal error: OpenCode service failure: ${masked}`)
       assert.deepEqual(
         written.filter((chunk) => /OpenCode|timestamp=|made-up/u.test(chunk)),
-        [
-          'acp-shim: OpenCode error: SQLiteError: no "session" today\n',
-          `acp-shim: OpenCode error: ${masked}\n`,
-        ],
+        ['acp-shim: OpenCode error: SQLiteError\n', 'acp-shim: OpenCode error: APIError\n'],
       )
     },
     agent,
@@ -2999,10 +2996,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       assert.equal(first.retryMessage, message)
       const retries = logged.filter((line) => line.startsWith('model request retry: '))
       assert.equal(retries.length, 3)
-      assert.equal(
-        JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry.message,
-        'Rate limited for key [redacted]',
-      )
+      assert.deepEqual(JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry, { attempt: 1 })
       assert.ok(first.promptToFirstEventMs >= 100)
       assert.equal(first.promptToFirstToolCallMs, undefined)
       assert.equal(end.model, 'provider/model-b')
@@ -3026,12 +3020,10 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
   )
 })
 
-test('a long OpenCode error reaches the turn timing whole, and the log stays short', async () => {
+test('a long OpenCode error reaches the turn timing whole, and no message reaches the log', async () => {
   const failed = 'Provider said no. '.repeat(40).trim()
-  // A made-up key that crosses the 300th character, with too little of it before that point
-  // to be recognised if the text were cut first.
-  const madeUp = `sk-${'Zq'.repeat(20)}`
-  const retried = `${'Rate limited. '.repeat(21)}${madeUp} ${'Rate limited. '.repeat(20)}`.trim()
+  // A made-up token.
+  const retried = `${'Rate limited. '.repeat(40)}key ghp_${'Zq'.repeat(18)}`
   const reported = 'Bad gateway. '.repeat(40).trim()
   const agent = TIMED_AGENT.replace(
     "result: { stopReason: 'end_turn' }",
@@ -3064,9 +3056,13 @@ test('a long OpenCode error reaches the turn timing whole, and the log stays sho
       assert.equal(ends()[1].error.message, failed)
       const logged = lines.filter((line) => line.startsWith('model request'))
       assert.equal(logged.length, 2)
-      for (const line of logged) assert.ok(line.length < 450, line)
-      for (const line of logged) assert.doesNotMatch(line, /sk-|Zq/)
-      assert.match(logged[0], /Rate limited\. \[redac/)
+      assert.deepEqual(
+        logged.map((line) => JSON.parse(line.slice(line.indexOf('{')))),
+        [
+          { session: 's1', model: 'provider/model-a', retry: { attempt: 1 } },
+          { session: 's1', model: 'provider/model-a', error: { name: 'APIError' } },
+        ],
+      )
     },
     agent,
     undefined,

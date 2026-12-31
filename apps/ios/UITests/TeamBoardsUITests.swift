@@ -5,6 +5,7 @@ import XCTest
 /// bridge item rendering, reload, and empty state. Uses fictional Acme Demo data only.
 final class TeamBoardsUITests: XCTestCase {
     private static let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
+    private static var releaseLink: String { "https://nuphos.ai/teams/\(teamId)/boards/\(boardReleaseId)" }
     private static let folderEngId = "64b5f1c2e4b0a1d2c3e40001"
     private static let folderOpsId = "64b5f1c2e4b0a1d2c3e40002"
     private static let boardReleaseId = "64b5f1c2e4b0a1d2c3e41001"
@@ -73,6 +74,56 @@ final class TeamBoardsUITests: XCTestCase {
         XCTAssertTrue(empty.waitForExistence(timeout: 15) || fallbackText.waitForExistence(timeout: 5),
                       "Empty Boards state did not render")
         shot("boards-empty-\(style.lowercased())")
+    }
+
+    func testBoardLinkFromBotsOpensTheBoard() throws {
+        continueAfterFailure = false
+        let app = try launch(boards: Self.sampleBoards, folders: Self.sampleFolders, style: "Light",
+                             extra: ["-open-links", Self.releaseLink])
+
+        XCTAssertTrue(app.webViews.staticTexts["Acme Demo Release Readiness"].waitForExistence(timeout: 20),
+                      "The Board link did not open the Board")
+        shot("board-link-from-bots")
+    }
+
+    /// A Task started on the Boards tab stays open over the Boards page.
+    func testBoardLinkInATaskStartedOnBoardsOpensTheBoard() throws {
+        continueAfterFailure = false
+        let app = try launch(boards: Self.sampleBoards, folders: Self.sampleFolders, style: "Light",
+                             extra: ["-page", "boards"])
+        try answerNextSend(with: "\(Self.releaseLink) is the release board.")
+
+        let create = app.buttons["Create"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: 15), "Boards has no Create button")
+        XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        create.tap()
+        app.buttons["New Task"].firstMatch.tap()
+        let composer = app.textViews.firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 10), "New Task has no composer")
+        composer.tap()
+        composer.typeText("Where is the release board?")
+        app.buttons["Send"].firstMatch.tap()
+
+        let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "is the release board.")).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 15), "The Task did not show the message")
+        shot("board-link-in-task")
+        message.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 24, dy: 10)).tap()
+
+        XCTAssertTrue(app.webViews.staticTexts["Acme Demo Release Readiness"].waitForExistence(timeout: 20),
+                      "The Task stayed over the linked Board")
+        XCTAssertFalse(message.exists, "The Task is still on screen")
+        shot("board-link-from-task")
+    }
+
+    func testBoardLinkToAnotherPersonsTeamSaysItCouldNotLoad() throws {
+        continueAfterFailure = false
+        let link = "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4ffff/boards/\(Self.boardReleaseId)"
+        let app = try launch(boards: Self.sampleBoards, folders: Self.sampleFolders, style: "Light",
+                             extra: ["-open-links", link])
+
+        XCTAssertTrue(app.alerts["Could not load this Board."].waitForExistence(timeout: 20),
+                      "The link did nothing")
+        shot("board-link-other-team")
     }
 
     func testRefreshRunsTheBoardsRunners() throws {
@@ -180,7 +231,8 @@ final class TeamBoardsUITests: XCTestCase {
         return ""
     }
 
-    private func launch(boards: [[String: Any]], folders: [[String: Any]], style: String) throws -> XCUIApplication {
+    private func launch(boards: [[String: Any]], folders: [[String: Any]], style: String,
+                        extra: [String] = ["-page", "boards"]) throws -> XCUIApplication {
         let baseFixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/channel-responses.json")
@@ -213,10 +265,22 @@ final class TeamBoardsUITests: XCTestCase {
         try JSONSerialization.data(withJSONObject: responses).write(to: fixtureFile)
 
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "boards", "-AppleInterfaceStyle", style]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-AppleInterfaceStyle", style] + extra
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixtureFile.path]
         app.launch()
         return app
+    }
+
+    /// The agent's streamed reply to the next message sent.
+    private func answerNextSend(with text: String) throws {
+        let frames: [[String: String]] = [
+            ["type": "start", "messageId": "reply-1"], ["type": "text-start", "id": "t"],
+            ["type": "text-delta", "id": "t", "delta": text], ["type": "text-end", "id": "t"], ["type": "finish"],
+        ]
+        let stream = try frames.map { try "data: \(String(decoding: JSONSerialization.data(withJSONObject: $0), as: UTF8.self))\n\n" }
+            .joined() + "data: [DONE]\n\n"
+        try answer(["POST /agent/chat": ["status": 200, "headers": ["Content-Type": "text/event-stream"],
+                                         "bodyBase64": Data(stream.utf8).base64EncodedString()]])
     }
 
     /// The preview transport reads the fixtures again for every request.

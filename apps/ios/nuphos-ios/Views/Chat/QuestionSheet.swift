@@ -715,7 +715,8 @@ private struct QuestionAttachments: View {
     let question: BotQuestion
     let questions: OpenQuestions
     @State private var all = false
-    @State private var unread = false
+    @State private var unread: Error?
+    @State private var attempt = 0
     @State private var opening: String?
     @State private var failed = false
     @State private var preview: URL?
@@ -732,15 +733,17 @@ private struct QuestionAttachments: View {
                         .frame(minHeight: 40)
                 }
                 if failed { HintRow(text: String(localized: "Couldn't open the file. Try again."), isError: true) }
-            } else if unread {
-                HintRow(text: String(localized: "File expired — no longer available."), isError: false)
+            } else if let unread {
+                let gone = TransferDownloadGroup.isGone(unread)
+                HintRow(text: gone ? String(localized: "File expired — no longer available.") : String(localized: "Unavailable"),
+                        isError: false, onRetry: gone ? nil : { attempt += 1 })
             } else {
                 ProgressView().frame(minHeight: 44)
             }
         }
-        .task {
-            await questions.loadAttachments(question)
-            unread = questions.attachments[question.id] == nil
+        .task(id: attempt) {
+            unread = nil
+            unread = await questions.loadAttachments(question)
         }
         .quickLookPreview($preview)
     }

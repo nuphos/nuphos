@@ -1028,8 +1028,9 @@ export function runShim({
             if (seen.retry.message) timing.retryMessage = seen.retry.message
           }
           if (seen.error) timing.error = seen.error
-          const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
-            typeof value === 'string' ? redactKeys(value).slice(0, 300) : value,
+          // No provider message in this log: the turn timing carries it to the backend.
+          const line = JSON.stringify({ session, model: timing.model, ...seen }, (key, value) =>
+            key === 'message' ? undefined : value,
           )
           log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
@@ -1102,7 +1103,8 @@ export function runShim({
       // It prints its whole log for this; only the extracted cause is passed on.
       const cause = openCodeLoggedCause(line)
       if (!cause) return
-      log(`OpenCode error: ${cause}`)
+      // Only the error's name in the log; the reply carries the cause.
+      log(`OpenCode error: ${cause.split(':', 1)[0]}`)
       logged = { cause, at: Date.now() }
     })
   const start = async (env, failedStarts = 0) => {

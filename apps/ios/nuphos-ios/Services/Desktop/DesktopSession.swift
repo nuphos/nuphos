@@ -279,6 +279,7 @@ final class DesktopSession {
             } catch {
                 // A refused handshake says why in a header: URLSession drops its body.
                 let answer = socket.response as? HTTPURLResponse
+                await TeamTextTransport.checkNotice(answer?.statusCode)
                 if answer?.statusCode == 409, let reason = answer?.value(forHTTPHeaderField: "x-nuphos-refusal")?.removingPercentEncoding {
                     input.finish(throwing: RFBClient.Failure.refused(reason))
                 } else {

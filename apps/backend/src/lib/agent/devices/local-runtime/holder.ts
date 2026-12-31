@@ -136,14 +136,9 @@ export async function attachRuntimeTunnel(
       return
     }
     streams.set(message.s, message)
-    connection.send({
-      t: 'open',
-      s: message.s,
-      purpose: message.purpose,
-      provider: message.provider,
-      ...(message.instanceId ? { instanceId: message.instanceId } : {}),
-      binary: true,
-    })
+    const { s, purpose, provider, instanceId, e2e } = message
+
+    connection.send({ t: 'open', s, purpose, provider, instanceId, binary: true, e2e })
   }
 
   const onHolderMessage = (message: HolderMessage | undefined) => {
