@@ -55,6 +55,13 @@ test('yellow: a signed-out agent on an online Box cannot send', () => {
   assert.equal(runtimeControlSendBlock(signedOut), 'The runtime needs to sign in')
 })
 
+test('a refused sign-in is shown as signed out, but a message can still try it again', () => {
+  const refused = control({ online: true, signedIn: false, signInRefused: true })
+
+  assert.equal(selectedAgentReachability(refused), 'signIn')
+  assert.equal(runtimeControlSendBlock(refused), null)
+})
+
 test('red: an agent on a computer that is away cannot send, whatever its sign-in', () => {
   const offline = control({ online: false, signedIn: false })
 

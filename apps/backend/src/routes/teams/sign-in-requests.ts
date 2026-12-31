@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { nudge } from '@/lib/agent/sign-in-request'
 import { settleSignInRequests } from '@/lib/agent/sign-in-settle'
+import { requireLoginInstance } from '@/lib/claude-code-preview/runtime-login'
 import { zv } from '@/lib/validate'
 import { createRouter } from '@/routes/registry/router'
 
@@ -32,6 +33,7 @@ export function registerSignInRequestRoutes(teamScoped: Hono<{ Variables: TeamAu
   )
   // A computer's agent signed in through its own CLI: no runtime sign-in saw it connect.
   router.handle('teams.agentRuntimes.signInRequests.delete', requireLoginRole, async (c) => {
+    await requireLoginInstance(c.get('teamId'), c.req.param('runtimeId'), c.get('userId'))
     await settleSignInRequests(c.get('teamId'), c.req.param('runtimeId'))
 
     return c.body(null, 204)

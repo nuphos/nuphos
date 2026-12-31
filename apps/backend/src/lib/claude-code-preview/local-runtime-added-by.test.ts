@@ -40,6 +40,7 @@ test('an added agent says who added it and when; older and default agents say no
     },
     isMember: () => Promise.resolve(true),
     getPresence: () => Promise.resolve(null),
+    signInRefused: () => Promise.resolve(new Set()),
   })
 
   expect(listed.map(({ local }) => [local.instanceId, local.addedBy])).toEqual([
