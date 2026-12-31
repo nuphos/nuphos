@@ -246,7 +246,7 @@ describe('Claude runtime skills route', () => {
         ),
       getObjectBody: () => Promise.resolve(Buffer.from(etag)),
     } as unknown as skillsS3.SkillsS3Client
-    const spies = [
+    const spies: { mockRestore: () => void }[] = [
       spyOn(skillsS3, 'isSkillsS3Configured').mockReturnValue(true),
       spyOn(skillsS3, 'getSkillsStore').mockReturnValue(store),
     ]
