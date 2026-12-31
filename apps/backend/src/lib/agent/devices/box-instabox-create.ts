@@ -27,7 +27,12 @@ import {
 } from './box-instabox-client'
 import { boxSize } from './box-instabox-limit'
 import { startBox } from './box-instabox-start'
-import { giveBoxOpenRouterKey, revokeOpenRouterKey } from './box-openrouter'
+import {
+  giveBoxOpenRouterKey,
+  openCodeEnvs,
+  revokeOpenRouterKey,
+  withOpenCodeConfig,
+} from './box-openrouter'
 import { noteBoxUsage } from './box-usage-history'
 import { deleteDeviceJoinTokens, issueDeviceJoinToken } from './join-tokens'
 import { waitForPresence } from './presence'
@@ -180,22 +185,31 @@ async function setUp(
     })
 
     issued = true
-    // A command whose answer matters runs on a connection without the per-request cap:
-    // its exec request then waits as long as the command may run, as instabox can answer
-    // after the cap (#4620).
     const machine = sandbox
-    const uncapped = async (timeoutMs: number) =>
-      Sandbox.connect(machine.sandboxId, {
-        ...(await boxConnection(box, timeoutMs)),
+    const gift = openRouterGift
+      ? await giveBoxOpenRouterKey(userId, deviceId, box.teamId)
+      : undefined
+
+    keyHash = gift?.hash
+    // The install's answer matters, so it runs on a connection without the per-request cap:
+    // its exec request then waits as long as the command may run, as instabox can answer
+    // after the cap (#4620). It is the longest step, and writes the gifted key's OpenCode
+    // config too, so a config that cannot be written fails the setup, before the host starts.
+    const install = async () => {
+      const uncapped = await Sandbox.connect(machine.sandboxId, {
+        ...(await boxConnection(box, INSTALL_TIMEOUT_MS)),
         requestTimeoutMs: undefined,
         resume: false,
       })
-    // The template comes from instabox's warm pool, so the install is the longest step.
-    const install = async () =>
-      (await uncapped(INSTALL_TIMEOUT_MS)).commands.run(BOX_INSTALL_COMMAND, {
-        envs: downloadEnv(),
-        timeoutMs: INSTALL_TIMEOUT_MS,
-      })
+
+      return uncapped.commands.run(
+        gift ? withOpenCodeConfig(BOX_INSTALL_COMMAND) : BOX_INSTALL_COMMAND,
+        {
+          envs: { ...downloadEnv(), ...(gift && openCodeEnvs(userId, gift.key)) },
+          timeoutMs: INSTALL_TIMEOUT_MS,
+        },
+      )
+    }
 
     // A dropped connection loses the answer, not the machine: the install runs again there,
     // after the first if it is still going, and adds only what is missing.
@@ -205,11 +219,6 @@ async function setUp(
 
       return install()
     })
-    // Before the host starts, so OpenCode's first launch already has it. A Box without it still works.
-    if (openRouterGift)
-      keyHash = await giveBoxOpenRouterKey(userId, deviceId, box.teamId, () =>
-        uncapped(QUICK_TIMEOUT_MS),
-      )
     // Setup is done when the machine is actually here, not when its commands returned:
     // instabox can answer a started command after the request cap, when the host has
     // already joined (#4620). A host that never started fails the wait below instead.

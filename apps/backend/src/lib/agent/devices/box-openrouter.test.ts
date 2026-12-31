@@ -13,6 +13,7 @@ import {
   openCodeConfig,
   readOpenRouterKey,
   revokeOpenRouterKey,
+  withOpenCodeConfig,
 } from './box-openrouter'
 
 const savedFetch = globalThis.fetch
@@ -63,6 +64,32 @@ test('the Box command gives the runtime’s OpenCode home the config, readable o
     })
     expect(statSync(file).mode & 0o777).toBe(0o600)
     expect(statSync(dir).mode & 0o777).toBe(0o700)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('the install sees neither the key nor the config’s umask, and a failed write stops it', () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'box-openrouter-'))
+  const install = (env: Record<string, string>) =>
+    Bun.spawnSync(['sh', '-c', withOpenCodeConfig('echo "[$OPENCODE_CONFIG]"; umask')], {
+      env: {
+        PATH: process.env.PATH,
+        NUPHOS_USER_ID: 'u1',
+        OPENCODE_CONFIG: openCodeConfig('k'),
+        ...env,
+      },
+    })
+
+  try {
+    const outer = Bun.spawnSync(['sh', '-c', 'umask']).stdout.toString()
+
+    expect(install({ HOME: home }).stdout.toString()).toBe(`[]\n${outer}`)
+    // A home that is a file cannot hold the config.
+    const failed = install({ HOME: '/dev/null' })
+
+    expect(failed.exitCode).not.toBe(0)
+    expect(failed.stdout.toString()).toBe('')
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
