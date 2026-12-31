@@ -1,13 +1,10 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 
-import { getSessionBypass } from './auto-mode/store'
 import { FACE_NAME } from './bot-avatars'
 import { FACE_REFUSED, faceRefusal, faceUnavailable } from './bot-faces'
 import { botInstructions, refusedRewrite } from './bot-instructions'
-import { createBot } from './bots'
 import {
-  credentialSourceOf,
   getConversation,
   getConversations,
   getConversationTranscriptForAgent,
@@ -17,6 +14,7 @@ import {
 import { getLiveTurn } from './live-turn'
 import { titleOf } from './title-schema'
 import { createCoordinationTools } from './tools-coordination'
+import { createBotTool } from './tools-create-bot'
 import { renameConversationTool } from './tools-rename'
 import { conversationSummary } from './tools-session-summary'
 import { withLabel } from './tools-skilled/labeling'
@@ -41,12 +39,6 @@ const UPDATE_SELF_DESCRIPTION =
   'People see the new name and face in the sidebar and titlebar; the instructions apply from your next turn. ' +
   'Use it when the person you work for tells you what you are for, what to call you, how to behave, or asks you to change any of that — draft the instructions from the conversation, in the second person, and send the whole new text. ' +
   'Pass only the fields that change. Only the owner of a Bot can change it, and a Task (a conversation without a face) cannot use it.'
-
-const CREATE_BOT_DESCRIPTION =
-  'Create a new Bot: a persistent agent with its own name, face and standing instructions, as "+ New Bot" does. ' +
-  'Use it only when the person you work for explicitly asks for a new Bot; to delegate or background work, use create_thread instead. ' +
-  'The Bot belongs to that person and is their 1:1 chat with it; it starts idle on their default agent, in your own permission mode. ' +
-  'Pass instructions in the second person, drafted from what they asked for. Returns its session_id.'
 
 const face = z.string().regex(FACE_NAME).optional()
 
@@ -233,64 +225,12 @@ export function createSessionTools(
     updateSelfShape,
   )
 
-  const createBotShape = {
-    name: titleOf(120).describe('Its name, 1–120 characters.'),
-    avatar: face.describe(
-      `Its face, by name, such as 07-ada; one is picked otherwise.${FACE_REFUSED}`,
-    ),
-    instructions: botInstructions
-      .optional()
-      .describe('Its standing instructions, in the second person.'),
-    public: z
-      .boolean()
-      .optional()
-      .describe(
-        'Whether teammates may find it, add it to chats and message it directly. Defaults to false; set it only when the user asks.',
-      ),
-  }
-  const create_bot = withLabel(
-    tool({
-      description: CREATE_BOT_DESCRIPTION,
-      inputSchema: z.object(createBotShape),
-      execute: async ({ name, avatar, instructions, public: visible = false }) => {
-        if (await faceUnavailable(teamId, avatar)) return faceRefusal(teamId, avatar)
-        // Never more access than the caller has, as create_thread does.
-        const maker = await credentialSourceOf(conversationId)
-        const bot = await createBot(
-          userId,
-          teamId,
-          { sameAs: conversationId },
-          {
-            source: { via: 'create_bot', sessionId: conversationId },
-            credentialAccess: maker?.credentialAccess ?? null,
-            title: name,
-            avatar,
-            public: visible,
-          },
-        )
-        const saved =
-          !instructions || (await updateBotSelf(bot.sessionId, userId, teamId, { instructions }))
-
-        return {
-          session_id: bot.sessionId,
-          name: bot.title,
-          avatar: bot.avatar,
-          public: bot.public,
-          full_access: await getSessionBypass(bot.sessionId, userId),
-          ...(saved ? {} : { error: 'The Bot was created, but its instructions were not saved.' }),
-          _links: { web: `/teams/${teamId}/agent/${bot.sessionId}` },
-        }
-      },
-    }),
-    createBotShape,
-  )
-
   return {
     ...createCoordinationTools(userId, conversationId, teamId),
     list_recent_conversations,
     read_conversation,
     rename_conversation: renameConversationTool(userId, conversationId, teamId),
     update_self,
-    create_bot,
+    create_bot: createBotTool(userId, conversationId, teamId),
   }
 }

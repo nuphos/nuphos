@@ -46,6 +46,13 @@ class ModelSettingsStoreTest {
         failing = false; store.refresh()
         assertEquals(2, writes); assertNull(store.error); assertTrue(store.pending.isEmpty())
     }
+    // A refused model is still the one shown, so picking it again must reach the server.
+    @Test fun pickingTheModelAlreadyShownIsSent() = runTest {
+        val writes = mutableListOf<Pair<String, String>>()
+        val store = ModelSettingsStore({ true }, { true }, { false }, { state() }, { id, value -> writes += id to value; state() })
+        store.refresh(); store.select("model", "a")
+        assertEquals(listOf("model" to "a"), writes); assertTrue(store.pending.isEmpty())
+    }
     // A chat restarts its refresh when a reply starts or ends (#6595).
     @Test fun aRestartedRefreshReplacesTheOneInFlight() = runTest {
         val first = CompletableDeferred<SessionConfigState>()
@@ -131,12 +138,12 @@ class ModelSettingsStoreTest {
         assertFalse(store.canStart); store.cancelPending(); assertTrue(store.canStart)
     }
 
-    @Test fun restoredPendingReadsServerFirstAndSkipsAnAlreadyConfirmedWrite() = runTest {
+    @Test fun restoredPendingReadsServerFirstAndSendsTheHeldPick() = runTest {
         var writes = 0
-        val store = ModelSettingsStore({ true }, { true }, { false }, { state(model = "b") }, { _, _ -> writes++; state() })
+        val store = ModelSettingsStore({ true }, { true }, { false }, { state(model = "b") }, { _, _ -> writes++; state(model = "b") })
         store.restorePending(mapOf("model" to "b"))
         store.refresh()
-        assertEquals(0, writes); assertTrue(store.pending.isEmpty()); assertEquals("Beta", store.config?.modelTitle)
+        assertEquals(1, writes); assertTrue(store.pending.isEmpty()); assertEquals("Beta", store.config?.modelTitle)
     }
 
 }

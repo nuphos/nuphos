@@ -3,7 +3,7 @@ import { RuntimeSelector } from '../agent/panel/RuntimeSelector'
 
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
 
-/** The Runtime field of a dialog that creates a Bot. */
+/** The Runtime field of a dialog that creates a Bot, laid out like Edit Bot's. */
 export function BotRuntimeField({
   control,
   disabled,

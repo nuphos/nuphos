@@ -9,6 +9,7 @@ const LIMIT = 100
 export function useDesignHistory(
   designRef: RefObject<Design>,
   setDesign: Dispatch<SetStateAction<Design>>,
+  canEdit: boolean,
 ) {
   // The stacks live in refs so no state updater has to reach into another;
   // the two booleans are what the toolbar renders.
@@ -24,11 +25,13 @@ export function useDesignHistory(
 
   const push = useCallback(
     (snapshot: DesignPage[]) => {
+      // Nothing of a Viewer's to undo, and undoing past a teammate's edit would save.
+      if (!canEdit) return
       pastRef.current = [...pastRef.current, snapshot].slice(-LIMIT)
       futureRef.current = []
       sync()
     },
-    [sync],
+    [canEdit, sync],
   )
 
   const record = useCallback(() => push(designRef.current.pages), [designRef, push])
@@ -44,25 +47,26 @@ export function useDesignHistory(
     if (snapshot && snapshot !== designRef.current.pages) push(snapshot)
   }, [designRef, push])
 
+  // The history outlives a downgrade to Viewer, and ⌘Z still reaches these two.
   const undo = useCallback(() => {
     const prev = pastRef.current.at(-1)
 
-    if (!prev) return
+    if (!canEdit || !prev) return
     pastRef.current = pastRef.current.slice(0, -1)
     futureRef.current = [designRef.current.pages, ...futureRef.current]
     setDesign((d) => ({ ...d, pages: prev }))
     sync()
-  }, [designRef, setDesign, sync])
+  }, [canEdit, designRef, setDesign, sync])
 
   const redo = useCallback(() => {
     const next = futureRef.current[0]
 
-    if (!next) return
+    if (!canEdit || !next) return
     futureRef.current = futureRef.current.slice(1)
     pastRef.current = [...pastRef.current, designRef.current.pages]
     setDesign((d) => ({ ...d, pages: next }))
     sync()
-  }, [designRef, setDesign, sync])
+  }, [canEdit, designRef, setDesign, sync])
 
   return useMemo(
     () => ({ ...depth, record, begin, commit, undo, redo }),

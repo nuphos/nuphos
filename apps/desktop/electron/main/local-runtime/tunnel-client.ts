@@ -1,6 +1,7 @@
 import { InstanceStreams } from './instance-streams.ts'
 import { reportMetrics } from './metrics-report.ts'
 import { agentsInTurn } from './runtime-turn.ts'
+import { TUNNEL_IDLE_TIMEOUT_MS, tunnelIdleTimeout } from './tunnel-idle.ts'
 import { binaryFrame, parseFrame } from './tunnel-protocol.ts'
 import { connectLocalStream, onSocketEnd } from './tunnel-streams.ts'
 
@@ -13,17 +14,6 @@ const OPEN = 1
 const CLOSE_SUPERSEDED = 4000
 const CLOSE_REVOKED = 4003
 const RECONNECT_BACKOFF_MS = [500, 1_000, 2_000, 5_000, 10_000]
-
-/** The backend pings every 5s; silence this long means the socket is dead. */
-export const TUNNEL_IDLE_TIMEOUT_MS = 12_000
-
-/** A backend that says it pings faster is given proportionally less silence, never more. */
-export function tunnelIdleTimeout(heartbeatMs: unknown): number {
-  if (typeof heartbeatMs !== 'number' || !Number.isInteger(heartbeatMs) || heartbeatMs <= 0)
-    return TUNNEL_IDLE_TIMEOUT_MS
-
-  return Math.min(Math.max(Math.round(heartbeatMs * 2.4), 500), TUNNEL_IDLE_TIMEOUT_MS)
-}
 
 /** The socket in use, with the time of the last frame it received; unset until it opens. */
 type Live = { socket: SocketLike; lastFrameAt?: number; idleMs?: number }
@@ -148,9 +138,14 @@ export class RuntimeTunnelClient {
   /** Silence counts from the last thing the open socket received, its opening included. */
   private armIdle(live: Live, lastFrameAt = live.lastFrameAt): void {
     live.lastFrameAt = lastFrameAt
+    const received = live.socket.bytesReceived?.()
+
     clearTimeout(this.idleTimer)
     this.idleTimer = setTimeout(() => {
       if (this.live !== live) return
+      // A large message still arriving is not silence: the pings are queued behind it.
+      if (lastFrameAt !== undefined && live.socket.bytesReceived?.() !== received)
+        return this.armIdle(live)
       this.drop('idle')
       this.lost()
     }, live.idleMs ?? TUNNEL_IDLE_TIMEOUT_MS)

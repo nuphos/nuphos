@@ -12,7 +12,10 @@
 
 import { randomUUID } from 'node:crypto'
 
+import { ObjectId } from 'mongodb'
+
 import { db } from '@/lib/db'
+import { users } from '@/lib/identity/shared'
 import { isLoopbackHost } from '@/routes/oauth/shared'
 
 import {
@@ -257,12 +260,15 @@ export async function endConnection(userId: string, clientId: string): Promise<b
 }
 
 /**
- * Ends every connection the user has, for "sign out everywhere". Access tokens
- * without a grant are refused by their `auth_time` (routes/mcp.ts).
+ * Ends every connection the user has, for signing out other devices and "sign out
+ * everywhere". For the latter, access tokens without a grant are also refused by
+ * their `auth_time` (routes/mcp.ts).
  */
 export async function revokeAllMcpOAuthGrants(userId: string): Promise<void> {
   const now = new Date()
 
+  // Also covers a sign-in that stores its record or tokens after the cleanup below.
+  await users().updateOne({ _id: new ObjectId(userId) }, { $max: { mcpDisconnectedAt: now } })
   await mcpConnections().updateMany(
     { userId, endedAt: null },
     { $set: { endedAt: now, lastEndedAt: now, expiresAt: expiryFrom(now) } },

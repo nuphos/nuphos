@@ -27,7 +27,7 @@ private let ownProcess = ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_ISO
 
 struct PreviewIsolationTests {
     @Test(.enabled(if: ownProcess, "needs a process of its own: set TEST_RUNNER_NUPHOS_PREVIEW_ISOLATION=1"))
-    static func run() async {
+    static func run() async throws {
         let route = PreviewIsolation.route
         check(route(URL(string: "https://api.preview.invalid/teams")) == .fixture, "the preview API is the fixture")
         for url in ["https://api.nuphos.ai/agent/chat", "wss://api.nuphos.ai/x", "http://nuphos.ai/",
@@ -95,6 +95,106 @@ struct PreviewIsolationTests {
 
         check(PreviewIsolation.refuses(URL(string: "https://example.com/")!), "a web view refuses the network")
         check(!PreviewIsolation.refuses(URL(string: "http://localhost:3000/")!), "a web view can open a local page")
+        #if os(iOS) && DEBUG && targetEnvironment(simulator)
+        try await carConnectsBeforePhone()
+        #endif
         print("PASS: preview mode stays off the network on every session, and a normal launch is untouched")
     }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+extension PreviewIsolationTests {
+    #if DEBUG && targetEnvironment(simulator)
+    /// Uses the app's isolated preview transport. No HomeView, account, hardware or call.
+    @MainActor static func carConnectsBeforePhone() async throws {
+        // Team membership reconciliation clears temporary transfers. Keep
+        // the simulated server outside the documents managed by that flow.
+        let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true)
+        let file = directory.appendingPathComponent("car-preview-" + UUID().uuidString + ".json")
+        let json = #"""
+        {
+          "GET /teams":{"status":200,"body":{"teams":[{"id":"car-team","name":"Car team","role":"EDITOR"}]}},
+          "GET /agent/conversations":{"status":200,"body":{"conversations":[],"hasMore":false,"nextCursor":null}},
+          "GET /agent/conversations?kind=channel":{"status":200,"body":{"conversations":[],"hasMore":false,"nextCursor":null}},
+          "GET /agent/conversations?bots=true":{"status":200,"body":{"conversations":[
+              {"sessionId":"bot-ok","teamId":"car-team","avatar":"05-rembrandt","title":"River"},
+              {"sessionId":"not-writable","teamId":"car-team","avatar":"05-rembrandt","title":"Hidden","readOnly":true},
+              {"sessionId":"different","teamId":"elsewhere","avatar":"05-rembrandt","title":"Other account"}
+          ],"hasMore":false,"nextCursor":null}}
+        }
+        """#
+        try Data(json.utf8).write(to: file)
+        let defaults = UserDefaults.standard
+        let previous = defaults.string(forKey: "previewResponses")
+        let cache = "car-cold-\(UUID().uuidString)"
+        setenv("NUPHOS_PREVIEW_LAUNCH_CACHE", cache, 1)
+        defer {
+            defaults.set(previous, forKey: "previewResponses")
+            try? FileManager.default.removeItem(at: file)
+            LaunchCache.clear()
+            unsetenv("NUPHOS_PREVIEW_LAUNCH_CACHE")
+        }
+        defaults.set(file.path, forKey: "previewResponses")
+        try #require(PreviewIsolation.isActive && NuphosAPI.baseURL.host == "api.preview.invalid")
+        let first = try await NuphosAPI.conversations(token: "preview-only", teamId: "car-team", channels: true)
+        try #require(first.conversations.isEmpty)
+        let bots = try await NuphosAPI.conversations(token: "preview-only", teamId: "car-team", bots: true)
+        try #require(bots.conversations.count == 3)
+        let startup = CarVoiceBootstrap()
+        let voice = CarVoiceConnection(startup: startup)
+        let id = UUID()
+        #expect(voice.targets.isEmpty)
+        voice.connect(id)
+        defer { voice.disconnect(id) }
+        for _ in 0..<800 where voice.targets.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(voice.targets.map(\.bot) == ["bot-ok"], "\(voice.emptyTitle)")
+        #expect(voice.scope?.team == "car-team")
+        #expect(voice.call == nil && voice.flow.current == nil)
+        let account = try #require(startup.auth.user)
+        let token = try #require(startup.auth.token)
+        let home = startup.workspace(user: account, token: token)
+        #expect(home.channelsLoaded && home.selectedTeam?.id == "car-team")
+        voice.attach(startup.auth, store: home)
+        #expect(voice.targets.map(\.name) == ["River"])
+        voice.disconnect(id)
+        #expect(voice.targets.isEmpty && voice.scope == nil)
+        voice.connect(UUID())
+        #expect(voice.targets.map(\.bot) == ["bot-ok"])
+        #expect(voice.call == nil)
+
+        // Start from the real preview workspace. Only the socket and audio
+        // device are simulated. A changed scope must stop a connected session.
+        let original = try #require(home.selectedTeam)
+        let scope = try #require(voice.scope)
+        let target = try #require(voice.targets.first)
+        let history = CarVoiceHistory()
+        for signOut in [false, true] {
+            var flow = CarVoiceFlow()
+            let attempt = flow.begin(scope: scope, target: target, choices: [target])
+            try #require(attempt != nil)
+            let session = try await LiveVoiceTests.connectedCarSession()
+            defer { session.end() }
+            let car = CarVoiceConnection(connectedCall: session, activeFlow: flow, history: history,
+                                         startup: startup, store: home)
+            car.reconcile()
+            try #require(car.call === session && session.isActive)
+            try #require(history.rows(scope, targets: [target]).count == 1)
+            if signOut {
+                startup.auth.signOut()
+                try #require(startup.auth.token == nil)
+            } else {
+                home.select(team: Team(id: "another-team", name: "Second"))
+            }
+            car.reconcile()
+            #expect(!session.isActive && car.call == nil && car.flow.current == nil)
+            #expect(LiveVoiceSession.currentCall == nil)
+            #expect(history.rows(scope, targets: [target]).isEmpty == signOut)
+            if !signOut { home.select(team: original) }
+        }
+    }
+    #endif
+}
+#endif

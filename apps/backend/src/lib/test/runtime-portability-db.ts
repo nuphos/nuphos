@@ -22,6 +22,8 @@ function matches(doc: Doc, query: Doc): boolean {
 
     // Like Mongo, an ObjectId is compared by value.
     if (expected instanceof ObjectId) return expected.equals(actual)
+    // A whole array matches one with the same elements in the same order.
+    if (Array.isArray(expected) && Array.isArray(actual)) return isDeepStrictEqual(actual, expected)
     if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
       if ('$not' in expected) return !matches(doc, { [key]: expected.$not })
       if ('$elemMatch' in expected)

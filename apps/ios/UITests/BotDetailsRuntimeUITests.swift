@@ -225,13 +225,13 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertFalse(log.contains("PATCH /agent/conversations/bot-plain/instructions"), log)
     }
 
-    private func quota(used: Int, provider: String = "claude-code", label: String = "5-hour") -> (inout [String: Any]) -> Void {
+    private func quota(used: Int) -> (inout [String: Any]) -> Void {
         { responses in
             let team = "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes"
             responses["\(team)/quota"] = ["status": 200, "body": ["quotas": [[
-                "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": provider,
+                "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "claude-code",
                 "fetchedAt": ISO8601DateFormatter().string(from: Date()), "available": true,
-                "windows": [["id": "five_hour", "label": label, "usedPercent": used,
+                "windows": [["id": "five_hour", "label": "5-hour", "usedPercent": used,
                              "resetsAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(3 * 3600))]],
             ]]]]
         }
@@ -249,15 +249,31 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         }
     }
 
-    /// #8195: Antigravity's bar says whose limit it is.
+    /// #8195: Antigravity's bar says whose limit it is: the Bot's model's, whatever the other family
+    /// has left (#9378), and the one that ran out while the model is not known.
     func testAntigravityUsageNamesTheModelFamily() throws {
-        let app = try launch(owner: true, responses: quota(used: 100, provider: "antigravity", label: "Claude & GPT · 5-hour"))
-        openDetails(app)
-        let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Limit reached · resets in ")).firstMatch
-        XCTAssertTrue(usage.waitForExistence(timeout: 10), "No usage bar")
-        XCTAssertTrue(usage.label.hasPrefix("Claude & GPT · "), usage.label)
-        XCTAssertFalse(usage.label.contains("\u{A0}") || usage.label.contains("\u{2060}"), "VoiceOver reads what only shapes the line")
-        shot("bot-details-ios-usage-antigravity")
+        let resetsAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3 * 3600))
+        for (model, family, text) in [("gemini-3-flash", "Gemini", "85% left"), ("claude-sonnet-4-6", "Claude & GPT", "Limit reached · resets in "),
+                                       ("", "Claude & GPT", "Limit reached · resets in ")] {
+            let app = try launch(owner: true, responses: { responses in
+                responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/quota"] = ["status": 200, "body": ["quotas": [[
+                    "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "antigravity", "available": true,
+                    "windows": [["id": "gemini-5h", "label": "Gemini · 5-hour", "usedPercent": 15, "resetsAt": resetsAt],
+                                ["id": "3p-5h", "label": "Claude & GPT · 5-hour", "usedPercent": 100, "resetsAt": resetsAt]],
+                ]]]]
+                responses["GET /agent/conversations/bot-plain/model-config"] = ["status": 200, "body": [
+                    "status": "ready",
+                    "options": [["id": "model", "name": "Model", "kind": "model", "currentValue": model,
+                                 "options": [["value": model, "name": model]]]],
+                ]]
+            })
+            openDetails(app)
+            let usage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "\(family) · ", text)).firstMatch
+            XCTAssertTrue(usage.waitForExistence(timeout: 10), "The Bot on \"\(model)\" does not show \(family) · \(text)")
+            XCTAssertFalse(usage.label.contains("\u{A0}") || usage.label.contains("\u{2060}"), "VoiceOver reads what only shapes the line")
+            shot("bot-details-ios-usage-antigravity-\(model.isEmpty ? "unknown" : model)")
+            app.terminate()
+        }
     }
 
     /// Task and Desktop sit side by side, and wrap rather than clip at a large text size.

@@ -8,6 +8,7 @@ import { Table } from '../components/Table'
 import { toast } from '../components/ui/toast'
 import { DesignCanvas } from '../design/canvas/DesignCanvas'
 import { RenamePageDialog } from '../design/canvas/dialogs'
+import { useTeamRole } from '../hooks/useTeamRole'
 import { useToolbarPrimaryAction } from '../hooks/useToolbarPrimaryAction'
 import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
@@ -59,6 +60,9 @@ export function DesignsView({
   const [members, setMembers] = useState<TeamMember[]>([])
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   const { isActive } = useWorkspaceTab()
+  const role = useTeamRole(teamId)
+  // The backend refuses a Viewer's create, rename and delete.
+  const canEdit = role !== undefined && role !== 'VIEWER'
 
   // Removed members included, so a design by a former teammate still shows who made it.
   useEffect(() => {
@@ -92,7 +96,7 @@ export function DesignsView({
   }
 
   useToolbarPrimaryAction(
-    isActive && !openDesignId ? t('New design') : null,
+    canEdit && isActive && !openDesignId ? t('New design') : null,
     () => void createDesign(),
     creating,
   )
@@ -204,6 +208,31 @@ export function DesignsView({
 
   const columns = buildDesignColumns(membersById)
 
+  // A Viewer gets the description alone: both buttons end in a create the backend refuses.
+  const emptyState = canEdit
+    ? {
+        description: t(
+          "Lay out a product's screens on one canvas: live HTML frames, sections, notes and the flow between them. Start from scratch, or let Nuphos sketch the screens.",
+        ),
+        primaryAction: {
+          label: t('New design'),
+          icon: Plus,
+          onClick: () => void createDesign(),
+          disabled: creating,
+        },
+        agentAction: {
+          label: t('Sketch my screens for me'),
+          prompt: t(
+            'Use the design-canvas skill to create a design for this product: look at the codebase or ask me what we are building, then lay out the main screens as frames on one page with the flow between them.',
+          ),
+        },
+      }
+    : {
+        description: t(
+          "Lay out a product's screens on one canvas: live HTML frames, sections, notes and the flow between them.",
+        ),
+      }
+
   return (
     <>
       {menu && (
@@ -244,20 +273,7 @@ export function DesignsView({
         <EmptyState
           icon={Palette}
           title={t('Designs')}
-          description={t(
-            "Lay out a product's screens on one canvas: live HTML frames, sections, notes and the flow between them. Start from scratch, or let Nuphos sketch the screens.",
-          )}
-          primaryAction={{
-            label: t('New design'),
-            icon: Plus,
-            onClick: () => void createDesign(),
-            disabled: creating,
-          }}
-          agentAction={{
-            label: t('Sketch my screens for me'),
-            prompt:
-              'Use the design-canvas skill to create a design for this product: look at the codebase or ask me what we are building, then lay out the main screens as frames on one page with the flow between them.',
-          }}
+          {...emptyState}
           onOpenAgentChat={onOpenAgentChat}
         />
       ) : (
@@ -266,7 +282,9 @@ export function DesignsView({
           rows={visible}
           rowKey={(d) => d.id}
           onPrimaryAction={(d) => onOpenDesign?.(d.id, d.name)}
-          onRowContextMenu={(row, e) => setMenu({ row, x: e.clientX, y: e.clientY })}
+          onRowContextMenu={
+            canEdit ? (row, e) => setMenu({ row, x: e.clientX, y: e.clientY }) : undefined
+          }
           storageKey="designs"
           defaultSort={{ key: 'updated', dir: 'desc' }}
           loading={listLoading}

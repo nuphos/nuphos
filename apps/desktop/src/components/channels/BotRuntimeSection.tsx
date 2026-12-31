@@ -1,5 +1,6 @@
 import { t } from '../../i18n'
 import { RuntimeUsageRows } from '../../views/settings/RuntimeUsageBar'
+import { currentModel } from '../agent/panel/creditNotice'
 import { AgentProviderIcon } from '../agent/panel/icons'
 import { ModelSelector } from '../agent/panel/ModelSelector'
 import { RuntimeSelector } from '../agent/panel/RuntimeSelector'
@@ -45,7 +46,7 @@ export function BotRuntimeSection({
   return (
     <SummarySection title={t('Runtime')}>
       {owned && runtime ? (
-        <RuntimeSelector {...runtime} asRow rowFooter={usage(runtime)} />
+        <RuntimeSelector {...runtime} asRow rowFooter={usage(runtime, currentModel(model.data))} />
       ) : (
         <SummaryRow
           icon={<AgentProviderIcon provider={provider} className="size-3.5" />}
@@ -65,14 +66,14 @@ export function BotRuntimeSection({
 
 /** #3252: what is left of each usage window, one line each, under the Runtime row so it is lit
  *  and opened with it. */
-function usage(runtime: RuntimeControl | undefined) {
+function usage(runtime: RuntimeControl | undefined, model: string | undefined) {
   const id = runtime?.value?.id
   const quota = id ? runtime?.quotas?.get(id) : undefined
 
   return (
     quota && (
       <span className="block min-w-0 pb-2">
-        <RuntimeUsageRows quota={quota} />
+        <RuntimeUsageRows quota={quota} model={model} />
       </span>
     )
   )

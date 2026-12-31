@@ -262,6 +262,26 @@ while IFS= read -r line; do
 done
 "##;
 
+/// Loses the session on the first prompt; the agent started to restore it never answers.
+const LOST_THEN_STUCK_AGENT: &str = r##"#!/bin/sh
+if [ -e "$0.lost" ]; then : > "$0.restarting"; exec sleep 60; fi
+while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
+  case "$line" in
+    *'"initialize"'*)
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"agentInfo":{"name":"fake","version":"0"},"agentCapabilities":{}}}\n' "$id"
+      ;;
+    *'"session/new"'*)
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"sess_fake"}}\n' "$id"
+      ;;
+    *'"session/prompt"'*)
+      : > "$0.lost"
+      printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32002,"message":"Resource not found"}}\n' "$id"
+      ;;
+  esac
+done
+"##;
+
 struct Fixture {
     router: AdapterRouter,
     channel: ChannelRef,
@@ -1234,5 +1254,35 @@ async fn acp_stop_ends_an_agent_that_ignores_it_and_keeps_sending_updates() {
     assert!(
         ended.is_ok(),
         "a stopped agent that keeps sending updates must end about 30 s after Stop"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_while_a_lost_session_restarts_ends_the_turn_as_cancelled() {
+    let _guard = env_lock();
+    let key = "acp:stop-restart";
+    let fx = setup_with_agent("acp", key, LOST_THEN_STUCK_AGENT).await;
+    let recorder = Arc::new(RecordingAdapter::new(false));
+    let adapter: Arc<dyn ChatAdapter> = recorder.clone();
+    let restarting = fx._tmp.path().join("fake_agent.sh.restarting");
+    let stop = async {
+        while !restarting.exists() {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        // There is no session to cancel yet, so only the Stop itself is recorded.
+        let _ = fx.router.pool().cancel_session(key).await;
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(run_turn(&fx, &adapter, key), stop)
+    })
+    .await
+    .expect("Stop must end the restart");
+
+    assert_eq!(
+        recorder.calls(),
+        [Call::Terminal {
+            content: String::new(),
+            stop_reason: Some("cancelled".into()),
+        }]
     );
 }

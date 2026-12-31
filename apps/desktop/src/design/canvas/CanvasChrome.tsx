@@ -11,6 +11,7 @@ import type { useReactFlow } from '@xyflow/react'
 import type { Dispatch, SetStateAction } from 'react'
 
 type Props = {
+  canEdit: boolean
   design: Design
   page: DesignPage
   setDesign: Dispatch<SetStateAction<Design>>
@@ -41,6 +42,7 @@ export function CanvasChrome(p: Props) {
   return (
     <>
       <Toolbar
+        canEdit={p.canEdit}
         name={p.design.name}
         onRename={(name) => {
           p.setDesign((d) => ({ ...d, name }))

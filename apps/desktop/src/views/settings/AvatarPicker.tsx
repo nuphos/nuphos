@@ -1,15 +1,25 @@
 import clsx from 'clsx'
 import { Camera } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
 
 import { AvatarCropDialog } from './AvatarCropDialog'
-import { AVATAR_PHOTO_TYPES, validatePhoto } from './avatarPhoto'
 
 import type { DragEvent } from 'react'
+
+const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+// The crop dialog downsizes before upload, so this only guards against huge files.
+const MAX_SOURCE_BYTES = 25 * 1024 * 1024
+
+function validatePhoto(file: File): string | null {
+  if (!PHOTO_TYPES.includes(file.type)) return t('Choose a PNG, JPEG or WebP image.')
+  if (file.size > MAX_SOURCE_BYTES) return t('Choose an image under 25 MB.')
+
+  return null
+}
 
 /**
  * An uploaded avatar (a profile photo or a team icon): click or drop an image
@@ -21,6 +31,7 @@ export function AvatarPicker({
   kind = 'photo',
   onUpload,
   onRemove,
+  paste = false,
 }: {
   /** The current image, already checked by the caller; empty shows initials. */
   src: string | undefined
@@ -30,6 +41,8 @@ export function AvatarPicker({
   onUpload: (image: Uint8Array) => Promise<void>
   /** Absent when there is nothing to go back to by removing, as for a Bot's face. */
   onRemove?: () => Promise<void>
+  /** Also takes an image pasted anywhere while this is shown. */
+  paste?: boolean
 }) {
   const [photo, setPhoto] = useState<File | null>(null)
   const [photoBusy, setPhotoBusy] = useState(false)
@@ -53,6 +66,26 @@ export function AvatarPicker({
     setDragging(false)
     pickPhoto(event.dataTransfer.files[0])
   }
+
+  const onPaste = useEffectEvent((event: ClipboardEvent) => {
+    const file = event.clipboardData?.files[0]
+
+    // One picture at a time: a second paste would replace the one being cropped.
+    if (!file || photo || photoBusy) return
+    // Spreadsheets copy a cell as text and a picture of it, and in a field the text is meant.
+    const field = (event.target as Element | null)?.closest?.('input, textarea, [contenteditable]')
+
+    if (field && event.clipboardData?.getData('text/plain')) return
+    event.preventDefault()
+    pickPhoto(file)
+  })
+
+  useEffect(() => {
+    if (!paste) return
+    document.addEventListener('paste', onPaste)
+
+    return () => document.removeEventListener('paste', onPaste)
+  }, [paste])
 
   async function removePhoto() {
     setPhotoBusy(true)
@@ -132,13 +165,15 @@ export function AvatarPicker({
           <p className="text-[12px] text-tertiary">
             {icon
               ? t('PNG, JPEG or WebP. Drop an image on the icon.')
-              : t('PNG, JPEG or WebP. Drop an image on the photo.')}
+              : paste
+                ? t('PNG, JPEG or WebP. Drop or paste an image on the photo.')
+                : t('PNG, JPEG or WebP. Drop an image on the photo.')}
           </p>
         </div>
         <input
           ref={fileInput}
           type="file"
-          accept={AVATAR_PHOTO_TYPES.join(',')}
+          accept={PHOTO_TYPES.join(',')}
           className="hidden"
           onChange={(event) => {
             pickPhoto(event.target.files?.[0])

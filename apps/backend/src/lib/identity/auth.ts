@@ -9,6 +9,7 @@ import { mapUser, teams, users } from '@/lib/identity/shared'
 
 import type { NuphosUserDoc } from '@/lib/identity/shared'
 import type { AuthenticatedIdentity, NuphosUser } from '@/lib/identity/types'
+import type { Filter } from 'mongodb'
 
 export async function setupIdentityIndexes(): Promise<void> {
   await Promise.all([
@@ -178,9 +179,11 @@ export const signInTime = () => new Date(Date.now() - 1000)
 export async function getNuphosUserForCredential(
   userId: string,
   issuedAt: Date,
+  condition: Filter<NuphosUserDoc> = {},
 ): Promise<NuphosUser | null> {
   if (!MongoObjectId.isValid(userId)) return null
   const user = await users().findOne({
+    ...condition,
     _id: new MongoObjectId(userId),
     deletedAt: { $exists: false },
   })

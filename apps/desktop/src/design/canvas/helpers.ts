@@ -1,6 +1,6 @@
 import { objectBox } from '../schema'
 
-import type { DesignFrame, DesignObject, DesignPage } from '../schema'
+import type { Design, DesignFrame, DesignObject, DesignPage } from '../schema'
 
 export const PRIMARY = 'rgb(var(--color-action-primary))'
 
@@ -61,6 +61,14 @@ export function downloadHtml(title: string, html: string) {
   anchor.download = frameFileName(title)
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
+export function downloadFrame(design: Design, id: string) {
+  const frame = design.pages
+    .flatMap((p) => p.objects)
+    .find((o): o is DesignFrame => o.id === id && o.type === 'frame')
+
+  if (frame) downloadHtml(frame.title, frame.html)
 }
 
 export function decodeText(text: string): string {

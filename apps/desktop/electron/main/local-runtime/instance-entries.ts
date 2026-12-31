@@ -57,6 +57,7 @@ export function instanceStatus(
         installed: cli?.installed ?? false,
         loggedIn: cli?.installed ? cli.loggedIn : false,
         ...(cli?.installed && cli.apiKey ? { apiKey: true as const } : {}),
+        ...(cli?.installed && cli.customProvider ? { customProvider: cli.customProvider } : {}),
         ...(install?.installing ? { installing: true as const } : {}),
         ...(!cli?.installed && cli?.error ? { probeError: cli.error } : {}),
         ...(!cli?.installed && install?.error ? { installError: install.error } : {}),

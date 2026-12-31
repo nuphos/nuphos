@@ -32,6 +32,8 @@ function app(
       level !== 'use' || actorId === 'stranger'
         ? Promise.reject(Object.assign(new Error('Unavailable'), { status: 404 }))
         : Promise.resolve(device),
+    requireOwner: () => Promise.resolve(device),
+    verifyRecently: () => Promise.resolve(),
     isMember: () => Promise.resolve(true),
     getPresence: () =>
       Promise.resolve({
@@ -41,6 +43,9 @@ function app(
       }),
     vaultTokens: () => Promise.resolve({ vaults: [], tokens: [] }),
     useVaultToken: () => Promise.resolve(),
+    readCustomProvider: () => Promise.resolve(null),
+    setCustomProvider: () => Promise.resolve(),
+    checkCustomProvider: () => Promise.resolve({ host: 'gw.example.com', reached: false }),
     createInstance: (_target, instance) => {
       log.push(['created', instance.instanceId])
 
@@ -53,6 +58,8 @@ function app(
     },
     forgetAgent: () => Promise.resolve(),
     renameAgent: () => Promise.resolve(true),
+    setCustomAgent: () => Promise.resolve(),
+    nameCustomAgent: () => Promise.resolve(),
     recordAddition: (userId, deviceId, addition) => {
       log.push(['noted', userId, deviceId, addition])
 

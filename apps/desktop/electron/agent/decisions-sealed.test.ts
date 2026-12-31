@@ -37,13 +37,13 @@ const open = (sessionId: string, value?: string) => {
   )
 }
 
-test('typed words leave an encrypted team’s device sealed for the asker; picked options stay', async () => {
+test('typed words leave an encrypted team’s device sealed for the asker, and so do picked options', async () => {
   await decisions.answerDecision('asker', 'q1', 'sealed-team', {
     text: 'neither, wait',
     answeredIn: 'inbox',
   })
   await decisions.answerDecision('asker', 'q2', 'sealed-team', {
-    questions: [{ choices: ['us-east'] }, { choices: ['blue'], text: 'but darker' }],
+    questions: [{ choices: ['us-east', 'eu-west'] }, { choices: ['blue'], text: 'but darker' }],
   })
   await decisions.resolveDecision('asker', 'q3', 'sealed-team', 'dismissed', 'not this sprint')
   const [typed, several, dismissed] = bodies as [
@@ -55,20 +55,24 @@ test('typed words leave an encrypted team’s device sealed for the asker; picke
   assert.equal(open('asker', typed.text), 'neither, wait')
   assert.throws(() => open('elsewhere', typed.text))
   assert.equal(typed.answeredIn, 'inbox')
-  assert.deepEqual(several.questions?.[0], { choices: ['us-east'] })
-  assert.deepEqual(several.questions?.[1]?.choices, ['blue'])
-  assert.equal(open('asker', several.questions?.[1]?.text), 'but darker')
+  assert.deepEqual(
+    several.questions?.map(({ text, ...rest }) => [open('asker', text), rest]),
+    [
+      ['us-east, eu-west', {}],
+      ['but darker', {}],
+    ],
+  )
   assert.equal(open('asker', dismissed.reason), 'not this sprint')
 })
 
-test('a plaintext team’s answer, a picked option and a bare dismissal go as they are', async () => {
-  await decisions.answerDecision('asker', 'q1', 'team', { text: 'hello' })
-  await decisions.answerDecision('asker', 'q2', 'sealed-team', { choices: ['us-east'] })
+test('a plaintext team’s answer, one of the server’s own options and a bare dismissal go as they are', async () => {
+  await decisions.answerDecision('asker', 'q1', 'team', { choices: ['us-east'], text: 'hello' })
+  await decisions.answerDecision('asker', 'q2', 'sealed-team', { choices: ["I'm done"] })
   await decisions.resolveDecision('asker', 'q3', 'sealed-team', 'dismissed')
 
   assert.deepEqual(bodies, [
-    { text: 'hello' },
-    { choices: ['us-east'] },
+    { choices: ['us-east'], text: 'hello' },
+    { choices: ["I'm done"] },
     { resolution: 'dismissed' },
   ])
 })

@@ -25,7 +25,7 @@ import { botOfChannel, ownsBot } from './botChannel'
 import { BotDetailsPanel } from './BotDetails'
 import { ChannelEmptyState } from './ChannelEmptyState'
 import { ChannelMessages } from './ChannelMessages'
-import { ReplyingBanner } from './channelParts'
+import { ReplyingRow } from './channelParts'
 import { consumeChannelSeed, useChannelSeed } from './channelSeed'
 import { ChannelTitlebar } from './ChannelTitlebar'
 import { GroupBotDetails } from './GroupBotDetails'
@@ -121,7 +121,7 @@ export function ChannelPane({
     !allMessages.length,
   )
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
-  const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
+  const cards = useBotChatCards(teamId, channelId, canOpenTask && bot, onOpenNuphosLink, messages)
   const fallbackBot = useBotChatFallback(teamId, channelId, bot, detail && agents, allMessages)
   const send: ComposerSend = (...args) => {
     void postDraft(...args)
@@ -248,12 +248,12 @@ export function ChannelPane({
             >
               <Composer
                 aboveStatus={
-                  replying ? (
-                    <ReplyingBanner reply={replying} onCancel={setReplying} />
-                  ) : (
-                    bot &&
-                    botOwned && <OnboardingConnectorActions {...{ teamId, channelId, bot, send }} />
-                  )
+                  !replying &&
+                  bot &&
+                  botOwned && <OnboardingConnectorActions {...{ teamId, channelId, bot, send }} />
+                }
+                aboveInput={
+                  <ReplyingRow chat={scrollRef} reply={replying} onCancel={setReplying} />
                 }
                 onSend={send}
                 onStop={() => {}}

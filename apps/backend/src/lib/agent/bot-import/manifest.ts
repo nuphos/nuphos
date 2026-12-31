@@ -174,7 +174,7 @@ export const botBundleSchema = z
     source: z.discriminatedUnion('application', [
       z
         .object({
-          application: z.literal('grok-bot'),
+          application: z.enum(['grok-bot', 'orca']),
           exportedAt: z.string().datetime({ offset: true }),
         })
         .strict(),
@@ -243,6 +243,9 @@ export const botBundleSchema = z
           message: 'Bot exports cannot contain memories, working files or a greeting',
         })
     }
+    // A greeting starts a turn on its own, and an Orca import runs nothing.
+    if (value.source.application === 'orca' && value.bots.some((item) => item.greeting))
+      context.addIssue({ code: 'custom', message: 'Orca exports cannot contain a greeting' })
     const unique = (keys: string[], label: string) => {
       if (new Set(keys).size !== keys.length)
         context.addIssue({ code: 'custom', message: `Duplicate ${label} key` })

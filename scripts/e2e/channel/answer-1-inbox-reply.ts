@@ -81,11 +81,11 @@ const scenario: Scenario = {
     const themed = await page.evaluate(() => document.documentElement.className)
 
     await shoot(page, 'inbox-answer')
-    // Replying to the answer: the bar names it and quotes it on two lines.
+    // Replying to the answer: the composer's first line names it and quotes it.
     await post.hover()
     await post.getByRole('button', { name: 'Reply', exact: true }).click()
     await page
-      .getByText(/^Replying to /)
+      .getByRole('button', { name: /^Replying to / })
       .last()
       .waitFor()
     await shoot(page, 'inbox-answer-replying')

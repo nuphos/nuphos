@@ -4,11 +4,14 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
-import { closeDb, connectDb, db } from '@/lib/db'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { forgetAuthRefusal, noteTurnSignIn } from '@/lib/claude-code-preview/runtime-auth-refusal'
+import { createTeamRuntimeRegistry } from '@/lib/claude-code-preview/team-openab-runtime'
+import { closeDb, connectDb, db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
+
+import type { TeamPreviewClient } from '@/lib/claude-code-preview/team-openab-runtime'
 
 import { wakeMissedPosts, wakeOnRuntime } from './channel-missed-posts'
 import { setupAgentIndexes } from './db/events'
@@ -48,6 +51,10 @@ const AIR_CHANNEL = `${TEAM}-air-channel`
 const LAPTOP = `local_${OWNER}_laptop`
 const TOO_LONG = `${TEAM}-too-long`
 const LAPTOP_CHANNEL = `${TEAM}-laptop-channel`
+// Two Bots on a runtime that connects, but takes no prompt in time.
+const SLOW = `${TEAM}-slow-runtime`
+const STUCK = [`${TEAM}-stuck-a`, `${TEAM}-stuck-b`]
+const SLOW_CHANNEL = `${TEAM}-slow-channel`
 const woken: string[] = []
 // Whether each wake waits for a running turn to end, as an agent's post does online.
 const fromAgent = new Map<string, boolean>()
@@ -221,9 +228,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
         createdAt: new Date(),
       },
       behind(LAPTOP_CHANNEL, TEAM, [TOO_LONG]),
+      ...STUCK.map((sessionId) => ({
+        sessionId,
+        teamId: TEAM,
+        userId: OWNER,
+        title: 'agent',
+        runtimeId: SLOW,
+        lastActiveAt: new Date(),
+        createdAt: new Date(),
+      })),
+      behind(SLOW_CHANNEL, TEAM, STUCK),
     ] as never)
     await agentMessages().insertMany(
-      [AIR_CHANNEL, LAPTOP_CHANNEL].map((sessionId) => ({
+      [AIR_CHANNEL, LAPTOP_CHANNEL, SLOW_CHANNEL].map((sessionId) => ({
         sessionId,
         userId: OWNER,
         messageId: 'missed',
@@ -278,10 +295,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
           OWN_CHANNEL,
           AIR_CHANNEL,
           LAPTOP_CHANNEL,
+          SLOW_CHANNEL,
         ],
       },
     })
-    await forgetAuthRefusal(TEAM, AIR)
+    await forgetAuthRefusal(AIR)
     await closeDb()
   })
 
@@ -352,7 +370,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
     expect(woken).toEqual(SIGNED_OUT)
 
     woken.length = 0
-    await forgetAuthRefusal(TEAM, AIR)
+    await forgetAuthRefusal(AIR)
     await reconnect()
 
     expect(woken).toEqual(SIGNED_OUT)
@@ -388,5 +406,46 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a computer reconnecting', () => 
     await wakeMissedPosts({ teamId: TEAM, runtimeId: LAPTOP })
 
     expect(woken).toEqual([TOO_LONG])
+  })
+
+  // A turn that timed out left its post unread, and the backend replaced the silent connection,
+  // which woke the same Bots for the same post to time out again, without end.
+  test('replacing a connection that stopped answering does not wake the Bots again', async () => {
+    woken.length = 0
+    const wakes: Promise<void>[] = []
+    const retireHandlers: (() => void)[] = []
+    const registry = createTeamRuntimeRegistry(
+      async () =>
+        ({
+          initialize: async () => ({
+            agentCapabilities: {
+              _meta: { 'dev.openab/permissionRelay': true, 'dev.openab/sessionAuthority': 2 },
+            },
+          }),
+          onClosed: () => {},
+          // What the client does when a prompt times out on a silent connection.
+          onRetired: (handler: () => void) => {
+            retireHandlers.push(handler)
+          },
+        }) as unknown as TeamPreviewClient,
+      (teamId, endpoint) => {
+        wakes.push(wakeOnRuntime(teamId, endpoint))
+      },
+    )
+    const connect = async () => {
+      await registry.acquire(TEAM, { runtimeId: SLOW, url: 'ws://slow/acp', authKey: 'k' })
+      await Promise.all(wakes)
+    }
+
+    await connect()
+    expect(woken).toEqual(STUCK)
+
+    // Each woken turn times out; the cap only ends the loop this test is about.
+    for (let turn = 0; turn < woken.length && turn < 8; turn++) {
+      for (const retire of retireHandlers.splice(0)) retire()
+      await connect()
+    }
+
+    expect(woken).toEqual(STUCK)
   })
 })

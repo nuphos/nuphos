@@ -131,6 +131,7 @@ class ConversationIntegrationCardFixtureDeviceTest {
                 // My connections reads the member's own accounts and whether Google ones can connect.
                 path == "/personal-credentials" -> """{"credentials":[]}"""
                 path == "/teams/$team/google-oauth-client" -> """{"clientId":"fixture-client"}"""
+                path == "/agent/channels/mentions" -> """{"mentions":[]}"""
                 path == "/agent/plans" -> """{"plans":[],"hasMore":false}"""
                 path == "/agent/auto-mode/bypass" -> """{"bypass":false}"""
                 else -> {

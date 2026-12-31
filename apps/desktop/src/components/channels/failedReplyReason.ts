@@ -81,7 +81,9 @@ export function failedReplyReason(cause: FailedReplyCause): string {
     case 'usage_limit':
       return t('Usage limit reached')
     case 'auth':
-      return t('The API key or sign-in was rejected')
+      return t(
+        'Its sign-in is no longer valid. Sign it in again, ask its owner to, or switch to another runtime.',
+      )
     case 'plan_lapsed':
       return t('The Claude plan has ended or has a payment past due')
     case 'other':

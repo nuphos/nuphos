@@ -15,7 +15,7 @@ import { randomBytes } from 'node:crypto'
 
 import { ObjectId } from 'mongodb'
 
-import { admitFileTransfer } from './admission'
+import { admitFileTransfer, assertTakesFiles } from './admission'
 import { groupStatusFrom, loadGroup, objectKey, validateInputs, view } from './service-shared'
 
 export { releaseTransfer } from './release'
@@ -134,6 +134,9 @@ export async function finalizeTransfer(
   groupId: string,
 ): Promise<TransferGroupView> {
   const group = await loadGroup(scope, groupId)
+
+  // Encryption may have been turned on since the transfer was admitted.
+  await assertTakesFiles(scope.teamId.toHexString())
   const provider = getStorageProvider(scope.teamId.toHexString())
   const items = await fileTransferItems().find({ groupId: group._id }).toArray()
 

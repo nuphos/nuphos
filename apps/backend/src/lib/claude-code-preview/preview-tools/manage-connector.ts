@@ -18,6 +18,7 @@ import {
   takeConnectorApproval,
   takeConnectorSecret,
 } from '@/lib/byos/connector-grants'
+import { APPROVAL_OPTIONS } from '@/lib/agent/tools-skilled/server-options'
 import { CONNECTOR_KIND_COLLECTIONS } from '@/lib/byos/connector-kinds'
 import { connectorRequest } from '@/lib/byos/create-connector'
 import { AppError } from '@/lib/errors'
@@ -100,7 +101,7 @@ export function manageConnectorTool(ctx: PreviewToolContext, dependencies = defa
             id: requestId,
             category: 'approval',
             ...(await approvalCard(dependencies.request, actor, input)),
-            options: ['Approve', 'Cancel'],
+            options: [...APPROVAL_OPTIONS],
             connectorChange: change,
             askedAt: new Date(),
           })

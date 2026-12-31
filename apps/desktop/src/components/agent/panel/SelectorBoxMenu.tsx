@@ -127,6 +127,7 @@ export function SelectorBoxMenu({
   selectedId,
   metricsUnavailable,
   metricsLeftOver,
+  metricsHeld,
   quotas,
   updates,
   fixes,
@@ -138,6 +139,8 @@ export function SelectorBoxMenu({
   metricsUnavailable: boolean
   /** The device list is still the one from the last time the menu was open. */
   metricsLeftOver?: boolean
+  /** The pointer is on the menu, so its meters stay as they are. */
+  metricsHeld: boolean
   quotas?: ReadonlyMap<string, RuntimeQuota>
   updates: ReadonlyMap<string, AgentUpdate>
   fixes: PickerFixes
@@ -198,9 +201,13 @@ export function SelectorBoxMenu({
               {current && <Check aria-label={t('Current computer')} className="h-3 w-3 shrink-0" />}
             </span>
             <QuietLine text={sharedBy} />
-            {metrics && (
-              <SelectorBoxMeters metrics={metrics} leftOver={metricsLeftOver} diskHint={diskHint} />
-            )}
+            {/* Mounted without a reading too, so one that comes or goes can be held. */}
+            <SelectorBoxMeters
+              metrics={metrics}
+              leftOver={metricsLeftOver}
+              held={metricsHeld}
+              diskHint={diskHint}
+            />
           </span>
         </span>
       </MenuSubmenuTrigger>

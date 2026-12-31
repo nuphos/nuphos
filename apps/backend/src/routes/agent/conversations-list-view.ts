@@ -16,9 +16,11 @@ import { explainPresence } from '@/lib/agent/bot-presence-message'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { lastMessage } from '@/lib/agent/last-message'
+import { withoutResentFailure } from '@/lib/agent/resent-failure'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunsForSessions } from '@/lib/agent/run-store'
 import { sessionThreadResources } from '@/lib/agent/session-thread-resources'
+import { forgottenFailureState } from '@/lib/claude-code-preview/forgotten-failure'
 import { withRunChannels } from '@/lib/claude-code-preview/runtime-execution-snapshot'
 import { readRuntimeStates } from '@/lib/claude-code-preview/runtime-state-store'
 import { sessionDesktops, withDesktops } from '@/lib/claude-code-preview/session-desktops'
@@ -167,7 +169,16 @@ export async function serializeConversationList<T extends ListedConversation>(
   const bots = conversations.filter(
     (conversation) => conversation.avatar && conversation.kind !== 'channel',
   )
-  const [desktops, faces, answering, lastMessages, runtimes, holds] = await Promise.all([
+  const [states, desktops, faces, answering, lastMessages, runtimes, holds] = await Promise.all([
+    // A forgotten failure is filled in first: a queued retry clears it like any other.
+    Promise.all(
+      conversations.map(async (conversation, i) => {
+        const state =
+          runtimeStates[i] ?? (activeRuns[i] ? null : forgottenFailureState(conversation))
+
+        return state && withoutResentFailure(state, conversation)
+      }),
+    ),
     Promise.all(conversations.map((conversation) => sessionDesktops(conversation))),
     Promise.all(
       conversations.map((conversation) =>
@@ -200,7 +211,7 @@ export async function serializeConversationList<T extends ListedConversation>(
     const run = activeRuns[index]
     const runtimeState = withRunChannels(
       withDesktops(
-        restingRuntimeState(runtimeStates[index], Boolean(run)),
+        restingRuntimeState(states[index], Boolean(run)),
         desktops[index] ?? { tools: [], canOpen: false },
       ),
       run,

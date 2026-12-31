@@ -2,6 +2,7 @@ import { ipcRenderer } from 'electron'
 
 import type {
   BotImportSelection,
+  BotImportSource,
   BotImportStart,
   BotImportTarget,
   StarterBotOptions,
@@ -21,7 +22,8 @@ export const channelsApi = {
   agentListBotTemplates: () => ipcRenderer.invoke('agent:listBotTemplates'),
   agentApplyBotImport: (target: BotImportTarget, id: string, selection: BotImportSelection) =>
     ipcRenderer.invoke('agent:applyBotImport', target, id, selection),
-  agentSaveGrokExportSkill: () => ipcRenderer.invoke('agent:saveGrokExportSkill'),
+  agentSaveBotExportSkill: (source: BotImportSource) =>
+    ipcRenderer.invoke('agent:saveBotExportSkill', source),
   agentCreateChannel: (teamId: string, group?: boolean, title?: string) =>
     ipcRenderer.invoke('agent:createChannel', teamId, group, title),
   agentCreateBot: (
@@ -45,10 +47,6 @@ export const channelsApi = {
     ipcRenderer.invoke('agent:resolveEntityRefs', teamId, refs),
   agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
     ipcRenderer.invoke('agent:setBotPublic', sessionId, teamId, isPublic),
-  agentListBotPinnedBoards: (botId: string, teamId: string) =>
-    ipcRenderer.invoke('agent:listBotPinnedBoards', botId, teamId),
-  agentSetBotPinnedBoard: (botId: string, teamId: string, boardId: string, pinned: boolean) =>
-    ipcRenderer.invoke('agent:setBotPinnedBoard', botId, teamId, boardId, pinned),
   agentListBotGuestChats: (botId: string, teamId: string) =>
     ipcRenderer.invoke('agent:listBotGuestChats', botId, teamId),
   agentReadBotGuestChat: (botId: string, chatId: string, teamId: string) =>

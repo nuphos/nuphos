@@ -1,6 +1,6 @@
 ---
 name: plaud
-description: "Read Plaud recordings: transcripts, summaries and highlights from a recorded call."
+description: "Read Plaud recordings: transcripts, summaries and action items from a recorded call."
 ---
 
 # plaud
