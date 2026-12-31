@@ -41,10 +41,12 @@ class ConversationTriggersFixtureDeviceTest {
     @Volatile private var viewer = false
     @Suppress("UNCHECKED_CAST") private fun accessState() = AiAccess::class.java.getDeclaredField("state").also { it.isAccessible = true }.get(AiAccess) as MutableState<Any?>
 
+    private val pauseReason = "Paused after 3 runs in a row failed. This agent’s sign-in is no longer valid. Sign the agent in again. Then turn the Trigger back on."
+
     private fun triggers() = if (none) "[]" else """[
         {"id": "digest", "name": "Morning PR digest", "enabled": true, "triggerType": "cron", "cronExpression": "0 9 * * 1-5", "scheduleDescription": "Weekdays at 09:00 UTC", "nextRunAt": "2027-01-04T09:00:00.000Z", "canManage": ${!viewer}, "messageTemplate": "Summarize the pull requests merged since yesterday and post the list here."},
         {"id": "watch", "name": "Production alerts", "enabled": true, "triggerType": "webhook", "scheduleDescription": "When a webhook arrives", "canManage": true},
-        {"id": "weekly", "name": "Weekly dependency review", "enabled": $weeklyEnabled, "triggerType": "cron", "cronExpression": "0 10 * * 1", "scheduleDescription": "Mondays at 10:00 UTC", "canManage": true},
+        {"id": "weekly", "name": "Weekly dependency review", "enabled": $weeklyEnabled, "triggerType": "cron", "cronExpression": "0 10 * * 1", "scheduleDescription": "Mondays at 10:00 UTC", "canManage": true, "executionAuthorizationError": "$pauseReason"},
         {"id": "inbox", "name": "Invoice inbox", "enabled": true, "triggerType": "composio", "scheduleDescription": "When a new email arrives", "canManage": true, "messageTemplate": "File each new invoice email in the finance tracker."}
     ]"""
 
@@ -149,6 +151,12 @@ class ConversationTriggersFixtureDeviceTest {
         }
         compose.onNodeWithTag("trigger-instruction").assertDoesNotExist()
         compose.onNodeWithTag("trigger-row-digest").assertIsDisplayed()
+    }
+
+    @Test fun aPausedTriggerSaysWhy() {
+        render()
+        openTriggers("trigger-row-weekly")
+        compose.onNodeWithText(pauseReason, substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun rowOpensDetailsAndEditStartsAMessage() {

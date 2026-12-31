@@ -7,6 +7,8 @@ final class ConversationTriggersUITests: XCTestCase {
         let app = try openTriggers()
         XCTAssertTrue(app.switches["Enable Production alerts"].exists)
         XCTAssertTrue(app.switches["Enable Weekly dependency review"].exists)
+        // A Trigger Nuphos paused says why, and what to do about it.
+        XCTAssertTrue(app.buttons["trigger-row-weekly"].label.contains("Sign the agent in again"), app.buttons["trigger-row-weekly"].label)
         shoot("triggers-2096-ios")
 
         // The switch is its own control: flipping it leaves the list where it is.

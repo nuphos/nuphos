@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import ai.nuphos.android.data.ConversationTrigger
 import ai.nuphos.android.data.ConversationTriggersApi
+import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -92,6 +93,7 @@ Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheet
                         Text(trigger.name, style = MaterialTheme.typography.titleSmall)
                         Text(trigger.schedule, style = MaterialTheme.typography.bodySmall)
                         nextRunLabel(trigger)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        trigger.pauseReason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = NuphosTheme.colors.warning) }
                     }
                     val enableLabel = stringResource(R.string.chat_trigger_enable, trigger.name)
                     NuphosSwitch(checked = trigger.enabled, enabled = trigger.canManage && trigger.id !in pending,

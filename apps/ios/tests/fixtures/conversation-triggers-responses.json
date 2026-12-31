@@ -263,7 +263,8 @@
         "triggerType": "cron",
         "cronExpression": "0 10 * * 1",
         "scheduleDescription": "Mondays at 10:00 UTC",
-        "canManage": true
+        "canManage": true,
+        "executionAuthorizationError": "Paused after 3 runs in a row failed. This agent’s sign-in is no longer valid. Sign the agent in again. Then turn the Trigger back on."
       },
       {
         "id": "inbox",

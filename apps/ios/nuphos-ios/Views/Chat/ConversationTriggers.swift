@@ -10,7 +10,10 @@ struct ConversationTrigger: Decodable, Identifiable {
     let nextRunAt: String?
     let canManage: Bool?
     let messageTemplate: String?
+    /// Why Nuphos paused it, when the owner has to act before turning it back on.
+    let executionAuthorizationError: String?
 
+    var pauseReason: String? { enabled ? nil : executionAuthorizationError }
     var schedule: String { scheduleDescription ?? (triggerType == "cron" ? String(localized: "Schedule: \(cronExpression ?? "") (UTC)") : String(localized: "When a webhook arrives")) }
     var nextRun: Date? {
         guard let nextRunAt else { return nil }
@@ -53,6 +56,7 @@ struct ConversationTriggers: View {
                                 Text(trigger.name).foregroundStyle(Theme.heading)
                                 Text(trigger.schedule).font(.caption).foregroundStyle(Theme.body)
                                 if let next = nextRunLabel(trigger) { Text(next).font(.caption).foregroundStyle(Theme.body) }
+                                if let reason = trigger.pauseReason { Text(reason).font(.caption).foregroundStyle(Theme.warning) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
