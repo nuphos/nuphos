@@ -179,13 +179,15 @@ export function cancelActiveTeamTurn(session: TeamSession) {
 
 export function createTeamRuntimeRegistry<Client extends TeamPreviewClient>(
   connect: (endpoint: TeamRuntimeEndpoint) => Promise<Client>,
-  /** Each time a connection to a runtime is up: the moment it is reachable again. */
+  /** The moment a runtime is reachable again: a connection is up that replaces no silent one. */
   onConnected?: (teamId: string, endpoint: TeamRuntimeEndpoint) => void,
 ) {
   const runtimes = new Map<string, Promise<Client>>()
   const connectedAt = new Map<string, number>()
   const buildInfoByKey = new Map<string, RuntimeBuildInfo>()
   const jobsByKey = new Map<string, string[]>()
+  // Retired for not answering. Waking on its replacement resends the turns that timed out, forever.
+  const retired = new Set<string>()
 
   // One shared connection per (team, runtime endpoint) — a team may run on
   // several runtimes, each with its own transport.
@@ -233,7 +235,7 @@ export function createTeamRuntimeRegistry<Client extends TeamPreviewClient>(
           adapter_version: buildInfo.adapterVersion ?? null,
         })
         connectedAt.set(key, Date.now())
-        onConnected?.(teamId, endpoint)
+        if (!retired.delete(key)) onConnected?.(teamId, endpoint)
         const evict = () => {
           if (runtimes.get(key) === connecting) {
             runtimes.delete(key)
@@ -245,11 +247,13 @@ export function createTeamRuntimeRegistry<Client extends TeamPreviewClient>(
 
         client.onClosed(evict)
         client.onRetired(evict)
+        client.onRetired(() => retired.add(key))
 
         return client
       })
       .catch((error: unknown) => {
         if (runtimes.get(key) === connecting) runtimes.delete(key)
+        retired.delete(key) // It was away after all, so its next connection is a return.
         throw error
       })
 
