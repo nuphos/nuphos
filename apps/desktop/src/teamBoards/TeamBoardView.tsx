@@ -14,7 +14,9 @@ import { t } from '../i18n'
 
 import { teamBoardExportVersion } from './teamBoardExport'
 import { TeamBoardFrame } from './TeamBoardFrame'
+import { TeamBoardWakeDialog, TeamBoardWakeStatus } from './TeamBoardWakePrompt'
 import { isBoardMissing, isBoardUnavailable, useTeamBoard } from './useTeamBoards'
+import { useTeamBoardWake } from './useTeamBoardWake'
 
 /** One board: its page in the sandbox, under the host's own toolbar. */
 export function TeamBoardView({
@@ -32,6 +34,7 @@ export function TeamBoardView({
   const { board, items, runners } = useTeamBoard(teamId, boardId, canEdit)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const wake = useTeamBoardWake(teamId, boardId, canEdit)
   const [exporting, setExporting] = useState(false)
   const value = board.data
 
@@ -140,6 +143,15 @@ export function TeamBoardView({
           />
         )}
       </div>
+      {wake.sent && (
+        <TeamBoardWakeStatus
+          key={wake.sent.proposal.requestId}
+          teamId={teamId}
+          boardId={boardId}
+          sent={wake.sent}
+          onDismiss={wake.dismissSent}
+        />
+      )}
       <TeamBoardFrame
         teamId={teamId}
         boardId={boardId}
@@ -147,7 +159,9 @@ export function TeamBoardView({
         html={value.html}
         items={items.data}
         theme={theme}
+        onWake={wake.ask}
       />
+      <TeamBoardWakeDialog {...wake} />
       <AppAlertDialog
         open={canEdit && deleting}
         destructive

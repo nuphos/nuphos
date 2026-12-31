@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
+import { routes } from '@/generated/route-registry'
+import { cliTokenDenied } from '@/lib/identity/cli-token-access'
+
 import { conversationTeamApiRoute, dashboardPanelTeamApiRoute } from './conversation-api-routes'
 
 test('allows only Slack channel mapping management for ordinary conversation principals', () => {
@@ -163,4 +166,27 @@ test('Board runners are managed canonically but never from a script token', () =
   }
   expect(conversationTeamApiRoute('PATCH', '/boards/board/runners')).toBeNull()
   expect(conversationTeamApiRoute('POST', '/boards/board/runners/runner/stop')).toBeNull()
+})
+
+test('an agent cannot wake a Bot from a Board, which takes a person confirming it', () => {
+  for (const [method, path] of [
+    ['GET', '/boards/board-1/wake'],
+    ['POST', '/boards/board-1/wake'],
+    ['GET', '/boards/board-1/wake/request-1'],
+  ] as const) {
+    expect(conversationTeamApiRoute(method, path)).toBeNull()
+    expect(dashboardPanelTeamApiRoute(method, path)).toBeNull()
+  }
+
+  const { method, path } = routes['teams.boards.wake.create']
+
+  for (const kind of ['agent', 'run'] as const) {
+    expect(cliTokenDenied({ kind }, method.toUpperCase(), path)).toBeString()
+    for (const read of ['teams.boards.wake.list', 'teams.boards.wake.get'] as const) {
+      expect(
+        cliTokenDenied({ kind }, routes[read].method.toUpperCase(), routes[read].path),
+      ).toBeNull()
+    }
+  }
+  expect(cliTokenDenied({ kind: 'personal' }, method.toUpperCase(), path)).toBeNull()
 })

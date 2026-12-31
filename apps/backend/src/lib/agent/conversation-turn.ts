@@ -13,11 +13,11 @@ import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pe
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 import { teammateTurn } from './teammate-answer-turn'
-import { recordFailedFires } from './trigger-failed-runs'
-import { recordFiresRan, triggerIdOf } from './trigger-missed-runs'
+import { triggerIdOf } from './trigger-missed-runs'
 import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
+import { recordDelivered, recordUndelivered } from './turn-outcomes'
 import { isHumanWake, turnRunner } from './turn-runner'
 import { lostTurn, remindAfterLoss } from './lost-turn'
 import { keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
@@ -192,7 +192,7 @@ export async function runTurn(
     if (!outcome) return
     if (outcome.status === 'failed')
       throw new Error('Thread run failed; inspect the target conversation.')
-    await recordFiresRan(fresh)
+    await recordDelivered(data, fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
     if (outcome.finishReason?.startsWith('connection-lost'))
       void reportIfRestarted(target, data, fresh, unmarkRead, outcome.finishReason, lost[0])
@@ -245,7 +245,7 @@ export async function reportUndelivered(
   reason: string,
   error?: unknown,
 ): Promise<void> {
-  await recordFailedFires(error, messages)
+  await recordUndelivered(data, messages, error)
   for (const message of messages) {
     const senderId = message.metadata?.sourceSessionId
 

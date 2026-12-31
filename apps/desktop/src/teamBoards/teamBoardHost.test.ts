@@ -5,6 +5,8 @@ import { createTeamBoardHost, TEAM_BOARD_WRITES_PER_MINUTE } from './teamBoardHo
 
 import type { TeamBoardItemsApi } from './teamBoardHost.ts'
 
+const wake = () => Promise.reject(new Error('No wake in this test'))
+
 function fakeApi() {
   const calls: unknown[][] = []
   const item = { id: 'i1', version: 1, data: { done: false } }
@@ -34,7 +36,7 @@ function fakeApi() {
 
 test('calls reach only the host board', async () => {
   const { api, calls } = fakeApi()
-  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api })
+  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api, wake })
 
   await handle({ id: 1, op: 'update', args: ['i1', 1, { done: true }] })
   await handle({ id: 2, op: 'remove', args: ['i1', 2] })
@@ -45,7 +47,7 @@ test('calls reach only the host board', async () => {
 })
 
 test('get finds one item, and a missing one is not_found', async () => {
-  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api: fakeApi().api })
+  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api: fakeApi().api, wake })
 
   assert.deepEqual(await handle({ id: 1, op: 'get', args: ['i1'] }), {
     type: 'result',
@@ -61,7 +63,7 @@ test('get finds one item, and a missing one is not_found', async () => {
 
 test('malformed writes are refused before the API', async () => {
   const { api, calls } = fakeApi()
-  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api })
+  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api, wake })
 
   for (const args of [[[1, 2]], ['x']] as unknown[][]) {
     const reply = await handle({ id: 1, op: 'create', args })
@@ -80,6 +82,7 @@ test('writes are limited per minute', async () => {
     teamId: 't',
     boardId: 'b',
     api: fakeApi().api,
+    wake,
     now: () => clock,
   })
   const create = () => handle({ id: 1, op: 'create', args: [{}] })
@@ -101,7 +104,7 @@ test('an API error keeps its code for the page', async () => {
       )
     },
   }
-  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api })
+  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api, wake })
   const reply = await handle({ id: 9, op: 'update', args: ['i1', 1, {}] })
 
   assert.deepEqual(reply, {
@@ -114,7 +117,7 @@ test('an API error keeps its code for the page', async () => {
 
 test('item ids that cannot stay on their route are rejected before any API call', async () => {
   const { api, calls } = fakeApi()
-  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api })
+  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api, wake })
   const rejected = [
     '../members',
     '..',

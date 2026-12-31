@@ -204,6 +204,7 @@ const HANDLED = [
   'teams.azureAccounts',
   'teams.betterstackIntegrations',
   'teams.billing',
+  'teams.boards.wake',
   'teams.boxUsage',
   'teams.browserTabs',
   'teams.byTeamId.gitlabBindings',

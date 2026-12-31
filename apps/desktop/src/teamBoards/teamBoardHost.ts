@@ -44,7 +44,7 @@ export class TeamBoardHostError extends Error {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const ITEM_ID = /^[A-Za-z0-9_-]{1,128}$/
+export const ITEM_ID = /^[A-Za-z0-9_-]{1,128}$/
 
 function itemId(value: unknown): string {
   // Item ids come from Board HTML and end up in a request path, so only plain id characters pass.
@@ -72,11 +72,14 @@ export function createTeamBoardHost({
   teamId,
   boardId,
   api,
+  wake,
   now = Date.now,
 }: {
   teamId: string
   boardId: string
   api: TeamBoardItemsApi
+  /** Asks the person to wake the Board's Bot (teamBoardWake.ts). */
+  wake: (args: unknown[]) => Promise<unknown>
   now?: () => number
 }) {
   const writes: number[] = []
@@ -123,6 +126,8 @@ export function createTeamBoardHost({
 
         return null
       }
+      case 'wake':
+        return wake(args)
     }
   }
 
