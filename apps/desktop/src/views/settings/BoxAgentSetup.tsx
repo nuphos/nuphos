@@ -17,6 +17,7 @@ import { agentProvider } from '../../types/runtime'
 import { isCustomProviderAgent, ownSignIn, pendingInstance } from './agentPresentation'
 import { Stepper } from './BoxAgentSetupParts'
 import { agentNameTaken, defaultAgentName } from './boxPresentation'
+import { localProviderCalls, remoteProviderCalls } from './customProviderCalls'
 import { draftIncomplete, draftValue, providerDraft } from './customProviderDraft'
 import { CustomProviderFields } from './CustomProviderFields'
 import { AntigravityTerminal } from './AntigravityTerminal'
@@ -35,8 +36,8 @@ const FORM = 'box-agent-setup-form'
 /**
  * A new agent on a Box, in one dialog: its settings, then its sign-in. It exists only once
  * signed in: made pending when the settings are confirmed, and removed again unless the
- * sign-in succeeds. `onDone` gets its runtime id when it does. An OpenCode on this computer may
- * take a provider of its own instead, which saved there stands in for the sign-in. On this
+ * sign-in succeeds. `onDone` gets its runtime id when it does. An agent may take a provider of
+ * its own instead, which saved on its computer stands in for the sign-in. On this
  * computer, the sign-in the provider's own CLI has is one way to sign in: it lists that agent
  * again instead (#6501).
  */
@@ -64,11 +65,18 @@ export function BoxAgentSetup({
   const left = useRef(false)
   const body = useRef<HTMLDivElement>(null)
   const instance = useMemo(() => created && pendingInstance(created, device), [created, device])
-  const here = useThisComputer()
   const { deviceId } = device
-  const onThisComputer = isThisComputer(here, { userId: device.ownerUserId, deviceId })
-  // On this computer, a provider of the runtime's own can stand in for its sign-in.
-  const ownProvider = isCustomProviderAgent(provider) && onThisComputer ? provider : undefined
+  const onThisComputer = isThisComputer(useThisComputer(), { userId: device.ownerUserId, deviceId })
+  // A provider of the runtime's own can stand in for its sign-in, where its computer takes one.
+  const ownProvider =
+    isCustomProviderAgent(provider) &&
+    (onThisComputer || device.customProviders?.includes(provider))
+      ? provider
+      : undefined
+  const calls = (cli: CustomProviderAgent, instanceId?: string) =>
+    onThisComputer
+      ? localProviderCalls(cli, instanceId)
+      : remoteProviderCalls(deviceId, teamId, instanceId ?? cli)
   const wizard = provider === 'antigravity' && onThisComputer
   const ownable = ownSignIn(useLocalRuntimeState(), provider) && onThisComputer
   const custom = draft.kind === 'none' ? undefined : ownProvider
@@ -118,7 +126,7 @@ export function BoxAgentSetup({
   const saveProvider = async (cli: CustomProviderAgent, agent: DeviceAgentInstance) => {
     setProviderError(null)
     try {
-      await api.localRuntimeSetCustomProvider(cli, draftValue(draft), agent.instanceId)
+      await calls(cli, agent.instanceId).save(draftValue(draft))
     } catch (cause) {
       remove(agent.instanceId)
       setProviderError(parseAtlasError(cause).message)
@@ -281,6 +289,7 @@ export function BoxAgentSetup({
               provider={ownProvider}
               draft={draft}
               error={providerError}
+              test={calls(ownProvider).test}
               onChange={setDraft}
             />
           )}

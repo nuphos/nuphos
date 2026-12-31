@@ -16,6 +16,7 @@ import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
+import { moveFromPhone } from './phone-provider.ts'
 import { artifacts, home, until } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
@@ -25,9 +26,9 @@ import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
-/** A vendor's CLI from npm where this computer looks for it; whatever was there comes back after. */
-export async function install(bin: string, pkg: string): Promise<() => void> {
-  const link = join(home, '.local', 'bin', bin)
+/** A vendor's CLI from npm where the computer with home `root` looks for it; whatever was there comes back after. */
+export async function install(bin: string, pkg: string, root = home): Promise<() => void> {
+  const link = join(root, '.local', 'bin', bin)
   const aside = `${link}.e2e-aside`
   const dir = mkdtempSync(join(tmpdir(), `nuphos-e2e-${bin}-`))
 
@@ -44,15 +45,21 @@ export async function install(bin: string, pkg: string): Promise<() => void> {
   }
 }
 
-async function shot(page: Page, name: string) {
+export async function shot(page: Page, name: string) {
   await page.waitForTimeout(500)
   await page.screenshot({ path: join(artifacts, `agent-provider-${name}.png`) })
 }
 
-/** Adds `agent` named `label` on this computer, its provider filled in by `fill`. */
-async function add(page: Page, agent: string, label: string, fill: () => Promise<void>) {
+/** Adds `agent` named `label` on `computer`, its provider filled in by `fill`. */
+export async function add(
+  page: Page,
+  agent: string,
+  label: string,
+  fill: () => Promise<void>,
+  computer = hostname(),
+) {
   await openComputers(page)
-  await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
+  await page.getByRole('button', { name: `New runtime on ${computer}` }).click()
   await page.getByRole('menuitem', { name: agent, exact: true }).click()
   await page.getByLabel('Runtime name').fill(label)
   await fill()
@@ -63,7 +70,7 @@ async function add(page: Page, agent: string, label: string, fill: () => Promise
   await page.getByText('Back to app', { exact: true }).click()
 }
 
-async function turn(page: Page, computer: string, label: string, reply: string) {
+export async function turn(page: Page, computer: string, label: string, reply: string) {
   await newTask(page)
   await page.getByRole('button', { name: /^Runtime:/ }).click()
   await pickInRow(page, computer, new RegExp(label))
@@ -85,50 +92,7 @@ async function details(page: Page, label: string, name: string) {
   await escapeRuntimeSettings(page)
 }
 
-/** What a phone asks the backend about the provider of one of this computer's agents. */
-async function phone(stack: Stack, method: string, path: string, body?: object) {
-  const query = body ? '' : `?teamId=${stack.teamId}`
-  const response = await fetch(`${stack.apiUrl}/agent/devices${path}${query}`, {
-    method,
-    headers: { authorization: `Bearer ${stack.token}`, 'content-type': 'application/json' },
-    ...(body && { body: JSON.stringify({ teamId: stack.teamId, ...body }) }),
-  })
-
-  return `${String(response.status)} ${await response.text()}`
-}
-
-/** The provider of `instanceId` moved from `from` to `to`, tested first, all from a phone. */
-async function moveFromPhone(stack: Stack, instanceId: string, from: string, to: string) {
-  const listed = JSON.parse((await phone(stack, 'GET', '')).slice(4)) as {
-    devices: { deviceId: string; customProviders?: string[] }[]
-  }
-  const device = listed.devices.find((one) => one.customProviders?.includes('claude-code'))
-
-  if (!device) throw new Error(`No computer takes a custom provider: ${JSON.stringify(listed)}`)
-  const path = `/${device.deviceId}/agents/${instanceId}/custom-provider`
-  const provider = { baseUrl: to, models: ['claude-e2e-model'] }
-  const apiKey = 'e2e-fictional-key'
-  const expect = async (answer: Promise<string>, expected: RegExp) => {
-    const got = await answer
-
-    if (!expected.test(got) || got.includes(apiKey))
-      throw new Error(`Expected ${String(expected)}, got ${got}`)
-  }
-
-  await expect(phone(stack, 'GET', path), new RegExp(`^200 .*"${from}".*"hasKey":true`, 'u'))
-  await expect(phone(stack, 'POST', `${path}/check`, { ...provider, apiKey }), /"reached":true/u)
-  // The saved key belongs to the first gateway, so another one is never sent it.
-  await expect(phone(stack, 'PUT', path, provider), /^409 .*custom_provider_key_required/u)
-  await expect(phone(stack, 'PUT', path, { ...provider, apiKey }), /^200 /u)
-  await expect(phone(stack, 'GET', path), new RegExp(`^200 .*"${to}".*"hasKey":true`, 'u'))
-
-  return async () => {
-    await expect(phone(stack, 'DELETE', path), /^204 /u)
-    await expect(phone(stack, 'GET', path), /^200 .*"provider":null/u)
-  }
-}
-
-const turns = (seen: Request[], path: RegExp) =>
+export const turns = (seen: Request[], path: RegExp) =>
   seen.filter((request) => request.method === 'POST' && path.test(request.url))
 
 export const agentProviderScenarios: Scenario[] = [
@@ -275,7 +239,14 @@ export const agentProviderScenarios: Scenario[] = [
         if (turns(gateway.seen, /^\/v1\/messages(\?|$)/u).length === before)
           throw new Error('Claude Code did not ask its gateway after Codex went')
 
-        const removeFromPhone = await moveFromPhone(stack, claude, gateway.url, second.url)
+        const { deviceId } = await page.evaluate(() => window.api.localRuntimeGetState())
+        const removeFromPhone = await moveFromPhone(
+          stack,
+          deviceId,
+          claude,
+          gateway.url,
+          second.url,
+        )
 
         await turn(page, computer, 'Acme gateway', 'Hello from the second gateway.')
         await shot(page, '8-moved-from-phone')
