@@ -208,6 +208,24 @@ test('a provider saved in Nuphos is used instead of the host’s own', async (t)
   })
 })
 
+test("a Claude Code provider saved in Nuphos never gets the host's account token", async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'host-provider-'))
+  const agentHome = path.join(dir, 'claude-home')
+  const { deps, started } = hostDeps({ CLAUDE_CODE_OAUTH_TOKEN: 'oauth-secret' })
+  const secretEnv: Record<string, string> = { ANTHROPIC_AUTH_TOKEN: 'saved-key' }
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  writeFileSync(
+    path.join(dir, 'custom-providers.json'),
+    JSON.stringify({ 'claude-code': { baseUrl: 'https://gw.example', models: [] } }),
+  )
+  assert.deepEqual(await deps.probeCli('claude-code', {}, agentHome), signedOut)
+  await deps
+    .createProcess()
+    .start({ provider: 'claude-code', agentHome, env: {}, secretEnv } as OpenabProcessOptions)
+  assert.deepEqual(started, [secretEnv])
+})
+
 test('Codex gets the endpoint as its provider entry, which goes with the variables', (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'host-provider-'))
   const config = path.join(dir, 'codex-home', 'config.toml')
