@@ -155,12 +155,26 @@ final class CustomRuntimeUITests: XCTestCase {
         attach(app, "custom-acp-filled")
         responses["PUT /agent/devices/mac-studio/agents/custom"] = ["status": 403, "body": ["error": [
             "code": "reauth_required", "message": "Verify it is you.", "details": ["method": "sign_in"]]]]
+        responses["POST /auth/email/request-code"] = ["status": 200, "body": ["ok": true]]
+        responses["POST /auth/email/verify-code"] = ["status": 200, "body": [
+            "token": "preview-again", "user": ["id": "507f1f77bcf86cd799439011", "email": "ada@example.com", "name": "Ada"]]]
         try write()
         app.navigationBars.buttons["Continue"].tap()
+        // It asks for a code sent by email. Cancel keeps the form and what was typed.
+        let confirm = app.navigationBars["Confirm it’s you"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 20), "Nothing asks to sign in again")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'This needs a recent sign-in.'")).firstMatch.exists)
+        attach(app, "custom-acp-sign-in-again")
+        confirm.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["For your security, sign in again to continue."].waitForExistence(timeout: 20))
+        app.navigationBars.buttons["Continue"].tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 20))
         responses["PUT /agent/devices/mac-studio/agents/custom"] = ["status": 201, "body": ["provider": "custom", "runtimeId": "local_507f1f77bcf86cd799439011_mac-studio_custom"]]
         try write()
-        app.navigationBars.buttons["Continue"].tap()
+        // The sixth digit sends the code, and the refused request goes again by itself.
+        app.textFields["mfa.code"].typeText("123456")
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 20), "The code was not taken")
+        XCTAssertEqual(try body(of: "POST /auth/email/verify-code")["code"] as? String, "123456")
         // The computer reports it a moment after the answer: until then the list does not have it.
         XCTAssertFalse(command.waitForNonExistence(timeout: 4), "The form closes on a list without the runtime")
         setRuntimes(signedIn: false, custom: true)

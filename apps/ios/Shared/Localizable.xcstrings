@@ -66498,6 +66498,58 @@
         }
       }
     },
+    "This needs a recent sign-in. Enter the 6-digit code sent to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto requiere un inicio de sesión reciente. Introduce el código de 6 dígitos enviado a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette action nécessite une connexion récente. Saisissez le code à 6 chiffres envoyé à %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tindakan ini memerlukan login terbaru. Masukkan kode 6 digit yang dikirim ke %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この操作には最近のサインインが必要です。%@ に送信された 6 桁のコードを入力してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 작업에는 최근 로그인이 필요합니다. %@(으)로 전송된 6자리 코드를 입력하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การดำเนินการนี้ต้องลงชื่อเข้าใช้เมื่อไม่นานมานี้ ป้อนรหัส 6 หลักที่ส่งไปยัง %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作需要近期登录过。请输入发送到 %@ 的 6 位数验证码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作需要最近登入過。請輸入傳送到 %@ 的 6 位數驗證碼。"
+          }
+        }
+      }
+    },
     "This Nuphos server is too old to share new Vault items from iPhone. Try again after it updates." : {
       "localizations" : {
         "en" : {

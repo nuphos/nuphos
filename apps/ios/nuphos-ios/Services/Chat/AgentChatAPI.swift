@@ -623,8 +623,10 @@ enum AgentChatAPI {
         _ method: String, _ path: String, query: [URLQueryItem] = [], token: String, body: B?, encodeNulls: Bool = false,
         timeout: TimeInterval = 30, zipBody: Data? = nil, imageBody: Data? = nil
     ) async throws -> Data {
-        try await StepUp.retrying(token: token) {
-            try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody, imageBody: imageBody)
+        try await StepUp.signingInAgain(token: token) { token in
+            try await StepUp.retrying(token: token) {
+                try await sendOnce(method, path, query: query, token: token, body: body, timeout: timeout, zipBody: zipBody, imageBody: imageBody)
+            }
         }
     }
 
