@@ -12,8 +12,12 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -71,6 +75,7 @@ class ConversationLinksFixtureDeviceTest {
     @Volatile private var detailStatus = 200
     @Volatile private var groupDetailDelay = 0L
     @Volatile private var adaptiveHistory = false
+    @Volatile private var aiAccepted = true
     private var websiteEnvelope = false
 
     @Suppress("UNCHECKED_CAST")
@@ -106,6 +111,11 @@ class ConversationLinksFixtureDeviceTest {
                 // Opening a group chat marks it read.
                 request.method == "POST" && path.startsWith("/agent/conversations/group-") && path.endsWith("/read") ->
                     """{"activitySeq":1,"readSeq":1,"unread":false}"""
+                request.method == "POST" && path == "/auth/email/verify-code" -> """{"token":"$token"}"""
+                request.method == "PUT" && path == "/auth/ai-consent" -> {
+                    aiAccepted = true
+                    """{"version":"2026-11-23","accepted":true}"""
+                }
                 // The screen a link opened asks for its session; that it asked is what the test checks.
                 path.contains("/runtime-desktop/") -> {
                     status = 503
@@ -116,7 +126,7 @@ class ConversationLinksFixtureDeviceTest {
                     throw IOException("No link-triggered writes are allowed")
                 }
                 path == "/invitations" -> """{"invitations":[]}"""
-                path == "/auth/ai-consent" -> """{"version":"2026-11-23","accepted":true}"""
+                path == "/auth/ai-consent" -> """{"version":"2026-11-23","accepted":$aiAccepted}"""
                 path == "/auth/me" -> Http.json.encodeToString(NuphosUser.serializer(), NuphosUser.preview)
                 path == "/teams" -> """{"teams":[{"id":"$a","name":"Fixture Alpha"},{"id":"$b","name":"Fixture Beta"}]}"""
                 path == "/agent/credential-options" -> """{"options":{}}"""
@@ -159,6 +169,16 @@ class ConversationLinksFixtureDeviceTest {
                 path.endsWith("/agent-changes") -> {
                     status = 404
                     """{"error":{"message":"fixture has no change feed"}}"""
+                }
+                path.endsWith("/boards") -> """{"boards":[{"id":"first-board","title":"Fixture first board"},{"id":"linked-board","title":"Fixture linked board"}]}"""
+                path.endsWith("/board-folders") -> """{"folders":[]}"""
+                path.endsWith("/items") -> """{"items":[]}"""
+                path.endsWith("/runners") -> """{"runners":[]}"""
+                path.endsWith("/boards/first-board") -> """{"id":"first-board","title":"Fixture first board","html":"<p>First</p>"}"""
+                path.endsWith("/boards/linked-board") -> """{"id":"linked-board","title":"Fixture linked board","html":"<p>Linked</p>"}"""
+                path.endsWith("/boards/deleted-board") -> {
+                    status = 404
+                    """{"error":{"code":"board_not_found","message":"fixture unavailable"}}"""
                 }
                 else -> {
                     unexpected += "${request.method} $path"
@@ -662,6 +682,142 @@ class ConversationLinksFixtureDeviceTest {
         compose.waitUntil(10_000) { requests.any { it.url.encodedPath.endsWith("/denied-fixture-chat") } && app.conversationLinks.value.value == null }
         awaitText("This task is unavailable or your account does not have access.")
         assertTrue(compose.onAllNodesWithText("Fixture content: denied-fixture-chat").fetchSemanticsNodes().isEmpty())
+    }
+
+    private fun board(id: String, team: String = b): String {
+        val url = "https://nuphos.ai/teams/$team/boards/$id"
+        return "nuphos://open?url=${Uri.encode(url)}&path=${Uri.encode(Uri.parse(url).path)}"
+    }
+    private fun boardReads() = requests.map { it.url.encodedPath }.filter { "/boards/" in it }.distinct()
+    /** The open Board's own page, not its row in the list beside it. */
+    private fun awaitOpenBoard(text: String) = compose.waitUntil(10_000) {
+        runCatching {
+            compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("boards.detail"))).fetchSemanticsNodes().isNotEmpty()
+        }.getOrDefault(false)
+    }
+
+    @Test fun aBoardFromTheWebsiteOpensInItsWorkspaceOverAnOpenChat() {
+        websiteEnvelope = true
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        warm(board("linked-board"))
+        awaitOpenBoard("Fixture linked board")
+        val wide = activity!!.resources.configuration.screenWidthDp >= 600
+        if (wide) {
+            // Long enough for the list beside it to load, which opens its first Board only when none is open.
+            compose.waitUntil(10_000) { requests.any { it.url.encodedPath == "/teams/$b/boards" } }
+            compose.waitForIdle()
+            awaitOpenBoard("Fixture linked board")
+        }
+        assertTrue("Another Board was read: ${boardReads()}", boardReads().all { it.startsWith("/teams/$b/boards/linked-board") })
+        assertEquals(b, app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).getString("nuphos.workspace.lastTeamId", null))
+        assertNull(app.conversationLinks.value.value)
+        if (wide) return
+        compose.onNodeWithContentDescription("Back").performClick()
+        awaitText("Fixture first board")
+        compose.onNodeWithTag("boards.list").assertIsDisplayed()
+    }
+
+    @Test fun aBoardLinkWaitsForLogin() {
+        websiteEnvelope = true
+        instrumentation.runOnMainSync { setState(AuthSession.State.SignedOut(null)) }
+        launch(board("linked-board"))
+        compose.waitUntil(5_000) { app.conversationLinks.value.value != null }
+        recreate()
+        assertEquals(b, app.conversationLinks.value.value?.destination?.teamId)
+        assertEquals(emptyList<String>(), boardReads())
+        identity()
+        awaitOpenBoard("Fixture linked board")
+        assertNull(app.conversationLinks.value.value)
+    }
+
+    /** Signs in as the form does, with what the app itself runs when the identity changes. */
+    private fun signIn() {
+        instrumentation.runOnMainSync {
+            auth.onIdentityReset = originalAuth.onIdentityReset
+            auth.emailSignIn("fixture@example.com", "123456")
+        }
+        compose.waitUntil(10_000) { auth.state is AuthSession.State.SignedIn && !auth.consentBusy }
+    }
+    private fun waitingBoard() {
+        websiteEnvelope = true
+        instrumentation.runOnMainSync { setState(AuthSession.State.SignedOut(null)) }
+        launch(board("linked-board"))
+        compose.waitUntil(5_000) { app.conversationLinks.value.value != null }
+    }
+    private fun forgetAccount() {
+        app.tokenStore.clear()
+        app.tokenStore.accounts = emptyList()
+    }
+
+    @Test fun aBoardLinkSurvivesARealSignIn() {
+        waitingBoard()
+        try {
+            signIn()
+            awaitOpenBoard("Fixture linked board")
+            assertNull(app.conversationLinks.value.value)
+        } finally { forgetAccount() }
+    }
+
+    @Test fun aBoardLinkWaitsForAiConsentAfterSignIn() {
+        aiAccepted = false
+        waitingBoard()
+        try {
+            signIn()
+            awaitText("Before you use AI agents")
+            assertEquals("The link was dropped before consent", b, app.conversationLinks.value.value?.destination?.teamId)
+            assertEquals(emptyList<String>(), boardReads())
+            compose.onNodeWithText("Agree and continue").performScrollTo().performClick()
+            awaitOpenBoard("Fixture linked board")
+            assertNull(app.conversationLinks.value.value)
+        } finally { forgetAccount() }
+    }
+
+    @Test fun aWaitingBoardLinkIsNotOpenedForTheNextAccount() {
+        aiAccepted = false
+        waitingBoard()
+        try {
+            signIn()
+            assertNotNull(app.conversationLinks.value.value)
+            instrumentation.runOnMainSync { auth.addAccount() }
+            assertNull("The last account's link is still waiting", app.conversationLinks.value.value)
+            aiAccepted = true
+            signIn()
+            compose.waitUntil(10_000) { requests.any { it.url.encodedPath == "/teams" } }
+            compose.waitForIdle()
+            assertEquals(emptyList<String>(), boardReads())
+        } finally { forgetAccount() }
+    }
+
+    @Test fun openingABoardTakesTheFailureNoticeAway() {
+        websiteEnvelope = true
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        warm(board("linked-board", "507f1f77bcf86cd799439099"))
+        awaitText(app.getString(R.string.boards_board_failed))
+        warm(board("linked-board"))
+        awaitOpenBoard("Fixture linked board")
+        compose.waitForIdle()
+        assertEquals("The failure notice is still over the Board", 0,
+            compose.onAllNodesWithText(app.getString(R.string.boards_board_failed)).fetchSemanticsNodes().size)
+    }
+
+    @Test fun aBoardOfAnotherTeamOrADeletedOneSaysSo() {
+        websiteEnvelope = true
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        warm(board("linked-board", "507f1f77bcf86cd799439099"))
+        awaitText(app.getString(R.string.boards_board_failed))
+        assertEquals("A Board outside the account's teams was read", emptyList<String>(), boardReads())
+        assertEquals(a, app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).getString("nuphos.workspace.lastTeamId", null))
+        compose.onNodeWithText(app.getString(R.string.shell_ok)).performClick()
+        awaitText("Fixture content: fixture-chat")
+        warm(board("deleted-board"))
+        awaitOpenBoard(app.getString(R.string.boards_deleted))
+        assertNull(app.conversationLinks.value.value)
     }
 
     @Test fun invalidWebsiteEnvelopeCannotHijackOAuthOrReadContent() {
