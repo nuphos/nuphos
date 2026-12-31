@@ -17,6 +17,8 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
   [/./, /^\/auth\/mfa(\/|$)/],
   [/./, /^\/auth\/device\/approve\/?$/],
   [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
+  // Names a program the computer runs as its owner.
+  [/^PUT$/, /^\/agent\/devices\/[^/]+\/agents\/custom\/?$/],
 ]
 
 /**

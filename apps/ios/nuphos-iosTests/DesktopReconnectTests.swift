@@ -47,18 +47,7 @@ import UIKit
 
     /// A `computer` card connects without opening first, so the reason comes with the refused handshake.
     @Test func saysWhyTheHandshakeWasRefused() async throws {
-        let listener = try NWListener(using: .tcp, on: .any)
-        let ready = DispatchSemaphore(value: 0)
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
-        listener.newConnectionHandler = { connection in
-            connection.start(queue: .global())
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { _, _, _, _ in
-                let answer = "HTTP/1.1 409 Conflict\r\nX-Nuphos-Refusal: It%E2%80%99s%20off.\r\nContent-Length: 0\r\n\r\n"
-                connection.send(content: Data(answer.utf8), completion: .idempotent)
-            }
-        }
-        listener.start(queue: .global())
-        ready.wait()
+        let listener = try refusing("409 Conflict\r\nX-Nuphos-Refusal: It%E2%80%99s%20off.")
         defer { listener.cancel() }
         NuphosAPI.rememberOrigin("http://127.0.0.1:\(listener.port!.rawValue)", token: "refused-card")
         let session = DesktopSession(teamId: "t", sessionId: "s", token: "refused-card", display: 0, device: "d")
@@ -177,6 +166,22 @@ import UIKit
             try await Task.sleep(for: .milliseconds(50))
         }
     }
+}
+
+/// A server that answers every connection with this status and these headers, and takes one request on each.
+nonisolated func refusing(_ answer: String) throws -> NWListener {
+    let listener = try NWListener(using: .tcp, on: .any)
+    let ready = DispatchSemaphore(value: 0)
+    listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+    listener.newConnectionHandler = { connection in
+        connection.start(queue: .global())
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { _, _, _, _ in
+            connection.send(content: Data("HTTP/1.1 \(answer)\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".utf8), completion: .idempotent)
+        }
+    }
+    listener.start(queue: .global())
+    ready.wait()
+    return listener
 }
 
 /// The open request (`POST …/runtime-desktop/<session>`), answered with the next status in turn.

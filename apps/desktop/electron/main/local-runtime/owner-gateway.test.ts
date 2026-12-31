@@ -6,15 +6,20 @@ import { test } from 'node:test'
 
 import { deleteAgentCredentials } from './agent-credentials.ts'
 import { prepareAgentHome } from './agent-home.ts'
+import { withHostProvider } from './host-provider.ts'
 import { withOwnerGateway } from './owner-gateway.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 
 /** A terminal ~/.claude with `env`, a Nuphos user dir, and deps recording what each start gets. */
-function setup(t: { after: (fn: () => void) => void }, env: Record<string, string>) {
+function setup(
+  t: { after: (fn: () => void) => void },
+  env: Record<string, string>,
+  ownerEnv: NodeJS.ProcessEnv = {},
+) {
   const dir = mkdtempSync(path.join(tmpdir(), 'owner-gateway-'))
   const terminal = path.join(dir, '.claude')
-  const owner = { HOME: dir }
+  const owner = { ...ownerEnv, HOME: dir }
   const userDir = path.join(dir, 'user')
   const started: (Record<string, string> | undefined)[] = []
   const settings = path.join(terminal, 'settings.json')
@@ -26,14 +31,15 @@ function setup(t: { after: (fn: () => void) => void }, env: Record<string, strin
       onExit: () => {},
     }),
   } as unknown as LocalRuntimeControllerDeps
-  const deps = withOwnerGateway(base, owner)
+  // As `nuphos agent` wraps them; without provider variables the host provider adds nothing.
+  const deps = withHostProvider(owner, withOwnerGateway(base, owner), () => {})
 
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   mkdirSync(terminal)
   writeFileSync(settings, JSON.stringify({ hooks: {}, env }))
   const home = prepareAgentHome('claude-code', userDir, path.join(dir, 'ws'), owner) as string
   const start = (provider = 'claude-code') =>
-    deps.createProcess().start({ provider, agentHome: home } as never)
+    deps.createProcess().start({ provider, agentHome: home, env: {} } as never)
   const probe = () => deps.probeCli('claude-code', {}, home)
 
   return { dir, home, settings, started, start, probe }
@@ -54,6 +60,41 @@ test('the terminal’s gateway reaches the agent as process env and is never wri
     readFileSync(path.join(f.home, 'settings.json'), 'utf8'),
     /ANTHROPIC|http:\/\/gw/u,
   )
+})
+
+test('an account token’s environment is never mixed with a terminal gateway or an own key', async (t) => {
+  const account = {
+    CLAUDE_CODE_OAUTH_TOKEN: 'account',
+    ANTHROPIC_BASE_URL: 'http://env',
+    ANTHROPIC_MODEL: 'env-model',
+  }
+  const signedIn = { installed: true, path: '/bin/claude', loggedIn: true }
+
+  // Without a terminal gateway the environment is used, whole.
+  const alone = setup(t, {}, account)
+
+  await alone.start()
+  assert.deepEqual(alone.started[0], account)
+  assert.deepEqual(await alone.probe(), { ...signedIn, customProvider: 'env' })
+
+  // The terminal's, with or without an address of its own, is used whole and not named an account.
+  for (const terminal of [gw, { ANTHROPIC_AUTH_TOKEN: 'old' }]) {
+    const f = setup(t, terminal, account)
+
+    await f.start()
+    assert.deepEqual(f.started[0], terminal)
+    assert.deepEqual(await f.probe(), signedIn)
+  }
+
+  // A key typed in Nuphos is read from the agent's own settings, so nothing is added to it.
+  const typed = setup(t, gw, account)
+
+  writeFileSync(
+    path.join(typed.home, 'settings.json'),
+    JSON.stringify({ env: { ANTHROPIC_API_KEY: 'sk-ant-typed' } }),
+  )
+  await typed.start()
+  assert.equal(typed.started[0], undefined)
 })
 
 test('a rotated or removed terminal token is followed at the next start', async (t) => {

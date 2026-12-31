@@ -37,17 +37,27 @@ afterEach(() => {
 })
 
 async function setup(
-  options: { reply?: boolean; exec?: boolean; member?: boolean; terminal?: boolean } = {},
+  options: {
+    reply?: boolean
+    exec?: boolean
+    member?: boolean
+    terminal?: boolean
+    sealedTools?: boolean
+  } = {},
 ) {
   const bus = createLocalTunnelBus()
   const presence = createMemoryPresenceStore()
   const commands: string[] = []
+  const opened: unknown[] = []
   const tunnel = await attachRuntimeTunnel(
     'u1',
     'd1',
     {
       send: (frame) => {
-        if (frame.t === 'open') tunnel.receive(JSON.stringify({ t: 'opened', s: frame.s }))
+        if (frame.t === 'open') {
+          opened.push(frame.e2e)
+          tunnel.receive(JSON.stringify({ t: 'opened', s: frame.s }))
+        }
         if (frame.t === 'data') {
           commands.push(frame.d)
           if (options.reply !== false)
@@ -73,13 +83,14 @@ async function setup(
         agents: {},
         localExec: options.exec !== false,
         localTerminal: options.terminal === true,
+        sealedTools: options.sealedTools,
       },
     }),
   )
   tunnel.receive(JSON.stringify({ t: 'pong' }))
   await Promise.resolve()
 
-  return { bus, presence, commands, tunnel }
+  return { bus, presence, commands, opened, tunnel }
 }
 
 test('dispatches and returns the result through the shared tunnel without any local agent', async () => {
@@ -102,6 +113,22 @@ test('offline and old clients without exec capability fail immediately', async (
     await dispatchLocalExec('u1', 'offline', 'echo ok', { teamId: 't1', access, deps }),
   ).toEqual({ status: 'device_disconnected' })
   expect(deps.commands).toEqual([])
+})
+
+test('a sealed command reaches only a computer that can open it, with its conversation', async () => {
+  const e2e = { teamId: 't1', conversationId: 'c1' }
+  const old = await setup()
+
+  expect(
+    await dispatchLocalExec('u1', 'd1', 'sealed', { teamId: 't1', access, deps: old, e2e }),
+  ).toEqual({ status: 'unsupported' })
+  expect([old.opened, old.commands]).toEqual([[], []])
+  const deps = await setup({ sealedTools: true })
+
+  expect(
+    await dispatchLocalExec('u1', 'd1', 'sealed', { teamId: 't1', access, deps, e2e }),
+  ).toMatchObject({ status: 'ok' })
+  expect([deps.opened, deps.commands]).toEqual([[e2e], ['sealed']])
 })
 
 test('the holder rechecks team membership before opening a command stream', async () => {

@@ -42,14 +42,27 @@ function MemberLine({
   )
 }
 
-/** Who added a Box's agent and when; mounted only for agents that have it. */
-export function AgentAddedBy({ teamId, addedBy }: { teamId: string; addedBy: MemberMark }) {
+/** Who added a computer's agent and when; mounted only for agents that have it. A Custom ACP has it
+ *  only when it came from another device. */
+export function AgentAddedBy({
+  teamId,
+  addedBy,
+  custom,
+}: {
+  teamId: string
+  addedBy: MemberMark
+  custom: boolean
+}) {
+  const time = relativeTimeFromNow(addedBy.at)
+
   return (
     <MemberLine
       teamId={teamId}
       mark={addedBy}
       text={(name) =>
-        t('Added by {name} · {time}', { name, time: relativeTimeFromNow(addedBy.at) })
+        custom
+          ? t('Set by {name} from another device · {time}', { name, time })
+          : t('Added by {name} · {time}', { name, time })
       }
     />
   )

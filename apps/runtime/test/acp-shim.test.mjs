@@ -81,7 +81,7 @@ async function withShim(provider, run, agentScript = FAKE_AGENT, readOpenCodeRef
           ...(handoff ? ['pipe'] : []),
         ],
       })
-      children.push({ command, child })
+      children.push({ command, child, env })
       return child
     },
     onExit: (code) => exits.push(code),
@@ -228,10 +228,7 @@ test('a failed OpenCode session call says what OpenCode logged', async (t) => {
       assert.equal(withUrl.error.message, `Internal error: OpenCode service failure: ${masked}`)
       assert.deepEqual(
         written.filter((chunk) => /OpenCode|timestamp=|made-up/u.test(chunk)),
-        [
-          'acp-shim: OpenCode error: SQLiteError: no "session" today\n',
-          `acp-shim: OpenCode error: ${masked}\n`,
-        ],
+        ['acp-shim: OpenCode error: SQLiteError\n', 'acp-shim: OpenCode error: APIError\n'],
       )
     },
     agent,
@@ -747,6 +744,43 @@ test("custom runs the owner's program with its arguments, and the instructions l
   )
 })
 
+test("custom gives the owner's variables to the program alone, over its own", async () => {
+  const own = {
+    MY_KEY: 'k',
+    HOME: '/srv/agent',
+    NODE_OPTIONS: '--max-old-space-size=64',
+    GATEWAY_LISTEN: '0.0.0.0:1',
+    // Names the shim starts the program by: they are the program's to see, never its own.
+    NUPHOS_AGENT_EXECUTABLE: '/opt/other',
+    NUPHOS_AGENT_ARGS: '["--other"]',
+  }
+  const runtimeEnv = {
+    NUPHOS_AGENT_EXECUTABLE: '/opt/my-agent/bin/agent',
+    NUPHOS_AGENT_ARGS: '["--acp"]',
+    NUPHOS_AGENT_ENV: JSON.stringify(own),
+  }
+
+  await withShim(
+    'custom',
+    async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      assert.equal(children.length, 2)
+      for (const { command, env } of children) {
+        assert.deepEqual(command, ['/opt/my-agent/bin/agent', '--acp'])
+        assert.deepEqual({ ...env, ...own }, env)
+        assert.equal('NUPHOS_AGENT_ENV' in env, false)
+      }
+    },
+    undefined,
+    undefined,
+    { runtimeEnv },
+  )
+  // Nothing of it reached this process, which runs under the runtime's own.
+  assert.equal(runtimeEnv.NODE_OPTIONS, undefined)
+  assert.equal(runtimeEnv.GATEWAY_LISTEN, undefined)
+})
+
 test('custom ignores arguments that are not a JSON array of strings', async () => {
   await withShim(
     'custom',
@@ -1116,6 +1150,34 @@ test('dsh opens the session once more without the MCP server that failed, and na
     },
     FAILING_MCP_AGENT,
   )
+})
+
+test('OpenCode 2.x is told the session’s bridged MCP servers before it starts', async () => {
+  const check = async ({ call }) => {
+    await call('initialize', { protocolVersion: 1 })
+    const { seen } = (
+      await call('session/load', {
+        ...session('Be Nuphos.'),
+        sessionId: 's1',
+        mcpServers: [
+          {
+            type: 'http',
+            name: 'notes',
+            url: 'http://127.0.0.1:1/mcp',
+            headers: [{ name: 'Authorization', value: 'Bearer token' }],
+          },
+        ],
+      })
+    ).result
+    const [[, { servers }]] = JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).plugin
+    assert.equal(servers.notes.type, 'local')
+    assert.equal(servers.notes.command.at(-1), 'http://127.0.0.1:1/mcp')
+    assert.equal(servers.notes.environment.OPENAB_CREDENTIALS_DIR, '/credentials')
+  }
+  await withShim('opencode', check, undefined, undefined, {
+    runtimeEnv: { OPENAB_CREDENTIALS_DIR: '/credentials' },
+    readOpenCodeConfig: async () => ({ asksByPlugin: true }),
+  })
 })
 
 // A proxy moves the probe to node:http; a server on this computer is still reached directly.
@@ -2999,10 +3061,7 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
       assert.equal(first.retryMessage, message)
       const retries = logged.filter((line) => line.startsWith('model request retry: '))
       assert.equal(retries.length, 3)
-      assert.equal(
-        JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry.message,
-        'Rate limited for key [redacted]',
-      )
+      assert.deepEqual(JSON.parse(retries[0].slice(retries[0].indexOf('{'))).retry, { attempt: 1 })
       assert.ok(first.promptToFirstEventMs >= 100)
       assert.equal(first.promptToFirstToolCallMs, undefined)
       assert.equal(end.model, 'provider/model-b')
@@ -3026,12 +3085,10 @@ test('an OpenCode turn reports its model, retries and where its time went, befor
   )
 })
 
-test('a long OpenCode error reaches the turn timing whole, and the log stays short', async () => {
+test('a long OpenCode error reaches the turn timing whole, and no message reaches the log', async () => {
   const failed = 'Provider said no. '.repeat(40).trim()
-  // A made-up key that crosses the 300th character, with too little of it before that point
-  // to be recognised if the text were cut first.
-  const madeUp = `sk-${'Zq'.repeat(20)}`
-  const retried = `${'Rate limited. '.repeat(21)}${madeUp} ${'Rate limited. '.repeat(20)}`.trim()
+  // A made-up token.
+  const retried = `${'Rate limited. '.repeat(40)}key ghp_${'Zq'.repeat(18)}`
   const reported = 'Bad gateway. '.repeat(40).trim()
   const agent = TIMED_AGENT.replace(
     "result: { stopReason: 'end_turn' }",
@@ -3064,9 +3121,13 @@ test('a long OpenCode error reaches the turn timing whole, and the log stays sho
       assert.equal(ends()[1].error.message, failed)
       const logged = lines.filter((line) => line.startsWith('model request'))
       assert.equal(logged.length, 2)
-      for (const line of logged) assert.ok(line.length < 450, line)
-      for (const line of logged) assert.doesNotMatch(line, /sk-|Zq/)
-      assert.match(logged[0], /Rate limited\. \[redac/)
+      assert.deepEqual(
+        logged.map((line) => JSON.parse(line.slice(line.indexOf('{')))),
+        [
+          { session: 's1', model: 'provider/model-a', retry: { attempt: 1 } },
+          { session: 's1', model: 'provider/model-a', error: { name: 'APIError' } },
+        ],
+      )
     },
     agent,
     undefined,

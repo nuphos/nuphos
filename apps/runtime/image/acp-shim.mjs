@@ -93,6 +93,17 @@ function customArgs(json) {
   }
 }
 
+/** The owner's variables for the program, a JSON object. Only its own process gets them, last of
+ *  all: a name such as NODE_OPTIONS or HOME then means what the owner wrote, and nothing else runs with it. */
+function customEnv(json) {
+  try {
+    const env = Object.entries(JSON.parse(json ?? '{}') ?? {})
+    return Object.fromEntries(env.filter(([, value]) => typeof value === 'string'))
+  } catch {
+    return {}
+  }
+}
+
 // The name Grok or Oh My Pi has for our `nuphos-tools` server, new at every open: a server in the
 // user's own configuration can take the place of one with a name it knows.
 let nuphosTools
@@ -282,7 +293,7 @@ export const PROVIDERS = {
     boundTo: (session, opened, cwd) =>
       JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', opened, cwd]),
     // The rules that ask are written after the person's, so those are read first.
-    prepare: async (env, { runtimeEnv, session, mcpServers, cwd, readConfig }) => {
+    prepare: async (env, { runtimeEnv, session, mcpServers, servers, cwd, readConfig }) => {
       const theirs = await readConfig(
         env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
         { ...env, OPENCODE_CONFIG_CONTENT: runtimeEnv.OPENCODE_CONFIG_CONTENT ?? '' },
@@ -290,7 +301,7 @@ export const PROVIDERS = {
       )
       if (!theirs) return env
       const hidden = session?.NUPHOS_HIDDEN_SKILLS
-      return { ...env, ...openCodePermissions(runtimeEnv, hidden, mcpServers, theirs) }
+      return { ...env, ...openCodePermissions(runtimeEnv, hidden, mcpServers, theirs, servers) }
     },
     // OpenCode keeps its login (auth.json) and its sessions in XDG_DATA_HOME/opencode,
     // and provider settings such as Bedrock's region in XDG_CONFIG_HOME/opencode. Only
@@ -306,9 +317,10 @@ export const PROVIDERS = {
     // Its `initialize` answer is kept, so only the session's own process starts: see
     // openCodeInitializeCache.
     cachedInitialize: true,
-    // OpenCode connects a session's MCP servers before it opens the session. 2.x connects them
-    // one at a time, so each one that never answers holds the session about 30 s more; 1.x is
-    // held about 60 s however many there are. See silentMcpServers.
+    // OpenCode connects a session's MCP servers before it opens the session. 2.x connects the HTTP
+    // ones one at a time, so each one that never answers holds the session about 30 s more (its
+    // plugin, opencode-mcp-ask, starts the others together); 1.x is held about 60 s however many
+    // there are. See silentMcpServers.
     probeMcp: true,
   },
   hermes: {
@@ -442,6 +454,7 @@ export const PROVIDERS = {
     // The program the computer's owner named (NUPHOS_AGENT_EXECUTABLE) and its arguments, a JSON array.
     command: (env) => ['custom-agent', ...customArgs(env.NUPHOS_AGENT_ARGS)],
     home: () => ({}),
+    childEnv: ({ NUPHOS_AGENT_ENV: own, ...env }) => ({ ...env, ...customEnv(own) }),
     instruct: null,
     serialPrompts: true,
   },
@@ -1028,8 +1041,9 @@ export function runShim({
             if (seen.retry.message) timing.retryMessage = seen.retry.message
           }
           if (seen.error) timing.error = seen.error
-          const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
-            typeof value === 'string' ? redactKeys(value).slice(0, 300) : value,
+          // No provider message in this log: the turn timing carries it to the backend.
+          const line = JSON.stringify({ session, model: timing.model, ...seen }, (key, value) =>
+            key === 'message' ? undefined : value,
           )
           log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
@@ -1102,7 +1116,8 @@ export function runShim({
       // It prints its whole log for this; only the extracted cause is passed on.
       const cause = openCodeLoggedCause(line)
       if (!cause) return
-      log(`OpenCode error: ${cause}`)
+      // Only the error's name in the log; the reply carries the cause.
+      log(`OpenCode error: ${cause.split(':', 1)[0]}`)
       logged = { cause, at: Date.now() }
     })
   const start = async (env, failedStarts = 0) => {
@@ -1141,7 +1156,7 @@ export function runShim({
             NODE_OPTIONS: [env.NODE_OPTIONS, `--import ${ADOPT_PRELOAD}`].filter(Boolean).join(' '),
             NUPHOS_ADOPT_FD: '3',
           }
-        : env,
+        : (spec.childEnv?.(env) ?? env),
       warm,
       folder,
     )
@@ -1610,6 +1625,7 @@ export function runShim({
         ? agentEnv(provider, context, runtimeEnv, opened)
         : undefined
     const cwd = message.params?.cwd
+    const servers = nuphosBridgeMcpServers(message.params?.mcpServers ?? [], runtimeEnv)
     const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env, opened, cwd) ?? ''}`
     if (env && (spawnEnv || bound !== boundHome)) {
       // The agent runs under the runtime's own env (a warmed one under the pool's), or
@@ -1622,6 +1638,7 @@ export function runShim({
             runtimeEnv,
             session: context?.env,
             mcpServers: opened.mcpServers,
+            servers,
             cwd,
             readConfig: readOpenCodeConfig,
           })
@@ -1642,7 +1659,7 @@ export function runShim({
     const params = {
       ...message.params,
       _meta: meta,
-      mcpServers: nuphosBridgeMcpServers(message.params?.mcpServers ?? [], runtimeEnv),
+      mcpServers: servers,
     }
     const problem = await nuphosToolsProblem(params.mcpServers)
     if (problem)

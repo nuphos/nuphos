@@ -19,6 +19,7 @@ struct InboxQuestionView: View {
     @Environment(AuthSession.self) private var auth
     /// "Other…" may be dictated here: a chat has its composer's microphone, the Inbox has none.
     @State private var voice = VoiceInput()
+    @State private var opening: OpeningEntity?
 
     init(inbox: OpenQuestions, question: BotQuestion) {
         self.inbox = inbox
@@ -107,6 +108,7 @@ struct InboxQuestionView: View {
         }
         .animation(.snappy, value: form.asksReason)
         .voiceInputFailures(voice, teamId: inbox.teamId)
+        .opensEntity($opening, questions: inbox, inInbox: true, onOpenTask: open(task:), onLink: open(link:))
         // The take's box closed, as another option was picked: its words have nowhere to go.
         .onChange(of: form.other) { _, other in if !other[voice.field] { voice.cancel() } }
         .onDisappear(perform: voice.cancel)
@@ -213,9 +215,14 @@ struct InboxQuestionView: View {
         Task { await inbox.answer(question, with: answer, inInbox: true) }
     }
 
-    /// Nuphos pages open in the app, as a conversation's links do; anything else leaves.
+    /// Nuphos pages and objects open in the app, as a conversation's links do; anything else leaves.
     private func open(link url: URL) {
-        if !PushNotifications.shared.open(url) { openURL(url) }
+        if let ref = EntityRef(url: url) { opening.follow(ref) }
+        else if !PushNotifications.shared.open(url) { openURL(url) }
+    }
+
+    private func open(task id: String) {
+        if let url = SessionLink.url(teamId: inbox.teamId, sessionId: id) { open(link: url) }
     }
 }
 

@@ -255,8 +255,9 @@ export function DesignsView({
           }}
           agentAction={{
             label: t('Sketch my screens for me'),
-            prompt:
+            prompt: t(
               'Use the design-canvas skill to create a design for this product: look at the codebase or ask me what we are building, then lay out the main screens as frames on one page with the flow between them.',
+            ),
           }}
           onOpenAgentChat={onOpenAgentChat}
         />

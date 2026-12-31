@@ -18,7 +18,7 @@ export type Draft = {
 
 // Mirrors `MCP_SERVER_NAME_PATTERN` and the reserved names in the backend's lib/mcp/team-servers.ts.
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
-const OWN_SERVER_NAME = /^nuphos([-_]*(credentials|tools)([-_].*)?)?$/i
+const OWN_SERVER_NAME = /^nuphos([-_]*(credentials|tools|desktop)([-_].*)?)?$/i
 
 /** Why the backend would refuse this name, unless it is the one saved; an empty one is left to Save. */
 export function serverNameProblem(raw: string, saved?: string): 'invalid' | 'reserved' | null {

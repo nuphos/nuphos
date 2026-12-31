@@ -165,6 +165,7 @@ export function MachineLine({
 
 /** Add an agent to a machine, or sign in one it already has. */
 export function NewAgentMenu({
+  teamId,
   device,
   agents,
   busy,
@@ -172,6 +173,7 @@ export function NewAgentMenu({
   onAdd,
   text = false,
 }: {
+  teamId: string
   device: AgentDevice
   agents: RuntimeInstance[]
   busy: boolean
@@ -182,8 +184,10 @@ export function NewAgentMenu({
   text?: boolean
 }) {
   const [customOpen, setCustomOpen] = useState(false)
+  // A computer runs one, set by its owner alone. From another computer it is only added.
+  const custom =
+    here || (device.access === 'owner' && !agents.some(({ provider }) => provider === 'custom'))
 
-  // The custom ACP program is saved on this computer only, so only its own Desktop sets it.
   return (
     <>
       <Menu>
@@ -217,7 +221,7 @@ export function NewAgentMenu({
               </MenuItem>
             )
           })}
-          {here && (
+          {custom && (
             <MenuItem
               icon={<AgentProviderIcon provider="custom" className="h-4 w-4" />}
               onClick={() => setCustomOpen(true)}
@@ -227,7 +231,12 @@ export function NewAgentMenu({
           )}
         </MenuContent>
       </Menu>
-      {customOpen && <CustomAgentDialog onClose={() => setCustomOpen(false)} />}
+      {customOpen && (
+        <CustomAgentDialog
+          other={here ? undefined : { device, teamId }}
+          onClose={() => setCustomOpen(false)}
+        />
+      )}
     </>
   )
 }

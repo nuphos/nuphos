@@ -176,5 +176,6 @@
     <string name="shell_two_factor_recovery_body">输入你在开启双重验证时保存的任一恢复码。</string>
     <string name="shell_step_up_title">确认是你本人</string>
     <string name="shell_step_up_body">请输入验证器 App 中的验证码以继续。</string>
+    <string name="shell_step_up_email_body">此操作需要近期登录过。请输入发送到 %1$s 的 6 位数验证码。</string>
     <string name="shell_step_up_continue">继续</string>
 </resources>
