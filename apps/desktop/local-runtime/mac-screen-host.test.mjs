@@ -251,7 +251,7 @@ test(
 )
 
 test(
-  'the screen host keeps the display awake while anybody watches, and only then',
+  'the screen host keeps the display awake while somebody watches a locked Mac, and only then',
   { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
   () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
@@ -263,6 +263,13 @@ test(
         'import Foundation',
         'import IOKit.pwr_mgt',
         source.slice(source.indexOf('let idle: Double'), source.indexOf('viewerCount(0)')),
+        'nonisolated(unsafe) var locked = false',
+        'func screenIsLocked() -> Bool { locked }',
+        source.slice(
+          source.indexOf('nonisolated(unsafe) var displayAwake'),
+          source.indexOf('lockWatch.activate()'),
+        ),
+        'lockWatch.activate()',
         // What macOS itself says this process holds.
         'func held() -> Int {',
         '    var all: Unmanaged<CFDictionary>?',
@@ -272,9 +279,11 @@ test(
         '}',
         'Thread.detachNewThread {',
         '    var seen: [Int] = []',
-        // The host starts, two viewers come, both go, and one comes back.
-        '    for change in [0, +1, +1, -1, -1, +1] {',
+        // Locked with nobody there; a viewer comes; unlocked; locked again; the viewer goes.
+        '    for (change, lock) in [(0, true), (+1, true), (0, false), (0, true), (-1, true)] {',
         '        viewerCount(change)',
+        '        DispatchQueue.main.sync { locked = lock }',
+        '        sleep(3)',
         '        DispatchQueue.main.sync { seen.append(held()) }',
         '    }',
         '    print(seen)',
@@ -286,7 +295,7 @@ test(
     execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'awake'), program], { stdio: 'inherit' })
     assert.equal(
       execFileSync(path.join(dir, 'awake'), { encoding: 'utf8' }).trim(),
-      '[0, 1, 1, 1, 0, 1]',
+      '[0, 1, 0, 1, 0]',
     )
   },
 )

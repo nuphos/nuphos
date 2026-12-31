@@ -1040,28 +1040,40 @@ print("listening on \(socketPath)")
 let idle: Double = 60
 nonisolated(unsafe) var viewers = 0
 nonisolated(unsafe) var idleExit: DispatchWorkItem?
-/// Held while anybody watches: a display that goes to sleep is no longer there to capture.
-nonisolated(unsafe) var displayAwake: IOPMAssertionID = 0
 
 func viewerCount(_ change: Int) {
     DispatchQueue.main.async {
         viewers += change
         idleExit?.cancel()
-        guard viewers == 0 else {
-            if displayAwake == 0 {
-                IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                            "Somebody is watching this Mac's screen" as CFString, &displayAwake)
-            }
-            return
-        }
-        IOPMAssertionRelease(displayAwake)
-        displayAwake = 0
+        guard viewers == 0 else { return }
         let item = DispatchWorkItem { exit(0) }
         idleExit = item
         DispatchQueue.main.asyncAfter(deadline: .now() + idle, execute: item)
     }
 }
 viewerCount(0)
+
+func screenIsLocked() -> Bool {
+    (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+}
+
+// A locked Mac turns its display off after seconds, and there is nothing left to capture. So the
+// display stays awake while somebody watches a locked Mac; an unlocked one keeps its own timer.
+nonisolated(unsafe) var displayAwake: IOPMAssertionID = 0
+let lockWatch = DispatchSource.makeTimerSource(queue: .main)
+lockWatch.schedule(deadline: .now(), repeating: 1)
+lockWatch.setEventHandler {
+    let wanted = viewers > 0 && screenIsLocked()
+    guard wanted != (displayAwake != 0) else { return }
+    if wanted {
+        IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                    "Somebody is watching this locked Mac's screen" as CFString, &displayAwake)
+    } else {
+        IOPMAssertionRelease(displayAwake)
+        displayAwake = 0
+    }
+}
+lockWatch.activate()
 
 Thread.detachNewThread {
     while true {
@@ -1077,7 +1089,7 @@ Thread.detachNewThread {
         Task {
             do {
                 let display = try await awakeDisplay(wake: {
-                    // What a key press does, and as little: once nobody watches, the display sleeps again on its own timer.
+                    // What a key press does, and as little: the display sleeps again on its own timer.
                     var activity: IOPMAssertionID = 0
                     IOPMAssertionDeclareUserActivity("A viewer opened this Mac's screen" as CFString, kIOPMUserActiveLocal, &activity)
                 }, find: {
