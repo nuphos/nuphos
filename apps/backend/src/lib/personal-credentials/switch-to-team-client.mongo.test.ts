@@ -18,6 +18,7 @@ import { composioWebhookRoutes } from '@/routes/webhooks-composio'
 import {
   claimPersonalCredential,
   listPersonalCredentials,
+  ownPersonalCredentialOptions,
   stagePersonalCredentialOAuth,
   startPersonalCredentialOAuth,
   teamCredentialFor,
@@ -254,6 +255,44 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
       await expectDeleted([binding.connectedAccountId])
     },
   )
+
+  test('agents are offered an account once while a Trigger keeps its Composio connection', async () => {
+    const before = await connect('ada@example.com')
+
+    await watch(true)
+    await addTeamClient()
+    const { id } = await connect('ada@example.com')
+    const gmail = { provider: 'gmail', login: 'ada@example.com' }
+    const unnamed = (viaComposio: boolean) =>
+      teamCredentialFor(userId, 'gmail', teamId, undefined, viaComposio)
+
+    // The member sees both, so they can disconnect either; an agent sees the team client's.
+    expect(await logins()).toEqual(['ada@example.com', 'ada@example.com'])
+    expect(await ownPersonalCredentialOptions(userId, teamId)).toEqual([
+      { ...gmail, id, status: 'connected' },
+    ] as never)
+    expect(await unnamed(true)).toBeNull()
+
+    // The same holds when that connection has to be reconnected.
+    await personalCredentials().updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { reconnectRequiredAt: new Date() } },
+    )
+    expect(await ownPersonalCredentialOptions(userId, teamId)).toEqual([
+      { ...gmail, id, status: 'reconnect_required' },
+    ] as never)
+    expect(await unnamed(false)).toBeNull()
+    expect(await unnamed(true)).toBeNull()
+
+    // Naming the kept connection still reaches it, and another Composio account is unaffected.
+    const named = await teamCredentialFor(userId, 'gmail', teamId, before.id, true)
+
+    expect(named?._id.toHexString()).toBe(before.id)
+    const other = { ...named!, _id: new ObjectId(), login: 'bob@example.com' }
+
+    await personalCredentials().insertOne({ ...other, providerUserId: 'ca_bob' })
+    expect((await unnamed(true))?.login).toBe('bob@example.com')
+  })
 
   test('the replaced connection is deleted even when removing a second one fails', async () => {
     await connect('ada@example.com')

@@ -12,9 +12,21 @@ export const accountRequired = (docs: PersonalCredential[]) =>
   )
 
 /**
+ * One team's connections without the Composio ones whose account is also connected through the
+ * team's client: such a connection is kept only for the Triggers made with it.
+ */
+export function withoutKeptForTriggers<
+  T extends Pick<PersonalCredential, 'provider' | 'login' | 'composioAccountId'>,
+>(docs: T[]): T[] {
+  const keyOf = (doc: T) => `${doc.provider} ${doc.login}`
+  const direct = new Set(docs.filter((doc) => !doc.composioAccountId).map(keyOf))
+
+  return docs.filter((doc) => !doc.composioAccountId || !direct.has(keyOf(doc)))
+}
+
+/**
  * The account `connectionId` names, or the one allowed account; an account that needs reconnecting
- * is only chosen by name. A Composio connection kept for a Trigger gives way to the same account
- * connected through the team's client. Several and none named is a 409.
+ * is only chosen by name. Several and none named is a 409.
  */
 export function chooseCredential(
   docs: PersonalCredential[],
@@ -34,10 +46,8 @@ export function chooseCredential(
     return named
   }
   const live = docs.filter((doc) => !doc.reconnectRequiredAt)
-  const direct = new Set(live.filter((doc) => !doc.composioAccountId).map((doc) => doc.login))
-  const accounts = live.filter((doc) => !doc.composioAccountId || !direct.has(doc.login))
 
-  if (accounts.length > 1) throw accountRequired(accounts)
+  if (live.length > 1) throw accountRequired(live)
 
-  return accounts[0] ?? null
+  return live[0] ?? null
 }

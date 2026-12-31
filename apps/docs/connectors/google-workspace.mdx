@@ -98,6 +98,9 @@ issued it. Adding a client when your team had none keeps existing Composio
 connections; members move to your client the next time they reconnect. That replaces the
 Composio connection of the same Google account. If one of the member's Triggers uses that
 connection, it stays connected so the Trigger keeps working, and everything else uses your client.
+The account is then listed twice in **Connectors**. Disconnecting the connection the Trigger uses
+pauses the Trigger. Deleting the Trigger doesn't remove the old connection: it goes away the next
+time the member reconnects that account, or when they disconnect it.
 
 Each member's access is revoked at Google before the client changes. If Google
 can't confirm a revocation, for example during an outage, the change fails
