@@ -318,6 +318,7 @@ fun HomeRoute(
             val team = agentStore.teams.firstOrNull { it.id == board.teamId }
             if (team == null) boardLinkFailed = true
             else {
+                boardLinkFailed = false
                 agentStore.select(team)
                 nav.openBoard(board.boardId)
             }
