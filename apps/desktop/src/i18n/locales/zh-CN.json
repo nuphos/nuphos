@@ -2547,7 +2547,7 @@
   "Its owner can always use it.": "所有者始终可以使用。",
   "Its owner can see this work.": "所有者能看到这项工作。",
   "Its runtimes are available again.": "其运行环境已重新可用。",
-  "Its sign-in is no longer valid. Sign it in again, ask its owner to, or switch to another runtime.": "它的登录已失效。请重新为它登录、让它的所有者登录，或切换到另一个运行时。",
+  "Its sign-in is no longer valid. Sign it in again, ask its owner to, or switch to another runtime.": "它的登录已失效。请重新为它登录、让它的所有者登录，或切换到另一个运行环境。",
   "I’m done": "我完成了",
   "Jira site": "Jira 站点",
   "Job name": "Job 名称",

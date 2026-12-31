@@ -157,6 +157,9 @@ class ConversationTriggersFixtureDeviceTest {
         render()
         openTriggers("trigger-row-weekly")
         compose.onNodeWithText(pauseReason, substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("trigger-row-weekly").performClick()
+        compose.onNodeWithTag("trigger-title").assertTextEquals("Weekly dependency review")
+        compose.onNodeWithText(pauseReason, substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun rowOpensDetailsAndEditStartsAMessage() {

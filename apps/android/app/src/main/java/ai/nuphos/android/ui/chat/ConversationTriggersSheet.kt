@@ -163,6 +163,7 @@ private fun TriggerDetails(trigger: ConversationTrigger, onBack: () -> Unit, onE
             TriggerGroup {
                 Text(trigger.schedule, style = MaterialTheme.typography.bodyMedium)
                 nextRunLabel(trigger)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                trigger.pauseReason?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = NuphosTheme.colors.warning) }
             }
             // A viewer reads the schedule and instruction; changing a Trigger is for those who manage it, as on iOS.
             if (trigger.canManage) {

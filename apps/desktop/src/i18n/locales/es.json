@@ -2547,7 +2547,7 @@
   "Its owner can always use it.": "Su propietario siempre puede usarlo.",
   "Its owner can see this work.": "Su propietario puede ver este trabajo.",
   "Its runtimes are available again.": "Sus entornos de ejecución vuelven a estar disponibles.",
-  "Its sign-in is no longer valid. Sign it in again, ask its owner to, or switch to another runtime.": "Su inicio de sesión ya no es válido. Vuelve a iniciar su sesión, pídeselo a su propietario o cambia a otro runtime.",
+  "Its sign-in is no longer valid. Sign it in again, ask its owner to, or switch to another runtime.": "Su inicio de sesión ya no es válido. Vuelve a iniciar su sesión, pídeselo a su propietario o cambia a otro entorno de ejecución.",
   "I’m done": "Ya terminé",
   "Jira site": "Sitio de Jira",
   "Job name": "Nombre del Job",

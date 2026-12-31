@@ -110,6 +110,7 @@ struct ConversationTriggers: View {
             Section {
                 Text(trigger.schedule)
                 if let next = nextRunLabel(trigger) { Text(next).foregroundStyle(Theme.muted) }
+                if let reason = trigger.pauseReason { Text(reason).foregroundStyle(Theme.warning) }
             }
             if !readOnly && trigger.canManage == true {
                 Section {
