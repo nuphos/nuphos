@@ -281,3 +281,42 @@ test('no meter comes or goes while the pointer is on the menu, so no row moves u
   assert.deepEqual([menu.meters(STUDIO), menu.meters(OFFICE)], [['CPU96%'], []])
   await menu.done()
 })
+
+test('a first device list that arrives under the pointer adds no meter', async () => {
+  const menu = await selector()
+
+  await menu.setOpen(true)
+  await menu.pointer(true)
+  await menu.list(computer(STUDIO, [85, 45, 40]))
+  assert.deepEqual(menu.meters(), [])
+  await menu.pointer(false)
+  assert.deepEqual(menu.meters(), ['CPU85%'])
+  await menu.done()
+})
+
+test('a poll that fails under the pointer takes no meter away', async () => {
+  const menu = await selector()
+
+  await menu.setOpen(true)
+  await menu.list(computer(STUDIO, [85, 45, 40]))
+  await menu.pointer(true)
+  await menu.list(computer(STUDIO, [88, 45, 40]))
+  await menu.fail()
+  assert.deepEqual(menu.meters(), ['CPU88%'])
+  await menu.pointer(false)
+  assert.deepEqual(menu.meters(), [])
+  await menu.done()
+})
+
+test('a reading that turns stale under the pointer takes no meter away', async () => {
+  const menu = await selector()
+
+  await menu.setOpen(true)
+  await menu.list(computer(STUDIO, [85, 45, 40]))
+  await menu.pointer(true)
+  await menu.list(computer(STUDIO, [85, 45, 40], 'stale'))
+  assert.deepEqual(menu.meters(), ['CPU85%'])
+  await menu.pointer(false)
+  assert.deepEqual(menu.meters(), [])
+  await menu.done()
+})

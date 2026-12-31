@@ -201,14 +201,13 @@ export function SelectorBoxMenu({
               {current && <Check aria-label={t('Current computer')} className="h-3 w-3 shrink-0" />}
             </span>
             <QuietLine text={sharedBy} />
-            {metrics && (
-              <SelectorBoxMeters
-                metrics={metrics}
-                leftOver={metricsLeftOver}
-                held={metricsHeld}
-                diskHint={diskHint}
-              />
-            )}
+            {/* Mounted without a reading too, so one that comes or goes can be held. */}
+            <SelectorBoxMeters
+              metrics={metrics}
+              leftOver={metricsLeftOver}
+              held={metricsHeld}
+              diskHint={diskHint}
+            />
           </span>
         </span>
       </MenuSubmenuTrigger>
