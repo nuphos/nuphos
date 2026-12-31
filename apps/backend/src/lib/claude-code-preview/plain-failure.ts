@@ -4,6 +4,8 @@ import { runtimeProductStateMessage, turnFailureCause } from './openab-acp-error
 
 export const CONTEXT_TOO_LONG_MESSAGE =
   'This conversation is too long for the model. Start a new Task, or switch to a model with a larger context.'
+export const HISTORY_STARTED_OVER_MESSAGE =
+  'This conversation grew too long for the model. Your next message continues from its recent history. If this happens again, send a shorter message or switch to a model with a larger context.'
 export const MODEL_UNAVAILABLE_MESSAGE =
   "This model isn't available through the agent's current API endpoint or key. Pick another model, or check the endpoint's model list."
 export const PROVIDER_UNREACHABLE_MESSAGE =
@@ -24,6 +26,8 @@ const OPENCODE_START_COLLISION_MESSAGE =
  */
 const CONTEXT_TOO_LONG =
   /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|too large to compact/iu
+/** The agent's CLI giving up on compaction: its session cannot take another prompt. */
+const HISTORY_BEYOND_COMPACTION = /too large to compact/iu
 /**
  * How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI;
  * OpenCode Go's region block (`This model is not available in your country`, relayed by
@@ -90,6 +94,8 @@ const said = (error: unknown, pattern: RegExp) => {
 export const codexAccountLookupFailed = (error: unknown) =>
   said(error, /\bworkspace routing discovery (?:failed|timed out)\b/u)
 
+export const historyBeyondCompaction = (error: unknown) => said(error, HISTORY_BEYOND_COMPACTION)
+
 /**
  * A failure the user's own setup caused: a conversation too long for the model, a model the
  * endpoint does not serve, an agent CLI that cannot start, or a computer that cannot reach
@@ -109,6 +115,7 @@ export function userSetupFailure(error: unknown): keyof typeof USER_SETUP_MESSAG
  * The provider's own text stays in the logs.
  */
 export function plainTurnFailure(error: unknown): string | undefined {
+  if (historyBeyondCompaction(error)) return HISTORY_STARTED_OVER_MESSAGE
   const setup = userSetupFailure(error)
 
   if (setup) return USER_SETUP_MESSAGE[setup]

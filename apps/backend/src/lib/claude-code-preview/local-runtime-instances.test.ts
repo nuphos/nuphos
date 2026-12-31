@@ -74,6 +74,7 @@ const deps: LocalRuntimeCatalogDeps = {
   },
   isMember: async (userId, teamId) => userId === 'owner' && teamId === 'team',
   getPresence: async () => ({ conn: 'c1', seenAt: Date.now(), status }),
+  signInRefused: async () => new Set(),
 }
 
 describe('multiple instances of one provider', () => {

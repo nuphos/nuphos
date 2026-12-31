@@ -59,7 +59,7 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google 
   </Step>
 </Steps>
 
-一個用戶端即可涵蓋 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides。密鑰會加密儲存，之後不會再顯示。若要輪替密鑰，請替同一個用戶端儲存新的密鑰；成員會保持連接。移除用戶端或儲存不同的用戶端 ID，會中斷每位成員的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 連線，包括透過 Composio 建立的連線。監看 Composio 連線的[觸發條件](/zh-Hant/agent/triggers)會暫停。透過某個用戶端取得的授權，只能搭配簽發它的用戶端使用。如果你的團隊原本沒有用戶端，新增用戶端時會保留既有的 Composio 連線；成員下次重新連接時就會改用你的用戶端。
+一個用戶端即可涵蓋 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides。密鑰會加密儲存，之後不會再顯示。若要輪替密鑰，請替同一個用戶端儲存新的密鑰；成員會保持連接。移除用戶端或儲存不同的用戶端 ID，會中斷每位成員的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 連線，包括透過 Composio 建立的連線。監看 Composio 連線的[觸發條件](/zh-Hant/agent/triggers)會暫停。透過某個用戶端取得的授權，只能搭配簽發它的用戶端使用。如果你的團隊原本沒有用戶端，新增用戶端時會保留既有的 Composio 連線；成員下次重新連接時就會改用你的用戶端。這會取代同一個 Google 帳號的 Composio 連線。如果該成員有觸發條件正在使用這個連線，連線會保留，讓觸發條件繼續運作，其他用途則改用你的用戶端。此時該帳號會在**連接器**中列出兩次。中斷觸發條件正在使用的那個連線，會讓觸發條件暫停。刪除觸發條件不會移除舊連線：等成員下次重新連接這個帳號，或自行中斷它時，舊連線才會消失。
 
 變更用戶端之前，會先在 Google 撤銷每位成員的授權。如果 Google 無法確認撤銷（例如服務中斷時），這次變更會失敗，用戶端維持原樣，你可以再次儲存或移除來重試。如果你儲存時另一位管理員已變更了用戶端，系統會請你重新載入後再試一次。
 

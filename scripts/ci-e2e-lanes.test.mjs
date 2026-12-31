@@ -31,16 +31,16 @@ test('e2e in full mode has a group of its own', () => {
   )
 })
 
-// Nightly and the run before each release cover every shard; the merge queue and main do not run
-// e2e again.
-test('the merge queue and a push to main do not run e2e', () => {
+// Nightly and the run before each release cover every shard. A push to a pull request does not run
+// e2e; the merge queue checks that the approval's run passed instead (e2e-merge-gate.test.mjs).
+test('of the events, only an approval runs the e2e a change reaches', () => {
   const condition = job('e2e').match(/^ {4}if: (.+)$/mu)?.[1] ?? ''
 
   assert.match(
     condition,
-    /github\.event_name == 'pull_request' && needs\.changes\.outputs\.e2e == 'true'/u,
+    /github\.event_name == 'pull_request_review' && needs\.changes\.outputs\.e2e == 'true'/u,
   )
-  assert.doesNotMatch(condition, /'push'|'merge_group'/u)
+  assert.doesNotMatch(condition, /'push'|'merge_group'|'pull_request'/u)
 })
 
 // main's run saves the ESLint caches, so a merge that lands right after must not cancel it.
@@ -61,9 +61,9 @@ test('a nightly dispatch runs e2e even when it also asks for macOS', () => {
   )
 })
 
-// A pull request that reaches e2e must run it and pass. The merge queue skips e2e and must pass
-// the iOS UI gate, which only runs there.
-test('ok needs e2e and the iOS UI gate wherever they run', () => {
+// An approved pull request that reaches e2e must run it and pass. The merge queue skips e2e and
+// must pass the e2e and iOS UI gates, which only run there.
+test('ok needs e2e and the merge queue gates wherever they run', () => {
   const ok = job('ok')
   const required = ok.match(/^ {10}REQUIRED: >-\n((?: {12}.+\n)+)/mu)?.[1].replace(/\s+/gu, ' ')
   const filter = ok.match(/bad="\$\(jq -r [\s\S]+?'\n([\s\S]+?)' <<< "\$NEEDS"\)"/u)?.[1]
@@ -71,7 +71,7 @@ test('ok needs e2e and the iOS UI gate wherever they run', () => {
   assert.ok(required && filter, 'the check in ok has moved')
   assert.match(
     ok,
-    /^ {10}E2E: \$\{\{ github\.event_name == 'pull_request' && needs\.changes\.outputs\.e2e == 'true' \}\}$/mu,
+    /^ {10}E2E: \$\{\{ github\.event_name == 'pull_request_review' && needs\.changes\.outputs\.e2e == 'true' \}\}$/mu,
   )
 
   const bad = (e2e, name, result) => {
@@ -84,7 +84,7 @@ test('ok needs e2e and the iOS UI gate wherever they run', () => {
     ).trim()
   }
 
-  for (const name of ['e2e', 'ios-ui-gate']) {
+  for (const name of ['e2e', 'e2e-gate', 'ios-ui-gate']) {
     for (const result of ['failure', 'cancelled']) {
       assert.equal(bad(false, name, result), `${name}: ${result}`)
     }

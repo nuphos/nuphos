@@ -4,8 +4,8 @@ import { forgetAuthRefusal } from '@/lib/claude-code-preview/runtime-auth-refusa
 import { logError, logEvent } from '@/lib/observability'
 
 import { wakeMissedPosts } from './channel-missed-posts'
-import { sessionReleased } from './session-released'
 import { deliverWaitingAnswersOn } from './deliver-waiting-answers'
+import { sessionReleased } from './session-released'
 
 export type SettleDeps = {
   /** The conversations asking for a sign-in to this runtime. */
@@ -46,7 +46,7 @@ export async function settleSignInRequests(
   try {
     let settled = 0
 
-    await forgetAuthRefusal(teamId, runtimeId)
+    await forgetAuthRefusal(runtimeId)
 
     for (const { userId, sessionId } of await deps.asking(teamId, runtimeId)) {
       if (!(await deps.clear(sessionId, runtimeId))) continue

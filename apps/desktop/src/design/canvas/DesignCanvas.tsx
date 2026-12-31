@@ -20,18 +20,17 @@ import { CanvasChrome } from './CanvasChrome'
 import { CanvasOverlays } from './CanvasOverlays'
 import { CreateOverlay } from './CreateOverlay'
 import { edgeTypes, nodeTypes } from './flowTypes'
-import { DEFAULT_INK, downloadHtml, firstFrame } from './helpers'
+import { DEFAULT_INK, downloadFrame, firstFrame } from './helpers'
 import { useCanvasGraph } from './useCanvasGraph'
 import { useCanvasController } from './useCanvasController'
 import { useCanvasPages } from './useCanvasPages'
-import { useCanvasTools } from './useCanvasTools'
+import { useCanvasTools, usePickedTool } from './useCanvasTools'
 import { useDesignHistory } from './useDesignHistory'
 
 import type { DesignCanvasActions } from './context'
 import { isEditableTarget } from './tools'
 
-import type { Tool } from './tools'
-import type { Design, DesignFrame, DesignPage, DesignShapeKind, FramePreset } from '../schema'
+import type { Design, DesignPage, DesignShapeKind, FramePreset } from '../schema'
 
 type Props = {
   teamId: string
@@ -59,7 +58,7 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
   const { resolved: colorMode } = useTheme()
   const flow = useReactFlow()
 
-  const [tool, setTool] = useState<Tool>('select')
+  const { canEdit, tool, setTool } = usePickedTool(teamId)
   const [shape, setShape] = useState<DesignShapeKind>('rect')
   const [framePreset, setFramePreset] = useState<FramePreset>('desktop')
   const [inkColor, setInkColor] = useState(DEFAULT_INK)
@@ -81,7 +80,7 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
     onRenameRef.current = onRename
   })
 
-  const history = useDesignHistory(designRef, setDesign)
+  const history = useDesignHistory(designRef, setDesign, canEdit)
   const saveState = useDesignSync({
     teamId,
     initial,
@@ -92,12 +91,15 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
     shownName,
     busyRef,
   })
+  // Every canvas edit goes through here, and the backend refuses a Viewer's.
   const patchPage = useCallback(
-    (fn: (p: DesignPage) => DesignPage) =>
-      setDesign((d) => ({ ...d, pages: d.pages.map((p) => (p.id === pageId ? fn(p) : p)) })),
-    [pageId],
+    (fn: (p: DesignPage) => DesignPage) => {
+      if (!canEdit) return
+      setDesign((d) => ({ ...d, pages: d.pages.map((p) => (p.id === pageId ? fn(p) : p)) }))
+    },
+    [canEdit, pageId],
   )
-  const graph = useCanvasGraph({ page, patchPage, history, busyRef })
+  const graph = useCanvasGraph({ page, patchPage, history, busyRef, canEdit })
   const pages = useCanvasPages({ design, setDesign, history, pageId, setPageId })
 
   const { record } = history
@@ -137,7 +139,8 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
 
   const actions = useMemo<DesignCanvasActions>(
     () => ({
-      editingId,
+      canEdit,
+      editingId: canEdit ? editingId : null,
       interactiveId,
       updateObject,
       startEditing: setEditingId,
@@ -153,15 +156,9 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
           { record: true },
         ),
       play: setPlayFrom,
-      download: (id) => {
-        const frame = designRef.current.pages
-          .flatMap((p) => p.objects)
-          .find((o): o is DesignFrame => o.id === id && o.type === 'frame')
-
-        if (frame) downloadHtml(frame.title, frame.html)
-      },
+      download: (id) => downloadFrame(designRef.current, id),
     }),
-    [editingId, interactiveId, updateObject],
+    [canEdit, editingId, interactiveId, updateObject],
   )
 
   if (!page) return null
@@ -179,6 +176,7 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
         }}
       >
         <CanvasChrome
+          canEdit={canEdit}
           design={design}
           page={page}
           setDesign={setDesign}
@@ -232,12 +230,13 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
           }}
           onNodeContextMenu={(e, node) => {
             e.preventDefault()
+            if (!canEdit) return
             if (!graph.selectedIds.has(node.id)) graph.selectOnly([node.id])
             setMenu({ x: e.clientX, y: e.clientY, pane: false })
           }}
           onPaneContextMenu={(e) => {
             e.preventDefault()
-            setMenu({ x: e.clientX, y: e.clientY, pane: true })
+            if (canEdit) setMenu({ x: e.clientX, y: e.clientY, pane: true })
           }}
           nodesDraggable={tool === 'select'}
           nodesConnectable={tool === 'select'}

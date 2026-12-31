@@ -9,7 +9,7 @@ import { agentMessages } from '@/lib/agent/db/shared'
 import { db } from '@/lib/db'
 import { userSessions } from '@/lib/identity/sessions'
 import { users } from '@/lib/identity/shared'
-import { logError } from '@/lib/observability'
+import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
 
 import type { Collection } from 'mongodb'
@@ -101,6 +101,11 @@ async function countDay(start: Date): Promise<RegionCount[]> {
 export function startSignInRegionSweep(): () => void {
   // Only this team's administrators can read the counts.
   if (!config.signInRegionsTeamId) return () => {}
+  if (!/^[0-9a-f]{24}$/.test(config.signInRegionsTeamId)) {
+    logEvent('error', 'admin.sign_in_regions.invalid_team_id')
+
+    return () => {}
+  }
   let running = false
   const sweep = async () => {
     if (running) return

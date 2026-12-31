@@ -116,7 +116,7 @@
     <string name="composer_loading_attachments">Memuat lampiran…</string>
     <string name="composer_save_file">Simpan %1$s</string>
     <string name="composer_downloading">Mengunduh…</string>
-    <string name="composer_attachments_expired">Lampiran kedaluwarsa atau tidak tersedia</string>
+    <string name="composer_attachments_expired">File kedaluwarsa — sudah tidak tersedia.</string>
     <string name="composer_save_failed">Tidak dapat menyimpan file. Coba lagi.</string>
     <string name="composer_retry_attachments">Coba lagi lampiran</string>
     <string name="composer_no_computers_connected">Tidak ada komputer terhubung</string>

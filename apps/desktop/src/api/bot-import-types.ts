@@ -1,3 +1,6 @@
+/** The other apps a Bot can be brought over from. */
+export type BotImportSource = 'grok-bot' | 'orca'
+
 export type BotImportTarget = { teamId: string; runtimeId: string; agentRuntime: string }
 /** Where an import starts: a preview that names no runtime takes the one a new Bot would, and returns it in `target`. */
 export type BotImportStart = { teamId: string } | BotImportTarget
@@ -40,7 +43,7 @@ export type BotImportPreview = {
   avatars?: Record<string, string>
   selection?: Omit<BotImportSelection, 'scheduleActivationConfirmed'>
   manifest: {
-    source: { application: 'grok-bot' | 'nuphos-template' | 'nuphos-bot' }
+    source: { application: BotImportSource | 'nuphos-template' | 'nuphos-bot' }
     requirements?: { provider: string; required: boolean; reason: string }[]
     bots: (BotImportSetup & {
       avatar?: string

@@ -81,7 +81,7 @@ export function BotStartIntro({
           </Button>
           <Button variant="secondary" onClick={onImport}>
             <Upload className="size-4" strokeWidth={1.8} />
-            {t('Import from Grok Bot')}
+            {t('Import from another app')}
           </Button>
         </div>
       </Line>

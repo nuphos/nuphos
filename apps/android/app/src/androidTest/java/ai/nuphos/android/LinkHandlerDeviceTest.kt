@@ -71,4 +71,24 @@ class LinkHandlerDeviceTest {
         compose.runOnUiThread { outside.forEach(open) }
         assertEquals(outside, opened)
     }
+
+    /** The website hands a Board straight back to the app, so a tapped one is opened here and never reaches the browser. */
+    @Test fun aBoardOpensInTheAppAndNotInTheBrowser() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        val links = (compose.activity.application as NuphosApplication).conversationLinks
+        lateinit var open: (String) -> Unit
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) { open = rememberLinkHandler(rememberNavController()) }
+        }
+        compose.waitForIdle()
+        val board = "https://nuphos.ai/teams/507f1f77bcf86cd799439011/boards/board-1"
+        try {
+            for (link in listOf(board, "$board?view=1#item", board.removePrefix("https://nuphos.ai"))) {
+                compose.runOnUiThread { links.clear(); open(link) }
+                assertEquals("The Board went to the browser", emptyList<String>(), opened)
+                assertEquals(board, links.value.value?.destination?.url)
+            }
+        } finally { compose.runOnUiThread { links.clear() } }
+    }
 }

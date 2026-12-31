@@ -12,6 +12,7 @@ export const agentPolicies = {
   'agent.botImports.apply.create': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'agent.botImports.stage.delete': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'agent.botImports.exportSkill.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'agent.botImports.orcaExportSkill.list': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'agent.botImports.preview.create': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'agent.botPersona.create': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'agent.bots.create': { access: 'user', scope: 'user', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },

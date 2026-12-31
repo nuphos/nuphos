@@ -5,6 +5,8 @@ import { Hono } from 'hono'
 
 import { agent } from './router'
 
+import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
+
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -105,6 +107,19 @@ test('a runtime still saying active after its run ended answers like the list: r
 
   expect(probes).toBe(1)
   expect((body.runtimeState as { state: string }).state).toBe('dormant')
+})
+
+test('a failure whose message is queued for a retry is not answered', async () => {
+  probed = { state: 'idle', schemaVersion: 2, phase: 'failed' } as typeof probed
+  const phase = async () =>
+    ((await (await open('')).json()) as { runtimeState: { phase: string } }).runtimeState.phase
+
+  expect(await phase()).toBe('failed')
+  await enqueuePendingUserMessage(userId, 'open-probe', {
+    ...buildPendingUserMessage({ source: 'agent.thread', renderedText: 'Check it' }),
+    attempts: 1,
+  })
+  expect(await phase()).toBe('idle')
 })
 
 test('a status poll with messages=omit reads no messages', async () => {

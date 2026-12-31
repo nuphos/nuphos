@@ -1,6 +1,8 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 
+import { isSealedName } from '@/lib/identity/encryption'
+
 import { contextFields } from './decision-about'
 import { CREDENTIAL_REF, integrationTargetProblem } from './decision-credentials'
 import {
@@ -16,6 +18,7 @@ import {
 } from './decision-fields'
 import { secretFieldsProblem, secretInstruction, secretSchema } from './decision-secrets'
 import { labelField, withLabel } from './labeling'
+import { COMPUTER_OPTIONS } from './server-options'
 
 import type { WrittenQuestion } from './decision-fields'
 import type { ExplicitUserDecision } from './types'
@@ -65,9 +68,6 @@ export const CONNECTABLE_PROVIDERS = {
 
 export type ConnectableProvider = keyof typeof CONNECTABLE_PROVIDERS
 
-/** A `computer` card's answers, which its clients draw as its own buttons. */
-export const COMPUTER_OPTIONS = ["I'm done", 'Skip'] as const
-
 /** Whether agents are offered `computer` cards, now that its clients show the desktop live (#4977). */
 export const COMPUTER_CARDS = true
 
@@ -100,12 +100,12 @@ export function cardProblem(input: Record<string, unknown>): string | null {
   return integrationTargetProblem(input) ?? secretFieldsProblem(input)
 }
 
-/** A card's body with its `questions` written out after it. */
+/** A card's body with its `questions` written out after it. An app that opens sealed ones draws them itself. */
 export function withQuestionsInBody(input: {
   body?: string
   questions?: readonly WrittenQuestion[]
 }): string | undefined {
-  if (!input.questions?.length) return input.body
+  if (!input.questions?.length || isSealedName(input.questions[0]?.question)) return input.body
 
   return `${input.body ?? ''}${writtenQuestions(input.questions)}`
 }

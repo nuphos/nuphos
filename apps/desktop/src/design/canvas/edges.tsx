@@ -88,7 +88,7 @@ export function FlowLinkEdge({
           ) : label || selected ? (
             <span
               className="rounded-full border border-main bg-main px-2 py-0.5 text-[12px] text-secondary shadow-sm"
-              title={t('Double-click to edit')}
+              title={d.onLabelChange ? t('Double-click to edit') : undefined}
             >
               {label || t('Add label')}
             </span>
