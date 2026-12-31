@@ -22,6 +22,7 @@ import { ImportUndo, removeImportedConversation } from './undo'
 import type { BotBundleArchive } from './archive'
 import type { ImportBatch, ImportItem, ImportOperations, ImportOwner } from './batch'
 import type { ImportedBot, ImportedChat } from './manifest'
+import type { StartMode } from '../auto-mode/start-mode'
 import type { CreatedTrigger } from '@/lib/agent/message-created-triggers'
 
 export async function checkImportDestination(owner: ImportOwner) {
@@ -117,6 +118,8 @@ export function importOperations(
   batch: ImportBatch,
   archive: BotBundleArchive,
   save: ImportOperations['save'],
+  /** The mode its Bots start in. */
+  mode: StartMode,
 ): ImportOperations {
   return {
     checkAccess: async (owner) => {
@@ -125,7 +128,7 @@ export function importOperations(
     save,
     bot: (source, item, enable) =>
       ImportUndo.around(item.sessionId, (undo) =>
-        applyBot({ batch, archive, save, undo }, source, item, enable),
+        applyBot({ batch, archive, save, mode, undo }, source, item, enable),
       ),
     chat: (source, item, members, lead, enable) =>
       ImportUndo.around(item.sessionId, (undo) =>
@@ -138,11 +141,12 @@ type Apply = {
   batch: ImportBatch
   archive: BotBundleArchive
   save: ImportOperations['save']
+  mode: StartMode
   undo: ImportUndo
 }
 
 async function applyBot(
-  { batch, archive, save, undo }: Apply,
+  { batch, archive, save, mode, undo }: Apply,
   source: ImportedBot,
   item: ImportItem,
   enable: boolean,
@@ -153,11 +157,10 @@ async function applyBot(
 
   if (!existing) {
     undo.add(() => removeImportedConversation(batch, item.sessionId))
-    // Every imported Bot starts with Full Access off; its owner turns it on in the Bot.
     await createBot(
       batch.userId,
       batch.teamId,
-      'ask',
+      mode,
       {
         source: { via: 'bot_import' },
         title: source.name,

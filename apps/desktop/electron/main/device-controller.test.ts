@@ -35,18 +35,47 @@ mock.module('../auth/request-context.ts', {
 mock.module('../fetch-error.ts', {
   namedExports: { tagRequest: () => 'test-request', backendFailure: (e: unknown) => e },
 })
+mock.module('../vault/conversation.ts', {
+  namedExports: {
+    openNames: async (teamId: string, entry: { conversationTitle: string }) => ({
+      ...entry,
+      conversationTitle: `${entry.conversationTitle}, opened for ${teamId}`,
+    }),
+  },
+})
 
 const { setApiUrl } = await import('../api-endpoint.ts')
 const { setTokenSource } = await import('../agent/http.ts')
-const { syncDeviceRegistration } = await import('./device-controller.ts')
+const { listDeviceAudit, syncDeviceRegistration } = await import('./device-controller.ts')
 const requests: string[] = []
+let answer: unknown = { ok: true }
 
 mock.method(globalThis, 'fetch', async (url: string | URL | Request) => {
   requests.push(String(url))
 
-  return Response.json({ ok: true })
+  return Response.json(answer)
 })
 after(() => fs.rmSync(dir, { recursive: true, force: true }))
+
+test('the activity opens the title of each conversation with the key of its own team', async () => {
+  setApiUrl(null)
+  answer = {
+    entries: [
+      { teamId: 'acme', conversationTitle: 'sealed 1' },
+      { teamId: 'home', conversationTitle: 'sealed 2' },
+    ],
+    nextCursor: 'next',
+  }
+  assert.deepEqual(await listDeviceAudit(), {
+    entries: [
+      { teamId: 'acme', conversationTitle: 'sealed 1, opened for acme' },
+      { teamId: 'home', conversationTitle: 'sealed 2, opened for home' },
+    ],
+    nextCursor: 'next',
+  })
+  answer = { ok: true }
+  requests.length = 0
+})
 
 test('a dev Desktop registers locally, but never when its endpoint is Cloud', async () => {
   setApiUrl(null)

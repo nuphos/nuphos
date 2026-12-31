@@ -561,13 +561,17 @@ fn trace_frame(s: &str) -> std::borrow::Cow<'_, str> {
         .and_then(|v| {
             v["method"]
                 .as_str()
-                .map(|m| m.starts_with("_openab/runtime/terminal/") || m == "_openab/runtime/job")
+                .map(|m| {
+                    m.starts_with("_openab/runtime/terminal/")
+                        || m.starts_with("_openab/runtime/login")
+                        || m == "_openab/runtime/job"
+                })
         })
         .unwrap_or(false)
     {
-        // Terminal input and job stdin can carry secrets (a secure input card's value
-        // rides an attachment job's stdin), so neither is ever traced.
-        return std::borrow::Cow::Borrowed("[runtime terminal or job frame redacted]");
+        // Terminal input, sign-in answers and job stdin can carry secrets (a secure input
+        // card's value rides an attachment job's stdin), so none of them is ever traced.
+        return std::borrow::Cow::Borrowed("[runtime terminal, login or job frame redacted]");
     }
     const CAP: usize = 512;
     let total = s.chars().count();
@@ -2463,6 +2467,7 @@ async fn handle_acp_connection(
                     | "_openab/agent/config_options"
                     | "_openab/session/steer"
                     | "_openab/session/state"
+                    | "_openab/session/reclaim_prompt"
                     | "_openab/runtime/state"
                     | "_openab/runtime/reclaim_idle"
                     | "_openab/runtime/login"
@@ -3247,6 +3252,46 @@ async fn handle_acp_connection(
                     let _ = out_tx.send(serde_json::to_string(&response).unwrap());
                 });
             }
+            // A prompt admitted before a restart, which the agent never got: the client
+            // takes it back to send it again. See `undelivered_prompts`.
+            "_openab/session/reclaim_prompt" => {
+                let params = req.params.as_ref();
+                let session_id = params.and_then(|p| p["sessionId"].as_str());
+                let refusal = if !initialized {
+                    Some((-32002, "not_initialized", "Not initialized"))
+                } else if !scope.owns_session(session_id) {
+                    Some((-32003, "foreign_session", FOREIGN_SESSION))
+                } else if !runtime_control
+                    && !sessions
+                        .lock()
+                        .await
+                        .contains_key(session_id.unwrap_or_default())
+                {
+                    Some((
+                        -32003,
+                        "session_not_attached",
+                        "Session is not attached to this connection",
+                    ))
+                } else {
+                    None
+                };
+                let resp = if let Some((code, kind, message)) = refusal {
+                    JsonRpcResponse::refusal(id, code, kind, message)
+                } else {
+                    let undelivered = match (
+                        &state.acp_undelivered_prompts,
+                        session_id.and_then(derive_channel_id),
+                        params.and_then(|p| p["promptId"].as_str()),
+                    ) {
+                        (Some(prompts), Some(channel), Some(prompt_id)) => {
+                            prompts.reclaim(&channel, prompt_id)
+                        }
+                        _ => false,
+                    };
+                    JsonRpcResponse::success(id, json!({ "undelivered": undelivered }))
+                };
+                let _ = out_tx.send(serde_json::to_string(&resp).unwrap());
+            }
             "_openab/session/state" => {
                 if !initialized {
                     let resp =
@@ -4001,6 +4046,9 @@ async fn handle_session_cancel(
             .get(k)
             .map(|session| session.channel_id.clone())
             .or_else(|| derive_channel_id(k));
+        if let (Some(prompts), Some(channel)) = (&state.acp_undelivered_prompts, &channel_id) {
+            prompts.forget(channel);
+        }
         // Asked for when the sender lost access: what earlier turns left running ends too.
         let stop_background =
             params.is_some_and(|p| p["_meta"]["dev.openab/stopBackground"].as_bool() == Some(true));
@@ -4507,6 +4555,14 @@ async fn handle_session_prompt(
             admitted = true;
             state.acp_session_requests.open(&channel_id);
             state.acp_session_operations.accepted(&channel_id, &turn_id);
+            // Recorded before the client hears it was accepted.
+            let prompt_id = params.and_then(|p| p.pointer("/_meta/ai.nuphos~1promptId"));
+            if let (Some(prompts), Some(prompt_id)) = (
+                &state.acp_undelivered_prompts,
+                prompt_id.and_then(Value::as_str),
+            ) {
+                prompts.hold(&channel_id, prompt_id);
+            }
             if params.and_then(|p| p.pointer("/_meta/ai.nuphos~1acknowledgePrompt")).and_then(Value::as_bool) == Some(true) {
                 let _ = out_tx.send(json!({"jsonrpc":"2.0","method":"_openab/session/prompt_accepted","params":{"sessionId":session_id,"requestId":id}}).to_string());
             }
@@ -8605,6 +8661,91 @@ mod acp_ws_integration {
         (format!("ws://{addr}/acp"), registry, reply_registry, rx)
     }
 
+    #[tokio::test]
+    async fn a_prompt_lost_to_a_restart_is_given_back_once_unless_stopped() {
+        use super::super::undelivered_prompts::UndeliveredPrompts;
+
+        let dir = std::env::temp_dir().join(format!("undelivered-{}", Uuid::new_v4()));
+        // Each call is one runtime process over the same state directory.
+        let start = || async {
+            let (tx, rx) = tokio::sync::broadcast::channel(16);
+            let mut state = crate::AppState::test_default(tx);
+            state.acp = Some(AcpConfig {
+                auth_key: None,
+                control_key: None,
+                allowed_origins: vec![],
+                login_command: None,
+                auth_file: None,
+                auth_command: None,
+                runtime_jobs: RuntimeJobs::default(),
+                disk_paths: vec![],
+                credentials: None,
+                console: None,
+            });
+            state.acp_reply_registry = Some(new_reply_registry());
+            state.acp_tunnel_registry = Some(new_tunnel_registry());
+            state.acp_undelivered_prompts = Some(Arc::new(UndeliveredPrompts::open(dir.clone())));
+            let app = axum::Router::new()
+                .route("/acp", axum::routing::get(ws_upgrade))
+                .with_state(Arc::new(state));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("ws://{}/acp", listener.local_addr().unwrap());
+            tokio::spawn(async move {
+                let _ = axum::serve(listener, app).await;
+            });
+            let (mut ws, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+            send(&mut ws, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}})).await;
+            let _ = recv(&mut ws).await;
+            (ws, rx)
+        };
+        macro_rules! answer {
+            ($ws:ident, $id:expr, $method:expr, $params:expr) => {{
+                send(&mut $ws, json!({"jsonrpc":"2.0","id":$id,"method":$method,"params":$params})).await;
+                loop {
+                    let message = recv(&mut $ws).await;
+                    if message["id"] == json!($id) {
+                        break message["result"].clone();
+                    }
+                }
+            }};
+        }
+
+        let (mut ws, _events) = start().await;
+        let mut sent = Vec::new();
+        for (n, stopped) in [(10, false), (20, true)] {
+            let session = answer!(ws, n, "session/new", json!({"cwd":"/tmp","mcpServers":[]}))["sessionId"].clone();
+            let prompt_id = Uuid::new_v4().to_string();
+            // No agent answers, so the prompt stays undelivered.
+            send(&mut ws, json!({"jsonrpc":"2.0","id":n + 1,"method":"session/prompt","params":{
+                "sessionId":session,"prompt":[{"type":"text","text":"hi"}],
+                "_meta":{"ai.nuphos/promptId":prompt_id,"ai.nuphos/acknowledgePrompt":true}
+            }})).await;
+            while recv(&mut ws).await["method"] != "_openab/session/prompt_accepted" {}
+            let params = json!({"sessionId":session,"promptId":prompt_id});
+            // Still this process's to deliver.
+            let live = answer!(ws, n + 2, "_openab/session/reclaim_prompt", params);
+            assert_eq!(live["undelivered"], false);
+            if stopped {
+                send(&mut ws, json!({"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":session}})).await;
+                // Answered after the cancel, so the cancel has been handled.
+                let _ = answer!(ws, n + 3, "_openab/session/state", params);
+            }
+            sent.push((session, params, stopped));
+        }
+        drop(ws);
+
+        let (mut ws, _events) = start().await;
+        for (n, (session, params, stopped)) in sent.into_iter().enumerate() {
+            let n = 10 * (n + 1);
+            let _ = answer!(ws, n, "session/resume", json!({"sessionId":session,"cwd":"/tmp","mcpServers":[]}));
+            let first = answer!(ws, n + 1, "_openab/session/reclaim_prompt", params);
+            assert_eq!(first["undelivered"], !stopped);
+            let again = answer!(ws, n + 2, "_openab/session/reclaim_prompt", params);
+            assert_eq!(again["undelivered"], false);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn steering_receipt_is_the_last_text_part() {
         let header =
@@ -9270,6 +9411,14 @@ mod acp_ws_integration {
         send(&mut ordinary, request.clone()).await;
         assert_eq!(recv(&mut ordinary).await["error"]["code"], -32003);
         assert!(!trace_frame(&request.to_string()).contains("secret-password"));
+    }
+
+    #[test]
+    fn runtime_login_frames_are_never_traced() {
+        for method in ["_openab/runtime/login/input", runtime_login::LOGIN_FRAME_METHOD] {
+            let frame = json!({"jsonrpc":"2.0","id":3,"method":method,"params":{"attemptId":"one","text":"typed-value"}});
+            assert!(!trace_frame(&frame.to_string()).contains("typed-value"));
+        }
     }
 
     #[test]

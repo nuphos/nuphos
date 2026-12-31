@@ -51,10 +51,14 @@ import { cmdShell } from './cmd-shell.mjs'
 // they are told those denials again. Where the config cannot be read, the shell, edits, web
 // fetches and Nuphos tools still ask, and no rules are added for the servers, so the person's
 // own rules decide. 2.x never shows its config that way, so there a plugin adds the servers'
-// asks ahead of the person's rules.
+// asks ahead of the person's rules, and writes what they say of the shell, edits and web fetches
+// again after the content's `ask`, so their `deny` stays.
 
 // A directory beside this module: 2.x loads no plugin given as a file.
 const MCP_ASK_PLUGIN = new URL('opencode-mcp-ask', import.meta.url).href
+
+// The resource of an ask that plugin is to find. It matches as `*` does, and nobody writes it.
+const PLUGIN_ASK = '*'.repeat(9)
 
 const RULES = {
   bash: 'ask',
@@ -63,6 +67,7 @@ const RULES = {
   webfetch: 'ask',
   'nuphos-tools_*': 'ask',
   'nuphos-credentials_*': 'ask',
+  'nuphos-desktop_*': 'ask',
   'nuphos-tools_memory_get': 'allow',
   'nuphos-tools_channel_read': 'allow',
   'nuphos-tools_channel_post': 'allow',
@@ -75,11 +80,31 @@ const RULES = {
   'nuphos-tools_vault_get': 'allow',
 }
 
+// The session's stdio servers, exactly as OpenCode 2.x writes the ones ACP gives it: one that
+// differs is connected again. HTTP servers, and those given a URL with a user name, are left to
+// ACP, which connects them one at a time.
+const localServers = (servers) =>
+  Object.fromEntries(
+    servers
+      .filter(
+        ({ command, args, env }) => command && !/:\/\/[^/\s"]*@/.test(JSON.stringify([args, env])),
+      )
+      .map(({ name, command, args = [], env = [] }) => [
+        name,
+        {
+          type: 'local',
+          command: [command, ...args],
+          environment: Object.fromEntries(env.map((entry) => [entry.name, entry.value])),
+        },
+      ]),
+  )
+
 /**
  * The config Nuphos adds to OpenCode's. `theirs` is what OpenCode reads without it, from
- * `openCodeConfig`. Without it the tools of the session's MCP servers get no rule.
+ * `openCodeConfig`. Without it the tools of the session's MCP servers get no rule. `servers` are
+ * the session's MCP servers as ACP gives them, for 2.x to start together (opencode-mcp-ask).
  */
-export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs) {
+export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], theirs, servers = []) {
   const hidden = String(hiddenSkills).split(',').filter(Boolean)
   let config
   try {
@@ -94,10 +119,10 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     .filter((prefix) => !(`${prefix}*` in RULES))
   const byPlugin = theirs?.asksByPlugin
   const prefixes = theirs && !byPlugin ? external : []
-  const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
-  for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
+  const serverAsks = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
+  for (const [key, action] of [...serverAsks, ...Object.entries(RULES)]) {
     delete permission[key]
-    permission[key] = action
+    permission[key] = byPlugin && BUILT_IN.includes(key) ? { [PLUGIN_ASK]: action } : action
   }
   if (hidden.length) {
     const skill =
@@ -110,10 +135,14 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
   }
   const content =
     theirs && !byPlugin ? afterServerAsks(config, permission, prefixes, theirs) : undefined
-  const plugin =
-    byPlugin && external.length
-      ? { plugin: [...(config.plugin ?? []), [MCP_ASK_PLUGIN, { prefixes: external }]] }
-      : {}
+  const plugin = byPlugin
+    ? {
+        plugin: [
+          ...(config.plugin ?? []),
+          [MCP_ASK_PLUGIN, { prefixes: external, ask: PLUGIN_ASK, servers: localServers(servers) }],
+        ],
+      }
+    : {}
   return {
     OPENCODE_CONFIG_CONTENT: JSON.stringify(content ?? { ...config, ...plugin, permission }),
   }
@@ -497,9 +526,10 @@ export async function openCodeRefusal(endpoint, sessionId, directory) {
  * Takes a refused prompt back out of OpenCode's history. OpenCode stores a prompt before it asks
  * the model and keeps it when the model refuses, so a message sent again until the allowance
  * resets would add a copy each time, until the history no longer fits the model nor its own
- * compaction. A turn that wrote anything or ran a tool stays. Says whether the prompt is gone.
+ * compaction. A turn that wrote anything or ran a tool stays. So does one that failed for
+ * anything but a 402 or 429, unless `cancelled` for its refusal. Says whether the prompt is gone.
  */
-export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since) {
+export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since, cancelled) {
   const query = new URLSearchParams(directory ? { directory } : {})
   const call = async (path, method, params = query) => {
     const response = await fetch(
@@ -523,7 +553,9 @@ export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since
         info.role === 'assistant' &&
         parts.some(({ type }) => ['text', 'reasoning', 'tool'].includes(type)),
     )
-    if (!turn.length || answered) return false
+    const refused =
+      cancelled || turn.some(({ info }) => [402, 429].includes(info.error?.data?.statusCode))
+    if (!turn.length || answered || !refused) return false
     for (const { info } of turn.reverse()) await call(`/${info.id}`, 'DELETE')
     return true
   } catch {
@@ -531,8 +563,8 @@ export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since
   }
 }
 
-const clip = (text, length = 300) =>
-  typeof text === 'string' && text.trim() ? text.trim().slice(0, length) : undefined
+// Uncut: the backend masks a turn timing's text before it cuts it.
+const trimmed = (text) => (typeof text === 'string' && text.trim()) || undefined
 
 /**
  * What one OpenCode bus event says about a session's model requests: a retry it is waiting
@@ -547,7 +579,9 @@ export function openCodeTurnEvent(event, sessionId) {
     return {
       retry: {
         attempt: Number.isInteger(properties.status.attempt) ? properties.status.attempt : 1,
-        ...(clip(properties.status.message) ? { message: clip(properties.status.message) } : {}),
+        ...(trimmed(properties.status.message)
+          ? { message: trimmed(properties.status.message) }
+          : {}),
       },
     }
   if (event.type === 'session.error' && properties.error) {
@@ -555,7 +589,7 @@ export function openCodeTurnEvent(event, sessionId) {
     return {
       error: {
         ...(typeof name === 'string' ? { name } : {}),
-        ...(clip(data?.message) ? { message: clip(data.message) } : {}),
+        ...(trimmed(data?.message) ? { message: trimmed(data.message) } : {}),
         ...(Number.isInteger(data?.statusCode) ? { statusCode: data.statusCode } : {}),
       },
     }

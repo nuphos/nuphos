@@ -1,7 +1,34 @@
 // Turns the fixture refuses, worded as OpenAB reports Claude Code's refusals.
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
+
+// Codex failing its ChatGPT account lookup as the agent session opens, before any prompt
+// reaches the agent: once, for the next session opened after the scenario wrote the flag.
+export function refuseOpening(log) {
+  const flag = `${process.env.E2E_ACP_LOG}.codex-routing-opening`
+
+  if (!existsSync(flag)) return
+  rmSync(flag)
+  log({ event: 'opening-refused' })
+  throw Object.assign(new Error('Internal error: workspace routing discovery failed'), {
+    code: -32603,
+  })
+}
 
 export function refuse(text, outOfUsage, turn) {
+  // The same lookup failing after a tool ran, as it can once Codex refreshes its sign-in.
+  if (text.includes('E2E_CODEX_ROUTING_AFTER_TOOL')) {
+    const update = {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'routing-after-tool',
+      title: 'Run the deploy',
+      status: 'completed',
+    }
+
+    turn.send({ method: 'session/update', params: { sessionId: turn.sessionId, update } })
+    throw Object.assign(new Error('Internal error: workspace routing discovery timed out'), {
+      code: -32603,
+    })
+  }
   // A session limit after the answer began, as Claude Code's adapter ends such a turn.
   if (text.includes('E2E_SESSION_LIMIT') && process.env.E2E_AGENT !== 'second') {
     const update = {
@@ -71,22 +98,24 @@ export function refuse(text, outOfUsage, turn) {
     ? 'The total text input size exceeds 8 MB'
     : text.includes('E2E_API_UNREACHABLE')
       ? 'API Error: Unable to connect to API (EPROTO)'
-      : text.includes('E2E_CODEX_ROUTING_TIMEOUT')
-        ? 'workspace routing discovery timed out'
-        : text.includes('E2E_OPENCODE_UNREACHABLE')
-          ? 'Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()'
-          : text.includes('E2E_MODEL_NOT_FOUND') && process.env.E2E_AGENT !== 'second'
-            ? 'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-e2e-retired"}}'
-            : text.includes('E2E_SPEND_LIMIT')
-              ? 'API Error: 400 You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.'
-              : text.includes('E2E_KEY_LIMIT')
-                ? 'The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00'
-                : text.includes('E2E_KEY_DISABLED')
-                  ? 'The model provider refused the request: 403 Forbidden, Authorization failed'
-                  : // Below the limit and key markers: a Bot's failed message stays in its next prompt.
-                    text.includes('E2E_CODEX_ROUTING_FAILED')
-                    ? 'workspace routing discovery failed'
-                    : outOfUsage && 'You’ve hit your usage limit'
+      : text.includes('E2E_API_REFUSED')
+        ? 'API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)'
+        : text.includes('E2E_CODEX_ROUTING_TIMEOUT')
+          ? 'workspace routing discovery timed out'
+          : text.includes('E2E_OPENCODE_UNREACHABLE')
+            ? 'Cannot connect to API: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()'
+            : text.includes('E2E_MODEL_NOT_FOUND') && process.env.E2E_AGENT !== 'second'
+              ? 'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-e2e-retired"}}'
+              : text.includes('E2E_SPEND_LIMIT')
+                ? 'API Error: 400 You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.'
+                : text.includes('E2E_KEY_LIMIT')
+                  ? 'The model provider refused the request: Key limit exceeded (total limit): $1.01 of $1.00'
+                  : text.includes('E2E_KEY_DISABLED')
+                    ? 'The model provider refused the request: 403 Forbidden, Authorization failed'
+                    : // Below the limit and key markers: a Bot's failed message stays in its next prompt.
+                      text.includes('E2E_CODEX_ROUTING_FAILED')
+                      ? 'workspace routing discovery failed'
+                      : outOfUsage && 'You’ve hit your usage limit'
 
   if (reason) throw Object.assign(new Error(`Internal error: ${reason}`), { code: -32603 })
 }

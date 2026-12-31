@@ -14,6 +14,7 @@ private final class BoardChangesBackend: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         guard let url = request.url else { return }
+        check(request.value(forHTTPHeaderField: "x-nuphos-ai-consent-version") == AccountAPI.aiConsentVersion, "The stream does not name the data sharing notice")
         let gone = url.path.contains("/teams/gone/")
         client?.urlProtocol(self, didReceive: HTTPURLResponse(
             url: url, statusCode: gone ? 404 : 200, httpVersion: "HTTP/1.1",

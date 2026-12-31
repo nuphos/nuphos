@@ -7,10 +7,12 @@
 // Sealed text keeps its conversation, not its order: nothing stops reordering within one. What
 // the agent sends with its Nuphos tools is sealed on the way too (tools.ts).
 
+import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
+
 import { SEALED, envelopes, openPost, openRuns, sealField } from './envelope.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, frameSealed, parse, stateSealed, terminalAnswers } from './turn-frames.ts'
-import { ended, heldReply } from './turn-reply.ts'
+import { ended, endsReply, heldReply, isShown } from './turn-reply.ts'
 import { at, openOne, sealer } from './turn-seal.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -18,7 +20,7 @@ import type { Rpc } from './turn-frames.ts'
 
 export type Keys = (teamId: string, version?: number) => Promise<Map<number, Buffer>>
 /** A turn's conversation and key, with the conversation above it when the session is a Task's. */
-type Bound = {
+export type Bound = {
   teamId: string
   conversationId: string
   version: number
@@ -103,7 +105,7 @@ export function sealingTurns<A extends unknown[]>(
   keys: Keys,
   connect: (...args: A) => SocketLike | null,
 ) {
-  const turns: Turns = { bound: new Map(), steers: new Map(), tools: toolsEndpoint() }
+  const turns: Turns = { bound: new Map(), steers: new Map(), tools: toolsEndpoint(keys) }
 
   return (...args: A) => {
     const runtime = connect(...args)
@@ -229,7 +231,7 @@ function sealedSocket(
     const sent = steers.get(String(update.id))?.get(update.text)
 
     steers.delete(String(update.id))
-    const text = sent ?? sealer(turn)(update.text, 'text')
+    const text = sent ?? sealer(turn)(redactTokenShapesSync(update.text), 'text')
 
     return { ...message, params: { ...message.params, update: { ...update, text } } }
   }
@@ -241,7 +243,7 @@ function sealedSocket(
       const { message, turn } = found
       const { sessionId, update } = message.params ?? {}
 
-      replies.get(String(sessionId))?.before(ended(update?.snapshot))
+      replies.get(String(sessionId))?.before(endsReply(update), isShown(message))
 
       return deliver(frameSealed(answering(steering(message, turn)), sealer(turn)))
     }

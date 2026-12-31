@@ -555,3 +555,135 @@ test(
     }
   },
 )
+
+test('on OpenCode 2.x, the MCP servers start together, and the first prompt waits for them', async () => {
+  const slow = {
+    name: 'slow',
+    command: 'node',
+    args: ['slow.mjs'],
+    env: [{ name: 'KEY', value: 'x' }],
+  }
+  const remote = { type: 'http', name: 'remote', url: 'https://mcp.test/mcp', headers: [] }
+  const proxy = { name: 'HTTPS_PROXY', value: 'http://user:pass@proxy.test:8080' }
+  const proxied = { name: 'proxied', command: 'node', args: [], env: [proxy] }
+  const own = { name: 'own', command: 'theirs', args: [], env: [] }
+  const servers = [slow, own, remote, proxied]
+  const { OPENCODE_CONFIG_CONTENT: content } = openCodePermissions(
+    {},
+    '',
+    servers.map(({ name }) => name),
+    { asksByPlugin: true },
+    servers,
+  )
+  const [[url, options]] = JSON.parse(content).plugin
+  const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
+  const known = new Map([['own', 'the person’s']])
+  let status = 'pending'
+  let beforePrompt
+  await plugin.setup({
+    options,
+    tool: { hook: async () => {} },
+    mcp: {
+      transform: async (change) =>
+        change({ get: (name) => known.get(name), set: (name, server) => known.set(name, server) }),
+      list: async () => ({
+        data: [
+          { name: 'slow', status: { status } },
+          // The person's own, in their opencode.json: it does not hold the prompt.
+          { name: 'silent', status: { status: 'pending' } },
+        ],
+      }),
+    },
+    session: { hook: async (name, run) => name === 'prompt' && (beforePrompt = run) },
+  })
+  // As OpenCode writes a server ACP gives it: one that differs is connected again. The others are
+  // left to ACP.
+  assert.deepEqual(Object.fromEntries(known), {
+    own: 'the person’s',
+    slow: { type: 'local', command: ['node', 'slow.mjs'], environment: { KEY: 'x' } },
+  })
+  let released = false
+  const prompt = beforePrompt().then(() => (released = true))
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  assert.equal(released, false)
+  status = 'connected'
+  await Promise.race([prompt, new Promise((resolve) => setTimeout(resolve, 5000))])
+  assert.equal(released, true)
+})
+
+test('on OpenCode 2.x, what the person denies for the shell, edits or web fetches stays denied', async () => {
+  const content = JSON.parse(
+    openCodePermissions({}, '', [], { asksByPlugin: true }).OPENCODE_CONFIG_CONTENT,
+  )
+  assert.ok(content.plugin, 'a session with no MCP servers needs the plugin too')
+  const [[url, options]] = content.plugin
+  const rule = (action, effect, resource = '*') => ({ action, resource, effect })
+  // As OpenCode lists them: its own allow-all, the person's rules, the content's, an agent's own.
+  const added = Object.entries(content.permission).flatMap(([action, value]) =>
+    typeof value === 'string'
+      ? [rule(action, value)]
+      : Object.entries(value).map(([resource, effect]) => rule(action, effect, resource)),
+  )
+  const agent = (id, theirs, own = []) => ({
+    id,
+    permissions: [rule('*', 'allow'), ...theirs, ...added, ...own],
+  })
+  const agents = [
+    agent('denied', [rule('shell', 'deny'), rule('edit', 'deny'), rule('webfetch', 'deny')]),
+    agent('everything', [rule('*', 'deny')]),
+    agent('commands', [rule('shell', 'allow'), rule('shell', 'deny', 'rm *')]),
+    agent('except', [rule('shell', 'deny'), rule('shell', 'allow', 'ls')]),
+    agent('open', [rule('shell', 'allow'), rule('edit', 'allow'), rule('webfetch', 'allow')]),
+    agent('own', [rule('shell', 'deny')], [rule('shell', 'allow')]),
+    // `**` is a pattern people write themselves.
+    agent('twoStars', [rule('edit', 'deny', '**')]),
+    agent('ownDeny', [], [rule('edit', 'deny', '**')]),
+    agent('ownAllow', [], [rule('edit', 'allow', '**')]),
+  ]
+  const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
+  let beforeTool
+  await plugin.setup({
+    options,
+    tool: { hook: async (_name, run) => void (beforeTool = run) },
+    agent: {
+      transform: async (change) =>
+        change({
+          list: () => agents,
+          update: (id, edit) => edit(agents.find((found) => found.id === id)),
+        }),
+    },
+  })
+  await beforeTool()
+
+  const covers = (pattern, value) => new RegExp(`^${pattern.replaceAll('*', '.*')}$`).test(value)
+  const effect = (id, tool, resource) =>
+    agents
+      .find((found) => found.id === id)
+      .permissions.findLast(
+        (found) => covers(found.action, tool) && covers(found.resource, resource),
+      ).effect
+  for (const tool of ['shell', 'edit', 'webfetch']) {
+    assert.equal(effect('denied', tool, 'x'), 'deny', tool)
+    assert.equal(effect('everything', tool, 'x'), 'deny', tool)
+    assert.equal(effect('open', tool, 'x'), 'ask', tool)
+  }
+  assert.equal(effect('commands', 'shell', 'rm x'), 'deny')
+  assert.equal(effect('commands', 'shell', 'ls'), 'ask')
+  assert.equal(effect('commands', 'edit', 'x'), 'ask')
+  assert.equal(effect('except', 'shell', 'ls'), 'ask')
+  assert.equal(effect('except', 'shell', 'rm x'), 'deny')
+  // An agent's own rules are read after the content's, and keep deciding.
+  assert.equal(effect('own', 'shell', 'x'), 'allow')
+  assert.equal(effect('twoStars', 'edit', 'x'), 'deny')
+  assert.equal(effect('ownDeny', 'edit', 'x'), 'deny')
+  assert.equal(effect('ownAllow', 'edit', 'x'), 'allow')
+})
+
+test('Ask mode asks before a tool of the computer’s desktop', () => {
+  const config = added(['nuphos-desktop'], { permission: {} })
+
+  assert.equal(applied(config.permission, 'nuphos-desktop_click'), 'ask')
+  // Plan mode reads its own rules after these.
+  const plan = { ...config.permission, ...config.agent.plan.permission }
+  assert.equal(applied(plan, 'nuphos-desktop_click'), 'ask')
+})

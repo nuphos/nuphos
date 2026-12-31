@@ -78,7 +78,10 @@ class AuthSession(
         if (origin == serverOrigin) return
         check(app.getSharedPreferences("nuphos.backend", Application.MODE_PRIVATE)
             .edit().putString("origin", origin).commit()) { "Could not save the server address." }
-        (app as? ai.nuphos.android.NuphosApplication)?.conversationLinks?.clear()
+        (app as? ai.nuphos.android.NuphosApplication)?.run {
+            conversationLinks.clear()
+            computersLink.value = null
+        }
         BackendOrigin.select(origin)
         serverOrigin = origin
     }
@@ -214,6 +217,7 @@ class AuthSession(
 
     fun loadAIConsent() {
         val current = token ?: return
+        (app as? ai.nuphos.android.NuphosApplication)?.reportUsageData(current)
         val expected = generation
         val request = ++consentRequest
         val revision = AiAccess.revision

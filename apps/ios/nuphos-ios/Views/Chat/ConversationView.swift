@@ -50,6 +50,8 @@ struct ConversationView: View {
     /// The dock shows the owner's own computer, so only the owner gets it.
     private var hasDock: Bool { !session.isNew && session.ownsChat }
     @State private var referencedAgents = ReferencedAgents()
+    @State private var jump: TranscriptJump?
+    @State private var readingBack = false
 
     private var taskOptions: some View {
         Menu {
@@ -167,6 +169,39 @@ struct ConversationView: View {
             .padding(.horizontal, 32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// Opened from an Inbox mention: the message to go to, until it is in view or known to be gone.
+    private var wanted: String? { ChannelPostJump.shared.pending[session.sessionId] }
+
+    /// Changes whenever the message to go to may have come within reach.
+    private var reach: [String?] {
+        guard let wanted else { return [] }
+        return [wanted, showsTranscript && !session.loading ? "read" : nil,
+                session.streaming || session.transportStreaming ? "running" : nil, session.has(wanted) ? "here" : nil]
+    }
+
+    /// Goes to the message once the conversation has been read, reading further back for an older
+    /// one between turns. A message that is gone leaves the conversation at its end.
+    private func showWanted() {
+        guard let wanted, showsTranscript, !session.loading else { return }
+        if goTo(wanted) { return }
+        guard !readingBack, !session.streaming, !session.transportStreaming else { return }
+        readingBack = true
+        Task {
+            await session.loadBack(to: wanted)
+            readingBack = false
+            // A turn that started meanwhile is waited for.
+            guard self.wanted == wanted, session.has(wanted) || !(session.streaming || session.transportStreaming) else { return }
+            if !goTo(wanted) { ChannelPostJump.shared.pending[session.sessionId] = nil }
+        }
+    }
+
+    private func goTo(_ messageId: String) -> Bool {
+        guard session.has(messageId), let row = ChatRow.rowID(for: messageId, in: rows) else { return false }
+        ChannelPostJump.shared.pending[session.sessionId] = nil
+        jump = TranscriptJump(rowID: row, animated: false)
+        return true
     }
 
     private var showsTranscript: Bool { session.loaded && !session.awaitingReplay && session.loadError == nil }
@@ -367,6 +402,7 @@ struct ConversationView: View {
             }
             #endif
         }
+        .onChange(of: reach, initial: true) { showWanted() }
         // A queued send may wait on its computer: read the runtimes again so its state shows.
         .task(id: session.queuedSends) {
             await store.loadRuntimes()
@@ -517,7 +553,7 @@ struct ConversationView: View {
         #if os(iOS)
         TranscriptList(rows: showsTranscript ? rows : [], submittedRowID: session.lastSubmittedRowID, sessionID: session.sessionId,
                        composer: AnyView(composer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       topInset: ReadAloud.shared.capsuleInset(in: session.sessionId)) { row in
+                       jump: jump, topInset: ReadAloud.shared.capsuleInset(in: session.sessionId)) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
                 .padding(.bottom, rowSpacing(row))
@@ -675,10 +711,11 @@ struct ConversationView: View {
             if let sending = session.sending {
                 SendingBubble(submission: sending.submission, progress: sending.progress, onCancel: session.cancelSending)
             }
-        case .failed:
+        case .failed(let error):
             if let submission = session.failedSubmission {
-                FailedBubble(submission: submission, reason: ComputerPresence.of(conversationRuntime?.local, devices: nil).reword(session.error), onRetry: session.retryFailed, onEdit: session.editFailed,
-                             ask: signInAskRow(for: row))
+                FailedBubble(submission: submission, reason: ComputerPresence.of(conversationRuntime?.local, devices: nil).reword(error), onRetry: session.retryFailed, onEdit: session.editFailed,
+                             ask: signInAskRow(for: row),
+                             onSwitchRuntime: session.canManage && AgentChatAPI.switchRuntimeErrors.contains(error ?? "") ? { showRuntimes = true } : nil)
             }
         case .hint(let id, let text, let isError):
             // A runtime that can't take the turn: moving the conversation is the way on.
@@ -957,6 +994,8 @@ struct FailedBubble: View {
     let onEdit: () -> Void
     /// Set when the message was refused because the agent is signed out and someone else can sign it in.
     var ask: HintRow.Ask? = nil
+    /// Set when another runtime is the way past the refusal.
+    var onSwitchRuntime: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
@@ -991,6 +1030,9 @@ struct FailedBubble: View {
                     .font(Theme.Text.caption)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.trailing)
+            }
+            if let onSwitchRuntime {
+                SwitchRuntimeButton(action: onSwitchRuntime)
             }
             if let status = ask?.status {
                 Text(status)
@@ -1156,7 +1198,7 @@ struct EventLine: View {
     private func channelNotice(_ channelId: String) -> some View {
         if let onLink, let teamId, let link = SessionLink.url(teamId: teamId, sessionId: channelId) {
             Button {
-                if let post = event.post { ChannelPostJump.pending[channelId] = post.id }
+                if let post = event.post { ChannelPostJump.shared.pending[channelId] = post.id }
                 onLink(link)
             } label: { channelLine.frame(minHeight: event.post == nil ? nil : 44).contentShape(Rectangle()) }
                 .buttonStyle(.plain)

@@ -162,22 +162,24 @@ export function useImageZoom(source: string | undefined) {
     changeZoom(step === 'reset' ? null : scale * factor, undefined, true)
   }
 
-  /** `⌘/Ctrl` with `+ = - 0`, the same keys bare, and `1` for actual size; true when used. */
+  /**
+   * The viewer's keys, handled by its dialog: `⌘/Ctrl` with `+ = - 0`, the same keys bare, `1` for
+   * actual size, Enter or Space (except on a button) for Fit, and arrows to pan while zoomed in.
+   * True when used.
+   */
   const handleKey = (event: KeyboardEvent) => {
     if (event.altKey) return false
     if (event.key === '+' || event.key === '=') stepZoom('in')
     else if (event.key === '-') stepZoom('out')
     else if (event.key === '0') stepZoom('reset')
-    else if (event.key === '1' && !event.metaKey && !event.ctrlKey) changeZoom(1, undefined, true)
-    else return false
-
-    return true
-  }
-
-  /** On the focused image: Enter or Space toggles Fit, arrows pan while zoomed in. */
-  const handleViewportKey = (event: KeyboardEvent) => {
-    if (event.altKey || event.metaKey || event.ctrlKey) return false
-    if (event.key === 'Enter' || event.key === ' ') toggleZoom()
+    else if (event.metaKey || event.ctrlKey) return false
+    else if (event.key === '1') changeZoom(1, undefined, true)
+    // A focused button keeps its own Enter and Space.
+    else if (
+      (event.key === 'Enter' || event.key === ' ') &&
+      !(event.target as Element).closest('button')
+    )
+      toggleZoom()
     else if (enlarged && event.key in PAN)
       node.current?.scrollBy(PAN[event.key].x, PAN[event.key].y)
     else return false
@@ -199,6 +201,5 @@ export function useImageZoom(source: string | undefined) {
     toggleZoom,
     stepZoom,
     handleKey,
-    handleViewportKey,
   }
 }

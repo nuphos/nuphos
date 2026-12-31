@@ -48,7 +48,8 @@ import kotlinx.coroutines.isActive
  * [connecting] opens the Connect a computer guide from the host's own Add computer button.
  */
 @Composable
-fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, showConnectRow: Boolean = true) {
+fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, showConnectRow: Boolean = true,
+    linkedDeviceId: String? = null, onLinkedDeviceOpened: () -> Unit = {}) {
     val auth = LocalAuthSession.current
     val agents = LocalAgentStore.current
     val team = agents.selectedTeam
@@ -80,6 +81,13 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
                 while (isActive && current()) { observations.refresh(); delay(15_000) }
             }
         }
+        // Waits for the device list, which names only the computers this viewer may open.
+        LaunchedEffect(linkedDeviceId, observations.loaded) {
+            if (linkedDeviceId == null || !observations.loaded) return@LaunchedEffect
+            desktopRuntimeId = observations.devices.firstOrNull { it.id == linkedDeviceId && it.online }?.desktopRuntimeId
+            // An offline computer stays on the list; its screen must not open by itself later.
+            onLinkedDeviceOpened()
+        }
         val thisPhone = rememberThisPhone(observations::refresh)
         val software = remember { ComputerSoftwareStore(current, api::computerUpdate, api::updateComputer, expired) }
         val softwareEntry = computerSoftware(software, observations, current, scope)
@@ -109,7 +117,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
                 val creation = remember { NewRuntimeStore(api, scope, device,
                     { observations.runtimes.filter { it.local?.deviceId == device.id } },
                     { current() && observations.devices.any { it.id == device.id && it.canAddRuntime } }, expired,
-                    { adding = null; observations.refresh() }) }
+                    refresh = observations::refresh, finished = { adding = null; observations.refresh() }) }
                 val newSelection = remember { RuntimeSelections.Selection(account, team.id).also {
                     it.saveCatalog(observations.runtimes.filter { row -> row.local?.deviceId == device.id })
                 } }
@@ -124,7 +132,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
                     loginAllowed = { runtime -> current() && runtime.local?.deviceId == device.id &&
                         observations.devices.any { it.id == device.id && it.canAddRuntime } }, useSelectedRuntime = false) }
                 DisposableEffect(creation) { onDispose { creation.close(); newSetup.close(); newSelection.invalidate() } }
-                NewRuntimeSheet(creation, newSetup)
+                NewRuntimeSheet(creation, newSetup, api)
             }
         }
         if (managing && setup.isSourceCurrent()) {
@@ -155,7 +163,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
             }
             if (runtime != null && destination == InventoryDestination.ProviderSignIn) RuntimeSetupSheet(setup, onDismiss = close,
                 quotas = observations.quotas, initialManaging = true, initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = observations.devices,
-                onRemove = if (removable) removeLocal else null, onRemoved = closeAfterRemoval)
+                onRemove = if (removable) removeLocal else null, onRemoved = closeAfterRemoval, computer = api)
             else RuntimeInventoryInstructions(runtime, destination, onClose = close,
                 // A computer the device list does not have is not shared with the viewer: its owner signs it in.
                 teammate = runtime?.local?.let { local -> observations.devices.none { it.id == local.deviceId } } == true,

@@ -5,6 +5,7 @@
 // stored: when the desktop goes, so does the entry.
 
 import { agentConversations } from '@/lib/agent/db/shared'
+import { deviceOwner } from '@/lib/agent/devices/box-access'
 import { localRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { desktopApp } from '@/lib/agent/devices/local-runtime/first-host-version'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
@@ -146,7 +147,9 @@ export async function ownComputer(
     autoInstall: recorded,
     memoryProtection: recordedMemoryProtection,
     managesBox,
+    box,
   }: LocalRuntimeRef & {
+    box?: { createdBy?: string }
     autoInstall?: boolean
     memoryProtection?: MemoryProtectionSetting
     /** The viewer manages this Box, so its desktop opens for them too (runtime-desktop.ts). */
@@ -160,12 +163,18 @@ export async function ownComputer(
   outdated?: OutdatedHost
   autoInstall?: boolean
   memoryProtection?: MemoryProtectionSetting
+  customAgentRemote?: true
+  /** The agents the viewer may give a custom provider from here; absent when it cannot. */
+  customProviders?: string[]
 }> {
   const present = await presence.get(userId, deviceId)
   const old = hostOutdated(present)
   // Offline, the card shows each switch as it was last reported and cannot change it.
   const outdated = {
     ...(old ? { outdated: old } : {}),
+    ...(present?.status?.customProviders
+      ? { customProviders: present.status.customProviders }
+      : {}),
     ...computerSwitches(present?.status, {
       autoInstall: recorded,
       memoryProtection: recordedMemoryProtection,
@@ -181,6 +190,10 @@ export async function ownComputer(
       ? { desktopRuntimeId: localRuntimeId({ userId, deviceId, provider: 'claude-code' }) }
       : {}),
     ...(app ? { app } : {}),
+    // Its owner alone may send it a Custom ACP (routes-device-custom-agent.ts).
+    ...(deviceOwner({ userId, box }) === viewerId && status?.customAgentRemote
+      ? { customAgentRemote: true }
+      : {}),
     ...outdated,
   }
 }

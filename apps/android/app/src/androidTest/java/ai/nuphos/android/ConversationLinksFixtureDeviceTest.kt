@@ -7,6 +7,9 @@ import android.net.Uri
 import android.os.Build
 import android.content.pm.PackageManager
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -103,6 +106,11 @@ class ConversationLinksFixtureDeviceTest {
                 // Opening a group chat marks it read.
                 request.method == "POST" && path.startsWith("/agent/conversations/group-") && path.endsWith("/read") ->
                     """{"activitySeq":1,"readSeq":1,"unread":false}"""
+                // The screen a link opened asks for its session; that it asked is what the test checks.
+                path.contains("/runtime-desktop/") -> {
+                    status = 503
+                    """{"error":{"message":"fixture has no screen"}}"""
+                }
                 request.method != "GET" -> {
                     unexpected += "${request.method} $path"
                     throw IOException("No link-triggered writes are allowed")
@@ -112,7 +120,9 @@ class ConversationLinksFixtureDeviceTest {
                 path == "/auth/me" -> Http.json.encodeToString(NuphosUser.serializer(), NuphosUser.preview)
                 path == "/teams" -> """{"teams":[{"id":"$a","name":"Fixture Alpha"},{"id":"$b","name":"Fixture Beta"}]}"""
                 path == "/agent/credential-options" -> """{"options":{}}"""
-                path == "/agent/devices" -> """{"devices":[]}"""
+                path == "/agent/devices" -> """{"devices":[
+                    {"deviceId":"mac-mini","label":"Mac mini","access":"owner","online":true,"metricsStatus":"offline","desktopRuntimeId":"local_fixture_mac-mini"},
+                    {"deviceId":"old-mac","label":"Old Mac","access":"owner","online":false,"metricsStatus":"offline"}]}"""
                 // The sign-in screen asks which providers to offer.
                 path == "/auth/social/login" -> "{}"
                 path.endsWith("/agent-runtimes/quota") -> """{"quotas":{}}"""
@@ -129,6 +139,10 @@ class ConversationLinksFixtureDeviceTest {
                     val id = request.url.pathSegments.last()
                     """{"kind":"channel","group":true,"title":"Fixture group","transcriptUpdatedAt":"t1","messageCount":1,"activitySeq":1,"readSeq":1,"messages":[{"id":"p1","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"fixture-member","displayName":"Riley"},"sentAt":"2026-11-03T09:01:00Z"},"parts":[{"type":"text","text":"Fixture group post: $id"}]}]}"""
                 }
+                path == "/agent/conversations/links-chat" ->
+                    """{"title":"Links","messages":[{"id":"links","role":"assistant","parts":[{"type":"text","text":"[Open computers](https://nuphos.ai/teams/$a/agents)"}]}]}"""
+                path == "/agent/conversations/screen-chat" ->
+                    """{"title":"Screen","messages":[{"id":"screen","role":"assistant","parts":[{"type":"text","text":"[Open the screen](https://nuphos.ai/teams/$a/desktop/mac-mini)"}]}]}"""
                 path.startsWith("/agent/conversations/") -> {
                     status = detailStatus
                     if (status == 200) """{"title":"Linked fixture chat","messages":[{"id":"fixture-answer","role":"assistant","parts":[{"type":"text","text":"Fixture content: ${request.url.pathSegments.last()}"}]}],"isOwner":false,"readOnly":true}"""
@@ -392,6 +406,119 @@ class ConversationLinksFixtureDeviceTest {
         // A restored host reads memberships once; replaying the consumed intent would add another read.
         assertEquals(membershipReads + 1, requests.count { it.url.encodedPath == "/teams" })
         assertNull(app.conversationLinks.value.value)
+    }
+
+    private fun page(team: String, rest: String) = "https://nuphos.ai/teams/$team/$rest"
+    private fun awaitComputers(team: String) {
+        compose.waitUntil(10_000) {
+            runCatching { compose.onAllNodesWithText("Mac mini", substring = true).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+        }
+        compose.onNodeWithText(app.getString(R.string.home_toolbar_runtimes)).assertIsDisplayed()
+        assertTrue(requests.any { it.url.toString().contains(team) })
+    }
+    private fun screenAsked(team: String) = requests.any {
+        it.url.encodedPath == "/teams/$team/runtime-desktop/runtime/local_fixture_mac-mini"
+    }
+
+    @Test fun aComputersLinkInAChatOpensComputers() {
+        identity()
+        launch(link(id = "links-chat"))
+        awaitText("Open computers")
+        compose.onNodeWithText("Open computers").performTouchInput { click(Offset(10f, height / 2f)) }
+        awaitComputers(a)
+    }
+
+    @Test fun aScreenLinkOfAnotherTeamSwitchesToItAndOpensTheScreen() {
+        identity()
+        launch(page(b, "desktop/mac-mini"))
+        compose.waitUntil(10_000) { screenAsked(b) }
+        snapshot("linked-screen")
+    }
+
+    @Test fun aScreenLinkOfAnOfflineComputerStaysOnTheList() {
+        identity()
+        launch(page(a, "desktop/old-mac"))
+        awaitComputers(a)
+        compose.waitForIdle()
+        assertFalse(requests.any { "/runtime-desktop/" in it.url.encodedPath })
+        snapshot("linked-offline")
+    }
+
+    @Test fun aWarmComputersLinkFromOutsideOpensComputers() {
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        warm(page(b, "agents"))
+        awaitComputers(b)
+        snapshot("linked-computers")
+    }
+
+    @Test fun aScreenLinkInAChatOpensThatScreen() {
+        identity()
+        launch(link(id = "screen-chat"))
+        awaitText("Open the screen")
+        compose.onNodeWithText("Open the screen").performTouchInput { click(Offset(10f, height / 2f)) }
+        compose.waitUntil(10_000) { screenAsked(a) }
+    }
+
+    private fun handedOver(url: String) = "nuphos://open?url=${Uri.encode(url)}&path=${Uri.encode(Uri.parse(url).path)}"
+
+    @Test fun aHandedOverScreenLinkOpensFromAFreshLaunch() {
+        identity()
+        websiteEnvelope = true
+        launch(handedOver(page(a, "desktop/mac-mini")))
+        compose.waitUntil(10_000) { screenAsked(a) }
+    }
+
+    @Test fun aHandedOverComputersLinkOpensOverProfile() {
+        identity()
+        activity = awaitActivity {
+            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        fun exists(tag: String) = runCatching {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }.getOrDefault(false)
+        compose.waitUntil(10_000) { exists("home-account-avatar") }
+        compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).performClick()
+        compose.waitUntil(10_000) { exists("account-team-current") }
+        websiteEnvelope = true
+        warm(handedOver(page(a, "agents")))
+        awaitComputers(a)
+        assertTrue("The link closed Profile", exists("account-team-current"))
+    }
+
+    @Test fun aComputersLinkOfATeamThePersonIsNotInStaysWhereItWas() {
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        instrumentation.runOnMainSync {
+            app.computersLink.value = ai.nuphos.android.session.ComputersLink.parse(page("507f1f77bcf86cd799439099", "agents"))
+            assertNotNull(app.computersLink.value)
+        }
+        compose.waitUntil(10_000) { app.computersLink.value == null }
+        compose.waitForIdle()
+        awaitText("Fixture content: fixture-chat")
+    }
+
+    @Test fun anIdentityResetDropsAWaitingComputersLink() {
+        identity()
+        instrumentation.runOnMainSync {
+            app.computersLink.value = ai.nuphos.android.session.ComputersLink.parse(page(a, "agents"))
+            assertNotNull(app.computersLink.value)
+            originalAuth.onIdentityReset()
+            assertNull(app.computersLink.value)
+        }
+    }
+
+    @Test fun aComputersLinkWaitingForSignInSurvivesTheNewIdentity() {
+        instrumentation.runOnMainSync {
+            setState(AuthSession.State.SignedOut(null))
+            val waiting = ai.nuphos.android.session.ComputersLink.parse(page(a, "agents"))
+            app.computersLink.value = waiting
+            originalAuth.onIdentityReset()
+            assertEquals(waiting, app.computersLink.value)
+            app.computersLink.value = null
+        }
     }
 
     /** The website hands a design back as nuphos://open: the app says where it opens, once, and stays where it was. */

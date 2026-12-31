@@ -8,6 +8,7 @@ import { AppError } from '@/lib/errors'
 import { safeJoinUnder } from './safe-path'
 import { normalizeSkillScope, s3KeyToCacheRelativePath, skillScopeS3Prefix } from './scope'
 import { getSkillsStore, isSkillsS3Configured } from './skills-s3'
+import { watchSync } from './watch'
 
 import type { SkillS3Object } from './skills-s3'
 
@@ -154,6 +155,9 @@ export async function pruneInvalidCachedSkillDirs(scopeDir: string): Promise<num
 /** How many skill objects a sync fetches at once. One at a time, a cold cache took 15–30s. */
 const DOWNLOAD_CONCURRENCY = 16
 
+/** How long a request waits for a sync of a scope it has cached. A runtime gives its request 5s. */
+export const SYNC_WAIT_MS = 3_000
+
 /** One sync per scope at a time: concurrent requests on a cold pod share it. */
 const syncing = new Map<string, Promise<SkillSyncResult>>()
 
@@ -170,19 +174,21 @@ export async function syncScope(scope: string): Promise<SkillSyncResult> {
   let running = syncing.get(normalized)
 
   if (!running) {
-    running = runSync(normalized).finally(() => syncing.delete(normalized))
+    running = watchSync(normalized, SYNC_WAIT_MS, (signal) => runSync(normalized, signal)).finally(
+      () => syncing.delete(normalized),
+    )
     syncing.set(normalized, running)
   }
 
   return running
 }
 
-async function runSync(normalized: string): Promise<SkillSyncResult> {
+async function runSync(normalized: string, signal: AbortSignal): Promise<SkillSyncResult> {
   const scopeDir = getScopeCacheDir(normalized)
   const s3 = getSkillsStore({ scope: normalized })
   const prefix = skillScopeS3Prefix(normalized)
 
-  const remoteObjects = await s3.listUnderPrefix(prefix)
+  const remoteObjects = await s3.listUnderPrefix(prefix, signal)
   const previous = await readManifest(scopeDir, normalized)
 
   let downloaded = 0
@@ -209,8 +215,14 @@ async function runSync(normalized: string): Promise<SkillSyncResult> {
     toFetch.push({ obj, relPath })
   }
 
+  // Every body first: a request answered from the cache must not find half a new version.
+  const fetched: { relPath: string; body: Buffer }[] = []
+
   await mapPool(toFetch, DOWNLOAD_CONCURRENCY, async ({ obj, relPath }) => {
-    const body = await s3.getObjectBody(obj.key)
+    fetched.push({ relPath, body: await s3.getObjectBody(obj.key, { signal }) })
+  })
+
+  for (const { relPath, body } of fetched) {
     const dest = safeJoinUnder(scopeDir, relPath)
 
     await fs.mkdir(path.dirname(dest), { recursive: true })
@@ -220,16 +232,13 @@ async function runSync(normalized: string): Promise<SkillSyncResult> {
     await fs.rename(tmp, dest)
     downloaded += 1
     totalBytes += body.byteLength
-  })
+  }
 
   let deleted = 0
-  const remoteRelPaths = new Set(
-    remoteObjects.map((obj) => s3KeyToCacheRelativePath(normalized, obj.key)),
-  )
 
   if (previous) {
     for (const relPath of Object.keys(previous.objects)) {
-      if (remoteRelPaths.has(relPath)) continue
+      if (Object.hasOwn(nextObjects, relPath)) continue
       const stale = safeJoinUnder(scopeDir, relPath)
 
       try {

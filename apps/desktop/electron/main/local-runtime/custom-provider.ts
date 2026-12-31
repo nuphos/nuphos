@@ -7,14 +7,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { atlasErrorInfo, buildAtlasError } from '../../atlas/error.ts'
-
 import { googleCloudEnv, parseGoogleCloud } from './custom-provider-antigravity.ts'
 import { CODEX_KEY_ENV, prepareCodexCatalog } from './custom-provider-codex.ts'
-import { checkWithKey, CODEX_REFUSED } from './custom-provider-probe.ts'
 
 import type { GoogleCloud } from './custom-provider-antigravity.ts'
-import type { CustomProviderCheck } from './custom-provider-probe.ts'
 import type { LocalAgentProvider } from './providers.ts'
 
 export type CustomProviderAgent = 'claude-code' | 'codex' | 'opencode' | 'antigravity'
@@ -52,11 +48,14 @@ export const opencodeModel = (provider: CustomProvider, id: string) =>
   `${provider.type === 'azure' ? 'azure' : OPENCODE_PROVIDER_ID}/${id}`
 
 const FILE = 'custom-providers.json'
+/** As long as the backend passes on (instance-answers.ts). */
+const MAX_URL = 4096
 const MAX_MODELS = 50
 const MODEL_ID = /^[\w.:/@[\]-]{1,200}$/u
-const KEY = /^\S{1,4096}$/u
 const AZURE = /^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.openai\.azure\.com$/iu
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+// A pasted endpoint URL: each CLI appends its own. Matched in the path only, not a host or query.
+const ENDPOINT = /^([^/]+\/\/[^/?#]+(?:\/[^/?#]*)*?)\/(?:chat\/completions|responses)\/*$/u
 
 export const isAgent = (provider: unknown): provider is CustomProviderAgent =>
   typeof provider === 'string' && Object.hasOwn(PROVIDER_KEY_ENV, provider)
@@ -85,7 +84,7 @@ export function parseCustomProvider(
   let url: URL
 
   try {
-    url = new URL(typeof baseUrl === 'string' ? baseUrl.trim() : '')
+    url = new URL(typeof baseUrl === 'string' && baseUrl.length <= MAX_URL ? baseUrl.trim() : '')
   } catch {
     throw new Error('Enter the base URL, starting with https://.')
   }
@@ -94,7 +93,7 @@ export function parseCustomProvider(
     url.username ||
     url.password
   )
-    throw new Error('The base URL must use https://, or http:// to this computer.')
+    throw new Error('The base URL must use https://, or http:// to localhost.')
   if (azure && !AZURE.test(url.origin))
     throw new Error('Enter only the resource name, such as acme-openai, not the full URL.')
   const ids = [
@@ -111,7 +110,7 @@ export function parseCustomProvider(
 
   return azure
     ? { baseUrl: url.origin, models: ids, type: 'azure' }
-    : { baseUrl: (baseUrl as string).trim(), models: ids }
+    : { baseUrl: (baseUrl as string).trim().replace(ENDPOINT, '$1'), models: ids }
 }
 
 export function readCustomProviders(
@@ -137,7 +136,7 @@ export function readCustomProviders(
   }
 }
 
-function writeCustomProvider(
+export function writeCustomProvider(
   userDir: string,
   provider: CustomProviderAgent,
   value: CustomProvider | null,
@@ -149,100 +148,9 @@ function writeCustomProvider(
   writeFileSync(path.join(userDir, FILE), `${JSON.stringify(saved, null, 2)}\n`, { mode: 0o600 })
 }
 
-const typedKey = (value: unknown) => {
-  const raw = (value as { apiKey?: unknown }).apiKey
-
-  return typeof raw === 'string' ? raw.trim() : ''
-}
-
-/** The typed key, or else the stored one. */
-const keyFor = async (
-  store: KeyStore,
-  userDir: string,
-  provider: CustomProviderAgent,
-  value: unknown,
-) => typedKey(value) || (await store.get(providerAccount(userDir, provider)).catch(() => null))
-
 /** A gateway of OpenAI's shape on this computer may need no key at all. */
-const keyOptional = (provider: CustomProviderAgent, parsed: CustomProvider) =>
+export const keyOptional = (provider: CustomProviderAgent, parsed: CustomProvider) =>
   provider === 'opencode' && !parsed.type && LOOPBACK.has(new URL(parsed.baseUrl).hostname)
-
-/** Tests a provider before it is saved, with the typed key or else the stored one. */
-export async function checkCustomProvider(
-  store: KeyStore,
-  userDir: string,
-  provider: unknown,
-  value: unknown,
-): Promise<CustomProviderCheck> {
-  if (!isAgent(provider)) throw new Error('Unknown runtime.')
-  const parsed = parseCustomProvider(value, provider)
-
-  if (parsed.type === 'google-cloud') throw new Error('A Google Cloud project has no key to test.')
-  const key = await keyFor(store, userDir, provider, value)
-
-  if (!key && !keyOptional(provider, parsed)) throw new Error('Enter the API key.')
-
-  return checkWithKey(provider, parsed, key ?? '')
-}
-
-/** A refusal as the app shows it: coded, since the app shows no uncoded error. */
-export const notSaved = (cause: unknown): never => {
-  throw buildAtlasError(atlasErrorInfo(cause).message, 'custom_provider_not_saved')
-}
-
-/**
- * Saves a provider, its key first: without a credential store to hold the key nothing is
- * saved, since a key is never kept in a file. An edit without a key keeps the stored one.
- * Null removes both, the key first: a key the store will not delete keeps the provider listed,
- * so it is never shown as removed while its key stays behind. A key already gone is no error.
- */
-export async function saveCustomProvider(
-  store: KeyStore,
-  userDir: string,
-  provider: unknown,
-  value: unknown,
-): Promise<void> {
-  if (!isAgent(provider)) throw new Error('Unknown runtime.')
-  if (value === null) {
-    await store.delete(providerAccount(userDir, provider))
-    writeCustomProvider(userDir, provider, null)
-
-    return
-  }
-  const parsed = parseCustomProvider(value, provider)
-  const key = typedKey(value)
-
-  if (key && !KEY.test(key)) throw new Error('Paste the whole API key.')
-  // Only Codex needs a particular API of a gateway: Azure's serves it.
-  const probeKey =
-    provider === 'codex' && !parsed.type && (await keyFor(store, userDir, provider, value))
-
-  // An unreachable one may be saved: the gateway may simply not be running yet.
-  const check = probeKey && (await checkWithKey(provider, parsed, probeKey))
-
-  const reason = check && 'failure' in check && check.failure?.reason
-
-  if (reason && reason !== 'key') throw new Error(CODEX_REFUSED[reason])
-
-  if (parsed.type === 'google-cloud') {
-    googleCloudEnv(parsed) // Signed in to gcloud, or this says how.
-    await store.delete(providerAccount(userDir, provider)).catch(() => {}) // A Gemini API key's.
-  } else if (key) {
-    try {
-      await store.set(providerAccount(userDir, provider), key)
-    } catch {
-      throw new Error(
-        `This computer has no secure credential store Nuphos can use, so the key was not saved.${
-          process.platform === 'linux'
-            ? '\n\nOn Linux, install and unlock a Secret Service keyring (GNOME Keyring or KWallet), then try again.'
-            : ''
-        }`,
-      )
-    }
-  } else if (!readCustomProviders(userDir)[provider] && !keyOptional(provider, parsed))
-    throw new Error('Enter the API key.')
-  writeCustomProvider(userDir, provider, parsed)
-}
 
 /**
  * The saved provider of the agent with this home, and its key; undefined without a provider.

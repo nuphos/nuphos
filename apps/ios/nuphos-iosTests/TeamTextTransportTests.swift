@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 @testable import nuphos_ios
 
@@ -14,6 +15,7 @@ struct TeamTextTransportTests {
         nonisolated(unsafe) static var state = "{}"
         nonisolated(unsafe) static var stateCode = 200
         nonisolated(unsafe) static var reply = "{}"
+        nonisolated(unsafe) static var replyCode = 200
         nonisolated(unsafe) static var type = "application/json"
 
         override class func canInit(with request: URLRequest) -> Bool {
@@ -31,7 +33,7 @@ struct TeamTextTransportTests {
             Self.sent.append((request.httpMethod ?? "", url.path, String(decoding: body, as: UTF8.self)))
             let about = url.path == "/api/teams/team-text-transport"
             client?.urlProtocol(self, didReceive: HTTPURLResponse(
-                url: url, statusCode: about ? Self.stateCode : 200, httpVersion: "HTTP/1.1",
+                url: url, statusCode: about ? Self.stateCode : Self.replyCode, httpVersion: "HTTP/1.1",
                 headerFields: ["Content-Type": about ? "application/json" : Self.type]
             )!, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data((about ? Self.state : Self.reply).utf8))
@@ -51,7 +53,7 @@ struct TeamTextTransportTests {
 
     private func signedIn(_ test: () async throws -> Void) async throws {
         URLProtocol.registerClass(Backend.self)
-        (Backend.sent, Backend.stateCode, Backend.reply, Backend.type) = ([], 200, "{}", "application/json")
+        (Backend.sent, Backend.stateCode, Backend.reply, Backend.replyCode, Backend.type) = ([], 200, "{}", 200, "application/json")
         Backend.state = #"{"encryption":{"state":"on"}}"#
         let keys = TeamKeys.shared
         let host = host
@@ -70,15 +72,19 @@ struct TeamTextTransportTests {
         try await test()
     }
 
-    private func request(_ method: String, _ path: String, _ body: String? = nil, asks: Bool = true) -> URLRequest {
-        var request = URLRequest(url: URL(string: "https://nuphos.test/api/agent/\(path)\(asks ? "?teamId=\(Self.team)" : "")")!)
+    private func request(
+        _ method: String, _ path: String, _ body: String? = nil, asks: Bool = true, under root: String = "agent"
+    ) -> URLRequest {
+        var request = URLRequest(url: URL(string: "https://nuphos.test/api/\(root)/\(path)\(asks ? "?teamId=\(Self.team)" : "")")!)
         request.httpMethod = method
         request.httpBody = body.map { Data($0.utf8) }
         request.setValue("Bearer \(Self.team)", forHTTPHeaderField: "Authorization")
         return request
     }
-    private func call(_ method: String, _ path: String, _ body: String? = nil, asks: Bool = true) async throws -> (code: Int, text: String) {
-        let (data, response) = try await TeamTextTransport.data(for: request(method, path, body, asks: asks))
+    private func call(
+        _ method: String, _ path: String, _ body: String? = nil, asks: Bool = true, under root: String = "agent"
+    ) async throws -> (code: Int, text: String) {
+        let (data, response) = try await TeamTextTransport.data(for: request(method, path, body, asks: asks, under: root))
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, String(decoding: data, as: UTF8.self))
     }
     private func sealed(_ words: String, _ id: String = "s-1", version: Int = 2, kind: String = "message") throws -> String {
@@ -91,6 +97,9 @@ struct TeamTextTransportTests {
     }
     private func opened(_ wire: String) throws -> NSDictionary {
         try #require(TeamText(teamId: Self.team, keys: [2: Self.key]).open(object(wire), in: "s-1") as? NSDictionary)
+    }
+    private func name(_ words: String) throws -> String {
+        try TeamText(teamId: Self.team, keys: [2: Self.key]).sealName(words)
     }
     private var onlyAsked: Bool { Backend.sent.allSatisfy { $0.path == "/api/teams/\(Self.team)" } }
 
@@ -105,6 +114,8 @@ struct TeamTextTransportTests {
                 ("POST", "conversations/s-1/decisions/d-1/answer", #"{"text":"SECRET","questions":[{"id":"q","text":"SECRET"}]}"#),
                 ("POST", "conversations/s-1/decisions/d-1/resolve", #"{"dismissed":true,"reason":"SECRET"}"#),
                 ("PATCH", "conversations/s-1/title", #"{"title":"SECRET"}"#),
+                ("POST", "bots", #"{"title":"SECRET","avatar":"05-rembrandt"}"#),
+                ("POST", "channels", #"{"group":true,"title":"SECRET"}"#),
             ] {
                 let got1 = try await call(method, path, body, asks: path != "chat").code
                 #expect(got1 == 200)
@@ -143,11 +154,50 @@ struct TeamTextTransportTests {
         }
     }
 
-    @Test func aTitleMadeFromTheHistoryIsNotSent() async throws {
+    @Test func aTitleIsSealedAsANameAndOneMadeFromTheHistoryIsCut() async throws {
         try await signedIn {
-            _ = try await call("PUT", "conversations/s-1/transcript", #"{"title":"SECRET","messages":[]}"#)
-            let got2 = try object(Backend.sent.last?.body ?? "")
-            #expect(got2 == ["title": "", "messages": [Any]()])
+            let long = String(repeating: "é", count: 300)
+            for (method, path, kept) in [("PATCH", "conversations/s-1/title", 300), ("PUT", "conversations/s-1/transcript", 120)] {
+                _ = try await call(method, path, #"{"title":"\#(long)"}"#)
+                let body = Backend.sent.last?.body ?? ""
+                #expect(try (object(body)["title"] as? String)?.hasPrefix("sealed-for:name:e2e1.2.") == true)
+                #expect(try opened(body) == ["title": String(repeating: "é", count: kept)])
+            }
+        }
+    }
+
+    @Test func aNameOpensInAnyAnswerAndTheRestOfItStays() async throws {
+        try await signedIn {
+            let (ada, words) = (try name("Ada"), try sealed("words"))
+            Backend.reply = #"{"agents":[{"sessionId":"b-1","title":"\#(ada)","text":"\#(words)"}]}"#
+            let directory = try object(try await call("GET", "team-directory").text)
+            #expect(directory == ["agents": [["sessionId": "b-1", "title": "Ada", "text": words]]])
+            // The team is named in the path alone, and is still to be asked about.
+            TeamKeys.shared.identityReset()
+            let ofTeam = try object(try await call("GET", "\(Self.team)/triggers", asks: false, under: "teams").text)
+            #expect(ofTeam == directory)
+            let opens = host.opens
+            for path in ["\(Self.team)/vault", "\(Self.team)/attachments/f"] {
+                let untouched = try await call("GET", path, asks: false, under: "teams").text
+                #expect(untouched == Backend.reply)
+            }
+            #expect(host.opens == opens)
+        }
+    }
+
+    @Test func theChatsABotWasBroughtIntoOpenEachAsItself() async throws {
+        try await signedIn {
+            Backend.reply = """
+            {"chats":[{"sessionId":"c-1","title":"\(try sealed("Launch", "c-1", kind: "title"))","bots":[]},
+             {"sessionId":"c-2","title":"","bots":["Ada"]}]}
+            """
+            let chats = try object(try await call("GET", "conversations/bot-1/guest-chats").text)
+            #expect(chats == ["chats": [
+                ["sessionId": "c-1", "title": "Launch", "bots": [String]()], ["sessionId": "c-2", "title": "", "bots": ["Ada"]],
+            ]])
+            Backend.reply = #"{"messages":[{"index":0,"text":"\#(try sealed("hello", "c-1"))"}]}"#
+            let chat = try object(try await call("GET", "conversations/bot-1/guest-chats/c-1").text)
+            #expect(chat == ["messages": [["index": 0, "text": "hello"]]])
         }
     }
 
@@ -315,6 +365,89 @@ struct TeamTextTransportTests {
             let answer = try await call("GET", "conversations/s-1")
             #expect(answer.code == 503 && !answer.text.contains("e2e1."))
             #expect(host.opens == 0 && !TeamKeys.shared.encrypts(Self.team))
+        }
+    }
+
+    @Test func onlyAnAnswerThatNamesTheNoticeAsksForItsSetting() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        try await signedIn {
+            Backend.state = #"{"encryption":{"state":"off"}}"#
+            for (code, error, expected) in [
+                (200, "ai_consent_required", 0), (403, "forbidden", 0), (403, "ai_consent_required", 1),
+            ] {
+                (Backend.replyCode, Backend.reply, asked) = (code, #"{"error":{"code":"\#(error)"}}"#, 0)
+                let answer = try await call("GET", "conversations/s-1")
+                #expect(answer.code == code && answer.text == Backend.reply && asked == expected)
+            }
+        }
+    }
+
+    @Test func aRefusalWhoseBodyIsNotReadAsksForTheSetting() async throws {
+        NuphosAPI.rememberOrigin("https://nuphos.test/api", token: Self.team)
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        try await signedIn {
+            Backend.state = #"{"encryption":{"state":"off"}}"#
+            for (code, expected) in [(500, 0), (403, 1)] {
+                (Backend.replyCode, asked) = (code, 0)
+                await #expect(throws: NuphosAPI.Failure.self) {
+                    try await AgentChatAPI.reply(token: Self.team, teamId: Self.team, sessionId: "s-1", text: "plain")
+                }
+                #expect(Backend.sent.last?.path == "/api/agent/chat")
+                #expect(asked == expected, "\(code)")
+            }
+        }
+    }
+
+    /// The terminal and the desktop view each connect once here, to a server that refuses the connection.
+    @Test func aRefusedConnectionAsksForTheSettingOnce() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        for (answer, expected) in [("409 Conflict", 0), ("500 Internal Server Error", 0), ("403 Forbidden", 1)] {
+            let server = try refusing(answer)
+            defer { server.cancel() }
+            let token = "refused-\(answer.prefix(3))"
+            NuphosAPI.rememberOrigin("http://127.0.0.1:\(server.port!.rawValue)", token: token)
+            func failed(_ done: () -> Bool) async throws {
+                for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(50)) }
+                #expect(done(), "The connection did not fail on \(answer)")
+            }
+
+            asked = 0
+            let terminal = TerminalSession(teamId: "t", sessionId: "s", token: token)
+            terminal.start()
+            defer { terminal.stop() }
+            try await failed { if case .failed = terminal.phase { true } else { false } }
+            #expect(asked == expected, "terminal, \(answer)")
+
+            asked = 0
+            let desktop = DesktopSession(teamId: "t", sessionId: "s", token: token, display: 0, device: "d")
+            desktop.firstPicture = .seconds(60) // Only the refusal may end it here, not the wait for a picture.
+            desktop.start()
+            defer { desktop.stop() }
+            try await failed { if case .failed = desktop.phase { true } else { false } }
+            #expect(asked == expected, "desktop, \(answer)")
+        }
+    }
+
+    @Test func aRefusedTeamLookupAsksForTheSettingOnce() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        try await signedIn {
+            Backend.stateCode = 403
+            Backend.state = #"{"error":{"code":"ai_consent_required"}}"#
+            let code = try await call("POST", "conversations/s-1/steer", #"{"messageId":"m","text":"plain"}"#).code
+            #expect(code == 403 && asked == 1 && onlyAsked)
+            asked = 0
+            await #expect(throws: SSEClient.Failure.self) {
+                for try await _ in events(#"{"id":"s-1","teamId":"\#(Self.team)","messages":[]}"#) {}
+            }
+            #expect(asked == 1 && onlyAsked)
         }
     }
 

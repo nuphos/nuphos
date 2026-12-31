@@ -107,7 +107,7 @@ async function checkBot(c: BoardContext, botId: string | null | undefined) {
 boardsRoutes.get('/', async (c) => {
   const rows = await boards()
     .find({ teamId: c.get('teamId'), deletedAt: { $exists: false } })
-    .project<BoardSummaryFields>({
+    .project<BoardSummaryFields & Pick<Board, 'runners'>>({
       title: 1,
       botId: 1,
       folderId: 1,
@@ -116,11 +116,14 @@ boardsRoutes.get('/', async (c) => {
       source: 1,
       createdAt: 1,
       updatedAt: 1,
+      'runners.id': 1,
     })
     .sort({ updatedAt: -1 })
     .toArray()
 
-  return c.json({ boards: rows.map(summary) })
+  return c.json({
+    boards: rows.map((row) => ({ ...summary(row), runnerCount: row.runners?.length ?? 0 })),
+  })
 })
 
 boardsRoutes.post('/', edit, zv('json', createSchema), async (c) => {

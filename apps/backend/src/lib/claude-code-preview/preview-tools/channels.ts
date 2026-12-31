@@ -10,6 +10,7 @@ import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
+import { MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
 import { titleOf } from '@/lib/agent/title-schema'
 import { filesField } from '@/lib/agent/tools-skilled/decision-fields'
 import { toolError } from '@/lib/mcp/protocol'
@@ -61,7 +62,7 @@ const post = z
       .string()
       .trim()
       .min(1)
-      .max(20_000)
+      .max(MAX_BOT_POST_CHARS)
       .describe('One short message: one idea, no headings or long tables.'),
     files: filesField.optional(),
     replyTo: z
@@ -105,9 +106,6 @@ const create = z
       ),
   })
   .strict()
-  .refine((input) => (input.people?.length ?? 0) + (input.agents?.length ?? 0) > 0, {
-    message: 'Invite at least one person or Bot.',
-  })
 
 /**
  * Opens a channel as the owner would from the app: theirs, with this agent (or
@@ -120,6 +118,11 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   const people = await teammates(ctx, input.people)
   const speaker = await speakingBot(self)
   const agents = await addableBots(ctx, self.userId, input.agents ?? [], speaker.sessionId)
+
+  if (people.length === 0 && agents.length === 0)
+    throw new Error(
+      'Invite a person or a Bot other than yourself. A Task speaks in chats as the Bot above it, so it reports to that Bot with report_task.',
+    )
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
   // Named, it is a group; one Bot asked by this Bot alone, the owner's or a teammate's, is their
   // Bot DM, which a pair of Bots has only one of (#7440).

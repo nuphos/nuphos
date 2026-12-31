@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 
 import { deliverOpenAbSessionUpdate } from './openab-acp-updates'
 import { createPreviewAssistantPartAccumulator } from './preview-transcript'
+import { parseTurnTiming } from './turn-timing'
 
 import type { PreviewTextMetadata } from './preview-agent-update'
 
@@ -167,4 +168,15 @@ test("the shim's turn timing reaches the prompt sink with only the fields it def
     },
   ])
   expect(notified).toEqual([])
+})
+
+test('turn timing text is masked before it is cut', () => {
+  // Fictional token, placed across the point where the text is cut.
+  const token = ['ghp', 'Zq7rT2mK9wX4pL8vB3nDZq7rT2mK9wX4pL8v'].join('_')
+  const long = `${'x '.repeat(90)}${token} tail`
+  const timing = parseTurnTiming({
+    'ai.nuphos/turnTiming': { phase: 'end', retryMessage: long, error: { message: long } },
+  })
+
+  expect(JSON.stringify(timing)).not.toContain('ghp_Zq')
 })

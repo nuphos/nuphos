@@ -2,10 +2,26 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { mock, test } from 'node:test'
 
+import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
+
 import { UNREADABLE, openField, sealField } from './envelope.ts'
-import { sealingTurns } from './turns.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
+
+// Every text the scan for keys reads.
+const scanned: string[] = []
+
+mock.module('../../../backend/src/lib/secrets/scan-sync.ts', {
+  namedExports: {
+    ...scan,
+    redactTokenShapesSync: (text: string) => {
+      scanned.push(text)
+
+      return scan.redactTokenShapesSync(text)
+    },
+  },
+})
+const { sealingTurns } = await import('./turns.ts')
 
 const KEY = randomBytes(32)
 const TEAM = 'team-1'
@@ -190,6 +206,55 @@ test('what a tool answered leaves sealed for the conversation, in the shape it c
   assert.deepEqual(content[2], terminal)
   assert.equal(content[1].oldText, '')
   assert.equal(left._meta['ai.nuphos/toolPresentation'], 'runtime')
+})
+
+test('a screenshot a tool answered with leaves without its picture, beside its words', async () => {
+  const { out, reply, ask } = setup()
+  const picture = 'iVBORw0KGgo'.repeat(100_000)
+  const images = [
+    { type: 'image', data: picture, mimeType: 'image/png' },
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: picture } },
+  ]
+  const words = { type: 'text', text: 'Tab 1: the plan for Friday' }
+  const answer = [words, ...images]
+
+  await ask(prompt(seal('go')))
+  scanned.length = 0
+  reply({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId: 's1',
+      update: {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 't',
+        status: 'completed',
+        content: answer.map((content) => ({ type: 'content', content })),
+        rawOutput: answer,
+      },
+    },
+  })
+  // To scan a picture takes seconds.
+  assert.ok(scanned.join().includes(words.text))
+  assert.ok(!scanned.join().includes(picture))
+  const { content, rawOutput } = update(out[0]) as any
+  const opened = (blocks: object[]) =>
+    blocks.map((block) =>
+      Object.fromEntries(
+        Object.entries(block).map(([name, value]) => [
+          name,
+          value === 'text' ? value : openField(() => KEY, place(), value),
+        ]),
+      ),
+    )
+
+  assert.ok(JSON.stringify(out).length < 5_000)
+  for (const blocks of [rawOutput, content.map((block: any) => block.content)])
+    assert.deepEqual(opened(blocks), [
+      words,
+      { type: 'image', mimeType: 'image/png' },
+      { type: 'image' },
+    ])
 })
 
 test('a turn is refused unopened when its envelopes are not for the conversation it names', async () => {
@@ -588,6 +653,62 @@ test('a token whose first characters two other frames split does not show', asyn
   }
 })
 
+test('an update people do not see changes nothing in the reply around it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const quiet = [
+    { sessionUpdate: 'runtime_state', snapshot: { state: 'active' } },
+    { sessionUpdate: 'usage_update', used: 5, size: 9 },
+    {
+      sessionUpdate: 'session_info_update',
+      _meta: { codex: { threadStatus: { type: 'active' } } },
+    },
+    // An agent's own idle state and result do not end a reply either.
+    { sessionUpdate: 'session_info_update', _meta: { codex: { threadStatus: { type: 'idle' } } } },
+    { sessionUpdate: 'usage_update', _meta: { '_claude/origin': { kind: 'task-notification' } } },
+  ]
+  const replyWith = async (cut: number, between: (reply: (message: object) => void) => void) => {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk(`token a${JWT.slice(0, cut)}`))
+    between(reply)
+    reply(chunk(`${JWT.slice(cut)} done`))
+    reply(ending)
+
+    return said(out)
+  }
+
+  for (let cut = 1; cut < JWT.length; cut++) {
+    const paused = await replyWith(cut, () => t.mock.timers.tick(100))
+
+    assert.match(paused, /\[REDACTED:jwt\] done$/)
+    for (const update of quiet)
+      assert.equal(
+        await replyWith(cut, (reply) =>
+          reply({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update } }),
+        ),
+        paused,
+        `${JSON.stringify(update)} after ${cut} characters`,
+      )
+  }
+})
+
+test('an update that ends a reply comes after the last of its text', async () => {
+  const ends = [
+    { sessionUpdate: 'openab_session_interrupted' },
+    { sessionUpdate: 'runtime_state', snapshot: { state: 'idle' } },
+  ]
+
+  for (const last of ends) {
+    const { out, reply, ask } = setup()
+
+    await ask(prompt(seal('go')))
+    reply(chunk('all done, ghp_unfinished'))
+    reply({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update: last } })
+    assert.equal(said(out.slice(0, -1)), 'all done, ghp_unfinished', last.sessionUpdate)
+  }
+})
+
 test('a first character sent before another frame is not sent again', async () => {
   const { out, reply, ask } = setup()
   const pieces = ['take one', ' e', 'y', 'e on n', 'uphos-', 'free']
@@ -753,6 +874,38 @@ test('a title that only names the tool stays, and any other goes by its kind or 
     named.map(({ params }) => (params.update ?? params.toolCall)?.title),
     titles.flatMap((title) => [title, title]),
   )
+})
+
+test('provider keys are redacted from the names of a tool itself', async () => {
+  const { out, reply, ask } = setup()
+  const [name, shown] = [`mcp__a__${GITHUB}`, 'mcp__a__[REDACTED:github-token]']
+  const calls = [
+    { title: name, name, kind: 'other' },
+    { title: name, _meta: { claudeCode: { toolName: name } } },
+    // This title goes by the name.
+    { title: 'Tail the launch plan', name, kind: 'other' },
+  ]
+  const tools = [{ id: 't', title: name, name, kind: 'other' }]
+
+  await ask(prompt(seal('go')))
+  for (const call of calls) {
+    const toolCall = { toolCallId: 't', ...call }
+
+    reply(session({ sessionUpdate: 'tool_call', ...toolCall }))
+    reply({ id: 9, method: 'session/request_permission', params: { sessionId: 's1', toolCall } })
+  }
+  reply(session({ sessionUpdate: 'runtime_state', snapshot: { tools } }))
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(GITHUB))
+  const state = (out.pop() as any).params.update.snapshot
+  const sent = (out as any[]).map(({ params }) => params.update ?? params.toolCall)
+
+  assert.deepEqual(
+    sent.map(({ title }) => title),
+    Array(6).fill(shown),
+  )
+  assert.equal(sent[0].name, shown)
+  assert.equal(sent[2]._meta.claudeCode.toolName, shown)
+  assert.deepEqual(state.tools, [{ ...tools[0], title: shown, name: shown }])
 })
 
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
@@ -1068,6 +1221,51 @@ test('what a tool is given leaves sealed, but for the chat it acts on and the to
   assert.deepEqual([left[2].ServerName, left[2].ToolName], ['nuphos-tools', 'todos'])
   assert.deepEqual(reopen(left.slice(0, 4)), given.slice(0, 4))
   assert.deepEqual(JSON.parse((reopen(left[4]) as any).answers), given[4]!.answers)
+})
+
+test('provider keys are redacted from the names of a tool’s fields too', async () => {
+  const { out, reply, ask } = setup()
+  const fields = { [AWS_ID]: 'on', env: [{ [AWS_ID]: { [AWS_ID]: 2 } }] }
+  const shown = '[REDACTED:aws-access-key-id]'
+  const call = { sessionUpdate: 'tool_call', toolCallId: 't', kind: 'other' }
+
+  await ask(prompt(seal('go')))
+  reply(session({ ...call, rawInput: { channelId: 'chat-1', ...fields } }))
+  reply(session({ ...call, rawInput: { server: 's', tool: AWS_ID, arguments: fields } }))
+  reply(session({ ...call, rawOutput: fields, content: [{ type: 'content', content: fields }] }))
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(AWS_ID))
+  const [plain, wrapped, answer] = out.map((frame) => update(frame) as any)
+
+  assert.equal(plain.rawInput.channelId, 'chat-1')
+  assert.equal(open(plain.rawInput[shown]), 'on')
+  assert.equal(plain.rawInput.env[0][shown][shown], 2)
+  assert.equal(open(wrapped.rawInput.tool), shown)
+  assert.equal(open(wrapped.rawInput.arguments[shown]), 'on')
+  assert.equal(open(answer.rawOutput[shown]), 'on')
+  assert.equal(open(answer.content[0].content[shown]), 'on')
+})
+
+test('an AWS secret is redacted by the name of the field that holds it, or its list', async () => {
+  const { out, reply, ask } = setup()
+  const held = (secret: string, id: string) => ({
+    SecretAccessKey: secret,
+    aws_session_token: [secret, [secret]],
+    title: [id],
+    id,
+  })
+  const call = { sessionUpdate: 'tool_call', toolCallId: 't', kind: 'other' }
+  const shown = held('[REDACTED:aws-secret]', AWS_SECRET)
+
+  await ask(prompt(seal('go')))
+  reply(session({ ...call, rawInput: held(AWS_SECRET, AWS_SECRET) }))
+  reply(session({ ...call, rawOutput: { Credentials: held(AWS_SECRET, AWS_SECRET) } }))
+  // A field that is no name has the whole answer sealed as one text.
+  reply(session({ ...call, rawOutput: { 'Which one?': held(AWS_SECRET, AWS_SECRET) } }))
+  const [asked, answer, whole] = out.map((frame) => update(frame) as any)
+
+  assert.deepEqual(reopen(asked.rawInput), shown)
+  assert.deepEqual(reopen(answer.rawOutput), { Credentials: shown })
+  assert.deepEqual(JSON.parse(open(whole.rawOutput) as string), { 'Which one?': shown })
 })
 
 test('an approval request leaves with its call sealed and its options by their kinds', async () => {

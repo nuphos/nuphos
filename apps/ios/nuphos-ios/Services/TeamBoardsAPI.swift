@@ -82,9 +82,47 @@ enum TeamBoardsAPI {
         return false
     }
 
-    private static func isMissingRoute(_ error: AgentChatAPI.Conflict) -> Bool {
+    static func isMissingRoute(_ error: AgentChatAPI.Conflict) -> Bool {
         guard case let .other(code, message, status) = error else { return false }
         if code == "route_not_found" { return true }
         return status == 404 && (code == "not_found" || message.hasPrefix("Route GET "))
+    }
+}
+
+/// One Board's runners: scripts that write its data. Only editors may run them.
+struct TeamBoardRunners {
+    private struct Runner: Decodable { let id: String; let running: Bool }
+    private struct Envelope: Decodable { let runners: [Runner] }
+
+    let token: String
+    let teamId: String
+    let boardId: String
+
+    private var path: String { "teams/\(teamId)/boards/\(boardId)/runners" }
+
+    /// No runners from a backend older than them.
+    private func list() async throws -> [Runner] {
+        do {
+            let data = try await AgentChatAPI.send("GET", path, token: token, body: JSONValue?.none, timeout: 20)
+            return try JSONDecoder().decode(Envelope.self, from: data).runners
+        } catch let error as AgentChatAPI.Conflict where TeamBoardsAPI.isMissingRoute(error) {
+            return []
+        }
+    }
+
+    func anyRunning() async throws -> Bool { try await list().contains(where: \.running) }
+
+    /// Starts every runner not already running. One that cannot start does not stop the others.
+    func startAll() async throws {
+        var failure: Error?
+        for runner in try await list() where !runner.running {
+            do {
+                _ = try await AgentChatAPI.send("POST", "\(path)/\(runner.id)/run", token: token, body: JSONValue?.none, timeout: 20)
+            } catch AgentChatAPI.Conflict.other("board_runner_running", _, _) {
+            } catch {
+                failure = error
+            }
+        }
+        if let failure { throw failure }
     }
 }

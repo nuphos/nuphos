@@ -133,9 +133,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         const url = card.getByLabel('Base URL')
 
         await url.fill('http://gateway.example')
-        await card
-          .getByText('The base URL must use https://, or http:// to this computer.')
-          .waitFor()
+        await card.getByText('The base URL must use https://, or http:// to localhost.').waitFor()
         await shot(page, 'runtime-settings-4-url-rule')
         await card.getByLabel('API key', { exact: true }).fill('sk-e2e-wrong-provider')
         const test = async (baseUrl: string, answer: string | RegExp) => {
@@ -147,7 +145,7 @@ export const runtimeSettingsScenarios: Scenario[] = [
         await test(base, 'The provider turned down this key.')
         await shot(page, 'runtime-settings-5-test-key')
         await card.getByLabel('API key', { exact: true }).fill('sk-e2e-provider')
-        await test(`${base}/chat/completions`, /Codex needs the OpenAI Responses API/u)
+        await test(new URL('/chat-only', base).href, /Codex needs the OpenAI Responses API/u)
         await shot(page, 'runtime-settings-6-test-api')
         await test(silent, /Couldn’t reach/u)
         await card.getByRole('button', { name: 'Save anyway' }).waitFor()

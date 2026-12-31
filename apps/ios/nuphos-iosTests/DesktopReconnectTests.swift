@@ -23,7 +23,7 @@ import UIKit
         relay.drop(0)
 
         // The first open succeeded, the second got a 404, so the second connection is the third open.
-        try await until("the second connection is live again", within: 12) { relay.connections >= 2 && session.phase == .live }
+        try await until("the second connection is live again (\(relay.connections) opened, \(session.phase))", within: 12) { relay.connections >= 2 && session.phase == .live }
         #expect(session.phase == .live, "The desktop gave up instead of retrying: \(session.phase)")
     }
 
@@ -47,18 +47,7 @@ import UIKit
 
     /// A `computer` card connects without opening first, so the reason comes with the refused handshake.
     @Test func saysWhyTheHandshakeWasRefused() async throws {
-        let listener = try NWListener(using: .tcp, on: .any)
-        let ready = DispatchSemaphore(value: 0)
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
-        listener.newConnectionHandler = { connection in
-            connection.start(queue: .global())
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { _, _, _, _ in
-                let answer = "HTTP/1.1 409 Conflict\r\nX-Nuphos-Refusal: It%E2%80%99s%20off.\r\nContent-Length: 0\r\n\r\n"
-                connection.send(content: Data(answer.utf8), completion: .idempotent)
-            }
-        }
-        listener.start(queue: .global())
-        ready.wait()
+        let listener = try refusing("409 Conflict\r\nX-Nuphos-Refusal: It%E2%80%99s%20off.")
         defer { listener.cancel() }
         NuphosAPI.rememberOrigin("http://127.0.0.1:\(listener.port!.rawValue)", token: "refused-card")
         let session = DesktopSession(teamId: "t", sessionId: "s", token: "refused-card", display: 0, device: "d")
@@ -147,7 +136,7 @@ import UIKit
         save(window, "reconnecting")
         if case .failed = session.phase { Issue.record("The desktop failed while reconnecting: \(session.phase)") }
 
-        try await until("the desktop is back", within: 12) { relay.connections >= 2 && session.phase == .live }
+        try await until("the desktop is back (\(relay.connections) opened, \(session.phase))", within: 12) { relay.connections >= 2 && session.phase == .live }
         try await Task.sleep(for: .milliseconds(500))
         save(window, "resumed")
     }
@@ -167,16 +156,32 @@ import UIKit
         try? image.pngData()?.write(to: URL(fileURLWithPath: directory).appending(path: "\(name).png"))
     }
 
-    private func until(_ what: String, within seconds: Double = 5, _ done: () -> Bool) async throws {
+    private func until(_ what: @autoclosure () -> String, within seconds: Double = 5, _ done: () -> Bool) async throws {
         let start = Date()
         while !done() {
             if Date().timeIntervalSince(start) > seconds {
-                Issue.record("Timed out waiting until \(what)")
+                Issue.record("Timed out waiting until \(what())")
                 return
             }
             try await Task.sleep(for: .milliseconds(50))
         }
     }
+}
+
+/// A server that answers every connection with this status and these headers, and takes one request on each.
+nonisolated func refusing(_ answer: String) throws -> NWListener {
+    let listener = try NWListener(using: .tcp, on: .any)
+    let ready = DispatchSemaphore(value: 0)
+    listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+    listener.newConnectionHandler = { connection in
+        connection.start(queue: .global())
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { _, _, _, _ in
+            connection.send(content: Data("HTTP/1.1 \(answer)\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".utf8), completion: .idempotent)
+        }
+    }
+    listener.start(queue: .global())
+    ready.wait()
+    return listener
 }
 
 /// The open request (`POST …/runtime-desktop/<session>`), answered with the next status in turn.

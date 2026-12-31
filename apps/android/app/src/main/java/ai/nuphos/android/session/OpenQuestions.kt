@@ -113,11 +113,21 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
     /** The listing without questions answered or dismissed here. */
     val list: List<BotQuestion> get() = listed.filter { it.id !in answered }
 
-    /** The Inbox's list, and its badge: [list] less what its owner snoozed until a time still to come. */
-    val waiting: List<BotQuestion> get() = list.filter { !it.request.snoozed(now) }
+    /** The Inbox's cards. A screen's is picked before answered ones leave, so a newer card never takes its place. */
+    private val cards: List<BotQuestion> get() = BotQuestions.onePerScreen(listed).filter { it.id !in answered }
+
+    /** The Inbox's list, and its badge: [cards] less what its owner snoozed until a time still to come. */
+    val waiting: List<BotQuestion> get() = cards.filter { !it.request.snoozed(now) }
 
     /** The Inbox's Snoozed section: what [waiting] leaves out until its time. */
-    val snoozed: List<BotQuestion> get() = list.filter { it.request.snoozed(now) }
+    val snoozed: List<BotQuestion> get() = cards.filter { it.request.snoozed(now) }
+
+    /**
+     * What waits on the viewer in [sessions], less the snoozed. Not from [waiting]: that may list
+     * another Task's card for the same computer screen instead of theirs.
+     */
+    fun waitingIn(sessions: Set<String>): List<BotQuestion> =
+        list.filter { it.sessionId in sessions && !it.request.snoozed(now) }
 
     /** Which of the listing's questions this list shows: all of them, or a Bot's; kept for refreshes after a save. */
     private var pick: (List<AgentConversation>) -> List<BotQuestion> = BotQuestions::open

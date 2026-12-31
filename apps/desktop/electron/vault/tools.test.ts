@@ -4,12 +4,15 @@ import { createServer } from 'node:http'
 import { after, mock, test } from 'node:test'
 
 import { openField, sealField, sealName } from './envelope.ts'
+import { sealedTool } from './tool-streams.ts'
 import { sealingTurns } from './turns.ts'
 
-import type { SocketLike } from '../main/local-runtime/tunnel-streams.ts'
+import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
+import type { Keys } from './turns.ts'
 import type { AddressInfo } from 'node:net'
 
 const KEY = randomBytes(32)
+const NEWER = randomBytes(32)
 const TEAM = 'team-1'
 
 // The desktop app's side of the same team, which seals what it sends back.
@@ -23,7 +26,7 @@ mock.module('./team.ts', { namedExports: { teamKeys: async () => new Map([[1, KE
 const { sealMessages } = await import('./conversation.ts')
 
 // The backend's nuphos-tools endpoint: it keeps what reaches it and answers each call.
-let answering = '{"result":"done"}'
+let answering: string | ((body: Record<string, any>) => Promise<string>) = '{"result":"done"}'
 // While a call waits, the backend answers with spaces.
 let waiting: Promise<void> | undefined
 const reached: { url?: string; authorization?: string; body: Record<string, any> }[] = []
@@ -43,7 +46,7 @@ const backend = createServer((request, response) => {
     response.writeHead(200, { 'content-type': 'application/json' })
     if (waiting) response.write(' ')
     await waiting
-    response.end(answering)
+    response.end(typeof answering === 'string' ? answering : await answering(reached.at(-1)!.body))
   })
 })
 const listening = new Promise<number>((resolve) =>
@@ -59,16 +62,17 @@ const servers = (port: number) => [
 
 /** The `_meta` of each prompt the runtime got, for turns that name `e2e`, or none. */
 async function admitted(...turns: (object | null)[]) {
+  return admittedWith(async () => new Map([[1, KEY]]), ...turns)
+}
+
+async function admittedWith(keys: Keys, ...turns: (object | null)[]) {
   const sent: { params: { _meta: Record<string, any> } }[] = []
   const runtime = {
     readyState: 1,
     send: (data: string) => sent.push(JSON.parse(data)),
     addEventListener: () => {},
   } as unknown as SocketLike
-  const socket = sealingTurns(
-    async () => new Map([[1, KEY]]),
-    () => runtime,
-  )() as SocketLike
+  const socket = sealingTurns(keys, () => runtime)() as SocketLike
   const port = await listening
 
   for (const [id, e2e] of turns.entries()) {
@@ -123,6 +127,31 @@ test('an encrypted turn’s messaging text reaches the backend sealed', async ()
   assert.equal(open(report.summary, 'parent-1'), 'done it')
   assert.throws(() => open(post.text, 'other'), 'it opens only where it is stored')
   assert.deepEqual(read, { channelId: 'channel-1' })
+})
+
+test('a note is sealed for the Task that keeps it, and listed to its agent in words', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+  const key = `ghp_${'x9Y2'.repeat(9)}` // Made up.
+
+  reached.length = 0
+  await call(url, 'todos', { action: 'add', title: `chase "blue" with ${key}` })
+  await call(url, 'todos', { action: 'done', id: 'note-1' })
+  const [{ title, ...rest }, done] = reached.map(({ body }) => body.params.arguments) as any[]
+
+  assert.equal(open(title, 'task-1'), 'chase "blue" with [REDACTED:github-token]')
+  assert.deepEqual([rest, done], [{ action: 'add' }, { action: 'done', id: 'note-1' }])
+  const page = (kept: string) => ({ todos: [{ id: 'note-1', title: kept }] })
+
+  answering = JSON.stringify({ id: 7, result: { structuredContent: page(title) } })
+  const [, listed] = await call(url, 'todos', { action: 'list' }).finally(() => {
+    answering = '{"result":"done"}'
+  })
+
+  assert.deepEqual(
+    JSON.parse(listed).result.structuredContent,
+    page('chase "blue" with [REDACTED:github-token]'),
+  )
 })
 
 test('a provider key is redacted from messaging text and names before it is sealed', async () => {
@@ -336,4 +365,184 @@ test('a messaging call it cannot seal is answered here and never sent', async ()
     answers.map(([status, text]) => [status, JSON.parse(text).id, JSON.parse(text).error.code]),
     [...Array(5).fill([200, 7, -32602]), ...Array(2).fill([200, null, -32602])],
   )
+})
+
+test('a call for a computer is sealed for its conversation, exactly as the agent wrote it', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const key = `ghp_${'x9Y2'.repeat(9)}` // Made up. The computer needs the command as it is.
+  const sent = async (name: string, args: object) => {
+    reached.length = 0
+    await call(endpoint, name, args)
+
+    return reached[0]!.body.params.arguments
+  }
+  const { command, ...exec } = await sent('local_exec', {
+    label: 'List files',
+    device: 'mac',
+    command: `ls && echo ${key}`,
+  })
+
+  assert.equal(open(command, 'task-1'), `ls && echo ${key}`)
+  assert.throws(() => open(command, 'other'), 'it opens only for its conversation')
+  assert.deepEqual(exec, { label: 'List files', device: 'mac' })
+  const { data, cwd, ...terminal } = await sent('local_terminal', {
+    action: 'write',
+    terminalId: 't-1',
+    data: 'make "all"\r\n',
+    cwd: '/srv',
+  })
+
+  assert.deepEqual([open(data, 'task-1'), open(cwd, 'task-1')], ['make "all"', '/srv'])
+  assert.deepEqual(terminal, { action: 'write', terminalId: 't-1' })
+  assert.deepEqual(await sent('local_terminal', { action: 'list' }), { action: 'list' })
+  assert.deepEqual(await sent('local_terminal', { action: 'write', data: '\n' }), {
+    action: 'write',
+    data: '',
+  })
+  const { url, ...browser } = await sent('local_browser', { action: 'open', url: 'https://a.b' })
+
+  assert.deepEqual([open(url, 'task-1'), browser], ['https://a.b', { action: 'open' }])
+  const cua = await sent('local_cua', {
+    tool: 'click',
+    title: 'Send it',
+    arguments: { app: 'Notes', at: [3, 4], note: { title: 'Plan' } },
+  })
+  const { title, tool, arguments: told } = cua
+  const heading = (value: string) =>
+    openField(() => KEY, { teamId: TEAM, kind: 'title', recordId: 'task-1', field: 'title' }, value)
+
+  assert.deepEqual([tool, told.at], ['click', [3, 4]])
+  assert.deepEqual([heading(title), heading(told.note.title)], ['Send it', 'Plan'])
+  assert.equal(open(told.app, 'task-1'), 'Notes')
+  const [, refusal] = await call(endpoint, 'local_browser', { action: 'fill', fields: [] })
+
+  assert.match(refusal, /`fields` cannot be sealed/)
+  assert.equal(reached.length, 1, 'it is never sent')
+})
+
+test('what a computer answered with reaches its agent in words, pictures too', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const seal = (text: string, recordId = 'task-1') =>
+    sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, text)
+  const read = async (name: string, content: object[]) => {
+    answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result: { content } })
+    const [, body] = await call(endpoint, name, {}).finally(() => {
+      answering = '{"result":"done"}'
+    })
+
+    return JSON.parse(body).result.content
+  }
+  const text = (value: string) => ({ type: 'text', text: value })
+  const picture = randomBytes(1 << 20).toString('base64')
+  const said = 'said "hi"\nand left'
+
+  // local_exec answers with JSON text, which stays JSON.
+  const [exec] = await read('local_exec', [
+    text(JSON.stringify({ stdout: seal(said), stderr: '', exitCode: 0 }, null, 2)),
+  ])
+
+  assert.deepEqual(JSON.parse(exec.text), { stdout: said, stderr: '', exitCode: 0 })
+  assert.deepEqual(
+    await read('local_cua', [
+      text(seal(said)),
+      { type: 'image', mimeType: 'image/png', data: seal(picture) },
+    ]),
+    [text(said), { type: 'image', mimeType: 'image/png', data: picture }],
+  )
+  const [elsewhere] = await read('local_browser', [text(seal(said, 'task-2'))])
+
+  assert.match(elsewhere.text, /^Can’t decrypt/, 'another conversation’s does not open')
+  const foreign = [text(seal(said))]
+
+  assert.deepEqual(await read('slack_read', foreign), foreign, 'another tool’s stays as it is')
+})
+
+/** The keys as the app keeps them: the first answer, until it is asked for a version it lacks. */
+function kept(first: number[]): Keys {
+  const all = new Map([
+    [1, KEY],
+    [2, NEWER],
+  ])
+  let held = new Map([...all].filter(([version]) => first.includes(version)))
+
+  return async (_teamId, version) => {
+    if (version && !held.has(version)) held = all
+
+    return held
+  }
+}
+
+/**
+ * What a `local_cua` call reads in its agent's words, and what the computer that runs it was
+ * asked, when each side keeps its own key versions.
+ */
+async function run(agent: Keys, computer: Keys, args: object, result: object) {
+  const [meta] = await admittedWith(agent, { teamId: TEAM, conversationId: 'task-1' })
+  const got: string[] = []
+
+  answering = ({ params }) =>
+    new Promise((resolve) => {
+      let hear: (event: SocketEvent) => void
+      const stream = sealedTool(
+        {
+          readyState: 1,
+          send: (data) => {
+            got.push(String(data))
+            hear({ data: JSON.stringify({ t: 'result', result }) })
+          },
+          close: () => {},
+          addEventListener: (_type, listener) => {
+            hear = listener
+          },
+        } as SocketLike,
+        'cua',
+        { teamId: TEAM, conversationId: 'task-1' },
+        computer,
+      )
+
+      stream.addEventListener('message', ({ data }) => {
+        resolve(JSON.stringify({ jsonrpc: '2.0', id: 7, result: JSON.parse(String(data)).result }))
+      })
+      stream.send(JSON.stringify({ t: 'call', ...params.arguments }))
+    })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const [, body] = await call(endpoint, 'local_cua', args).finally(() => {
+    answering = '{"result":"done"}'
+  })
+
+  return { got: got.map((raw) => JSON.parse(raw)), answer: JSON.parse(body).result }
+}
+
+const WINDOWS = {
+  content: [{ type: 'text', text: JSON.stringify({ title: 'Budget' }) }],
+  structuredContent: { windows: [{ title: 'Budget', app: 'Numbers', pid: 3 }] },
+  _meta: { title: 'Windows' },
+}
+
+test('a call and its result come through both computers as they were, titles too', async () => {
+  const args = { tool: 'click', title: 'Send it', arguments: { note: { title: 'Plan' } } }
+  const { got, answer } = await run(kept([1]), kept([1]), args, WINDOWS)
+
+  assert.deepEqual(got, [{ t: 'call', ...args }])
+  assert.deepEqual(answer.structuredContent, WINDOWS.structuredContent)
+  assert.deepEqual(answer.content, WINDOWS.content)
+})
+
+test('after a key change, the computer that kept the older keys looks again', async () => {
+  for (const [agent, computer] of [
+    [[1, 2], [1]],
+    [[1], [1, 2]],
+  ] as const) {
+    const { got, answer } = await run(
+      kept([...agent]),
+      kept([...computer]),
+      { code: 'windows()' },
+      WINDOWS,
+    )
+
+    assert.deepEqual(got, [{ t: 'call', code: 'windows()' }], `the agent holds ${agent.join()}`)
+    assert.deepEqual(answer.structuredContent, WINDOWS.structuredContent)
+  }
 })

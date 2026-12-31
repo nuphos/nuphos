@@ -25,6 +25,12 @@ enum AppLinkTests {
             #expect(route(link) == .plan(PlanLink.Target(teamId: team, planId: "42")), Comment(rawValue: link))
         }
         #expect(route("/teams/\(team)/agent/\(child)") == .session(teamId: team, sessionId: child))
+        let board = "https://nuphos.ai/teams/\(team)/boards/69e989027ab63e8d6a0ffcb7"
+        for link in [board, handoff(board), "/teams/\(team)/boards/69e989027ab63e8d6a0ffcb7"] {
+            #expect(route(link) == .board(.init(teamId: team, boardId: "69e989027ab63e8d6a0ffcb7")), Comment(rawValue: link))
+        }
+        #expect(route("https://nuphos.ai/teams/\(team)/boards") == nil)
+        #expect(route("https://evil.com/teams/\(team)/boards/1") == nil)
         // The Live Activity's own link outside its rows opens the conversation list.
         #expect(route(SessionLink.conversations.absoluteString) == .conversations)
 
@@ -87,5 +93,11 @@ enum AppLinkTests {
     static func aLinkThatOpensSomewhereDoesNot(link: String) {
         #expect(!AppLink.needsComputer(URL(string: link)!))
         #expect(!AppLink.needsComputer(handoff(link)))
+    }
+
+    @Test static func computersAndTheirScreensOpenInTheApp() {
+        #expect(AppLink(URL(string: "\(team)/agents")!) == .computers(.init(teamId: "507f1f77bcf86cd799439011")))
+        #expect(AppLink(URL(string: "\(team)/desktop/box-1")!) == .computers(.init(teamId: "507f1f77bcf86cd799439011", deviceId: "box-1")))
+        #expect(AppLink(URL(string: "\(team)/desktop")!) == nil)
     }
 }

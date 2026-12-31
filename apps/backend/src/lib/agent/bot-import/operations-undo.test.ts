@@ -241,7 +241,7 @@ function importOf(instructions = 'Write cited briefs.', copyId?: string) {
     ]),
     expandedBytes: 7,
   }
-  const operations = importOperations(batch, archive, async () => {})
+  const operations = importOperations(batch, archive, async () => {}, 'ask')
   const item = (kind: 'bot' | 'chat') => batch.items.find((i) => i.kind === kind)!
 
   return {

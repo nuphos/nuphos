@@ -4,6 +4,12 @@
 import { endsSealed } from '../identity/encryption.ts'
 
 import { MAX_PEM_CHARS, PEM_BEGIN, pemGoesOn, pemStart } from './arriving-pem.ts'
+import {
+  AWS_SECRET_BOUNDARY,
+  AWS_SECRET_JOINT,
+  AWS_SECRET_JOINT_SO_FAR,
+  AWS_SECRET_NAMES,
+} from './aws-secret-names.ts'
 import { ARRIVING_TOKENS } from './nuphos-rule.ts'
 import { findTokenShapesSync, replaceFindings } from './scan-sync.ts'
 import { mergeFindings } from './scan-merge.ts'
@@ -38,18 +44,13 @@ function charsIn(set: RegExp) {
   return (code: number) => has[code] === true
 }
 
-const VALUE_NAMES = [
-  'aws_secret_access_key',
-  'secretaccesskey',
-  'aws_session_token',
-  'sessiontoken',
-]
 // Only the value is held: the name in front of it is not secret.
 const NAMED_VALUE = atTokenStart(
   new RegExp(
-    String.raw`(?:${VALUE_NAMES.join('|')})\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]*)$`,
+    String.raw`(?:${AWS_SECRET_NAMES.join('|')})${AWS_SECRET_JOINT}([a-z0-9/+=]*)$`,
     'dgi',
   ),
+  AWS_SECRET_BOUNDARY,
 )
 const NAMED_ENDING: Ending = {
   char: charsIn(/[a-z0-9/+=]/i),
@@ -86,18 +87,20 @@ const NAME_ENDING: Ending = {
   ...NAMED_ENDING,
   pattern: atTokenStart(
     new RegExp(
-      String.raw`(?:(?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?)?|${opened(VALUE_NAMES, '')})$`,
+      String.raw`(?:(?:${AWS_SECRET_NAMES.join('|')})${AWS_SECRET_JOINT_SO_FAR}|${opened(AWS_SECRET_NAMES, '')})$`,
       'gi',
     ),
+    AWS_SECRET_BOUNDARY,
   ),
 }
 // Such a name with what follows it so far, or as much of it as ends the text. Another name may
 // begin in the value of the first, so a match takes no characters.
 const NAME_SO_FAR = atTokenStart(
   new RegExp(
-    String.raw`(?=((?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$))`,
+    String.raw`(?=((?:${AWS_SECRET_NAMES.join('|')})(?:${AWS_SECRET_JOINT}[a-z0-9/+=]*|${AWS_SECRET_JOINT_SO_FAR})|(?:${opened(AWS_SECRET_NAMES, '')})$))`,
     'gi',
   ),
+  AWS_SECRET_BOUNDARY,
 )
 
 /** Where `ending` may begin at the earliest, at the end of `text`. */
@@ -106,8 +109,13 @@ function endingFrom(text: string, { char, back, gap }: Ending): number {
 
   while (run > 0 && char(text.charCodeAt(run - 1))) run--
   while (run > 0 && gap?.test(text[run - 1] ?? '')) run--
+  // A run of blanks, such as a deep indent, counts as one character.
+  for (let left = back; left > 0 && run > 0; left--) {
+    run--
+    while (run > 0 && /\s\s/.test(text.slice(run - 1, run + 1))) run--
+  }
 
-  return Math.max(0, run - back)
+  return run
 }
 
 /**

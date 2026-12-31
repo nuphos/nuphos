@@ -36,7 +36,7 @@ export function FailureRow({
       <div className="flex max-w-[560px] items-start gap-2 rounded-xl border border-line-control/60 bg-main px-3 py-2 text-[12.5px] text-secondary">
         <CircleAlert className="mt-[2px] h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={2.5} />
         <div className="flex min-w-0 flex-col gap-1.5">
-          <span>{children}</span>
+          <span className="whitespace-pre-line break-words">{children}</span>
           {(fix || onSwitchAgent || onRetry || copyText) && (
             <div className="flex flex-wrap items-center gap-1.5">
               {fix}

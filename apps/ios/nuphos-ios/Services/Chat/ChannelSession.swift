@@ -7,7 +7,9 @@ import Observation
 @Observable
 final class ChannelSession {
     static let pollInterval: Duration = .seconds(4)
-    private static let tail = 200
+    private static let usualTail = 200
+    /// The most messages the server gives in one read.
+    private static let longestTail = 1_000
 
     let channelId: String
     let teamId: String
@@ -146,6 +148,22 @@ final class ChannelSession {
         }
     }
 
+    /// How many of the newest messages a read asks for: more once a jump went further back.
+    private var tail = ChannelSession.usualTail
+    /// The server holds messages older than the ones read.
+    private var hasEarlier = false
+
+    /// Reads the chat again for a post not among the ones read, then further back. One that is gone
+    /// or cannot be read leaves the chat as it was.
+    func loadBack(to postId: String) async {
+        func found() -> Bool { stored.contains { $0.id == postId } }
+        if !found() { await refresh(force: true) }
+        guard !found(), hasEarlier else { return }
+        tail = Self.longestTail
+        await refresh(force: true)
+        if !found() { tail = Self.usualTail }
+    }
+
     private var readsStarted = 0
     private var lastApplied = 0
 
@@ -166,7 +184,7 @@ final class ChannelSession {
                 changed = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: 1).channelRevision != revision
             }
             if changed {
-                let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
+                let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: tail)
                 // A post this device sent replaces its sending row with its files read, so they
                 // never drop out and come back; the rest show first and read theirs after.
                 await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
@@ -194,6 +212,7 @@ final class ChannelSession {
         stored = detail.messages.compactMap(ChannelPost.init)
         sending = ChannelPost.stillSending(stored: stored, sending: sending)
         sendingUploads = sendingUploads.filter { id, _ in sending.contains { $0.id == id } }
+        hasEarlier = (detail.messagesFirstIndex ?? 0) > 0
         events = detail.timelineEvents
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
@@ -217,22 +236,31 @@ final class ChannelSession {
         reactions.viewer = readOnly ? nil : viewerId.map { MessageReaction.Reactor(type: "user", id: $0, name: me?.name ?? "") }
     }
 
+    /// File groups the chat answered "not found" for.
+    @ObservationIgnored private var unfound: Set<String> = []
+
     private func resolveFiles(of posts: [ChannelPost]) async {
         // Unread, or read with links that no longer load.
         let missing = Set(posts.flatMap { $0.uploads.map(\.groupId) + $0.downloads })
-            .filter { files[$0]?.contains(where: \.linkExpired) ?? true }
-        await withTaskGroup(of: (String, [TransferDownloadGroup.File]?).self) { group in
+            .filter { !unfound.contains($0) && files[$0]?.contains(where: \.linkExpired) ?? true }
+        await withTaskGroup(of: (String, Result<[TransferDownloadGroup.File], Error>).self) { group in
             for id in missing {
                 group.addTask { [self] in
-                    do { return (id, try await transferGroup(id).readyFiles) }
-                    // Gone for good (expired, or purged at its expiry): no files, so the
-                    // card shows it expired and no refresh reads it again.
-                    catch AgentChatAPI.Conflict.other(_, _, let status) where status == 404 || status == 410 { return (id, []) }
-                    catch { return (id, nil) }
+                    do { return (id, .success(try await transferGroup(id).readyFiles)) }
+                    catch { return (id, .failure(error)) }
                 }
             }
-            // Any other failed read stays out, so the next refresh, or the card itself, tries again.
-            for await (id, ready) in group { if let ready { files[id] = ready } }
+            for await (id, read) in group {
+                switch read {
+                case .success(let ready): files[id] = ready
+                // Gone for good: no files, so the card shows it expired.
+                case .failure(let error) where TransferDownloadGroup.isGone(error): files[id] = []
+                // Not found won't change by the next refresh: only the card reads it from here.
+                case .failure(AgentChatAPI.Conflict.other("not_found", _, _)): unfound.insert(id)
+                // Any other failed read stays out, so the next refresh, or the card itself, tries again.
+                case .failure: break
+                }
+            }
         }
         // The files this device just sent stay on it as their copies, so their cards draw
         // from the device rather than waiting on a link. A group keeps the order they went up in.
@@ -264,21 +292,15 @@ final class ChannelSession {
         entitiesRead = .now
         for start in stride(from: 0, to: refs.count, by: 50) {
             let batch = Array(refs[start..<min(start + 50, refs.count)])
-            let body = JSONValue.object(["refs": .array(batch.map { .object(["kind": .string($0.kind.rawValue), "id": .string($0.id)]) })])
-            guard let read: Resolved = try? await WorkspaceAPI.request("teams/\(teamId)/entity-refs/resolve",
-                                                                     token: token, method: "POST", body: body) else {
+            guard let read = await questions.resolve(batch) else {
                 // A failed read keeps what was read before; one never read shows as unavailable, as on the
                 // desktop, until the read 30 s on.
                 if !Task.isCancelled { for ref in batch where entities[ref] == nil { entities[ref] = .unavailable(ref) } }
                 continue
             }
-            let found = Dictionary(read.refs.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
-            // One the answer leaves out is one the viewer cannot see.
-            for ref in batch { entities[ref] = found[ref] ?? .unavailable(ref) }
+            entities.merge(read) { $1 }
         }
     }
-
-    private struct Resolved: Decodable { let refs: [ResolvedEntity] }
 
     /// A file posted here, with fresh links, for anyone who can read the chat.
     func transferGroup(_ groupId: String) async throws -> TransferDownloadGroup {

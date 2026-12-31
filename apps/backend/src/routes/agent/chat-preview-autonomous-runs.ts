@@ -13,7 +13,7 @@ import { logError } from '@/lib/observability'
 import { createClaudeCodeAutonomousUpdateHandler } from './chat-preview-autonomous'
 import { registerBackgroundToolPersistence } from './chat-preview-background-tools'
 import { createPreviewRunState, createPreviewToolLog } from './chat-preview-run'
-import { consumePreviewToolPresentation, handlePreviewToolUpdate } from './chat-preview-tool-update'
+import { handlePreviewToolUpdate } from './chat-preview-tool-update'
 import { createAgentRun, registerAgentRun } from './run-registry'
 
 import type { ClaudeCodeAutonomousContext } from '@/lib/claude-code-preview/agent-chat-runtime'
@@ -42,14 +42,13 @@ export const autonomous = createClaudeCodeAutonomousUpdateHandler({
 
     if (since !== undefined) run.turnStartedAt = since
     registerAgentRun(run)
+    const tools = createPreviewToolLog()
     const state = createPreviewRunState({
       run,
+      tools,
       userId: context.conversationOwnerUserId,
       sessionId: context.conversationId,
     })
-    const tools = createPreviewToolLog()
-
-    state.consumeFrames((frame) => consumePreviewToolPresentation(state.emit, tools, frame))
 
     state.emit({ type: 'atlas-autonomous-turn-start', messageId })
     state.emit({ type: 'phase', phase: 'thinking' })

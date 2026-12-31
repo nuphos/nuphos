@@ -21,6 +21,8 @@ struct TranscriptList: UIViewControllerRepresentable {
     var softTopEdge = false
     /// Scrolls to a row, such as the post a reply quotes.
     var jump: TranscriptJump? = nil
+    /// Told once when the end is on screen, after any jump; nil when nobody waits for it.
+    var onEnd: (() -> Void)? = nil
     /// What swiping a row right does, as replying in Messages; nil for a row that can't be swiped.
     var swipeAction: ((ChatRow) -> (() -> Void)?)? = nil
     /// Room kept under the bar for something floating there, such as the read-aloud capsule.
@@ -40,6 +42,8 @@ struct TranscriptList: UIViewControllerRepresentable {
         controller.update(rows: rows, submittedRowID: submittedRowID,
                           sessionID: sessionID, animatesArrivals: animatesArrivals, content: rowContent)
         controller.scroll(to: jump)
+        // After the jump, or the end the transcript is leaving would count.
+        controller.reportEnd(to: onEnd)
     }
 }
 
@@ -325,15 +329,48 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     }
 
     private var lastJump: TranscriptJump?
+    /// A jump the transcript opens at, until it has been laid out and holds the row.
+    private var opening: TranscriptJump?
 
     /// Brings a loaded row to the middle; the reader is no longer at the end.
     func scroll(to jump: TranscriptJump?) {
         guard let jump, jump != lastJump else { return }
         lastJump = jump
+        guard jump.animated else {
+            opening = jump
+            openAtJump()
+            return
+        }
         guard let path = dataSource.indexPath(for: jump.rowID) else { return }
         following = false
         layout.keepContentOffsetAtBottomOnBatchUpdates = false
         collection.scrollToItem(at: path, at: .centeredVertically, animated: true)
+    }
+
+    /// Placed as the reading position is, measuring the rows around it: an animated scroll over
+    /// hundreds of rows not measured yet stops short of the one asked for.
+    private func openAtJump() {
+        guard positioned, let id = opening?.rowID, byID[id] != nil else { return }
+        opening = nil
+        following = false
+        layout.keepContentOffsetAtBottomOnBatchUpdates = false
+        restore(id: id, offset: collection.bounds.inset(by: collection.adjustedContentInset).height / 4)
+        following = atEnd
+        reportEnd()
+    }
+
+    private var onEnd: (() -> Void)?
+
+    func reportEnd(to action: (() -> Void)?) {
+        onEnd = action
+        reportEnd()
+    }
+
+    private func reportEnd() {
+        guard let action = onEnd, positioned, opening == nil, nearBottom else { return }
+        onEnd = nil
+        // It changes what the page shows, which may be updating now.
+        DispatchQueue.main.async(execute: action)
     }
 
     /// A draft lives in the page's state, so every keystroke arrives here.
@@ -410,6 +447,7 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
             // rotation moves them straight to their new layout instead.
             if root.rotating { UIView.performWithoutAnimation(positionAtEnd) } else { positionAtEnd() }
         }
+        openAtJump()
         animateArrivals()
     }
 
@@ -488,6 +526,7 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         hold { scroll(to: .greatestFiniteMagnitude) }
         positioned = true
         following = atEnd
+        reportEnd()
     }
 
     /// Puts a row's top `offset` points below the top of the visible area.
@@ -566,7 +605,10 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     /// A reader who left the end by any distance is reading, not following.
     private var atEnd: Bool { distanceToEnd < 1 }
 
-    private func updateLatestButton() { latestButton.isHidden = nearBottom }
+    private func updateLatestButton() {
+        // A composer grown up to the header leaves the button no room above it.
+        latestButton.isHidden = nearBottom || latestButton.frame.minY < view.safeAreaInsets.top
+    }
 
     /// How far a swipe must pull a row for it to act, as in Messages.
     private static let swipePull: CGFloat = 60
@@ -623,6 +665,7 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         UIEventLog.chatScroll(sessionId: sessionID, contentOffset: scrollView.contentOffset)
         updateLatestButton()
+        reportEnd()
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
@@ -703,7 +746,9 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
             update(rows: fixture, submittedRowID: submitted, sessionID: "scroll-regression", content: render)
         }
         func pause() async { try? await Task.sleep(for: .seconds(1)) }
+        var cases = 0
         func check(_ name: String, _ passed: Bool, _ detail: String) {
+            cases += 1
             UIEventLog.regression(name: name, passed: passed, detail: detail)
         }
         apply()
@@ -1026,7 +1071,7 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
               "start=\(start) released=\(released) after=\(collection.contentOffset.y)")
         additionalSafeAreaInsets.bottom = 0
         view.layoutIfNeeded()
-        check("suite_complete", true, "")
+        UIEventLog.regression(name: "suite_complete", passed: true, detail: "cases=\(cases)")
     }
     #endif
 }
@@ -1240,6 +1285,8 @@ private final class TranscriptFrameProbe: NSObject {
 struct TranscriptRegressionScreen: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> TranscriptController {
         let controller = TranscriptController()
+        // Every chat has a composer, and an empty one takes the whole height.
+        controller.setComposer(AnyView(Color.clear.frame(height: 60)))
         Task { @MainActor [weak controller] in
             try? await Task.sleep(for: .milliseconds(500))
             await controller?.runScrollRegression()

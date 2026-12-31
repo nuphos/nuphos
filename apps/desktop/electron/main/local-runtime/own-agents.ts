@@ -1,6 +1,6 @@
 // The computer's own agents this host lists: one per provider, named by its provider, kept in
 // agents.json until someone removes it. Added agents (instances.json) are named by an instance id.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -9,8 +9,10 @@ import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { codexOwnerHome } from './agent-home.ts'
 import { deleteOwnKeychainEntry } from './claude-keychain.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
+import { saveCustomAgent } from './custom-agent.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
+import { configuredOpenCode, usedAgent } from './used-agent.ts'
 import { writeVaultRef } from './vault-token.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -30,7 +32,7 @@ export type OwnAgentHost = {
   /** Runs `work` with an agent stopped; the next refresh starts it again if it is listed. */
   whileStopped: <T>(
     provider: LocalAgentProvider,
-    work: () => Promise<T> | T,
+    work?: () => Promise<T> | T,
   ) => Promise<T | undefined>
   state: () => Pick<LocalRuntimeState, 'agents'>
 }
@@ -68,15 +70,6 @@ export function writeOwnAgents(
   writeFileSync(`${file}.tmp`, JSON.stringify(inventory), { mode: 0o600 })
   renameSync(`${file}.tmp`, file)
 }
-
-/** openab keeps a session map from an agent's first session on: the agent was used. */
-export const usedAgent = (dir: string, provider: LocalAgentProvider) =>
-  existsSync(path.join(dir, `openab-home-${provider}`, '.openab', 'thread_map.json'))
-
-/** OpenCode runs signed out on its free models, so on a person's computer only a config Nuphos
- *  wrote, a custom provider's, says someone set it up. A Box's was installed for it. */
-const configuredOpenCode = (dir: string) =>
-  existsSync(path.join(dir, agentHomeName('opencode'), '.config', 'opencode', 'opencode.json'))
 
 /**
  * A Box's whole computer is Nuphos's, so its Codex login, which the agent's home links to, is
@@ -236,10 +229,12 @@ export class OwnAgents {
   private async remove(provider: LocalAgentProvider, userId: string, latest: () => boolean) {
     const dir = userDir(this.deps.dataDir(), userId)
 
-    // Unlisted before the stop: the backend does not save a later status that differs only in its
-    // inventory. Nothing is awaited up to the stop, so a user switch waits for this removal.
+    // Unlisted before the stop, which reports it. Nothing is awaited up to the stop, so a user
+    // switch waits for this removal.
     const wasListed = this.listed.delete(provider)
 
+    // Now too, so a program saved while this runs is kept.
+    if (provider === 'custom') saveCustomAgent(dir, null)
     await this.stoppedThenRefresh(provider, async () => {
       // First, and it can fail: then the agent keeps its files, listed unless removed again since.
       try {
@@ -286,7 +281,13 @@ export class OwnAgents {
     this.listed.add(provider)
     this.removed.delete(provider)
     this.save(userId)
-    await this.host.refresh(true, [provider])
+    // Stopping it reports it listed, so a removal right after this answer is reported too.
+    if (provider === 'custom') await this.host.whileStopped(provider)
+    const started = this.host.refresh(true, [provider])
+
+    // A custom program may start slowly; its agent shows how that went, not this answer.
+    if (provider === 'custom') started.catch(() => undefined)
+    else await started
   }
 
   /** Checks an agent again, `restart` also restarting a listed one: whether it is signed in. */

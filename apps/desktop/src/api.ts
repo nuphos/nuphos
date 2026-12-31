@@ -12,6 +12,7 @@ import {
   isNetworkError,
   isNotFound,
   isSessionRejected,
+  isTransferGone,
   parseAtlasError,
 } from './api/errors.ts'
 import { gcpClustersApi } from './api/gcp-clusters-api.ts'
@@ -194,7 +195,7 @@ export const api = instrumentApi(
 
     // A file transfer is deleted a day after upload, so every view of an older
     // message resolves a group that is gone; its callers show it as expired.
-    if (parsed.code === 'transfer_not_found' || parsed.code === 'transfer_expired') return
+    if (isTransferGone(error)) return
     // A chat keeps the card of a Trigger deleted since, and the card re-reads it
     // on every focus and shows it as removed.
     if (operation === 'agentGetTrigger' && isNotFound(error)) return

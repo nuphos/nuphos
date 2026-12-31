@@ -6,10 +6,10 @@ import { BrowserWindow } from 'electron'
 import { raiseWindow } from '../../window-raise.ts'
 import { browserSession } from '../browser-extensions/manage.ts'
 
-import { failed } from './cua-host.ts'
+import { failed } from './cua-result.ts'
 
 import type { BrowserCall } from './browser-stream.ts'
-import type { CuaToolResult } from './cua-host.ts'
+import type { CuaToolResult } from './cua-result.ts'
 
 const text = (value: unknown): CuaToolResult => ({
   content: [{ type: 'text', text: JSON.stringify(value ?? null, null, 2) }],

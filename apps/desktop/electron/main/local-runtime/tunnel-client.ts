@@ -2,7 +2,7 @@ import { InstanceStreams } from './instance-streams.ts'
 import { reportMetrics } from './metrics-report.ts'
 import { agentsInTurn } from './runtime-turn.ts'
 import { binaryFrame, parseFrame } from './tunnel-protocol.ts'
-import { connectLocalStream } from './tunnel-streams.ts'
+import { connectLocalStream, onSocketEnd } from './tunnel-streams.ts'
 
 import type { BackendFrame, OpenFrame, TunnelDrop } from './tunnel-protocol.ts'
 import type { SocketLike, TunnelClientDeps } from './tunnel-streams.ts'
@@ -97,6 +97,7 @@ export class RuntimeTunnelClient {
         localBrowserView: Boolean(this.deps.connectBrowserView),
         localAttachments: Boolean(this.deps.connectAttachments),
         fileImport: Boolean(this.deps.connectFile),
+        sealedTools: Boolean(this.deps.teamKeys),
         secureFileRead: Boolean(this.deps.connectFile),
         secureFileWrite: Boolean(this.deps.connectAttachments && this.deps.connectFile),
       },
@@ -202,13 +203,12 @@ export class RuntimeTunnelClient {
       this.armIdle(live, Date.now())
       if (frame) this.handle(frame)
     })
-    // A failed connection fires `error` and then `close`; only `close` says why, in its code.
-    socket.addEventListener('close', (event) => {
+    onSocketEnd(socket, (code) => {
       if (this.live !== live) return
-      this.drop('closed', event.code)
+      this.drop('closed', code)
       // Taken over: redial with reclaim, which the backend refuses while the other app holds it.
-      if (event.code === CLOSE_SUPERSEDED) this.superseded = true
-      const revoked = event.code === CLOSE_REVOKED
+      if (code === CLOSE_SUPERSEDED) this.superseded = true
+      const revoked = code === CLOSE_REVOKED
 
       if (revoked) this.running = false
       this.lost(revoked)
@@ -254,7 +254,7 @@ export class RuntimeTunnelClient {
     }
   }
 
-  private open({ s, purpose, provider = 'claude-code', instanceId, binary }: OpenFrame): void {
+  private open({ s, purpose, provider = 'claude-code', ...ask }: OpenFrame): void {
     if (this.streams.has(s) || this.instanceStreams.has(s)) return
     if (purpose === 'instances') {
       this.instanceStreams.open(s)
@@ -263,8 +263,8 @@ export class RuntimeTunnelClient {
     }
     const runtime =
       purpose === 'transport' || purpose === 'control'
-        ? this.deps.connectRuntime(purpose, provider, instanceId)
-        : connectLocalStream(this.deps, purpose, instanceId)
+        ? this.deps.connectRuntime(purpose, provider, ask.instanceId)
+        : connectLocalStream(this.deps, purpose, ask.instanceId, ask.e2e)
 
     if (!runtime) {
       this.send({ t: 'close', s, reason: 'The local runtime is not running' })
@@ -287,9 +287,9 @@ export class RuntimeTunnelClient {
       if (typeof data === 'string') this.send({ t: 'data', s, d: data })
       // A desktop's bytes, in base64 for a backend that takes no binary frames.
       else if (Buffer.isBuffer(data))
-        this.send(binary ? binaryFrame(s, data) : { t: 'data', s, d: data.toString('base64') })
+        this.send(ask.binary ? binaryFrame(s, data) : { t: 'data', s, d: data.toString('base64') })
     })
-    runtime.addEventListener('close', () => {
+    onSocketEnd(runtime, () => {
       if (this.streams.get(s) !== stream) return
       this.streams.delete(s)
       this.deps.activity?.close(s)

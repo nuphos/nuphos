@@ -1,6 +1,8 @@
+import { ObjectId } from 'mongodb'
 import { PostHog } from 'posthog-node'
 
 import { config } from '@/config'
+import { users } from '@/lib/identity/shared'
 import { logError, sanitizeProperties } from '@/lib/observability'
 import { redactSecretsSync } from '@/lib/secrets/scan'
 import { redactPath } from '@/otel/url'
@@ -51,6 +53,32 @@ function getClient(): PostHog | null {
   return client
 }
 
+/**
+ * The usage data setting covers server-side analytics too: nothing is sent about a person who
+ * turned it off, nor when the setting cannot be read. Ids that are not accounts are sent as is.
+ */
+function unlessUsageDataOff(userId: string | null | undefined, send: () => void): void {
+  const attempt = () => {
+    try {
+      send()
+    } catch (posthogError) {
+      logError('posthog.send_failed', posthogError)
+    }
+  }
+
+  if (!userId || !/^[a-f0-9]{24}$/i.test(userId)) return attempt()
+  const check = async () => {
+    const off = await users().countDocuments(
+      { _id: new ObjectId(userId), 'usageDataOffDevices.0': { $exists: true } },
+      { limit: 1 },
+    )
+
+    if (!off) attempt()
+  }
+
+  check().catch((error) => logError('posthog.usage_data_check_failed', error))
+}
+
 function contextValue(context: Context | undefined, key: string): string | undefined {
   if (!context) return undefined
   const value = (context as Context & { get(name: string): unknown }).get(key)
@@ -99,7 +127,8 @@ export function captureException(error: unknown, options: CaptureExceptionOption
     const userId = options.distinctId ?? contextValue(options.context, 'userId')
     const teamId = contextValue(options.context, 'teamId')
 
-    posthog.captureException(reportedException(error), userId ?? 'atlas-backend', {
+    const exception = reportedException(error)
+    const properties = {
       source: options.source,
       ...(options.context
         ? {
@@ -110,6 +139,10 @@ export function captureException(error: unknown, options: CaptureExceptionOption
       ...(requestId ? { request_id: requestId } : {}),
       ...(teamId ? { team_id: teamId } : {}),
       ...sanitizeProperties(options.properties),
+    }
+
+    unlessUsageDataOff(userId, () => {
+      posthog.captureException(exception, userId ?? 'atlas-backend', properties)
     })
   } catch (posthogError) {
     logError('posthog.capture_exception_failed', posthogError, { source: options.source })
@@ -138,7 +171,7 @@ export function capture(event: string, options: CaptureEventOptions = {}): void 
     const userId = options.distinctId ?? contextValue(options.context, 'userId')
     const teamId = contextValue(options.context, 'teamId')
 
-    posthog.capture({
+    const message = {
       event,
       distinctId: userId ?? 'atlas-backend',
       properties: {
@@ -153,7 +186,9 @@ export function capture(event: string, options: CaptureEventOptions = {}): void 
         ...(teamId ? { team_id: teamId } : {}),
         ...sanitizeProperties(options.properties),
       },
-    })
+    }
+
+    unlessUsageDataOff(userId, () => posthog.capture(message))
   } catch (posthogError) {
     logError('posthog.capture_event_failed', posthogError, { event })
   }
@@ -169,10 +204,9 @@ export function identify(distinctId: string, properties?: ObservabilityPropertie
     const posthog = getClient()
 
     if (!posthog || !distinctId) return
-    posthog.identify({
-      distinctId,
-      properties: sanitizeProperties(properties),
-    })
+    const message = { distinctId, properties: sanitizeProperties(properties) }
+
+    unlessUsageDataOff(distinctId, () => posthog.identify(message))
   } catch (posthogError) {
     logError('posthog.identify_failed', posthogError, { distinct_id: distinctId })
   }
@@ -181,10 +215,10 @@ export function identify(distinctId: string, properties?: ObservabilityPropertie
 /** Sets person properties that PostHog keeps from the first time they are set. */
 export function setPersonOnce(distinctId: string, properties: ObservabilityProperties): void {
   try {
-    getClient()?.identify({
-      distinctId,
-      properties: { $set_once: sanitizeProperties(properties) },
-    })
+    const posthog = getClient()
+    const message = { distinctId, properties: { $set_once: sanitizeProperties(properties) } }
+
+    if (posthog) unlessUsageDataOff(distinctId, () => posthog.identify(message))
   } catch (posthogError) {
     logError('posthog.identify_failed', posthogError, { distinct_id: distinctId })
   }

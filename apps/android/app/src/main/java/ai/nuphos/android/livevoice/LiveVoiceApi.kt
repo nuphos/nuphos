@@ -38,17 +38,17 @@ class LiveVoiceApi(private val token: String, private val teamId: String) : Live
     }
 
     companion object {
-        /** `GET /teams/:teamId/voice-usage`, held to 5 s so the call button never waits on it. */
+        /** `GET /teams/:teamId/voice-usage`, asked when a chat opens and when the app comes back; the call button shows when it answers. */
         suspend fun usage(token: String, teamId: String): LiveVoiceUsage {
             val data = try {
-                send(token, teamId, "GET", "voice-usage", null, 5)
+                send(token, teamId, "GET", "voice-usage", null)
             } catch (e: AgentChatApi.Conflict.Other) {
                 throw LiveVoiceProtocol.error(e.code, e.serverMessage, e.status)
             }
             return LiveVoiceUsage.from(JsonValue.parse(data)) ?: throw NuphosApi.Failure.InvalidResponse
         }
 
-        private suspend fun send(token: String, teamId: String, method: String, path: String, body: JsonValue?, timeoutSeconds: Long?) =
+        private suspend fun send(token: String, teamId: String, method: String, path: String, body: JsonValue?, timeoutSeconds: Long? = null) =
             AgentChatApi.send(method, "teams/${android.net.Uri.encode(teamId)}/$path", token, body = body,
                 encodedPath = true, timeoutSeconds = timeoutSeconds)
     }

@@ -32,6 +32,10 @@ enum BotWidgetFeedTests {
         let back = rows(#"[{"sessionId":"thread-1","parentSessionId":"cy","inputRequests":[{"category":"approval","snoozedUntil":"2000-01-01T00:00:00Z"}]}]"#)
         precondition(BotWidgetFeed.bots(team: "t", channels: channels, bots: bots, asking: back)[2].state == .waiting)
 
+        // A name the widget cannot read is not shown as it came.
+        let sealed = rows(#"[{"sessionId":"ada","title":"sealed-for:name:e2e1.1.AAAA","avatar":"05-rembrandt"}]"#)
+        precondition(BotWidgetFeed.bots(team: "t", channels: [], bots: sealed, asking: []).map(\.name) == ["Bot"])
+
         // A read receipt that caught up clears unread.
         let read = rows(#"[{"sessionId":"c","kind":"channel","faces":[{"id":"ada","agent":{"avatar":"a"}}],"activitySeq":3,"readSeq":3}]"#)
         precondition(BotWidgetFeed.bots(team: "t", channels: read, bots: bots, asking: []).first { $0.sessionId == "c" }?.state == .read)
