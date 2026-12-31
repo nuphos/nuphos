@@ -5219,6 +5219,7 @@
   "This is this computer’s own screen, so it is not shown here.": "這是這台電腦自己的螢幕，所以不在這裡顯示。",
   "This is what Kubernetes says the credential can do, not what we claim. Widen or narrow it with RBAC in your cluster and re-check.": "這是 Kubernetes 回報此憑證能執行的操作，並非我們的聲明。你可以在叢集中透過 RBAC 放寬或縮小權限，然後重新檢查。",
   "This is where you and {name} get things done. Talk about what you want help with, and shape how you work together.": "你可以在這裡和 {name} 一起完成工作。聊聊你需要什麼協助，一起建立適合你的工作方式。",
+  "This item isn’t shared with this computer, so you can’t change its sharing here. Use a computer it’s shared with, or replace its value.": "此項目未分享給這台電腦，因此無法在這裡變更分享對象。請改用已分享的電腦，或更換它的值。",
   "This legacy role connection is retired and cannot be used by Bots and tasks. Remove it and connect a regular role if you need access to this cloud account.": "此舊版角色連接已失效，Bot 與任務無法使用。如需存取此雲端帳號，請將其移除並連接一般角色。",
   "This legacy service account connection is retired and cannot be used by Bots and tasks. Remove it and connect a regular service account if you need access to this cloud account.": "此舊版服務帳號連接已失效，Bot 與任務無法使用。如需存取此雲端帳號，請將其移除並連接一般服務帳號。",
   "This link expired or was started from another account.": "此連結已過期，或是從其他帳號發起的。",
