@@ -1,6 +1,6 @@
 // A computer's own setup failing a turn, said as what to do there, never the raw error.
 // #3401: an agent that cannot reach its model API is told what to check, not EPROTO.
-import { rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { artifacts, until } from './processes.ts'
@@ -9,7 +9,7 @@ import { newTask, pickAgent, send } from './ui.ts'
 import type { Scenario } from './ui.ts'
 
 const SENTENCE =
-  "This computer couldn't reach the model provider's API. Check its network, proxy or VPN, then resend your message."
+  "This computer couldn't reach the model provider's API. Check its network, proxy, VPN or API base URL, or switch to another computer if you have one, then resend your message."
 const UNCHECKED =
   "Codex couldn't check your ChatGPT account. Resend your message. If it keeps failing, check this computer's network, proxy or VPN, and whether Codex works there on its own."
 const REINSTALL =
@@ -53,6 +53,22 @@ export const providerUnreachableScenarios: Scenario[] = [
       await sentence.waitFor()
       await checkNoRaw('after a reload')
       await page.screenshot({ path: `${artifacts}/opencode-unreachable-reloaded.png` })
+    },
+  },
+  {
+    // Nothing listens at the base URL or proxy: Claude Code words a refused connection its own way.
+    name: 'a refused connection to the model API says to check the proxy or base URL',
+    // The fixture fails it on purpose; the backend still logs the agent's error.
+    expected: /Connection refused/,
+    run: async (page) => {
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Refused E2E_API_REFUSED E2E_DELIVERY:api-refused')
+      await page.getByText(SENTENCE).filter({ visible: true }).first().waitFor()
+      await page.screenshot({ path: `${artifacts}/api-refused.png` })
+      const raw = await page.getByText(/ECONNREFUSED|firewall or proxy/).count()
+
+      if (raw > 0) throw new Error(`The chat shows the raw error ${raw} times`)
     },
   },
   {
@@ -105,6 +121,75 @@ export const providerUnreachableScenarios: Scenario[] = [
       await sentence.waitFor()
       await checkNoRaw('after a reload')
       await page.screenshot({ path: `${artifacts}/codex-routing-failed-reloaded.png` })
+    },
+  },
+  {
+    // Codex's account lookup often fails once and then works: no tool has run yet, so the
+    // turn is sent again instead of being handed back to the person.
+    name: 'a Codex account check failing once is tried again, and the turn answers',
+    expected: /workspace routing discovery failed/,
+    run: async (page, stack) => {
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      writeFileSync(`${stack.acpLog}.codex-routing-opening`, '')
+      await send(page, 'Open it E2E_DELIVERY:codex-routing-once')
+      await page
+        .getByText('ACK E2E_DELIVERY:codex-routing-once')
+        .or(page.getByText(UNCHECKED))
+        .filter({ visible: true })
+        .first()
+        .waitFor()
+      await page.screenshot({ path: `${artifacts}/codex-routing-once.png` })
+      if ((await page.getByText(UNCHECKED).filter({ visible: true }).count()) > 0)
+        throw new Error('The chat hands the failed account check back to the person')
+    },
+  },
+  {
+    name: 'a Codex account check failing after a tool ran is not tried again',
+    expected: /workspace routing discovery timed out/,
+    run: async (page, stack) => {
+      const sent = () =>
+        readFileSync(stack.acpLog, 'utf8')
+          .split('\n')
+          .filter((line) => line.includes('E2E_DELIVERY:codex-routing-tool')).length
+
+      await newTask(page)
+      await pickAgent(page, 'E2E fixture agent')
+      await send(page, 'Deploy E2E_CODEX_ROUTING_AFTER_TOOL E2E_DELIVERY:codex-routing-tool')
+      await page.getByText(SENTENCE).filter({ visible: true }).first().waitFor()
+      await page.screenshot({ path: `${artifacts}/codex-routing-after-tool.png` })
+      if (sent() !== 1) throw new Error(`The turn reached the agent ${sent()} times`)
+    },
+  },
+  {
+    name: 'a Codex account check failing once on a new Bot’s setup turn is tried again',
+    expected: /workspace routing discovery failed/,
+    run: async (page, stack) => {
+      await page.getByRole('tab', { name: /^Bots/ }).click()
+      await page.getByRole('button', { name: 'New', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'New Bot', exact: true }).click()
+      await page.getByRole('textbox', { name: 'Bot name' }).fill('Routing Once')
+      writeFileSync(`${stack.acpLog}.codex-routing-opening`, '')
+      await page.getByRole('button', { name: 'Create', exact: true }).click()
+      const failed = () =>
+        inDatabase(
+          stack.mongoUri,
+          `const bot = await db.collection('agent_conversations').findOne({ title: 'Routing Once' })
+          const row = bot && await db.collection('agent_conversations').findOne({ timelineEvents: { $elemMatch: { kind: 'agent_reply_failed', agentId: bot.sessionId } } })
+          console.log(row ? 'yes' : 'no')`,
+        ) === 'yes'
+      // Its own row in the list, which previews what it posted.
+      const reply = page
+        .locator('[data-sidebar-row]')
+        .filter({ hasText: /Routing Once[\s\S]*POSTED/ })
+
+      await until(
+        'the setup turn to answer or fail',
+        async () => failed() || (await reply.isVisible()),
+        120_000,
+      )
+      await page.screenshot({ path: `${artifacts}/codex-routing-onboarding.png` })
+      if (failed()) throw new Error('The new Bot’s setup turn failed and was left unanswered')
     },
   },
   {

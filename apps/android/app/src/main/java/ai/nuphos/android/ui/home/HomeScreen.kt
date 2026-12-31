@@ -448,7 +448,7 @@ fun HomeRoute(
                         composable(BOARD_ROUTE) { entry ->
                             val id = entry.arguments?.getString("boardId").orEmpty()
                             if (boards == null) SplashScreen()
-                            else key(id) { TeamBoardScreen(boards, id, wide, onBack = { nav.popBackStack() }) }
+                            else key(id) { TeamBoardScreen(boards, id, wide, canEdit = agentStore.selectedTeam?.canEdit == true, onBack = { nav.popBackStack() }) }
                         }
                     }
                 },
@@ -479,7 +479,7 @@ internal fun HomeScreen(
 ) {
     val store = LocalAgentStore.current
     val toolbarFocus = androidx.compose.ui.platform.LocalFocusManager.current
-    var page by rememberSaveable(user.id) { mutableStateOf(if (startOnChats) HomePage.launch.route else HomePage.Agent.route) }
+    var page by rememberSaveable { mutableStateOf(if (startOnChats) HomePage.launch.route else HomePage.Agent.route) }
     val shares = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).incomingShares
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)

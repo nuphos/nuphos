@@ -75,6 +75,40 @@ final class TeamBoardsUITests: XCTestCase {
         shot("boards-empty-\(style.lowercased())")
     }
 
+    func testRefreshRunsTheBoardsRunners() throws {
+        continueAfterFailure = false
+        let app = try launch(boards: Self.sampleBoards, folders: Self.sampleFolders, style: "Light")
+        let board = "/teams/\(Self.teamId)/boards/\(Self.boardReleaseId)"
+        // The run is refused, which shows that Refresh asked for one.
+        try answer([
+            "GET \(board)/runners": ["status": 200, "body": ["runners": [["id": "runner-1", "running": false]]]],
+            "POST \(board)/runners/runner-1/run": ["status": 500, "body": ["error": ["message": "Runtime offline"]]],
+        ])
+        app.buttons["boards.pinned.row.\(Self.boardReleaseId)"].tap()
+        let webView = app.webViews.firstMatch
+        XCTAssertTrue(webView.staticTexts["API latency budget"].waitForExistence(timeout: 15), "Board did not render")
+        let reload = app.buttons["boards.reload"].firstMatch
+        reload.tap()
+        let alert = app.alerts["Refresh failed"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "Refresh did not run the Board's runner")
+        shot("boards-refresh-failed")
+        alert.buttons["OK"].tap()
+
+        // While the runner runs, what it writes shows without another tap and Reload stays usable.
+        try answer(["GET \(board)/runners": ["status": 200, "body": ["runners": [["id": "runner-1", "running": true]]]]])
+        reload.tap()
+        try answer(["GET \(board)/items": ["status": 200, "body": ["items": [
+            ["id": "item-1", "version": 2, "data": ["label": "p95 latency 182 ms", "status": "Green", "owner": "Core"]],
+        ]]]])
+        XCTAssertTrue(webView.staticTexts["p95 latency 182 ms"].waitForExistence(timeout: 15), "The runner's numbers did not show")
+        XCTAssertTrue(reload.wait(for: \.isEnabled, toEqual: true, timeout: 5), "Reload is locked while a runner runs")
+        shot("boards-refreshing")
+        try answer(["GET \(board)/runners": ["status": 200, "body": ["runners": [["id": "runner-1", "running": false]]]]])
+        // The follow loop looks every two seconds.
+        Thread.sleep(forTimeInterval: 6)
+        shot("boards-refreshed")
+    }
+
     /// Opt-in live non-production E2E against a local backend + MongoDB.
     /// Skipped in CI unless `NUPHOS_LIVE_BACKEND_URL`, `NUPHOS_LIVE_EMAIL`, and `NUPHOS_LIVE_BACKEND_LOG` are set.
     func testLiveLocalBackendBoardsFlow() throws {
@@ -183,6 +217,13 @@ final class TeamBoardsUITests: XCTestCase {
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixtureFile.path]
         app.launch()
         return app
+    }
+
+    /// The preview transport reads the fixtures again for every request.
+    private func answer(_ changes: [String: Any]) throws {
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureFile)) as? [String: Any])
+        responses.merge(changes) { $1 }
+        try JSONSerialization.data(withJSONObject: responses).write(to: fixtureFile, options: .atomic)
     }
 
     private func shot(_ name: String) {

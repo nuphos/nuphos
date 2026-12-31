@@ -136,7 +136,7 @@ export function AgentSection({
               boxes: (
                 <BoxSection
                   teamId={teamId}
-                  instances={catalog.instances}
+                  instances={listed}
                   onSelect={select}
                   canCreate={isAdmin}
                 />

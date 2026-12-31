@@ -11,4 +11,5 @@
     <string name="boards_deleted">此看板已删除。</string>
     <string name="boards_reload">重新加载</string>
     <string name="boards_scroll_to_top">返回顶部</string>
+    <string name="boards_refresh_failed">刷新失败</string>
 </resources>

@@ -1,7 +1,7 @@
 import { CheckCircle2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Table } from '../components/Table'
 import { useSilentTick } from '../hooks/useSilentRefresh'
@@ -117,7 +117,7 @@ export function ObservabilityHomeView({ teamId, filter, refreshKey, onCount, onP
     return (
       <div className="flex-1 flex items-center justify-center px-4">
         <div className="text-error text-[12.5px] max-w-lg text-center whitespace-pre-wrap">
-          {error.message}
+          {parseAtlasError(error).message}
         </div>
       </div>
     )

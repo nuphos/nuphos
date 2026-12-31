@@ -47,6 +47,10 @@ struct RootView: View {
         }
         #endif
         .task { await session.restore() }
+        // The notice was turned off on another device: its answer closes Home, and a call with it.
+        .onReceive(NotificationCenter.default.publisher(for: TeamTextTransport.noticeRequired)) { _ in
+            if session.aiConsentAccepted { Task { await session.loadAIConsent() } }
+        }
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
         // This iPhone as a computer follows the signed-in account (off unless the build has the runtime).
         .task(id: "\(session.token ?? "")\n\(session.user?.id ?? "")") {
@@ -89,6 +93,8 @@ struct RootView: View {
         #endif
         .onChange(of: scenePhase, initial: true) { _, phase in
             Analytics.shared.setActive(phase == .active)
+            // A usage data choice made offline is sent once the app is back.
+            if phase == .active { session.reportUsageData() }
             if phase == .background { leftApp = true }
             // A Home painted offline checks its token again once the app is back.
             if phase == .active, leftApp {

@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { useRef, useState } from 'react'
 
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 
 import { renameOutcome } from './inlineRename'
 import { toast } from './toast'
@@ -103,7 +104,7 @@ function RenameField({
       onChange={(event) => setDraft(event.target.value)}
       onBlur={() => settle(true)}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') settle(true)
+        if (event.key === 'Enter' && !isImeEnter(event.nativeEvent)) settle(true)
         if (event.key === 'Escape') {
           event.stopPropagation()
           settle(false)

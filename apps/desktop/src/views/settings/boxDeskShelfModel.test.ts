@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { createElement } from 'react'
 
-import { shelfEdges, shelfWatchKey } from './boxDeskShelfModel.ts'
+import { hereFirst, shelfEdges, shelfWatchKey } from './boxDeskShelfModel.ts'
 
 const machines = (n: number) =>
   Array.from({ length: n }, (_, i) => createElement('li', { key: String(i) }))
@@ -31,4 +31,15 @@ test('each edge with more machines is marked, with a pixel of slack', () => {
     left: false,
     right: false,
   })
+})
+
+test('this computer comes first and the others keep their order', () => {
+  assert.deepEqual(
+    hereFirst(['box', 'studio', 'mine', 'mini'], (name) => name === 'mine'),
+    ['mine', 'box', 'studio', 'mini'],
+  )
+  assert.deepEqual(
+    hereFirst(['box', 'studio'], () => false),
+    ['box', 'studio'],
+  )
 })

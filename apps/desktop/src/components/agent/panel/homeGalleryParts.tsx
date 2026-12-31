@@ -4,6 +4,7 @@ import { ArrowLeft, Plus, Search, SearchX, X } from 'lucide-react'
 import { useRef } from 'react'
 
 import { t } from '../../../i18n'
+import { isImeEnter } from '../../../lib/imeEnter'
 import { Button } from '../../ui/button'
 import { InputGroup, InputGroupInput } from '../../ui/input-group'
 
@@ -13,8 +14,9 @@ import { GalleryTile } from './homeCardTile'
 import { tabStep, useTabsOrientation } from './homeGalleryKeys'
 import { GalleryPanelPicker } from './homeGalleryPanels'
 
+import type { HomeLayout } from '../../../types/team.ts'
 import type { HomeCardEntry, HomeCardFilter } from './homeCardCatalog'
-import type { HomeLayout, HomePanel } from '../../../types/team.ts'
+import type { HomePin } from './homePins'
 import type { RefObject } from 'react'
 
 /** The search and the category tabs, down the side or across the top when narrow. */
@@ -59,6 +61,7 @@ export function GalleryRail({
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'Enter') return
+            if (e.key === 'Enter' && isImeEnter(e.nativeEvent)) return
             e.preventDefault()
             onSearchDown()
           }}
@@ -194,13 +197,13 @@ export function GalleryCards({
 /** The dashboard panel picker in place of the cards, with a way back to them. */
 export function GalleryPanels({
   teamId,
-  selected,
+  layout,
   onToggle,
   onBack,
 }: {
   teamId: string
-  selected: HomePanel[]
-  onToggle: (pin: HomePanel) => void
+  layout: HomeLayout
+  onToggle: (pin: HomePin) => void
   onBack: () => void
 }) {
   return (
@@ -215,11 +218,11 @@ export function GalleryPanels({
       >
         <CardPreview kind="panel" />
       </div>
-      <h3 className="mt-3 text-[13px] font-medium text-main">{t('Dashboard panels')}</h3>
+      <h3 className="mt-3 text-[13px] font-medium text-main">{t('Pinned panels')}</h3>
       <p className="mb-3 mt-0.5 text-[12px] text-tertiary">
         {t('Each panel you check is pinned to the home page as a card of its own.')}
       </p>
-      <GalleryPanelPicker teamId={teamId} selected={selected} onToggle={onToggle} />
+      <GalleryPanelPicker teamId={teamId} layout={layout} onToggle={onToggle} />
     </div>
   )
 }

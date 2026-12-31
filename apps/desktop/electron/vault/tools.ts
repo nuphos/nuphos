@@ -1,19 +1,22 @@
 // The Nuphos tools of an end-to-end encrypted team's agent session (nuphos/nuphos#7259). The
 // agent calls them over HTTP, not through its turn's socket, so its turn points them at a
 // loopback endpoint here. It forwards every request as it came, except that the text a messaging
-// tool carries is sealed for the conversation that stores it, and a name a tool gives as names are.
-// The posts of a chat the agent reads, what the desktop app answered a call with, and names are
-// opened. A call it cannot seal is answered here and never sent, so its text does not leave
-// unsealed whatever the backend checks.
+// tool carries has its keys redacted and is sealed for the conversation that stores it, and a name
+// a tool gives as names are. The posts of a chat the agent reads, what the desktop app answered a
+// call with, and names are opened. A call it cannot seal is answered here and never sent, so its
+// text does not leave unsealed whatever the backend checks.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 
-import { NAME, holdsName, openPost, openRuns, sealField, sealName } from './envelope.ts'
-import { parse, record } from './turn-frames.ts'
+import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
-import type { Fields } from './turn-frames.ts'
+import { NAME, holdsName, openPost, openRuns, sealField, sealName } from './envelope.ts'
+import { parse } from './turn-frames.ts'
+import { record } from './turn-seal.ts'
+
+import type { Fields } from './turn-seal.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
@@ -41,9 +44,10 @@ const TEXT = new Map<string, Tool>([
   ['update_self', NAMING],
   ['create_bot', NAMING],
   ['channel_create', NAMING],
+  ['todos', { field: 'title', at: (_, turn) => turn.conversationId }],
 ])
-/** The tools the desktop app runs. It hands their answers back sealed for the turn's conversation. */
-const APP_RUN = new Set(['port_forward_start', 'port_forward_stop', 'port_forward_list'])
+/** Tools answered with text sealed for the turn's conversation: its notes, and what the app ran. */
+const OWN = new Set(['todos', 'port_forward_start', 'port_forward_stop', 'port_forward_list'])
 const SERVERS = 'dev.openab/mcpServers'
 const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length'])
 
@@ -71,8 +75,9 @@ function sealed(
 
   if (params?.name === 'channel_read' && typeof args?.channelId === 'string')
     return { body, opens: { recordId: args.channelId, chatId: args.channelId } }
-  if (APP_RUN.has(String(params?.name))) return { body, opens: { recordId: turn.conversationId } }
-  if (call.method !== 'tools/call' || !tool || !args) return { body }
+  const opens = OWN.has(String(params?.name)) ? { recordId: turn.conversationId } : undefined
+
+  if (call.method !== 'tools/call' || !tool || !args) return { body, opens }
   const { field, at, unsealed } = tool
   const text = args[field]
   const recordId = at(args, turn)
@@ -80,17 +85,18 @@ function sealed(
   if (unsealed && args[unsealed] !== undefined)
     return refused(call.id, `\`${unsealed}\` cannot be sealed: leave it out in an encrypted team.`)
   // The backend refuses a blank one, which it could not tell once sealed.
-  if (text === undefined || (typeof text === 'string' && !text.trim())) return { body }
+  if (text === undefined || (typeof text === 'string' && !text.trim())) return { body, opens }
   if (typeof text !== 'string' || typeof recordId !== 'string')
     return refused(call.id, `\`${field}\` could not be sealed here, so nothing was sent.`)
   const { teamId, version, key } = turn
+  const said = redactTokenShapesSync(text)
   const value =
     recordId === NAME
-      ? sealName(key, version, teamId, text.trim())
-      : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, text)
+      ? sealName(key, version, teamId, said.trim())
+      : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, said)
   const sent = { ...call, params: { ...params, arguments: { ...args, [field]: value } } }
 
-  return { body: JSON.stringify(sent) }
+  return { body: JSON.stringify(sent), opens }
 }
 
 /**

@@ -105,12 +105,12 @@ enum Whisper {
         var needsSubscription = false
     }
 
-    /// The backend's refusal of the team, `subscription_required` or `voice_unavailable`,
-    /// which both its routes give; nil for any other answer.
+    /// The backend's refusal of the team, `subscription_required` or `voice_unavailable`, or of
+    /// the account, `ai_consent_required`, which both its routes give; nil for any other answer.
     static func refusal(_ data: Data) -> Failure? {
         let error = (try? JSONDecoder().decode(JSONValue.self, from: data))?["error"]
         let code = error?["code"]?.stringValue
-        guard code == "subscription_required" || code == "voice_unavailable" else { return nil }
+        guard code == "subscription_required" || code == "voice_unavailable" || code == "ai_consent_required" else { return nil }
         return Failure(errorDescription: error?["message"]?.stringValue, needsSubscription: code == "subscription_required")
     }
 
@@ -120,7 +120,7 @@ enum Whisper {
     static func checkAccess(token: String, teamId: String) async throws {
         var request = apiRequest(token: token, teamId: teamId, path: "voice-transcriptions/access")
         request.timeoutInterval = 5
-        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return }
+        guard let (data, _) = try? await TeamTextTransport.data(for: request) else { return }
         if let refusal = refusal(data) { throw refusal }
     }
 
@@ -128,6 +128,7 @@ enum Whisper {
         var request = URLRequest(url: NuphosAPI.baseURL(for: token).appending(path: "teams/\(teamId)/\(path)"))
         request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
         request.setValue("nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")", forHTTPHeaderField: "x-atlas-client")
+        request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         return request
     }
 

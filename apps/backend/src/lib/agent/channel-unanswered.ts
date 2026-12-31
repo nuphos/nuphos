@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { logError } from '@/lib/observability'
 
-import { noticeChannelId, unansweredNotice } from './db/channel-notes'
+import { inlinePost, noticeChannelId, unansweredNotice } from './db/channel-notes'
 import { isChannel, postText } from './db/channels'
 import { agentConversations, agentMessages } from './db/shared'
 import { parseMessageMetadata, systemSender } from './message-metadata'
@@ -115,11 +115,10 @@ async function remindOne(agent: AgentConversation, channelId: string, start: Sta
   )
 
   if (claimed.modifiedCount === 0) return
-  const post = fenceUntrusted(
-    'channel-message',
-    `${metadata.sender.displayName}: ${postText(newest.parts)}`,
-    '',
-  ).trimEnd()
+  const words = `${metadata.sender.displayName}: ${postText(newest.parts)}`
+  const fenced = fenceUntrusted('channel-message', words, '').trimEnd()
+  // channel_read returns no answer to a card, so that one is carried whole.
+  const post = metadata.requestId ? fenced : inlinePost(fenced, newest.index)
   // Queued behind the turn that just ended.
   const { run } = await start(
     {

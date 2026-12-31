@@ -63,6 +63,7 @@ export const agentApi = {
     teamId: string
     runtimeId: string
     agentRuntime: AgentProvider
+    permissionMode: 'auto' | 'bypass'
     withChildren?: boolean
   }) => ipcRenderer.invoke('agent:importLocalSession', args),
   agentSetSessionConfig: (

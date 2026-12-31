@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 
 const FIELD =
   'w-full rounded-md border border-main bg-surface px-3 py-2 text-[13px] text-main outline-none focus:border-line-focus'
@@ -104,7 +105,7 @@ export function RenamePageDialog({
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') save()
+          if (e.key === 'Enter' && !isImeEnter(e.nativeEvent)) save()
         }}
         maxLength={100}
         aria-label={t('Name')}

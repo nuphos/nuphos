@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 import { BotOwnerNote } from '../agent/BotOwnerNote'
 import { addableAgents, teammateBots } from '../agent/channelPeople'
 import { TeammatePicker } from '../agent/TeammatePicker'
@@ -113,7 +114,7 @@ export function NewGroupChatDialog({
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Escape') event.stopPropagation()
-            if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
+            if (event.key === 'Enter' && isImeEnter(event.nativeEvent)) event.preventDefault()
           }}
           className="min-w-0 rounded-md border border-main bg-main px-3 py-2 text-[13px] text-main outline-none focus:border-line-focus"
         />

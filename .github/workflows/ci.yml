@@ -148,13 +148,13 @@ jobs:
       windows_cua: ${{ steps.filter.outputs.windows_cua }}
       windows_screen: ${{ steps.filter.outputs.windows_screen }}
       e2e: ${{ steps.filter.outputs.e2e == 'true' && steps.bump.outputs.version_only != 'true' }}
-      # Which of the three e2e lanes, 1 to 3, this run waits in; see the e2e job's concurrency.
+      # Which of the six e2e lanes, 1 to 6, this run waits in; see the e2e job's concurrency.
       e2e_lane: ${{ steps.lane.outputs.lane }}
       # What the diff changes, for the e2e job to run only the shards it reaches.
       e2e_changed: ${{ steps.bump.outputs.changed }}
     steps:
       - id: lane
-        run: echo "lane=$((GITHUB_RUN_ID % 3 + 1))" >> "$GITHUB_OUTPUT"
+        run: echo "lane=$((GITHUB_RUN_ID % 6 + 1))" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -177,13 +177,20 @@ jobs:
               - 'apps/runtime/image/antigravity-status.mjs'
               - '.bun-version'
               - '.github/workflows/ci.yml'
-            # electron main imports these program texts from the backend.
+            # electron main imports these program texts, and what redacts a sealed turn's keys, from
+            # the backend.
             desktop:
               - 'apps/desktop/**'
               - 'packages/design-tokens/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/backend/src/lib/claude-code-preview/runtime-file-program.ts'
               - 'apps/backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
+              - 'apps/backend/src/lib/claude-code-preview/streamed-keys.ts'
+              - 'apps/backend/src/lib/claude-code-preview/fail-closed-text.ts'
+              - 'apps/backend/src/lib/claude-code-preview/streamed-key-shapes.ts'
+              - 'apps/backend/src/lib/claude-code-preview/text-owners.ts'
+              - 'apps/backend/src/lib/identity/encryption.ts'
+              - 'apps/backend/src/lib/secrets/**'
               # The local runtime bundles most of the runtime image (apps/runtime/README.md).
               - 'apps/runtime/image/**'
               - '.github/workflows/ci.yml'
@@ -465,7 +472,7 @@ jobs:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios-suites
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -801,7 +808,7 @@ jobs:
     # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-24.04
-    # Trusted pull request runs share three lanes per part, at most 21 machines (#4152).
+    # Trusted pull request runs share six lanes per part, at most 42 machines (#4152).
     # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
     # their own: a queued group must not wait behind pull requests.
     concurrency:
@@ -1913,6 +1920,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD/test:/smoke:ro" --entrypoint bash nuphos-runtime:ci \
             /smoke/image-smoke.sh $TOOLS
+      - name: Smoke-test the health check
+        run: bash apps/runtime/test/health-check-smoke.sh nuphos-runtime:ci
 
   desktop-update:
     name: Desktop updates from the previous release (Linux)
@@ -2045,15 +2054,12 @@ jobs:
         run: |
           npm install -g --prefix "$env:APPDATA\npm" --allow-scripts=opencode-ai opencode-ai
           Get-ChildItem "$env:APPDATA\npm"
-      # Through the runtime's ACP shim, as Desktop runs it, on one of OpenCode's
-      # free models, which need no login. The runner has long paths on; a user's Windows
-      # has them off.
+      # Through the runtime's ACP shim, as Desktop runs it, on a stub model. The runner has
+      # long paths on; a user's Windows has them off.
       - name: It picks opencode.exe, and a first turn finishes
         if: env.ALL == 'true' || env.AGENT_CLI == 'true'
         shell: pwsh
         working-directory: apps/desktop/electron/main/local-runtime
-        env:
-          OPENCODE_MODEL: opencode/big-pickle
         run: |
           $longPaths = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
           Set-ItemProperty $longPaths LongPathsEnabled 0

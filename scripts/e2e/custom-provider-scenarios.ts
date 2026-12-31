@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 
 import { openCodexCard } from './codex-card.ts'
 import { artifacts, home, until } from './processes.ts'
+import { openRuntime } from './runtime-list.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -50,8 +51,8 @@ export const customProviderScenarios: Scenario[] = [
     name: 'a Codex custom provider without the Responses API is refused at save, with the reason',
     run: async (page, stack) => {
       const asked: string[] = []
-      // A chat-completions provider: `/v1/responses` refuses an empty body, as a provider that
-      // serves the Responses API does, and a pasted endpoint gets a 404 under it.
+      // `/v1/responses` refuses an empty body, as a provider that serves the Responses API does;
+      // any other base URL gets a 404, as a chat-completions provider answers.
       const provider = createServer((req, res) => {
         asked.push(req.url ?? '')
         res.writeHead(req.url === '/v1/responses' ? 400 : 404).end('{"detail":"Not Found"}')
@@ -80,7 +81,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         deviceId = await adopt(page, stack.teamId, 'codex')
         // Its custom provider is at the top of the runtime's details.
         await openComputers(page)
-        const card = await openCodexCard(page, 'Open Codex details', 'Set up')
+        const card = await openCodexCard(page, 'Codex', 'Set up')
         const save = async (baseUrl: string) => {
           await card.getByLabel('Base URL').fill(baseUrl)
           await card.getByLabel('API key').fill('sk-e2e-provider')
@@ -90,7 +91,8 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         }
 
         await card.getByRole('button', { name: 'Set up', exact: true }).click()
-        await save(`${base}/chat/completions`)
+        // A base URL under which the provider serves no Responses API.
+        await save(new URL('/chat-only', base).href)
         // The toast, and the alert that reads it out.
         await page
           .getByText(/Codex needs the OpenAI Responses API, which this URL doesn’t serve/u)
@@ -106,7 +108,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
         await page.getByText('Custom provider saved').first().waitFor()
         await page.waitForTimeout(500)
         await page.screenshot({ path: join(artifacts, 'custom-provider-2-base-url.png') })
-        if (asked.join(' ') !== '/v1/chat/completions/responses /v1/responses')
+        if (asked.join(' ') !== '/chat-only/responses /v1/responses')
           throw new Error(`The provider was asked ${asked.join(', ')}`)
         await card.getByRole('button', { name: 'Remove', exact: true }).click()
         await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
@@ -171,7 +173,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
             .getAttribute('aria-label')) ?? ''
         ).replace('New runtime on ', '')
 
-        await page.getByRole('button', { name: 'Open Antigravity details' }).first().click()
+        await openRuntime(page, 'Antigravity')
         const card = page.getByRole('complementary', { name: /Antigravity/ })
 
         await card.getByRole('button', { name: 'Set up', exact: true }).click()
@@ -237,7 +239,7 @@ else if (args[0] === 'login' && args[1] === 'status') console.log('Logged in usi
 
         // Removed, Antigravity is back on its Google sign-in.
         await openComputers(page)
-        await page.getByRole('button', { name: 'Open Antigravity details' }).first().click()
+        await openRuntime(page, 'Antigravity')
         await card.getByRole('button', { name: 'Remove', exact: true }).click()
         await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
         await until('the switch to the Gemini API to go', async () => read().trim() === '{}')

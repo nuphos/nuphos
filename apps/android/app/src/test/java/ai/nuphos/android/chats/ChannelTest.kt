@@ -238,11 +238,15 @@ class ChannelTest {
             if (failDetail) error("offline")
             val mine = landed?.let { ",{\"id\":\"$it\",\"role\":\"user\",\"metadata\":{\"version\":1,\"sender\":{\"type\":\"user\",\"id\":\"me\",\"displayName\":\"Me\"},\"sentAt\":\"2026-11-03T09:40:00Z\"},\"parts\":[{\"type\":\"text\",\"text\":\"Posted\"}]}" }.orEmpty()
             val post = if (tail == 1) "" else POST + mine
-            return Http.json.decodeFromString(
+            val answer: AgentConversationDetail = Http.json.decodeFromString(
                 "{\"kind\":\"channel\",\"title\":\"" + title + "\",\"faces\":[{\"id\":\"bot-1\",\"name\":\"" + title +
                     "\",\"agent\":{\"avatar\":\"" + avatar + "\"}}],\"transcriptUpdatedAt\":\"" + stamp +
                     "\",\"messageCount\":" + count + ",\"activitySeq\":" + (activity ?: count) + ",\"messages\":[" + post + "]}")
+            heldDetail?.await()
+            return answer
         }
+        /** Holds an answer back once the server has made it. */
+        var heldDetail: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         var listed = listOf(ChannelAgent("agent-ops", "Release ops"))
         override suspend fun agents(): List<ChannelAgent> { agentsCalls++; return listed }
         override suspend fun attachment(groupId: String): TransferDownloadGroup {
@@ -569,6 +573,22 @@ class ChannelTest {
         assertEquals("A new face reads it again too", listOf(ChannelSession.TAIL, 1, ChannelSession.TAIL, 1, ChannelSession.TAIL), transport.details)
         session.refresh()
         assertEquals("Then it is unchanged", 6, transport.details.size)
+    }
+
+    /** The chat list reads a chat too, so two reads can be under way at once (#8665). */
+    @Test fun anOlderReadThatLandsLastIsDropped() = runTest {
+        val transport = FakeTransport()
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        val slow = kotlinx.coroutines.CompletableDeferred<Unit>()
+        transport.heldDetail = slow
+        val older = launch { session.refresh(force = true) }
+        advanceUntilIdle()
+        transport.heldDetail = null; transport.count = 2; transport.landed = "m2"
+        assertTrue(session.refresh(force = true))
+        assertEquals(listOf("m1", "m2"), session.posts.map { it.id })
+        slow.complete(Unit); older.join()
+        assertEquals("The older read took the newest post away", listOf("m1", "m2"), session.posts.map { it.id })
+        assertEquals(2L, session.activitySeq)
     }
 
     @Test fun aRefreshSaysWhetherItCouldRead() = runTest {

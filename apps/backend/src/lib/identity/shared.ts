@@ -22,6 +22,8 @@ export type NuphosUserDoc = {
   avatarURL: string
   language: string
   aiConsent?: { version: string; accepted: boolean; updatedAt: Date }
+  /** Installations that turned the usage data setting off; any one stops server-side analytics. */
+  usageDataOffDevices?: string[]
   passwordHash?: string
   sessionsInvalidBefore?: number
   profileEdited?: boolean

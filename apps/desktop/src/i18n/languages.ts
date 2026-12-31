@@ -29,11 +29,7 @@ export function matchLocale(tag: string): Locale | undefined {
 /** The English text of a key: a `|context` suffix only tells keys apart. */
 export const englishText = (text: string) => text.replace(/\|\w+$/, '')
 
-/** Fills `{name}` placeholders from `vars`, each value passed through `map`. */
-export function fillText(
-  text: string,
-  vars?: Record<string, string | number>,
-  map = (value: string) => value,
-): string {
-  return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => map(String(vars[k] ?? m))) : text
+/** Fills `{name}` placeholders from `vars`. */
+export function fillText(text: string, vars?: Record<string, string | number>): string {
+  return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => String(vars[k] ?? m)) : text
 }

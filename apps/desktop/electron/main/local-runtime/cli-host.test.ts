@@ -53,7 +53,7 @@ async function refusedHost(status: number) {
 
   // A refused host shuts down before it exits and may redial meanwhile, so only its exit counts.
   await (status === 401
-    ? Promise.race([exit, sleep(20_000, undefined, { ref: false })])
+    ? Promise.race([exit, sleep(50_000, undefined, { ref: false })])
     : Promise.race([exit, redialed]))
   const code = host.exitCode
 

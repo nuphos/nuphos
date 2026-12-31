@@ -26,16 +26,22 @@ export type LocalSessionImportResult = {
   failed: number
 }
 
-export async function importLocalSession(args: {
-  source: string
-  /** The `id` of a session `listLocalAgentSessions` returned. */
-  id: string
+type ImportTarget = {
   teamId: string
   runtimeId: string
   agentRuntime: AgentProvider
-  /** Also import the side sessions Claude Desktop started from it, nested under it. */
-  withChildren?: boolean
-}): Promise<LocalSessionImportResult> {
+  permissionMode: 'auto' | 'bypass'
+}
+
+export async function importLocalSession(
+  args: ImportTarget & {
+    source: string
+    /** The `id` of a session `listLocalAgentSessions` returned. */
+    id: string
+    /** Also import the side sessions Claude Desktop started from it, nested under it. */
+    withChildren?: boolean
+  },
+): Promise<LocalSessionImportResult> {
   const source = validateLocalSessionSource(args.source)
   // Never open a path the renderer names: re-list the sessions and import one of
   // those. The set main itself just enumerated is the whole allow-list, so there
@@ -81,7 +87,7 @@ export async function importLocalSession(args: {
 async function importChild(
   session: LocalAgentSessionInfo,
   parentSessionId: string,
-  args: { teamId: string; runtimeId: string; agentRuntime: AgentProvider },
+  args: ImportTarget,
 ): Promise<string> {
   const { sessionId } = await importOne(session, args)
 
@@ -96,7 +102,7 @@ async function importChild(
 
 async function importOne(
   session: LocalAgentSessionInfo,
-  args: { teamId: string; runtimeId: string; agentRuntime: AgentProvider },
+  args: ImportTarget,
 ): Promise<Omit<LocalSessionImportResult, 'children' | 'failed'>> {
   const transcript: ImportedTranscript = await readLocalSessionTranscript(
     session.source,
@@ -118,6 +124,7 @@ async function importOne(
       })),
       agentRuntime: args.agentRuntime,
       runtimeId: args.runtimeId,
+      permissionMode: args.permissionMode,
       import: true,
     },
   )

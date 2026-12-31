@@ -9,14 +9,16 @@ import { rules as recommendedRules } from '@secretlint/secretlint-rule-preset-re
 import { codelessView } from './codeless-view'
 import { findNuphosSecrets } from './nuphos-rule'
 import { kindRank, mergeFindings, sealedSpans } from './scan-merge'
+import { PROFILES, replaceFindings } from './scan-sync'
 import { scanView } from './scan-view'
 
-import type { NuphosRuleOptions } from './nuphos-rule'
 import type { SecretFinding } from './scan-merge'
-import type { ShapesInText } from './shapes-in-text'
+import type { ScanProfile } from './scan-sync'
 import type { SecretLintCoreConfig, SecretLintRuleCreator } from '@secretlint/types'
 
 export { shannonEntropy } from './entropy'
+
+export { redactSecretsSync, redactTokenShapesSync } from './scan-sync'
 
 export type { SecretFinding } from './scan-merge'
 
@@ -53,15 +55,6 @@ const PRESET_CONFIG: SecretLintCoreConfig = {
     .filter((rule) => !SKIPPED_PRESET_RULES.has(rule.meta.id))
     .map((rule) => ({ id: rule.meta.id, rule })),
 }
-
-const PROFILES = {
-  tokenShapes: {},
-  unjoinedShapes: { unjoined: true },
-  storedContent: { pemHeaders: true },
-  everything: { contextual: true, pemHeaders: true },
-} satisfies Record<string, NuphosRuleOptions>
-
-type ScanProfile = keyof typeof PROFILES
 
 function kindOf(message: { ruleId: string }): string {
   const name = message.ruleId.replace(PRESET_RULE_PREFIX, '')
@@ -178,23 +171,6 @@ async function scanFindings(text: string, profile: ScanProfile): Promise<SecretF
   return findings
 }
 
-function placeholder(kind: string): string {
-  return `[REDACTED:${kind}]`
-}
-
-/** `text` with each of `findings` replaced by a marker that names its kind. */
-export function replaceFindings(text: string, findings: SecretFinding[]): string {
-  let out = ''
-  let copiedUntil = 0
-
-  for (const { kind, range } of findings) {
-    out += text.slice(copiedUntil, range[0]) + placeholder(kind)
-    copiedUntil = range[1]
-  }
-
-  return out + text.slice(copiedUntil)
-}
-
 /** Replaces every secret with `[REDACTED:<kind>]`. Bias: over-redact. */
 export async function redactSecrets(text: string): Promise<RedactionResult> {
   const findings = await findSecrets(text)
@@ -210,62 +186,6 @@ export async function redactSecrets(text: string): Promise<RedactionResult> {
     matches,
     redactedCount: findings.length,
   }
-}
-
-/**
- * `redactSecrets` without the secretlint preset, for a caller that cannot
- * await: every structured log line. The Nuphos rule is one linear pass and
- * already covers the key shapes, assignments, auth headers and entropy sweep.
- */
-export function redactSecretsSync(text: string): string {
-  return replaceFindings(text, findWithoutCodesSync(text, 'everything'))
-}
-
-/** `redactTokenShapes` without the secretlint preset, for a caller that cannot await. */
-export function redactTokenShapesSync(text: string): string {
-  return replaceFindings(text, findWithoutCodesSync(text, 'tokenShapes'))
-}
-
-/**
- * The known key shapes in `text` as it is, for text that is read without its codes elsewhere;
- * `joined`: also those joined to a name in front of them. `shapesIn` saves what both ways of
- * reading a text have in common.
- */
-export function findTokenShapesSync(
-  text: string,
-  joined: boolean,
-  shapesIn?: ShapesInText,
-): SecretFinding[] {
-  return findSecretsSync(text, joined ? 'tokenShapes' : 'unjoinedShapes', shapesIn)
-}
-
-/** Reads `text` as it is and also without its terminal codes, like findSecrets. */
-export function findWithoutCodesSync(text: string, profile: ScanProfile): SecretFinding[] {
-  const codeless = codelessView(text)
-  const found = findSecretsSync(text, profile)
-
-  return codeless ? codeless.join(found, findSecretsSync(codeless.text, profile)) : found
-}
-
-// The synchronous scan reads the original and the invisible-character-free view, like findSecrets.
-function findSecretsSync(
-  text: string,
-  profile: ScanProfile,
-  shapesIn?: ShapesInText,
-): SecretFinding[] {
-  const options = { ...PROFILES[profile], shapesIn }
-  const view = scanView(text)
-  const findings = findNuphosSecrets(text, options)
-  const sealed = sealedSpans(text)
-
-  if (view) {
-    for (const { kind, range } of findNuphosSecrets(view.text, options)) {
-      findings.push({ kind, range: view.toOriginal(range) })
-    }
-    for (const span of sealedSpans(view.text)) sealed.push(view.toOriginal(span))
-  }
-
-  return mergeFindings(findings, sealed)
 }
 
 /** Replaces only well-known token shapes; leaves everything else readable. */

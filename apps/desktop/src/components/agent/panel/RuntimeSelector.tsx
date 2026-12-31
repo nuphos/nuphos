@@ -9,13 +9,12 @@ import { agentName } from '../../../lib/agentName'
 import { agentProvider } from '../../../types/runtime'
 import { RuntimeUsageBar } from '../../../views/settings/RuntimeUsageBar'
 import { useAgentDevices } from '../../../views/settings/useAgentDevices'
-import { ConfirmDialog } from '../../ConfirmDialog'
-import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
 import { fieldClass } from '../../ui/input-group'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../ui/menu'
 import { SummaryMenuNote, SummaryMenuRow } from '../summary/ChatSummaryRows'
 
 import { AgentProviderIcon } from './icons'
+import { RuntimeMoveConfirm } from './RuntimeMoveConfirm'
 import { selectedAgentReachability } from './runtimeControlSignOut'
 import { selectorBoxes } from './selectorBoxes'
 import { SelectorBoxMenu } from './SelectorBoxMenu'
@@ -24,7 +23,7 @@ import { usePickerFixes } from './usePickerFixes'
 
 import type { AgentDevice } from '../../../api/device-types'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 export type RuntimeControl = {
   /** Lets the selector ask each agent whether an update is available. */
@@ -52,11 +51,12 @@ export type RuntimeControl = {
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
-  /** A Bot's own last reply that failed (#7045). */
+  /** A Bot's own last reply that failed (#7045); pickRuntime: its button opens this list. */
   offlineAgent?: {
     kind: 'failed'
     text: string
     action: { label: string; run: () => void } | null
+    pickRuntime?: boolean
   }
   /** The composer only reports on the agent; it is picked elsewhere, as a Bot's in its details. */
   statusOnly?: boolean
@@ -107,6 +107,7 @@ export function RuntimeSelector({
   asRow,
   rowFooter,
   asField,
+  trigger,
 }: RuntimeControl & {
   /** Lets the composer open the list, e.g. from the agent-status banner. */
   menuOpen?: boolean
@@ -123,6 +124,7 @@ export function RuntimeSelector({
   rowFooter?: ReactNode
   /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. Its list opens below. */
   asField?: boolean
+  trigger?: ReactElement
 }) {
   const owner = useThisComputer()
   const selected = value?.id ? options.find((instance) => instance.id === value.id) : undefined
@@ -191,22 +193,11 @@ export function RuntimeSelector({
   return (
     <>
       {dialogs}
-      {confirm && (
-        <ConfirmDialog
-          open
-          title={confirm.title}
-          description={
-            <>
-              {confirm.description} {confirm.sharedComputerDocs && <SharedComputerLearnMore />}
-            </>
-          }
-          confirmLabel={confirm.confirmLabel}
-          onConfirm={confirm.onConfirm}
-          onClose={confirm.onCancel}
-        />
-      )}
+      <RuntimeMoveConfirm confirm={confirm} />
       <Menu open={open} onOpenChange={setOpen}>
-        {asRow ? (
+        {trigger ? (
+          <MenuTrigger data-keep="" render={trigger} />
+        ) : asRow ? (
           <SummaryMenuRow
             aria-label={t('Runtime: {label}', { label })}
             title={title}

@@ -42,6 +42,38 @@ class TeamTextTest {
         assertEquals("3", answer["n"].toString())
     }
 
+    @Test fun `what a tool is given is sealed around the ids and names the server needs`() {
+        val message = json("""{"parts":[
+            {"type":"tool-post","input":{"channelId":"c-1","text":"SECRET one","count":2}},
+            {"type":"tool-mcp","input":{"server":"nuphos","tool":"channel_post","arguments":{"channelId":"c-1","text":"SECRET two"}}},
+            {"type":"tool-run","input":{"channelId":"SECRET, not an id","tool":"SECRET three"}}]}""")
+        val sent = text.sealMessage(message, "s-1")
+        assertFalse("SECRET" in sent.toString())
+        val inputs = sent.jsonObject["parts"]!!.jsonArray.map { it.jsonObject["input"]!!.jsonObject }
+        fun JsonObject.at(key: String) = getValue(key).jsonPrimitive.content
+        assertEquals("c-1" to "2", inputs[0].at("channelId") to inputs[0].at("count"))
+        assertEquals("nuphos" to "channel_post", inputs[1].at("server") to inputs[1].at("tool"))
+        assertEquals("c-1", inputs[1].getValue("arguments").jsonObject.at("channelId"))
+        assertEquals(message, text.open(sent, "s-1"))
+    }
+
+    @Test fun `an object kept under words is sealed whole`() {
+        val sent = text.sealMessage(json("""{"parts":[{"type":"tool-ask","output":{"answers":{"Which SECRET?":"SECRET"},"ok":true}}]}"""), "s-1")
+        assertFalse("SECRET" in sent.toString())
+        val answer = text.open(sent, "s-1").jsonObject["parts"]!!.jsonArray[0].jsonObject["output"]!!.jsonObject
+        assertEquals("""{"Which SECRET?":"SECRET"}""", answer["answers"]!!.jsonPrimitive.content)
+        assertEquals("true", answer["ok"].toString())
+    }
+
+    @Test fun `a name opens wherever it is quoted, and alone without a conversation`() {
+        val name = text.sealName("Ada")
+        assertTrue(name.startsWith("sealed-for:name:e2e1.2."))
+        assertEquals("Ada", open(name))
+        val words = sealed("words")
+        assertEquals(json("""[{"title":"Ada","said":"Ada: hi","text":"$words"}]"""),
+            text.open(json("""[{"title":"$name","said":"$name: hi","text":"$words"}]"""), null))
+    }
+
     @Test fun `what a memory says is left out`() {
         val sent = text.sealMessage(json("""{"parts":[{"type":"memory-ingest","id":"i","text":"SECRET","memories":["SECRET"],"labels":["SECRET"]}]}"""), "s-1")
         assertFalse("SECRET" in sent.toString())
