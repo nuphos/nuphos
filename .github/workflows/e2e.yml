@@ -1,0 +1,27 @@
+# The Desktop end-to-end tests of a pull request, once it is approved rather than on every push,
+# as they take most of our Linux runners. This calls ci.yml, where only `changes`, `e2e` and `ok`
+# run on a review. The merge queue lets a pull request in only after this run passed on
+# its current head (scripts/e2e-merge-gate.sh), so a push after the approval needs a new one.
+name: Desktop e2e
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+jobs:
+  approved:
+    name: Approved
+    if: github.event.review.state == 'approved'
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      attestations: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      # Empty, as a commit here means the full suite.
+      ref: ''
+      no_cache: false
