@@ -298,20 +298,3 @@ export async function scanQueuedSessions(
   // Without the index read, start over: the next tick looks at this process's queues again.
   return { cursor: page ? page[0] : '0', sessions }
 }
-
-/**
- * A failed turn whose message waits to be sent again is not how the session
- * stands: listed as failed, its chat says "Couldn't reply" and then replies
- * (#9460). A usage limit's hold keeps the failure: another runtime can take over.
- */
-export async function withoutResentFailure<
-  T extends { phase?: string; label?: string; lastOutcome?: unknown },
->(state: T, session: { userId: string; sessionId: string }): Promise<T> {
-  if (state.phase !== 'failed') return state
-  const [head] = await listPendingUserMessages(session.userId, session.sessionId).catch(() => [])
-
-  if (!head?.attempts || head.usageHold) return state
-  const { label: _label, lastOutcome: _lastOutcome, ...rest } = state
-
-  return { ...rest, phase: 'idle' } as T
-}

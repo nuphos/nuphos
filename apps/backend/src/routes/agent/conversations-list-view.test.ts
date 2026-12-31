@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 
 import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
+import { claimAgentRunForSession } from '@/lib/agent/run-admission'
 import { rememberRuntimeState } from '@/lib/claude-code-preview/runtime-state-store'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -281,10 +282,20 @@ test('a failure whose message the queue will send again is not listed', async ()
   expect(state.lastOutcome).toBeUndefined()
 })
 
+test('a failure is not listed while a turn holds the session for its next try', async () => {
+  failedReply('trying')
+  const release = await claimAgentRunForSession('user-a', 'trying')
+
+  expect((await shown('trying')).phase).toBe('idle')
+  release!()
+  expect((await shown('trying')).phase).toBe('failed')
+})
+
 test.each([
   ['given up', undefined],
   ['followed by a message no turn has taken', {}],
   ['held by the usage limit', { attempts: 1, usageHold: {} }],
+  ['retried with a set wait, maybe without end', { attempts: 3, retryAfter: '2099-01-01' }],
 ])('a failure %s stays listed', async (name, fields) => {
   failedReply(name)
   if (fields) await waiting(name, fields)

@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { config } from '@/config'
 import { assertConversationRuntimeAvailable } from '@/lib/claude-code-preview/runtime-portability-store'
 import { AppError } from '@/lib/errors'
-import { redisEnabled } from '@/lib/redis'
+import { redisEnabled, withRedis } from '@/lib/redis'
 
 import {
   getActiveAgentRunForSession,
   readRunChannels,
   reserveActiveAgentRunForSession,
 } from './run-store'
+import { activeRunReservationKey } from './run-store/shared'
 import { sessionReleased } from './session-released'
 
 import type { AgentRun } from '@/routes/agent/types'
@@ -90,6 +91,17 @@ export async function hasActiveAgentRunForSession(
   sessionId: string,
 ): Promise<boolean> {
   return (await activeRunForSession(userId, sessionId)) !== null
+}
+
+/** A turn holds the session, on any replica, from its claim on: before it has a run too. */
+export async function sessionClaimed(userId: string, sessionId: string): Promise<boolean> {
+  if (agentRunSessionReservations.has(agentRunSessionReservationKey(userId, sessionId))) return true
+  if (await hasActiveAgentRunForSession(userId, sessionId)) return true
+
+  return (
+    redisEnabled() &&
+    Boolean(await withRedis((c) => c.exists(activeRunReservationKey(userId, sessionId))))
+  )
 }
 
 export async function claimAgentRunForSession(
