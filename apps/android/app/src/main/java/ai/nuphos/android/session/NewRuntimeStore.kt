@@ -39,12 +39,15 @@ class NewRuntimeStore(
     private val current: () -> Boolean,
     private val expired: () -> Unit,
     private val finished: () -> Unit,
+    private val refresh: () -> Unit = {},
 ) {
     var provider by mutableStateOf<String?>(null); private set
     var name by mutableStateOf("")
     var runtime by mutableStateOf<AgentRuntime?>(null); private set
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
+    /** Memory only, and cleared with the sheet: a Custom ACP runtime's command and secrets. */
+    var acp by mutableStateOf(CustomAcpDraft())
     private var receipt: CreatedRuntime? = null
     private var instanceId: String? = null
     private var requestLabel: String? = null
@@ -53,10 +56,13 @@ class NewRuntimeStore(
     val canEditName get() = !busy && instanceId == null
     private var connected = false
     fun action(candidate: String) = NewRuntime.action(existing(), candidate)
+    /** Only for the computer's owner, once the computer allows it, and one per computer. */
+    val offersCustomAcp get() = device.customAgentRemote && device.access == "owner" && existing().none { it.provider == CUSTOM }
     val nameTaken get() = NewRuntime.nameTaken(existing(), name)
-    val canCreate get() = !closed && current() && device.canAddRuntime && !busy && name.trim().length in 1..100 && !nameTaken
+    val canCreate get() = !closed && current() && device.canAddRuntime && !busy && name.trim().length in 1..100 && !nameTaken && (provider != CUSTOM || acp.ready && offersCustomAcp)
     fun choose(candidate: String) {
-        if (closed || !current() || !device.canAddRuntime || candidate !in NewRuntime.providers || busy) return
+        if (closed || !current() || !device.canAddRuntime || busy ||
+            candidate !in NewRuntime.providers && !(candidate == CUSTOM && offersCustomAcp)) return
         when (val action = NewRuntime.action(existing(), candidate)) {
             NewRuntime.Action.Create -> { provider = candidate; name = NewRuntime.defaultName(existing(), candidate) }
             is NewRuntime.Action.SignIn -> { provider = candidate; runtime = action.runtime }
@@ -65,6 +71,7 @@ class NewRuntimeStore(
     fun create() {
         val candidate = provider ?: return
         if (!canCreate) return
+        if (candidate == CUSTOM) { createCustomAcp(); return }
         val id = instanceId ?: UUID.randomUUID().toString().also { instanceId = it }
         val label = requestLabel ?: name.trim().also { requestLabel = it }
         busy = true; error = null
@@ -77,7 +84,7 @@ class NewRuntimeStore(
                     receipt = made
                     if (closed || !current()) { discard(); return@withContext }
                     runtime = AgentRuntime(made.runtimeId, candidate, made.label, "active", "local", signedIn = false,
-                        local = RuntimeHost(device.id, device.label, true, made.label))
+                        local = RuntimeHost(device.id, device.label, true, made.label, made.instanceId))
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     val definite = e is RuntimeHttpFailure && e.status in 400..499 || e is NuphosApi.Failure.Unauthorized
@@ -90,13 +97,23 @@ class NewRuntimeStore(
             }
         }
     }
+    /** It has no sign-in: once the computer adds it, the sheet is done. */
+    private fun createCustomAcp() {
+        busy = true; error = null
+        scope.launch {
+            // After a timeout the computer may still have added it; the refreshed list then offers no second one.
+            try { api.createCustomAcp(device.id, name, acp); busy = false; complete() }
+            catch (e: Exception) { if (e is CancellationException) throw e; fail(e); refresh() }
+            finally { busy = false }
+        }
+    }
     fun complete() {
         if (closed || busy || !current()) return
-        connected = true; receipt = null; closed = true; finished()
+        connected = true; receipt = null; closed = true; acp = CustomAcpDraft(); finished()
     }
     fun cancel() {
         if (closed || busy) return
-        if (receipt == null && !uncertain) { closed = true; finished(); return }
+        if (receipt == null && !uncertain) { closed = true; acp = CustomAcpDraft(); finished(); return }
         busy = true; error = null
         scope.launch(NonCancellable) {
             withContext(NonCancellable) {
@@ -110,7 +127,7 @@ class NewRuntimeStore(
     }
     fun close() {
         if (closed) return
-        closed = true
+        closed = true; acp = CustomAcpDraft()
         if (!busy && (receipt != null || uncertain) && !connected) scope.launch(NonCancellable) {
             withContext(NonCancellable) { try { discard() } catch (_: Exception) { /* The server also tracks pending instances. */ } }
         }
@@ -120,6 +137,7 @@ class NewRuntimeStore(
         api.discard(device.id, id)
         receipt = null; uncertain = false
     }
+    private companion object { const val CUSTOM = "custom" }
     private fun fail(e: Exception) {
         if (e is NuphosApi.Failure.Unauthorized) expired()
         else if (!closed && current()) error = (e as? RuntimeHttpFailure)?.serverMessage ?: Words(R.string.new_runtime_request_failed)

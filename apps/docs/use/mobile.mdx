@@ -141,6 +141,11 @@ what is on your screen.
 Your [Inbox](/concepts#inbox) collects questions, choices and approval requests
 from your Bots and Tasks.
 
+On iPhone and iPad, the Inbox also lists messages that mention you, above the
+questions. Tap one to open the conversation at that message. A mention leaves
+your Inbox once you reply. In a group chat, it also leaves once you read down to
+the newest message.
+
 <Steps>
   <Step title="Open the Inbox">
     Go to the **Inbox** page.
@@ -234,6 +239,21 @@ removes a saved key or Google Cloud choice.
 
 See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline) for
 more on Antigravity sign-in options.
+
+### Use an API key or your own endpoint
+
+- **Claude Code and Codex with an API key.** On the sign-in page, tap
+  **Use an API key instead** and paste the key into the hidden field. API usage
+  billing applies.
+- **Claude Code, Codex and OpenCode with your own endpoint.** On the runtime's
+  page, tap **Use a Custom Endpoint** and enter the **Base URL**, **API key** and
+  **Model IDs** of a gateway or compatible API. Codex and OpenCode also take
+  Azure OpenAI. **Test Connection** sends one request from that computer before
+  you save. The computer needs a version of Nuphos that supports this; otherwise
+  the option does not show.
+
+A key is kept on that computer and never shown again.
+To give a runtime another name, open its page and change its name there.
 
 ## Connect an AI subscription
 
@@ -329,8 +349,9 @@ Nuphos Cloud at [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens).
 See [Review and revoke](/developers/cli#review-and-revoke).
 
 Apps you connected through [MCP](/connectors/mcp) sign-in, such as Claude Code
-or Codex, aren't on this list either. Signing out a device, or all other
-devices, doesn't disconnect them. See [Sign an app out](/connectors/mcp#sign-an-app-out).
+or Codex, aren't on this list either. Signing out one device doesn't disconnect
+them. **Sign out all other devices**, offered while another device is listed,
+does. See [Sign an app out](/connectors/mcp#sign-an-app-out).
 
 A sign-in also ends on its own after 30 days without use; using the device
 resets that 30-day window.

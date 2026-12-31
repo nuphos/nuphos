@@ -299,10 +299,11 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
-// Coroutine tests replace Dispatchers.Main; isolate test classes from leaked global state.
+// Coroutine tests replace Dispatchers.Main; isolate test classes from leaked global state. Each
+// class has its own JVM, so several can run at once.
 tasks.withType<Test>().configureEach {
     forkEvery = 1
-    maxParallelForks = 1
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
     // Off a device, [ai.nuphos.android.model.Words] reads the English strings from here.
     systemProperty("nuphos.strings", file("src/main/res/values").absolutePath)
     systemProperty("nuphos.runtimeExecutables", runtimeExecutables.toString())

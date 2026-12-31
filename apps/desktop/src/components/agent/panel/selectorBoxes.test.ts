@@ -172,17 +172,40 @@ test('runtimes run by the share left in the window their row shows; used-up ones
     ['dsh', 'grok', 'claude', 'none'],
     ['codex', 'agy'],
   ])
-  // The selected agent stays first and listed, used up or not.
-  assert.deepEqual(ids(quotaChoices(agents, quotas, 'codex')), [
-    ['codex', 'dsh', 'grok', 'claude', 'none'],
-    ['agy'],
-  ])
-  assert.deepEqual(ids(quotaChoices(agents, quotas, 'claude')), [
-    ['claude', 'dsh', 'grok', 'none'],
-    ['codex', 'agy'],
-  ])
+  // With nothing left anywhere, the group holds them all in the connection order.
+  const spent = new Map(agents.map((item) => usage(item.id, 100, 15)))
+
+  assert.deepEqual(ids(quotaChoices(agents, spent)), [[], agents.map((item) => item.id)])
   // Without usage the connection order holds and nothing is used up.
   assert.deepEqual(ids(quotaChoices(agents)), [agents.map((item) => item.id), []])
+})
+
+test('a runtime that meters per model family is out of quota only once every family is', () => {
+  const antigravity = (geminiUsed: number, othersUsed: number) =>
+    new Map<string, RuntimeQuota>([
+      [
+        'agy',
+        {
+          ...usage('agy', 0, 0)[1],
+          provider: 'antigravity',
+          windows: [
+            { id: 'gemini-5h', label: 'Gemini · 5-hour', usedPercent: geminiUsed, resetsAt: null },
+            {
+              id: '3p-5h',
+              label: 'Claude & GPT · 5-hour',
+              usedPercent: othersUsed,
+              resetsAt: null,
+            },
+          ],
+        },
+      ],
+    ])
+  const out = (quotas: Map<string, RuntimeQuota>) =>
+    quotaChoices([agent('agy', 'box')], quotas).outOfQuota.length
+
+  assert.equal(out(antigravity(10, 100)), 0)
+  assert.equal(out(antigravity(100, 10)), 0)
+  assert.equal(out(antigravity(100, 100)), 1)
 })
 
 test('metrics are a live, sane reading or nothing', () => {

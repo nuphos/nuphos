@@ -143,6 +143,11 @@ enum Command {
         /// runs need neither.
         #[arg(long, value_name = "TOKEN")]
         join: Option<String>,
+        /// Let this computer's owner add a Custom ACP to it from another of their devices, or
+        /// stop letting them, then exit. A Custom ACP is a program of their choice that runs
+        /// here as this user, with this user's files and sign-ins.
+        #[arg(long, value_name = "on|off", conflicts_with = "join")]
+        allow_custom_acp: Option<Switch>,
     },
     /// Sign in, from Nuphos Desktop's sign-in when there is one, else through the browser,
     /// or with a code approved on another device when there is no browser here.
@@ -178,6 +183,12 @@ enum Command {
     },
     /// Install the newest release over this binary.
     Update,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum Switch {
+    On,
+    Off,
 }
 
 #[derive(Subcommand)]
@@ -324,7 +335,11 @@ async fn run(args: Args) -> Result<i32> {
         }
         Some(Command::Update) => return update::update().await,
         Some(Command::Auth { command }) => return auth(command, args.json).await,
-        Some(Command::Agent { join }) => {
+        Some(Command::Agent { allow_custom_acp: Some(switch), .. }) => {
+            println!("{}", agent::allow_custom_acp(&agent::agent_home()?, matches!(switch, Switch::On))?);
+            return Ok(0);
+        }
+        Some(Command::Agent { join, .. }) => {
             let join = agent::join_token(join.as_deref())?;
             // A joined computer has its own credential; only the session needs signing in.
             if join.is_none() && !agent::joined() {

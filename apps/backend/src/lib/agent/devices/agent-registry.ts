@@ -38,7 +38,8 @@ export type AgentSignIn = {
   endedAt?: Date
 }
 
-/** Who added an agent to a computer through Nuphos, and when; only those agents have one. */
+/** Who added an agent to a computer through Nuphos, and when; only those agents have one. The
+ *  Custom ACP, which has no instance id, is `custom` here. */
 export type AgentAddition = { instanceId: string; userId: string; at: Date }
 
 export const registryKey = (agent: Pick<RegisteredAgent, 'provider' | 'instanceId'>) =>
@@ -140,11 +141,13 @@ export function reportedAgents(status: LocalRuntimeStatus | undefined): Register
     }))
 }
 
-/** What a status report changes that is worth writing at once: the agents it registers,
- *  and any agent being added or installed, which streams and its sign-in find while it installs. */
+/** What a status report changes that is worth writing at once: the agents it registers, its
+ *  own that it lists (one removed while it starts is in no other part), and any agent being added
+ *  or installed, which streams and its sign-in find while it installs. */
 export function reportedAgentsKey(status: LocalRuntimeStatus): string {
   return JSON.stringify([
     reportedAgents(status),
+    status.agentInventory,
     statusAgents(status).map((agent) => [
       agent.instanceId ?? agent.provider,
       agent.state,
@@ -239,7 +242,7 @@ export function goneAdditions(
 ): string[] {
   if (!status?.instances) return []
   const live = new Set([
-    ...registered.map((agent) => agent.instanceId),
+    ...registered.map(registryKey),
     ...status.instances.map((instance) => instance.instanceId),
   ])
 

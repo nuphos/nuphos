@@ -9,7 +9,8 @@ in regular use does not end on its own), and ends at once when revoked.
 
 - `GET /auth/sessions` lists the account's sessions (`current` marks the caller).
 - `DELETE /auth/sessions/:id` ends one; `current` signs this client out.
-- `DELETE /auth/sessions` signs out every other device.
+- `DELETE /auth/sessions` signs out every other device, and disconnects every
+  app connected through MCP sign-in (`GET /auth/mcp-connections`).
 
 These need a sign-in session. A CLI token has none and gets a `403`. A sign-in
 from before sessions existed is no longer accepted at all: every request with it

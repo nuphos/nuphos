@@ -11,6 +11,7 @@ import { BypassControlMenu, ComposerAttachmentMenu } from './composerMenus'
 import { ComposerOverlays } from './ComposerOverlays'
 import { ComposerSendControls } from './ComposerSendControls'
 import { CredentialSelectorButton } from './CredentialSelectorButton'
+import { currentModel } from './creditNotice'
 import { ModelSelector } from './ModelSelector'
 import { runtimeSendRefusal } from './queuedAutoSend'
 import { ReadOnlyConversationNotice } from './ReadOnlyNotice'
@@ -123,6 +124,7 @@ export function Composer({
     true,
   )
   const hero = variant === 'hero'
+  const model = runtimeControl?.model ?? currentModel(modelControl.data) // a new chat's is the control's
   const agentSendBlock = runtimeControlSendBlock(runtimeControl)
   const ownAgentMenu = useState(false) // the banner can open it
   const [agentMenuOpen, setAgentMenuOpen] = agentMenu ?? ownAgentMenu
@@ -181,7 +183,7 @@ export function Composer({
         {call && <CallBar sessionId={call.sessionId} />}
         {queued}
         <ComposerOverlays
-          {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}
+          {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, model }}
           inFlow={Boolean(queued)}
         />
         <div
@@ -260,10 +262,9 @@ export function Composer({
               {bypassControl && <BypassControlMenu bypassControl={bypassControl} hero={hero} />}
               {runtimeControl && !runtimeControl.statusOnly && (
                 <RuntimeSelector
-                  {...runtimeControl}
+                  {...{ ...runtimeControl, model, hero }}
                   menuOpen={agentMenuOpen}
                   onMenuOpenChange={setAgentMenuOpen}
-                  hero={hero}
                 />
               )}
             </ComposerTools>

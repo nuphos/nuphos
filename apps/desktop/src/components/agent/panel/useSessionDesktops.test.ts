@@ -78,6 +78,19 @@ test('a desktop tab the user closed stays closed for the rest of that turn', () 
   done()
 })
 
+test('OpenCode’s tool names drive the desktop too', () => {
+  const { dock, done } = desktopDock()
+
+  surfaceAgentDesktop({
+    sessionId: 'chat',
+    streaming: true,
+    runtimeState: holding,
+    messages: [ask('u5'), reply('nuphos-desktop_click')],
+  })
+  assert.equal(dock().activeTabId, 'desktop:chat:3')
+  done()
+})
+
 test('reopening a chat whose turn already ended, or someone else’s chat, opens nothing', () => {
   const { dock, done } = desktopDock()
   const messages = [ask('u4'), reply('mcp__nuphos-desktop__click')]

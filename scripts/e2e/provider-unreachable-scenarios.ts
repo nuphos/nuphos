@@ -4,7 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, pickAgent, send } from './ui.ts'
+import { newTask, pickAgent, send, turnFailed } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -46,7 +46,7 @@ export const providerUnreachableScenarios: Scenario[] = [
       await newTask(page)
       await pickAgent(page, 'E2E fixture agent')
       await send(page, 'Lose it E2E_OPENCODE_UNREACHABLE E2E_DELIVERY:opencode-unreachable')
-      await sentence.waitFor()
+      await turnFailed(page, SENTENCE)
       await checkNoRaw('live')
       await page.screenshot({ path: `${artifacts}/opencode-unreachable.png` })
       await page.reload()
@@ -64,7 +64,7 @@ export const providerUnreachableScenarios: Scenario[] = [
       await newTask(page)
       await pickAgent(page, 'E2E fixture agent')
       await send(page, 'Refused E2E_API_REFUSED E2E_DELIVERY:api-refused')
-      await page.getByText(SENTENCE).filter({ visible: true }).first().waitFor()
+      await turnFailed(page, SENTENCE)
       await page.screenshot({ path: `${artifacts}/api-refused.png` })
       const raw = await page.getByText(/ECONNREFUSED|firewall or proxy/).count()
 
@@ -89,7 +89,7 @@ export const providerUnreachableScenarios: Scenario[] = [
       await newTask(page)
       await pickAgent(page, 'E2E fixture agent')
       await send(page, 'Time out E2E_CODEX_ROUTING_TIMEOUT E2E_DELIVERY:codex-routing-timeout')
-      await sentence.waitFor()
+      await turnFailed(page, SENTENCE)
       await checkNoRaw('live')
       await page.screenshot({ path: `${artifacts}/codex-routing-timeout.png` })
       await page.reload()
@@ -114,7 +114,7 @@ export const providerUnreachableScenarios: Scenario[] = [
       await newTask(page)
       await pickAgent(page, 'E2E fixture agent')
       await send(page, 'Check it E2E_CODEX_ROUTING_FAILED E2E_DELIVERY:codex-routing-failed')
-      await sentence.waitFor()
+      await turnFailed(page, UNCHECKED)
       await checkNoRaw('live')
       await page.screenshot({ path: `${artifacts}/codex-routing-failed.png` })
       await page.reload()

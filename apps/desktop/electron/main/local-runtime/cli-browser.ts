@@ -6,13 +6,13 @@ import { join } from 'node:path'
 import { startRecording, stopRecording } from './browser-recording.ts'
 import { LocalBrowserStream } from './browser-stream.ts'
 import { Cdp, helperPage, launchChromium, recorder } from './cli-chromium.ts'
-import { failed } from './cua-host.ts'
+import { failed } from './cua-result.ts'
 import { HELD, humanHolds } from './desktop-pool.ts'
 
 import type { RecordedTab } from './browser-recording.ts'
 import type { BrowserCall } from './browser-stream.ts'
 import type { Browser, Listener } from './cli-chromium.ts'
-import type { CuaToolResult } from './cua-host.ts'
+import type { CuaToolResult } from './cua-result.ts'
 
 type Tab = RecordedTab & {
   conversation: string

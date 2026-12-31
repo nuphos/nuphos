@@ -99,6 +99,15 @@ test('who added an agent is kept while it exists, pending or registered, and dro
   expect(goneAdditions(additions, [], { agents: {} }, now)).toEqual([])
 })
 
+test('when a Custom ACP was added is kept while it is registered', () => {
+  const now = Date.parse('2026-10-21T08:00:00Z')
+  const added = [{ instanceId: 'custom', userId: 'u1', at: new Date(now - ADDITION_GRACE_MS) }]
+  const custom = { provider: 'custom' as const, signedIn: true }
+
+  expect(goneAdditions(added, [custom], status, now)).toEqual([])
+  expect(goneAdditions(added, [], status, now)).toEqual(['custom'])
+})
+
 test('a pending removal hides exactly the agent it names', () => {
   const removals = [
     { id: 'r1', agent: { instanceId: 'added' }, actorId: 'm', teamId: 't', at: new Date(0) },

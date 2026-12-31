@@ -225,12 +225,12 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
     if (chosen != null && dev != null) key(chosen, attempt) {
         val holder = remember { arrayOfNulls<NewRuntimeStore>(1) }
         val creation = remember {
-            NewRuntimeStore(api, scope, dev, { runtimes.filter { it.local?.deviceId == dev.id } }, { true }, expired) {
+            NewRuntimeStore(api, scope, dev, { runtimes.filter { it.local?.deviceId == dev.id } }, { true }, expired, finished = {
                 // `complete` is only reached once the sheet confirmed the sign-in, so keep that result as is.
                 val made = holder[0]?.runtime
                 provider = null
                 if (made != null) onConnected(made.copy(signedIn = true))
-            }.also { holder[0] = it }
+            }).also { holder[0] = it }
         }
         LaunchedEffect(creation) {
             creation.choose(chosen)
@@ -254,7 +254,7 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
             DisposableEffect(setup) { onDispose { setup.close(); selection.invalidate() } }
             RuntimeSetupSheet(setup, onDismiss = creation::cancel, initialManaging = true, initialSignInRuntimeId = runtime.id,
                 inventoryMode = true, devices = listOf(dev), dismissEnabled = !creation.busy, externalError = creation.error,
-                onConnected = creation::complete)
+                onConnected = creation::complete, computer = api)
         }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 @testable import nuphos_ios
 
@@ -380,6 +381,56 @@ struct TeamTextTransportTests {
                 let answer = try await call("GET", "conversations/s-1")
                 #expect(answer.code == code && answer.text == Backend.reply && asked == expected)
             }
+        }
+    }
+
+    @Test func aRefusalWhoseBodyIsNotReadAsksForTheSetting() async throws {
+        NuphosAPI.rememberOrigin("https://nuphos.test/api", token: Self.team)
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        try await signedIn {
+            Backend.state = #"{"encryption":{"state":"off"}}"#
+            for (code, expected) in [(500, 0), (403, 1)] {
+                (Backend.replyCode, asked) = (code, 0)
+                await #expect(throws: NuphosAPI.Failure.self) {
+                    try await AgentChatAPI.reply(token: Self.team, teamId: Self.team, sessionId: "s-1", text: "plain")
+                }
+                #expect(Backend.sent.last?.path == "/api/agent/chat")
+                #expect(asked == expected, "\(code)")
+            }
+        }
+    }
+
+    /// The terminal and the desktop view each connect once here, to a server that refuses the connection.
+    @Test func aRefusedConnectionAsksForTheSettingOnce() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        for (answer, expected) in [("409 Conflict", 0), ("500 Internal Server Error", 0), ("403 Forbidden", 1)] {
+            let server = try refusing(answer)
+            defer { server.cancel() }
+            let token = "refused-\(answer.prefix(3))"
+            NuphosAPI.rememberOrigin("http://127.0.0.1:\(server.port!.rawValue)", token: token)
+            func failed(_ done: () -> Bool) async throws {
+                for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(50)) }
+                #expect(done(), "The connection did not fail on \(answer)")
+            }
+
+            asked = 0
+            let terminal = TerminalSession(teamId: "t", sessionId: "s", token: token)
+            terminal.start()
+            defer { terminal.stop() }
+            try await failed { if case .failed = terminal.phase { true } else { false } }
+            #expect(asked == expected, "terminal, \(answer)")
+
+            asked = 0
+            let desktop = DesktopSession(teamId: "t", sessionId: "s", token: token, display: 0, device: "d")
+            desktop.firstPicture = .seconds(60) // Only the refusal may end it here, not the wait for a picture.
+            desktop.start()
+            defer { desktop.stop() }
+            try await failed { if case .failed = desktop.phase { true } else { false } }
+            #expect(asked == expected, "desktop, \(answer)")
         }
     }
 

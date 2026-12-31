@@ -20,7 +20,10 @@ class RuntimeSetupStoreTest {
         override suspend fun start(runtimeId: String): RuntimeLogin { starts++; held?.await(); error?.let { throw it }; return login }
         var logins = 0; var loginHeld: CompletableDeferred<Unit>? = null
         override suspend fun login(runtimeId: String): RuntimeLogin { logins++; loginHeld?.await(); readError?.let { throw it }; return login }
-        override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin { codes++; codeError?.let { throw it }; return login }
+        override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin { codes++; answers += code; codeError?.let { throw it }; return answered.removeFirstOrNull()?.also { login = next ?: it } ?: login }
+        val answers = mutableListOf<String>(); val answered = mutableListOf<RuntimeLogin>()
+        /** The sign-in that follows an answered one. */
+        var next: RuntimeLogin? = null
         override suspend fun cancel(runtimeId: String, attemptId: String) { cancels++ }
         var checks = 0; var wakes = 0; var onlineAfter = 0; var statusError: Exception? = null
         override suspend fun online(runtimeId: String, wake: Boolean): Boolean {
@@ -48,6 +51,84 @@ class RuntimeSetupStoreTest {
         store.startLogin(); scope.advanceUntilIdle()
         assertEquals(2, api.starts); assertTrue(selection.loginReview); assertEquals(other.id, selection.loginRuntimeId)
         assertEquals(second.attemptId, selection.loginAttemptId); assertEquals(second.attemptId, store.state.attempt?.attemptId)
+        store.close()
+    }
+    private val waiting = attempt.copy(state = "awaiting_authorization")
+    private val openAiKey = "sk-" + "a".repeat(24)
+    @Test fun aKeyIsSentOnceTheRuntimeWaitsForIt() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api); api.held = CompletableDeferred()
+        api.login = waiting; api.answered += waiting.copy(state = "connected")
+        store.signInWithKey(" $openAiKey\n"); runCurrent()
+        assertTrue(store.answerQueued); assertTrue(api.answers.isEmpty())
+        api.held!!.complete(Unit); advanceUntilIdle()
+        assertEquals(listOf(openAiKey), api.answers); assertFalse(store.answerQueued)
+        assertEquals("connected", store.state.attempt?.state)
+        store.close()
+    }
+    @Test fun aRefusedKeyIsNotSentAgainAndAnotherCanFollow() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api)
+        api.login = waiting; api.answered += waiting.copy(state = "failed", error = "Not a valid key.")
+        store.signInWithKey(openAiKey); advanceUntilIdle()
+        assertEquals("Not a valid key.", store.state.attempt?.error); assertEquals(1, api.answers.size)
+        api.login = second; api.answered += second.copy(state = "connected")
+        store.signInWithKey("sk-" + "b".repeat(24)); advanceUntilIdle()
+        assertEquals(2, api.starts); assertEquals("sk-" + "b".repeat(24), api.answers.last()); assertEquals("connected", store.state.attempt?.state)
+        store.close()
+    }
+    @Test fun anotherKeyFollowsARefusedOneWhoseReadFailed() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api)
+        api.login = waiting; api.answered += waiting.copy(state = "failed", error = "Not a valid key.")
+        store.signInWithKey(openAiKey); advanceUntilIdle()
+        api.readError = IOException(); store.refreshLogin(); advanceUntilIdle(); api.readError = null
+        assertEquals("Not a valid key.", store.state.attempt?.error)
+        api.login = second; api.answered += second.copy(state = "connected")
+        store.signInWithKey("sk-" + "b".repeat(24)); advanceUntilIdle()
+        assertEquals(2, api.starts); assertEquals("sk-" + "b".repeat(24), api.answers.last()); assertEquals("connected", store.state.attempt?.state)
+        store.close()
+    }
+    @Test fun aSentKeyIsReadAgainAfterTwoFailedReads() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api); store.setForeground(true)
+        api.login = waiting; api.answered += waiting.copy(codeSubmitted = true)
+        store.signInWithKey(openAiKey); runCurrent(); assertTrue(store.state.attempt!!.codeSubmitted)
+        api.login = waiting.copy(state = "connected"); api.readError = IOException(); val reads = api.logins; advanceUntilIdle()
+        assertEquals("The poll and one more read", reads + 2, api.logins); assertFalse(store.state.loginReconciled); assertTrue(store.state.attempt!!.pending)
+        api.readError = null; store.retryLogin(); advanceUntilIdle()
+        assertEquals("connected", store.state.attempt?.state); assertEquals(1, api.starts); assertEquals(1, api.answers.size)
+        store.close()
+    }
+    @Test fun aKeyStillQueuedWhenItsSignInExpiresIsForgotten() = runTest {
+        val api = fixture(); val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { testScheduler.currentTime })
+        store.open(); store.setForeground(true); advanceTimeBy(1)
+        store.signInWithKey(openAiKey); advanceTimeBy(50_000); assertTrue(store.answerQueued)
+        advanceTimeBy(60_000); assertFalse(store.answerQueued); assertEquals("failed", store.state.attempt?.state); assertTrue(api.answers.isEmpty())
+        store.close()
+    }
+    @Test fun aQueuedKeyCanBeCancelled() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api); store.open(); runCurrent()
+        store.signInWithKey(openAiKey); runCurrent(); assertTrue(store.answerQueued)
+        store.cancelLogin(); runCurrent()
+        assertFalse(store.answerQueued); assertEquals(1, api.cancels); assertEquals("cancelled", store.state.attempt?.state); assertTrue(api.answers.isEmpty())
+        store.close()
+    }
+    @Test fun closingForgetsAQueuedKey() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api); api.held = CompletableDeferred(); api.login = waiting
+        store.signInWithKey(openAiKey); runCurrent(); store.close(); assertFalse(store.answerQueued)
+        api.held!!.complete(Unit); advanceUntilIdle(); assertTrue(api.answers.isEmpty())
+    }
+    @Test fun removingAKeySignsOutAndStartsOver() = runTest {
+        val api = fixture(); val (store, selection) = signInStore(api)
+        api.login = waiting; api.answered += waiting.copy(state = "signed_out")
+        store.removeKey(); runCurrent(); advanceUntilIdle()
+        assertEquals(listOf("sign-out"), api.answers); assertFalse(store.removingKey); assertNull(store.state.attempt); assertFalse(selection.loginReview)
+        assertEquals("Its sign-in is not started for it", 1, api.starts)
+        store.close()
+    }
+    @Test fun switchingToTheAccountRemovesTheKeyThenSignsIn() = runTest {
+        val api = fixture(); val (store, selection) = signInStore(api)
+        api.login = waiting; api.answered += waiting.copy(state = "signed_out"); api.next = second
+        store.removeKey(thenAccount = true); runCurrent()
+        assertEquals(listOf("sign-out"), api.answers); assertEquals(2, api.starts); assertEquals(second.attemptId, store.state.attempt?.attemptId); assertFalse(store.removingKey)
         store.close()
     }
     @Test fun aConnectedSignInDoesNotBlockAnotherRuntime() = runTest {

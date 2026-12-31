@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { LocalRuntimeController } from './controller.ts'
+import { watchRefreshTargets } from './cli-host-session.ts'
+import { withHostProvider } from './host-provider.ts'
 import { writeOwnAgents } from './own-agents.ts'
 
 import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
@@ -592,6 +594,81 @@ test('a sign-in’s check does not wait for the usage read it starts', async () 
   assert.equal(checked, 'checked')
   assert.ok(reads.length > 0)
   for (const answer of reads) answer(undefined)
+  await controller.shutdown()
+})
+
+test('saving or removing a key restarts the running agent with what it uses now', async () => {
+  const claudeHome = home('claude-code')
+  const settings = path.join(claudeHome, 'settings.json')
+  const starts: string[] = []
+  let missing = false
+  let stops = 0
+  const host = withHostProvider(
+    { ANTHROPIC_API_KEY: 'host-key' },
+    {
+      // As the CLI answers: signed in once a key is in its settings.
+      probeCli: (provider) =>
+        Promise.resolve({
+          installed: !missing,
+          path: `/bin/${provider}`,
+          loggedIn: provider === 'claude-code' && existsSync(settings),
+        }),
+      prepareAgentHome: (provider, userDir) => path.join(userDir, `${provider}-home`),
+      createProcess: () => ({
+        start: (options) => {
+          starts.push(`${options.provider}:${options.secretEnv?.ANTHROPIC_API_KEY ?? 'own'}`)
+
+          return Promise.resolve({ port: 1, authKey: 'k', controlKey: 'c' })
+        },
+        stop: () => {
+          stops += 1
+
+          return Promise.resolve()
+        },
+        onExit: () => () => undefined,
+      }),
+    } as Partial<LocalRuntimeControllerDeps> as LocalRuntimeControllerDeps,
+    () => {},
+  )
+  const { controller } = harness({}, true, {}, { current: true }, host)
+
+  mkdirSync(claudeHome, { recursive: true })
+  await controller.setUser('alice')
+  assert.deepEqual([...starts].sort(), ['claude-code:host-key', 'codex:own'])
+
+  // A sign-in commits after a key is saved. Removing it sends nothing, so the periodic check
+  // of `nuphos agent` is what finds it.
+  writeFileSync(settings, '{"env":{"ANTHROPIC_API_KEY":"own-key"}}')
+  await controller.refresh(false, ['claude-code'], true)
+  assert.deepEqual(starts.slice(2), ['claude-code:own'])
+  await controller.refresh(false)
+  assert.equal(starts.length, 3)
+
+  // One check without the CLI, as while an install replaces it, then one with it.
+  const stopped = stops
+
+  missing = true
+  await controller.refresh(false, ['claude-code'])
+  missing = false
+  await controller.refresh(false, ['claude-code'])
+  assert.deepEqual([starts.length, stops], [3, stopped])
+
+  rmSync(settings)
+  const { providers } = watchRefreshTargets(controller.state(), {
+    ANTHROPIC_API_KEY: 'host-key',
+  })
+
+  await controller.refresh(false, providers)
+  assert.deepEqual(starts.slice(3), ['claude-code:host-key'])
+
+  // A key saved while the CLI is missing: the commit still stops what runs with the host variables.
+  const running = stops
+
+  writeFileSync(settings, '{"env":{"ANTHROPIC_API_KEY":"own-key"}}')
+  missing = true
+  await controller.refresh(false, ['claude-code'], true)
+  assert.ok(stops > running)
+  assert.equal(starts.length, 4)
   await controller.shutdown()
 })
 

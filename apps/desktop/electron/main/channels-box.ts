@@ -25,8 +25,17 @@ import {
   pauseBox,
   resumeBox,
 } from '../atlas/boxes.ts'
+import {
+  checkDeviceCustomProvider,
+  deviceCustomProvider,
+  setDeviceCustomProvider,
+} from '../atlas/device-custom-provider.ts'
 import { deviceVaultTokens, setDeviceVaultToken } from '../atlas/device-vault-tokens.ts'
-import { setDeviceAutoInstall, setDeviceMemoryProtection } from '../atlas/computer-settings.ts'
+import {
+  setDeviceAutoInstall,
+  setDeviceCustomAgent,
+  setDeviceMemoryProtection,
+} from '../atlas/computer-settings.ts'
 import {
   askRuntimeSignIn,
   dropShareTrust,
@@ -43,6 +52,8 @@ import type { IpcMainInvokeEvent } from 'electron'
 import type {
   AgentDeviceListOptions,
   BoxAccess,
+  CustomAgentInput,
+  CustomProviderInput,
   LocalAgentProvider,
   LocalShareInput,
 } from '../../src/api/device-types.ts'
@@ -150,6 +161,9 @@ export const boxChannels = {
       agentProvider(provider),
       optionalString(label),
     ),
+  // That computer checks the program: only it knows what a path is there.
+  'box:setCustomAgent': (_e: unknown, deviceId: unknown, teamId: unknown, agent: unknown) =>
+    setDeviceCustomAgent(string(deviceId), string(teamId), agent as CustomAgentInput),
   'box:removeAgent': (
     _e: unknown,
     deviceId: unknown,
@@ -157,6 +171,23 @@ export const boxChannels = {
     instanceId: unknown,
     offline?: unknown,
   ) => removeDeviceAgent(string(deviceId), string(teamId), string(instanceId), offline === true),
+  'box:customProvider': (_e: unknown, deviceId: unknown, teamId: unknown, agent: unknown) =>
+    deviceCustomProvider(string(deviceId), string(teamId), string(agent)),
+  // The computer checks the value, as it does for its own settings.
+  'box:setCustomProvider': (
+    _e: unknown,
+    deviceId: unknown,
+    teamId: unknown,
+    agent: unknown,
+    value: CustomProviderInput | null,
+  ) => setDeviceCustomProvider(string(deviceId), string(teamId), string(agent), value),
+  'box:checkCustomProvider': (
+    _e: unknown,
+    deviceId: unknown,
+    teamId: unknown,
+    agent: unknown,
+    value: CustomProviderInput,
+  ) => checkDeviceCustomProvider(string(deviceId), string(teamId), string(agent), value),
   'box:vaultTokens': (_e: unknown, deviceId: unknown, teamId: unknown, instanceId?: unknown) =>
     deviceVaultTokens(string(deviceId), string(teamId), optionalString(instanceId)),
   'box:useVaultToken': (

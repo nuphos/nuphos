@@ -8,15 +8,20 @@ import path from 'node:path'
 
 import { applyAntigravityProvider, gcloudCredentials } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
-import { PROVIDER_KEY_ENV } from './custom-provider.ts'
+import { isAgent, PROVIDER_KEY_ENV, readCustomProviders } from './custom-provider.ts'
+import { claudeEndpointEnv, hasClaudeCredential } from './owner-login.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { LocalAgentProvider } from './providers.ts'
 
-/** Claude Code's own variables: an Anthropic-compatible gateway, Bedrock, Vertex AI or Foundry. */
+/**
+ * Claude Code's own variables: an Anthropic-compatible gateway, a Claude account's long-lived token
+ * (`claude setup-token`), Bedrock, Vertex AI or Foundry.
+ */
 export const CLAUDE_PROVIDER_ENV = [
   'ANTHROPIC_API_KEY',
   'ANTHROPIC_AUTH_TOKEN',
+  'CLAUDE_CODE_OAUTH_TOKEN',
   'ANTHROPIC_BASE_URL',
   'ANTHROPIC_MODEL',
   'ANTHROPIC_DEFAULT_OPUS_MODEL',
@@ -120,10 +125,16 @@ export function hostProviderName(
     if (set(env, 'CLAUDE_CODE_USE_FOUNDRY')) return 'Microsoft Foundry'
     if (set(env, 'ANTHROPIC_AUTH_TOKEN') || set(env, 'ANTHROPIC_API_KEY'))
       return host(set(env, 'ANTHROPIC_BASE_URL')) ?? 'Anthropic API'
+    if (set(env, 'CLAUDE_CODE_OAUTH_TOKEN'))
+      return host(set(env, 'ANTHROPIC_BASE_URL')) ?? 'Claude account'
   } catch {
     // A base URL that is not a URL: no provider, so the agent keeps its own sign-in.
   }
 }
+
+/** The same for Claude Code without its account token, which any key or gateway wins over. */
+export const hostGatewayName = (env: NodeJS.ProcessEnv) =>
+  hostProviderName('claude-code', { ...env, CLAUDE_CODE_OAUTH_TOKEN: undefined })
 
 /** One line for the terminal: which agents use the host's provider, by variable name only. */
 function summary(env: NodeJS.ProcessEnv): string | undefined {
@@ -131,7 +142,11 @@ function summary(env: NodeJS.ProcessEnv): string | undefined {
     const name = hostProviderName(provider, env)
     const names = providerVariables(provider, env).filter((key) => set(env, key))
 
-    return name ? [`  ${provider}: ${name} (${names.join(', ')})`] : []
+    // A terminal gateway gives way to the host's, but not to an account token (owner-gateway.ts).
+    const orGateway = hostGatewayName(env) ? '' : ' or gateway'
+    const unless = provider === 'claude-code' ? `, unless it has its own key${orGateway}` : ''
+
+    return name ? [`  ${provider}: ${name} (${names.join(', ')})${unless}`] : []
   })
 
   return lines.length
@@ -153,22 +168,41 @@ export function withHostProvider(
 
   if (!line) return deps
   print(line)
+  // Claude Code with a key in the agent's own settings, or with the terminal's gateway, uses that
+  // alone: none of the host's variables (key, address, model) go with it.
+  const hasItsOwn = (agentHome: string) =>
+    hasClaudeCredential(claudeEndpointEnv(path.join(agentHome, 'settings.json'))) ||
+    deps.hasOwnerGateway?.(agentHome)
+  // A provider saved in Nuphos for the agent with this home is used instead.
+  const saved = (provider: LocalAgentProvider, agentHome: string | null | undefined) =>
+    Boolean(
+      agentHome && isAgent(provider) && readCustomProviders(path.dirname(agentHome))[provider],
+    )
   // An agent signed in with a token shared through the Vault uses that token alone.
-  const own = (provider: LocalAgentProvider, runtimeEnv: NodeJS.ProcessEnv) =>
-    runtimeEnv.NUPHOS_VAULT_SOCKET ? undefined : hostProviderName(provider, env)
+  const own = (
+    provider: LocalAgentProvider,
+    runtimeEnv: NodeJS.ProcessEnv,
+    agentHome: string | null | undefined,
+  ) =>
+    runtimeEnv.NUPHOS_VAULT_SOCKET ||
+    saved(provider, agentHome) ||
+    (provider === 'claude-code' && agentHome && hasItsOwn(agentHome))
+      ? undefined
+      : hostProviderName(provider, env)
 
   return {
     ...deps,
     hasHostProvider: (provider) => hostProviderName(provider, env) !== undefined,
     probeCli: async (provider, runtimeEnv, agentHome) => {
       const cli = await deps.probeCli(provider, runtimeEnv, agentHome)
-      const name = own(provider, runtimeEnv)
+      const name = own(provider, runtimeEnv, agentHome)
 
       return name && cli.installed ? { ...cli, loggedIn: true, customProvider: name } : cli
     },
     prepareAgentHome: (provider, userDir, workspace, runtimeEnv) => {
       const home = deps.prepareAgentHome(provider, userDir, workspace, runtimeEnv)
 
+      if (saved(provider, home)) return home
       if (provider === 'codex' && home && hostProviderName('codex', env))
         applyCodexProvider(path.join(home, 'config.toml'), {
           baseUrl: set(env, 'OPENAI_BASE_URL') ?? OPENAI_API,
@@ -184,7 +218,7 @@ export function withHostProvider(
 
       return {
         start: (options) => {
-          if (!own(options.provider, options.env)) return process.start(options)
+          if (!own(options.provider, options.env, options.agentHome)) return process.start(options)
 
           return process.start({
             ...options,
