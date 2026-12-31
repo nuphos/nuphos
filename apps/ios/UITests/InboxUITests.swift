@@ -1620,7 +1620,7 @@ final class InboxUITests: XCTestCase {
     /// Only the wide form shows two boxes at once.
     func testReturnInAnotherQuestionWaitsForTheDictation() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPhone asks one question at a time")
-        voice(says: said("the freeze ends", after: 8000))
+        voice(says: said("the freeze ends", after: takeDelay))
         try openForVoice([InboxUITests.row(
             "agent-ops", "Release ops",
             ["id": "q-two", "category": "preference", "question": "How should the rollout go?",
@@ -1651,7 +1651,7 @@ final class InboxUITests: XCTestCase {
         words.tap()
         words.typeText("\n")
         XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before Return was pressed")
-        expectWords("Wait until the freeze ends", in: fields.element(boundBy: 0), "What was said did not join what was typed")
+        expectWords("Wait until the freeze ends", in: fields.element(boundBy: 0), "What was said did not join what was typed", timeout: 30)
         XCTAssertEqual(answersSent(), 0, "Return left out what was being transcribed")
 
         fields.element(boundBy: 1).tap()
@@ -1661,8 +1661,8 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
     }
 
-    /// Long enough that the take is still being transcribed after the tap on the footer's button and
-    /// the check that follows it, which a slow simulator can stretch past 10 s.
+    /// Long enough that the take is still being transcribed after the tap on the footer's button or
+    /// Return and the check that follows it, which a slow simulator can stretch past 10 s.
     private let takeDelay = 20_000
 
     /// On an open question: types under the first "Other…", records, and taps the footer's button while
@@ -1675,7 +1675,7 @@ final class InboxUITests: XCTestCase {
         other.tap()
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Other… does not open a text box")
         words.typeText("Wait until")
-        XCTAssertTrue(send.isEnabled && send.label == titled, "The form is not ready to send")
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5) && send.label == titled, "The form is not ready to send")
 
         startRecording(app, mic: mics.firstMatch, stop: finish)
         shot("voice-\(name)-send-waits")
