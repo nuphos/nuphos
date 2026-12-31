@@ -1110,9 +1110,14 @@ export function runShim({
   // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
   // "OpenCode service failure", and the cause is in its log.
   let logged
+  // Its last other line, which names why when it exits while starting.
+  let said
   const readAgentLog = (stream) =>
     createInterface({ input: stream }).on('line', (line) => {
-      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+      if (!/^timestamp=\S+ level=/u.test(line)) {
+        if (line.trim()) said = redactKeys(line.trim()).slice(0, 300)
+        return void process.stderr.write(`${line}\n`)
+      }
       // It prints its whole log for this; only the extracted cause is passed on.
       const cause = openCodeLoggedCause(line)
       if (!cause) return
@@ -1181,8 +1186,21 @@ export function runShim({
         return
       }
       spec.unsent?.().forEach(fromAgent)
-      // Exiting drops what the output pipe has not taken yet.
-      if (!signal) return void output.write('', () => onExit(code ?? 1))
+      if (!signal) {
+        // Nothing else answers the initialize of an agent that never started, or what waits on it.
+        if (pendingInitialize)
+          forward({
+            jsonrpc: '2.0',
+            id: pendingInitialize.id,
+            error: {
+              code: -32603,
+              message: `Internal error: ${spec.name} exited while starting${said ? `: ${said}` : ''}`,
+            },
+          })
+        // Exiting drops what the output pipe has not taken yet, and the request that waited on
+        // this one is answered only after its promise settles.
+        return void setImmediate(() => output.write('', () => onExit(code ?? 1)))
+      }
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)

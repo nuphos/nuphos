@@ -178,6 +178,28 @@ test('a session whose Nuphos tools cannot start fails to open, saying why', asyn
   )
 })
 
+test('an OpenCode that exits while starting fails the waiting request with why', async () => {
+  // As `opencode acp` 1.19.6 does when another process holds its database.
+  const agent = `
+    process.stderr.write('Error: Unexpected error\\n\\ndatabase is locked\\n', () => process.exit(1))
+  `
+
+  await withShim(
+    'opencode',
+    async ({ call, exits }) => {
+      const reply = await call('initialize', { protocolVersion: 1 })
+
+      assert.equal(
+        reply.error?.message,
+        'Internal error: OpenCode exited while starting: database is locked',
+      )
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      assert.deepEqual(exits, [1])
+    },
+    agent,
+  )
+})
+
 test('a failed OpenCode session call says what OpenCode logged', async (t) => {
   // As `opencode acp` 1.19.6 logs a write its database refused, shortened; the second line
   // names no cause, the third one names a URL.
