@@ -118,6 +118,9 @@ export const MenuSubmenuTrigger = React.forwardRef<HTMLDivElement, MenuSubmenuTr
         disabled={disabled}
         title={title}
         onClick={onClick}
+        // Base UI ignores a mouse press on a hover trigger, and after a close it waits for the
+        // pointer to enter the row again. A press counts as entering, so it opens the submenu.
+        onMouseDown={(event) => event.currentTarget.dispatchEvent(new MouseEvent('mouseenter'))}
         className={(state) =>
           clsx(
             'flex min-h-8 cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] text-main outline-none transition-colors',

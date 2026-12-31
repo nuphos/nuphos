@@ -1,6 +1,9 @@
 package ai.nuphos.android.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -8,8 +11,8 @@ import androidx.compose.ui.unit.sp
 /**
  * Single Material typography scale aligned with [IosText]: tight neutral tracking (`0.sp` on
  * titles, body, and labels instead of Material's wide `0.25.sp`–`0.5.sp` defaults) and compact
- * line heights so screens using `MaterialTheme.typography` read consistently beside iOS-mirrored
- * screens using [IosText].
+ * line heights so screens using [NuphosTheme.type] (or `MaterialTheme.typography`, which carries the
+ * same scale) read consistently beside iOS-mirrored screens using [IosText].
  */
 val NuphosTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 57.sp, lineHeight = 64.sp, letterSpacing = (-0.25).sp),
@@ -28,3 +31,6 @@ val NuphosTypography = Typography(
     labelMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
     labelSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp),
 )
+
+/** Whether the reader chose large text, where a line that is otherwise kept short takes the room it needs. */
+internal val isLargeText: Boolean @Composable @ReadOnlyComposable get() = LocalDensity.current.fontScale > 1.3f

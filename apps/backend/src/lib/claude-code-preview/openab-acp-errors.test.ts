@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { AppError } from '@/lib/errors'
 
+import { CodexTurnFailedError } from './codex-turn-failure'
 import {
   acpErrorCode,
   claudeNotice,
@@ -67,6 +68,77 @@ describe('outOfUsageUntilReset', () => {
         ),
       ),
     ).toBe(false)
+  })
+
+  test('Codex at an API spend limit is out of usage until the reset, compacting or not', () => {
+    for (const lead of ['', 'Error running remote compact task: ']) {
+      for (const scope of ['key', 'project', 'organization']) {
+        const notice = `Your API ${scope} has reached its spend limit.`
+        // codex-acp 1.1.4 streams it as text and answers `end_turn`.
+        const failed = new CodexTurnFailedError(`${lead}${notice}\n\n`)
+
+        expect(turnFailureCause(failed)).toBe('usage_limit')
+        expect(runtimeUsageExhaustedMessage(failed)).toBe(notice)
+        expect(outOfUsageUntilReset(failed)).toBe(true)
+      }
+    }
+  })
+
+  test('a limit with no reset has none when Codex streams it as text either', () => {
+    for (const notice of [
+      'Quota exceeded. Check your plan and billing details.',
+      'Key limit exceeded (total limit): $1.01 of $1.00',
+    ]) {
+      const failed = new CodexTurnFailedError(notice)
+
+      expect(turnFailureCause(failed)).toBe('usage_limit')
+      expect(outOfUsageUntilReset(failed)).toBe(false)
+    }
+  })
+
+  test('Codex out of API quota is out of usage with no reset, compacting or not', () => {
+    // As the runtime relays codex-acp 1.1.4's `usageLimitExceeded` for `insufficient_quota`.
+    for (const lead of ['', 'Error running remote compact task: ']) {
+      const notice = 'Quota exceeded. Check your plan and billing details.'
+      const refused = new OpenAbRpcError(
+        `**Internal Error** (code: -32603)\nInternal error\n> ${lead}${notice}`,
+        -32603,
+        { code: -32603, message: 'Internal error' },
+      )
+
+      expect(turnFailureCause(refused)).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+      expect(outOfUsageUntilReset(refused)).toBe(false)
+    }
+  })
+
+  test('a provider key past its total limit has no reset to wait for; a periodic one does', () => {
+    for (const lead of ['', 'The model provider refused the request: ']) {
+      const adjust = "To increase, visit https://openrouter.ai/keys and adjust the key's"
+
+      for (const spent of [
+        (limit: string) => `Key limit exceeded (${limit} limit): $1.01 of $1.00`,
+        (limit: string) =>
+          `This request requires more credits, or fewer max_tokens. You requested up to 64000 tokens, but can only afford 12789. ${adjust} ${limit} limit`,
+        (limit: string) => `Prompt tokens limit exceeded: 42000 > 12000. ${adjust} ${limit} limit`,
+      ]) {
+        const refused = (limit: string) => wrapped(`${lead}${spent(limit)}`)
+
+        expect(turnFailureCause(refused('total'))).toBe('usage_limit')
+        expect(outOfUsageUntilReset(refused('total'))).toBe(false)
+        for (const period of ['daily', 'weekly', 'monthly'])
+          expect(outOfUsageUntilReset(refused(period))).toBe(true)
+      }
+    }
+  })
+
+  test('an Anthropic API spend limit is the agent out of usage', () => {
+    for (const scope of ['', 'workspace ']) {
+      const notice = `API Error: 400 You have reached your specified ${scope}API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.`
+
+      expect(turnFailureCause(wrapped(notice))).toBe('usage_limit')
+      expect(runtimeUsageExhaustedMessage(wrapped(notice))).toBe(notice)
+    }
   })
 
   test('a usage limit that stopped automatic compaction is out of usage until the reset', () => {
@@ -200,7 +272,6 @@ describe('turnFailureCause', () => {
     )
 
     expect(turnFailureCause(spent)).toBe('usage_limit')
-    expect(outOfUsageUntilReset(spent)).toBe(true)
     expect(turnFailureCause(disabled)).toBe('auth')
     expect(isRuntimeAuthRequired(disabled)).toBe(true)
   })
@@ -256,6 +327,81 @@ describe('turnFailureCause', () => {
     expect(turnFailureCause(refused)).toBe('usage_limit')
     expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
   })
+
+  test('an OpenRouter prompt-token limit refusal is out of usage without exposing its key management URL', () => {
+    const raw =
+      "Prompt tokens limit exceeded: 42000 > 12000. To increase, visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef and adjust the key's total limit"
+
+    for (const notice of [raw, `The model provider refused the request: ${raw}`]) {
+      const refused = wrapped(notice)
+      const shown = runtimeUsageExhaustedMessage(refused)
+
+      expect(turnFailureCause(refused)).toBe('usage_limit')
+      expect(outOfUsageUntilReset(refused)).toBe(false)
+      expect(shown).toContain('no usage left')
+      expect(shown).toContain('switch to another agent')
+      expect(shown).not.toContain('example-workspace')
+      expect(shown).not.toContain('0123456789abcdef')
+      expect(shown).not.toContain('/workspaces/')
+      expect(shown).not.toContain("adjust the key's total limit")
+    }
+  })
+
+  test('a spent OpenRouter key notice carrying a workspace URL falls back to the plain out-of-usage sentence', () => {
+    const refused = wrapped(
+      'Key limit exceeded (total limit). Visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef to increase.',
+    )
+    const shown = runtimeUsageExhaustedMessage(refused)
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(shown).toContain('no usage left')
+    expect(shown).not.toContain('example-workspace')
+    expect(shown).not.toContain('0123456789abcdef')
+    // A total limit never resets, so nobody is told to wait for it (#8995).
+    expect(shown).not.toContain('reset')
+  })
+
+  test('a DeepSeek balance run out, as DeepSeek Harness fails the turn, is the agent out of usage', () => {
+    // As production logged it; the request id is a stand-in.
+    const notice =
+      'turn failed: Insufficient Balance (request_id: 00000000-0000-4000-8000-000000000000)'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: ${notice}`,
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
+
+  test('DeepSeek Harness with no API key for its provider route needs the agent signed in again', () => {
+    // As production logged it.
+    const refused = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: turn failed: llm-deepseek: no API key for provider route "deepseek-official"; store DEEPSEEK_API_KEY through the credentials service (the web Models page writes it), or export DEEPSEEK_API_KEY in the launching environment',
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('auth')
+    expect(isRuntimeAuthRequired(refused)).toBe(true)
+  })
+
+  test('Claude Code that can no longer use its Claude subscription waits for its agent', () => {
+    // As claude-agent-acp 0.74.0 relayed it.
+    const ended = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: Claude Code can\'t use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)\n> {"errorKind":"oauth_org_not_allowed"}',
+      -32603,
+    )
+    // Reworded, the adapter's errorKind still names it; without errorKind, the wording does.
+    const reworded = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: Your plan has ended\n> {"errorKind":"oauth_org_not_allowed"}',
+      -32603,
+    )
+
+    expect(turnFailureCause(ended)).toBe('auth')
+    expect(isRuntimeAuthRequired(ended)).toBe(true)
+    expect(turnFailureCause(reworded)).toBe('auth')
+    expect(turnFailureCause(wrapped('Claude Code can’t use your Claude subscription'))).toBe('auth')
+  })
 })
 
 describe('the adapter error behind the gateway', () => {
@@ -293,6 +439,20 @@ describe('the adapter error behind the gateway', () => {
     expect(isRuntimeAuthRequired(authRequired)).toBe(true)
     expect(claudeNotice(notice)).toBe("You've hit your weekly limit")
     expect(turnFailureCause(notice)).toBe('usage_limit')
+  })
+
+  test('reads errorKind from error.data, whatever the display text says', () => {
+    const ended = rejected({
+      code: -32603,
+      message: 'The agent failed',
+      data: {
+        code: -32603,
+        message: 'Internal error: Your plan has ended\n> {"errorKind":"oauth_org_not_allowed"}',
+      },
+    })
+
+    expect(isRuntimeAuthRequired(ended)).toBe(true)
+    expect(turnFailureCause(ended)).toBe('auth')
   })
 
   test('falls back to the display wrapper from runtimes before v0.1.50', () => {

@@ -5,7 +5,7 @@ import { config } from '@/config'
 import { installVercelHarness, MEMBER, app, s, start } from './vercel-app-testing'
 
 installVercelHarness()
-describe('Vercel managed OAuth start and callback', () => {
+describe('Vercel install start and callback', () => {
   test('only administrators can start a team connection', async () => {
     s.role = 'VIEWER'
     expect(
@@ -13,83 +13,58 @@ describe('Vercel managed OAuth start and callback', () => {
     ).toBe(403)
     expect(s.calls).toHaveLength(0)
   })
-  test('falls back to a public NUPHOS_BACKEND_URL like the other connectors', async () => {
-    config.agent.publicBackendUrl = undefined
-    config.agent.backendUrl = 'https://api.example'
-    const { state } = await start()
+  test('sends the member to the integration install page with the state', async () => {
+    const response = await app().request('/vercel-integrations/start-oauth', { method: 'POST' })
+    const { state, authorizeUrl } = (await response.json()) as {
+      state: string
+      authorizeUrl: string
+    }
 
-    expect(s.callbackUrls).toEqual([`https://api.example/vercel-app/setup?state=${state}`])
+    expect(authorizeUrl).toBe(`https://vercel.com/integrations/nuphos-fixture/new?state=${state}`)
+    expect(s.calls).toHaveLength(0)
   })
-  test('refuses to start without a public HTTPS backend URL', async () => {
-    config.agent.publicBackendUrl = undefined
-    config.agent.backendUrl = 'http://nuphos-backend.prod.svc:3000'
+  test('refuses to start while the integration is not configured', async () => {
+    config.byos.vercel.integrationSlug = undefined
     const response = await app().request('/vercel-integrations/start-oauth', { method: 'POST' })
 
     expect(response.status).toBe(503)
-    expect(s.calls).toHaveLength(0)
+    expect(s.pending).toHaveLength(0)
   })
-  test('callback stages the original account and never trusts a callback account ID', async () => {
+  test('callback exchanges the code and stages the installation', async () => {
     const { state } = await start()
-    const response = await app().request(
-      `/vercel-app/setup?state=${state}&status=success&connected_account_id=ca_attacker`,
-    )
+    const response = await app().request(`/vercel-app/setup?state=${state}&code=install-code`)
 
     expect(response.status).toBe(200)
     expect(s.staged).toHaveLength(1)
     expect(s.staged[0]).toMatchObject({
       provider: 'vercel',
       requesterUserId: MEMBER,
-      binding: { composioAccountId: 'ca_fixture' },
+      binding: { installationId: 'icfg_fixture', handle: 'Fixture' },
     })
     expect(s.writes).toBe(0)
-    expect(s.deleted).toHaveLength(0)
-    expect(s.calls.some((path) => path.includes('ca_attacker'))).toBe(false)
-    await app().request(`/vercel-app/setup?state=${state}&status=success`)
+    expect(s.calls).toContain('/v2/user')
+    await app().request(`/vercel-app/setup?state=${state}&code=install-code`)
     expect(s.staged).toHaveLength(1)
   })
   test('expired, declined and unknown callbacks never stage a binding', async () => {
     const { state } = await start()
 
     s.pending[0]!.expiresAt = new Date(0)
-    await app().request(`/vercel-app/setup?state=${state}&status=success`)
+    await app().request(`/vercel-app/setup?state=${state}&code=install-code`)
     const second = await start()
 
-    await app().request(`/vercel-app/setup?state=${second.state}&status=failed`)
-    await app().request('/vercel-app/setup?state=unknown&status=success')
-    expect(s.deleted).toEqual([
-      '/api/v3.1/connected_accounts/ca_fixture',
-      '/api/v3.1/connected_accounts/ca_fixture',
-    ])
+    await app().request(`/vercel-app/setup?state=${second.state}`)
+    await app().request('/vercel-app/setup?state=unknown&code=install-code')
     expect(s.staged).toHaveLength(0)
+    expect(s.calls).toHaveLength(0)
     expect(s.writes).toBe(0)
   })
-  test('the callback reads the profile with the profile tool only', async () => {
-    const { state } = await start()
-
-    await app().request(`/vercel-app/setup?state=${state}&status=success`)
-    expect(s.calls.filter((path) => path.includes('/tools/execute/'))).toEqual([
-      '/api/v3.1/tools/execute/VERCEL_GET_AUTH_USER',
-    ])
-    expect(s.staged[0]).toMatchObject({
-      binding: { handle: 'Fixture' },
-    })
-  })
-  test('a failed profile lookup deletes the pending connection without staging it', async () => {
-    const { state } = await start()
-
+  test('a rejected code or a failed profile lookup stages nothing', async () => {
+    s.codeRejected = true
+    await app().request(`/vercel-app/setup?state=${(await start()).state}&code=used-code`)
+    s.codeRejected = false
     s.profileFails = true
-    await app().request(`/vercel-app/setup?state=${state}&status=success`)
+    await app().request(`/vercel-app/setup?state=${(await start()).state}&code=install-code`)
     expect(s.staged).toHaveLength(0)
-    expect(s.deleted).toEqual(['/api/v3.1/connected_accounts/ca_fixture'])
-  })
-  test('a cleanup failure is best effort and never forwards upstream secrets', async () => {
-    const { state } = await start()
-
-    s.cleanupFails = true
-    const response = await app().request(`/vercel-app/setup?state=${state}&status=failed`)
-
-    expect(s.staged).toHaveLength(0)
-    expect(s.deleted).toHaveLength(1)
-    expect(await response.text()).not.toContain('fixture-secret-marker')
   })
 })

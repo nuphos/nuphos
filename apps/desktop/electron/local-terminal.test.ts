@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter, on } from 'node:events'
+import os from 'node:os'
 import { test } from 'node:test'
 
 import { LocalTerminalSessions, terminalSize } from './local-terminal.ts'
@@ -88,11 +89,18 @@ test(
 
     sessions.input(owner, id, "test -t 0 && printf '%s%s\\n' NUPHOS_ PTY_OK\r")
     await ttyReady
-    sessions.resize(owner, id, 101, 37)
     const resized = waitForOutput(emitter, '37 101')
+    // Before each prompt bash reads the terminal size and writes it back, so a
+    // resize that lands in between is overwritten for good: resize on each ask.
+    const askSize = () => {
+      sessions.resize(owner, id, 101, 37)
+      sessions.input(owner, id, 'stty size\r')
+    }
 
-    sessions.input(owner, id, 'stty size\r')
-    await resized
+    askSize()
+    const askAgain = setInterval(askSize, 500)
+
+    await resized.finally(() => clearInterval(askAgain))
     sessions.input(owner, id, 'sleep 30\r')
     for (let attempt = 0; attempt < 30; attempt++) {
       if (sessions.processes(owner).some((process) => process.name === 'sleep')) break
@@ -256,5 +264,35 @@ test(
 
     sessions.input(owner, 'user-tab', 'exit\r')
     await exited
+  },
+)
+
+test(
+  'a prepared launch decides the shell’s home, environment and first command, once',
+  { timeout: 20_000, skip: process.platform === 'win32' },
+  async (t) => {
+    const sessions = new LocalTerminalSessions()
+
+    t.after(() => sessions.closeAll())
+    const { owner, emitter } = renderer()
+    const home = os.tmpdir()
+
+    sessions.prepare('login', {
+      cwd: home,
+      env: { NUPHOS_LAUNCH: 'file-storage' },
+      input: 'printf \'%s %s\\n\' LAUNCH_OK "$NUPHOS_LAUNCH"\r',
+    })
+    const launched = waitForOutput(emitter, 'LAUNCH_OK file-storage')
+
+    sessions.start(owner, 'login', 80, 24)
+    sessions.replay(owner, 'login')
+    await launched
+    // Used up: the next shell under that id starts plain.
+    sessions.close(owner, 'login')
+    sessions.start(owner, 'login', 80, 24)
+    const plain = waitForOutput(emitter, 'NUPHOS_LAUNCH=<>')
+
+    sessions.input(owner, 'login', 'echo "NUPHOS_LAUNCH=<$NUPHOS_LAUNCH>"\r')
+    await plain
   },
 )

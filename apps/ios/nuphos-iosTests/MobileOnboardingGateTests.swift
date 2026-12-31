@@ -29,6 +29,24 @@ enum MobileOnboardingGateTests {
         check(Gate.decide(teams: nil, pendingInvitations: nil) == .home(settle: false),
               "Offline goes Home, unsettled")
 
+        // Claiming the free computer makes the team, so a claim left before the first Bot comes back to it.
+        check(Gate.decide(teams: [team], pendingInvitations: 0, claiming: true, hasBot: false) == .resume,
+              "A claim left before the first Bot returns to the onboarding instead of an empty Home")
+        check(Gate.decide(teams: [member, team], pendingInvitations: 1, claiming: true, hasBot: false) == .resume,
+              "Another team or an invitation does not end an unfinished claim")
+        check(Gate.decide(teams: [team], pendingInvitations: 0, claiming: true, hasBot: true) == .home(settle: true),
+              "A claim whose Bot was made goes Home and is settled")
+        check(Gate.decide(teams: [team], pendingInvitations: 0, claiming: true, hasBot: nil) == .home(settle: false),
+              "Bots that could not be read go Home, and are asked for again next launch")
+        check(Gate.decide(teams: [], pendingInvitations: 0, claiming: true) == .onboard,
+              "A claim that never made its team starts the onboarding again")
+        check(Gate.decide(teams: [member], pendingInvitations: 0, claiming: true) == .home(settle: true),
+              "Someone else's team is not the one the claim made")
+        check(Gate.decide(teams: nil, pendingInvitations: 0, claiming: true) == .home(settle: false),
+              "Offline during a claim goes Home, unsettled")
+        check(Gate.decide(teams: [team], pendingInvitations: 0, claiming: false, hasBot: false) == .home(settle: true),
+              "A team with no Bot and no claim on this device stays Home")
+
         let emptyDefaults = UserDefaults(suiteName: "MobileOnboardingGateTests.any.\(UUID().uuidString)")!
         check(!Gate.anyServer(environment: [:], defaults: emptyDefaults), "Only Nuphos Cloud is onboarded by default")
         check(Gate.anyServer(environment: ["NUPHOS_ONBOARDING_ANY_SERVER": "1"], defaults: emptyDefaults),
@@ -68,10 +86,19 @@ enum MobileOnboardingGateTests {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         check(!Gate.isSettled(account, defaults: defaults), "A fresh install has settled nobody")
+        check(!Gate.isClaiming(account, defaults: defaults), "A fresh install has no claim under way")
+        let other = Gate.account(origin: cloud, userId: "u2")
+        Gate.beginClaim(account, defaults: defaults)
+        Gate.beginClaim(account, defaults: defaults)
+        Gate.beginClaim(other, defaults: defaults)
+        check(Gate.isClaiming(account, defaults: defaults), "A started claim is remembered")
+        check(!Gate.isSettled(account, defaults: defaults), "Starting a claim settles nothing")
         Gate.settle(account, defaults: defaults)
         Gate.settle(account, defaults: defaults)
         check(Gate.isSettled(account, defaults: defaults), "Settling is remembered")
         check(defaults.stringArray(forKey: "mobileOnboarding.settled")?.count == 1, "Settling twice keeps one entry")
+        check(!Gate.isClaiming(account, defaults: defaults), "Settling ends the claim, even one started twice")
+        check(Gate.isClaiming(other, defaults: defaults), "Settling one account leaves another's claim")
         check(!Gate.isSettled(Gate.account(origin: cloud, userId: "u2"), defaults: defaults),
               "Settling one account leaves the others")
         print("MobileOnboardingGateTests: all passed")

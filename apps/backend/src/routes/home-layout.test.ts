@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb'
 import { errorHandler } from '@/lib/errors'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { HomeLayout } from '@/models'
 
 const TEAM_ID = new ObjectId()
@@ -39,7 +39,7 @@ let role: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' = 'VIEWER'
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
 app.use('*', async (c, next) => {
-  c.set('teamId', TEAM_ID.toHexString())
+  c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
   c.set('userId', userId)
   c.set('teamRole', role)
   await next()
@@ -146,6 +146,13 @@ test('the grid is saved with the version of its sizing rules', async () => {
   expect((await put('personal', { layout: fitted })).status).toBe(204)
   expect(await get()).toEqual({ personal: fitted, team: null })
   expect((await put('personal', { layout: { ...fitted, gridVersion: 0 } })).status).toBe(400)
+})
+
+test('pinned Board runners are saved beside the panels', async () => {
+  const pinned: HomeLayout = { ...layout(false), runners: [{ boardId: 'b1', itemId: 'r1' }] }
+
+  expect((await put('personal', { layout: pinned })).status).toBe(204)
+  expect(await get()).toEqual({ personal: pinned, team: null })
 })
 
 test('a malformed layout is rejected', async () => {

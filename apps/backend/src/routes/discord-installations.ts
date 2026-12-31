@@ -15,6 +15,7 @@ import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 import { assertBridgesAllowed } from '@/lib/team-encryption'
 import { requireTeamRole } from '@/middleware/auth'
+import { createRouter } from '@/routes/registry/router'
 
 import {
   markDiscordApprovalsRejected,
@@ -25,9 +26,12 @@ import { disconnectDiscord } from './discord/lifecycle'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Context } from 'hono'
 
-export const discordInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/discord-installations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-discordInstallationsRoutes.get('/', async (c) => {
+router.handle('teams.discordInstallations.list', async (c) => {
   const connection = await getDiscordConnection(c.get('teamId'), c.get('userId'))
   // Looked up live so existing links get a name too. The name is display-only, so
   // a slow, rate-limited or failed lookup gives up and leaves the id. A race, not
@@ -79,13 +83,16 @@ async function startOAuth(
   })
 }
 
-discordInstallationsRoutes.post(
-  '/start-oauth',
+router.handle(
+  'teams.discordInstallations.startOauth.create',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => await startOAuth(c, 'install'),
 )
-discordInstallationsRoutes.post('/start-link', async (c) => await startOAuth(c, 'link'))
-discordInstallationsRoutes.delete('/oauth/:state', async (c) => {
+router.handle(
+  'teams.discordInstallations.startLink.create',
+  async (c) => await startOAuth(c, 'link'),
+)
+router.handle('teams.discordInstallations.oauth.delete', async (c) => {
   await discordPendingOAuth().deleteOne({
     _id: c.req.param('state'),
     teamId: c.get('teamId'),
@@ -95,8 +102,8 @@ discordInstallationsRoutes.delete('/oauth/:state', async (c) => {
   return c.json({ ok: true })
 })
 
-discordInstallationsRoutes.put(
-  '/channels/:channelId',
+router.handle(
+  'teams.discordInstallations.channels.put',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const teamId = c.get('teamId')
@@ -128,8 +135,8 @@ discordInstallationsRoutes.put(
   },
 )
 
-discordInstallationsRoutes.delete(
-  '/channels/:channelId',
+router.handle(
+  'teams.discordInstallations.channels.delete',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const teamId = c.get('teamId')
@@ -162,7 +169,7 @@ discordInstallationsRoutes.delete(
   },
 )
 
-discordInstallationsRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (c) => {
+router.handle('teams.discordInstallations.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
   const teamId = c.get('teamId')
 
   await disconnectDiscord(teamId)
@@ -173,3 +180,5 @@ discordInstallationsRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (
 
   return c.body(null, 204)
 })
+
+export const discordInstallationsRoutes = router.mount()

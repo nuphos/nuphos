@@ -1,0 +1,107 @@
+---
+title: "CodeBuddy"
+description: "在 macOS 和 Linux 上安装、登录与运行预览中的 CodeBuddy Code（codebuddy）作为 Nuphos 运行环境。"
+---
+
+这一页帮助你在 Nuphos 中安装、登录并运行 **CodeBuddy**（`codebuddy`）作为运行环境。CodeBuddy 目前处于**预览**状态。
+
+**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+
+## CodeBuddy 在 Nuphos 中可以在哪里运行
+
+| 电脑 | Nuphos 支持状态 | `codebuddy` 的安装方式 |
+| --- | --- | --- |
+| **Nuphos 提供的电脑** | 支持（Linux） | 添加 CodeBuddy 时由 Nuphos 自动安装 |
+| **你的笔记本电脑或台式机** | 仅支持 macOS 和 Linux | 缺失时由 Nuphos 通过 npm 安装，或自行手动安装 |
+| **你自己的服务器** | Linux 或 macOS（`nuphos agent`） | 由 Nuphos 安装或手动安装（无独立 Docker 镜像） |
+
+<Note>
+  在 Nuphos 中，CodeBuddy 本地运行环境目前仅支持 **macOS 和 Linux**（暂不支持在 Windows 上通过 Nuphos 运行，且 Nuphos 不提供独立的 CodeBuddy Docker 镜像）。
+</Note>
+
+## 接入前要先确认
+
+- **使用 WorkBuddy？请添加 CodeBuddy。** 两者共用账号与积分，Nuphos 没有单独的 WorkBuddy 选项。
+- **Nuphos 运行的是 CodeBuddy Code 命令行工具**（`codebuddy`），不是 WorkBuddy App；只装了 App 是不够的。见[系统要求与安装](#系统要求与安装)。
+- **使用 CodeBuddy 账号**：WeChat（`copilot.tencent.com`）或 Google / GitHub（`codebuddy.ai`）。Nuphos 自己的登录流程会询问你用哪一种。
+- **要用账号登录。** 只设置在终端里的 API 密钥或其他设置，不算已登录。
+- **预期要在 Nuphos 里登录一次。** 什么时候不用登录见[沿用终端登录](#沿用终端登录)。
+
+## 系统要求与安装
+
+在 macOS 或 Linux 上从**设置** → **电脑**添加 CodeBuddy 时，Nuphos 会通过 npm 自动安装 `@tencent-ai/codebuddy-code`（使用 npm 安装需 Node.js 18.20 或更新版本）。如需手动安装或更新：
+
+```bash
+npm install -g @tencent-ai/codebuddy-code
+```
+
+CodeBuddy 也提供独立原生安装脚本（`curl -fsSL https://copilot.tencent.com/cli/install.sh | bash`）与 Homebrew。如果 `codebuddy` 安装在 `PATH` 和标准本地文件夹之外，请在首次设置的**未安装**列表中选择 CodeBuddy 旁的**查找…**。
+
+## 登录
+
+在 Nuphos 中，CodeBuddy 使用 **CodeBuddy 账号**在浏览器中登录（无需粘贴验证码）。
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**（**⌘⇧E**，Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
+  </Step>
+  <Step title="开始登录">
+    选择 **+** → **CodeBuddy**（或**登录 CodeBuddy**），或打开卡片上的运行环境列表，选择 CodeBuddy 并选择**登录**。
+  </Step>
+  <Step title="在浏览器批准访问">
+    打开 Nuphos 显示的 CodeBuddy 登录链接并在浏览器中批准访问，Nuphos 会自动检测完成状态。
+  </Step>
+</Steps>
+
+当电脑卡片上的 CodeBuddy 显示为**在线**时，就说明已经成功。
+
+### 沿用终端登录
+
+只有在 Nuphos 第一次设置这台电脑上的 Agent 时，`codebuddy` 就已经登录，Nuphos 才会自行沿用终端的登录。之后用 **+** 添加的运行环境一开始是未登录的。要在第一次设置之后沿用终端的登录（包括移除过 CodeBuddy 或在 Nuphos 中退出登录之后），如果卡片上还有 CodeBuddy 运行环境就先移除，再用 **+** 添加，然后选择**使用本机的登录**。登录文件在 macOS 位于 `~/Library/Application Support/CodeBuddyExtension/…`，Linux 位于 `~/.local/share/CodeBuddyExtension/…`。其他设置 Nuphos 会分开保存。在 Nuphos 中退出登录只会移除对这个文件的链接，终端仍保持登录。
+
+## 模型、用量与限制
+
+- **选择模型：** 在任务的消息输入框中选择模型；Bot 则在 **Bot 详情** → **运行环境**中设置。
+- **用量：** 在电脑上运行时，Nuphos 会在**设置** → **电脑**显示你的 CodeBuddy 账号返回的额度使用比例与套餐名称（CodeBuddy 的资源摘要不返回重置时间）。
+- **Nuphos 平台限制：** 暂不支持在 Windows 上作为 Nuphos 本地运行环境，也没有独立 Docker 镜像。
+- **备用：** 设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)，在 CodeBuddy 额度耗尽或离线时自动接管。
+
+## 故障排查
+
+<AccordionGroup>
+  <Accordion title="终端可以用，但 Nuphos 说找不到 codebuddy">
+    首次设置时会看到：**Nuphos 在这台电脑上找不到 codebuddy。如果已安装，请将它加入登录 shell 的 PATH，然后重新打开 Nuphos。** 从桌面打开的 App 看到的内容和终端不完全一样，所以 Nuphos 会向你的登录 shell 询问程序放在哪里。
+
+    1. 开一个新的终端窗口，执行 `command -v codebuddy`，它会显示程序的位置。
+    2. 在 Nuphos 选择**查找…**并选取该文件，或在 shell 的启动配置文件中把它的文件夹加入 `PATH`。
+    3. 完全退出 Nuphos 后重新打开，再选择**重新检查**。
+
+    如果你的 shell 启动超过 10 秒，Nuphos 就不会再等。请精简启动配置文件，或改用**查找…**。
+  </Accordion>
+  <Accordion title="终端已经登录，但 Nuphos 仍要求登录">
+    在电脑卡片上选择**登录**，并在 Nuphos 里完成登录。如果你是用 **+** 添加 CodeBuddy，或在终端只用 API 密钥，出现这个要求是正常的。如果终端已用账号登录，也可以移除 CodeBuddy，用 **+** 添加回来，然后选择**使用本机的登录**。
+  </Accordion>
+  <Accordion title="Windows 电脑上没有显示 CodeBuddy 选项">
+    Nuphos 目前仅在 macOS 和 Linux 支持将 CodeBuddy 作为本地运行环境。请改在 macOS／Linux 电脑或 Nuphos 提供的电脑上运行 CodeBuddy。
+  </Accordion>
+  <Accordion title="添加 CodeBuddy 时 Nuphos 要求先安装 Node.js">
+    Nuphos 通过 npm 安装 CodeBuddy（`@tencent-ai/codebuddy-code`，需 Node.js 18.20+）。请从 `https://nodejs.org` 安装 Node.js（或改用 CodeBuddy 原生安装脚本）后重试。
+  </Accordion>
+  <Accordion title="出现“The Nuphos tools could not start”">
+    请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    对比所有支持的运行环境及其运行位置。
+  </Card>
+  <Card title="用量限制与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
+    在 CodeBuddy 额度耗尽时设置备用运行环境。
+  </Card>
+  <Card title="Nuphos 提供的电脑" icon="cloud" href="/zh-Hans/runtimes/cloud-computer">
+    在 Nuphos 提供的全天候 Linux 电脑上运行 CodeBuddy。
+  </Card>
+</CardGroup>

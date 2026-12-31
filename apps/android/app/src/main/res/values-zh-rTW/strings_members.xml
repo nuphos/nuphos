@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="members_title">團隊成員</string>
-    <string name="members_entry">成員</string>
     <string name="members_section_members">成員</string>
     <string name="members_section_invitations">待回覆的邀請</string>
     <string name="members_invite_title">以電子郵件邀請</string>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="read_aloud">朗读</string>
+    <string name="read_aloud_stop">停止朗读</string>
+    <string name="read_aloud_status">朗读中</string>
+    <string name="read_aloud_nothing">这条回复没有可朗读的内容。</string>
+    <string name="read_aloud_no_voice">此设备尚未安装%1$s语音。</string>
+    <string name="read_aloud_get_voices">获取语音</string>
+    <string name="read_aloud_no_engine">此设备没有可用的文字转语音引擎。</string>
+    <string name="read_aloud_failed">无法朗读这条回复。</string>
+</resources>

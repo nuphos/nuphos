@@ -1,4 +1,5 @@
 import { call } from '../atlas/client.ts'
+import { sealTitle } from '../vault/conversation.ts'
 
 import { callJson, teamQuery } from './http'
 
@@ -10,7 +11,7 @@ export async function renameConversation(
   return callJson(
     'PATCH',
     `/agent/conversations/${encodeURIComponent(sessionId)}/title${teamQuery(teamId)}`,
-    { title },
+    { title: await sealTitle(teamId, title) },
   )
 }
 
@@ -49,8 +50,13 @@ export async function resolveBotPersona(
   instructions: string,
   persona?: string,
   teamId?: string,
-): Promise<{ current: string | null; instructions?: string }> {
+): Promise<{ current: string | null; instructions?: string; overBy?: Record<string, number> }> {
   return callJson('POST', `/agent/bot-persona`, { instructions, persona, teamId })
+}
+
+/** The faces this team can see and pick. */
+export async function getBotFaces(teamId: string): Promise<{ faces: string[] }> {
+  return callJson('GET', `/agent/bot-faces${teamQuery(teamId)}`)
 }
 
 /** Uploads an already-cropped photo as a Bot's face (the backend re-encodes it). */

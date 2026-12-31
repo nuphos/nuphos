@@ -7,6 +7,7 @@ import { OpenAbAcpLifecycle } from './openab-acp-lifecycle'
 import {
   acquireStarting,
   driveControlRuntimeLogin,
+  LOGIN_FAILED,
   localAgentNotInstalled,
 } from './runtime-login-control'
 
@@ -127,6 +128,32 @@ test("a runtime's explained failure wins over its exit code", async () => {
   await expect(
     driveControlRuntimeLogin(silent, () => {}, new AbortController().signal, doc, 'Claude failure'),
   ).rejects.toMatchObject({ status: 422, message: 'Claude failure' })
+})
+
+test('a rejected Antigravity key is not answered with advice about a Google code', async () => {
+  // A Gemini key or a Google Cloud project fails with the step's own reason; the fixed
+  // advice in front of it has to fit those answers, not only the Google account sign-in.
+  const { client } = runtime({
+    frames: [{ type: 'error', reason: 'failed', detail: 'Key rejected' }],
+    exitCode: 1,
+  })
+  const errors: string[] = []
+
+  await expect(
+    driveControlRuntimeLogin(
+      client,
+      (frame) => {
+        if (frame.type === 'error') errors.push(frame.message)
+      },
+      new AbortController().signal,
+      doc,
+      LOGIN_FAILED.antigravity,
+      true,
+    ),
+  ).rejects.toThrow()
+  expect(errors).toEqual([
+    'Sign-in did not complete. Start again and paste the code or full callback address Google shows you, or check the key or project details you entered. The CLI said: Key rejected',
+  ])
 })
 
 test('a refusal the operator can act on says so; anything else does not', async () => {

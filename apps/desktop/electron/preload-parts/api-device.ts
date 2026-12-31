@@ -55,8 +55,12 @@ export const deviceApi = {
     return () => ipcRenderer.off('localRuntime:state', handler)
   },
   localRuntimeRefresh: () => ipcRenderer.invoke('localRuntime:refresh'),
+  localRuntimeAntigravityLoginTerminal: (id: string, instanceId?: string) =>
+    ipcRenderer.invoke('localRuntime:antigravityLoginTerminal', id, instanceId),
   localRuntimeAdopt: (provider: string) => ipcRenderer.invoke('localRuntime:adopt', provider),
   localRuntimeFindInstalled: () => ipcRenderer.invoke('localRuntime:findInstalled'),
+  localRuntimeLocateAgent: (provider: string) =>
+    ipcRenderer.invoke('localRuntime:locateAgent', provider),
   localRuntimeRefreshModels: (pickerOpened?: boolean) =>
     ipcRenderer.invoke('localRuntime:refreshModels', pickerOpened),
   localRuntimeUpdateAgent: (provider: string) =>
@@ -88,6 +92,9 @@ export const deviceApi = {
     ipcRenderer.invoke('box:resume', deviceId, teamId),
   deviceRemove: (deviceId: string, teamId: string) =>
     ipcRenderer.invoke('box:removeDevice', deviceId, teamId),
+  teamComputers: (teamId: string) => ipcRenderer.invoke('box:teamComputers', teamId),
+  teamComputerRemove: (teamId: string, ownerUserId: string, deviceId: string) =>
+    ipcRenderer.invoke('box:removeTeamComputer', teamId, ownerUserId, deviceId),
   deviceAppUpdate: (deviceId: string, teamId: string) =>
     ipcRenderer.invoke('box:appUpdate', deviceId, teamId),
   boxClearCaches: (deviceId: string, teamId: string) =>

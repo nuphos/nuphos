@@ -58,4 +58,7 @@
     <string name="storetext_permission_bypass_subtitle">รันทุกคำสั่งโดยไม่ถาม</string>
     <string name="storetext_credentials_clusters">คลัสเตอร์</string>
     <string name="storetext_credentials_personal">ข้อมูลรับรองส่วนตัว</string>
+    <string name="storetext_credentials_included_limit">รวมในแผน · ถึงขีดจำกัดแล้ว</string>
+    <string name="storetext_credentials_included_usage">รวมในแผน · %1$s / %2$s</string>
+    <string name="storetext_credentials_vault">Vault · %1$s</string>
 </resources>

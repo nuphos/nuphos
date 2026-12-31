@@ -5,6 +5,7 @@ import { beginGet, notModified, readJson } from '../conditional-get.ts'
 import { backendFailure, tagRequest } from '../fetch-error.ts'
 
 import { buildAtlasError } from './error.ts'
+import { assertSafeRequestRoute } from './request-path.ts'
 
 import type { SignedIn } from '../account-request.ts'
 
@@ -25,6 +26,7 @@ export async function fetchWithRetry(
   init: RequestInit,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<Response> {
+  assertSafeRequestRoute(route)
   const attempts = 3
   const backoffMs = [500, 1500]
   let lastErr: unknown
@@ -57,6 +59,7 @@ export async function call<T>(
   body?: unknown,
   opts?: { retry?: boolean; timeoutMs?: number },
 ): Promise<T> {
+  assertSafeRequestRoute(route)
   const account = await signedIn()
   const headers: Record<string, string> = {
     authorization: `Bearer ${account.token}`,
@@ -88,9 +91,9 @@ export async function call<T>(
   } catch (e) {
     throw backendFailure(accountFailure(account, e), route, requestId)
   }
-  const unchanged = notModified(get, res)
+  const unchanged = notModified(get, res, route)
 
-  if (unchanged) return unchanged.value as T
+  if (unchanged) return (await unchanged.value) as T
   if (!res.ok) {
     let message = `HTTP ${String(res.status)}`
     let code: string | undefined
@@ -116,7 +119,7 @@ export async function call<T>(
     throw buildAtlasError(message, code, details)
   }
   if (res.status === 204) return undefined as T
-  const value = await readJson<T>(get, res)
+  const value = await readJson<T>(get, res, route)
 
   stillCurrent(account)
 
@@ -124,6 +127,7 @@ export async function call<T>(
 }
 
 export async function callText(method: string, route: string): Promise<string> {
+  assertSafeRequestRoute(route)
   const account = await signedIn()
   const headers: Record<string, string> = {
     authorization: `Bearer ${account.token}`,
@@ -151,6 +155,7 @@ export async function callMultipart<T>(
   file: { filename: string; bytes: Uint8Array; contentType?: string },
   opts?: { timeoutMs?: number },
 ): Promise<T> {
+  assertSafeRequestRoute(route)
   const account = await signedIn()
   const form = new FormData()
 

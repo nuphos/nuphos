@@ -32,4 +32,19 @@
     <string name="auto_mode">Mode automatique</string>
     <string name="bypass_permissions">Accès complet</string>
     <string name="shell_desktop_trackpad">Faites glisser pour déplacer le pointeur. Touchez pour cliquer, faites glisser à deux doigts pour défiler.</string>
+    <string name="nuphos_field_invalid_input">Saisie non valide</string>
+    <string name="whats_new_title">Nouveautés</string>
+    <string name="whats_new_unread">Nouveautés, du nouveau à lire</string>
+    <string name="whats_new_item_new">Nouvel article</string>
+    <string name="whats_new_loading">Chargement des nouveautés</string>
+    <string name="whats_new_empty_title">Aucune nouveauté pour l\'instant</string>
+    <string name="whats_new_empty_message">Les actualités de Nuphos s\'afficheront ici.</string>
+    <string name="whats_new_error_title">Impossible de charger les nouveautés</string>
+    <string name="whats_new_error_message">Vérifiez votre connexion, puis réessayez.</string>
+    <string name="whats_new_stale">Actualisation impossible. Affichage des nouveautés enregistrées.</string>
+    <string name="article_error_title">Impossible de charger cette page</string>
+    <string name="article_open_browser">Ouvrir dans le navigateur</string>
+    <string name="home_toolbar_account_new">Du nouveau à lire</string>
+    <string name="attachment_ref_image">Image %1$d</string>
+    <string name="attachment_ref_video">Vidéo %1$d</string>
 </resources>

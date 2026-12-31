@@ -1,5 +1,6 @@
 import { AppError } from '@/lib/errors'
 import { logError, logEvent } from '@/lib/observability'
+import { plaintextRefused } from '@/lib/team-encryption'
 
 import { systemSender } from './message-metadata'
 import { describeDueAt } from './reminder-time'
@@ -12,7 +13,6 @@ import type { Reminder, ReminderScope } from './reminders'
 export const CONFIRM_WAIT_MS = 15 * 60 * 1000
 
 export const taskMessageId = (reminder: Reminder) => `reminder-task-${reminder._id.toHexString()}`
-export const SCHEDULED_WORK_SENDER = 'scheduled-work:'
 
 export function taskPrompt(reminder: Reminder): string {
   const id = reminder._id.toHexString()
@@ -60,7 +60,7 @@ export async function dispatchTask(reminder: Reminder, now: Date): Promise<void>
     taskPrompt(reminder),
     'agent.resource',
     systemSender(
-      `${SCHEDULED_WORK_SENDER}${reminder._id.toHexString()}`,
+      { kind: 'scheduled-work', reminderId: reminder._id.toHexString() },
       'Scheduled work',
       `/teams/${reminder.teamId}/agent-reminders/${reminder._id.toHexString()}`,
     ),
@@ -127,6 +127,8 @@ export async function confirmTask(
     )
   if (existing.kind !== 'task')
     throw new AppError(409, 'reminder_not_a_task', 'A plain reminder is confirmed by Nuphos itself')
+  // An end-to-end encrypted team keeps the outcome, not an agent's words about it.
+  const words = (await plaintextRefused(existing.teamId, reason)) ? undefined : reason
   const settled = await reminders().findOneAndUpdate(
     { _id: existing._id, status: { $in: ['dispatched', 'unconfirmed'] } },
     outcome === 'done'
@@ -135,7 +137,7 @@ export async function confirmTask(
           $set: {
             status: 'failed',
             failedAt: now,
-            failureReason: (reason?.trim() || 'The Bot reported it could not do the work').slice(
+            failureReason: (words?.trim() || 'The Bot reported it could not do the work').slice(
               0,
               500,
             ),

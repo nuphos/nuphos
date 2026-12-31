@@ -5,7 +5,11 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, watch } from 'node:fs'
+import { connect } from 'node:net'
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+import type { ChildProcess } from 'node:child_process'
 
 export type SessionDesktop = { display: number; sessionId: string }
 
@@ -15,6 +19,30 @@ const DISPLAY = 1000
 /** The record that `sessionId` uses this computer's desktop (desktop-session.mjs, mac-screen.ts). */
 export const sessionFile = (pool: string, sessionId: string) =>
   path.join(pool, `${encodeURIComponent(sessionId)}.session`)
+
+/** Whether a desktop's host takes connections on `socket`. */
+export function listening(socket: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = connect(socket)
+    const done = (on: boolean) => {
+      probe.destroy()
+      resolve(on)
+    }
+
+    probe.once('connect', () => done(true))
+    probe.once('error', () => done(false))
+  })
+}
+
+/** The same, but a `host` that still runs without listening (it is starting or ending) gets a second first. */
+export async function settled(socket: string, host?: ChildProcess): Promise<boolean> {
+  for (let tries = 10; tries && host?.exitCode === null && host.signalCode === null; tries--) {
+    if (await listening(socket)) return true
+    await sleep(100)
+  }
+
+  return listening(socket)
+}
 
 /** The desktop, once per session using it, as the wrapper lists them from its records. */
 export function listDesktops(wrapper: string, pool: string): SessionDesktop[] {
@@ -55,9 +83,9 @@ export function humanHolds(pool: string, now = Date.now()): boolean {
   }
 }
 
-/** What the tunnel status says about this computer's desktops: who holds which, and that it opens them on request. */
-export function desktopStatus(wrapper: string, pool: string) {
-  return { desktops: listDesktops(wrapper, pool), desktopOpen: true }
+/** What the tunnel status says about this computer's desktops: who holds which, that it opens them on request, and whether it serves them over WebRTC. */
+export function desktopStatus(wrapper: string, pool: string, webrtc = false) {
+  return { desktops: listDesktops(wrapper, pool), desktopOpen: true, webrtc }
 }
 
 /** Opens the computer's desktop for `sessionId` by hand, or for a `computer` card. */

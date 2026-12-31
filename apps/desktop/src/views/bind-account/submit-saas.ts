@@ -25,7 +25,7 @@ export async function submitVanta(st: BindState, env: SubmitEnv) {
   }
   setSubmitting(true)
   try {
-    await api.atlasBindVantaIntegration(env.teamId, label, clientId, clientSecret, env.share)
+    await api.atlasBindVantaIntegration(env.teamId, label, clientId, clientSecret)
     reset()
     env.onBound()
     env.onClose()
@@ -59,7 +59,6 @@ export async function submitSecureframe(st: BindState, env: SubmitEnv) {
       secureframeRegion,
       apiKey,
       apiSecret,
-      env.share,
     )
     reset()
     env.onBound()
@@ -87,7 +86,7 @@ export async function submitNotion(st: BindState, env: SubmitEnv) {
   }
   setSubmitting(true)
   try {
-    await api.atlasBindNotionIntegration(env.teamId, label, token, env.share)
+    await api.atlasBindNotionIntegration(env.teamId, label, token)
     reset()
     env.onBound()
     env.onClose()
@@ -120,7 +119,7 @@ export async function submitUpstash(st: BindState, env: SubmitEnv) {
   }
   setSubmitting(true)
   try {
-    await api.atlasBindUpstashAccount(env.teamId, label, email, apiKey, env.share)
+    await api.atlasBindUpstashAccount(env.teamId, label, email, apiKey)
     reset()
     env.onBound()
     env.onClose()
@@ -147,7 +146,7 @@ export async function submitResend(st: BindState, env: SubmitEnv) {
   }
   setSubmitting(true)
   try {
-    await api.atlasBindResendIntegration(env.teamId, label, apiKey, env.share)
+    await api.atlasBindResendIntegration(env.teamId, label, apiKey)
     reset()
     env.onBound()
     env.onClose()

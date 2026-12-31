@@ -68,6 +68,7 @@ enum BotAvatars {
         "27-the-astronomer.svg",
         "28-the-sleeping-gypsy.svg",
         "29-amelia-earhart.svg",
+        "30-christmas-napoleon.svg",
     ]
     /// Only the first 28 are derived from an ID, so appending a character never changes an Agent's face.
     static let defaultCount = 28
@@ -105,8 +106,15 @@ enum BotAvatars {
         case "cursor": "logo-cursor"
         case "codebuddy": "logo-codebuddy"
         case "minimax": "logo-minimax"
+        case "copilot": "logo-copilot"
+        case "omp": "logo-omp"
         default: nil
         }
+    }
+
+    /// Marks that keep their own colors; the others follow the text color.
+    static func originalColor(_ runtime: String?) -> Bool {
+        runtime == "claude-code" || runtime == "omp"
     }
 
     /// The tints a Bot's character may sit on (`avatar.*` in packages/design-tokens).
@@ -116,6 +124,14 @@ enum BotAvatars {
         "sand": 0xF2E7D3, "peach": 0xF8DCCB, "rose": 0xF6D5DE, "lilac": 0xE5DCF5,
         "sky": 0xD6E6F7, "mint": 0xD3EEDF, "sage": 0xE1E9D1, "slate": 0xE1E4EA,
     ]
+
+    /// Backgrounds drawn as an illustration rather than a tint (the scenes in Desktop's bot-avatar-backgrounds).
+    static let scenes = ["winter-grove"]
+
+    /// The image for a picked scene, when this build ships it; any other name is a tint or white.
+    static func scene(_ name: String?) -> String? {
+        name.flatMap { scenes.contains($0) ? "bot-background-" + $0 : nil }
+    }
 
     /// None, unset or a tint this build doesn't know is a white disc.
     static func backgroundHex(_ name: String?) -> UInt32 {
@@ -138,7 +154,7 @@ enum BotAvatars {
     static func notificationPNG(avatar: String?, provider: String?, background: String? = nil) -> Data? {
         let bundle = Bundle(for: BotAvatarBundle.self)
         let logo = runtimeLogo(provider).flatMap { UIImage(named: $0, in: bundle, compatibleWith: nil) }
-        let mark = provider == "claude-code" ? logo : logo?.withTintColor(.label, renderingMode: .alwaysOriginal)
+        let mark = originalColor(provider) ? logo : logo?.withTintColor(.label, renderingMode: .alwaysOriginal)
         let size = CGSize(width: 120, height: 120)
         guard let avatar else {
             guard let mark else { return nil }
@@ -155,6 +171,13 @@ enum BotAvatars {
             UIColor(red: CGFloat(tint >> 16 & 0xFF) / 255, green: CGFloat(tint >> 8 & 0xFF) / 255,
                     blue: CGFloat(tint & 0xFF) / 255, alpha: 1).setFill()
             context.cgContext.fillEllipse(in: CGRect(origin: .zero, size: size))
+            if let scene = scene(background).flatMap({ UIImage(named: $0, in: bundle, compatibleWith: nil) }) {
+                context.cgContext.saveGState()
+                context.cgContext.addEllipse(in: CGRect(origin: .zero, size: size))
+                context.cgContext.clip()
+                scene.draw(in: CGRect(origin: .zero, size: size))
+                context.cgContext.restoreGState()
+            }
             face.draw(in: CGRect(origin: .zero, size: size))
             if let mark {
                 let disc = CGRect(x: 74, y: 74, width: 32, height: 32)

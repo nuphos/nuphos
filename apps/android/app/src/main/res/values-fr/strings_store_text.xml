@@ -60,4 +60,7 @@
     <string name="storetext_permission_bypass_subtitle">Exécuter toutes les commandes sans demander</string>
     <string name="storetext_credentials_clusters">Clusters</string>
     <string name="storetext_credentials_personal">Identifiants personnels</string>
+    <string name="storetext_credentials_included_limit">Inclus · Limite atteinte</string>
+    <string name="storetext_credentials_included_usage">Inclus · %1$s / %2$s</string>
+    <string name="storetext_credentials_vault">Coffre-fort · %1$s</string>
 </resources>

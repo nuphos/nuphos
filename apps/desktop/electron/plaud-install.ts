@@ -29,19 +29,14 @@ const starting = new Set<{ teamId: string }>()
 /** Whether a callback's state still belongs to an attempt in progress. */
 export const hasPending = (state: string) => pending.has(state)
 
-export async function startInstall(
-  teamId: string,
-  share?: atlas.BindingShare,
-): Promise<PlaudBindResult> {
+export async function startInstall(teamId: string): Promise<PlaudBindResult> {
   const attempt = { teamId }
 
   starting.add(attempt)
-  const { authorizeUrl, state } = await atlas
-    .startPlaudOAuth(teamId, share)
-    .catch((error: unknown) => {
-      starting.delete(attempt)
-      throw error
-    })
+  const { authorizeUrl, state } = await atlas.startPlaudOAuth(teamId).catch((error: unknown) => {
+    starting.delete(attempt)
+    throw error
+  })
 
   if (!starting.delete(attempt)) {
     await atlas.cancelPlaudOAuth(teamId, state).catch(() => {})

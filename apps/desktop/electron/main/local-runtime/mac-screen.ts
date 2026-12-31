@@ -1,17 +1,14 @@
-// A Mac's own screen as a conversation's desktop. The bundle's mac-screen-host
-// serves it as display 0 on a unix socket in the pool: ScreenCaptureKit and
-// VideoToolbox H.264 over RFB with security None, so no Mac account is asked
-// for; only the Mac's owner reaches it, through the authenticated relay, and
-// the stream also refuses any viewer who is not the account signed in here. The
-// host takes connections only from this process, exits a minute
-// after its last viewer leaves or as soon as this process does, and opening the
-// screen starts it again. It needs Screen Recording and Accessibility for
-// Nuphos. There is one screen, and every conversation on this computer shows the
+// A Mac's own screen as a conversation's desktop. The bundle's mac-screen-host serves it as display
+// 0 on a unix socket in the pool: ScreenCaptureKit and VideoToolbox H.264 over RFB with security
+// None, so no Mac account is asked for; only the Mac's owner reaches it, through the authenticated
+// relay, and the stream also refuses any viewer who is not the account signed in here. The host
+// takes connections only from this process, exits a minute after its last viewer leaves or as soon
+// as this process does, and opening the screen starts it again. It needs Screen Recording and
+// Accessibility for Nuphos. There is one screen, and every conversation on this computer shows the
 // same one (#5547). Opening it records the session the way a Box's desktop does
-// (desktop-session.mjs), and the stream touches that record every minute while
-// someone watches; one nobody has watched for IDLE_MS is dropped, and a stream
-// whose record went ends (vnc-stream.ts). Unlike a Box, nothing pauses the
-// agent's input tools here while the owner has the screen.
+// (desktop-session.mjs), and the stream touches that record every minute while someone watches; one
+// nobody has watched for IDLE_MS is dropped, and a stream whose record went ends (vnc-stream.ts).
+// Unlike a Box, nothing pauses the agent's input tools here while the owner has the screen.
 //
 // A Linux computer on an X11 session hands its own screen over the same way, with
 // TigerVNC's x0vncserver as the host (#5321). Wayland is not supported yet.
@@ -21,11 +18,19 @@
 // record, the owner check, the handover, the idle screen — is the same.
 
 import { spawn } from 'node:child_process'
-import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import path from 'node:path'
 
-import { onPath, sessionFile, watchDesktops, withDesktopRequests } from './desktop-pool.ts'
+import {
+  listening,
+  onPath,
+  sessionFile,
+  settled,
+  watchDesktops,
+  withDesktopRequests,
+} from './desktop-pool.ts'
+import { RtcHost } from './rtc-host.ts'
 import { VncStream } from './vnc-stream.ts'
 import { WindowsScreen } from './windows-screen.ts'
 
@@ -40,9 +45,8 @@ const IDLE_MS = 3 * 60_000
 export const screenSocket = (pool: string) => path.join(pool, `${String(SCREEN)}.sock`)
 
 /**
- * The Linux host: TigerVNC's x0vncserver on this X11 session's display. Debian and Ubuntu
- * name the server X0tigervnc and put a perl wrapper that forks it into the background
- * at x0vncserver, so the server itself is run where it exists.
+ * The Linux host: TigerVNC's x0vncserver on this X11 session's display. Debian and Ubuntu name it
+ * X0tigervnc and make x0vncserver a perl wrapper that forks it, so it is run directly where it exists.
  */
 const X11_HOSTS = ['X0tigervnc', 'x0vncserver']
 const x11Host = (PATH?: string) => X11_HOSTS.find((command) => onPath(command, PATH))
@@ -64,8 +68,8 @@ const ownScreen = (platform: string, env: NodeJS.ProcessEnv, versions: NodeJS.Pr
   (platform === 'win32' && Boolean(versions.electron))
 
 /**
- * The pool directory for this computer's own screen, or null where there is none
- * to hand over. `changed` runs when the screen changes hands or goes idle.
+ * The pool directory for this computer's own screen, or null where there is none to hand over.
+ * `changed` runs when the screen changes hands or goes idle.
  */
 export function enableMacScreen(
   dataDir: string,
@@ -111,20 +115,9 @@ export function macScreenStatus(pool: string, now = Date.now()) {
   }
 }
 
-function listening(socket: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const probe = connect(socket)
-    const done = (on: boolean) => {
-      probe.destroy()
-      resolve(on)
-    }
-
-    probe.once('connect', () => done(true))
-    probe.once('error', () => done(false))
-  })
-}
-
 let host: ChildProcess | undefined
+let starting: Promise<void> | undefined
+let stoppedUntil = 0
 
 /**
  * Starts the bundle's host for this screen unless one already listens; rejects with its reason.
@@ -137,11 +130,13 @@ export async function startHost(
 ): Promise<void> {
   const socket = screenSocket(pool)
 
-  if (await listening(socket)) return
+  if (await settled(socket, host)) return
+  // A viewer that only reconnects must not undo Stop Sharing.
+  if (Date.now() < stoppedUntil)
+    throw new Error('Screen sharing was stopped on this Mac. Open it again in two minutes.')
   host?.kill()
-  // x0vncserver serves $DISPLAY on the socket alone, with no VNC password: as with
-  // the Mac's host, only this process connects (0600), and it exits a minute
-  // after its last viewer leaves.
+  // x0vncserver serves $DISPLAY on the socket alone, with no VNC password: as with the Mac's host,
+  // only this process connects (0600), and it exits a minute after its last viewer leaves.
   const args = X11_HOSTS.includes(path.basename(binary))
     ? [
         '-rfbunixpath',
@@ -162,6 +157,10 @@ export async function startHost(
   let output = ''
 
   host = child
+  child.once('exit', (code) => {
+    // 3 is Stop Sharing. A viewer's own waits add up to 45 seconds, so it gives up before this ends.
+    if (code === 3) stoppedUntil = Date.now() + 2 * 60_000
+  })
   const collect = (chunk: Buffer) => {
     output += chunk.toString()
   }
@@ -213,7 +212,11 @@ export async function openMacScreen(
   sessionId: string,
   start: () => Promise<void>,
 ): Promise<number> {
-  await start()
+  // Viewers that open it together share one start: a second would kill the first one's host.
+  starting ??= start().finally(() => {
+    starting = undefined
+  })
+  await starting
   writeFileSync(sessionFile(pool, sessionId), JSON.stringify({ sessionId, since: Date.now() }), {
     mode: 0o600,
   })
@@ -270,6 +273,9 @@ export function macScreenDeps(
   // Windows serves its screen in this process: there is no host to start, and a viewer's
   // connection is that screen itself.
   const windows = platform === 'win32'
+  // A Mac's screen host sends H.264, which the bundle's rtc-host offers over WebRTC as it is.
+  const rtcHost = () => path.join(path.dirname(host.binary()), 'rtc-host')
+  const webrtc = () => platform === 'darwin' && existsSync(rtcHost())
 
   return {
     instances: withDesktopRequests(
@@ -287,7 +293,8 @@ export function macScreenDeps(
         () => (windows ? new WindowsScreen(host.binary()) : connect(screenSocket(pool))),
         host.handOver,
         host.owner,
+        webrtc() ? () => new RtcHost(rtcHost()) : undefined,
       ),
-    status: () => ({ ...status(), ...macScreenStatus(pool) }),
+    status: () => ({ ...status(), ...macScreenStatus(pool), webrtc: webrtc() }),
   }
 }

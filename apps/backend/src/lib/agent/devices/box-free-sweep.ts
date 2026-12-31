@@ -14,16 +14,20 @@ import { agentBusy, hostAgents } from '@/lib/claude-code-preview/computer-update
 import { teams } from '@/lib/identity/shared'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
+import { retireComputerVaultKeys } from '@/lib/vault-last-key'
 
 import { deleteBox } from './box-delete'
 import { IDLE_PAUSE_MS, freeAllowance, monthVcpuHours, teamVcpuHours } from './box-free'
 import { killBox, pauseBox } from './box-instabox'
 import { QUICK_TIMEOUT_MS, connection } from './box-instabox-client'
 import { withStartLease } from './box-instabox-limit'
-import { noteBoxUsage } from './box-usage-history'
+import { noteBoxUsage, teamsLastReadRunning } from './box-usage-history'
 import { isRunning } from './box-vcpu'
 import { runtimePresenceStore } from './local-runtime/presence'
 import { agentDevices } from './store'
+
+import type { LocalRuntimePresence } from './local-runtime/presence'
+import type { LocalRuntimeStatus } from './local-runtime/protocol'
 
 const SWEEP_MS = 60_000
 const DELETE_SWEEP_MS = 3_600_000
@@ -38,12 +42,13 @@ export type RunningBox = { teamId: string; userId: string; deviceId: string }
 export type FreeSweepDeps = {
   /** The deployment account's running Boxes; a team's own account has no allowance. */
   running: () => Promise<RunningBox[]>
+  lastReadRunning: typeof teamsLastReadRunning
   /** Of these teams, the ones whose plan sets their own limit. */
   subscribed: (teamIds: string[]) => Promise<Set<string>>
   monthVcpuHours: typeof monthVcpuHours
-  usedAt: (userId: string, deviceId: string) => Promise<number | undefined>
+  presence: (userId: string, deviceId: string) => Promise<LocalRuntimePresence | null>
   /** Whether one of the Box's agents is mid-turn. */
-  busy: (teamId: string, userId: string, deviceId: string) => Promise<boolean>
+  busy: (teamId: string, box: RunningBox, status: LocalRuntimeStatus) => Promise<boolean>
   pause: (userId: string, deviceId: string) => Promise<unknown>
   noteUsage: (teamId: string) => void
 }
@@ -55,6 +60,12 @@ export async function runningBoxes(): Promise<RunningBox[]> {
       ? [{ teamId: metadata.teamId, userId: metadata.createdBy, deviceId: metadata.deviceId }]
       : [],
   )
+}
+
+export async function hostBusy(teamId: string, box: RunningBox, status: LocalRuntimeStatus) {
+  for (const id of hostAgents(box, status)) if (await agentBusy(teamId, id, box.userId)) return true
+
+  return false
 }
 
 async function subscribedTeams(teamIds: string[]): Promise<Set<string>> {
@@ -73,17 +84,11 @@ async function subscribedTeams(teamIds: string[]): Promise<Set<string>> {
 
 const defaultDeps: FreeSweepDeps = {
   running: runningBoxes,
+  lastReadRunning: teamsLastReadRunning,
   subscribed: subscribedTeams,
   monthVcpuHours,
-  usedAt: async (userId, deviceId) => (await runtimePresenceStore().get(userId, deviceId))?.usedAt,
-  busy: async (teamId, userId, deviceId) => {
-    const status = (await runtimePresenceStore().get(userId, deviceId))?.status
-
-    for (const id of status ? hostAgents({ userId, deviceId }, status) : [])
-      if (await agentBusy(teamId, id, userId)) return true
-
-    return false
-  },
+  presence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
+  busy: hostBusy,
   pause: pauseBox,
   noteUsage: noteBoxUsage,
 }
@@ -93,7 +98,12 @@ export async function sweepFreeBoxes(nowMs = Date.now(), deps = defaultDeps): Pr
 
   if (!allowance || !config.box.instabox) return
   if (!(await claimRun('agent:free-box-sweep', SWEEP_MS - 5_000))) return
-  const byTeam = Map.groupBy(await deps.running(), (box) => box.teamId)
+  // Teams with no running Box left are read too: a pause whose reading was missed would
+  // otherwise count as running until that sample expires. Running Boxes replace the empty list.
+  const byTeam = new Map<string, RunningBox[]>([
+    ...(await deps.lastReadRunning()).map((id): [string, RunningBox[]] => [id, []]),
+    ...Map.groupBy(await deps.running(), (box) => box.teamId),
+  ])
   const subscribed = await deps.subscribed([...byTeam.keys()])
 
   for (const [teamId, boxes] of byTeam) {
@@ -102,12 +112,14 @@ export async function sweepFreeBoxes(nowMs = Date.now(), deps = defaultDeps): Pr
     deps.noteUsage(teamId)
     const spent = (await deps.monthVcpuHours(teamId, nowMs)) >= allowance.vcpuHours
 
-    for (const { userId, deviceId } of boxes) {
-      // A Box whose host has not connected has no use recorded; the hours still bound it.
-      const usedAt = spent ? undefined : await deps.usedAt(userId, deviceId)
+    for (const box of boxes) {
+      const { userId, deviceId } = box
+      // One read for both: a second one that failed would leave no agents to ask.
+      const { status, usedAt } = (spent ? null : await deps.presence(userId, deviceId)) ?? {}
 
+      // A Box whose host has not connected has no use recorded; the hours still bound it.
       if (!spent && (usedAt === undefined || nowMs - usedAt < IDLE_PAUSE_MS)) continue
-      if (!spent && (await deps.busy(teamId, userId, deviceId))) continue
+      if (status && (await deps.busy(teamId, box, status))) continue
       try {
         await deps.pause(userId, deviceId)
         logEvent('info', 'agent.box.free_paused', {
@@ -136,6 +148,11 @@ export type FreeDeleteDeps = {
   lease: <T>(teamId: string, fn: () => Promise<T>) => Promise<T>
   /** Kills the Box's machine; throws when instabox refuses, so the row stays for the next run. */
   kill: (userId: string, deviceId: string) => Promise<void>
+  /**
+   * Runs `kill`, then drops the Box's Vault keys; false, running neither, when it holds the
+   * only key to an item.
+   */
+  retireVaultKeys: (userId: string, deviceId: string, kill: () => Promise<void>) => Promise<boolean>
   delete: (userId: string, deviceId: string) => Promise<unknown>
   /** Keeps that the Box was deleted, so the team's Tasks on it can say why it is gone. */
   record: (teamId: string, deviceId: string, at: Date) => Promise<unknown>
@@ -170,7 +187,9 @@ const defaultDeleteDeps: FreeDeleteDeps = {
       ? withStartLease(teamId, fn)
       : fn(),
   kill: killBox,
-  delete: deleteBox,
+  retireVaultKeys: retireComputerVaultKeys,
+  // Its Vault keys are already dropped, so nothing is left to refuse it.
+  delete: (userId, deviceId) => deleteBox(userId, deviceId, { force: true }),
   record: (teamId, deviceId, at) =>
     teams().updateOne(
       { _id: new ObjectId(teamId) },
@@ -217,11 +236,18 @@ export async function deleteUnstartedFreeBoxes(
 
         if (!(await unused(teamId))) return
         for (const { userId, deviceId } of boxes) {
-          if (Date.now() > stopAt || left-- <= 0) return
+          if (Date.now() > stopAt || left <= 0) return
           try {
             // Killed first: a machine left running would still count against the team, and with
             // its row gone nothing would retry, so the team could never get a Box again.
-            await deps.kill(userId, deviceId)
+            const kill = async () => {
+              left--
+              await deps.kill(userId, deviceId)
+            }
+
+            // Kept, and asked again next run: deleting it would lose what only it can open. It
+            // does not count against the run's deletes, so such Boxes never hold up the rest.
+            if (!(await deps.retireVaultKeys(userId, deviceId, kill))) continue
             await deps.delete(userId, deviceId)
             logEvent('info', 'agent.box.free_deleted', {
               team_id: teamId,

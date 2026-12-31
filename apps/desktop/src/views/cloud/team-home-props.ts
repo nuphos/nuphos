@@ -14,6 +14,7 @@ import type {
   HuaweiAccount,
   InstaboxAccount,
   ManagedConnectorView,
+  MonidIntegration,
   JiraSite,
   LarkInstallation,
   LinearWorkspace,
@@ -24,6 +25,7 @@ import type {
   VercelIntegration,
   CanvaIntegration,
   OnpremCluster,
+  PersonalCredentialProvider,
   PlaudAccount,
   PosthogIntegration,
   ResendIntegration,
@@ -62,6 +64,7 @@ export type TeamHomeViewProps = {
   onpremClusters: OnpremCluster[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
+  monidIntegrations?: MonidIntegration[]
   trelloIntegrations: TrelloIntegration[]
   instaboxAccounts: InstaboxAccount[]
   managedConnectors?: ManagedConnectorView[]
@@ -93,6 +96,8 @@ export type TeamHomeViewProps = {
   loading: boolean
   filter: string
   onFilterChange: (filter: string) => void
+  /** Personal connector page the catalog opens on, e.g. when another page links to it. */
+  initialPersonalProvider?: PersonalCredentialProvider | null
   refreshKey: number
   onCount: (n: number) => void
   /** Open a fresh agent chat and auto-send the given prompt. */

@@ -1,5 +1,5 @@
 import { config } from '@/config'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { parseRelayedKubeconfig, renderAgentKubeconfig } from '@/lib/byos/agent-kubeconfig'
 import { readOnpremAccess } from '@/lib/byos/onprem-access'
 import { relayProxyUrl, relayStatusCredential } from '@/lib/byos/relay-token'
@@ -10,21 +10,18 @@ import { logError } from '@/lib/observability'
 import { canRequestUseBinding, requireTeamRole } from '@/middleware/auth'
 import { loadBinding, requireRelay } from '@/routes/onprem-clusters/shared'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { OnpremClustersRouter } from '@/routes/onprem-clusters/router'
 
-export function registerOnpremStatusRoutes(
-  onpremClustersRoutes: Hono<{ Variables: TeamAuthVariables }>,
-) {
+export function registerOnpremStatusRoutes(router: OnpremClustersRouter): void {
   /**
    * Whether the customer's pod has actually connected. Worth a round trip to the
    * relay: "enrolled" and "reachable" are different states, and without this the
    * only way to tell them apart is to run a kubectl command and read the error.
    */
-  onpremClustersRoutes.get('/:clusterId/connection', async (c) => {
+  router.handle('teams.onpremClusters.connection.list', async (c) => {
     requireRelay()
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await loadBinding(teamId, c.req.param('clusterId'))
+    const binding = await loadBinding(teamId, c.req.param('clusterId'), c.get('userId'))
 
     const statusUrl = config.relay.statusUrl
 
@@ -61,11 +58,16 @@ export function registerOnpremStatusRoutes(
 
   // `/access` reports what the cluster credential can do, so the member list
   // has its own path here.
-  registerBindingAccessRoutes(
-    onpremClustersRoutes,
+  handleBindingAccess(
+    router,
+    { get: 'teams.onpremClusters.memberAccess.list', put: 'teams.onpremClusters.memberAccess.put' },
     'onpremClusters',
-    (c) => loadBinding(parseObjectId(c.get('teamId'), 'teamId'), c.req.param('clusterId') ?? ''),
-    '/:clusterId/member-access',
+    (c) =>
+      loadBinding(
+        parseObjectId(c.get('teamId'), 'teamId'),
+        c.req.param('clusterId') ?? '',
+        c.get('userId'),
+      ),
   )
 
   /**
@@ -73,10 +75,10 @@ export function registerOnpremStatusRoutes(
    * through the tunnel. Shown at the end of enrolment so the operator sees the
    * grant they just made rather than a promise from us.
    */
-  onpremClustersRoutes.get('/:clusterId/access', async (c) => {
+  router.handle('teams.onpremClusters.access.list', async (c) => {
     requireRelay()
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await loadBinding(teamId, c.req.param('clusterId'))
+    const binding = await loadBinding(teamId, c.req.param('clusterId'), c.get('userId'))
 
     if (!canRequestUseBinding(c, binding.access)) {
       throw new AppError(403, 'forbidden', 'You do not have access to this on-prem cluster.')
@@ -105,11 +107,11 @@ export function registerOnpremStatusRoutes(
    * The cluster credential is delivered only after the team allow-list check;
    * the Nuphos relay URL is additionally scoped to this user and expires.
    */
-  onpremClustersRoutes.use('/:clusterId/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-  onpremClustersRoutes.get('/:clusterId/kubeconfig', async (c) => {
+  router.use('/:clusterId/kubeconfig', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+  router.handle('teams.onpremClusters.kubeconfig.list', async (c) => {
     requireRelay()
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await loadBinding(teamId, c.req.param('clusterId'))
+    const binding = await loadBinding(teamId, c.req.param('clusterId'), c.get('userId'))
 
     if (!canRequestUseBinding(c, binding.access)) {
       throw new AppError(403, 'forbidden', 'You do not have access to this on-prem cluster.')

@@ -6,35 +6,49 @@ import UserNotifications
 /// its computer is prepared: Bots, Tasks, the computer they work on, the tools
 /// they should reach, notifications, then claiming the computer.
 /// Each page plays every time it is shown, and its button appears when it finishes.
-/// `-cloud-tour` passes no session and stays offline. The signed-in mobile preview passes one,
-/// and only then does Claim talk to the backend.
+/// `-cloud-tour` passes no session and stays offline, unless `NUPHOS_PREVIEW_RESPONSES` names a fixture,
+/// which answers every call. The signed-in app passes a session, and only then does Claim talk to the backend.
 struct CloudOnboardingTour<More: View>: View {
     @ViewBuilder var more: () -> More
     var onFinish: () -> Void = {}
     var session: AuthSession? = nil
     var onOpenBot: (PushTarget) -> Void = { _ in }
+    /// Opens at the free computer, already claimed: the last run stopped before the first Bot.
+    var resuming = false
+    /// The claim is starting, which makes the account's team.
+    var onClaim: () -> Void = {}
 
     enum Page: Int, Hashable { case computer = 1, tools, notifications, claim }
 
     @State private var path: [Page] = []
+    /// Kept here, above the pages: a page is rebuilt each time it shows again, which would lose the claim.
+    @State private var progress = OnboardingProgress()
     @State private var claimed = false
     @State private var started = false
     @State private var deviceTopInset: CGFloat = 60
     @State private var landscape = false
+    @State private var recorded = OnboardingEvents()
     @AppStorage("onboarding.toolPicks") private var toolPicks = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(more: @escaping () -> More, onFinish: @escaping () -> Void = {}, session: AuthSession? = nil, onOpenBot: @escaping (PushTarget) -> Void = { _ in }) {
+    /// The offline tour sends nothing.
+    private var events: OnboardingEvents? { session == nil ? nil : recorded }
+
+    init(more: @escaping () -> More, onFinish: @escaping () -> Void = {}, session: AuthSession? = nil, onOpenBot: @escaping (PushTarget) -> Void = { _ in },
+         resuming: Bool = false, onClaim: @escaping () -> Void = {}) {
         self.more = more
         self.onFinish = onFinish
         self.session = session
         self.onOpenBot = onOpenBot
+        self.resuming = resuming
+        self.onClaim = onClaim
+        _claimed = State(initialValue: resuming)
         #if DEBUG
         let start = UserDefaults.standard.integer(forKey: "cloudTourPage")
         if start > 0 {
             _path = State(initialValue: (1...min(start, 4)).compactMap(Page.init(rawValue:)))
         }
-        _claimed = State(initialValue: UserDefaults.standard.bool(forKey: "cloudTourClaimed"))
+        _claimed = State(initialValue: resuming || UserDefaults.standard.bool(forKey: "cloudTourClaimed"))
         #endif
     }
 
@@ -48,11 +62,11 @@ struct CloudOnboardingTour<More: View>: View {
             // phone's cover): the pages set their copy beside the art instead.
             .environment(\.tourLandscape, landscape)
             .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
-            // A new run of the tour starts with nothing picked.
+            // A new run of the tour starts with nothing picked; a resumed one keeps its picks.
             .onAppear {
                 guard !started else { return }
                 started = true
-                toolPicks = ""
+                if !resuming { toolPicks = "" }
             }
             // Pages keep their layout under the keyboard; a field sits high enough to stay in view.
             .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -61,31 +75,47 @@ struct CloudOnboardingTour<More: View>: View {
     @ViewBuilder private var tour: some View {
         if claimed {
             NavigationStack {
-                ClaimFlow(animate: !reduceMotion, startClaimed: true, done: {}, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks)
+                ClaimFlow(animate: !reduceMotion, startClaimed: true, done: {}, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks, progress: progress, more: AnyView(more()), events: events)
                     .modifier(TourChrome(more: more))
+                    .onAppear { events?.viewed(.claim) }
             }
         } else {
             NavigationStack(path: $path) {
-                tourPage(0) { animate, done in
-                    AppDemoPage(animate: animate, done: done) { path.append(.computer) }
+                tourPage(.bots) { animate, done in
+                    AppDemoPage(animate: animate, done: done) {
+                        events?.completed(.bots)
+                        path.append(.computer)
+                    }
                 }
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .computer:
-                        tourPage(1) { animate, done in
-                            ComputerPage(animate: animate, done: done) { path.append(.tools) }
+                        tourPage(.computer) { animate, done in
+                            ComputerPage(animate: animate, done: done) {
+                                events?.completed(.computer)
+                                path.append(.tools)
+                            }
                         }
                     case .tools:
-                        tourPage(2) { animate, done in
-                            ToolsPage(animate: animate, done: done, picks: $toolPicks) { path.append(.notifications) }
+                        tourPage(.tools) { animate, done in
+                            ToolsPage(animate: animate, done: done, picks: $toolPicks) {
+                                if toolPicks.isEmpty { events?.skipped(.tools) } else { events?.completed(.tools) }
+                                path.append(.notifications)
+                            }
                         }
                     case .notifications:
-                        tourPage(3) { animate, done in
-                            NotificationsPage(animate: animate, done: done) { path.append(.claim) }
+                        tourPage(.notifications) { animate, done in
+                            NotificationsPage(animate: animate, done: done, later: {
+                                events?.skipped(.notifications)
+                                path.append(.claim)
+                            }) {
+                                events?.completed(.notifications)
+                                path.append(.claim)
+                            }
                         }
                     case .claim:
-                        tourPage(4) { animate, done in
-                            ClaimFlow(animate: animate, done: done, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, toolPicks: toolPicks)
+                        tourPage(.claim) { animate, done in
+                            ClaimFlow(animate: animate, done: done, skip: onFinish, onFinish: onFinish, session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks, progress: progress, more: AnyView(more()), events: events)
                         }
                     }
                 }
@@ -95,10 +125,11 @@ struct CloudOnboardingTour<More: View>: View {
 
     /// A page plays its animation every time it is shown, coming back to it included.
     private func tourPage<Content: View>(
-        _ index: Int, @ViewBuilder content: (Bool, @escaping () -> Void) -> Content
+        _ step: OnboardingEvents.Step, @ViewBuilder content: (Bool, @escaping () -> Void) -> Content
     ) -> some View {
         Replay(content: content(!reduceMotion, {}))
             .modifier(TourChrome(more: more))
+            .onAppear { events?.viewed(step) }
     }
 }
 
@@ -165,7 +196,7 @@ private struct TourChrome<More: View>: ViewModifier {
     }
 }
 
-private struct TourHeader: View {
+struct TourHeader: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
 
@@ -961,6 +992,7 @@ private struct NotificationsPage: View {
 
     let animate: Bool
     let done: () -> Void
+    let later: () -> Void
     let next: () -> Void
 
     @State private var activity = false
@@ -1024,7 +1056,7 @@ private struct NotificationsPage: View {
                             .multilineTextAlignment(.center)
                     }
                     HStack(spacing: 12) {
-                        Button(action: next) {
+                        Button(action: later) {
                             Text("Later").font(.body.weight(.semibold)).frame(width: 96, height: 48)
                                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
                                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.button).strokeBorder(Theme.muted.opacity(0.2)))
@@ -1128,11 +1160,9 @@ private struct NotificationsPage: View {
 
 // MARK: - 5 Claim
 
-/// What InstaBox is, when its name is tapped: a short panel, a third of the screen.
+/// What InstaBox is, when its name is tapped: a short panel, a third of the screen. It links to no website:
+/// App Review limits links that lead to purchases outside the App Store (guideline 3.1.1).
 private struct InstaBoxInfo: View {
-    @Environment(\.openURL) private var openURL
-    @Environment(\.dismiss) private var dismiss
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
@@ -1146,13 +1176,6 @@ private struct InstaBoxInfo: View {
             Text("InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your phone is locked.")
                 .font(.subheadline).foregroundStyle(Theme.body)
                 .fixedSize(horizontal: false, vertical: true)
-            Button {
-                dismiss()
-                openURL(URL(string: "https://instabox.sh")!)
-            } label: {
-                Label("Visit instabox.sh", systemImage: "arrow.up.right").font(.subheadline.weight(.semibold))
-            }
-            .tint(Theme.heading)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1174,8 +1197,7 @@ private struct InstaBoxLinks: ViewModifier {
                 return .handled
             })
             .sheet(isPresented: $showing) {
-                // Inside the panel, the link goes to the website itself.
-                InstaBoxInfo().environment(\.openURL, OpenURLAction { _ in .systemAction })
+                InstaBoxInfo()
             }
     }
 }
@@ -1211,7 +1233,54 @@ private struct ClaimFlow: View {
     let onFinish: () -> Void
     var session: AuthSession? = nil
     var onOpenBot: (PushTarget) -> Void = { _ in }
+    var onClaim: () -> Void = {}
     var toolPicks = ""
+    /// What the claim has done so far, kept above this page so the connect-AI page can come and go.
+    let progress: OnboardingProgress
+    /// This is the naming page that follows connect-AI, so it never pushes connect-AI again.
+    var pushedNaming = false
+    /// The tour's top-right menu, so the pages pushed from here keep the same bar.
+    var more: AnyView?
+    var events: OnboardingEvents?
+
+    init(animate: Bool, startClaimed: Bool = false, done: @escaping () -> Void, skip: @escaping () -> Void,
+         onFinish: @escaping () -> Void, session: AuthSession? = nil,
+         onOpenBot: @escaping (PushTarget) -> Void = { _ in }, onClaim: @escaping () -> Void = {}, toolPicks: String = "",
+         progress: OnboardingProgress, pushedNaming: Bool = false, more: AnyView? = nil,
+         events: OnboardingEvents? = nil) {
+        self.pushedNaming = pushedNaming
+        self.more = more
+        self.events = events
+        self.animate = animate
+        self.startClaimed = startClaimed
+        self.done = done
+        self.skip = skip
+        self.onFinish = onFinish
+        self.session = session
+        self.onOpenBot = onOpenBot
+        self.onClaim = onClaim
+        self.toolPicks = toolPicks
+        self.progress = progress
+        // Back from the connect-AI page the page is built again: it picks up where the claim was, with the
+        // computer ready and, once that step is done, on naming the Bot.
+        if progress.ready {
+            _shown = State(initialValue: true)
+            _offered = State(initialValue: true)
+            _claimed = State(initialValue: true)
+            _turn = State(initialValue: 1)
+            _starting = State(initialValue: true)
+            _ready = State(initialValue: true)
+            _animationDone = State(initialValue: true)
+            _checked = State(initialValue: 3)
+            _teamId = State(initialValue: progress.teamId)
+            _team = State(initialValue: progress.team)
+            _runtime = State(initialValue: progress.runtime)
+            _face = State(initialValue: progress.face)
+            _displayedSticker = State(initialValue: progress.face)
+            // Naming after connect-AI is its own page: this one stays on the claim.
+            _naming = State(initialValue: pushedNaming || progress.naming)
+        }
+    }
 
     @State private var face = ""
     @State private var displayedSticker = ""
@@ -1227,6 +1296,7 @@ private struct ClaimFlow: View {
     @State private var created = false
     @State private var name = ""
     @State private var teamId: String?
+    @State private var team: Team?
     @State private var runtime: RuntimeInstance?
     @State private var animationDone = false
     @State private var claimError: String?
@@ -1246,6 +1316,7 @@ private struct ClaimFlow: View {
     private static let sticker: CGFloat = 42
     private static let face: CGFloat = 104
     private static let faces = BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
+    private var faces: [String] { Self.faces.filter { progress.pickable?.contains($0) ?? true } }
     private static let checks: [LocalizedStringKey] = [
         "Allocating your computer", "Installing OpenCode", "Connecting to Nuphos",
     ]
@@ -1269,7 +1340,7 @@ private struct ClaimFlow: View {
     private var detail: LocalizedStringKey {
         if created { return "Your first Bot is on your computer, ready to work." }
         if naming { return "You can change its face and name anytime." }
-        if ready { return "Next, give your first Bot a name." }
+        if ready { return session?.token != nil && !progress.aiConnected ? "Next, connect your AI subscription." : "Next, give your first Bot a name." }
         if slow && claimError == nil { return "You can continue now. Your computer keeps starting in the background." }
         if starting { return "While it starts, pick a face for your first Bot." }
         return claimed ? "Unboxing your computer…" : "OpenCode is ready on it, so your Bots can start right away. You can also connect your own computer anytime."
@@ -1321,12 +1392,16 @@ private struct ClaimFlow: View {
                 primaryButton(buttonTitle, action: primaryAction)
                     .disabled(creating
                               || (claimError != nil && !naming && !created))
-                Button("I’ll use my own computer", action: leave)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Theme.muted)
-                    .frame(minHeight: 44)
-                    .opacity(showSkip ? 1 : 0)
-                    .disabled(!showSkip)
+                // Added when it shows, not faded in: after a second failure, UI tests found the
+                // faded-in button but could not press it.
+                ZStack {
+                    if showSkip {
+                        Button(skipTitle, action: leave)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .frame(minHeight: 44)
             }
         }
         .navigationBarBackButtonHidden(claimed)
@@ -1336,6 +1411,7 @@ private struct ClaimFlow: View {
         .animation(.easeInOut(duration: 0.3), value: slow)
         .animation(.easeInOut(duration: 0.35), value: created)
         .task {
+            guard !progress.ready else { return }
             await play(animate, steps: [
                 (0.2, .spring(response: 0.6, dampingFraction: 0.75), { shown = true }),
                 (0.5, nil, {}),
@@ -1346,6 +1422,36 @@ private struct ClaimFlow: View {
             if startClaimed { claim() }
         }
         .onDisappear { provisionTask?.cancel() }
+        // The next page of the onboarding, pushed from the right. Its state is in `progress`, so coming back
+        // (or going on to naming) builds this page again where the claim left off.
+        #if !NUPHOS_SHARE_EXTENSION
+        .navigationDestination(isPresented: Binding(
+            get: { progress.connectingAI && !pushedNaming },
+            set: { if !pushedNaming { progress.connectingAI = $0 } }
+        )) {
+            // One pushed page for both steps: a second push from here sent the full tour back to the claim.
+            Group {
+                if progress.aiConnected {
+                    ClaimFlow(animate: animate, startClaimed: true, done: done, skip: skip, onFinish: onFinish,
+                              session: session, onOpenBot: onOpenBot, onClaim: onClaim, toolPicks: toolPicks,
+                              progress: progress, pushedNaming: true, more: more, events: events)
+                        .transition(.push(from: .trailing))
+                } else if let team = progress.team, let claimed = progress.runtime, let deviceId = claimed.local?.deviceId {
+                    ConnectAIStep(team: team, deviceId: deviceId, free: claimed, onContinue: { connected in
+                        // The free OpenCode is not a connected subscription.
+                        if connected.provider == .opencode { events?.skipped(.connectAI) } else { events?.completed(.connectAI) }
+                        events?.viewed(.createBot)
+                        progress.runtime = connected
+                        withAnimation(animate ? .easeInOut(duration: 0.35) : nil) { progress.aiConnected = true }
+                    })
+                    .transition(.push(from: .trailing))
+                }
+            }
+            .modifier(TourChrome(more: { more ?? AnyView(EmptyView()) }))
+            // The computer is already claimed, so there is nothing to go back to. This also turns off swipe back.
+            .navigationBarBackButtonHidden(true)
+        }
+        #endif
         // A Box can stay listed as starting for good, which never fails the claim: a minute in,
         // Continue goes into the app instead of leaving the screen waiting on it.
         .task(id: starting) {
@@ -1369,8 +1475,13 @@ private struct ClaimFlow: View {
         return claimed ? "Continue" : "Claim my computer"
     }
 
-    /// The skip row stays in the layout. It comes back after the computer fails to appear.
-    private var showSkip: Bool { !claimed || claimError != nil }
+    /// The skip row stays in the layout. It comes back when the computer or the first Bot fails.
+    private var showSkip: Bool {
+        FreeComputerClaim.canSkip(claimed: claimed, claimFailed: claimError != nil, createFailed: createError != nil)
+    }
+
+    /// While naming the Bot the computer is already theirs, so leaving is only skipping the Bot.
+    private var skipTitle: LocalizedStringKey { naming ? "Skip" : "I’ll use my own computer" }
 
     /// Shown with the buttons when the status line is not on screen.
     private var actionError: String? {
@@ -1386,19 +1497,33 @@ private struct ClaimFlow: View {
             guard claimError == nil else { return }
             // Still starting: into the app, and the computer keeps starting there.
             if slow && !ready { leave(); return }
-            picking?.cancel()
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
-                leaving = false
-                slapped = true
-                peel = 0
-                naming = true
+            events?.completed(.claim)
+            // Required, with no skip: an account with a session connects an AI subscription first.
+            if session?.token != nil && !progress.aiConnected {
+                events?.viewed(.connectAI)
+                progress.connectingAI = true
+                return
             }
+            events?.viewed(.createBot)
+            startNaming()
         } else { claim() }
+    }
+
+    private func startNaming() {
+        progress.naming = true
+        picking?.cancel()
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
+            leaving = false
+            slapped = true
+            peel = 0
+            naming = true
+        }
     }
 
     /// Skip never creates a workspace or a Bot.
     private func leave() {
         provisionTask?.cancel()
+        events?.left(naming: naming)
         skip()
     }
 
@@ -1452,8 +1577,7 @@ private struct ClaimFlow: View {
         .frame(height: height)
     }
 
-    private var selectedAvatar: String { face.isEmpty ? "14-napoleon" : face }
-    private var suggestedName: String { Self.defaultName(selectedAvatar) }
+    private var suggestedName: String { Self.defaultName(face.isEmpty ? "14-napoleon" : face) }
 
     private var nameField: some View {
         TextField("Name your Bot", text: $name, prompt: Text(verbatim: suggestedName).foregroundStyle(Theme.muted))
@@ -1492,7 +1616,7 @@ private struct ClaimFlow: View {
         ScrollView(.horizontal, showsIndicators: false) {
             // Sized so the last column on screen is cut in half, which shows the row scrolls.
             LazyHGrid(rows: [GridItem(.fixed(56)), GridItem(.fixed(56))], spacing: 12) {
-                ForEach(Self.faces, id: \.self) { name in
+                ForEach(faces, id: \.self) { name in
                     Button { pick(name) } label: {
                         BotFace(face: name, size: 50)
                             .padding(3)
@@ -1538,6 +1662,7 @@ private struct ClaimFlow: View {
         guard newFace != face else { return }
         picking?.cancel()
         face = newFace
+        progress.face = newFace
         guard !naming else { return }
         picking = Task { @MainActor in
             if !displayedSticker.isEmpty && slapped {
@@ -1566,6 +1691,7 @@ private struct ClaimFlow: View {
         name = ""
         claimError = nil
         if let token = session?.token {
+            onClaim()
             provisionTask = Task { await startComputer(token: token) }
         }
         Task {
@@ -1578,7 +1704,7 @@ private struct ClaimFlow: View {
                 (0.4, .easeOut(duration: 0.3), {
                     if session?.token == nil {
                         ready = true
-                        if face.isEmpty, let any = Self.faces.randomElement() { pick(any) }
+                        if face.isEmpty, let any = faces.randomElement() { pick(any) }
                     } else {
                         animationDone = true
                         revealIfReady()
@@ -1609,7 +1735,8 @@ private struct ClaimFlow: View {
         guard animationDone, runtime != nil, claimError == nil, !ready else { return }
         withAnimation(.easeOut(duration: 0.3)) {
             ready = true
-            if face.isEmpty, let any = Self.faces.randomElement() { pick(any) }
+            progress.ready = true
+            if face.isEmpty, let any = faces.randomElement() { pick(any) }
         }
     }
 
@@ -1620,7 +1747,23 @@ private struct ClaimFlow: View {
             let team = try await resolveTeam(token: token)
             guard !Task.isCancelled else { return }
             teamId = team.id
+            self.team = team
+            progress.teamId = team.id
+            progress.team = team
+            progress.pickable = try await pickableFaces(token: token, teamId: team.id)
+            // A face picked while the list was read may be one the backend would refuse.
+            if !face.isEmpty, !faces.contains(face) {
+                if let open = faces.randomElement() {
+                    pick(open)
+                } else {
+                    picking?.cancel()
+                    face = ""
+                    progress.face = ""
+                    displayedSticker = ""
+                }
+            }
             runtime = try await waitForOpenCode(token: token, teamId: team.id)
+            progress.runtime = runtime
             guard !Task.isCancelled else { return }
             revealIfReady()
         } catch is CancellationError {
@@ -1630,17 +1773,31 @@ private struct ClaimFlow: View {
         } catch {
             guard !Task.isCancelled else { return }
             claimError = error.localizedDescription
+            events?.failed(.claim, error is ClaimFailure ? .noComputer : .init(error))
         }
     }
 
     private func resolveTeam(token: String) async throws -> Team {
         let teams = try await NuphosAPI.teams(token: token)
-        if let owned = teams.first(where: { $0.isOwner == true }) { return owned }
+        if let owned = MobileOnboardingGate.claimedTeam(in: teams) { return owned }
         let created: WorkspaceAPI.TeamEnvelope = try await WorkspaceAPI.request(
             "teams", token: token, method: "POST",
             body: .object(["name": .string("My workspace")])
         )
         return created.team
+    }
+
+    /// Read up to three times, a second apart. Still unread, none is offered: any of them could be one the backend refuses.
+    private func pickableFaces(token: String, teamId: String) async throws -> Set<String> {
+        for attempt in 1...3 {
+            do {
+                return try await AgentChatAPI.botFaces(token: token, teamId: teamId)
+            } catch {
+                try Task.checkCancellation()
+                if attempt < 3 { try await Task.sleep(for: .seconds(1)) }
+            }
+        }
+        return []
     }
 
     /// Polls until OpenCode on this workspace's Box can be selected. About three minutes
@@ -1681,7 +1838,7 @@ private struct ClaimFlow: View {
         let title = input.isEmpty ? suggestedName : input
         guard let token = session?.token else { name = title; created = true; return }
         guard !creating, !created, let teamId, let runtime else { return }
-        let avatar = selectedAvatar
+        let avatar = face.isEmpty ? nil : face
         let selected = Set(toolPicks.split(separator: ",").map(String.init))
         let connectors = Array(selected)
         creating = true
@@ -1694,12 +1851,17 @@ private struct ClaimFlow: View {
                     connectors: connectors
                 )
                 try Task.checkCancellation()
+                if session?.token == token {
+                    events?.completed(.createBot)
+                    events?.finished()
+                }
                 onOpenBot(target)
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
                 createError = error.localizedDescription
+                if session?.token == token { events?.failed(.createBot, .init(error)) }
             }
         }
     }

@@ -6,6 +6,7 @@ import {
   registerCloudflareAccountRoutes,
   registerCloudflareAdminRoutes,
 } from '@/routes/cloudflare-accounts/account'
+import { createRouter } from '@/routes/registry/router'
 
 import { bindingAccessPrincipals } from './binding-access'
 import { requireCloudflareMemberAccess } from './providers'
@@ -17,6 +18,7 @@ type Caller = {
   role?: 'ADMINISTRATOR' | 'EDITOR'
   userId: string
   conversationAgent?: AgentRef
+  conversationMayUseShared?: boolean
 }
 
 function app(memberAllowList: string[] | undefined, caller: Caller) {
@@ -31,6 +33,9 @@ function app(memberAllowList: string[] | undefined, caller: Caller) {
         caller.conversationAgent,
       )
     }
+    if (caller.conversationMayUseShared !== undefined) {
+      c.set('conversationMayUseShared', caller.conversationMayUseShared)
+    }
     c.set('cloudflareAccountId', 'a'.repeat(32))
     c.set('cloudflareAccountName', 'Acme')
     c.set('cloudflareBinding', {
@@ -39,9 +44,11 @@ function app(memberAllowList: string[] | undefined, caller: Caller) {
     } as never)
     await next()
   })
-  registerCloudflareAdminRoutes(scoped)
-  scoped.use('*', requireCloudflareMemberAccess())
-  registerCloudflareAccountRoutes(scoped)
+  const router = createRouter('/teams/:teamId/cloudflare-accounts/:accountId', scoped)
+
+  registerCloudflareAdminRoutes(router)
+  router.use(requireCloudflareMemberAccess())
+  registerCloudflareAccountRoutes(router)
 
   return scoped.onError(errorHandler)
 }
@@ -86,26 +93,42 @@ describe('Cloudflare binding member list', () => {
     }
 
     expect((await app(['u1'], caller).request('/credentials')).status).toBe(403)
-    expect((await app(['u1', 'u2'], caller).request('/credentials')).status).toBe(200)
+    expect((await app(['u1', 'u2'], caller).request('/credentials')).status).toBe(403)
   })
 
-  test('lets an admin who is not on the list read the list', async () => {
+  test("serves a shared binding only while the conversation owner's role allows it", async () => {
+    const caller = {
+      userId: 'u1',
+      conversationAgent: { userId: 'u1', sessionId: 's', conversationOwnerUserId: 'u2' },
+    }
+    const status = async (conversationMayUseShared?: boolean) =>
+      (await app(['*'], { ...caller, conversationMayUseShared }).request('/credentials')).status
+
+    expect(await status(true)).toBe(200)
+    expect(await status(false)).toBe(403)
+    // No answer about the owner's role counts as a refusal.
+    expect(await status()).toBe(403)
+  })
+
+  test("hides another member's personal binding from an admin", async () => {
     const response = await app(['u1'], { role: 'ADMINISTRATOR', userId: 'admin' }).request(
       '/access',
     )
 
+    expect(response.status).toBe(403)
+  })
+
+  test('shows every member an older list of chosen members as shared', async () => {
+    const response = await app(['u1', 'u2'], { userId: 'u3' }).request('/access')
+
     expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ memberAllowList: ['u1'] })
+    expect(await response.json()).toMatchObject({ memberAllowList: ['*'] })
   })
 
-  test("keeps the list itself from editors who don't own the binding", async () => {
-    expect((await app(['u1', 'u2'], { userId: 'u2' }).request('/access')).status).toBe(403)
-  })
-
-  test('lets an admin off the list use a binding shared with specific people', async () => {
-    const admin = { role: 'ADMINISTRATOR' as const, userId: 'admin' }
-
-    expect((await app(['u1', 'u2'], admin).request('/credentials')).status).toBe(200)
+  test('lets no one use an older list of several members with no owner', async () => {
+    for (const userId of ['u1', 'u2', 'u3']) {
+      expect((await app(['u1', 'u2'], { userId }).request('/credentials')).status).toBe(403)
+    }
   })
 
   test("refuses an admin another member's private binding", async () => {
@@ -114,13 +137,13 @@ describe('Cloudflare binding member list', () => {
     expect((await app(['u1'], admin).request('/credentials')).status).toBe(403)
   })
 
-  test('gives a conversation token no admin exception', async () => {
+  test("gives an admin's conversation token no way into another member's private binding", async () => {
     const caller = {
       role: 'ADMINISTRATOR' as const,
       userId: 'admin',
       conversationAgent: { userId: 'admin', sessionId: 's' },
     }
 
-    expect((await app(['u1', 'u2'], caller).request('/credentials')).status).toBe(403)
+    expect((await app(['u1'], caller).request('/credentials')).status).toBe(403)
   })
 })

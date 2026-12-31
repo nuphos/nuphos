@@ -45,16 +45,25 @@ const agents = (count: number) =>
     (_, i) =>
       ({
         id: `rt-${String(i)}`,
-        kind: 'managed',
+        kind: 'development',
         provider: PROVIDERS[i % PROVIDERS.length],
         label: `Runtime ${String(i)}`,
       }) as RuntimeInstance,
   )
 
 /** The card's agents row for `count` runtimes, and the ids its rows were asked to open. */
-async function deskAgents(count: number, { canAdd, ask }: { canAdd: boolean; ask?: string }) {
+async function deskAgents(
+  count: number,
+  {
+    canAdd = true,
+    dim = false,
+    local = [],
+  }: { canAdd?: boolean; dim?: boolean; local?: Partial<RuntimeInstance['local']>[] } = {},
+) {
   const container = document.createElement('div')
   const selected: string[] = []
+  /** What had focus as each runtime was opened: the panel gives focus back to it. */
+  const focused: (Element | null)[] = []
 
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -63,76 +72,107 @@ async function deskAgents(count: number, { canAdd, ask }: { canAdd: boolean; ask
     root.render(
       createElement(DeskAgents, {
         device: { deviceId: 'demo', label: 'Studio' } as AgentDevice,
-        agents: agents(count),
+        agents: agents(count).map((agent, i) =>
+          local[i] ? ({ ...agent, local: local[i] } as RuntimeInstance) : agent,
+        ),
         starting: false,
         away: false,
-        dim: false,
+        dim,
         busy: false,
         here: false,
-        onSelect: (id: string) => selected.push(id),
+        onSelect: (id: string) => {
+          selected.push(id)
+          focused.push(document.activeElement)
+        },
         onAdd: () => {},
         canAdd,
-        ask,
       }),
     )
   })
-  const cells = [...container.querySelectorAll('ul.desk-agents > li')]
-  const more = container.querySelector('button[aria-label$="more"]')
+  const list = container.querySelector('button.desk-runtimes')
 
   return {
     selected,
-    // The note is a line of its own, not a cell.
-    cells: cells.filter((cell) => !cell.classList.contains('desk-note')),
-    note: cells.find((cell) => cell.classList.contains('desk-note'))?.textContent,
-    more: more?.textContent,
-    // The rows of the +N menu only, not of the + menu beside it.
-    rows: [...(more?.closest('li')?.querySelectorAll('[data-item]') ?? [])] as HTMLElement[],
+    focused,
+    list,
+    name: list?.textContent,
+    label: list?.getAttribute('aria-label'),
+    marked: Boolean(list?.querySelector('.desk-runtimes-attention')),
+    // The rows of the runtimes menu only, not of the + menu beside it.
+    rows: [...(list?.closest('li')?.querySelectorAll('[data-item]') ?? [])] as HTMLElement[],
     unmount: () => act(() => root.unmount()),
   }
 }
 
-// Two rows of three cells fit the 140px card beside a box; + takes one when it shows.
-for (const [count, canAdd, more] of [
-  [6, true, '+2'],
-  [7, true, '+3'],
-  [6, false, undefined],
-  [7, false, '+2'],
+for (const [count, name] of [
+  [1, '1 runtime'],
+  [4, '4 runtimes'],
+  [14, '14 runtimes'],
 ] as const)
-  test(`${String(count)} runtimes ${canAdd ? 'with' : 'without'} + stay within two rows`, async () => {
-    const row = await deskAgents(count, { canAdd })
+  test(`${name}: one button lists every one by name`, async () => {
+    const row = await deskAgents(count, { canAdd: true })
 
     try {
-      assert.ok(row.cells.length <= 6, `${String(row.cells.length)} cells do not fit two rows`)
-      assert.equal(row.more, more)
-      if (!more) return
-      const hidden = Number(more.slice(1))
-
-      assert.equal(row.rows.length, hidden, 'The menu lists every runtime the row hides')
-      await act(async () => row.rows.at(-1)?.click())
-      assert.deepEqual(row.selected, [`rt-${String(count - 1)}`])
+      assert.equal(row.name, name)
+      assert.deepEqual(
+        row.rows.map((item) => item.textContent).toSorted(),
+        agents(count)
+          .map((agent) => agent.label)
+          .toSorted(),
+      )
+      await act(async () => row.rows[0]?.click())
+      assert.deepEqual(row.selected, ['rt-0'])
     } finally {
       await row.unmount()
     }
   })
 
-test('five runtimes with + still show every tile', async () => {
-  const row = await deskAgents(5, { canAdd: true })
+for (const [what, local] of [
+  ['signed out', { online: true, signedIn: false }],
+  ['unavailable', { online: false }],
+] as const)
+  test(`a ${what} runtime on a running computer marks the closed button, and its name says so`, async () => {
+    const row = await deskAgents(3, { local: [{ online: true, signedIn: true }, local] })
+
+    try {
+      assert.equal(row.label, '3 runtimes · Studio · Needs attention')
+      assert.ok(row.marked)
+    } finally {
+      await row.unmount()
+    }
+  })
+
+test('nothing to attend to leaves the button plain, as does a computer that is not running', async () => {
+  for (const options of [{}, { dim: true, local: [{ online: false }] }]) {
+    const row = await deskAgents(3, options)
+
+    try {
+      assert.equal(row.label, '3 runtimes · Studio')
+      assert.ok(!row.marked)
+    } finally {
+      await row.unmount()
+    }
+  }
+})
+
+test('a runtime opened from the list leaves focus on the button, which outlives the menu', async () => {
+  const row = await deskAgents(3)
 
   try {
-    assert.equal(row.cells.length, 6)
-    assert.equal(row.more, undefined)
+    row.rows[1]!.focus()
+    await act(async () => row.rows[1]!.click())
+    assert.equal(row.focused.length, 1)
+    assert.ok(row.focused[0] === row.list)
   } finally {
     await row.unmount()
   }
 })
 
-test('someone who only uses the computer keeps two rows of cells and whom to ask', async () => {
-  const row = await deskAgents(7, { canAdd: false, ask: 'Ask alice@demo.test' })
+test('a computer without runtimes shows no list, only +', async () => {
+  const row = await deskAgents(0, { canAdd: true })
 
   try {
-    assert.ok(row.cells.length <= 6, `${String(row.cells.length)} cells do not fit two rows`)
-    assert.equal(row.more, '+2')
-    assert.equal(row.note, 'Ask alice@demo.test')
+    assert.equal(row.name, undefined)
   } finally {
     await row.unmount()
   }

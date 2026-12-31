@@ -20,6 +20,7 @@ import { settlePendingResets } from '@/lib/agent/devices/pending-resets'
 import { presenceChanged } from '@/lib/agent/devices/presence-alerts'
 import { wakeMissedPosts } from '@/lib/agent/channel-missed-posts'
 import { deliverWaitingAnswersOn, onDevice } from '@/lib/agent/deliver-waiting-answers'
+import { stopRevokedTurns } from '@/lib/agent/devices/revoked-turns'
 import { getAgentDevice, isActiveTeamMember } from '@/lib/agent/devices/store'
 import { recordDeviceMetricSample } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { AppError } from '@/lib/errors'
@@ -27,6 +28,7 @@ import { requestOrigin } from '@/lib/request-origin'
 import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { agent, stillSignedIn } from './router'
 
@@ -88,8 +90,11 @@ export function defaultDependencies(): DeviceRuntimeRouteDependencies {
       connectionChanged: (userId, deviceId, online) => {
         void noteBoxPresence(userId, deviceId, getAgentDevice)
         void presenceChanged(userId, deviceId, online).catch(() => undefined)
-        if (online) void deliverWaitingAnswersOn(onDevice(userId, deviceId))
-        else void noteBoxEviction(userId, deviceId, getAgentDevice)
+        if (!online) return void noteBoxEviction(userId, deviceId, getAgentDevice)
+        void deliverWaitingAnswersOn(onDevice(userId, deviceId))
+        void stopRevokedTurns(userId, deviceId).catch((error: unknown) => {
+          logError('agent.revoked_turns.lookup_failed', error, { device_id: deviceId }, 'warn')
+        })
       },
       // The computer stayed connected: every agent on it can run again. Not on connect, since a
       // sleeping computer's dark wake drops again before its agents could answer.
@@ -170,7 +175,7 @@ export function runtimeTunnelEvents(
 export function createDeviceRuntimeRoutes(
   deps: DeviceRuntimeRouteDependencies = defaultDependencies(),
 ) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
   // A Box is no one's own computer: only its host, signed in with the Box's own device
   // credential (which the router admits on this tunnel alone), reaches its row here.
@@ -186,7 +191,7 @@ export function createDeviceRuntimeRoutes(
   }
 
   // Connecting only makes the computer reachable; only its owner can open streams on it.
-  routes.get('/devices/:deviceId/runtime-tunnel', zv('param', deviceParam), async (c) => {
+  routes.handle('agent.devices.runtimeTunnel.list', zv('param', deviceParam), async (c) => {
     const userId = c.get('userId')
     const { deviceId } = c.req.valid('param')
 
@@ -194,8 +199,12 @@ export function createDeviceRuntimeRoutes(
     if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
       throw new AppError(426, 'upgrade_required', 'Connect with a WebSocket')
     // An app that was taken over asks back with ?reclaim=1; it gets the computer
-    // only once the connection that took it over is gone.
-    if (c.req.query('reclaim') === '1' && (await deps.holder.presence.get(userId, deviceId)))
+    // only once the connection that took it over is gone. A failed read cannot tell
+    // that it is, so the request fails and the app asks again.
+    if (
+      c.req.query('reclaim') === '1' &&
+      (await deps.holder.presence.get(userId, deviceId, { orThrow: true }))
+    )
       throw new AppError(409, 'device_held', 'Another connection holds this computer')
 
     const from = requestOrigin(c)
@@ -224,8 +233,8 @@ export function createDeviceRuntimeRoutes(
     )
   })
 
-  routes.get(
-    '/devices/:deviceId/runtime-activity',
+  routes.handle(
+    'agent.devices.runtimeActivity.list',
     zv('param', deviceParam),
     zv('query', activityQuery),
     async (c) => {
@@ -264,7 +273,7 @@ export function createDeviceRuntimeRoutes(
     },
   )
 
-  return routes
+  return routes.mount()
 }
 
 agent.route('/', createDeviceRuntimeRoutes())

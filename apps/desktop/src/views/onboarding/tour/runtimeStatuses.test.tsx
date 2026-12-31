@@ -13,6 +13,7 @@ const ENGLISH: Record<LocalAgentStatus, string> = {
   ready: 'Signed in and ready to use',
   checking: 'Checking installation and sign-in…',
   'signed-out': 'Sign in to use your subscription',
+  unknown: 'Could not tell if it is signed in',
   missing: 'Install this runtime to get started',
   found: 'Installed. Development builds don’t check sign-in.',
   unavailable: 'Local runtime detection is unavailable',

@@ -5,92 +5,178 @@ import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
 let allowList = ['owner']
+let ownerUserId: string | undefined = 'owner'
+let me = 'viewer'
+const saved: unknown[] = []
 
 mock.module('../api', () => ({
   api: {
-    atlasListTeamMembers: async () => [
-      { id: 'owner', name: 'Alex', email: 'alex@example.com' },
-      { id: 'viewer', name: 'Sam', email: 'sam@example.com' },
-    ],
-    atlasGetAwsAccountAccess: async () => ({ ownerUserId: 'owner', memberAllowList: allowList }),
+    atlasGetAwsAccountAccess: async () => ({ ownerUserId, memberAllowList: allowList }),
+    atlasUpdateAwsAccountAccess: async (_team: string, _id: string, input: unknown) => {
+      saved.push(input)
+
+      return { ownerUserId: 'owner', ...(input as object) }
+    },
   },
 }))
-mock.module('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'viewer' }) }))
-mock.module('../hooks/useTeamRole', () => ({ useTeamRole: () => 'MEMBER' }))
+mock.module('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: me }) }))
 mock.module('./ui/toast', () => ({ toast: { apiError: () => {} } }))
+// The real dialog portals out of the container; this keeps it inline.
+mock.module('./ConfirmDialog', () => ({
+  ConfirmDialog: (props: {
+    open: boolean
+    title: string
+    description: string
+    confirmLabel: string
+    onConfirm: () => Promise<void>
+  }) =>
+    props.open
+      ? createElement(
+          'div',
+          { role: 'alertdialog' },
+          createElement('h3', null, props.title),
+          createElement('p', null, props.description),
+          createElement('button', { onClick: () => void props.onConfirm() }, props.confirmLabel),
+        )
+      : null,
+}))
 
 const { BindingAccessSection } = await import('./BindingAccess')
 
-for (const [name, list, hint, absent] of [
-  [
-    'private',
-    ['owner'],
-    'Only its owner can change who may use it.',
-    'Once it is shared, only team administrators can change who may use it.',
-  ],
-  [
-    'shared with everyone',
-    ['*'],
-    'Once it is shared, only team administrators can change who may use it.',
-    'Only its owner can change who may use it.',
-  ],
-  [
-    'shared with specific members',
-    ['owner', 'viewer'],
-    'Once it is shared, only team administrators can change who may use it.',
-    'Only its owner can change who may use it.',
-  ],
+/** Renders the AWS role's access section and hands its container to `check`. */
+async function withSection(check: (container: HTMLElement) => Promise<void> | void) {
+  const dom = new Window()
+
+  for (const [key, value] of Object.entries({
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    getComputedStyle: dom.getComputedStyle.bind(dom),
+    requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
+    cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  try {
+    await act(async () => {
+      root.render(
+        createElement(BindingAccessSection, {
+          teamId: 'team',
+          provider: 'aws',
+          resourceId: 'account',
+          secondaryId: 'role',
+        }),
+      )
+    })
+    await check(container as unknown as HTMLElement)
+  } finally {
+    await act(async () => root.unmount())
+    await dom.happyDOM.close()
+  }
+}
+
+function buttons(container: HTMLElement) {
+  return [...container.querySelectorAll('button')].map((button) => button.textContent)
+}
+
+function click(container: HTMLElement, label: string, scope = 'section') {
+  const button = [...container.querySelectorAll(`${scope} button`)].find(
+    (item) => item.textContent === label,
+  ) as HTMLButtonElement | undefined
+
+  assert.ok(button, `No ${label} button in ${buttons(container).join(', ')}`)
+
+  return act(async () => button.click())
+}
+
+const SHARED_LINE =
+  'Everyone in the team except Viewers can use this role, including from their Bots and tasks.'
+
+for (const [who, userId] of [
+  ['another member', 'viewer'],
+  ['an admin', 'admin'],
 ] as const) {
-  test(`a non-owner member sees the correct hint for a binding ${name}`, async () => {
-    allowList = [...list]
-    const dom = new Window()
+  test(`${who} sees nothing of someone else's personal connector`, async () => {
+    allowList = ['owner']
+    me = userId
+    await withSection((container) => {
+      assert.equal(container.textContent, '')
+    })
+  })
 
-    for (const [key, value] of Object.entries({
-      window: dom,
-      document: dom.document,
-      HTMLElement: dom.HTMLElement,
-      Element: dom.Element,
-      Node: dom.Node,
-      getComputedStyle: dom.getComputedStyle.bind(dom),
-      requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
-      cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),
-      IS_REACT_ACT_ENVIRONMENT: true,
-    }))
-      Object.defineProperty(globalThis, key, { configurable: true, value })
-    const { createRoot } = await import('react-dom/client')
-    const container = dom.document.createElement('div')
-
-    dom.document.body.append(container)
-    const root = createRoot(container as unknown as HTMLElement)
-
-    try {
-      await act(async () => {
-        root.render(
-          createElement(BindingAccessSection, {
-            teamId: 'team',
-            provider: 'aws',
-            resourceId: 'account',
-            secondaryId: 'role',
-          }),
-        )
-      })
-      assert.ok(
-        container.textContent.includes(hint),
-        `Expected ${hint}; received ${container.textContent}`,
-      )
-      assert.ok(!container.textContent.includes(absent))
-      assert.equal(
-        container.querySelector('[aria-disabled]')?.getAttribute('aria-disabled'),
-        'true',
-      )
-      const save = [...container.querySelectorAll('button')].find(
-        (button) => button.textContent === 'Save access',
-      )
-
-      assert.equal(save?.disabled, true)
-    } finally {
-      await act(async () => root.unmount())
-      await dom.happyDOM.close()
-    }
+  test(`${who} sees only the shared line of someone else's shared connector`, async () => {
+    allowList = ['*']
+    me = userId
+    await withSection((container) => {
+      assert.equal(container.textContent, `Connector typeShared connector${SHARED_LINE}`)
+      assert.deepEqual(buttons(container), [])
+    })
   })
 }
+
+test('an older list of chosen members reads as a shared connector', async () => {
+  allowList = ['owner', 'viewer']
+  me = 'viewer'
+  await withSection((container) => {
+    assert.ok(container.textContent.includes(SHARED_LINE), container.textContent)
+    assert.deepEqual(buttons(container), [])
+  })
+  me = 'owner'
+  await withSection((container) => {
+    assert.deepEqual(buttons(container), ['Switch to personal connector'])
+  })
+})
+
+test('the owner switches a personal connector to shared after confirming', async () => {
+  allowList = ['owner']
+  me = 'owner'
+  saved.length = 0
+  await withSection(async (container) => {
+    assert.ok(container.textContent.includes('Only you can use this role'))
+    assert.deepEqual(buttons(container), ['Switch to shared connector'])
+    await click(container, 'Switch to shared connector')
+    assert.deepEqual(saved, [])
+    assert.ok(container.textContent.includes('Switch to shared connector?'), container.textContent)
+    await click(container, 'Switch to shared connector', '[role="alertdialog"]')
+    assert.deepEqual(saved, [{ memberAllowList: ['*'] }])
+    assert.ok(container.textContent.includes('Shared connector'), container.textContent)
+    assert.equal(container.querySelector('[role="alertdialog"]'), null)
+  })
+})
+
+test('the owner switches their shared connector back to personal after confirming', async () => {
+  allowList = ['*']
+  me = 'owner'
+  saved.length = 0
+  await withSection(async (container) => {
+    await click(container, 'Switch to personal connector')
+    assert.ok(
+      container.textContent.includes('Only you will be able to use this role'),
+      container.textContent,
+    )
+    await click(container, 'Switch to personal connector', '[role="alertdialog"]')
+    assert.deepEqual(saved, [{ memberAllowList: ['owner'] }])
+    assert.ok(container.textContent.includes('Personal connector'), container.textContent)
+  })
+})
+
+test("an emptied list with no owner is no one's, so not even an admin sees it", async () => {
+  allowList = []
+  ownerUserId = undefined
+  me = 'admin'
+  try {
+    await withSection((container) => {
+      assert.equal(container.textContent, '')
+    })
+  } finally {
+    ownerUserId = 'owner'
+  }
+})

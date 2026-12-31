@@ -2,6 +2,11 @@
 
 SwiftUI client for api.nuphos.ai. Open `nuphos-ios.xcodeproj` in Xcode 26.2 or later.
 
+The build also needs Go, at the version in `../android/rtcview/go.mod`: the app's first build phase binds the
+desktop's WebRTC viewer there into `Rtcview.framework` with gomobile (`scripts/bind-rtcview.sh`), as the
+Android app does. An older Go downloads that version on the first build (Go's toolchain switching), so that
+build needs the network. Without the framework (visionOS) the desktop stays on its WebSocket.
+
 ## Apple Watch
 
 The iPhone target embeds the [watchOS companion](WatchDevelopment/README.md). On iPhone, open Account → Apple Watch to enable sync. Choose the conversation on the paired watch.
@@ -50,6 +55,8 @@ After installing a Debug simulator build, run:
 ```sh
 bash tests/scroll-simulator.sh booted
 ```
+
+CI runs it too, after the iOS UI tests (`.github/workflows/ios-ui.yml`).
 
 This opens an offline fixture with long Markdown answers and tests initial
 positioning, a new send, streaming growth, unchanged snapshots, and returning
@@ -138,11 +145,28 @@ text, attachment names/content, access tokens or backend URLs are recorded.
 - `login` / `logout`: fresh sign-in completion / sign-out (restore is not login).
 - `team_switched`, `agent_message_sent`, `agent_message_queued`,
   `agent_chat_started`, `agent_plan_approved`, `agent_plan_rejected`.
+- `onboarding_step_viewed`, `onboarding_step_completed`, `onboarding_step_skipped`,
+  `onboarding_step_failed`: the steps between sign-in and the first Bot. `step` is
+  `ai_consent`, `bots`, `computer`, `tools`, `notifications`, `claim`, `connect_ai`
+  or `create_bot`.
+  A view counts once per run of the consent page or the tour. Skipping covers Not
+  now, Skip, Later, the person's own computer, continuing while the computer
+  still starts (`claim`), and leaving after the first Bot failed (`create_bot`).
+  Failures add `reason`: `no_computer`, `network`, `unauthorized`
+  (401, a fresh sign-in or code is needed, or any 403 on a `NuphosAPI` read),
+  `rejected` (any other 4xx), `server_error` (5xx), `invalid_response` or `other`.
+- `onboarding_completed`: the first Bot is created.
 
 All events carry `platform` (`ios` on iPhone/iPad) and `client=nuphos-ios`;
 the SDK supplies app version/build and OS properties. Team-specific events
 carry explicit `team_id`. A send event means dispatch intent, not a completed
 agent response. A steering send is recorded only after the server accepts it.
+
+Onboarding events never carry Bot names, faces, picked tools, workspace names or
+error text. `ai_consent` is also shown to an existing account when the notice
+changes or after it withdraws permission, so start a new-account funnel at `bots`.
+Reopening an unfinished claim is a new run that starts at `claim`.
+A step can be skipped or fail more than once, so count persons, not events.
 
 For iOS DAU, count unique persons per day for `$screen`, filtered to
 `platform=ios`. The existing PostHog DAU insight is

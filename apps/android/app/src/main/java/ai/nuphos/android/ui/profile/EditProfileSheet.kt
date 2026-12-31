@@ -1,5 +1,20 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.InsetActionRow
+import ai.nuphos.android.ui.components.InsetTextFieldRow
+import ai.nuphos.android.ui.components.InsetDivider
+import ai.nuphos.android.ui.components.InsetSectionDefaults
+import ai.nuphos.android.ui.components.InsetSection
+import ai.nuphos.android.ui.theme.IosText
+import ai.nuphos.android.ui.theme.IosColor
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.clickable
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosCloseButton
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -58,9 +73,9 @@ fun EditProfileSheet(user: NuphosUser, onDismiss: () -> Unit) {
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) setAvatar(uri) }
 
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() },
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background) {
+        containerColor = MaterialTheme.colorScheme.background, dragHandle = null) {
         EditProfileForm(current, busy, error, onDismiss = onDismiss,
             onChoosePhoto = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onRemovePhoto = { setAvatar(null) }, onSave = { newName, newUsername, _ ->
@@ -87,31 +102,49 @@ internal fun EditProfileForm(user: NuphosUser, busy: Boolean, error: String?,
     var name by rememberSaveable(user.id) { mutableStateOf(user.name) }
     var username by rememberSaveable(user.id) { mutableStateOf(user.username) }
     Column(Modifier.fillMaxWidth().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) }
-            Text(stringResource(R.string.profile_edit_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-            TextButton(onClick = { if (!busy) onSave(name, username, user.avatarURL) },
-                enabled = !busy && profileValidationError(name, username) == null) { Text(if (busy) stringResource(R.string.profile_edit_saving) else stringResource(R.string.profile_edit_save)) }
-        }
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.profile_edit_section), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                NuphosAvatar(user, size = 56.dp)
-                TextButton(onClick = onChoosePhoto, enabled = !busy) {
-                    Text(if (user.avatar == null) stringResource(R.string.profile_edit_choose_photo) else stringResource(R.string.profile_edit_change_photo))
-                }
-                if (user.avatar != null) TextButton(onClick = onRemovePhoto, enabled = !busy) { Text(stringResource(R.string.profile_edit_remove_photo)) }
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { NuphosSheetHeader(
+            title = stringResource(R.string.profile_edit_title),
+            leading = { NuphosCloseButton(onClick = ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), contentDescription = stringResource(R.string.cancel), enabled = !busy) },
+            actions = {
+                NuphosSheetTextAction(
+                    if (busy) stringResource(R.string.profile_edit_saving) else stringResource(R.string.profile_edit_save),
+                    { if (!busy) onSave(name, username, user.avatarURL) },
+                    enabled = !busy && profileValidationError(name, username) == null, emphasized = true,
+                )
+            },
+        ) }) {
+            Column(Modifier.fillMaxWidth()) {
+Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).nuphosSheetTopInset()
+            .padding(start = InsetSectionDefaults.Margin, end = InsetSectionDefaults.Margin, top = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(InsetSectionDefaults.SectionSpacing)) {
+            InsetSection(header = stringResource(R.string.profile_edit_section)) {
+                InsetTextFieldRow(name, { name = it }, stringResource(R.string.profile_name), enabled = !busy)
+                InsetDivider()
+                InsetTextFieldRow(username, { username = it }, stringResource(R.string.profile_username), enabled = !busy,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false))
             }
-            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.profile_name)) }, enabled = !busy, shape = NuphosRadius.button, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(username, { username = it }, label = { Text(stringResource(R.string.profile_username)) }, enabled = !busy, shape = NuphosRadius.button, modifier = Modifier.fillMaxWidth())
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            InsetSection(footer = stringResource(R.string.profile_edit_photo_footer)) {
+                Row(Modifier.fillMaxWidth().clickable(enabled = !busy, role = Role.Button, onClick = onChoosePhoto)
+                    .padding(horizontal = InsetSectionDefaults.Inset, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    NuphosAvatar(user, size = 56.dp)
+                    Text(if (user.avatar == null) stringResource(R.string.profile_edit_choose_photo) else stringResource(R.string.profile_edit_change_photo),
+                        style = IosText.body, color = IosColor.link)
+                }
+                if (user.avatar != null) {
+                    InsetDivider()
+                    InsetActionRow(stringResource(R.string.profile_edit_remove_photo), IosColor.destructive, enabled = !busy, onClick = onRemovePhoto)
+                }
+            }
+            error?.let { Text(it, Modifier.padding(horizontal = InsetSectionDefaults.Inset), style = IosText.footnote, color = IosColor.destructive) }
+        }
+            }
         }
     }
 }
 
 /** The centered square of a picked image, at most 1024px, as JPEG. The backend re-encodes it to a 256px WebP. */
-private fun avatarJpeg(context: Context, uri: Uri): ByteArray? = runCatching {
+internal fun avatarJpeg(context: Context, uri: Uri): ByteArray? = runCatching {
     val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
         val scale = minOf(1.0, 1024.0 / minOf(info.size.width, info.size.height))
         decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))

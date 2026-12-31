@@ -1,16 +1,18 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding, isPrivateAccess } from '@/lib/byos/access'
+import { visibleZeaburBindings } from '@/lib/byos/zeabur-provider-view'
 import {
   findGrafanaInstance,
   findGithubInstallation,
   findGitlabBinding,
   findCloudflareAccount,
-  findZeaburProviderByZeaburId,
+  listZeaburProviderBindings,
 } from '@/lib/byos/account'
 import { grafanaBindingToken } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
-import { requireBindingMemberAccess } from '@/middleware/auth/binding-access'
+import { canRequestUseBinding, requireBindingMemberAccess } from '@/middleware/auth/binding-access'
 
 import type {
   CloudflareAccountVariables,
@@ -33,7 +35,7 @@ export function requireGrafanaInstance(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findGrafanaInstance(teamId, new ObjectId(instanceIdParam))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'grafana_instance_not_bound',
@@ -66,7 +68,7 @@ export function requireGithubInstallation(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findGithubInstallation(teamId, installationId)
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'github_installation_not_bound',
@@ -93,7 +95,7 @@ export function requireGitlabBinding(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findGitlabBinding(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'gitlab_binding_not_bound',
@@ -116,7 +118,13 @@ export function requireZeaburProvider(): MiddlewareHandler<{
       throw new AppError(400, 'invalid_zeabur_id', 'zeaburId is required')
     }
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await findZeaburProviderByZeaburId(teamId, zeaburId)
+    const bindings = visibleZeaburBindings(
+      await listZeaburProviderBindings(teamId),
+      zeaburId,
+      c.get('userId'),
+    )
+    // Several tokens can reach one identity; take one this request may use.
+    const binding = bindings.find((item) => canRequestUseBinding(c, item.access)) ?? bindings[0]
     const identity = binding?.identities?.find((item) => item.zeaburId === zeaburId)
 
     if (!binding || !identity) {
@@ -124,6 +132,14 @@ export function requireZeaburProvider(): MiddlewareHandler<{
         404,
         'zeabur_identity_not_bound',
         `Zeabur identity ${zeaburId} is not bound to this team`,
+      )
+    }
+    // A shared connection's role rule is applied by the route itself.
+    if (isPrivateAccess(binding.access) && !canRequestUseBinding(c, binding.access)) {
+      throw new AppError(
+        403,
+        'zeabur_provider_access_denied',
+        'You are not allowed to use this Zeabur connection',
       )
     }
     c.set('zeaburId', zeaburId)
@@ -151,7 +167,7 @@ export function requireCloudflareAccount(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findCloudflareAccount(teamId, normalizedAccountId)
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'cloudflare_account_not_bound',

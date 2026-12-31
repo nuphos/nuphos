@@ -34,4 +34,19 @@
     <string name="auto_mode">Auto Mode</string>
     <string name="bypass_permissions">Full Access</string>
     <string name="shell_desktop_trackpad">Drag to move the pointer. Tap to click, two fingers to scroll.</string>
+    <string name="nuphos_field_invalid_input">Invalid input</string>
+    <string name="whats_new_title">What\'s New</string>
+    <string name="whats_new_unread">What\'s New, new posts</string>
+    <string name="whats_new_item_new">New post</string>
+    <string name="whats_new_loading">Loading news</string>
+    <string name="whats_new_empty_title">No news yet</string>
+    <string name="whats_new_empty_message">News about Nuphos will show up here.</string>
+    <string name="whats_new_error_title">Couldn\'t load news</string>
+    <string name="whats_new_error_message">Check your connection and try again.</string>
+    <string name="whats_new_stale">Couldn\'t refresh. Showing saved news.</string>
+    <string name="article_error_title">Couldn\'t load this page</string>
+    <string name="article_open_browser">Open in browser</string>
+    <string name="home_toolbar_account_new">New posts</string>
+    <string name="attachment_ref_image">Image %1$d</string>
+    <string name="attachment_ref_video">Video %1$d</string>
 </resources>

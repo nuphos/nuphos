@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { agentSubjectId } from '@/lib/agents/identity'
-import { canPrincipalsUseAllowList } from '@/lib/byos/access'
+import { canPrincipalsUseAccess } from '@/lib/byos/access'
 import { aliyunBootstrapRegion } from '@/lib/byos/aliyun'
 import {
   aliyunHandleFor,
@@ -17,6 +17,7 @@ import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { teamByosBindings } from '@/models'
 import { agentPrincipals, getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type {
@@ -77,18 +78,21 @@ export function assertCnAgentAccess(
       `This ${providerLabel} account is not enabled for this agent session`,
     )
   }
-  if (!canPrincipalsUseAllowList(binding.access?.memberAllowList, principals)) {
+  if (!canPrincipalsUseAccess(binding.access, principals)) {
     throw new AppError(
       403,
       deniedCode,
-      `This ${providerLabel} account is not enabled for this agent session`,
+      `You are not allowed to use this ${providerLabel} account binding`,
     )
   }
 }
 
-export const cnCloudScoped = new Hono<{ Variables: AgentVars & TeamAuthVariables }>()
+export const cnCloudScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId',
+  new Hono<{ Variables: AgentVars & TeamAuthVariables }>(),
+)
 
-cnCloudScoped.get('/tencent-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.tencentAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<TencentAccountBinding>(
@@ -120,7 +124,7 @@ cnCloudScoped.get('/tencent-accounts/:accountId/credentials', async (c) => {
   })
 })
 
-cnCloudScoped.get('/aliyun-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.aliyunAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<AliyunAccountBinding>(
@@ -152,7 +156,7 @@ cnCloudScoped.get('/aliyun-accounts/:accountId/credentials', async (c) => {
   })
 })
 
-cnCloudScoped.get('/volcengine-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.volcengineAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<VolcengineAccountBinding>(
@@ -183,7 +187,7 @@ cnCloudScoped.get('/volcengine-accounts/:accountId/credentials', async (c) => {
   })
 })
 
-cnCloudScoped.get('/huawei-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.huaweiAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<HuaweiAccountBinding>(
@@ -216,7 +220,7 @@ cnCloudScoped.get('/huawei-accounts/:accountId/credentials', async (c) => {
   })
 })
 
-cnCloudScoped.get('/azure-accounts/:accountId/credentials', async (c) => {
+cnCloudScoped.handle('agentSessions.teams.azureAccounts.credentials.list', async (c) => {
   const agent = c.get('agent')
   const teamId = c.get('teamId')
   const binding = await loadCnBinding<AzureAccountBinding>(

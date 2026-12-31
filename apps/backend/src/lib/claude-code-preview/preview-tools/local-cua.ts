@@ -5,8 +5,8 @@
 // prompt asking before it touches an app becomes an approval card that parks
 // the turn like any other decision, so a cloud runtime gets the same consent as
 // a local Codex turn.
+import { deliveryOf } from './delivery-mode'
 import { createDeviceToolHandler } from './device-tool'
-import { approvedFirst } from './local-cua-approval'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 import type { DeviceTool, DeviceToolDeps } from './device-tool'
@@ -44,6 +44,7 @@ const cuaTool: DeviceTool = {
       ...(args.timeout_ms ? { timeoutMs: args.timeout_ms } : {}),
     }
   },
+  delivery: deliveryOf,
   audit: (raw) => {
     const { tool, arguments: input, code } = raw as Args
 
@@ -64,9 +65,11 @@ const definition = {
     'Start with `get_guide` (no arguments) for the workflow and tool list, then e.g. `list_apps`, `get_window_state` {pid, window_id}, `click`, `type_text`, `press_key`; `run_steps` batches several actions in one call. ' +
     "Pass `code` instead only to run JavaScript in the ChatGPT/Codex App's `cua_repl` when that App is installed there; start with `await cua.getState()`, whose result documents its API. " +
     'It needs the same access to the device as local_exec. ' +
+    'Input stays in the background by default. ' +
     'On a Mac, macOS asks the user once to grant Nuphos Screen Recording and Accessibility; an approval the user denies returns an error. ' +
     'A Nuphos too old to bundle the Cua Driver answers a `tool` call as if no code was given (usually that Computer Use is not installed) or cannot serve it at all; then ask the user to update Nuphos. ' +
-    'Prefer local_exec, a CLI, or an API when one can do the job, and your own native Computer Use tool when you have one; use this only for work that needs the GUI.',
+    'Prefer local_exec, a CLI, or an API when one can do the job, and your own native Computer Use tool when you have one; use this only for work that needs the GUI. ' +
+    "When the GUI stops at a sign-in, QR code or human check only the user can do, raise request_user_decision with category computer and this call's device, not report_task: the card lets them take over from wherever they are.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -100,10 +103,7 @@ export function createLocalCuaHandler(ctx: PreviewToolContext, deps?: LocalCuaDe
   return createDeviceToolHandler(ctx, cuaTool, deps)
 }
 
-export const localCuaToolModule: PreviewToolModule = approvedFirst(
-  {
-    definitions: [definition],
-    handlers: (ctx) => ({ local_cua: createLocalCuaHandler(ctx) }),
-  },
-  ['local_cua'],
-)
+export const localCuaToolModule: PreviewToolModule = {
+  definitions: [definition],
+  handlers: (ctx) => ({ local_cua: createLocalCuaHandler(ctx) }),
+}

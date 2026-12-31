@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto'
 import { config } from '@/config'
 import { collectSkillFiles } from '@/lib/agent/skill-store/inject'
 import { mergedSkillsFingerprint, resolveSkillsDirectory } from '@/lib/agent/skill-store/merge'
+import { refreshScope } from '@/lib/agent/skill-store/refresh'
 import { safeJoinUnder } from '@/lib/agent/skill-store/safe-path'
-import { personalSkillsScope } from '@/lib/agent/skill-store/service'
+import { botSkillsScope, personalSkillsScope } from '@/lib/agent/skill-store/service'
 import {
   getScopeCacheDir,
   getScopeSyncRevision,
@@ -115,19 +116,81 @@ export async function nativeSkillBundle(teamId: string): Promise<SkillBundle> {
 /**
  * One member's personal skills in one team, on their own. The runtime installs
  * them in the conversation's directory, beside the shared team tree rather than
- * in it, so they reach only the turns that member starts.
+ * in it, so they reach only the turns that member starts. The skills that belong to
+ * `botSessionId` come with them, and win over a personal skill of the same name.
  */
-export async function personalSkillBundle(teamId: string, userId: string): Promise<SkillBundle> {
-  const scope = personalSkillsScope(teamId, userId)
+export async function personalSkillBundle(
+  teamId: string,
+  userId: string,
+  botSessionId?: string,
+): Promise<SkillBundle> {
+  const [personal, own] = await Promise.all([
+    scopeBundle(personalSkillsScope(teamId, userId)),
+    botSessionId ? botSkillBundle(teamId, userId, botSessionId) : null,
+  ])
 
-  if (isSkillsStoreConfigured()) {
-    try {
-      await syncScope(scope)
-    } catch {
-      // Serve the last cached revision when the store is transiently unavailable.
+  // Most Bots have no skills of their own, and then hold the personal bundle as it is.
+  if (!own) return personal
+  const read = async () => {
+    const [mine, its] = [await personal.read(), await own.read()]
+    const skillOf = (file: NativeSkillFile) => file.path.split('/', 1)[0]
+    const taken = new Set(its.files.map(skillOf))
+    const files = [...mine.files.filter((file) => !taken.has(skillOf(file))), ...its.files]
+
+    return {
+      revision: both(mine.revision, its.revision),
+      files: files.toSorted((a, b) => byCodeUnit(a.path, b.path)),
     }
   }
 
+  return { revision: both(personal.revision, own.revision), read }
+}
+
+/**
+ * The skills that belong to `botSessionId`, or null when it has none. With `maxWaitMs`, the
+ * cached ones when storage takes longer than that, or null when no sync has finished yet: the
+ * cache can then hold only some of them.
+ */
+export async function botSkillBundle(
+  teamId: string,
+  userId: string,
+  botSessionId: string,
+  maxWaitMs?: number,
+): Promise<SkillBundle | null> {
+  const scope = botSkillsScope(teamId, userId, botSessionId)
+
+  await syncWithin(scope, maxWaitMs)
+  if (maxWaitMs !== undefined && isSkillsStoreConfigured()) {
+    if ((await getScopeSyncRevision(scope)) === null) return null
+  }
+  const own = await cachedBundle(scope)
+
+  return own.revision === revisionOf([]) ? null : own
+}
+
+const both = (personal: string, own: string) =>
+  createHash('sha256').update(`${personal}:${own}`).digest('hex')
+
+async function scopeBundle(scope: string): Promise<SkillBundle> {
+  await syncWithin(scope)
+
+  return cachedBundle(scope)
+}
+
+async function syncWithin(scope: string, maxWaitMs?: number): Promise<void> {
+  if (!isSkillsStoreConfigured()) return
+  try {
+    // With `maxWaitMs` the caller does not wait for a first sync either. The sync goes on
+    // after the wait, and the race also takes its later failure.
+    await (maxWaitMs === undefined
+      ? refreshScope(scope)
+      : Promise.race([syncScope(scope), Bun.sleep(maxWaitMs)]))
+  } catch {
+    // Serve the last cached revision when the store is transiently unavailable.
+  }
+}
+
+async function cachedBundle(scope: string): Promise<SkillBundle> {
   return bundleOf(
     `personal:${scope}`,
     String(await getScopeSyncRevision(scope)),

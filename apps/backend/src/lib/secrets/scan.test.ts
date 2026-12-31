@@ -1,7 +1,5 @@
-import { lintSource } from '@secretlint/core'
 import { describe, expect, test } from 'bun:test'
 
-import { NUPHOS_RULE_ID, nuphosSecretRule } from './nuphos-rule'
 import {
   findEmbeddedSecret,
   findSecrets,
@@ -11,6 +9,16 @@ import {
   redactTokenShapesSync,
   shannonEntropy,
 } from './scan'
+
+describe('findSecrets', () => {
+  test('leaves no performance marks behind', async () => {
+    const before = performance.getEntriesByType('mark').length
+
+    await findSecrets('hello')
+
+    expect(performance.getEntriesByType('mark')).toHaveLength(before)
+  })
+})
 
 describe('redactSecrets', () => {
   test('AWS access key ids', async () => {
@@ -449,6 +457,8 @@ describe('scanner regressions', () => {
     ['a dashed run', 'x-y'],
     ['JWT prefixes', 'eyJ-'],
     ['JWT prefixes before a dot', 'eyJaaaa-'],
+    ['JWT headers', 'eyJhbGciOi'],
+    ['skills token prefixes', 'nuphos-runtime-skills-v1'],
     ['unclosed PEM headers', '-----BEGIN RSA PRIVATE KEY-----\n'],
   ])(
     '1 MB of %s scans in linear time',
@@ -475,23 +485,6 @@ describe('scanner regressions', () => {
     const { redacted } = await redactSecrets(text)
 
     expect(redacted).toBe(`${'a'.repeat(31_990)} [REDACTED:github-token] tail`)
-  })
-})
-
-describe('nuphosSecretRule', () => {
-  test('reports through secretlint like any other rule', async () => {
-    const token = `nus_${randomAlnum(32)}`
-    const result = await lintSource({
-      source: { content: `t ${token}`, filePath: 'a.txt', ext: '.txt', contentType: 'text' },
-      options: {
-        config: { rules: [{ id: NUPHOS_RULE_ID, rule: nuphosSecretRule, options: {} }] },
-        noPhysicFilePath: true,
-      },
-    })
-
-    expect(result.messages.map((m) => [m.ruleId, m.range, m.data])).toEqual([
-      [NUPHOS_RULE_ID, [2, 2 + token.length], { kind: 'nuphos-token' }],
-    ])
   })
 })
 
@@ -543,6 +536,22 @@ describe('InstaBox API keys', () => {
 
   test('other ibk_ words and the other InstaBox prefixes are left alone', async () => {
     const text = 'ibk_short and ibk_ prefix docs, ssh ibssh_ and ?_token=ibp_ placeholders'
+
+    expect(await redactTokenShapes(text)).toBe(text)
+  })
+})
+
+describe('Supabase keys', () => {
+  test.each(['sbp_', 'sbp_oauth_', 'sb_secret_'])(
+    'redacts a low-entropy %s value with no label beside it',
+    async (prefix) => {
+      const key = `${prefix}${'a'.repeat(32)}`
+
+      expect(await redactTokenShapes(`got ${key} back`)).toBe('got [REDACTED:supabase-key] back')
+    },
+  )
+  test('leaves the publishable key readable', async () => {
+    const text = `sb_publishable_${'a'.repeat(32)}`
 
     expect(await redactTokenShapes(text)).toBe(text)
   })

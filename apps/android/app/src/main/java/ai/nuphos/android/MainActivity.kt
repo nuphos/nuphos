@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import ai.nuphos.android.ui.themedDarkMode
 import android.content.Intent
 import android.os.Bundle
 import kotlinx.coroutines.launch
@@ -69,7 +70,8 @@ class MainActivity : ComponentActivity() {
         captureOnboardingSwitch(intent, fresh = savedInstanceState == null)
         if (!handleShareIntent(intent)) handleAuthIntent(intent)
         setContent {
-            NuphosTheme {
+            val themeMode = (application as NuphosApplication).themeMode
+            NuphosTheme(darkTheme = themedDarkMode(themeMode)) {
                 NuphosRoot(auth)
                 // Time to full display for startup measurement: the first real screen is up once the session has been restored.
                 ReportDrawnWhen { auth.state !is AuthSession.State.Restoring }
@@ -177,6 +179,13 @@ class MainActivity : ComponentActivity() {
             if (destination != null) {
                 handledConversationUrl = data.toString()
                 (application as NuphosApplication).conversationLinks.offer(destination)
+                setIntent(Intent(intent).also { it.data = null })
+                return
+            }
+            if (ai.nuphos.android.session.ComputerPage.matchesIncoming(data.toString())) {
+                // Consumed like a conversation link, so a resume or a recreation does not say it again.
+                handledConversationUrl = data.toString()
+                ai.nuphos.android.ui.chat.showOpenOnComputer(this)
                 setIntent(Intent(intent).also { it.data = null })
                 return
             }

@@ -1,6 +1,6 @@
 import type { AgentCredentialAccess } from './agent-credential-types.ts'
 import type { AgentInputRequest } from './agent-input-request.ts'
-import type { ChannelFace } from './channel-face-types.ts'
+import type { AtWork, ChannelFace } from './channel-face-types.ts'
 import type { AgentChannelPost, AgentMessageMention, AgentMessageReply } from './mention-types.ts'
 import type { AgentMessageReaction } from './reaction-types.ts'
 import type { SessionResource } from './session-resource-types'
@@ -43,6 +43,7 @@ export type BotPresence =
         | 'runtime_deleted'
         | 'runtime_disabled'
         | 'computer_offline'
+        | 'agent_unavailable'
         | 'sign_in_required'
         | 'usage_limit'
       resetsAt?: string
@@ -71,7 +72,8 @@ export type AgentConversationParticipant = AgentConversationPerson & {
 }
 
 /** An agent in a channel: its session, which is the agent. */
-export type ChannelAgent = AgentFace & { sessionId: string; title: string; ownerId: string }
+export type ChannelAgent = AgentFace &
+  AtWork & { sessionId: string; title: string; ownerId: string }
 
 export type AgentConversation = {
   /** Answered questions whose agent has not run the answer yet, with the line their card shows. */
@@ -81,8 +83,6 @@ export type AgentConversation = {
   external?: 'slack'
   /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
   group?: true
-  /** Opened by a Bot asking one teammate's Bot alone: the Bots' own chat, not a person's. */
-  botToBot?: true
   groupPhoto?: string
   faces?: ChannelFace[]
   /** A channel's agents, as their session ids. */

@@ -1,18 +1,17 @@
 import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { config } from '@/config'
 import { GithubApiError } from '@/lib/byos/github-http'
+import { LinearApiError } from '@/lib/byos/linear-http'
+import * as linearOauth from '@/lib/byos/linear-oauth'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
 import { useModels } from '@/lib/test/doubles/models'
 import { usePersonalCredentialsGithub } from '@/lib/test/doubles/personal-credentials-github'
 
 import { chooseCredential } from './choose'
-import {
-  ownPersonalCredentialOptions,
-  personalGithubToken,
-  personalGoogleToken,
-  personalLinearToken,
-} from './handout'
+import { ownPersonalCredentialOptions, personalGoogleToken } from './handout'
+import { personalGithubToken, personalLinearToken } from './team-handout'
 
 import type { ProviderTokens } from './github'
 import type { EncryptedSecret } from '@/lib/byos/secrets'
@@ -68,6 +67,7 @@ const fakeOpen = (envelope: EncryptedSecret) =>
 useByosSecrets({
   encryptGithubSecret: fakeSeal,
   decryptGithubSecret: fakeOpen,
+  decryptGoogleOAuthClientSecret: fakeOpen,
   encryptLinearSecret: fakeSeal,
   decryptLinearSecret: fakeOpen,
 })
@@ -96,10 +96,48 @@ function credential(overrides: Partial<PersonalCredential>): PersonalCredential 
   }
 }
 
+const reconnect = { status: 409, code: 'personal_credential_reconnect_required' }
+const unavailable = { status: 503, code: 'personal_credential_refresh_unavailable' }
+const notConfigured = { status: 501, code: 'personal_credential_not_configured' }
+
+const savedClients = { github: { ...config.byos.github }, linear: { ...config.byos.linear } }
+const linearRefresh = spyOn(linearOauth, 'refreshTokens')
+
+/** Configure (or remove) the OAuth clients the server refreshes member tokens with. */
+function setRefreshClients(configured: boolean) {
+  Object.assign(config.byos.github, {
+    clientId: configured ? 'Iv1.test' : '',
+    clientSecret: configured ? 'github-secret' : '',
+  })
+  Object.assign(config.byos.linear, {
+    clientId: configured ? 'linear-client' : '',
+    clientSecret: configured ? 'linear-secret' : '',
+  })
+}
+
+afterAll(() => {
+  Object.assign(config.byos.github, savedClients.github)
+  Object.assign(config.byos.linear, savedClients.linear)
+  linearRefresh.mockRestore()
+})
+
+const linearLogin = (name: string, overrides: Partial<PersonalCredential> = {}) =>
+  credential({
+    provider: 'linear',
+    providerUserId: name,
+    login: name,
+    workspaceId: 'org-1',
+    encryptedAccessToken: sealed(`lin_${name}`),
+    ...overrides,
+  })
+
 beforeEach(() => {
   rows = []
   visibleInstallations = []
   refreshResult = () => Promise.reject(new Error('unexpected refresh'))
+  setRefreshClients(true)
+  linearRefresh.mockClear()
+  linearRefresh.mockImplementation(() => Promise.reject(new Error('unexpected refresh')))
 })
 
 describe('personalGithubToken', () => {
@@ -128,7 +166,7 @@ describe('personalGithubToken', () => {
     expect(rows[0]?.encryptedRefreshToken).toEqual(sealed('ghr_new'))
   })
 
-  test('keeps the grant through a transient refresh failure without flagging it', async () => {
+  test('a transient refresh failure fails the call and keeps the grant unflagged', async () => {
     rows = [credential({ userId: 'user-5', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
 
     for (const error of [
@@ -137,9 +175,18 @@ describe('personalGithubToken', () => {
       new GithubApiError(429, 'rate limited'),
     ]) {
       refreshResult = () => Promise.reject(error)
-      expect(await personalGithubToken('user-5', 7)).toBeNull()
+      await expect(personalGithubToken('user-5', 7)).rejects.toMatchObject(unavailable)
     }
     expect(rows).toHaveLength(1)
+    expect(rows[0]?.reconnectRequiredAt).toBeUndefined()
+  })
+
+  test('an expired token on a server without a refresh client fails as not configured', async () => {
+    setRefreshClients(false)
+    rows = [credential({ userId: 'user-10', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
+    refreshResult = () => Promise.reject(new GithubApiError(503, 'not configured'))
+
+    await expect(personalGithubToken('user-10', 7)).rejects.toMatchObject(notConfigured)
     expect(rows[0]?.reconnectRequiredAt).toBeUndefined()
   })
 
@@ -152,14 +199,36 @@ describe('personalGithubToken', () => {
 
       return Promise.reject(new GithubApiError(400, 'bad_refresh_token'))
     }
-    expect(await personalGithubToken('user-6', 7)).toBeNull()
-    expect(await personalGithubToken('user-6', 7)).toBeNull()
+    await expect(personalGithubToken('user-6', 7)).rejects.toMatchObject(reconnect)
+    await expect(personalGithubToken('user-6', 7)).rejects.toMatchObject(reconnect)
     expect(calls).toBe(1)
     expect(rows).toHaveLength(1)
     expect(rows[0]?.reconnectRequiredAt).toBeInstanceOf(Date)
     expect((await ownPersonalCredentialOptions('user-6', TEAM))[0]?.status).toBe(
       'reconnect_required',
     )
+  })
+
+  test('an account awaiting a reconnect yields to another that sees the installation', async () => {
+    const dead = credential({ userId: 'user-8', reconnectRequiredAt: new Date() })
+
+    rows = [dead]
+    visibleInstallations = [7]
+    await expect(personalGithubToken('user-8', 7)).rejects.toMatchObject(reconnect)
+
+    rows = [dead, credential({ userId: 'user-8', providerUserId: '43', login: 'other' })]
+    expect(await personalGithubToken('user-8', 7)).toMatchObject({ login: 'other' })
+  })
+
+  test('an account disconnected while its refresh failed counts as not connected', async () => {
+    rows = [credential({ userId: 'user-9', accessTokenExpiresAt: new Date(Date.now() - 1000) })]
+    refreshResult = () => {
+      rows = []
+
+      return Promise.reject(new GithubApiError(503, 'unavailable'))
+    }
+
+    expect(await personalGithubToken('user-9', 7)).toBeNull()
   })
 
   test('a dead account does not make the live one ask for connectionId', async () => {
@@ -185,6 +254,43 @@ describe('personalLinearToken', () => {
 
     expect(await personalLinearToken('user-1', 'org-1')).toMatchObject({ token: 'lin_access' })
     expect(await personalLinearToken('user-1', 'org-2')).toBeNull()
+  })
+
+  test('skips a login awaiting a reconnect for a usable one of the same workspace', async () => {
+    rows = [linearLogin('first', { reconnectRequiredAt: new Date() }), linearLogin('second')]
+
+    expect(await personalLinearToken('user-1', 'org-1')).toMatchObject({ login: 'second' })
+  })
+
+  test('a workspace whose only login awaits a reconnect fails instead of using the team', async () => {
+    rows = [linearLogin('first', { reconnectRequiredAt: new Date() })]
+
+    await expect(personalLinearToken('user-1', 'org-1')).rejects.toMatchObject(reconnect)
+  })
+
+  test('a login that cannot be refreshed right now stops the call before later ones', async () => {
+    rows = [
+      linearLogin('first', { accessTokenExpiresAt: new Date(Date.now() - 1000) }),
+      linearLogin('second'),
+    ]
+    linearRefresh.mockImplementation(() =>
+      Promise.reject(new LinearApiError(503, 'Linear oauth/token (refresh) failed: 503')),
+    )
+
+    await expect(personalLinearToken('user-1', 'org-1')).rejects.toMatchObject(unavailable)
+    expect(linearRefresh).toHaveBeenCalledTimes(1)
+    expect(rows[0]?.reconnectRequiredAt).toBeUndefined()
+  })
+
+  test('an expired login on a server without a refresh client fails as not configured', async () => {
+    setRefreshClients(false)
+    rows = [
+      linearLogin('first', { accessTokenExpiresAt: new Date(Date.now() - 1000) }),
+      linearLogin('second'),
+    ]
+
+    await expect(personalLinearToken('user-1', 'org-1')).rejects.toMatchObject(notConfigured)
+    expect(linearRefresh).not.toHaveBeenCalled()
   })
 })
 

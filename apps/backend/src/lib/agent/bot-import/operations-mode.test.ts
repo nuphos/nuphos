@@ -4,11 +4,14 @@ import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 import { useDbChannels } from '@/lib/test/doubles/db-channels'
+import { signIn } from '@/lib/test/sign-in'
 
+import { fullAccessFrom } from '../auto-mode/start-mode'
 import { newImportBatch } from './batch'
 import { botBundleSchema } from './manifest'
 
 import type { BotBundleArchive } from './archive'
+import type { StartMode } from '../auto-mode/start-mode'
 
 // Imported after the doubles above register, so operations binds to them.
 const { importOperations } = await import('./operations')
@@ -16,7 +19,7 @@ const { importOperations } = await import('./operations')
 const TEAM = '0123456789abcdef01234567'
 const owner = { userId: 'alice', teamId: TEAM, runtimeId: 'runtime', agentRuntime: 'codex' }
 let created = new Set<string>()
-let modes: { sessionId: string; userId: string; bypass: boolean }[] = []
+let modes: { sessionId: string; userId: string; start: StartMode }[] = []
 
 useAgentDb({
   // A Bot exists once createBot has stored it; before that the import makes it.
@@ -35,10 +38,10 @@ useAgentDb({
   agentConversations: () => ({ updateOne: () => Promise.resolve({ matchedCount: 1 }) }),
 })
 useAutoModeStore({
-  initializeSessionBypass: (sessionId, userId, bypass) => {
-    modes.push({ sessionId, userId, bypass })
+  startMode: (sessionId, userId, start) => {
+    modes.push({ sessionId, userId, start })
 
-    return Promise.resolve()
+    return Promise.resolve(start !== 'ask')
   },
 })
 useDbChannels({ addChannelAgent: () => Promise.resolve() })
@@ -49,7 +52,10 @@ beforeEach(() => {
   modes = []
 })
 
-function importOf(application: 'nuphos-template' | 'grok-bot', fullAccess = true) {
+function importOf(
+  application: 'nuphos-template' | 'grok-bot' | 'nuphos-bot',
+  mode: StartMode = 'ask',
+) {
   const manifest = botBundleSchema.parse({
     format: 'nuphos-bot-bundle',
     version: 1,
@@ -71,31 +77,41 @@ function importOf(application: 'nuphos-template' | 'grok-bot', fullAccess = true
   return {
     item,
     apply: () =>
-      importOperations(batch, archive, async () => {}, fullAccess).bot(
-        manifest.bots[0]!,
-        item,
-        true,
-      ),
+      importOperations(batch, archive, async () => {}, mode).bot(manifest.bots[0]!, item, true),
   }
 }
 
-test.each(['nuphos-template', 'grok-bot'] as const)(
-  'a Bot imported from %s starts in Full Access, as one made with "+" does',
+test.each(['nuphos-template', 'grok-bot', 'nuphos-bot'] as const)(
+  'a Bot imported from %s starts in Full Access, chosen by the person importing it',
   async (application) => {
-    const { item, apply } = importOf(application)
+    const chosen = fullAccessFrom(signIn('alice'))
+    const { item, apply } = importOf(application, chosen)
 
     await apply()
 
-    expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', bypass: true }])
+    expect(chosen).not.toBe('ask')
+    expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', start: chosen }])
   },
 )
 
-test('a Bot imported without Full Access starts in the mode its importer has', async () => {
-  const { item, apply } = importOf('grok-bot', false)
+test('a Bot imported by something acting for a person asks first', async () => {
+  const { item, apply } = importOf('grok-bot', fullAccessFrom(undefined))
 
   await apply()
 
-  expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', bypass: false }])
+  expect(modes).toEqual([{ sessionId: item.sessionId, userId: 'alice', start: 'ask' }])
+})
+
+test.each(['fullAccess', 'permissionMode', 'mode'])('a file cannot set %s', (field) => {
+  const bot = { key: 'research', name: 'Research', instructions: 'Write.', [field]: 'bypass' }
+  const file = {
+    format: 'nuphos-bot-bundle',
+    version: 1,
+    source: { application: 'nuphos-bot', exportedAt: '2026-11-25T00:00:00Z' },
+    bots: [bot],
+  }
+
+  expect(botBundleSchema.safeParse(file).success).toBe(false)
 })
 
 test('a retried import keeps the mode the Bot already has', async () => {

@@ -44,8 +44,12 @@ export class TeamBoardHostError extends Error {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const ITEM_ID = /^[A-Za-z0-9_-]{1,128}$/
+
 function itemId(value: unknown): string {
-  if (typeof value !== 'string' || !value) throw new TeamBoardHostError('invalid_request', 'id')
+  // Item ids come from Board HTML and end up in a request path, so only plain id characters pass.
+  if (typeof value !== 'string' || !ITEM_ID.test(value))
+    throw new TeamBoardHostError('invalid_request', 'id')
 
   return value
 }

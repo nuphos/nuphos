@@ -11,17 +11,17 @@ description: "當電腦離線或執行環境要求登入時，讓它重新恢復
 
 ## 查看執行環境的狀態
 
-每個執行環境都會在它所屬電腦的卡片上顯示狀態。
+電腦在線上時，它的卡片會列出上面的執行環境，以及各自的狀態。
 
 <Steps>
   <Step title="開啟設定">
     在 Nuphos 中開啟 **設定**。
   </Step>
   <Step title="開啟電腦">
-    選擇 **電腦**。每台電腦都有一張卡片，上面列出它的執行環境。
+    選擇 **電腦**。線上的電腦，卡片上會有一個顯示它有幾個執行環境的按鈕。如果卡片上沒有這個按鈕，代表電腦已離線或暫停，或還沒有任何執行環境。電腦離線或暫停時，請見[電腦已離線](#電腦已離線)。
   </Step>
   <Step title="找到執行環境">
-    找到你的 Bot 所使用的執行環境。圖示呈現灰色，代表該執行環境目前無法運作。將游標移到圖示上即可查看原因。
+    按一下該按鈕，依名稱列出執行環境，再找到你的 Bot 所使用的那一個。呈現灰色的項目代表該執行環境目前無法運作，名稱旁會說明原因。
   </Step>
 </Steps>
 
@@ -30,7 +30,7 @@ description: "當電腦離線或執行環境要求登入時，讓它重新恢復
 | **線上** | 執行環境已就緒。 | 不需要處理。 |
 | **正在連線…** 或 **正在啟動…** | Nuphos 仍在連線到該電腦。Nuphos 提供的新電腦可能需要約一分鐘。 | 等候一分鐘，再查看一次。 |
 | **離線** 或 **無法連線** | Nuphos 無法連線到該電腦。 | 請依照[電腦已離線](#電腦已離線)處理。 |
-| **需要登入**，或灰色圖示上顯示**登入** | 執行環境已安裝，但登入已過期或從未登入。 | 請依照[執行環境需要登入](#執行環境需要登入)處理。 |
+| **需要登入**，或灰色項目上顯示**登入** | 執行環境已安裝，但登入已過期或從未登入。 | 請依照[執行環境需要登入](#執行環境需要登入)處理。 |
 | **已停用** | 管理員停用了託管或外部的團隊執行環境（電腦自己的執行環境沒有停用狀態，只能新增或移除）。 | 請管理員選擇**啟用執行環境**。 |
 
 ## 電腦已離線
@@ -55,7 +55,7 @@ Nuphos 只有在電腦開機並連上網際網路時，才能使用其上的執�
   </Step>
 </Steps>
 
-當執行環境的圖示不再呈現灰色，並顯示為**線上**時，就代表已經成功。
+當執行環境的項目不再呈現灰色，且詳細面板顯示**線上**時，就代表已經成功。
 
 <Note>
   如果該電腦屬於隊友，只有對方能讓它重新上線，請對方檢查。
@@ -67,19 +67,19 @@ Nuphos 只有在電腦開機並連上網際網路時，才能使用其上的執�
 
 <Steps>
   <Step title="開啟執行環境">
-    在 **設定** → **電腦** 中，選取該電腦卡片上呈現灰色的執行環境圖示。
+    在 **設定** → **電腦** 中，打開該電腦卡片上的執行環境清單，選取呈現灰色的執行環境。
   </Step>
   <Step title="開始登入">
-    選擇**登入**。如果該執行環境先前登入過，你也可以開啟它的 **⋯** 選單並選擇**重新登入**。
+    選擇**登入**。你也可以開啟該執行環境的 **⋯** 選單並選擇**登入**。
   </Step>
   <Step title="核准存取">
     選擇使用你帳號登入的選項，例如**使用 Claude 登入**。在供應商的頁面上核准存取。如果頁面顯示一組代碼，請貼回 Nuphos。
   </Step>
 </Steps>
 
-{/* shot: runtime-sign-in-again — A runtime's details with the Sign in button and the ⋯ menu open on Sign in again */}
+{/* shot: runtime-sign-in-again — A runtime's details with the Sign in button and the ⋯ menu open on Sign in */}
 
-當 Nuphos 顯示該執行環境已登入，且圖示顯示為**線上**時，就代表已經成功。
+當 Nuphos 顯示該執行環境已登入，且詳細面板顯示**線上**時，就代表已經成功。
 
 <Note>
   託管或外部的團隊執行環境（不綁定單一電腦）可能顯示**尚未登入。請團隊管理員登入。**只有管理員能登入該執行環境，請把本頁連結傳給他們。
@@ -91,124 +91,14 @@ Nuphos 只有在電腦開機並連上網際網路時，才能使用其上的執�
 
 ## 為什麼 Nuphos 沒有偵測到我現有的 Antigravity（`agy`）登入？
 
-**Antigravity** 是 Google 的程式開發工具，指令為 `agy`。Nuphos 是否會沿用你終端機中的 `agy` 登入，取決於執行環境與作業系統：
+Nuphos 是否會沿用你終端機中的 `agy` 登入，取決於執行環境與作業系統：
 
-- **你個人 Mac 或 Windows 電腦的預設 Antigravity 執行環境：** Nuphos 會刻意與終端機中的 `agy` 共用作業系統的鑰匙圈。同一個使用者帳號下既有的終端機登入應該會被自動偵測到；如果你在 Nuphos 中改用另一個 Google 帳號重新登入，共用的終端機登入也會跟著改變。
-- **另外新增的 Antigravity 執行環境、Nuphos 提供的電腦，以及沒有作業系統鑰匙圈的 Linux：** Nuphos 會要求 `agy` 把登入資訊存放在該執行環境專屬主資料夾內的獨立檔案，而不是作業系統鑰匙圈（在 Linux 上若沒有可用的鑰匙圈，`agy` 也會改用檔案儲存）。你終端機中的 `agy` 登入不會被讀取或變更，所以 Nuphos 會要求你為該執行環境登入一次。
+- **macOS 與 Windows 上的預設 Antigravity 執行環境：** Nuphos 會與終端機中的 `agy` 共用作業系統金鑰圈，因此同一使用者帳號下既有的終端機登入會自動被偵測到（在 Nuphos 改用另一個 Google 帳號登入也會同步更新兩者）。
+- **另外新增的 Antigravity 執行環境、所有 Linux 電腦上的 Antigravity 執行環境（Nuphos 不會在 Linux 上共用終端機金鑰圈工作階段）、你自己的伺服器與向 Nuphos 租用的電腦：** Nuphos 會將登入資訊儲存在該執行環境專屬主資料夾的獨立檔案，而不讀取或變更終端機登入，請在 Nuphos 中登入一次。
 
-{/* shot: runtime-antigravity-signed-out — A computer card with a greyed-out Antigravity icon that reads Antigravity · Sign in */}
+完整的 Antigravity 設定說明——包含最低版本 `1.5.26+`、路徑尋找（**尋找…**）、**在終端機中登入**、Gemini Enterprise、**Gemini API 金鑰**、**Google Cloud**、手機登入與 Docker 指令——請見專屬的 [Antigravity 執行環境指南](/zh-Hant/runtimes/antigravity)。
 
-### Nuphos 會在哪裡尋找 `agy`
-
-Nuphos 會先在 `PATH` 中的每個資料夾尋找 `agy` 指令，再到下列資料夾尋找。
-
-<Tabs>
-  <Tab title="macOS 與 Linux">
-    - `~/.local/bin`
-    - `~/.claude/local`
-    - `~/.grok/bin`
-    - `~/.opencode/bin`
-    - `/opt/homebrew/bin`
-    - `/usr/local/bin`
-  </Tab>
-  <Tab title="Windows">
-    - `%USERPROFILE%\.local\bin`
-    - `%USERPROFILE%\.grok\bin`
-    - `%LOCALAPPDATA%\agy\bin`
-    - `%APPDATA%\npm`
-    - `%LOCALAPPDATA%\Microsoft\WinGet\Links`
-    - `%LOCALAPPDATA%\Microsoft\WindowsApps`
-  </Tab>
-</Tabs>
-
-如果 Nuphos 在上述任何位置都找不到 `agy`，Antigravity 會顯示**安裝此執行環境以開始使用**。請使用 Google 的安裝程式安裝，然後重新開啟 Nuphos：
-
-<CodeGroup>
-```bash macOS 與 Linux
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
-```powershell Windows
-irm https://antigravity.google/cli/install.ps1 | iex
-```
-</CodeGroup>
-
-如果你把 `agy` 安裝在其他位置，請將它移到上述任一資料夾，或把它所在的資料夾加入 `PATH`。
-
-### 為 Nuphos 登入 Antigravity
-
-Antigravity 已安裝但尚未登入時，會顯示**登入以使用你的訂閱**。
-
-<Steps>
-  <Step title="開啟電腦">
-    開啟 **設定** → **電腦**，找到安裝了 `agy` 的那台電腦的卡片。
-  </Step>
-  <Step title="開啟 Antigravity 登入">
-    擇一操作：
-    - 點選卡片上的 **+**，然後選擇**登入 Antigravity**。如果卡片上還沒有 Antigravity，請選擇 **Antigravity**。
-    - 或是選取呈現灰色的 Antigravity 圖示，再選擇**登入**。
-  </Step>
-  <Step title="使用 Google 登入">
-    選擇**使用 Google 登入**。瀏覽器會開啟 Google 的頁面。
-  </Step>
-  <Step title="核准存取">
-    選擇你的 Google 帳號並核准存取。如果 Google 顯示一組代碼，請複製並貼到 Nuphos。
-  </Step>
-</Steps>
-
-{/* manual-shot: runtime-antigravity-google-sign-in — Google's sign-in page asking to approve access for Antigravity */}
-
-當 Nuphos 顯示 Antigravity 已登入，且 Antigravity 圖示不再呈現灰色時，就代表已經成功。
-
-{/* shot: runtime-antigravity-ready — A computer card with Antigravity signed in and ready */}
-
-### 改用 Gemini API 金鑰或 Vertex AI
-
-你不一定要用 Google 帳號登入。你可以提供 Antigravity 一組 Gemini API 金鑰，或使用你 Google Cloud 專案中的 Vertex AI。
-
-<Note>
-  在 Nuphos 桌面應用程式中，在終端機設定 `GEMINI_API_KEY` 並不會傳給 Antigravity，因此請改在 Nuphos 的**自訂供應商**中輸入金鑰。在執行 `nuphos agent` 的伺服器或 Docker 容器上，操作者環境中的 `GEMINI_API_KEY` 與 `GOOGLE_GEMINI_BASE_URL`（若設定了 `AGY_ADC_AUTH`，則是 Vertex AI 的變數）會直接傳遞。
-</Note>
-
-<Steps>
-  <Step title="開啟執行環境的詳細資料">
-    在 Antigravity 所在的電腦上，開啟 **設定** → **電腦**，並選取 Antigravity 圖示。
-  </Step>
-  <Step title="設定自訂供應商">
-    在**自訂供應商**下，選擇**設定**。
-  </Step>
-  <Step title="選擇提供者">
-    在**提供者**中擇一：
-    - 使用 Gemini API 金鑰時，選擇**自訂端點**。將**基礎 URL** 設為 `https://generativelanguage.googleapis.com`，並在 **API 金鑰**中貼上你的金鑰。
-    - 使用 Vertex AI 時，選擇 **Google Cloud**。輸入你的**專案 ID** 與**位置**，例如 `global` 或 `us-central1`。請先在該電腦上執行 `gcloud auth application-default login`。
-  </Step>
-  <Step title="測試並儲存">
-    選擇**測試連線**，再選擇**儲存**。
-  </Step>
-</Steps>
-
-當**自訂供應商**區段顯示你的供應商，且 Antigravity 圖示不再呈現灰色時，就代表已經成功。
-
-<Note>
-  使用 **Google Cloud** 時，Nuphos 無法讀取你的用量與配額，因此會顯示為未知。
-</Note>
-
-### 在 Docker 中執行的執行環境登入
-
-<AccordionGroup>
-  <Accordion title="從電腦的終端機登入">
-    對於你在 Docker 中執行的執行環境，執行環境的詳細資料可能會顯示**未登入。請在這裡登入，或在執行環境的主機上登入：**，後面接著一道指令。
-    你可以改從該主機的終端機登入，而不必使用 Nuphos 應用程式：
-
-    ```bash
-    docker exec -it <container> agy acp --login
-    ```
-
-    將 `<container>` 換成該執行環境容器的名稱，然後依照 `agy` 印出的登入連結操作。
-  </Accordion>
-</AccordionGroup>
-
-## 「The Nuphos tools could not start」
+## The Nuphos tools could not start
 
 開始對話前，執行環境會先確認能連到 Nuphos 並列出它的工具。
 連不到時，對話不會開始，並顯示 **The Nuphos tools could not start** 與原因。
@@ -221,7 +111,13 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
 
 <AccordionGroup>
   <Accordion title="在你的筆電上">
-    Nuphos App 會從你終端機的 shell 讀取這些設定。把它們加進 shell 的啟動檔，例如 `~/.zshrc`：
+    Nuphos App 會使用系統設定裡的 HTTP 或 HTTPS proxy，不必再設定一次。如果 Nuphos 工具透過這個 proxy 載入不了，就會改用直接連線。遇到下列情況才需要自己設定 proxy：
+
+    - 系統設定用的是 SOCKS proxy，這裡不支援。
+    - Nuphos 工具要走另一個 proxy。只要 shell 設了 proxy，就會改用 shell 的，不用系統設定的。
+    - Agent 本身要透過 proxy 才能連到模型供應商。系統設定的 proxy 只給 Nuphos 工具使用。
+
+    App 會從你終端機的 shell 讀取這些變數。把需要的加進 shell 的啟動檔，例如 `~/.zshrc`：
 
     ```bash
     export HTTPS_PROXY=http://proxy.example.com:3128
@@ -229,6 +125,19 @@ Nuphos 工具使用的設定和執行環境的其他部分相同：
     ```
 
     然後結束並重新開啟 Nuphos App。
+
+    在 Windows 上，App 不會讀取 shell 的啟動檔，而是從 App 啟動時的環境讀取這些變數，所以請改設成 Windows 的使用者環境變數。接著在通知區域的 Nuphos 圖示上按右鍵，選擇**結束 Nuphos**，再重新開啟 App。只關閉視窗不會結束 App。
+  </Accordion>
+  <Accordion title="在你自己的伺服器上">
+    在伺服器的 shell 裡設定，再執行一次 `nuphos agent`：
+
+    ```bash
+    export HTTPS_PROXY=http://proxy.example.com:3128
+    export NODE_EXTRA_CA_CERTS=/path/to/gateway-ca.pem
+    nuphos agent
+    ```
+
+    憑證請用絕對路徑。在使用 systemd 的 Linux 與 macOS 上，背景服務會保留你上次執行 `nuphos agent` 時 shell 裡的值。要更改或移除時，先在 shell 裡改好，再執行一次 `nuphos agent`。
   </Accordion>
   <Accordion title="在 Docker 中執行的執行環境">
     把它們加進啟動容器時用的 `nuphos.env`，並讓容器內讀得到憑證：

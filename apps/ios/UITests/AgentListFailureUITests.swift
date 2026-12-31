@@ -43,6 +43,48 @@ final class AgentListFailureUITests: XCTestCase {
         try assertMenu(shows: "Watch")
     }
 
+    func testAFailureWaitsForAccountToClose() throws {
+        responses[watch] = ["status": 500, "body": ["error": ["message": "Synthetic write failure"]], "delayMs": 8000]
+        launch()
+        try unwatch()
+        app.buttons["Account"].firstMatch.tap()
+        let close = app.buttons["Close account"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Account did not open")
+
+        let alert = app.alerts["Couldn't update task"]
+        XCTAssertFalse(alert.waitForExistence(timeout: 12), "The failure showed over Account")
+        XCTAssertTrue(close.exists, "The failure closed Account")
+        shot("1-account-stays-open")
+        close.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "The failure was not reported")
+        shot("2-alert-after-account")
+    }
+
+    // Archived is one of the sheets the task list presents itself. Starting on Bots builds its
+    // list too, which shows the same failure and does not know about this sheet.
+    func testAFailureWaitsForArchivedToClose() throws {
+        responses[watch] = ["status": 500, "body": ["error": ["message": "Synthetic write failure"]], "delayMs": 8000]
+        responses["GET /agent/conversations?sort=archived"] = ["status": 200, "body": [
+            "conversations": [["sessionId": "agent-old", "title": "Old task", "lastMessageAt": "2026-11-04T08:00:00Z", "archivedAt": "2026-11-04T08:00:00Z"]],
+            "hasMore": false,
+        ]]
+        launch(from: "chats")
+        try unwatch()
+        let archived = app.buttons["Archived"].firstMatch
+        if !archived.isHittable { app.swipeUp() }
+        archived.tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "Archived did not open")
+
+        let alert = app.alerts["Couldn't update task"]
+        XCTAssertFalse(alert.waitForExistence(timeout: 12), "The failure showed over Archived")
+        XCTAssertTrue(done.exists, "The failure closed Archived")
+        shot("3-archived-stays-open")
+        done.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "The failure was not reported")
+        shot("4-alert-after-archived")
+    }
+
     func testFailedReadKeepsTheRowsAndTheListKeepsPolling() throws {
         try respond(watch, status: 200, body: ["ok": true])
         launch()
@@ -127,7 +169,16 @@ final class AgentListFailureUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// The write fails only after the workspace has changed.
+    private func shot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// The write fails only after the workspace has changed. The delay leaves a slow runner
+    /// room to switch: a failure that arrives first puts its alert in the way of the Account
+    /// button. Keep it below the request's 30 s timeout.
     private func assertNoStaleFailure(switches: Int) throws {
         var teams = try XCTUnwrap(responses["GET /teams"] as? [String: Any])
         var body = try XCTUnwrap(teams["body"] as? [String: Any])
@@ -136,16 +187,17 @@ final class AgentListFailureUITests: XCTestCase {
         body["teams"] = list
         teams["body"] = body
         responses["GET /teams"] = teams
-        responses[watch] = ["status": 500, "body": ["error": ["message": "Too late"]], "delayMs": 15000]
+        responses[watch] = ["status": 500, "body": ["error": ["message": "Too late"]], "delayMs": 25000]
         launch()
         try unwatch()
         for _ in 0..<switches { switchWorkspace() }
-        XCTAssertFalse(app.alerts["Couldn't update task"].waitForExistence(timeout: 22), "A failure from the last workspace showed")
+        XCTAssertFalse(app.alerts["Couldn't update task"].waitForExistence(timeout: 32), "A failure from the last workspace showed")
     }
 
     private func switchWorkspace() {
-        // The toolbar's Switch team opens the team switcher (#3343); picking a team closes it.
-        app.buttons["Switch team"].firstMatch.tap()
+        // The Team row at the top of Account opens the switcher; picking a team closes it.
+        app.buttons["Account"].firstMatch.tap()
+        app.buttons["team-switch"].tap()
         let options = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'team-option-'"))
         XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 5), "No team switcher")
         let next = options.matching(NSPredicate(format: "selected == false")).firstMatch
@@ -154,12 +206,17 @@ final class AgentListFailureUITests: XCTestCase {
         sleep(1)
     }
 
-    private func launch(page: Bool = true) {
+    private func launch(page: Bool = true, from start: String = "agent") {
         try? write()
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent"]
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", start]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
+        if start == "chats" {
+            let tasks = app.tabBars.buttons["Tasks"]
+            XCTAssertTrue(tasks.waitForExistence(timeout: 15), "No Tasks tab")
+            tasks.tap()
+        }
         guard page else { return }
         XCTAssertTrue(row("Release ops").waitForExistence(timeout: 10), "The list did not load")
     }

@@ -40,21 +40,6 @@ const TIPS: [&str; 4] = [
     "Use /agents to run this task on another runtime, or to add one.",
     "Use /model to change the model and reasoning effort.",
 ];
-/// The names of the agents Nuphos can run for a team.
-const PROVIDERS: &[(&str, &str)] = &[
-    ("claude-code", "Claude Code"),
-    ("codex", "Codex"),
-    ("grok", "Grok Build"),
-    ("antigravity", "Antigravity"),
-    ("opencode", "OpenCode"),
-    ("hermes", "Hermes Agent"),
-    ("dsh", "DeepSeek Harness"),
-    ("pi", "Pi"),
-    ("cursor", "Cursor"),
-    ("codebuddy", "CodeBuddy"),
-    ("minimax", "MiniMax Code"),
-    ("custom", "Custom ACP"),
-];
 /// How long a sign-in may take, from starting the agent to the browser.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -1425,21 +1410,15 @@ impl App {
         })
     }
 
-    /// `l` on Agents: signs a Cloud or self-hosted agent in to its provider
-    /// account. A just-created agent is waited for until it answers.
+    /// `l` on Agents: signs a self-hosted agent in to its provider account,
+    /// once it answers.
     fn sign_in_agent(&mut self, runtime: Value) {
         let label = shared::label(&runtime);
         if runtime["kind"] == "local" {
             return self.notice =
                 Some(format!("{label} signs in on its own computer, with `nuphos agent` or the app."));
         }
-        // A Nuphos-managed agent is a sandbox Nuphos Cloud boots for the team.
-        let provider = PROVIDERS.iter().find(|(p, _)| runtime["provider"] == *p).map_or(label.as_str(), |(_, n)| n);
-        self.signing = Some(if runtime["kind"] == "managed" {
-            format!("Starting your {provider} sandbox in Nuphos Cloud…")
-        } else {
-            format!("Waiting for {label} to come online…")
-        });
+        self.signing = Some(format!("Waiting for {label} to come online…"));
         self.starting_since = Some(Instant::now());
         let (api, team) = (self.api.clone(), self.team_id());
         let id = runtime["id"].as_str().unwrap_or_default().to_string();
@@ -1476,6 +1455,11 @@ impl App {
         }
         if Instant::now() > deadline {
             return failed(self, "it took too long".into());
+        }
+        if login["step"].is_object() {
+            self.signing = None;
+            self.notice = Some(format!("{label} asks questions to sign in. Run: nuphos agents '{label}' --login"));
+            return;
         }
         let submitted = login["codeSubmitted"] == true;
         if let (Some(url), false) = (login["authorizationUrl"].as_str(), submitted) {
@@ -1663,8 +1647,8 @@ impl App {
         let (api, team) = (self.api.clone(), self.team_id());
         self.background(false, async move {
             let (mine, shared, favorites) = tokio::join!(
-                api.conversations(&team, "mine", None),
-                api.conversations(&team, "shared", None),
+                api.all_conversations(&team, "mine"),
+                api.all_conversations(&team, "shared"),
                 api.favorites(&team)
             );
             Box::new(move |app: &mut App| {
@@ -2070,9 +2054,11 @@ fn phase_label(phase: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+
     use serde_json::json;
 
-    use super::App;
+    use super::{App, Instant, SIGN_IN_TIMEOUT};
     use crate::{api::Api, config::tests::CONFIG_ENV, config::Prefs};
 
     #[test]
@@ -2094,5 +2080,55 @@ mod tests {
         assert!(!app.quit, "/logout closed the TUI although the sign-out was not saved");
         let notice = app.notice.unwrap_or_default();
         assert!(notice.starts_with("Could not sign out: could not save the local sign-out"), "{notice}");
+    }
+
+    #[test]
+    fn a_sign_in_that_asks_questions_names_the_command_that_answers_them() {
+        let mut app = App::new(Api::new("http://127.0.0.1:9".into(), String::new()), Prefs::default());
+        app.signing = Some("Waiting for OpenCode to come online…".into());
+        let login = json!({
+            "attemptId": "a1",
+            "state": "awaiting_authorization",
+            "step": { "kind": "choose", "message": "Select provider", "options": [] },
+        });
+        app.on_login(json!({ "id": "r1", "name": "OpenCode" }), Ok(login), Instant::now() + SIGN_IN_TIMEOUT);
+        assert!(app.signing.is_none(), "the TUI kept waiting for an answer it cannot take");
+        assert!(app.notice.unwrap_or_default().contains("nuphos agents 'OpenCode' --login"));
+    }
+
+    #[tokio::test]
+    async fn the_task_list_reads_every_page() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut request = [0; 4096];
+                let len = stream.read(&mut request).unwrap();
+                let line = String::from_utf8_lossy(&request[..len]).lines().next().unwrap_or_default().to_string();
+                let body = if !line.contains("scope=mine") {
+                    json!({})
+                } else if line.contains("cursor=page2") {
+                    json!({ "conversations": [{ "sessionId": "older" }], "hasMore": false })
+                } else {
+                    json!({ "conversations": [{ "sessionId": "newer" }], "hasMore": true, "nextCursor": "page2" })
+                }
+                .to_string();
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                stream.write_all(response.as_bytes()).unwrap();
+            }
+        });
+        let mut app = App::new(Api::new(url, String::new()), Prefs::default());
+        app.team = json!({ "id": "t1" });
+
+        app.fetch_sessions();
+        let apply = app.apply_rx.recv().await.unwrap();
+        apply(&mut app);
+
+        let ids: Vec<_> = app.sessions.iter().filter_map(|c| c["sessionId"].as_str()).collect();
+        assert_eq!(ids, ["newer", "older"]);
     }
 }

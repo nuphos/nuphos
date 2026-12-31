@@ -76,6 +76,24 @@
                 ]
               },
               {
+                "group": "Supported Runtimes",
+                "pages": [
+                  "runtimes/claude-code",
+                  "runtimes/codex",
+                  "runtimes/grok",
+                  "runtimes/antigravity",
+                  "runtimes/opencode",
+                  "runtimes/hermes",
+                  "runtimes/deepseek-harness",
+                  "runtimes/pi",
+                  "runtimes/cursor",
+                  "runtimes/codebuddy",
+                  "runtimes/minimax",
+                  "runtimes/copilot",
+                  "runtimes/omp"
+                ]
+              },
+              {
                 "group": "Agents",
                 "pages": [
                   "agent/custom-acp",
@@ -91,6 +109,7 @@
                 "pages": [
                   "use/desktop-tour",
                   "use/bots",
+                  "use/change-model",
                   "use/inbox",
                   "use/tasks",
                   "use/boards",
@@ -224,6 +243,7 @@
               {
                 "group": "Messaging",
                 "pages": [
+                  "connectors/google-meet",
                   "connectors/slack",
                   "connectors/discord",
                   "connectors/lark",
@@ -292,6 +312,24 @@
                 ]
               },
               {
+                "group": "支援的執行環境",
+                "pages": [
+                  "zh-Hant/runtimes/claude-code",
+                  "zh-Hant/runtimes/codex",
+                  "zh-Hant/runtimes/grok",
+                  "zh-Hant/runtimes/antigravity",
+                  "zh-Hant/runtimes/opencode",
+                  "zh-Hant/runtimes/hermes",
+                  "zh-Hant/runtimes/deepseek-harness",
+                  "zh-Hant/runtimes/pi",
+                  "zh-Hant/runtimes/cursor",
+                  "zh-Hant/runtimes/codebuddy",
+                  "zh-Hant/runtimes/minimax",
+                  "zh-Hant/runtimes/copilot",
+                  "zh-Hant/runtimes/omp"
+                ]
+              },
+              {
                 "group": "Agent",
                 "pages": [
                   "zh-Hant/agent/custom-acp",
@@ -307,10 +345,12 @@
                 "pages": [
                   "zh-Hant/use/desktop-tour",
                   "zh-Hant/use/bots",
+                  "zh-Hant/use/change-model",
                   "zh-Hant/use/inbox",
                   "zh-Hant/use/tasks",
                   "zh-Hant/use/boards",
                   "zh-Hant/use/approvals",
+                  "zh-Hant/use/point-and-ask",
                   "zh-Hant/use/mobile"
                 ]
               },
@@ -439,6 +479,7 @@
               {
                 "group": "訊息工具",
                 "pages": [
+                  "zh-Hant/connectors/google-meet",
                   "zh-Hant/connectors/slack",
                   "zh-Hant/connectors/discord",
                   "zh-Hant/connectors/lark",
@@ -511,6 +552,24 @@
                 ]
               },
               {
+                "group": "支持的运行环境",
+                "pages": [
+                  "zh-Hans/runtimes/claude-code",
+                  "zh-Hans/runtimes/codex",
+                  "zh-Hans/runtimes/grok",
+                  "zh-Hans/runtimes/antigravity",
+                  "zh-Hans/runtimes/opencode",
+                  "zh-Hans/runtimes/hermes",
+                  "zh-Hans/runtimes/deepseek-harness",
+                  "zh-Hans/runtimes/pi",
+                  "zh-Hans/runtimes/cursor",
+                  "zh-Hans/runtimes/codebuddy",
+                  "zh-Hans/runtimes/minimax",
+                  "zh-Hans/runtimes/copilot",
+                  "zh-Hans/runtimes/omp"
+                ]
+              },
+              {
                 "group": "Agent",
                 "pages": [
                   "zh-Hans/agent/custom-acp",
@@ -526,10 +585,12 @@
                 "pages": [
                   "zh-Hans/use/desktop-tour",
                   "zh-Hans/use/bots",
+                  "zh-Hans/use/change-model",
                   "zh-Hans/use/inbox",
                   "zh-Hans/use/tasks",
                   "zh-Hans/use/boards",
                   "zh-Hans/use/approvals",
+                  "zh-Hans/use/point-and-ask",
                   "zh-Hans/use/mobile"
                 ]
               },
@@ -658,6 +719,7 @@
               {
                 "group": "消息工具",
                 "pages": [
+                  "zh-Hans/connectors/google-meet",
                   "zh-Hans/connectors/slack",
                   "zh-Hans/connectors/discord",
                   "zh-Hans/connectors/lark",

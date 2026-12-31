@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.onboarding
 
+import ai.nuphos.android.ui.components.NuphosSpinner
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -39,8 +40,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.NorthEast
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +71,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -98,6 +96,7 @@ import androidx.compose.ui.zIndex
 import ai.nuphos.android.R
 import ai.nuphos.android.data.AgentRuntime
 import ai.nuphos.android.data.AgentRuntimeApi
+import ai.nuphos.android.data.BotActions
 import ai.nuphos.android.data.NubieOnboardingImport
 import ai.nuphos.android.data.OnboardingBotChat
 import ai.nuphos.android.data.OnboardingLanguage
@@ -106,6 +105,7 @@ import ai.nuphos.android.model.BotAvatars
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.FreeComputerClaim
+import ai.nuphos.android.session.MobileOnboardingGate
 import ai.nuphos.android.session.MobileOnboardingSwitch
 import ai.nuphos.android.session.TourToolPicks
 import ai.nuphos.android.ui.components.BotFace
@@ -121,7 +121,6 @@ private val deskTurn = TourMotion.Timing(0.92, CubicBezierEasing(0.65f, 0f, 0.35
 
 private const val STICKER = 42
 private const val FACE = 104
-private val faces = BotAvatars.files.map { it.removeSuffix(".svg") }
 
 /** "09-frida" is Frida; "01-vermeer-girl" is Vermeer Girl. As iOS `ClaimFlow.defaultName`. */
 internal fun defaultBotName(face: String): String {
@@ -147,7 +146,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
  * computer: the first owned workspace, or "My workspace" when it has none, then the OpenCode runtime
  * on the Box that workspace starts.
  *
- * [startClaimed]: the page was claimed before (the Activity was recreated), so it claims again at once.
+ * [startClaimed]: the page was claimed before (the Activity was recreated, or the app was closed before the first Bot), so it claims again at once.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -194,7 +193,14 @@ internal fun ClaimPage(
     var peel by remember { mutableFloatStateOf(0f) }
     var leaving by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    // The AI subscription connected after the computer is ready (#7651); the first Bot runs on its runtime.
+    var connectingAi by remember { mutableStateOf(false) }
+    var aiRuntime by remember { mutableStateOf<AgentRuntime?>(null) }
     val jobs = remember { arrayOfNulls<Job>(2) } // provisioning, picking
+    // The faces the workspace can pick, read once it is known; null, before then or with no account, lists every bundled face.
+    var pickable by remember { mutableStateOf<Set<String>?>(null) }
+    // Read when used, as selectedAvatar(), so provisioning sees the list it has just read.
+    fun shownFaces() = BotAvatars.offered(pickable)
 
     // The animation each kind of change is made with, as iOS's `withAnimation` and `.animation(_:value:)`.
     var phase by remember { mutableStateOf<TourMotion>(TourMotion.None) }
@@ -205,8 +211,9 @@ internal fun ClaimPage(
     var stickerMotion by remember { mutableStateOf<TourMotion>(TourMotion.None) }
 
     // Read when used, so a callback from an earlier composition still sees the face picked since.
-    fun selectedAvatar() = face.ifEmpty { "14-napoleon" }
-    val suggestedName = defaultBotName(selectedAvatar())
+    // No face, when the workspace can pick none or its list couldn't be read: the Bot keeps the one it is given.
+    fun selectedAvatar(): String? = face.ifEmpty { null }
+    fun suggestedName() = defaultBotName(face.ifEmpty { "14-napoleon" })
 
     fun pick(newFace: String) {
         if (newFace == face) return
@@ -234,7 +241,7 @@ internal fun ClaimPage(
         // iOS's `.animation(_:value: ready)` makes this easeInOut 0.3.
         phase = m(TourMotion.easeInOut(0.3)); lightMotion = phase
         ready = true
-        if (face.isEmpty()) pick(faces.random())
+        if (face.isEmpty()) BotAvatars.draw(pickable)?.let { pick(it) }
     }
 
     /** The animation still takes about fourteen seconds. Ready waits for both that and the computer. */
@@ -246,14 +253,14 @@ internal fun ClaimPage(
     fun createBot() {
         focus.clearFocus()
         val input = name.trim()
-        val title = input.ifEmpty { defaultBotName(selectedAvatar()) }
+        val title = input.ifEmpty { suggestedName() }
         if (token == null) {
             phase = m(TourMotion.easeInOut(0.35))
             name = title; created = true
             return
         }
         val team = teamId
-        val runtimeNow = runtime
+        val runtimeNow = aiRuntime ?: runtime
         if (creating || created || team == null || runtimeNow == null) return
         val avatar = selectedAvatar()
         creating = true
@@ -279,6 +286,13 @@ internal fun ClaimPage(
         skip()
     }
 
+    fun beginNaming() {
+        jobs[1]?.cancel()
+        val spring = m(TourMotion.Spring(0.55, 0.82))
+        stickerMotion = spring; namingMotion = spring; phase = spring
+        leaving = false; slapped = true; peel = 0f; naming = true
+    }
+
     fun primaryAction() {
         when {
             created -> onFinish()
@@ -287,10 +301,9 @@ internal fun ClaimPage(
                 if (claimError != null) return
                 // Still starting: into the app, and the computer keeps starting there.
                 if (slow && !ready) { leave(); return }
-                jobs[1]?.cancel()
-                val spring = m(TourMotion.Spring(0.55, 0.82))
-                stickerMotion = spring; namingMotion = spring; phase = spring
-                leaving = false; slapped = true; peel = 0f; naming = true
+                // The AI step is required before naming: a subscription, or the free computer's own OpenCode.
+                if (token != null && teamId != null && runtime != null && aiRuntime == null) { connectingAi = true; return }
+                beginNaming()
             }
             else -> claim(
                 token, scope, jobs, m(TourMotion.easeInOut(0.3)), animate,
@@ -309,6 +322,13 @@ internal fun ClaimPage(
                     try {
                         val team = resolveTeam(tokenValue)
                         teamId = team.id
+                        // Read again rather than offer every face, which may hold one the backend refuses; still unread, none is offered.
+                        pickable = BotActions.pickableFaces(tokenValue, team.id, attempts = 3) ?: emptySet()
+                        // A face picked while the list was read may be one the workspace can't pick, and the backend would refuse it.
+                        if (face.isNotEmpty() && face !in shownFaces()) {
+                            val drawn = BotAvatars.draw(pickable)
+                            if (drawn != null) pick(drawn) else { jobs[1]?.cancel(); face = ""; displayedSticker = "" }
+                        }
                         runtime = waitForOpenCode(tokenValue, team.id)
                         revealIfReady()
                     } catch (e: CancellationException) {
@@ -360,8 +380,7 @@ internal fun ClaimPage(
     val peelP by animateFloatAsState(peel, stickerMotion.spec(), label = "claim-peel")
     val pickerP by animateFloatAsState(if (starting && !created) 1f else 0f,
         TourMotion.easeInOut(if (created) 0.35 else 0.3).let { if (animate) it else TourMotion.None }.spec(), label = "claim-picker")
-    val skipShown = !claimed || claimError != null
-    val skipP by animateFloatAsState(if (skipShown) 1f else 0f, phase.spec(), label = "claim-skip")
+    val skipShown = FreeComputerClaim.canSkip(claimed = claimed, claimFailed = claimError != null, createFailed = createError != null)
 
     val title = when {
         created -> stringResource(R.string.onboarding_claim_title_created, name)
@@ -401,7 +420,7 @@ internal fun ClaimPage(
                 Box(Modifier.fillMaxSize().background(TourColors.surface, CircleShape)
                     .border(1.dp, TourColors.muted.copy(alpha = 0.2f), CircleShape).padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center) {
-                    if (name.isEmpty()) Text(suggestedName, color = TourColors.muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    if (name.isEmpty()) Text(suggestedName(), color = TourColors.muted, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center, maxLines = 1)
                     inner()
                 }
@@ -436,7 +455,7 @@ internal fun ClaimPage(
                 })
             }
             val asset = if (naming) face else displayedSticker
-            if (asset in faces && turn > 0.99f) {
+            if (BotAvatars.named(asset) != null && turn > 0.99f) {
                 val x = lerp(boxLeft + spot.x, width.value / 2, namingP)
                 val y = lerp(spot.y, FACE / 2f + 16, namingP)
                 val faceLabel = stringResource(R.string.onboarding_claim_face)
@@ -473,7 +492,7 @@ internal fun ClaimPage(
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
             modifier = Modifier.height(124.dp).bleed(24.dp).testTag("onboarding.claim.faces"),
         ) {
-            items(faces, key = { it }) { file ->
+            items(shownFaces(), key = { it }) { file ->
                 val on = face == file
                 val label = defaultBotName(file)
                 Box(
@@ -501,7 +520,7 @@ internal fun ClaimPage(
                         Text(stringResource(R.string.onboarding_claim_ready), color = color, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                     else -> {
-                        CircularProgressIndicator(color = color, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                        NuphosSpinner(color = color, modifier = Modifier.size(14.dp))
                         Text(stringResource(if (step < 0) R.string.onboarding_claim_slow else listOf(R.string.onboarding_claim_check_allocating,
                             R.string.onboarding_claim_check_installing, R.string.onboarding_claim_check_connecting)[step]), color = color, fontSize = 13.sp, lineHeight = 18.sp)
                     }
@@ -564,13 +583,20 @@ internal fun ClaimPage(
                 modifier = Modifier.testTag("onboarding.next"),
                 enabled = !(creating || (claimError != null && !naming && !created)),
             )
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).graphicsLayer { alpha = skipP }
-                    .then(if (skipShown) Modifier.clickable(role = Role.Button, onClick = { leave() }) else Modifier.blockTouches())
-                    .testTag("onboarding.claim.skip"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.onboarding_claim_skip), color = TourColors.muted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            // The row keeps its room; the button comes and goes in it.
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedVisibility(skipShown, enter = fadeIn(phase.spec()), exit = fadeOut(phase.spec())) {
+                    Box(
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                            .clickable(enabled = skipShown, role = Role.Button, onClick = { leave() })
+                            .testTag("onboarding.claim.skip"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // While naming the Bot the computer is already theirs, so leaving is only skipping the Bot.
+                        Text(stringResource(if (naming) R.string.onboarding_skip else R.string.onboarding_claim_skip),
+                            color = TourColors.muted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
             }
         }
     }
@@ -611,6 +637,18 @@ internal fun ClaimPage(
     }
 
     if (showInfo) InstaBoxInfo { showInfo = false }
+
+    val boxRuntime = runtime
+    val team = teamId
+    if (connectingAi && token != null && team != null && boxRuntime != null) {
+        Box(Modifier.fillMaxSize()) {
+            ConnectAiPage(token, team, boxRuntime, onLeave = { connectingAi = false; leave() }) { connected ->
+                aiRuntime = connected
+                connectingAi = false
+                beginNaming()
+            }
+        }
+    }
 }
 
 /**
@@ -670,7 +708,7 @@ private suspend fun walkAfterClaim(token: String?, offline: Boolean, primaryActi
 /** One workspace: the first one this account owns, or "My workspace" when it has none. Creating that team starts the free computer. */
 private suspend fun resolveTeam(token: String): Team {
     val api = WorkspaceApi(token)
-    return api.memberships().firstOrNull { it.isOwner == true } ?: api.create("My workspace")
+    return MobileOnboardingGate.claimedTeam(api.memberships()) ?: api.create("My workspace")
 }
 
 /**
@@ -731,13 +769,15 @@ private fun PoweredBy(onInfo: () -> Unit) {
     Text(text, color = TourColors.muted, fontSize = 13.sp, lineHeight = 18.sp)
 }
 
-/** What InstaBox is, when its name is tapped: a short panel, as iOS `InstaBoxInfo`. */
+/**
+ * What InstaBox is, when its name is tapped: a short panel, as iOS `InstaBoxInfo`. It links to no website:
+ * Google Play's Payments policy.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InstaBoxInfo(onDismiss: () -> Unit) {
-    val uri = LocalUriHandler.current
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp).testTag("onboarding.claim.instabox"),
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(onDismissRequest = onDismiss, dragHandle = null, containerColor = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp).testTag("onboarding.claim.instabox"),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).background(Color.Black, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
@@ -746,13 +786,6 @@ private fun InstaBoxInfo(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.onboarding_claim_instabox), color = TourColors.heading, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             Text(stringResource(R.string.onboarding_claim_instabox_body), color = TourColors.body, fontSize = 15.sp, lineHeight = 20.sp)
-            Row(
-                Modifier.clickable(role = Role.Button) { onDismiss(); uri.openUri("https://instabox.sh") }.padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.NorthEast, contentDescription = null, tint = TourColors.heading, modifier = Modifier.size(16.dp))
-                Text(stringResource(R.string.onboarding_claim_instabox_visit), color = TourColors.heading, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
         }
     }
 }

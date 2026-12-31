@@ -23,6 +23,7 @@ export const agentCredentialSelectionSchema = z.object({
   vantaIntegrationIds: z.array(objectIdStringSchema).default([]),
   secureframeIntegrationIds: z.array(objectIdStringSchema).default([]),
   resendIntegrationIds: z.array(objectIdStringSchema).default([]),
+  monidIntegrationIds: z.array(objectIdStringSchema).default([]),
   trelloIntegrationIds: z.array(objectIdStringSchema).default([]),
   figmaIntegrationIds: z.array(objectIdStringSchema).default([]),
   supabaseIntegrationIds: z.array(objectIdStringSchema).default([]),
@@ -63,6 +64,7 @@ export const agentCredentialAccessSchema = z.object({
   vantaIntegrationIds: z.array(objectIdStringSchema),
   secureframeIntegrationIds: z.array(objectIdStringSchema),
   resendIntegrationIds: z.array(objectIdStringSchema).optional(),
+  monidIntegrationIds: z.array(objectIdStringSchema).optional(),
   trelloIntegrationIds: z.array(objectIdStringSchema).optional(),
   figmaIntegrationIds: z.array(objectIdStringSchema).optional(),
   supabaseIntegrationIds: z.array(objectIdStringSchema).optional(),
@@ -228,6 +230,16 @@ export const agentCredentialOptionsSchema = z.object({
       permission: z.enum(['full_access', 'sending_access']),
     }),
   ),
+  monidIntegrations: z
+    .array(
+      z.object({
+        integrationId: objectIdStringSchema,
+        label: z.string().min(1),
+        vaultOwnerUserId: z.string().min(1),
+        vaultItemName: z.string().min(1),
+      }),
+    )
+    .default([]),
   managedConnectors: z
     .array(
       z.object({

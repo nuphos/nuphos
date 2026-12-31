@@ -9,10 +9,12 @@ mod cli;
 mod config;
 mod envelope;
 mod login;
+mod login_step;
 mod render;
 mod secret;
 mod service;
 mod shared;
+mod step_up;
 #[cfg(test)]
 mod tls;
 mod transcript;

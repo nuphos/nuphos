@@ -1,0 +1,30 @@
+<resources>
+    <string name="live_voice_connecting">正在连接…</string>
+    <string name="live_voice_reconnecting">正在重新连接…</string>
+    <string name="live_voice_muted">已静音</string>
+    <string name="live_voice_speaking">正在说话</string>
+    <string name="live_voice_thinking">正在思考…</string>
+    <string name="live_voice_listening">正在聆听</string>
+    <string name="live_voice_calling">正在呼叫 %1$s</string>
+    <string name="live_voice_still_open">通话仍在进行</string>
+    <string name="live_voice_mic_off">麦克风已关闭 · 通话仍在进行</string>
+    <string name="live_voice_speak_to_interrupt">开口即可打断</string>
+    <string name="live_voice_working_in_chat">%1$s 正在聊天中处理</string>
+    <string name="live_voice_talking_with">正在与 %1$s 通话</string>
+    <string name="live_voice_minutes_used">本月的语音分钟数已用完。</string>
+    <string name="live_voice_too_long">本次通话已达最长通话时间。</string>
+    <string name="live_voice_mic_denied">请在“设置”中允许 Nuphos 访问麦克风以开始语音通话。</string>
+    <string name="live_voice_bot_unavailable">此 Bot 当前无法接听通话。</string>
+    <string name="live_voice_connect_failed">无法连接语音通话，请重试。</string>
+    <string name="live_voice_open_settings">打开设置</string>
+    <string name="live_voice_unmute">取消麦克风静音</string>
+    <string name="live_voice_mute">静音麦克风</string>
+    <string name="live_voice_end">结束语音通话</string>
+    <string name="live_voice_dismiss">关闭语音提示</string>
+    <string name="live_voice_start">开始语音通话</string>
+    <string name="live_voice_bot_offline">%1$s 当前离线</string>
+    <string name="live_voice_transcript_held">语音通话文字将在通话结束后展开显示</string>
+    <string name="live_voice_route_interrupted">音频设备变更或遭到中断，通话已结束。</string>
+    <string name="live_voice_connection_lost">语音连接已断开。</string>
+    <string name="live_voice_mic_failed">无法为此次通话启动麦克风。</string>
+</resources>

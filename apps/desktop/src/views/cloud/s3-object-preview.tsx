@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { DetailSidebarTransition } from '../../components/DetailSidebarTransition'
 import { UiIcon } from '../../components/ui/ui-icon'
 import { t } from '../../i18n'
@@ -61,7 +61,8 @@ export function S3ObjectPreviewPanel({
   const downloadUrl = link.data ?? null
   const preview: AwsS3ObjectPreview | null = text.data ?? null
   const previewLoading = text.isFetching
-  const previewError = (text.error ?? link.error)?.message ?? null
+  const readError = text.error ?? link.error
+  const previewError = readError ? parseAtlasError(readError).message : null
   const reload = () => {
     void link.refetch()
     if (looksText) void text.refetch()

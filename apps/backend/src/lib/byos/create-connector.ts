@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
 import { errorHandler, AppError } from '@/lib/errors'
+import { mintPrincipal } from '@/lib/identity/principal'
 import { requireTeamMember } from '@/middleware/auth'
 
 import type { CloudConnectorProvider, ConnectorKind } from './connector-kinds'
@@ -31,6 +32,7 @@ const BINDING_ROUTES = {
   secureframe: async () =>
     (await import('@/routes/secureframe-integrations')).secureframeIntegrationsRoutes,
   resend: async () => (await import('@/routes/resend-integrations')).resendIntegrationsRoutes,
+  monid: async () => (await import('@/routes/monid-integrations')).monidIntegrationsRoutes,
   grafana: async () => (await import('@/routes/grafana-instances')).grafanaInstancesRoutes,
   sonarqube: async () =>
     (await import('@/routes/sonarqube-integrations')).sonarqubeIntegrationsRoutes,
@@ -79,6 +81,8 @@ export async function connectorRequest(
   app.onError(errorHandler)
   app.use('*', async (c, next) => {
     c.set('userId', actor.userId)
+    // The agent's own tool call, not its person's.
+    c.set('principal', mintPrincipal('conversation', actor.userId))
     await next()
   })
   app.use('/teams/:teamId/*', requireTeamMember())
@@ -94,14 +98,35 @@ export async function connectorRequest(
   const result = (await response.json().catch(() => ({}))) as Record<string, unknown>
 
   if (!response.ok) {
-    const error = result.error as { message?: string; code?: string } | undefined
+    const error = result.error as RouteError | undefined
 
     throw new AppError(
       response.status as AppError['status'],
       error?.code ?? (method === 'POST' ? 'connector_creation_failed' : 'connector_request_failed'),
-      error?.message ?? 'Could not change the connector',
+      refusal(error),
+      error?.details,
     )
   }
 
   return result
+}
+
+type RouteError = {
+  message?: string
+  code?: string
+  /** A refused body carries zod's flattened issues here. */
+  details?: { formErrors?: string[]; fieldErrors?: Record<string, string[] | undefined> }
+}
+
+/** The route's message, with the fields it refused: the agent reads only the message. */
+function refusal(error: RouteError | undefined): string {
+  const message = error?.message ?? 'Could not change the connector'
+  const problems = [
+    ...(error?.details?.formErrors ?? []),
+    ...Object.entries(error?.details?.fieldErrors ?? {}).map(
+      ([field, reasons]) => `${field}: ${(reasons ?? []).join(', ')}`,
+    ),
+  ]
+
+  return problems.length ? `${message} (${problems.join('; ')})` : message
 }

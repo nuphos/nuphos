@@ -1,0 +1,61 @@
+# A TURN relay for remote desktops over WebRTC (coturn), for viewers and computers
+# that cannot reach each other directly. Copy it to turnserver.conf next to
+# docker-compose.yml, fill in the three values marked REPLACE, and start it with
+# `docker compose --profile turn up -d turn` (see README, "Remote desktops over WebRTC").
+# The Helm chart does not run a relay: run this file with coturn on any host the
+# viewers and computers can reach, and point the chart's webrtc values at it.
+
+# The public address of this host, and the name clients use for it.
+external-ip=REPLACE_PUBLIC_IP
+realm=REPLACE_TURN_HOSTNAME
+
+# Credentials are minted per stream by the backend from this shared secret
+# (WEBRTC_TURN_SECRET) and expire after WEBRTC_TURN_TTL_SECONDS. No static users.
+use-auth-secret
+static-auth-secret=REPLACE_WEBRTC_TURN_SECRET
+
+listening-port=3478
+# TURN over TLS on 443 gets through networks that allow only HTTPS. Uncomment
+# with a certificate for realm, and add turns:<host>:443?transport=tcp to
+# WEBRTC_TURN_URLS (see README). TLS 1.0 and 1.1 stay off unless tlsv1 or tlsv1_1 is set.
+# tls-listening-port=443
+# cert=/etc/coturn/tls/fullchain.pem
+# pkey=/etc/coturn/tls/privkey.pem
+
+# One relay port per allocation, so at least total-quota of them; open them for
+# UDP in the host's firewall.
+min-port=49160
+max-port=49209
+
+# Relay only to the public internet: never to this host, its private networks,
+# cloud metadata addresses, reserved ranges, or IPv6 forms of IPv4 (mapped, NAT64).
+no-multicast-peers
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.0.0.0-192.0.0.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=198.18.0.0-198.19.255.255
+denied-peer-ip=240.0.0.0-255.255.255.255
+denied-peer-ip=::1
+denied-peer-ip=::ffff:0.0.0.0-::ffff:255.255.255.255
+denied-peer-ip=64:ff9b::-64:ff9b::ffff:ffff
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+
+# A desktop stream is one or two allocations. These bound what one credential and
+# the whole relay can hold. Each allocation reserves max-bps (bytes per second,
+# each direction) out of bps-capacity and is refused once that is used up, so
+# 2.5 MB/s each (20 Mbit/s, above a stream's peak) on a 1 Gbit/s uplink fits
+# total-quota. Raise total-quota, the port range and bps-capacity together.
+user-quota=4
+total-quota=50
+max-bps=2500000
+bps-capacity=125000000
+stale-nonce=600
+fingerprint
+no-software-attribute
+log-file=stdout

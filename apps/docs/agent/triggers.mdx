@@ -7,7 +7,7 @@ A trigger starts agent work without a person opening a new turn. Each trigger
 belongs to the conversation it delivers to. Manage a task's triggers in its
 summary panel (**⌘I**) on Desktop or from the conversation title on iOS and
 Android, or ask an agent to create or update one. A Bot's triggers are in its
-**Edit Bot** dialog on Desktop, under **Advanced**, where only the Bot's owner
+**Bot details** on Desktop, where only the Bot's owner
 can switch them on or off. To add or change one, ask the Bot in chat.
 Check for an existing trigger for the same job before adding another.
 
@@ -122,10 +122,11 @@ when that is what you intend. A prompt is not an IAM restriction.
 
 A turn that only trigger fires started sends no push notification when it
 finishes normally. Its reply stays in the conversation and marks it unread.
-A Task under a Bot has no unread state, so nothing marks that reply.
 Failures, approvals, plans and a turn that opened a decision card still
 notify the owner. If a person's message is in the same turn, its end notifies
-as usual.
+as usual. A Task under a Bot has no unread state and sends no push
+notifications at all, so nothing marks that reply; the Bot reports back in its
+chat instead, as [Bots](/use/bots#notifications) describes.
 
 To be notified about a result, ask the Bot to @mention you in a channel post or
 to ask you with a decision card. An @mention in the Bot's reply in its own

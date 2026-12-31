@@ -3,6 +3,7 @@
 // as `vend` (an internal dispatch to the existing per-provider vending routes)
 // so this module carries no authorization logic of its own — the routes' gate
 // is the gate.
+import { config } from '@/config'
 import { waitPastSessionCutoffs } from '@/lib/internal-token/revocation'
 import { selectedPersonalMcpServers } from '@/lib/mcp/personal-proxy'
 import { selectedConversationMcpServers } from '@/lib/mcp/session-servers'
@@ -67,7 +68,7 @@ export function previewSessionEnv(args: {
   sessionHomeEpoch?: number
 }): Record<string, string> {
   return {
-    ...skillSyncEnv(args.teamId, args.personalSkillsOf, args.base),
+    ...skillSyncEnv(args.teamId, args.personalSkillsOf, args.base, args.conversationId),
     // Native skills share the classic setup scripts. Give those scripts the
     // same variable names they already understand, but with the narrowly
     // scoped preview bearer rather than a user's general Nuphos token.
@@ -104,14 +105,13 @@ function connectorEnv(providers: string[]): Record<string, string> {
   )
 }
 
-// A teammate's own turn runs in their HOME. Everything else, including
-// automated turns, acts as the session owner and runs in the owner's.
+// A turn acting for a teammate runs in their HOME, whether it is their own
+// message or not. Only a turn acting as the session owner runs in the owner's.
 export function previewSessionActor(
   userId: string,
   conversationOwnerUserId: string,
-  humanTurn?: boolean,
 ): string | undefined {
-  return humanTurn && userId !== conversationOwnerUserId ? userId : undefined
+  return userId !== conversationOwnerUserId ? userId : undefined
 }
 
 export type PreviewSessionAccessOptions = {
@@ -223,12 +223,12 @@ export async function previewSessionAccess(
         // Personal skills come only on the owner's own turns: a guest's turn gets none, so
         // nobody's skills are written into a conversation home that belongs to someone else.
         personalSkillsOf: userId === conversationOwnerUserId ? userId : undefined,
-        sessionActor: previewSessionActor(userId, conversationOwnerUserId, options?.humanTurn),
+        sessionActor: previewSessionActor(userId, conversationOwnerUserId),
         sessionHomeEpoch: options?.sessionHomeEpoch,
       }),
-      // Every session compacts at 200k, not the model's full window (the ~57k fixed prompt
-      // needs the headroom, #3970, #4195); a Bot skips the next-prompt suggestion nobody sees.
-      CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000',
+      // Every session compacts at 200k by default, not the model's full window (the ~57k fixed
+      // prompt needs the headroom, #3970, #4195); a Bot skips the next-prompt suggestion.
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(config.claudeCodePreview.autoCompactWindow),
       ...(options?.bot ? { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: '0' } : {}),
     },
   }

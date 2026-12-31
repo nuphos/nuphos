@@ -102,3 +102,20 @@ test('cluster-scoped custom resources ignore the browsing namespace filter', () 
 test('rejects inherited object keys as Kubernetes providers', () => {
   assert.equal(parseAtlasLink(`${BASE}/toString/account/region/cluster/overview`), null)
 })
+
+test('plan mentions require plain ids and reject dot segments or encoded slashes', () => {
+  assert.deepEqual(parseAtlasLink('https://nuphos.ai/teams/team-1/plans/plan_1-a'), {
+    type: 'plan',
+    teamId: 'team-1',
+    planId: 'plan_1-a',
+  })
+  for (const url of [
+    'https://nuphos.ai/teams/team-1/plans/%2e%2e',
+    'https://nuphos.ai/teams/team-1/plans/%2E%2E%2Fother',
+    'https://nuphos.ai/teams/team-1/plans/..%5Cother',
+    'https://nuphos.ai/teams/team-1/plans/a%2Fb',
+    'https://nuphos.ai/teams/..%5Cother/plans/plan-1',
+  ]) {
+    assert.equal(parseAtlasLink(url), null, url)
+  }
+})

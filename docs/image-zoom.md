@@ -7,9 +7,9 @@ the thumbnail in 0.22 s when it is at fit size and the thumbnail is on screen,
 and fades it otherwise; the blur and scrim drop at once. Without a thumbnail
 the viewer simply fades in.
 
-Every control sits in one bar under the image, so the cursor stays in one
-place: previous/next (for a gallery only), the file name with a menu (the
-gallery's images, Copy image, Download, Copy file name), zoom out/in, a %
+The controls sit in one bar under the image: previous/next (for a gallery
+only), the file name with a menu (the gallery's images, Copy image, Download,
+Copy file name), zoom out/in, a %
 menu (Zoom to fit and fixed steps from 25% to 800%), Copy and Download where
 the image offers them, a details panel listing the gallery, and close. The bar
 is dark in both themes, at most 600 px wide and 16 px above the window's
@@ -18,6 +18,13 @@ arrows, the name and the zoom go together and the bar shrinks around Copy,
 Download, Details and close, which fit at any window size. It is faded and inert
 while the image grows in or shrinks away. At fit size the image is laid out
 above the bar, never under it.
+
+Two pointer shortcuts repeat bar controls where the pointer already is.
+SideArrows puts previous/next at the image's left and right edges for a
+gallery; they are skipped by the keyboard, since the bar's buttons and ← →
+stay the accessible path, and they fade with the bar. Right-clicking the image
+opens useImageMenu's menu with Copy image (still images only) and Download,
+where the image offers them.
 
 ZoomableImage keeps the zoom and pan from the earlier toolbar. A click toggles
 between fit and a zoom of actual size, or twice the fitted size when it

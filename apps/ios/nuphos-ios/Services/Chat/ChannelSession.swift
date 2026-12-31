@@ -39,6 +39,7 @@ final class ChannelSession {
     struct SendingUpload {
         let attachments: [ComposerAttachment]
         let progress = Progress()
+        let clears = TransferFiles.clears
     }
     /// Each posted file group's files, read once its post shows, so the chat
     /// shows without waiting on them; a card drawn before then reads its own (#3525).
@@ -56,6 +57,10 @@ final class ChannelSession {
     var notice: String?
     /// In a Bot's chat: the open questions of the Bot and of every agent under it.
     let questions: OpenQuestions
+    /// The conversation record owner (`detail.owner.id`, or `viewerId` when `isOwner`).
+    private var recordOwnerId: String?
+    private var ownsRecord = false
+    var ownerId: String? { recordOwnerId ?? (ownsRecord ? viewerId : nil) }
     /// The signed-in person: whose posts sit on the right.
     var viewerId: String? { didSet { updateReactionViewer() } }
     var me: ChatMessage.Sender? { didSet { updateReactionViewer() } }
@@ -76,9 +81,11 @@ final class ChannelSession {
         reactions = MessageReactions(token: token, teamId: teamId, sessionId: channelId)
         // The chat opens on its last read, as a messaging app does; `refresh` reads it again.
         if let detail = NuphosAPI.cachedConversationDetail(token: token, sessionId: channelId) {
-            let agents = LaunchCache.chat(Self.agentsName(channelId), token: token)
-                .flatMap { try? JSONDecoder().decode(AgentsEnvelope.self, from: $0).agents }
-            apply(detail, agents: agents ?? [])
+            var agents = LaunchCache.chat(Self.agentsName(channelId), token: token)
+                .flatMap { try? JSONDecoder().decode(AgentsEnvelope.self, from: $0).agents } ?? []
+            // A turn running at the last read may be long over: only a new read says who is at work.
+            for i in agents.indices { agents[i].runtimeState = nil }
+            apply(detail, agents: agents)
         }
     }
 
@@ -131,29 +138,11 @@ final class ChannelSession {
 
     /// Follows the team's changes, waking the chat for its own, and reconnects with backoff.
     private func followChanges(_ wake: AsyncStream<Wake>.Continuation) async {
-        var failures = 0
-        while !Task.isCancelled {
-            var request = URLRequest(url: NuphosAPI.baseURL(for: token).appending(path: "teams/\(teamId)/agent-changes"))
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
-            request.setValue("text/event-stream", forHTTPHeaderField: "accept")
-            request.setValue("identity", forHTTPHeaderField: "accept-encoding")
-            request.setValue(AgentChatAPI.clientVersion, forHTTPHeaderField: "x-atlas-client")
-            request.timeoutInterval = 60
-            let started = ContinuousClock.now
-            do {
-                // Three missed 5 s heartbeats is a dead stream.
-                for try await event in SSEClient.events(for: request, idleTimeout: .seconds(15), onOpen: { wake.yield(.up) })
-                where !changePending && JSONValue.parse(event.data)?["sessionId"]?.stringValue == channelId {
-                    changePending = true
-                    wake.yield(.changed)
-                }
-            } catch SSEClient.Failure.badStatus(404, _) {
-                // A backend from before the push has no such route: the chat keeps polling.
-                return
-            } catch {}
-            wake.yield(.down)
-            failures = ContinuousClock.now - started > .seconds(30) ? 1 : failures + 1
-            try? await Task.sleep(for: .milliseconds(min(30_000, 500 << min(failures, 6))))
+        // Without the stream, the chat keeps polling.
+        await TeamChanges.follow(token: token, teamId: teamId, opened: { wake.yield(.up) }, dropped: { wake.yield(.down) }) { event in
+            guard !changePending, JSONValue.parse(event.data)?["sessionId"]?.stringValue == channelId else { return }
+            changePending = true
+            wake.yield(.changed)
         }
     }
 
@@ -162,7 +151,8 @@ final class ChannelSession {
 
     /// Who is here, then the probe and the full read when the chat changed; `force` reads
     /// it without the probe, and no `probe` skips both. Files whose links ran out are read again.
-    func refresh(force: Bool = false, probe: Bool = true) async {
+    /// `applied` runs as soon as a full read is on the chat, before its files and links are read.
+    func refresh(force: Bool = false, probe: Bool = true, applied: () -> Void = {}) async {
         readsStarted += 1
         let ticket = readsStarted
         do {
@@ -186,6 +176,7 @@ final class ChannelSession {
                 lastApplied = ticket
                 apply(read, agents: people)
                 reads += 1
+                applied()
             } else {
                 let people = try await listed
                 if people != agents { agents = people }
@@ -207,6 +198,8 @@ final class ChannelSession {
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
         for agent in listed { BotFaces.shared.learn(agent.sessionId, avatar: agent.avatar, background: agent.avatarBackground) }
+        recordOwnerId = detail.owner?.id
+        ownsRecord = detail.isOwner == true
         readOnly = detail.readOnly ?? false
         updateReactionViewer()
         if let title = detail.title, !title.isEmpty { self.title = title }
@@ -224,27 +217,37 @@ final class ChannelSession {
         reactions.viewer = readOnly ? nil : viewerId.map { MessageReaction.Reactor(type: "user", id: $0, name: me?.name ?? "") }
     }
 
+    /// File groups the chat answered "not found" for.
+    @ObservationIgnored private var unfound: Set<String> = []
+
     private func resolveFiles(of posts: [ChannelPost]) async {
         // Unread, or read with links that no longer load.
         let missing = Set(posts.flatMap { $0.uploads.map(\.groupId) + $0.downloads })
-            .filter { files[$0]?.contains(where: \.linkExpired) ?? true }
-        await withTaskGroup(of: (String, [TransferDownloadGroup.File]?).self) { group in
+            .filter { !unfound.contains($0) && files[$0]?.contains(where: \.linkExpired) ?? true }
+        await withTaskGroup(of: (String, Result<[TransferDownloadGroup.File], Error>).self) { group in
             for id in missing {
                 group.addTask { [self] in
-                    do { return (id, try await transferGroup(id).readyFiles) }
-                    // Gone for good (expired, or purged at its expiry): no files, so the
-                    // card shows it expired and no refresh reads it again.
-                    catch AgentChatAPI.Conflict.other(_, _, let status) where status == 404 || status == 410 { return (id, []) }
-                    catch { return (id, nil) }
+                    do { return (id, .success(try await transferGroup(id).readyFiles)) }
+                    catch { return (id, .failure(error)) }
                 }
             }
-            // Any other failed read stays out, so the next refresh, or the card itself, tries again.
-            for await (id, ready) in group { if let ready { files[id] = ready } }
+            for await (id, read) in group {
+                switch read {
+                case .success(let ready): files[id] = ready
+                // Gone for good: no files, so the card shows it expired.
+                case .failure(let error) where TransferDownloadGroup.isGone(error): files[id] = []
+                // Not found won't change by the next refresh: only the card reads it from here.
+                case .failure(AgentChatAPI.Conflict.other("not_found", _, _)): unfound.insert(id)
+                // Any other failed read stays out, so the next refresh, or the card itself, tries again.
+                case .failure: break
+                }
+            }
         }
         // The files this device just sent stay on it as their copies, so their cards draw
         // from the device rather than waiting on a link. A group keeps the order they went up in.
+        // Copies dropped since the send stay dropped: those cards download theirs.
         for post in posts {
-            guard let upload = sendingUploads[post.id] else { continue }
+            guard let upload = sendingUploads[post.id], upload.clears == TransferFiles.clears else { continue }
             let sent = post.uploads.flatMap { files[$0.groupId] ?? [] }
             for (attachment, file) in zip(upload.attachments, sent) where attachment.uploadName == file.fileName {
                 let local = TransferFiles.path(file)
@@ -300,7 +303,7 @@ final class ChannelSession {
             "GET", "agent/conversations/\(channelId)/agents", query: [URLQueryItem(name: "teamId", value: teamId)], token: token,
             body: JSONValue?.none, timeout: 60)
         let agents = try JSONDecoder().decode(AgentsEnvelope.self, from: data).agents
-        LaunchCache.storeChat(data, as: agentsName(channelId), token: token)
+        LaunchCache.storeChat(data, as: agentsName(channelId), team: teamId, token: token)
         return agents
     }
 
@@ -311,17 +314,6 @@ final class ChannelSession {
     func refreshQuestions() async {
         guard let bot = questionsBotId else { return }
         await questions.refresh { BotQuestions.under(bot: bot, rows: $0) }
-    }
-
-    /// Answers a question in this chat: the server wakes the agent that asked, which replies
-    /// where it asked; no message is sent.
-    func answer(_ question: BotQuestion, with answer: DecisionAnswer) {
-        Task { await questions.answer(question, with: answer) }
-    }
-
-    /// Dismisses a question unanswered, as the desktop's Dismiss does: the agent that asked is told.
-    func dismiss(_ question: BotQuestion) {
-        Task { await questions.dismiss(question) }
     }
 
     // MARK: - Posting
@@ -338,7 +330,7 @@ final class ChannelSession {
 
     private(set) var wakingPostId: String?
     private(set) var wakeFailed = false
-    private var waitingPost: (id: String, text: String, reply: ChannelReply?, box: BoxWake)?
+    private var waitingPost: (id: String, text: String, reply: ChannelReply?, mentions: [ComposerMention], box: BoxWake)?
 
     func send(_ submission: ComposerSubmission, waking box: BoxWake? = nil) {
         guard waitingPost == nil else { return }
@@ -354,10 +346,10 @@ final class ChannelSession {
         sendingUploads[id] = upload
         lastSubmittedRowID = "post.\(id)"
         if let box {
-            waitingPost = (id, text, reply, box)
+            waitingPost = (id, text, reply, submission.mentions, box)
             retryBoxWake()
         } else {
-            submit(id: id, text: text, reply: reply, submission: submission)
+            submit(id: id, text: text, reply: reply, mentions: submission.mentions, submission: submission)
         }
     }
 
@@ -375,7 +367,7 @@ final class ChannelSession {
                         path, query: [URLQueryItem(name: "wake", value: "1")], token: token)
                     if status.online {
                         waitingPost = nil
-                        submit(id: post.id, text: post.text, reply: post.reply, submission: nil)
+                        submit(id: post.id, text: post.text, reply: post.reply, mentions: post.mentions, submission: nil)
                         return
                     }
                 } catch AgentChatAPI.Conflict.runtimeOffline {
@@ -386,7 +378,7 @@ final class ChannelSession {
                     let current: Status? = try? await WorkspaceAPI.request(path, token: token)
                     if current?.online == true {
                         waitingPost = nil
-                        submit(id: post.id, text: post.text, reply: post.reply, submission: nil)
+                        submit(id: post.id, text: post.text, reply: post.reply, mentions: post.mentions, submission: nil)
                         return
                     }
                 }
@@ -420,26 +412,27 @@ final class ChannelSession {
         return id
     }
 
-    private func submit(id: String, text: String, reply: ChannelReply?, submission: ComposerSubmission?) {
+    private func submit(id: String, text: String, reply: ChannelReply?, mentions: [ComposerMention], submission: ComposerSubmission?) {
         let upload = sendingUploads[id]
         Task {
             do {
-                try await deliver(id: id, text: text, reply: reply, upload: upload)
+                try await deliver(id: id, text: text, reply: reply, mentions: mentions, upload: upload)
                 await refresh(force: true)
             } catch {
                 sending.removeAll { $0.id == id }
                 sendingUploads[id] = nil
                 sendError = error.localizedDescription
-                unsent = submission ?? ComposerSubmission(text: text, attachments: upload?.attachments ?? [])
+                unsent = submission ?? ComposerSubmission(text: text, attachments: upload?.attachments ?? [], mentions: mentions)
                 replying = reply
             }
         }
     }
 
-    private func deliver(id: String, text: String, reply: ChannelReply?, upload: SendingUpload?,
+    private func deliver(id: String, text: String, reply: ChannelReply?, mentions: [ComposerMention] = [], upload: SendingUpload?,
                          check: (() throws -> Void)? = nil) async throws {
         var body: [String: JSONValue] = ["text": .string(text), "id": .string(id)]
         if let replyId = reply?.id { body["replyTo"] = .string(replyId) }
+        if !mentions.isEmpty { body["mentions"] = .array(mentions.map { .string($0.id) }) }
         if let upload {
             let group = try await SubmissionAdmission.prepare(check: check) {
                 try await WorkspaceAPI.upload(
@@ -469,7 +462,12 @@ final class ChannelSession {
         try await NuphosAPI.teamMembers(token: token, teamId: teamId, includeRemoved: false)
     }
 
-    /// Brings one of the viewer's Bots in; the server answers with who is here now.
+    /// The team's people and their Bots, to offer teammates' public ones.
+    func teamDirectory() async throws -> [TeamDirectoryMember] {
+        try await AgentChatAPI.teamDirectory(token: token, teamId: teamId)
+    }
+
+    /// Brings in one of the viewer's Bots or a teammate's public one; the server answers with who is here now.
     func addAgent(_ agentId: String) async throws {
         let data = try await AgentChatAPI.send(
             "POST", "agent/conversations/\(channelId)/agents",

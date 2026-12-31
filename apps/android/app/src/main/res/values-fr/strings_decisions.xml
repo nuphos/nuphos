@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="decision_computer_turn">À vous sur l’ordinateur</string>
+    <string name="decision_secret_needed">Secret requis</string>
+    <string name="decision_connection_needed">Connexion requise</string>
+    <string name="decision_computer">Ordinateur</string>
+    <string name="decision_secret">Secret</string>
+    <string name="decision_connect">Connecter un compte</string>
+    <string name="decision_review">Vérifier</string>
+    <string name="decision_question">Question</string>
+    <string name="decision_close">Fermer la question</string>
+    <string name="decision_more">Plus d’actions</string>
+    <string name="decision_skip_login">Ignorer la connexion et répondre au Bot</string>
+    <string name="decision_unsnooze">Annuler le report</string>
+    <string name="decision_confirm">Envoyer ces réponses ?</string>
+    <string name="decision_choose_any">Plusieurs choix possibles.</string>
+    <string name="decision_background">Contexte</string>
+    <string name="decision_attachments">Pièces jointes</string>
+    <string name="decision_skip">Passer</string>
+    <string name="decision_next">Suivant</string>
+    <string name="decision_position">%1$d sur %2$d</string>
+    <string name="decision_card">Carte %1$d sur %2$d</string>
+    <plurals name="decision_send_answers">
+        <item quantity="one">Envoyer %1$d réponse</item>
+        <item quantity="other">Envoyer %1$d réponses</item>
+    </plurals>
+    <plurals name="decision_selected">
+        <item quantity="one">Suivant · %1$d sélection</item>
+        <item quantity="other">Suivant · %1$d sélections</item>
+    </plurals>
+    <plurals name="decision_review_group">
+        <item quantity="one">Vérifier %1$d</item>
+        <item quantity="other">Vérifier %1$d</item>
+    </plurals>
+    <plurals name="decision_questions">
+        <item quantity="one">%1$d question</item>
+        <item quantity="other">%1$d questions</item>
+    </plurals>
+</resources>

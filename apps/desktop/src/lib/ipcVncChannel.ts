@@ -40,8 +40,16 @@ export class IpcVncChannel {
   onmessage: Handler<{ data: ArrayBuffer }> = null
   onclose: Handler<CloseEvent> = null
   onerror: Handler<Event> = null
+  /** Called as the stream opens, besides `onopen`, which noVNC takes for itself. */
+  opened: (() => void) | null = null
+  /** A WebRTC signal from the computer, as the backend passes it on. */
+  onsignal: ((rtc: unknown) => void) | null = null
+  /** Once true the picture comes over WebRTC: the desktop's bytes are dropped, so noVNC stops asking for more. */
+  paused = false
   /** The status the backend answered with instead of the desktop, once closed. */
   refused: number | undefined
+  /** Why, in the computer's words. */
+  reason: string | undefined
   private readonly id: string
   private readonly stop: () => void
 
@@ -52,9 +60,15 @@ export class IpcVncChannel {
       if (event.type === 'open') {
         this.readyState = WebSocket.OPEN
         this.onopen?.(new Event('open'))
-      } else if (event.type === 'data') this.onmessage?.({ data: toBytes(event.data) })
-      else {
+        this.opened?.()
+      } else if (event.type === 'data') {
+        // Base64 never starts with a brace, and neither does an RFB message sent as bytes.
+        if (typeof event.data === 'string' && event.data.startsWith('{'))
+          this.onsignal?.((JSON.parse(event.data) as { rtc?: unknown }).rtc)
+        else if (!this.paused) this.onmessage?.({ data: toBytes(event.data) })
+      } else {
         this.refused = event.refused
+        this.reason = event.reason
         this.finish()
       }
     })
@@ -77,6 +91,12 @@ export class IpcVncChannel {
   control(owner: 'human' | 'agent'): void {
     if (this.readyState === WebSocket.OPEN)
       void api.runtimeDesktopInput(this.id, JSON.stringify({ t: 'control', owner }))
+  }
+
+  /** Text to the backend for the WebRTC handshake: `hello` first, then answer and candidates. */
+  signal(rtc: object): void {
+    if (this.readyState === WebSocket.OPEN)
+      void api.runtimeDesktopInput(this.id, JSON.stringify({ rtc }))
   }
 
   close(): void {

@@ -41,6 +41,8 @@ export const transcriptPost = (page: Page, text: string) =>
 export async function send(page: Page, text: string) {
   await page.getByRole('textbox', { name: 'Message' }).click()
   await page.keyboard.type(text)
+  // A blocked composer drops Enter silently, as when the chat still calls a restarted host offline.
+  await page.locator('button[aria-label^="Send ("]:visible').first().waitFor({ state: 'hidden' })
   await page.keyboard.press('Enter')
 }
 
@@ -50,7 +52,7 @@ export async function pickAgent(page: Page, label: string, provider = 'Claude Co
   await pickInRow(page, label, new RegExp(`^${provider}`))
 }
 
-/** Hovers a computer's row, then takes the runtime by key without pressing its action chips. */
+/** Opens a computer's row and takes the runtime, all by key, without pressing its action chips. */
 export async function pickInRow(page: Page, row: string, item: RegExp) {
   // Offline rows have no submenu until their computer comes back.
   const trigger = page
@@ -60,21 +62,30 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
     .and(page.locator('[aria-haspopup="menu"]'))
     .first()
 
-  const runtime = page
-    .locator('[role="menu"][data-nested][data-open]')
-    .getByRole('menuitem', { name: item })
-    .last()
-    .and(page.locator(':not([data-disabled]):not([aria-disabled="true"])'))
+  // Only this row's submenu: a row that slid under the pointer opens its own on hover.
+  const runtime = async () =>
+    page
+      .locator(`[role="menu"][data-open][aria-labelledby="${await trigger.getAttribute('id')}"]`)
+      .getByRole('menuitem', { name: item })
+      .last()
+      .and(page.locator(':not([data-disabled]):not([aria-disabled="true"])'))
 
-  // The menu opens upward, so a computer that joins while it is open slides another row under
-  // the pointer and opens that row's submenu instead: hover again until the menu takes the key.
+  // Keys only: the menu opens upward, so a computer that joins while it is open slides another
+  // row under the pointer (#5902), and hovering a row the pointer already rests on does not
+  // open its submenu again.
+  let pressed = false
+
   await until(`${row}'s runtime to take the key`, async () => {
-    // A submenu the pointer opened shields the rest of the menu from the pointer, and hover()
-    // waits for the row rather than moving the pointer. Moving onto the row anyway closes that
-    // submenu and lifts the shield, while the pointer stays on the menu (#5902).
-    await trigger.hover({ force: true })
-    await trigger.hover()
-    await runtime.press('Enter', { timeout: 2_000 })
+    // A menu the pick already closed has no row left to press.
+    if (!pressed || (await page.getByRole('menu').first().isVisible())) {
+      await trigger.press('ArrowRight', { timeout: 2_000 })
+      const choice = await runtime()
+
+      await choice.waitFor({ timeout: 2_000 })
+      // Set first: Enter can take the pick and its step still time out.
+      pressed = true
+      await choice.press('Enter', { timeout: 2_000 })
+    }
     await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
 
     return true
@@ -126,33 +137,6 @@ export async function openModelChip(page: Page) {
 
     return true
   })
-}
-
-/** The Runtime field of Edit Bot > General, which moves a Bot just as its details' Runtime row
- *  does. Opens the dialog unless it is already open and returns the field. Moving takes effect at
- *  once, without Save, so `closeEditBot` closes it afterwards. */
-export async function botRuntimeField(page: Page, name: RegExp) {
-  const dialog = page.getByRole('dialog')
-
-  if (!(await dialog.isVisible())) {
-    await setBotDetails(page, true)
-    await page
-      .getByRole('complementary', { name: 'Bot details' })
-      .getByRole('button', { name: 'Edit Bot' })
-      .click()
-    await dialog.waitFor()
-  }
-
-  return dialog.getByRole('button', { name })
-}
-
-/** Closes Edit Bot without saving, if it is open. */
-export async function closeEditBot(page: Page) {
-  const dialog = page.getByRole('dialog')
-
-  if (!(await dialog.isVisible())) return
-  await page.keyboard.press('Escape')
-  await dialog.waitFor({ state: 'detached' })
 }
 
 /** The runtime or model control: a Bot chat's is a row of its details, a Task's a composer chip. */
@@ -208,4 +192,27 @@ export async function openComputers(page: Page) {
   // that are lost (#4394).
   await page.getByRole('combobox', { name: 'Search Bots and tasks' }).fill('Computers')
   await page.getByRole('option', { name: 'Computers' }).first().click()
+}
+
+/** Leaves Settings from a runtime's open details: Escape closes them, and again leaves. */
+export async function escapeRuntimeSettings(page: Page) {
+  await page.keyboard.press('Escape')
+  await page.locator('aside.t-agent-panel:not([inert])').waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+}
+
+/** The number on the sidebar's Inbox tab, 0 without one. */
+export const inboxBadge = async (page: Page) =>
+  Number((await page.locator('.sidebar-page-tab:has(#sidebar-inbox-tab)').innerText()).trim() || 0)
+
+/** Waits for the failure, then for Desktop to stop sending the turn again: it shows the sentence
+ *  while retries are still going, and their errors would fail the next scenario. */
+export async function turnFailed(page: Page, sentence: string) {
+  await page.getByText(sentence).filter({ visible: true }).first().waitFor({ timeout: 120_000 })
+  await until(
+    'the failed turn to end',
+    async () =>
+      (await page.locator('button[title="Stop"]').filter({ visible: true }).count()) === 0,
+  )
 }

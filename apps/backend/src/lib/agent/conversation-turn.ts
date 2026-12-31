@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { outOfUsageUntilReset, refusedForNow } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
-import { signNuphosToken } from '@/lib/identity'
+import { cutUnsealed, sealedFor } from '@/lib/identity/encryption'
 import { logError } from '@/lib/observability'
 import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 
@@ -12,39 +12,22 @@ import { systemSender } from './message-metadata'
 import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pending-messages'
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
+import { teammateTurn } from './teammate-answer-turn'
 import { recordFailedFires } from './trigger-failed-runs'
 import { recordFiresRan, triggerIdOf } from './trigger-missed-runs'
 import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
-import { keepUndelivered, LOST_TURN, runtimeRestarted, requeuedAfter } from './undelivered-send'
+import { lostTurn, remindAfterLoss } from './lost-turn'
+import { keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
-import type { ConversationTriggerRun } from './conversation-trigger-run'
+import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
 import type { AgentConversation } from './db'
-import type { MessageMetadata } from './message-metadata'
+import type { LostPrompt } from './lost-turn'
 import type { PendingUserMessage } from './pending-messages'
 import type { UIMessage } from 'ai'
-
-type ConversationTurn = {
-  userId: string
-  teamId: string
-  targetSessionId: string
-  messageId: string
-  locale: string
-  /** The Trigger fire this turn answers, when it came from one. */
-  trigger?: ConversationTriggerRun
-  // `answers`: the question this message answers, when it carries a person's answer to one.
-} & Pick<PendingUserMessage, 'answers' | 'speaksIn'>
-
-type TurnArgs = [
-  data: ConversationTurn,
-  target: AgentConversation,
-  renderedText: string,
-  source: 'agent.thread' | 'agent.resource',
-  metadata: MessageMetadata,
-]
 
 /** Shared durable delivery path for agent messages and authenticated resource events. */
 export async function executeConversationTurn(...args: TurnArgs): Promise<void> {
@@ -74,7 +57,12 @@ export async function startConversationTurn(
   )
     return queued
   const message = {
-    ...buildPendingUserMessage({ renderedText, metadata, source, actorUserId: data.userId }),
+    ...buildPendingUserMessage({
+      renderedText,
+      metadata,
+      source,
+      actorUserId: (source === 'agent.resource' ? data.actorUserId : undefined) ?? data.userId,
+    }),
     id: data.messageId,
     ...(data.answers ? { answers: data.answers } : {}),
     ...(data.speaksIn ? { speaksIn: data.speaksIn } : {}),
@@ -101,10 +89,6 @@ export async function startConversationTurn(
   return { status: 'started', run: run() }
 }
 
-type DeliveredTo = Pick<ConversationTurn, 'userId' | 'teamId' | 'targetSessionId'> & {
-  locale?: string
-}
-
 /**
  * Runs a turn for messages delivered to a conversation, after its history. A
  * thread message it takes and cannot run is reported to its sender.
@@ -117,12 +101,20 @@ export async function runTurn(
 ): Promise<string | undefined> {
   let taken = pending
   let started = false
+  const lost: LostPrompt[] = []
   let unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined
 
   try {
     pending = await liveTriggerMessages(data.targetSessionId, pending)
     taken = pending
+    if (pending.length === 0 || (await keptForArchived(data, pending))) return
+    // A teammate's answer runs as that teammate, never together with anyone else's messages.
+    const { answerer, pending: mine } = await teammateTurn(data, target, pending)
+
+    pending = mine
+    taken = pending
     if (pending.length === 0) return
+    const actorUserId = answerer ?? data.userId
     const history = await readTurnHistory(data, pending, source)
 
     if (!history) throw new Error('Target conversation no longer exists.')
@@ -144,10 +136,10 @@ export async function runTurn(
     started = true
     const outcome = await turnRunner
       .runAgentForTrigger({
-        userId: data.userId,
+        userId: actorUserId,
+        ...(answerer ? { conversationOwnerUserId: data.userId, humanTurn: true } : {}),
         teamId: data.teamId,
         sessionId: data.targetSessionId,
-        nuphosToken: signNuphosToken(data.userId, 8 * 60 * 60),
         messages: [
           ...prior,
           ...fresh.map((message): UIMessage => ({
@@ -168,6 +160,7 @@ export async function runTurn(
         ...(fresh.every((message) => triggerIdOf(message)) ? { triggerWoken: true } : {}),
         ...(!fresh.some(isHumanWake) ? { internalWoken: true } : {}),
         clientResendsRefusal: true,
+        onPromptLost: (prompt) => lost.push(prompt),
         // An answer keeps its own wait, with its question (#3055).
         ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
         ...(data.trigger ? { trigger: data.trigger } : {}),
@@ -181,11 +174,13 @@ export async function runTurn(
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
         const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
-        const requeued = first && { ...first, offlineSince }
 
         if (!offline && !draining && !limited && !refusedForNow(error)) throw error
         taken = []
-        await requeueTurnQueue(data.userId, data.targetSessionId, rest, requeued, usage)
+        await requeueTurnQueue(data.userId, data.targetSessionId, rest, first, {
+          usage,
+          offlineSince,
+        })
         // A channel it is asked again in says why, once per post, however often it retries.
         if (limited)
           for (const id of new Set(rest.concat(first ?? []).flatMap((m) => channelIdOf(m) ?? [])))
@@ -200,7 +195,7 @@ export async function runTurn(
     await recordFiresRan(fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
     if (outcome.finishReason?.startsWith('connection-lost'))
-      void reportIfRestarted(data, fresh, unmarkRead, outcome.finishReason !== 'connection-lost')
+      void reportIfRestarted(target, data, fresh, unmarkRead, outcome.finishReason, lost[0])
 
     return outcome.finishReason
   } catch (error) {
@@ -216,20 +211,22 @@ export async function runTurn(
 }
 
 async function reportIfRestarted(
+  target: AgentConversation,
   data: DeliveredTo,
   messages: PendingUserMessage[],
   unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined,
-  ranTools: boolean,
+  finishReason: string,
+  lost?: LostPrompt,
 ): Promise<void> {
   try {
-    if (!(await runtimeRestarted(data))) return
-    const again = await requeuedAfter(data, messages, ranTools)
-    const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(again)
-    const lost = messages.filter((m) => !again(m))
+    const reason = await lostTurn({ ...data, lost })
 
-    await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
-    // An answer in it was read: requeuedAfter said the cut, and it stays answered (#5109).
-    await reportUndelivered(data, lost, LOST_TURN)
+    if (!reason) return
+    const ranTools = finishReason !== 'connection-lost'
+    const told = await settleLostTurn(data, messages, { reason, ranTools, unmarkRead, lost })
+
+    await reportUndelivered(data, told, reason)
+    await remindAfterLoss(reason, target, messages, startConversationTurn)
   } catch (error) {
     logError('agent.thread.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }
@@ -267,14 +264,14 @@ export async function reportUndelivered(
     try {
       const sender = await getConversationBySessionId(senderId)
 
-      // The same owner and team the delivery was authorized for; an archived one is restored.
+      // The same owner and team the delivery was authorized for. An archived one is restored, unless a person archived it.
       if (
         sender?.userId !== data.userId ||
         !sender.teamId ||
         (data.teamId && sender.teamId !== data.teamId)
       )
         continue
-      const excerpt = message.renderedText.slice(0, 200)
+      const excerpt = sealedFor(data.targetSessionId, cutUnsealed(message.renderedText, 200))
       const notice = `Your message to thread ${data.targetSessionId} ${reason} It began: "${excerpt}". Check that thread before resending anything, since work may be partly done. If its agent is unavailable, move it to a running agent (update_task runtimeId) first.`
       // Not awaited: this turn still holds its own target, and the sender may be busy.
       const { run } = await startConversationTurn(
@@ -288,7 +285,11 @@ export async function reportUndelivered(
         sender,
         notice,
         'agent.resource',
-        systemSender('nuphos', 'Nuphos', `/teams/${sender.teamId}/agent/${data.targetSessionId}`),
+        systemSender(
+          { kind: 'nuphos' },
+          'Nuphos',
+          `/teams/${sender.teamId}/agent/${data.targetSessionId}`,
+        ),
       )
 
       run.catch(failed)

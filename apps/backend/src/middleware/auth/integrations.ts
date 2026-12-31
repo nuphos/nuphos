@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import {
   findBetterStackIntegration,
   findUptimeKumaInstance,
@@ -36,7 +37,7 @@ export function requireResendIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findResendIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'resend_integration_not_bound',
@@ -82,7 +83,7 @@ export function requireNotionIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findNotionIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'notion_integration_not_bound',
@@ -124,7 +125,7 @@ export function requireUpstashAccount(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findUpstashAccount(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'upstash_account_not_bound',
@@ -170,7 +171,7 @@ export function requireBetterStackIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findBetterStackIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'betterstack_integration_not_bound',
@@ -218,7 +219,7 @@ export function requireUptimeKumaInstance(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findUptimeKumaInstance(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'uptime_kuma_instance_not_bound',

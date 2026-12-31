@@ -113,6 +113,10 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
+          cache: false
       # A release uses no cache, so this compiles openab from source.
       - name: Stage local runtime
         env:

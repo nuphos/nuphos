@@ -30,16 +30,18 @@ path="/teams/${team_enc}/plaud-accounts/${binding_enc}/credentials"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-# Capture the HTTP status rather than -f so a 403 (not on the binding
-# allow-list) vs 404 (binding deleted) — documented in SKILL.md — stay
-# distinguishable, and the backend error body is surfaced.
-status="$(curl -sSL -o "$tmp" -w '%{http_code}' \
+# Capture the HTTP status rather than -f so a 403 (another member's personal
+# connector, or not selected for this session, or your team role is Viewer,
+# which cannot use shared connectors) vs 404 (binding deleted) —
+# documented in SKILL.md — stay distinguishable, and the backend error body is
+# surfaced.
+status="$(printf 'Authorization: Bearer %s\n' "${auth_token}" | curl -sSL -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 \
   --max-time 30 \
   --retry 3 \
   --retry-delay 1 \
   --retry-connrefused \
-  -H @<(printf 'Authorization: Bearer %s\n' "${auth_token}") \
+  -H @- \
   -H "Accept: application/json" \
   "${base}${path}")"
 
@@ -61,7 +63,6 @@ if not token:
     raise SystemExit("Credentials response missing accessToken; reconnect the Plaud account.")
 values = {
     "PLAUD_ACCESS_TOKEN": token,
-    "PLAUD_API_BASE_URL": data.get("apiBaseUrl") or "https://platform.plaud.ai/developer/api",
     "PLAUD_MCP_URL": data.get("mcpUrl") or "https://mcp.plaud.ai/mcp",
     "PLAUD_ACCOUNT_LABEL": data.get("label") or "",
     "PLAUD_BINDING_ID": data.get("bindingId") or "",

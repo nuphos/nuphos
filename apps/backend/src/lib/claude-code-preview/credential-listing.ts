@@ -1,6 +1,7 @@
 // Flattens selected and unselected credentials for the runtime MCP surface.
 // `credentialPath` is shared by the team API and legacy agent-session mount.
 import { isExplicitOptInPersonalProvider } from '@/models'
+
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -11,6 +12,7 @@ import {
   deviceLister,
   lister,
   managedConnectorLister,
+  monidIntegrationLister,
   vendedAccount,
   viaSkill,
   viaTeamApi,
@@ -137,6 +139,7 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
       credentialPath: `resend-integrations/${id}/credentials`,
     }),
   }),
+  monidIntegrationIds: monidIntegrationLister,
   trelloIntegrationIds: lister({
     provider: 'trello',
     available: (o) => o.trelloIntegrations ?? [],

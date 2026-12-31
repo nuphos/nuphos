@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- This phone's runtime (#6328) is declared only in debug builds until the feature ships. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -12,5 +13,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a user-started local agent runtime connected to the user's Nuphos account while the app is in the background." />
         </service>
+        <!-- The activity Compose UI tests draw in. A system overlay change (a freshly booted
+             emulator can apply one mid-suite) would relaunch it without the test's content (#7131). -->
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:configChanges="assetsPaths"
+            tools:node="merge" />
     </application>
 </manifest>

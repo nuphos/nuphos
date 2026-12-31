@@ -82,7 +82,7 @@
     <string name="connectors_personal_connect_another">再連接一個帳號</string>
     <string name="connectors_personal_disconnect_failed">無法中斷連接 %1$s</string>
     <string name="connectors_personal_google_client">需要先在團隊設定中加入 Google OAuth 用戶端。</string>
-    <string name="connectors_personal_disconnect_account">%1$s 將被中斷連接，並在服務供應商端撤銷其授權。你的其他帳號仍保持連接。使用 %1$s 的 Bot 與任務可能需要改選其他帳號。</string>
+    <string name="connectors_personal_disconnect_account">%1$s 將被中斷連接，並在服務供應商端撤銷其授權。使用 %1$s 的 Bot 與任務可能需要改選其他帳號。</string>
     <string name="connectors_personal_disconnect_google">你的 Bot 與任務將無法再存取。當你中斷此帳號在該團隊中連接的最後一項 Google 服務時，Google 才會撤銷授權。</string>
     <string name="connectors_personal_disconnect_neutral">%1$s 將被中斷連接。使用它的 Bot 與任務將無法再存取。</string>
     <string name="connectors_category_all">全部</string>

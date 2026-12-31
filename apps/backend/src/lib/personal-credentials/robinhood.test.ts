@@ -267,6 +267,18 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
     await revokeQuietly(stored!)
   })
 
+  test('a Robinhood server that publishes no OAuth metadata is not reported as a custom connector to switch to Static headers', async () => {
+    const notFound = (() =>
+      Promise.resolve(new Response('not found', { status: 404 }))) as unknown as OAuth21Fetch
+    const error = await startRobinhoodOAuth('user-1', { fetch: notFound }).catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toMatchObject({ status: 502, code: 'oauth_discovery_failed' })
+    expect((error as Error).message).toContain('Robinhood Trading MCP')
+    expect((error as Error).message).not.toContain('Static headers')
+  })
+
   test('feature flag acts as an explicit opt-in kill switch even off-cluster when a grant exists', async () => {
     const teamId = new ObjectId().toHexString()
 
@@ -297,7 +309,12 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
       conversationOwnerUserId: 'owner-1',
       humanTurn: true,
       proxy: { baseUrl: 'http://localhost:3100/personal-mcp', authorization: 'Bearer tok' },
-      resolveToken: async () => ({ status: 'connected', token: 'tok', login: 'trader-demo' }),
+      resolveToken: async () => ({
+        status: 'connected',
+        token: 'tok',
+        login: 'trader-demo',
+        account: 'acct',
+      }),
     })
 
     expect(attachedWhenOff.servers).toEqual([])
@@ -323,7 +340,12 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
       '/personal-mcp/:provider',
       createPersonalMcpProxyHandler({
         getAccess: (async () => ({ personalCredentialIds: ['robinhood'] })) as never,
-        resolveToken: async () => ({ status: 'connected', token: 'tok', login: 'trader-demo' }),
+        resolveToken: async () => ({
+          status: 'connected',
+          token: 'tok',
+          login: 'trader-demo',
+          account: 'acct',
+        }),
       }),
     )
 
@@ -473,6 +495,7 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
           status: 'connected',
           token: 'secret-rh-token',
           login: 'trader-demo',
+          account: 'acct',
         }),
         fetch: (async (_url: string, init?: RequestInit) => {
           const headers = new Headers(init?.headers)

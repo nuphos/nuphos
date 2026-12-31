@@ -82,7 +82,7 @@
     <string name="connectors_personal_connect_another">別のアカウントを接続</string>
     <string name="connectors_personal_disconnect_failed">%1$s の接続を解除できませんでした</string>
     <string name="connectors_personal_google_client">チーム設定で Google OAuth クライアントを追加する必要があります。</string>
-    <string name="connectors_personal_disconnect_account">%1$s の接続を解除し、プロバイダー側で認可を取り消します。他のアカウントは接続されたままです。%1$s を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。</string>
+    <string name="connectors_personal_disconnect_account">%1$s の接続を解除し、プロバイダー側で認可を取り消します。%1$s を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。</string>
     <string name="connectors_personal_disconnect_google">ボットやタスクはアクセスできなくなります。このチームでこのアカウントに接続された最後の Google サービスの接続を解除すると、Google が認可を取り消します。</string>
     <string name="connectors_personal_disconnect_neutral">%1$s の接続を解除します。これを使用していたボットとタスクはアクセスできなくなります。</string>
     <string name="connectors_category_all">すべて</string>

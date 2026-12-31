@@ -65,7 +65,7 @@ export function SessionParticipants({
   const sharing = useComputerSharing({ sessionId, teamId, apply, onOpenComputers }, channel)
   const [members, setMembers] = useState<TeamMember[] | null>(null)
   // Teammates' public Bots may join a chat too, like the viewer's own.
-  const addable = useJoinableBots(teamId, currentUserId, channel?.agents ?? [], Boolean(channel))
+  const bots = useJoinableBots(teamId, currentUserId, channel?.agents ?? [], Boolean(channel))
   const [picked, setPicked] = useState<Pickable[]>([])
   // Set once an invite lands: the card shows its receipt instead of the picker.
   const [added, setAdded] = useState<Pickable[] | null>(null)
@@ -203,11 +203,12 @@ export function SessionParticipants({
   const everyone = [...participants, ...agentPeople(agents, currentUserId, channel?.ownerId ?? '')]
   // Anyone in a group chat invites people; a Task's owner alone does.
   const canInvite = canManage || channel !== undefined
+  const listed = (id: string) => id === channel?.ownerId || participants.some((p) => p.id === id)
   const invitable: Pickable[] = [
-    ...(canInvite ? (members ?? []).filter((m) => !participants.some((p) => p.id === m.id)) : []),
-    ...addable,
+    ...(canInvite ? (members ?? []).filter((m) => !listed(m.id)) : []),
+    ...bots,
   ]
-  const canPick = canInvite || addable.length > 0
+  const canPick = canInvite || bots.length > 0
 
   return (
     <Popover.Root onOpenChange={onOpenChange}>

@@ -30,6 +30,7 @@ final class BotMentionUITests: XCTestCase {
         if ProcessInfo.processInfo.environment["NUPHOS_EVIDENCE_BASELINE"] == "1" { return }
         XCTAssertTrue(offered, "`@` in a Bot's chat does not offer the other Bot")
 
+        XCTAssertEqual(other.value as? String, "Claude Code", "The row does not end with the Bot's runtime")
         other.tap()
         XCTAssertEqual(composer.value as? String, "Ask @Sign-in helper ", "The picked Bot does not read as its name")
         shot("bot-chat-mention-picked")
@@ -56,7 +57,8 @@ final class BotMentionUITests: XCTestCase {
         shot("mention-narrowed")
     }
 
-    /// The shared fixture, with a post in "Release notes" that links the "Sign-in helper" Bot.
+    /// The shared fixture, with a post in "Release notes" that links the "Sign-in helper" Bot,
+    /// and a reply with two ordinary links, so the shot shows how a link and a mention read.
     private func launch(slowSearch: Bool = false) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
@@ -72,6 +74,12 @@ final class BotMentionUITests: XCTestCase {
             "parts": [["type": "text", "text": "Ask https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/bot-box how the login fix went"]],
             "metadata": ["version": 1, "sentAt": "2026-11-08T09:40:00.000Z",
                          "sender": ["type": "user", "id": "507f1f77bcf86cd799439011", "displayName": "Preview User", "avatarURL": ""]],
+        ])
+        messages.append([
+            "id": "a2", "role": "user", "createdAt": "2026-11-08T09:41:00.000Z",
+            "parts": [["type": "text", "text": "The draft is in [the release notes](https://example.com/release-0-26) and the changelog is at https://example.com/changelog."]],
+            "metadata": ["version": 1, "sentAt": "2026-11-08T09:41:00.000Z",
+                         "sender": ["type": "agent", "id": "bot-plain", "displayName": "Release notes"]],
         ])
         chat["messages"] = messages
         detail["body"] = chat

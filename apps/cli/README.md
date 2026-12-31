@@ -62,6 +62,8 @@ nuphos agents "Claude Code" --login   # sign a Cloud runtime in again
 
 Rent a computer from Nuphos or connect your own in Nuphos. Signing in
 opens the provider's page; paste the code it shows back into the terminal.
+An agent that asks questions first, such as OpenCode, asks them there too: pick
+from the list by number or name, and type a key without it being shown.
 
 Every TUI action is also a command that needs no terminal, for scripts and
 other agents. `--json` prints machine-readable output.
@@ -158,9 +160,11 @@ On Linux with systemd, `nuphos agent` does not stay in the foreground: it
 installs the user service `nuphos-agent` and starts it, so the runtime starts
 again after a crash or a reboot. With `--join` it returns once the machine has
 joined. The service runs `nuphos agent` with the `PATH` and `NUPHOS_*`
-variables of the shell that installed it, plus any
+variables of the shell that installed it, plus any proxy and CA variables
+(`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`, `NODE_USE_ENV_PROXY`,
+`NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`) and
 [model-provider variables](#your-own-model-provider) set there (kept in
-`~/.config/nuphos/agent.env`);
+`~/.config/nuphos/agent.env`, readable only by you);
 run `nuphos agent` again to refresh them. A revoked computer or a refused token
 exits with status 78, which the service does not restart. `nuphos update`
 restarts the service on the new version. Its log is
@@ -316,7 +320,7 @@ keychain; the CLI script only signs, verifies, and submits the binary for notari
 Both macOS architectures are signed with identifier `ai.nuphos.cli`, Team ID
 `6T873K59LQ`, hardened runtime, and a secure timestamp before packaging and hashing.
 Signing or notarization failure blocks publication. Linux binaries remain unsigned.
-Only macOS builds require the environment's release approval; Linux builds do not.
+Only macOS builds use this environment; Linux builds do not.
 
 The stable designated requirement lets Keychain recognize signed CLI updates.
 An upgrade from an older unsigned CLI can still require a one-time authorization.
@@ -347,8 +351,8 @@ Every computer running local runtimes monitors host memory every five seconds by
 - **Above 90% host memory**: if memory stays above 90%, stops non-core child and orphaned
   processes spawned by runtimes largest RSS first (verifying PID identity before `SIGTERM` and
   `SIGKILL`, and keeping `openab`, agent cores, adapters, and MCP servers online). If the
-  separate **Also stop all Docker containers above 90%** switch is enabled (on by default on
-  computers from Nuphos, off by default on other computers) and memory stays above 90%, runs
+  separate **Also stop all Docker containers above 90%** switch is enabled (off by default)
+  and memory stays above 90%, runs
   `docker stop --time 5` on every running Docker container on the computer.
 - **Above 95% host memory**: if memory still stays above 95%, sends `SIGTERM` (then `SIGKILL`
   after a 5-second grace) to all `openab` runtimes so they save session state and restart clean

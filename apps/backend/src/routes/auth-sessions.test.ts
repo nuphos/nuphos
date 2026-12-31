@@ -32,7 +32,8 @@ useIdentity({
     if (token === 'no-session') return { user: USER, cacheHit: false, provider: 'nuphos' }
     if (token === 'session')
       return { user: USER, cacheHit: false, provider: 'nuphos', sessionId: CURRENT }
-    if (token === 'run') return { user: USER, cacheHit: false, provider: 'nuphos', agentRun: true }
+    if (token === 'agent')
+      return { user: USER, cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }
 
     return null
   }) as unknown as typeof identityActual.authenticateToken,
@@ -86,6 +87,19 @@ test('a credential without a sign-in session is asked to sign in again', async (
   expect(((await res.json()) as { error: { code: string } }).error.code).toBe('session_required')
 })
 
+test('connected AI tools need a sign-in session too', async () => {
+  for (const [method, path] of [
+    ['GET', '/auth/mcp-connections'],
+    ['DELETE', '/auth/mcp-connections/mcp_1'],
+  ] as const) {
+    const res = await call(method, path, 'no-session')
+
+    expect(res.status).toBe(403)
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('session_required')
+    expect((await call(method, path, 'agent')).status).toBe(403)
+  }
+})
+
 test('a session lists the account sessions and sees which one it is', async () => {
   const res = await call('GET', '/auth/sessions', 'session')
 
@@ -106,13 +120,13 @@ test('an unknown session is a 404', async () => {
   )
 })
 
-test('an agent-run token cannot see or end sign-in sessions', async () => {
-  expect((await call('GET', '/auth/sessions', 'run')).status).toBe(403)
-  expect((await call('DELETE', '/auth/sessions/current', 'run')).status).toBe(403)
+test('an agent token cannot see or end sign-in sessions', async () => {
+  expect((await call('GET', '/auth/sessions', 'agent')).status).toBe(403)
+  expect((await call('DELETE', '/auth/sessions/current', 'agent')).status).toBe(403)
   expect(revoked).toEqual([])
 })
 
-test('an agent run cannot mint lasting credentials; a sign-in can', async () => {
+test('an agent token cannot mint lasting credentials; a sign-in can', async () => {
   const minting = new Hono().onError(errorHandler).use('*', requireAuth)
 
   for (const path of ['/auth/cli-tokens', '/auth/device/approve', '/agent/devices/join-tokens'])
@@ -121,7 +135,7 @@ test('an agent run cannot mint lasting credentials; a sign-in can', async () => 
     minting.request(path, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
 
   for (const path of ['/auth/cli-tokens', '/auth/device/approve', '/agent/devices/join-tokens']) {
-    expect((await post(path, 'run')).status).toBe(403)
+    expect((await post(path, 'agent')).status).toBe(403)
     expect((await post(path, 'session')).status).toBe(200)
   }
 })

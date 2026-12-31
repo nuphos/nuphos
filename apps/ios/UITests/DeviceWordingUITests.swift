@@ -23,7 +23,11 @@ final class DeviceWordingUITests: XCTestCase {
         XCTAssertTrue(account.waitForExistence(timeout: 15))
         account.tap()
         let vault = app.buttons["Vault"].firstMatch
-        XCTAssertTrue(vault.waitForExistence(timeout: 5))
+        // The account page grew a team section (#7882), so Vault is below the fold,
+        // and a List does not build rows that are off screen: scroll before looking.
+        XCTAssertTrue(app.buttons["account.current"].waitForExistence(timeout: 5))
+        for _ in 0..<5 where !vault.isHittable { app.swipeUp() }
+        XCTAssertTrue(vault.isHittable, "Vault is not reachable on the account page")
         vault.tap()
 
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -48,7 +52,9 @@ final class DeviceWordingUITests: XCTestCase {
         let link = app.links["InstaBox"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 15), "The claim page has no InstaBox link")
         link.tap()
-        XCTAssertTrue(app.buttons["Visit instabox.sh"].waitForExistence(timeout: 5), "The InstaBox panel did not open")
+        let panel = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'InstaBox runs computers'")).firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "The InstaBox panel did not open")
+        XCTAssertFalse(app.buttons["Visit instabox.sh"].exists, "The panel links to a website")
         expectLockedWording()
         snap("instabox-panel")
     }

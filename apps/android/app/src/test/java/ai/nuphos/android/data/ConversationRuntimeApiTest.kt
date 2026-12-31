@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ConversationRuntimeApiTest {
-    private val target = AgentRuntime("new", "codex", "New", "active", "managed")
+    private val target = AgentRuntime("new", "codex", "New", "active", "external")
     @Test fun signedOutLocalAndDisabledTargetsCannotBeSelected() {
         assertFalse(target.copy(kind = "local", signedIn = false).selectable)
         assertFalse(target.copy(status = "disabled").selectable)

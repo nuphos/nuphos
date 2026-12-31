@@ -1,7 +1,10 @@
 package ai.nuphos.android.ui.chat
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -63,7 +66,7 @@ import kotlin.math.roundToLong
  * raised surface, outline border, title in body medium, description/kind in footnote, as iOS (`ToolCard.swift:5-59`).
  */
 @Composable
-fun ToolCardView(card: ToolCard) {
+fun ToolCardView(card: ToolCard, onLink: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Surface(
@@ -128,7 +131,7 @@ fun ToolCardView(card: ToolCard) {
             }
         }
     }
-    if (open) ToolCardPanel(card) { open = false }
+    if (open) ToolCardPanel(card, onLink) { open = false }
 }
 
 @Composable
@@ -161,34 +164,35 @@ private fun kindLabel(kind: String) = when (kind) {
 /** The card opened over the chat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ToolCardPanel(card: ToolCard, onClose: () -> Unit) {
+private fun ToolCardPanel(card: ToolCard, onLink: (String) -> Unit, onClose: () -> Unit) {
     val canvas = LocalChatCanvas.current
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("tool-card-panel"), color = canvas) {
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            if (card is ToolCard.Artifact) card.title else (card as ToolCard.Chart).title,
-                            style = IosText.headline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                // The Column already sits below the status bar.
+                ai.nuphos.android.ui.components.NuphosTopBar(
+                    background = canvas,
+                    windowInsets = WindowInsets(0),
+                    navigation = {
+                        ai.nuphos.android.ui.components.NuphosCloseButton(onClick = onClose, contentDescription = stringResource(R.string.shell_close),
+                            modifier = Modifier.testTag("tool-card-close"))
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onClose, modifier = Modifier.testTag("tool-card-close")) {
-                            Icon(Icons.Outlined.Close, stringResource(R.string.shell_close))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
-                )
+                ) {
+                    Text(
+                        if (card is ToolCard.Artifact) card.title else (card as ToolCard.Chart).title,
+                        style = IosText.headline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (card) {
                         is ToolCard.Artifact -> when (card.kind) {
-                            "html" -> ArtifactPage(card.content)
-                            "svg" -> ArtifactPage("<body style=\"margin:0\">${card.content}</body>")
+                            "html" -> ArtifactPage(card.content, onError = onClose)
+                            "svg" -> ArtifactPage("<body style=\"margin:0\">${card.content}</body>", onError = onClose)
                             "markdown" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                                MarkdownText(card.content, selectable = true)
+                                MarkdownText(card.content, selectable = true, onLink = onLink)
                             }
                             else -> SelectionContainer {
                                 Text(
@@ -212,11 +216,12 @@ private fun ToolCardPanel(card: ToolCard, onClose: () -> Unit) {
 
 /**
  * An artifact's page: its scripts run so it draws, with no file access and no bridge to the
- * app. A link leaves for the browser instead of replacing the page.
+ * app. A link leaves for the browser instead of replacing the page, unless its page is only on a computer.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun ArtifactPage(html: String) {
+private fun ArtifactPage(html: String, onError: () -> Unit) {
+    val latestError by rememberUpdatedState(onError)
     AndroidView(modifier = Modifier.fillMaxSize().testTag("artifact-page"), factory = { context ->
         WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -229,8 +234,15 @@ private fun ArtifactPage(html: String) {
                 // Only a tap on a link leaves for the browser; a script or redirect cannot move the page.
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url
-                    if (request.hasGesture() && !request.isRedirect && url.scheme?.lowercase() in setOf("http", "https", "mailto"))
-                        runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    if (request.hasGesture() && !request.isRedirect && url.scheme?.lowercase() in setOf("http", "https", "mailto")) {
+                        if (ai.nuphos.android.session.ComputerPage.matches(url.toString())) showOpenOnComputer(view.context)
+                        else runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    return true
+                }
+
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    latestError()
                     return true
                 }
             }

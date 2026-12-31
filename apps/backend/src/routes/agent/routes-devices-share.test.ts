@@ -1,8 +1,6 @@
 import { expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
-import { AppError } from '@/lib/errors'
-
 import { createDeviceShareRoutes } from './routes-devices-share'
 
 import type { DeviceShareRouteDependencies } from './routes-devices-share'
@@ -22,12 +20,8 @@ const computer = (extra: Partial<AgentDevice> = {}): AgentDevice => ({
   ...extra,
 })
 
-function app(
-  options: { device?: AgentDevice; userId?: string; stored?: string[]; role?: NuphosTeamRole } = {},
-) {
+function app(options: { device?: AgentDevice; userId?: string; role?: NuphosTeamRole } = {}) {
   const device = options.device ?? computer()
-  // The team's managers in the database now; by default, what the request read.
-  const stored = options.stored ?? device.access?.find((grant) => grant.teamId === TEAM)?.managerIds
   const calls: {
     set?: { everyone: boolean; userIds: string[] }
     managers?: string[]
@@ -46,10 +40,7 @@ function app(
     isMember: async () => true,
     teamMembers: async () => [{ id: 'owner' }, { id: 'mate' }, { id: 'other' }],
     setUse: async (_owner, _device, _team, use, _by, managers) => {
-      // As the guarded update: managers that followed from a read need that read to still hold.
-      if (managers?.read && managers.read.join() !== (stored ?? []).join())
-        throw new AppError(409, 'access_changed', 'Access changed while you were editing')
-      calls.push({ set: use, managers: managers?.ids })
+      calls.push(managers ? { set: use, managers } : { set: use })
 
       return true
     },
@@ -133,171 +124,80 @@ test('nothing caps sharing: any level is use, and the answer says full', async (
   })
 })
 
-test('a manager of a teammate’s computer lets others use it', async () => {
-  const device = computer({
-    access: [{ teamId: TEAM, everyone: false, userIds: [], managerIds: ['lead'] }],
-  })
-  const { put, calls } = app({ device, userId: 'lead' })
-
-  expect((await put({ level: 'approve', everyone: false, userIds: ['mate'] })).status).toBe(200)
-  // Its managers stay, and stay in the use list.
-  expect(calls[0]).toEqual({
-    set: { everyone: false, userIds: ['mate', 'lead'] },
-    managers: ['lead'],
-  })
-  // Revoking spares the owner and managers.
-  expect(calls[1]?.revoked).toEqual(['other'])
-})
-
-test('the owner makes a teammate a manager, who also uses it', async () => {
+test('managers a release before #7535 names are shared with, and kept to show them so', async () => {
   const { put, calls } = app()
   const response = await put({
     level: 'full',
     everyone: false,
-    userIds: [],
+    userIds: ['other'],
     managerIds: ['mate', 'owner', 'stranger'],
   })
 
   expect(response.status).toBe(200)
-  // Only the team's other members manage; managing includes using, so an older release sees them.
-  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['mate'] }, managers: ['mate'] })
-  expect(calls[1]?.revoked).toEqual(['other'])
-  expect(await response.json()).toMatchObject({
-    share: { everyone: false, userIds: ['mate'] },
-    managerIds: ['mate'],
-  })
-})
-
-// A teammate who manages the computer, and so is in its use list too.
-const managedByMate = () =>
-  computer({
-    access: [{ teamId: TEAM, everyone: false, userIds: ['mate'], managerIds: ['mate'] }],
-  })
-
-test('a manager moved to use keeps using it; moved to no access loses both', async () => {
-  const toUse = app({ device: managedByMate() })
-
-  await toUse.put({ level: 'full', everyone: false, userIds: ['mate'], managerIds: [] })
-  expect(toUse.calls[0]).toEqual({ set: { everyone: false, userIds: ['mate'] }, managers: [] })
-  expect(toUse.calls[1]?.revoked).toEqual(['other'])
-  const toNone = app({ device: managedByMate() })
-
-  await toNone.put({ level: 'off', everyone: false, userIds: [], managerIds: [] })
-  expect(toNone.calls[0]).toEqual({ set: { everyone: false, userIds: [] }, managers: [] })
-  expect(toNone.calls[1]?.revoked).toEqual(['mate', 'other'])
-})
-
-// An owner on a release that knows only the use list: who it no longer lets use the computer
-// stops managing it too.
-const twoManagers = () =>
-  computer({
-    access: [
-      { teamId: TEAM, everyone: false, userIds: ['mate', 'other'], managerIds: ['mate', 'other'] },
-    ],
-  })
-
-test('a released desktop turning sharing off clears the managers and closes their streams', async () => {
-  const { put, calls } = app({ device: twoManagers() })
-
-  await put({ level: 'off', everyone: false, userIds: [] })
-  expect(calls[0]).toEqual({ set: { everyone: false, userIds: [] }, managers: [] })
-  expect(calls[1]?.revoked).toEqual(['mate', 'other'])
-})
-
-test('a released desktop unchecking a manager removes their manage and use', async () => {
-  const { put, calls } = app({ device: twoManagers() })
-
-  await put({ level: 'full', everyone: false, userIds: ['other'] })
-  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['other'] }, managers: ['other'] })
-  expect(calls[1]?.revoked).toEqual(['mate'])
-})
-
-test('a released desktop saving the same list keeps every manager', async () => {
-  const { put, calls } = app({ device: twoManagers() })
-
-  await put({ level: 'full', everyone: false, userIds: ['mate', 'other'] })
-  expect(calls).toEqual([
-    { set: { everyone: false, userIds: ['mate', 'other'] }, managers: ['mate', 'other'] },
-  ])
-})
-
-test('a released desktop letting everyone use it keeps every manager', async () => {
-  const { put, calls } = app({ device: twoManagers() })
-
-  await put({ level: 'full', everyone: true, userIds: [] })
-  expect(calls).toEqual([
-    { set: { everyone: true, userIds: ['mate', 'other'] }, managers: ['mate', 'other'] },
-  ])
-})
-
-test('a save from a stale read gets access_changed, and the stored managers stay', async () => {
-  // The owner has just removed Mate as a manager; Lead saves from the dialog opened before.
-  const device = twoManagers()
-  const lead = computer({
-    access: [
-      { teamId: TEAM, everyone: false, userIds: ['lead', 'mate'], managerIds: ['lead', 'mate'] },
-    ],
-  })
-  const manager = app({ device: lead, userId: 'lead', stored: ['lead'] })
-  const response = await manager.put({ level: 'full', everyone: false, userIds: ['lead', 'mate'] })
-
-  expect(response.status).toBe(409)
-  expect(await response.json()).toEqual({ error: 'access_changed' })
-  expect(manager.calls).toEqual([])
-  // An owner on a released desktop, whose kept managers follow from the read, is checked too.
-  const owner = app({ device, stored: ['other'] })
-
-  expect(
-    (await owner.put({ level: 'full', everyone: false, userIds: ['mate', 'other'] })).status,
-  ).toBe(409)
-  expect(owner.calls).toEqual([])
-})
-
-test('a save from a fresh read goes through, and the owner naming managers needs no read', async () => {
-  const fresh = app({ device: twoManagers() })
-
-  expect(
-    (await fresh.put({ level: 'full', everyone: false, userIds: ['mate', 'other'] })).status,
-  ).toBe(200)
-  // The owner decides the managers outright, so a changed store does not stop them.
-  const owner = app({ device: twoManagers(), stored: ['other'] })
-  const response = await owner.put({
-    level: 'full',
-    everyone: false,
-    userIds: ['mate'],
-    managerIds: ['mate'],
-  })
-
-  expect(response.status).toBe(200)
-  expect(owner.calls[0]).toEqual({
-    set: { everyone: false, userIds: ['mate'] },
+  // Only the team's other members, each once. They use it like the rest; that release goes on
+  // showing the one it named as managing it.
+  expect(calls[0]).toEqual({
+    set: { everyone: false, userIds: ['other', 'mate'] },
     managers: ['mate'],
   })
+  expect(calls[1]?.revoked).toBeUndefined()
+  expect(await response.json()).toEqual({
+    share: { level: 'full', everyone: false, userIds: ['other', 'mate'] },
+    ceiling: 'full',
+    managerIds: ['mate'],
+  })
 })
 
-test('only the owner changes managers; a manager may only repeat them', async () => {
-  const device = computer({
-    access: [{ teamId: TEAM, everyone: false, userIds: ['lead'], managerIds: ['lead'] }],
+test('a save that names no managers keeps the former ones it still shares with', async () => {
+  const { put } = app({
+    device: computer({
+      access: [{ teamId: TEAM, everyone: false, userIds: ['mate'], managerIds: ['mate'] }],
+    }),
   })
-  const lead = app({ device, userId: 'lead' })
-  const changed = await lead.put({
-    level: 'full',
-    everyone: false,
-    userIds: [],
-    managerIds: ['lead', 'mate'],
+  const response = await put({ level: 'full', everyone: false, userIds: ['mate', 'other'] })
+
+  expect(((await response.json()) as { managerIds: string[] }).managerIds).toEqual(['mate'])
+})
+
+// A teammate a release before #7535 let manage the computer.
+const managedByMate = () =>
+  computer({
+    access: [{ teamId: TEAM, everyone: false, userIds: [], managerIds: ['mate'] }],
   })
 
-  expect(changed.status).toBe(403)
-  expect(await changed.json()).toEqual({ error: 'owner_only' })
-  expect(lead.calls).toEqual([])
-  const repeated = await lead.put({
-    level: 'full',
-    everyone: false,
-    userIds: ['mate'],
-    managerIds: ['lead'],
-  })
+test('a former manager left off the list loses the computer like anyone else', async () => {
+  const { put, calls } = app({ device: managedByMate() })
 
-  expect(repeated.status).toBe(200)
+  await put({ level: 'full', everyone: false, userIds: ['other'] })
+  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['other'] } })
+  expect(calls[1]?.revoked).toEqual(['mate'])
+  expect(calls[2]?.untrusted).toEqual(['mate'])
+})
+
+test('only the owner shares: anyone it is shared with is told why, and nothing is saved', async () => {
+  for (const device of [
+    managedByMate(),
+    computer({ access: [{ teamId: TEAM, everyone: true, userIds: [], managerIds: [] }] }),
+  ]) {
+    const mate = app({ device, userId: 'mate' })
+    const response = await mate.put({ level: 'full', everyone: true, userIds: [] })
+
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ error: 'owner_only' })
+    expect(mate.calls).toEqual([])
+  }
+})
+
+test('whoever it is shared with reads who else uses it, former managers included', async () => {
+  const { server } = app({ device: managedByMate(), userId: 'mate' })
+  const response = await server.request(`/devices/mac/share?teamId=${TEAM}`)
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({
+    share: { level: 'full', everyone: false, userIds: ['mate'] },
+    ceiling: 'full',
+    managerIds: ['mate'],
+  })
 })
 
 test('a machine Nuphos made is shared the same way, in its own team only', async () => {
@@ -305,7 +205,7 @@ test('a machine Nuphos made is shared the same way, in its own team only', async
   const { put, calls } = app({ device: made })
 
   expect((await put({ level: 'full', everyone: false, userIds: ['mate'] })).status).toBe(200)
-  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['mate'] }, managers: [] })
+  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['mate'] } })
   expect(calls[1]?.revoked).toEqual(['other'])
   const elsewhere = app({ device: { ...made, box: { provider: 'instabox', teamId: 'other' } } })
 
@@ -336,7 +236,7 @@ test('using a machine Nuphos made, or administering its team, does not share it'
   const admin = app({ device: made, userId: 'other', role: 'ADMINISTRATOR' })
   const body = { level: 'full', everyone: true, userIds: [] }
 
-  expect((await user.put(body)).status).toBe(404)
+  expect((await user.put(body)).status).toBe(403)
   expect((await admin.put(body)).status).toBe(404)
   expect([...user.calls, ...admin.calls]).toEqual([])
 })

@@ -1,0 +1,10 @@
+<resources>
+    <string name="read_aloud">Lire à voix haute</string>
+    <string name="read_aloud_stop">Arrêter la lecture</string>
+    <string name="read_aloud_status">Lecture en cours</string>
+    <string name="read_aloud_nothing">Cette réponse ne contient rien à lire à voix haute.</string>
+    <string name="read_aloud_no_voice">Aucune voix en %1$s n’est installée sur cet appareil.</string>
+    <string name="read_aloud_get_voices">Obtenir des voix</string>
+    <string name="read_aloud_no_engine">Aucun moteur de synthèse vocale n’est disponible sur cet appareil.</string>
+    <string name="read_aloud_failed">Impossible de lire cette réponse à voix haute.</string>
+</resources>

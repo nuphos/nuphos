@@ -36,6 +36,7 @@ const CREDENTIAL_ARRAY_KEYS = [
   'vantaIntegrationIds',
   'secureframeIntegrationIds',
   'resendIntegrationIds',
+  'monidIntegrationIds',
   'trelloIntegrationIds',
   'githubInstallationIds',
   'gitlabBindingIds',
@@ -49,6 +50,18 @@ const CREDENTIAL_ARRAY_KEYS = [
   'personalCredentialIds',
   'mcpServerIds',
 ] as const satisfies readonly CredentialArrayKey[]
+
+// Not credentials: computers, and whether to act as the team.
+type OtherArrayKey = 'deviceIds' | 'teamIdentity'
+type UnlistedKey = Exclude<
+  CredentialArrayKey,
+  (typeof CREDENTIAL_ARRAY_KEYS)[number] | OtherArrayKey
+>
+
+/** Every list of credentials a selection can hold; does not compile when one is left out above. */
+export const credentialArrayKeys: [UnlistedKey] extends [never]
+  ? typeof CREDENTIAL_ARRAY_KEYS
+  : UnlistedKey = CREDENTIAL_ARRAY_KEYS
 
 export type TriggerCredentialMode = 'all' | 'selected'
 

@@ -16,13 +16,13 @@ class SessionSharingTest {
     private val initial = SessionAccess(GeneralAccess.View, listOf(owner, viewer))
     private val member = TeamMember("new", "New teammate", "new@example.invalid")
     /** Like the backend: an invitee without the computer is refused with 409 until the invite grants it. */
-    private class Fake(var state: SessionAccess, val withComputer: MutableSet<String> = mutableSetOf()) : SharingTransport {
+    private class Fake(var state: SessionAccess, val withComputer: MutableSet<String> = mutableSetOf(), private val team: List<TeamMember> = emptyList()) : SharingTransport {
         var writes = 0
         var fail = false
         var hold: CompletableDeferred<Unit>? = null
         val grants = mutableListOf<Boolean>()
         override suspend fun read() = state
-        override suspend fun members() = emptyList<TeamMember>()
+        override suspend fun members() = team
         private suspend fun write(next: SessionAccess): SessionAccess { writes++; hold?.await(); if (fail) error("Synthetic denial (403)"); state = next; return next }
         override suspend fun general(value: GeneralAccess) = write(state.copy(generalAccess = value))
         override suspend fun invite(userId: String, grantComputerUse: Boolean): SessionAccess {
@@ -120,5 +120,15 @@ class SessionSharingTest {
         assertEquals(JsonValue.Bool(true), calls[3].body!!["grantComputerUse"])
         assertNull(calls[2].body!!["role"])
         assertEquals(listOf(JsonValue.Str("new")), calls[2].body!!["userIds"]?.arrayValue)
+    }
+    @Test fun recordOwnerIsExcludedWhenParticipantsIsEmpty() = runTest {
+        val ownerMember = TeamMember(owner.id, "Owner", "owner@example.invalid")
+        val fake = Fake(SessionAccess(GeneralAccess.Invited, emptyList()), mutableSetOf(member.id), listOf(ownerMember, member))
+        val state = SharingState(fake, ownerId = { owner.id }) { true }
+        state.load()
+        assertEquals(listOf(member), state.invitable(""))
+        assertTrue(state.invitable("owner").isEmpty())
+        assertFalse(state.invite(ownerMember))
+        assertEquals(0, fake.writes)
     }
 }

@@ -3,16 +3,24 @@
 // what the preset leaves out, whose scan we call directly (see findSecrets). Redaction replaces the ranges secretlint reports.
 
 import { lintSource } from '@secretlint/core'
+import { secretLintProfiler } from '@secretlint/profiler'
 import { rules as recommendedRules } from '@secretlint/secretlint-rule-preset-recommend'
 
+import { codelessView } from './codeless-view'
 import { findNuphosSecrets } from './nuphos-rule'
+import { kindRank, mergeFindings, sealedSpans } from './scan-merge'
+import { PROFILES, replaceFindings } from './scan-sync'
+import { scanView } from './scan-view'
 
-import type { NuphosRuleOptions } from './nuphos-rule'
+import type { SecretFinding } from './scan-merge'
+import type { ScanProfile } from './scan-sync'
 import type { SecretLintCoreConfig, SecretLintRuleCreator } from '@secretlint/types'
 
-export { shannonEntropy } from './nuphos-rule'
+export { shannonEntropy } from './entropy'
 
-export type SecretFinding = { kind: string; range: readonly [number, number] }
+export { redactSecretsSync, redactTokenShapesSync } from './scan-sync'
+
+export type { SecretFinding } from './scan-merge'
 
 export type RedactionMatch = { kind: string; count: number }
 
@@ -21,6 +29,8 @@ export type RedactionResult = {
   matches: RedactionMatch[]
   redactedCount: number
 }
+
+secretLintProfiler.setEnabled(false)
 
 const PRESET_RULE_PREFIX = '@secretlint/secretlint-rule-'
 
@@ -40,44 +50,11 @@ const PRESET_KINDS: Record<string, string> = {
   slack: 'slack-token',
 }
 
-// When findings overlap, the merged range is labelled with the earliest kind.
-const KIND_ORDER = [
-  'pem-private-key',
-  'aws-access-key-id',
-  'jwt',
-  'nuphos-token',
-  'github-token',
-  'slack-token',
-  'instabox-api-key',
-  'api-key',
-  'url-credentials',
-  'bearer-token',
-  'basic-auth',
-  'secret-assignment',
-  'secret-flag',
-  'secret-phrase',
-]
-
-function kindRank(kind: string): number {
-  if (kind === 'high-entropy') return KIND_ORDER.length + 1
-  const rank = KIND_ORDER.indexOf(kind)
-
-  return rank === -1 ? KIND_ORDER.length : rank
-}
-
 const PRESET_CONFIG: SecretLintCoreConfig = {
   rules: (recommendedRules as SecretLintRuleCreator[])
     .filter((rule) => !SKIPPED_PRESET_RULES.has(rule.meta.id))
     .map((rule) => ({ id: rule.meta.id, rule })),
 }
-
-const PROFILES = {
-  tokenShapes: {},
-  storedContent: { pemHeaders: true },
-  everything: { contextual: true, pemHeaders: true },
-} satisfies Record<string, NuphosRuleOptions>
-
-type ScanProfile = keyof typeof PROFILES
 
 function kindOf(message: { ruleId: string }): string {
   const name = message.ruleId.replace(PRESET_RULE_PREFIX, '')
@@ -143,6 +120,30 @@ export async function findSecrets(
   profile: ScanProfile = 'everything',
 ): Promise<SecretFinding[]> {
   if (text.length === 0) return []
+  const codeless = codelessView(text)
+  const found = await findInText(text, profile)
+
+  return codeless ? codeless.join(found, await findInText(codeless.text, profile)) : found
+}
+
+async function findInText(text: string, profile: ScanProfile): Promise<SecretFinding[]> {
+  const view = scanView(text)
+  const findings = await scanFindings(text, profile)
+  const sealed = sealedSpans(text)
+
+  // A hidden character next to a token can break a word boundary that the
+  // original text satisfies, so the original and the view are both scanned.
+  if (view) {
+    for (const { kind, range } of await scanFindings(view.text, profile)) {
+      findings.push({ kind, range: view.toOriginal(range) })
+    }
+    for (const span of sealedSpans(view.text)) sealed.push(view.toOriginal(span))
+  }
+
+  return mergeFindings(findings, sealed)
+}
+
+async function scanFindings(text: string, profile: ScanProfile): Promise<SecretFinding[]> {
   const findings: SecretFinding[] = findNuphosSecrets(text, PROFILES[profile])
 
   for (const [chunk, [chunkStart, end]] of chunkBounds(text).entries()) {
@@ -167,58 +168,7 @@ export async function findSecrets(
     }
   }
 
-  return mergeFindings(text, findings)
-}
-
-// Ciphertext, an `e2e1.` envelope (nuphos/nuphos#7146), is random by design, so the entropy
-// sweep flags every one, and redacting it would destroy it. Token shapes still count inside one:
-// text dressed up as an envelope must not hide a key. Its payload holds no `.`, so one envelope
-// ends where the next `e2e1.` begins; its payload is at least salt, nonce and tag (44 bytes).
-const SEALED = /(?<![\w.-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/gu
-
-function mergeFindings(text: string, all: SecretFinding[]): SecretFinding[] {
-  const sealed = Array.from(text.matchAll(SEALED), ({ index, 0: run }): [number, number] => [
-    index,
-    index + run.length,
-  ])
-  const findings = all.filter(
-    ({ kind, range: [from, to] }) =>
-      kind !== 'high-entropy' || !sealed.some(([start, end]) => from >= start && to <= end),
-  )
-
-  findings.sort((a, b) => a.range[0] - b.range[0])
-  const merged: SecretFinding[] = []
-
-  for (const finding of findings) {
-    const last = merged.at(-1)
-
-    if (!last || finding.range[0] >= last.range[1]) {
-      merged.push(finding)
-      continue
-    }
-    merged[merged.length - 1] = {
-      kind: kindRank(finding.kind) < kindRank(last.kind) ? finding.kind : last.kind,
-      range: [last.range[0], Math.max(last.range[1], finding.range[1])],
-    }
-  }
-
-  return merged
-}
-
-function placeholder(kind: string): string {
-  return `[REDACTED:${kind}]`
-}
-
-function replaceFindings(text: string, findings: SecretFinding[]): string {
-  let out = ''
-  let copiedUntil = 0
-
-  for (const { kind, range } of findings) {
-    out += text.slice(copiedUntil, range[0]) + placeholder(kind)
-    copiedUntil = range[1]
-  }
-
-  return out + text.slice(copiedUntil)
+  return findings
 }
 
 /** Replaces every secret with `[REDACTED:<kind>]`. Bias: over-redact. */
@@ -238,20 +188,6 @@ export async function redactSecrets(text: string): Promise<RedactionResult> {
   }
 }
 
-/**
- * `redactSecrets` without the secretlint preset, for a caller that cannot
- * await: every structured log line. The Nuphos rule is one linear pass and
- * already covers the key shapes, assignments, auth headers and entropy sweep.
- */
-export function redactSecretsSync(text: string): string {
-  return replaceFindings(text, mergeFindings(text, findNuphosSecrets(text, PROFILES.everything)))
-}
-
-/** `redactTokenShapes` without the secretlint preset, for a caller that cannot await. */
-export function redactTokenShapesSync(text: string): string {
-  return replaceFindings(text, mergeFindings(text, findNuphosSecrets(text, PROFILES.tokenShapes)))
-}
-
 /** Replaces only well-known token shapes; leaves everything else readable. */
 export async function redactTokenShapes(text: string): Promise<string> {
   return replaceFindings(text, await findSecrets(text, 'tokenShapes'))
@@ -262,6 +198,7 @@ const EMBEDDED_SECRET_LABELS: Record<string, string> = {
   'api-key': 'a secret API key',
   openai: 'a secret API key',
   anthropic: 'a secret API key',
+  openrouter: 'a secret API key',
   'pem-private-key': 'a private key',
 }
 

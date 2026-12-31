@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.members
 
+import ai.nuphos.android.ui.components.NuphosTextButton
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -37,17 +38,6 @@ fun teamRoleSummaryRes(role: String?): Int? = when (role) {
 @Composable
 fun teamRoleName(role: String?): String = stringResource(teamRoleNameRes(role))
 
-/** A role in a picker: its name, and under it what it may do. */
-@Composable
-fun RoleOption(role: String) {
-    Column(Modifier.widthIn(max = 280.dp).padding(vertical = 4.dp)) {
-        Text(teamRoleName(role), style = MaterialTheme.typography.bodyLarge)
-        teamRoleSummaryRes(role)?.let {
-            Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 /**
  * The role in one line, with a link to the docs page that lists what each role can do; for the invite form and a
  * received invitation. Nothing for a role the app does not know.
@@ -59,7 +49,7 @@ fun RoleSummary(role: String?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Text(stringResource(summary), Modifier.testTag("role-summary"), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = { runCatching { uri.openUri(TEAM_ROLES_DOCS_URL) } }, contentPadding = PaddingValues(0.dp),
+        NuphosTextButton(onClick = { runCatching { uri.openUri(TEAM_ROLES_DOCS_URL) } }, contentPadding = PaddingValues(0.dp),
             modifier = Modifier.heightIn(min = 44.dp).testTag("role-learn-more")) {
             Text(stringResource(R.string.team_role_learn_more), style = MaterialTheme.typography.bodySmall)
         }

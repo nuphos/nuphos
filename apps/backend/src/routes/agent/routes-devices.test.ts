@@ -22,10 +22,12 @@ let auditQueries: {
   limit: number
   cursor?: string
   includeUnfinished?: boolean
+  sharedWith?: { userId: string; teamId: string }
 }[]
 let issued: { userId: string; options: { label?: string; expiresInSec?: number } }[]
 let credentials: Set<string>
 let disconnected: string[]
+let stoppedTurns: string[]
 let role: NuphosTeamRole | null
 let revoked: { deviceIds: string[]; actorIds: string[] }[]
 let metricsReads: string[]
@@ -98,9 +100,9 @@ function buildApp(box: BoxDeps | null = null) {
       },
       setTeamUse: async (userId, deviceId, teamId, use) => {
         const device = devices[key(userId, deviceId)]
-        const managerIds = device?.access?.find((g) => g.teamId === teamId)?.managerIds ?? []
 
-        if (device) device.access = [{ teamId, ...use, managerIds }]
+        // Like the store, a write folds any managers kept from before #7535 away.
+        if (device) device.access = [{ teamId, ...use, managerIds: [] }]
 
         return Boolean(device)
       },
@@ -125,6 +127,10 @@ function buildApp(box: BoxDeps | null = null) {
       getAgentDevice: async (userId, deviceId) => devices[key(userId, deviceId)] ?? null,
       listDevices: async (userId) => Object.values(devices).filter((d) => d.userId === userId),
       isOnline: async () => onlineNow,
+      stopDeviceTurns: async (userId, deviceId) => {
+        // Recorded only while the computer is still registered: afterwards it accepts no one.
+        if (devices[key(userId, deviceId)]) stoppedTurns.push(key(userId, deviceId))
+      },
       deleteDevice: async (userId, deviceId) => delete devices[key(userId, deviceId)],
       forgetDeviceShares,
       forgetOwnSignIn: async (userId, deviceId, provider) => {
@@ -199,6 +205,7 @@ beforeEach(() => {
   issued = []
   credentials = new Set()
   disconnected = []
+  stoppedTurns = []
   revoked = []
   metricsReads = []
   onlineNow = false
@@ -291,6 +298,14 @@ describe('agent device routes', () => {
     expect((await forget('b1')).status).toBe(404)
     expect((await forget('theirs')).status).toBe(404)
     expect((await forget('mac', 'opencode')).status).toBe(400)
+  })
+
+  test('DELETE /agent/devices/:id stops the turns on a computer before removing it', async () => {
+    registerDevice('user-1', 'live')
+
+    await buildApp().request('/agent/devices/live?teamId=team-1', { method: 'DELETE' })
+
+    expect(stoppedTurns).toEqual([key('user-1', 'live')])
   })
 
   test('DELETE /agent/devices/:id still removes a computer it could not disconnect', async () => {
@@ -429,6 +444,21 @@ describe('agent device routes', () => {
     expect(auditQueries).toEqual([])
   })
 
+  test('GET .../audit shows one it is shared with only what ran for them in this team', async () => {
+    devices[key('user-2', 'b2')] = boxDevice('user-2', 'b2')
+    const response = await buildApp(fakeBox([])).request('/agent/devices/b2/audit?teamId=team-1')
+
+    expect(response.status).toBe(200)
+    expect(auditQueries).toEqual([
+      {
+        ownerUserId: 'user-2',
+        deviceId: 'b2',
+        limit: 20,
+        sharedWith: { userId: 'user-1', teamId: 'team-1' },
+      },
+    ])
+  })
+
   test('GET .../audit 404s for a device the caller does not own', async () => {
     registerDevice('user-2', 'd1')
     auditEntries = [auditEntry({ ownerUserId: 'user-2' })]
@@ -487,7 +517,7 @@ describe('agent device routes', () => {
     expect(credentials.has(key('user-2', 'd1'))).toBe(true)
   })
 
-  /** A cloud computer in team-1; by default user-1 manages it, as migrated admins do. */
+  /** A cloud computer in team-1; by default user-1 uses it as a manager kept from before #7535. */
   function boxDevice(userId: string, deviceId: string, grant: Partial<DeviceGrant> = {}) {
     return {
       userId,
@@ -619,6 +649,24 @@ describe('agent device routes', () => {
     expect(plain.boxAvailable).toBe(false)
   })
 
+  test('GET /devices tells who may delete each one: its owner, and an administrator any Box of the team', async () => {
+    devices[key('user-1', 'own')] = boxDevice('user-1', 'own')
+    devices[key('user-2', 'theirs')] = boxDevice('user-2', 'theirs')
+    registerDevice('user-1', 'mac')
+    const deletable = async () => {
+      const response = await buildApp(fakeBox([])).request('/agent/devices?teamId=team-1')
+      const body = (await response.json()) as {
+        devices: { deviceId: string; canDelete: boolean }[]
+      }
+
+      return Object.fromEntries(body.devices.map((d) => [d.deviceId, d.canDelete]))
+    }
+
+    expect(await deletable()).toEqual({ own: true, theirs: true, mac: true })
+    role = 'EDITOR'
+    expect(await deletable()).toEqual({ own: true, theirs: false, mac: true })
+  })
+
   test("GET /devices gives an online Box the viewer's session displays; an offline one none", async () => {
     devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
     const list = async () =>
@@ -633,9 +681,9 @@ describe('agent device routes', () => {
     ])
   })
 
-  test("GET /devices offers a Box's desktop to whoever manages it, not to someone who only uses it", async () => {
+  test("GET /devices offers a Box's desktop to everyone it is shared with", async () => {
     onlineNow = true
-    // Teammates' Boxes: the caller manages one and only uses the other.
+    // Teammates' Boxes: one shared with the caller as a manager before #7535, one by name.
     devices[key('user-2', 'managed')] = boxDevice('user-2', 'managed')
     devices[key('user-2', 'used')] = boxDevice('user-2', 'used', {
       userIds: ['user-1'],
@@ -649,8 +697,7 @@ describe('agent device routes', () => {
     const runtimeOf = (id: string) => body.devices.find((device) => device.deviceId === id)
 
     expect(runtimeOf('managed')?.desktopRuntimeId).toBe('local_user-2_managed')
-    expect(runtimeOf('used')).toBeDefined()
-    expect(runtimeOf('used')?.desktopRuntimeId).toBeUndefined()
+    expect(runtimeOf('used')?.desktopRuntimeId).toBe('local_user-2_used')
   })
 
   test('GET /devices tells the viewer where their own computer opens its screen, and its update', async () => {
@@ -756,6 +803,17 @@ describe('agent device routes', () => {
     expect(devices[key('user-1', 'b1')]).toBeUndefined()
   })
 
+  test('the old desktop link of a Box says the computer is not connected', async () => {
+    devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1')
+    const response = await buildApp(fakeBox([])).request(
+      '/agent/devices/b1/box/desktop?teamId=team-1',
+      { method: 'POST' },
+    )
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ error: { code: 'box_state' } })
+  })
+
   test('Pause and resume are also on the computer itself', async () => {
     const calls: string[] = []
     const app = buildApp(fakeBox(calls))
@@ -857,9 +915,9 @@ describe('agent device routes', () => {
     expect(calls).toEqual(['delete b2'])
     expect(shareTables.agent_device_share_trusts).toEqual([laptopTrust])
   })
-  test('Box routes deny someone with use only, removed members and cross-team calls before provider dispatch', async () => {
+  test('Box routes deny strangers, removed members and cross-team calls before provider dispatch', async () => {
     const calls: string[] = []
-    const target = boxDevice('host-owner', 'b1', { userIds: ['user-1'], managerIds: [] })
+    const target = boxDevice('host-owner', 'b1', { userIds: [], managerIds: [] })
 
     devices[key('host-owner', 'b1')] = target
     const app = buildApp(fakeBox(calls))
@@ -879,9 +937,9 @@ describe('agent device routes', () => {
     expect(
       (await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })).status,
     ).toBe(404)
-    // A manager may pause it, but deleting it is its owner's.
+    // Someone it is shared with may pause it, but deleting it is its owner's.
     role = 'EDITOR'
-    target.access[0]!.managerIds = ['user-1']
+    target.access[0]!.userIds = ['user-1']
     expect(
       (await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })).status,
     ).toBe(404)
@@ -890,10 +948,14 @@ describe('agent device routes', () => {
     ).toBe(404)
     expect(calls).toEqual([])
     expect(devices[key('host-owner', 'b1')]).toBe(target)
+    expect(
+      (await app.request('/agent/devices/b1/box/pause?teamId=team-1', { method: 'POST' })).status,
+    ).toBe(200)
+    expect(calls).toEqual(['pause b1'])
   })
 
-  test('only the Box’s owner and managers set its access; those who lose it have their streams closed', async () => {
-    const target = boxDevice('host-owner', 'b1', { everyone: true, managerIds: [] })
+  test('only the Box’s owner sets its access; those who lose it have their streams closed', async () => {
+    const target = boxDevice('host-owner', 'b1', { everyone: true })
 
     devices[key('host-owner', 'b1')] = target
     const app = buildApp(fakeBox([]))
@@ -904,28 +966,43 @@ describe('agent device routes', () => {
         body: JSON.stringify(body),
       })
 
-    // Team administrators get nothing implicit; someone who left gets nothing at all.
-    for (const currentRole of ['ADMINISTRATOR', null] as const) {
+    // Those it is shared with, team administrators and former managers alike, are told why;
+    // someone who left, or a call from another team, learns nothing.
+    for (const currentRole of ['ADMINISTRATOR', 'EDITOR'] as const) {
       role = currentRole
-      expect((await put({ everyone: false, userIds: ['alice'] })).status).toBe(404)
+      const refused = await put({ everyone: false, userIds: ['alice'] })
+
+      expect(refused.status).toBe(403)
+      expect(await refused.json()).toMatchObject({
+        error: {
+          code: 'owner_only',
+          message: 'Only the owner of this computer can change who it is shared with.',
+        },
+      })
     }
+    role = null
+    expect((await put({ everyone: false, userIds: ['alice'] })).status).toBe(404)
     role = 'EDITOR'
-    target.access[0]!.managerIds = ['user-1']
     expect((await put({ everyone: false, userIds: ['alice'] }, 'team-2')).status).toBe(404)
     expect(revoked).toEqual([])
+    expect(devices[key('host-owner', 'b1')]?.access).toEqual(target.access)
+
+    // The caller's own Box.
+    delete devices[key('host-owner', 'b1')]
+    devices[key('user-1', 'b1')] = boxDevice('user-1', 'b1', { everyone: true })
 
     // A non-member (someone who left, or another team's user) is dropped, not stored.
     const ok = await put({ everyone: false, userIds: ['alice', 'alice', 'outsider'] })
 
     expect(ok.status).toBe(200)
-    expect(devices[key('host-owner', 'b1')]?.access).toEqual([
-      { teamId: 'team-1', everyone: false, userIds: ['alice'], managerIds: ['user-1'] },
+    expect(devices[key('user-1', 'b1')]?.access).toEqual([
+      { teamId: 'team-1', everyone: false, userIds: ['alice'], managerIds: [] },
     ])
-    // Bob lost access; Alice kept it and the manager never depended on the list.
+    // Bob lost access; Alice kept it.
     expect(revoked).toEqual([{ deviceIds: ['b1'], actorIds: ['bob'] }])
   })
 
-  test('the device list tells each viewer their level, and only managers see the access list', async () => {
+  test('the device list reports a former manager as managing it and anyone else as using it', async () => {
     const target = boxDevice('host-owner', 'b1', { everyone: true })
 
     devices[key('host-owner', 'b1')] = target
@@ -945,18 +1022,22 @@ describe('agent device routes', () => {
       ownerUserId: 'host-owner',
       box: { access: { everyone: true } },
     })
+    // Everyone else it is shared with may do as much, but is told 'use' as before #7535, so
+    // released clients still ask before moving work onto it.
     role = 'EDITOR'
     target.access[0]!.managerIds = []
     const member = await list()
 
     expect(member.canCreateBox).toBe(false)
-    expect(member.devices[0]?.access).toBe('use')
-    expect(member.devices[0]?.box?.access).toBeUndefined()
+    expect(member.devices[0]).toMatchObject({
+      access: 'use',
+      box: { access: { everyone: true } },
+    })
   })
 
-  test('only managers see when and from where a machine was last online', async () => {
+  test('only its owner sees when and from where a machine was last online', async () => {
     const target = {
-      ...boxDevice('host-owner', 'b1', { everyone: true }),
+      ...boxDevice('user-1', 'b1', { everyone: true }),
       lastSeenAt: new Date('2026-10-16T12:00:00Z'),
       lastSeen: { ip: '203.0.113.7', city: 'Taipei', country: 'TW' },
     }
@@ -975,9 +1056,16 @@ describe('agent device routes', () => {
       lastSeenAt: '2026-10-16T12:00:00.000Z',
       lastSeen: { ip: '203.0.113.7', city: 'Taipei', country: 'TW' },
     })
-    target.access[0]!.managerIds = []
+    // A teammate's, shared with the caller as a manager before #7535.
+    delete devices[key('user-1', 'b1')]
+    devices[key('host-owner', 'b1')] = {
+      ...target,
+      userId: 'host-owner',
+      access: boxDevice('host-owner', 'b1').access,
+    }
     const member = await list()
 
+    expect(member?.access).toBe('manage')
     expect(member?.lastSeenAt).toBeUndefined()
     expect(JSON.stringify(member)).not.toContain('203.0.113.7')
   })

@@ -15,6 +15,7 @@ enum BotQuestionsTests {
         aSecretRequestDrawsTheSecureInputCard()
         aFormRequestDrawsItsFieldsAndSite()
         aSecretSealedForAConnectorKeepsItOnItsCard()
+        aCustomMcpSignInTakesNoAnswerOnThePhone()
         aQuestionNamingTheMembersOwnCredentialIsConnectable()
         everyOpenQuestionIsAnsweredOnItsCard()
         aMultiSelectOrSeveralQuestionsAreAForm()
@@ -22,6 +23,7 @@ enum BotQuestionsTests {
         aBotsTaskQuestionIsInTheBotsGroup()
         snoozeOffersAnHourTomorrowAndNextMonday()
         aSnoozedQuestionLeavesTheInboxUntilItsTime()
+        theInboxListsOneCardPerComputerScreen()
         aDismissalsReasonIsTrimmedAndCapped()
         askedAndSnoozedTimesReadWithOrWithoutFractions()
         print("Bot questions passed")
@@ -125,6 +127,46 @@ enum BotQuestionsTests {
         let later = now.addingTimeInterval(7 * 86_400)
         #expect(BotQuestions.inbox(list, now: later).count == 4)
         #expect(BotQuestions.inbox(list, now: later, snoozed: true).isEmpty)
+    }
+
+    private static func theInboxListsOneCardPerComputerScreen() {
+        func ask(_ id: String, _ minute: Int, device: String = "mac", display: Int = 0, until: String? = nil) -> AgentConversation.InputRequest {
+            var request = AgentConversation.InputRequest(
+                id: id, category: "computer", question: id, options: ["I'm done", "Skip"], askedAt: "2026-11-09T03:0\(minute):00Z")
+            request.desktop = .init(deviceId: device, display: display, title: "Mac")
+            request.snoozedUntil = until
+            return request
+        }
+        func task(_ id: String, _ request: AgentConversation.InputRequest, owner: Bool = true) -> AgentConversation {
+            var task = row(id, owner: owner)
+            task.inputRequests = [request]
+            return task
+        }
+        let now = ISO8601DateFormatter().date(from: "2026-11-09T04:00:00Z")!
+        func ids(_ list: [BotQuestion], answered: Set<String> = [], snoozed: Bool = false) -> [String] {
+            BotQuestions.inbox(list, answered: answered, now: now, snoozed: snoozed).map(\.request.id)
+        }
+        let others = [
+            task("calendar", ask("newer", 2)),
+            task("display", ask("other-display", 3, display: 1)),
+            task("device", ask("other-device", 4, device: "box")),
+            row("words", asks: [("words-1", "2026-11-09T03:05:00Z"), ("words-2", "2026-11-09T03:06:00Z")]),
+        ]
+        let open = BotQuestions.open(rows: others + [task("mail", ask("older", 1))])
+        // The oldest card of a screen; another display, another computer and other questions keep theirs.
+        #expect(ids(open) == ["older", "other-display", "other-device", "words-1", "words-2"])
+        // A chat still shows its own card.
+        #expect(open.map(\.request.id).contains("newer"))
+        #expect(BotQuestions.under(bot: "calendar", rows: others).map(\.request.id) == ["newer"])
+        // Answered here, before the next listing: the newer card does not take its place.
+        #expect(ids(open, answered: ["mail:older"]) == ["other-display", "other-device", "words-1", "words-2"])
+        // Snoozed, it holds its screen's place in Snoozed only.
+        let snoozed = BotQuestions.open(rows: others + [task("mail", ask("older", 1, until: "2026-11-09T05:00:00Z"))])
+        #expect(ids(snoozed) == ["other-display", "other-device", "words-1", "words-2"])
+        #expect(ids(snoozed, snoozed: true) == ["older"])
+        // A teammate's older card for the same screen hides none of the viewer's.
+        let theirs = BotQuestions.open(rows: others + [task("mail", ask("older", 1), owner: false)])
+        #expect(ids(theirs).first == "newer")
     }
 
     /// Tasks lists nothing a Bot dispatched (#2708), so the Inbox files its questions under the Bot,
@@ -289,10 +331,6 @@ enum BotQuestionsTests {
         #expect(request.body == "**Why:** see [#412](https://example.com/412)")
         let plain = try! decoder.decode(AgentConversation.InputRequest.self, from: Data(#"{"id":"q","question":"Ship?"}"#.utf8))
         #expect(plain.body == nil)
-        // Up to four short lines show whole; more collapses behind "Show more".
-        #expect(!BotQuestion.isLongBody("One finding.\nA second.\nA third.\nA fourth."))
-        #expect(BotQuestion.isLongBody("1\n2\n3\n4\n5"))
-        #expect(BotQuestion.isLongBody(String(repeating: "x", count: 241)))
     }
 
     /// The listing names the secret, so a Bot's chat asks for it as the task does.
@@ -359,7 +397,7 @@ enum BotQuestionsTests {
     }
 
     /// No open question is left without a way to answer it on its card: options or words beside Snooze and Dismiss,
-    /// a form, a secure card or a picker, never "answer it elsewhere".
+    /// a form, a secure card or a picker, never "answer it elsewhere". Only a custom MCP sign-in is finished on Desktop.
     private static func everyOpenQuestionIsAnsweredOnItsCard() {
         func ask(_ json: String) -> BotQuestion {
             BotQuestion(sessionId: "s", title: "Agent", request: try! JSONDecoder().decode(
@@ -384,6 +422,27 @@ enum BotQuestionsTests {
             #expect(question.options != nil || question.form != nil || question.secretPart != nil || question.connectable,
                          "\(question.request.category ?? "") has no way to be answered on its card")
         }
+    }
+
+    /// The server refuses an answer to a question that signs in to a custom MCP server, so the card offers none (#7519).
+    private static func aCustomMcpSignInTakesNoAnswerOnThePhone() {
+        func ask(_ rest: String, category: String = "integration") -> BotQuestion {
+            BotQuestion(sessionId: "s", title: "Agent", request: try! JSONDecoder().decode(
+                AgentConversation.InputRequest.self, from: Data(#"{"id":"q","category":"\#(category)","question":"Sign in to Acme Docs"\#(rest)}"#.utf8)))
+        }
+        let mcp = #","credentials":[{"provider":"mcp","id":"64b000000000000000007519"}]"#
+        let mixed = #","credentials":[{"provider":"personal","id":"github"},{"provider":"mcp","id":"64b000000000000000007519"}]"#
+        for rest in [mcp, mixed, mcp + #","options":["Signed in","Not now"]"#,
+                     mcp + #","options":["A","B"],"multiSelect":true"#,
+                     mcp + #","questions":[{"question":"A?","options":["1","2"]}]"#] {
+            let question = ask(rest)
+            #expect(!question.typed, "a text box shows for \(rest)")
+            #expect(question.options == nil, "option buttons show for \(rest)")
+            #expect(question.form == nil, "a form shows for \(rest)")
+            #expect(!question.connectable, "a credential picker shows for \(rest)")
+        }
+        // Only an integration question is refused: any other category keeps its words.
+        #expect(ask(mcp, category: "preference").typed)
     }
 
     private static func aQuestionNamingTheMembersOwnCredentialIsConnectable() {

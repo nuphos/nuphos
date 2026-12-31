@@ -1,7 +1,8 @@
-// #5133: a Bot imported from a bundle starts in Full Access, as one made with "+" does, and
-// its first turn runs a tool call without asking anyone.
+// A Bot imported from a bundle starts in Full Access, as one made with "+" does: its first turn
+// runs a call that needs permission without asking its owner.
+import { agentLog } from './agent-log.ts'
 import { client } from './binding-access-scenarios.ts'
-import { artifacts } from './processes.ts'
+import { artifacts, until } from './processes.ts'
 import { send, transcriptPost } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -76,7 +77,7 @@ function must(ok: boolean, message: string) {
 
 export const botImportModeScenarios: Scenario[] = [
   {
-    name: 'an imported Bot starts in Full Access as one made with "+" does, and its first turn asks nothing',
+    name: 'an imported Bot starts in Full Access, and its first turn runs a call without asking',
     run: async (page, stack) => {
       const api = client(stack.apiUrl, stack.token)
       const listed = await api('GET', `/teams/${stack.teamId}/agent-runtimes`)
@@ -127,16 +128,18 @@ export const botImportModeScenarios: Scenario[] = [
       must(await mode(plus), 'a Bot made with "+" to start in Full Access')
       must(await mode(imported), 'the imported Bot to start in Full Access')
 
-      // Its first turn posts with channel_post, which Auto Mode would ask about.
       await page.getByRole('tab', { name: /^Bots/ }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: NAME }).first().click()
       await page.locator(`[aria-placeholder="Message ${NAME}"]`).waitFor()
-      await send(page, `Say hello ${MARKER}`)
+      await send(page, `Run a command. E2E_PERMISSION ${MARKER}`)
+      const permission = (event: string) =>
+        agentLog(stack).some((entry) => entry.marker === MARKER && entry.event === event)
+
+      await until('the call to run', async () => permission('permission-allow'))
       await transcriptPost(page, `POSTED ${MARKER}`).waitFor()
       must(
-        (await page.locator('[data-tool-approval]').count()) === 0 &&
-          (await page.getByRole('button', { name: /^Allow/ }).count()) === 0,
-        'the imported Bot to run its first turn without asking',
+        (await page.locator('[data-tool-approval]').count()) === 0,
+        'the first turn to ask nothing',
       )
       await page.emulateMedia({ colorScheme: 'light' })
       await page.screenshot({ path: `${artifacts}/imported-bot-first-turn-light.png` })

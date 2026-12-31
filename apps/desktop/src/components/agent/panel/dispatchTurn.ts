@@ -1,6 +1,7 @@
 import { getActiveDiagramId } from '../../../architecture/activeDiagram.ts'
 import { t } from '../../../i18n/index.ts'
 import { track, trackError } from '../../../lib/analytics.ts'
+import { keepCallMessageVisible } from '../../../lib/live-voice/callStore.ts'
 import { answeringInbox } from '../../../views/inbox/useInbox.ts'
 import { toast } from '../../ui/toast.ts'
 
@@ -8,6 +9,7 @@ import { makeAttachmentTurn } from './attachments.ts'
 import { supersedePendingApprovals, finalizeIncompleteTools } from './clientTools.ts'
 import {
   failQueued,
+  keepRefusedSend,
   rememberDispatchedDraft,
   rememberSideSend,
   showQueued,
@@ -74,10 +76,13 @@ export async function runDispatchTurn(
 
     return
   }
-  const tab = tabsRef.current.find((t) => t.id === tabId)
+  const found = tabsRef.current.find((t) => t.id === tabId)
 
-  if (!tab) return
-  if (tab.readOnly) return
+  if (!found || found.readOnly) return
+  // The server never took a refused message, so this turn does not follow it.
+  const tab = keepRefusedSend(found)
+
+  setTabs((prev) => prev.map((t) => (t.id === tabId ? keepRefusedSend(t) : t)))
   stoppedRunIdsRef.current.delete(tab.sessionId)
 
   const { messageId, optimisticPart, buildUserMsg, runUpload } = makeAttachmentTurn(
@@ -91,6 +96,7 @@ export async function runDispatchTurn(
       ? tab.messages
       : supersedePendingApprovals(finalizeIncompleteTools(tab.messages, INTERRUPTED_TOOL_MESSAGE))
 
+  keepCallMessageVisible(tab.sessionId, messageId)
   let uploadPart: TransferUploadPart | null = null
 
   if (filePaths.length > 0) {
@@ -205,22 +211,26 @@ export async function runDispatchTurn(
     return
   }
 
+  const started = {
+    messages: nextMessages,
+    streaming: true,
+    connected: false,
+    phase: null,
+    streamId,
+    streamStartedAt,
+    error: null,
+    agentSetupRequired: null,
+    autoResumeAttempts: 0,
+    credentialAccess,
+  }
+
   setTabs((prev) =>
     prev.map((t) =>
       t.id === tabId
         ? {
             ...t,
-            messages: nextMessages,
-            streaming: true,
-            connected: false,
-            phase: null,
-            streamId,
-            streamStartedAt,
-            error: null,
-            agentSetupRequired: null,
+            ...started,
             bootQuiet: false,
-            autoResumeAttempts: 0,
-            credentialAccess,
             promptSuggestion: null,
             // The first turn stores the session, so a fork is no longer unsaved;
             // one with copied turns stays unsaved until their import lands.
@@ -230,19 +240,7 @@ export async function runDispatchTurn(
     ),
   )
   if (!forkHistory) {
-    syncTranscriptNow({
-      ...tab,
-      messages: nextMessages,
-      streaming: true,
-      connected: false,
-      phase: null,
-      streamId,
-      streamStartedAt,
-      error: null,
-      agentSetupRequired: null,
-      autoResumeAttempts: 0,
-      credentialAccess,
-    })
+    syncTranscriptNow({ ...tab, ...started })
   }
   const importForkHistory = forkHistory
     ? window.api.agentSyncConversationTranscript({

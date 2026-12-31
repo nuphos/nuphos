@@ -72,6 +72,7 @@ test('one phone per tab: a second is refused, and the first keeps its watch', as
   const unexpose = exposeDockBrowserTabs({
     userId: 'u1',
     getState: store.getState,
+    dispatch: store.dispatch,
     actions: store.actions,
   })
   const first = window.nuphosWatchDockTab?.('chat', 'b1', 390, 700)
@@ -136,6 +137,7 @@ test("an agent's tab opens unseen in its conversation's dock, painting at a desk
   const unexpose = exposeDockBrowserTabs({
     userId: 'u1',
     getState: store.getState,
+    dispatch: store.dispatch,
     actions: store.actions,
   })
   const opened = window.nuphosOpenAgentTab?.('chat', TEAM, 'https://example.com/a?b=1')

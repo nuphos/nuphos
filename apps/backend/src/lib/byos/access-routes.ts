@@ -3,21 +3,22 @@ import { ObjectId } from 'mongodb'
 import {
   accessView,
   bindingAccessUpdateSchema,
-  bindingOwner,
   canEditAccess,
-  canViewAccess,
-  isPrivateAccess,
+  canSeeBinding,
   normalizeAccessInput,
 } from '@/lib/byos/access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
+import { logEvent } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 import { teamByosBindings } from '@/models'
 
 import type { TeamAuthVariables } from '@/middleware/auth/types'
 import type { BindingAccess, TeamByosBindings } from '@/models'
-import type { Context, Hono } from 'hono'
-import type { Filter } from 'mongodb'
+import type { Router, RouteIdUnder } from '@/routes/registry/router'
+import type { RoutePath } from '@/routes/registry/types'
+import type { Context } from 'hono'
+import type { z } from 'zod'
 
 /** The team document arrays whose bindings carry an `id` and a member list. */
 export type BindingCollection = {
@@ -34,56 +35,61 @@ type BindingRef = { id: ObjectId | string; access?: BindingAccess }
 /** The team route variables every scoped router carries. */
 const teamOf = (c: Context) => c as unknown as Context<{ Variables: TeamAuthVariables }>
 
-/**
- * GET/PUT of a binding's member list, for admins and the binding's owner.
- * Register it before the binding's member gate, so they can manage it while
- * off the list. A member's private binding stays theirs: an admin can see it,
- * not share it.
- */
-export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
-  scoped: Hono<{ Variables: V }>,
-  collection: BindingCollection,
-  bindingOf: (c: Context<{ Variables: V }>) => BindingRef | Promise<BindingRef>,
-  path = '/access',
-): void {
-  scoped.get(path, async (c) => {
-    const { access } = await bindingOf(c as never)
+type AccessInput = {
+  in: { json: z.input<typeof bindingAccessUpdateSchema> }
+  out: { json: z.output<typeof bindingAccessUpdateSchema> }
+}
+
+type BindingOf<V extends TeamAuthVariables> = (
+  c: Context<{ Variables: V }>,
+) => BindingRef | Promise<BindingRef>
+
+const showAccess =
+  <V extends TeamAuthVariables>(bindingOf: BindingOf<V>) =>
+  async (c: Context<{ Variables: V }>) => {
+    const { access } = await bindingOf(c)
     const team = teamOf(c)
 
-    if (!canViewAccess(access, team.get('userId'), team.get('teamRole'))) {
-      throw new AppError(
-        403,
-        'forbidden',
-        "Only admins and the binding's owner can see its members",
-      )
+    if (!canSeeBinding(access, team.get('userId'))) {
+      throw new AppError(403, 'forbidden', "Only its owner can see a member's personal binding")
     }
 
     return c.json(accessView(access))
-  })
+  }
 
-  scoped.put(path, zv('json', bindingAccessUpdateSchema), async (c) => {
-    const { id, access: current } = await bindingOf(c as never)
+const saveAccess =
+  <V extends TeamAuthVariables>(collection: BindingCollection, bindingOf: BindingOf<V>) =>
+  async (c: Context<{ Variables: V }, string, AccessInput>) => {
+    const { id, access: current } = await bindingOf(c)
     const team = teamOf(c)
     const userId = team.get('userId')
 
-    if (!canEditAccess(current, userId, team.get('teamRole'))) {
+    if (!canEditAccess(current, userId)) {
       throw new AppError(
         403,
         'binding_private',
-        "Only its owner can change who may use another member's private binding",
+        'Only the member who connected this binding can switch it between personal and shared',
       )
     }
-    // An older private list's one member stays its owner once it is shared,
-    // and whoever makes an unowned binding private becomes its owner, so the
-    // list never ends up with nobody able to change it.
     const input = c.req.valid('json')
-    const existingOwner = current?.ownerUserId ?? bindingOwner(current)
-    const becomesPrivate = isPrivateAccess(normalizeAccessInput(input, userId))
+    const shared = input.memberAllowList.includes('*')
+
+    if (!shared && input.memberAllowList.some((member) => member !== userId)) {
+      logEvent('warn', 'byos.binding.access_members_refused', {
+        teamId: team.get('teamId'),
+        userId,
+      })
+      throw new AppError(
+        400,
+        'binding_members_retired',
+        'A binding can be private or shared with the whole team. Choose one of those; sharing with chosen members is no longer available.',
+      )
+    }
     const access = normalizeAccessInput(
-      input,
+      { memberAllowList: shared ? ['*'] : [userId] },
       userId,
       new Date(),
-      existingOwner ?? (becomesPrivate ? userId : undefined),
+      userId,
     )
     const teamId = parseObjectId(team.get('teamId'), 'teamId')
     const bindingId = typeof id === 'string' ? new ObjectId(id) : id
@@ -95,7 +101,7 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
         [collection]: {
           $elemMatch: { id: bindingId, 'access.updatedAt': current?.updatedAt ?? null },
         },
-      } as Filter<TeamByosBindings>,
+      },
       { $set: { [`${collection}.$.access`]: access, updatedAt: access.updatedAt } },
     )
 
@@ -108,5 +114,21 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
       )
     }
     throw new AppError(404, 'binding_not_found', 'This binding was disconnected')
-  })
+  }
+
+/**
+ * GET/PUT of a binding's type: its owner's personal one, or shared with the
+ * team. Everyone sees a shared binding's type, only its owner a personal
+ * one's, and only the member who connected it may switch it either way.
+ * Register it before the binding's member gate, so its owner can switch it
+ * while off an older list.
+ */
+export function handleBindingAccess<P extends RoutePath, V extends TeamAuthVariables>(
+  router: Router<P, { Variables: V }>,
+  ids: { get: RouteIdUnder<P>; put: RouteIdUnder<P> },
+  collection: BindingCollection,
+  bindingOf: BindingOf<V>,
+): void {
+  router.handle(ids.get, showAccess(bindingOf))
+  router.handle(ids.put, zv('json', bindingAccessUpdateSchema), saveAccess(collection, bindingOf))
 }

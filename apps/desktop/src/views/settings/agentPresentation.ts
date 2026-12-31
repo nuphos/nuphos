@@ -21,7 +21,6 @@ export function localRemovalId(instance: RuntimeInstance): string | undefined {
 }
 
 const RUNS_ON: Record<RuntimeInstance['kind'], string> = {
-  managed: t('Cloud'),
   external: t('Self-hosted'),
   development: t('Development'),
   local: t('Computer'),
@@ -106,17 +105,14 @@ export function agentRunsOn(
 
   if (instance.status !== 'active') return t('{where} · Disabled', { where })
 
-  return agentOffline(instance, quota) ? t('{where} · Offline', { where }) : where
-}
+  if (local?.probeError && local.online === false) return `${where} · ${local.probeError}`
 
-/** A member who may only use a machine sees it, not the controls the backend would refuse. */
-export function canManage(device: Pick<AgentDevice, 'access'>): boolean {
-  return device.access !== 'use'
+  return agentOffline(instance, quota) ? t('{where} · Offline', { where }) : where
 }
 
 /**
  * Whether the viewer renames, removes and signs in this runtime: a computer's agent answers to
- * those who manage its computer, as the computer list reports it, not to a team role
+ * everyone the computer is shared with, as the computer list reports it, not to a team role
  * (box-access.ts); a team runtime to its admins. Until the list has the computer: no one.
  */
 export function managesRuntime(
@@ -124,7 +120,7 @@ export function managesRuntime(
   device: Pick<AgentDevice, 'access'> | undefined,
   isAdmin: boolean,
 ): boolean {
-  return instance.local ? device !== undefined && canManage(device) : isAdmin
+  return instance.local ? device !== undefined : isAdmin
 }
 
 /**
@@ -188,16 +184,9 @@ export function newAgentAction(
 /** The CLIs whose own sign-in on a person's computer an agent links to, never copies (#6501). */
 export const LINKED_LOGIN: ReadonlySet<string> = new Set(['claude-code', 'codex'])
 
-/** Whether a new agent on this computer may take the sign-in its own CLI has: signed in, unused. */
+/** Whether a new agent on this computer may take the sign-in its own CLI has: the host knows. */
 export function ownSignIn(state: LocalRuntimeState | null, provider: LocalAgentProvider): boolean {
-  const agent = state?.agents[provider]
-
-  return (
-    LINKED_LOGIN.has(provider) &&
-    agent?.adopted === false &&
-    agent.cli?.installed === true &&
-    agent.cli.loggedIn === true
-  )
+  return state?.agents[provider]?.adoptable === true
 }
 
 /** Whose account a computer's agent runs as: whoever signed it in through Nuphos. */

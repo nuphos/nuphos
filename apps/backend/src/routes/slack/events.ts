@@ -15,8 +15,8 @@ import { postThreadMessage } from '@/routes/slack/shared'
 import { handleThreadMessage } from '@/routes/slack/thread-message'
 
 import type { AuthVariables } from '@/middleware/auth'
+import type { Router } from '@/routes/registry/router'
 import type { SlackEventEnvelope, SlackRuntime } from '@/routes/slack/types'
-import type { Hono } from 'hono'
 
 async function handleSlackEvent(envelope: SlackEventEnvelope): Promise<void> {
   const type = envelope.event?.type
@@ -62,7 +62,11 @@ async function handleSlackEvent(envelope: SlackEventEnvelope): Promise<void> {
 async function handleSlackEventWithLease(envelope: SlackEventEnvelope): Promise<void> {
   const eventId = envelope.event_id
 
-  if (!eventId) return await handleSlackEvent(envelope)
+  if (!eventId) {
+    await handleSlackEvent(envelope)
+
+    return
+  }
   const timer = setInterval(() => {
     void refreshSlackEventClaim(eventId).catch((err: unknown) => {
       logError('slack.event.claim_refresh_error', err, { event_id: eventId })
@@ -76,8 +80,10 @@ async function handleSlackEventWithLease(envelope: SlackEventEnvelope): Promise<
   }
 }
 
-export function registerSlackEventRoutes(slackRoutes: Hono<{ Variables: AuthVariables }>): void {
-  slackRoutes.post('/events', async (c) => {
+export function registerSlackEventRoutes(
+  router: Router<'/slack', { Variables: AuthVariables }>,
+): void {
+  router.handle('slack.events.create', async (c) => {
     if (!canVerifySlackRequests()) {
       throw new AppError(503, 'slack_not_configured', 'SLACK_SIGNING_SECRET is not configured')
     }

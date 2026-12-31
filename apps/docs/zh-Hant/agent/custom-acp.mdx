@@ -26,7 +26,7 @@ Nuphos 會在你設定它的那台電腦上，以你的身分執行這個程式�
 如果程式是以 `/usr/local/bin/my-agent --acp` 啟動，請在指令填入 `/usr/local/bin/my-agent`，並把 `--acp` 填為唯一的引數。
 
 <Note>
-  程式啟動時會使用一個空的家目錄，所以看不到你自己的設定檔。程式需要的任何金鑰，請以環境變數傳入。
+  程式啟動時會使用一個空的家目錄，所以看不到你自己的設定檔。程式需要的任何金鑰，請以環境變數傳入；如果程式有指定設定資料夾的變數，也可以把它設為該資料夾的完整路徑。回合失敗時，你會看到程式自己的錯誤訊息。
 </Note>
 
 ## 安全性
@@ -37,4 +37,4 @@ Nuphos 會在你設定它的那台電腦上，以你的身分執行這個程式�
 
 ## 使用
 
-儲存後，這個程式會像其他執行環境一樣出現在電腦的卡片上。你可以在啟動任務時選擇它，或將它設為代理的執行環境。執行環境、電腦與代理之間的關係，請見[電腦與執行環境](/zh-Hant/runtimes/overview)。
+儲存後，這個程式會像其他執行環境一樣出現在電腦的卡片上。你可以在啟動任務時選擇它，或將它設為代理的執行環境。若想使用 Nuphos 內建的 13 個執行環境（Claude Code、Codex、Grok Build、Antigravity、OpenCode、Hermes Agent、DeepSeek Harness、Pi、Cursor、CodeBuddy、MiniMax Code、GitHub Copilot 與 Oh My Pi），請見[支援的執行環境](/zh-Hant/runtimes/overview#支援的執行環境)。

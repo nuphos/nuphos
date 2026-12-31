@@ -30,14 +30,22 @@ class BotPresenceTest {
         assertNull("A server without presence lists the agent all the same", listed[2].presence)
     }
 
-    @Test fun aGroupChatNamesTheBotWhoseComputerIsOffline() {
+    @Test fun aGroupChatSaysNothingAboutAMemberBotWhoseComputerIsOffline() {
         val agents = listOf(agent("a", "Atlas", online), agent("b", "Scribe", offline))
-        assertEquals("Scribe’s computer is offline.", ChannelAgent.offlineStrip(agents, botId = null))
+        assertNull(ChannelAgent.offlineStrip(agents, botId = null))
+        assertNull("Nor a Bot's own chat about another Bot", ChannelAgent.offlineStrip(agents, botId = "a"))
     }
 
     @Test fun aBotsOwnChatShowsTheTasksOfflineStrip() {
         assertEquals("The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.",
             ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", offline)), botId = "b"))
+    }
+
+    @Test fun aBotsOwnChatSaysWhyItsAgentIsUnavailable() { // #8830
+        val gone = """{"state":"offline","reason":"agent_unavailable","message":"Codex is not installed on this computer."}"""
+        assertEquals("Codex is not installed on this computer.",
+            ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", gone)), botId = "b"))
+        assertNull(ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", gone)), botId = null))
     }
 
     @Test fun theMemberListShowsEachStateWithDesktopsWordAndColour() {
@@ -46,7 +54,7 @@ class BotPresenceTest {
         assertEquals(green to "Busy", BotPresence("busy").tag)
         assertEquals(red to "Offline", BotPresence("offline", "computer_offline").tag)
         assertEquals(amber to "Needs sign-in", BotPresence("offline", "sign_in_required").tag)
-        assertEquals(amber to "Out of usage", BotPresence("offline", "usage_limit", "2026-11-18T18:00:00.000Z").tag)
+        assertEquals(red to "Out of usage", BotPresence("offline", "usage_limit", "2026-11-18T18:00:00.000Z").tag)
         for (reason in listOf("runtime_deleted", "runtime_disabled", "owner_removed", "a_reason_this_build_does_not_know")) {
             assertEquals(reason, red to "Unavailable", BotPresence("offline", reason).tag)
         }
@@ -91,7 +99,7 @@ class BotPresenceTest {
     @Test fun onlyAnOfflineComputerShowsTheStrip() {
         for (presence in listOf(online, """{"state":"busy"}""", """{"state":"offline","reason":"sign_in_required"}""",
             """{"state":"offline","reason":"usage_limit"}""", """{"state":"offline","reason":"runtime_deleted"}""", null)) {
-            assertNull(presence, ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", presence)), botId = null))
+            assertNull(presence, ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", presence)), botId = "b"))
         }
     }
 }

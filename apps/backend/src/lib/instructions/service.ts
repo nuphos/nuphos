@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 import { AppError } from '@/lib/errors'
 import { canManageTeamInstructions, INSTRUCTION_LIMITS } from '@/lib/instructions/schema'
 import { parseObjectId } from '@/lib/objectid'
-import { agentInstructions } from '@/models'
+import { agentInstructions, agentInstructionSwitches } from '@/models'
 
 import type {
   CreateInstructionInput,
@@ -29,6 +29,8 @@ export type InstructionListing = {
   team: SerializedInstruction[]
   personal: SerializedInstruction[]
   canManageTeam: boolean
+  /** Scopes turned off as a whole; their instructions stay saved but reach no agent. */
+  off: Record<InstructionScope, boolean>
   limits: typeof INSTRUCTION_LIMITS
 }
 
@@ -54,6 +56,33 @@ function scopeFilter(
   return scope === 'team'
     ? { teamId, scope: 'team', userId: null }
     : { teamId, scope: 'personal', userId }
+}
+
+function switchId(teamId: ObjectId, scope: InstructionScope, userId: string): string {
+  return `${teamId.toHexString()}:${scope === 'team' ? 'team' : userId}`
+}
+
+export async function isScopeOff(
+  teamId: ObjectId,
+  scope: InstructionScope,
+  userId: string,
+): Promise<boolean> {
+  return Boolean(await agentInstructionSwitches().findOne({ _id: switchId(teamId, scope, userId) }))
+}
+
+/** Administrators switch the team scope, members their own personal one. */
+export async function setScopeEnabled(
+  actor: InstructionActor,
+  scope: InstructionScope,
+  enabled: boolean,
+): Promise<void> {
+  if (scope === 'team' && actor.role !== 'ADMINISTRATOR') {
+    throw new AppError(403, 'forbidden', 'Only administrators can turn team instructions on or off')
+  }
+  const _id = switchId(parseObjectId(actor.teamId, 'teamId'), scope, actor.userId)
+
+  if (enabled) await agentInstructionSwitches().deleteOne({ _id })
+  else await agentInstructionSwitches().updateOne({ _id }, { $set: { _id } }, { upsert: true })
 }
 
 export async function findScopeInstructions(
@@ -102,15 +131,18 @@ async function findOwnedInstruction(
 
 export async function listInstructions(actor: InstructionActor): Promise<InstructionListing> {
   const teamId = parseObjectId(actor.teamId, 'teamId')
-  const [team, personal] = await Promise.all([
+  const [team, personal, teamOff, personalOff] = await Promise.all([
     findScopeInstructions(teamId, 'team', actor.userId),
     findScopeInstructions(teamId, 'personal', actor.userId),
+    isScopeOff(teamId, 'team', actor.userId),
+    isScopeOff(teamId, 'personal', actor.userId),
   ])
 
   return {
     team: team.map(serializeInstruction),
     personal: personal.map(serializeInstruction),
     canManageTeam: canManageTeamInstructions(actor.role),
+    off: { team: teamOff, personal: personalOff },
     limits: INSTRUCTION_LIMITS,
   }
 }

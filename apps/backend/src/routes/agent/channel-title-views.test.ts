@@ -18,15 +18,18 @@ import { serializeConversationList } from './conversations-list-view'
 import { agent } from './router'
 
 import type * as dbActual from '@/lib/db'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 
 // An unnamed chat's title is each viewer's own view: the list and the detail
 // both carry it, so no client has to work it out.
 const teamId = 'aaaaaaaaaaaaaaaaaaaaaaaa'
 const ann = 'bbbbbbbbbbbbbbbbbbbbbbbb'
 const bob = 'cccccccccccccccccccccccc'
+const dan = 'dddddddddddddddddddddddd'
 let viewer = ann
 let participantIds = [bob]
 let memory = portabilityDb()
+let posted: { sessionId: string; userId: string; messages: unknown[] }[] = []
 
 const chat = () => ({
   sessionId: 'chat',
@@ -51,6 +54,11 @@ useIdentity({
 })
 useAgentDb({
   getConversationWithMessages: async () => ({ conversation: chat() as never, messages: [] }),
+  appendConversationMessages: async (data) => {
+    posted.push(data)
+
+    return true
+  },
 })
 useAgentRunStore({ getActiveAgentRunForSession: async () => null })
 useSessionExecutionState({ conversationExecutionState: async () => ({ state: 'idle' }) as never })
@@ -61,8 +69,13 @@ useSlackAgentBot({
 
 const app = new Hono().route('/agent', agent)
 
+app.onError((error, c) =>
+  c.json({ error: error.message }, (error as { status?: ContentfulStatusCode }).status ?? 500),
+)
+
 beforeEach(() => {
   memory = portabilityDb()
+  posted = []
   viewer = ann
   participantIds = [bob]
 })
@@ -147,4 +160,43 @@ test("renaming a Bot's chat renames the Bot, and the chat stores no name", async
   expect(response.status).toBe(200)
   expect((await agentConversations().findOne({ sessionId: 'bot' }))?.title).toBe('Scout')
   expect((await agentConversations().findOne({ sessionId: 'bot-chat' }))?.title).toBe('')
+})
+
+// Any member of a group chat may rename it, not only whoever created it (#7503).
+async function renameGroupChat(as: string) {
+  await agentConversations().insertOne({ ...chat(), title: 'Old name', firstMessage: '' } as never)
+  viewer = as
+
+  return await app.request('/agent/conversations/chat/title', {
+    method: 'PATCH',
+    headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+    body: JSON.stringify({ teamId, title: 'Launch plan' }),
+  })
+}
+
+test('a member who did not create a group chat renames it, and the chat says who did', async () => {
+  const response = await renameGroupChat(bob)
+
+  expect(response.status).toBe(200)
+  expect((await agentConversations().findOne({ sessionId: 'chat' }))?.title).toBe('Launch plan')
+  expect(posted).toMatchObject([
+    {
+      sessionId: 'chat',
+      userId: ann,
+      messages: [
+        {
+          parts: [{ type: 'text', text: 'Bob renamed the chat to "Launch plan".' }],
+          metadata: { sender: { type: 'system', id: 'nuphos:chat' } },
+        },
+      ],
+    },
+  ])
+})
+
+test('a teammate outside a group chat cannot rename it', async () => {
+  const response = await renameGroupChat(dan)
+
+  expect(response.status).toBe(404)
+  expect((await agentConversations().findOne({ sessionId: 'chat' }))?.title).toBe('Old name')
+  expect(posted).toEqual([])
 })

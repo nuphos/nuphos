@@ -53,7 +53,7 @@ class RuntimesFixtureDeviceTest {
     private var memoryUsed = 6.0
     private var dark = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true"
     private lateinit var store: RuntimesStore
-    private val cloud = AgentRuntime("cloud", "codex", "Synthetic Cloud", "active", "managed")
+    private val cloud = AgentRuntime("cloud", "codex", "Synthetic Cloud", "active", "external")
     private val local = AgentRuntime("local", "claude-code", "Synthetic Desktop", "active", "local", local = RuntimeHost("host", "Synthetic Box", true))
     private val offline = local.copy(id = "offline", label = "Synthetic Offline", local = RuntimeHost("mac", "Synthetic Mac", false))
     private fun render(rtl: Boolean = false, waitLoaded: Boolean = true) {
@@ -123,7 +123,7 @@ class RuntimesFixtureDeviceTest {
 
     @Test fun catalogQuotaOfflineAndExactDetailCallbacks() {
         render()
-        compose.onNodeWithText("Cloud").assertIsDisplayed()
+        compose.onAllNodesWithText("Synthetic Cloud")[0].assertIsDisplayed()
         // #3732: the bar says when its window resets, in days past a day.
         compose.onNodeWithText("62% left · resets in 2d 5h").assertExists()
         shot("runtimes-normal.png")

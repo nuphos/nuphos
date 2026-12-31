@@ -18,7 +18,7 @@ import { persistAsanaBinding } from './asana-app'
 import { plaudAccountsRoutes } from './plaud-accounts'
 import { persistPlaudBinding } from './plaud-app'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { BindingAccess } from '@/models'
 
 useIdentity({ getTeamMembership: () => Promise.resolve(null) })
@@ -164,7 +164,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         const app = new Hono<{ Variables: TeamAuthVariables }>()
 
         app.use('*', async (c, next) => {
-          c.set('teamId', team.toHexString())
+          c.set('teamId', team.toHexString() as VerifiedTeamId)
           c.set('userId', MEMBER)
           c.set('teamRole', 'ADMINISTRATOR')
           await next()
@@ -186,12 +186,12 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)(
         return { team, access, disconnect, bindings, bindingId }
       }
 
-      test(`${provider.key}: a disconnect removes the binding and then revokes its grant`, async () => {
+      test(`${provider.key}: disconnect removes the binding and revokes only supported grants`, async () => {
         const { disconnect, bindings } = await arrange()
 
         expect((await disconnect()).status).toBe(204)
         expect(await bindings()).toEqual([])
-        expect(revoked()).toEqual(['bound'])
+        expect(revoked()).toEqual(provider.key === 'asana' ? ['bound'] : [])
       })
 
       test(`${provider.key}: a reconnect before the pull keeps the new binding and its grant`, async () => {

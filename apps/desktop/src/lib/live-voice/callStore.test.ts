@@ -75,7 +75,14 @@ Object.defineProperty(globalThis, 'window', {
   },
 })
 
-const { dismissCall, hangUpCall, startCall, useLiveCall } = await import('./callStore.ts')
+const {
+  captureCallBaseline,
+  dismissCall,
+  hangUpCall,
+  keepCallMessageVisible,
+  startCall,
+  useLiveCall,
+} = await import('./callStore.ts')
 
 const call = (sessionId: string) => startCall({ teamId: 't', sessionId, name: sessionId })
 
@@ -176,4 +183,56 @@ test('preserves Bot call metadata on the snapshot and forwards it to startLiveVo
   assert.deepEqual(started[0]?.options.bot, bot)
   await started[0].open()
   hangUpCall()
+})
+
+test('captures pre-call baseline message ids once per open call and resets on a new call', async () => {
+  void call('chat-1')
+  assert.equal(useLiveCall()?.baselineMessageIds, undefined)
+
+  // Ignores captures for another session.
+  captureCallBaseline('chat-2', ['other'])
+  assert.equal(useLiveCall()?.baselineMessageIds, undefined)
+
+  // Captures once and refuses later overwrites during the same call.
+  captureCallBaseline('chat-1', ['h1', 'h2'])
+  assert.deepEqual([...(useLiveCall()?.baselineMessageIds ?? [])], ['h1', 'h2'])
+  captureCallBaseline('chat-1', ['h1', 'h2', 'v1'])
+  assert.deepEqual([...(useLiveCall()?.baselineMessageIds ?? [])], ['h1', 'h2'])
+
+  await started[0].open()
+  hangUpCall()
+
+  // A new call starts with a fresh baseline.
+  void call('chat-1')
+  assert.equal(useLiveCall()?.baselineMessageIds, undefined)
+  captureCallBaseline('chat-1', ['h1', 'h2', 'v1', 'v2'])
+  assert.deepEqual([...(useLiveCall()?.baselineMessageIds ?? [])], ['h1', 'h2', 'v1', 'v2'])
+  await started[1].open()
+  hangUpCall()
+})
+
+test('keeps typed messages visible during an open call without mutating pre-call baseline', async () => {
+  void call('chat-1')
+
+  // Typed before baseline is captured: tracked in typedMessageIds without setting baseline.
+  keepCallMessageVisible('chat-2', 'other-typed')
+  keepCallMessageVisible('chat-1', 'typed-early')
+  assert.equal(useLiveCall()?.baselineMessageIds, undefined)
+  assert.deepEqual([...(useLiveCall()?.typedMessageIds ?? [])], ['typed-early'])
+
+  captureCallBaseline('chat-1', ['h1'])
+  assert.deepEqual([...(useLiveCall()?.baselineMessageIds ?? [])], ['h1'])
+  assert.deepEqual([...(useLiveCall()?.typedMessageIds ?? [])], ['typed-early'])
+
+  // Typed after baseline is captured: added to typedMessageIds while baseline stays untouched.
+  keepCallMessageVisible('chat-1', 'typed-mid-call')
+  assert.deepEqual([...(useLiveCall()?.baselineMessageIds ?? [])], ['h1'])
+  assert.deepEqual([...(useLiveCall()?.typedMessageIds ?? [])], ['typed-early', 'typed-mid-call'])
+
+  await started[0].open()
+  hangUpCall()
+
+  // Ignored once the call has ended.
+  keepCallMessageVisible('chat-1', 'typed-after-end')
+  assert.equal(useLiveCall()?.typedMessageIds?.has('typed-after-end'), false)
 })

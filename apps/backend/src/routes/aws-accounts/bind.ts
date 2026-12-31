@@ -1,7 +1,6 @@
 import { ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import {
   extractAwsAccountId,
   findAwsBindingByRoleArn,
@@ -11,6 +10,7 @@ import { assumeRoleWithWebIdentityForTeam, getAwsAccountAlias } from '@/lib/byos
 import { isAwsOidcConfigured } from '@/lib/byos/aws-oidc'
 import { awsConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendCheckedBinding } from '@/lib/byos/environment-bindings'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
@@ -20,7 +20,7 @@ import { teamByosBindings } from '@/models'
 import type { TempCredentials } from '@/lib/byos/aws'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AwsRoleBinding } from '@/models'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 // Confirm the Nuphos connector can actually assume the role before we persist
 // the binding. Without this, a role with a missing/incorrect trust policy binds
@@ -71,14 +71,11 @@ export async function awsAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const valid = (bindings ?? []).filter((b) => extractAwsAccountId(b.roleArn) !== null)
-  const visibleBindings = isAdmin
-    ? valid
-    : valid.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(valid, userId)
 
   return Promise.all(
-    visibleBindings.map(async (b) => {
+    seen.map(async (b) => {
       const accountId = extractAwsAccountId(b.roleArn)!
       const alias = await getAwsAccountAlias(b.roleArn).catch(() => null)
 
@@ -87,9 +84,7 @@ export async function awsAccountsView(
         accountId,
         alias,
         roleArn: b.roleArn,
-        // The ACL (allow list + updatedAt/updatedBy) is admin-only metadata —
-        // /access is admin-gated, so don't leak it to members in the list.
-        ...(isAdmin ? { access: accessView(b.access) } : {}),
+        access: accessView(b.access),
         canUse: canUseBinding(b.access, userId, teamRole),
         createdAt: b.createdAt,
         purpose: b.purpose ?? null,
@@ -98,8 +93,10 @@ export async function awsAccountsView(
   )
 }
 
-export function registerAwsBindRoutes(routes: Hono<{ Variables: TeamAuthVariables }>): void {
-  routes.get('/', async (c) => {
+export function registerAwsBindRoutes(
+  router: Router<'/teams/:teamId/aws-accounts', { Variables: TeamAuthVariables }>,
+): void {
+  router.handle('teams.awsAccounts.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const doc = await teamByosBindings().findOne({ _id: teamId }, { projection: { awsRoles: 1 } })
 
@@ -108,77 +105,86 @@ export function registerAwsBindRoutes(routes: Hono<{ Variables: TeamAuthVariable
     })
   })
 
-  routes.post('/', requireTeamRole('ADMINISTRATOR'), zv('json', awsConnectorSchema), async (c) => {
-    const { roleArn } = c.req.valid('json')
-    const accountId = extractAwsAccountId(roleArn)!
-    const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const existing = await findAwsBindingByRoleArn(teamId, roleArn)
+  router.handle(
+    'teams.awsAccounts.create',
+    requireTeamRole('ADMINISTRATOR'),
+    zv('json', awsConnectorSchema),
+    async (c) => {
+      const { roleArn } = c.req.valid('json')
+      const accountId = extractAwsAccountId(roleArn)!
+      const teamId = parseObjectId(c.get('teamId'), 'teamId')
+      const existing = await findAwsBindingByRoleArn(teamId, roleArn)
 
-    if (existing) {
-      throw new AppError(409, 'role_already_bound', `AWS role ${roleArn} is already bound`)
-    }
-    const bound = await teamByosBindings().findOne({ _id: teamId }, { projection: { awsRoles: 1 } })
-    const check = (roles: AwsRoleBinding[]) =>
-      assertMayBindRole(c, roles, (b: { roleArn: string }) => b.roleArn, roleArn)
-
-    check(bound?.awsRoles ?? [])
-    // After the duplicate check (re-binding a known role adds no environment)
-    // but before the credential round trips: a workspace at its plan's limit
-    // shouldn't finish a bind it can't keep.
-
-    // Reject the bind if the connector can't assume the role yet — better a
-    // clear error here than a dead binding that fails on first use.
-    await verifyRoleAssumable(teamId, roleArn)
-
-    // Bindings must be unique across teams: credential minting reverse-
-    // looks-up the team from the role ARN (findAwsOidcTeamForRoleArn), so two
-    // teams sharing one OIDC-bound ARN would make that lookup ambiguous. A
-    // concurrent-bind race can slip past this check, but the loser's binding
-    // is inert — its tokens are rejected by the role's `sub` trust condition.
-    const oidcOwner = await findAwsOidcTeamForRoleArn(roleArn)
-
-    if (oidcOwner && !oidcOwner.equals(teamId)) {
-      throw new AppError(
-        409,
-        'role_bound_elsewhere',
-        `AWS role ${roleArn} is already bound via OIDC by another team`,
+      if (existing) {
+        throw new AppError(409, 'role_already_bound', `AWS role ${roleArn} is already bound`)
+      }
+      const bound = await teamByosBindings().findOne(
+        { _id: teamId },
+        { projection: { awsRoles: 1 } },
       )
-    }
+      const check = (roles: AwsRoleBinding[]) => {
+        assertMayBindRole(c, roles, (b: { roleArn: string }) => b.roleArn, roleArn)
+      }
 
-    const id = new ObjectId()
-    const createdAt = new Date()
-    const access = await newBindingAccess(c, { now: createdAt })
+      check(bound?.awsRoles ?? [])
+      // After the duplicate check (re-binding a known role adds no environment)
+      // but before the credential round trips: a workspace at its plan's limit
+      // shouldn't finish a bind it can't keep.
 
-    const inserted = await appendCheckedBinding(
-      teamId,
-      'awsRoles',
-      check,
-      { 'awsRoles.roleArn': { $ne: roleArn } },
-      {
-        $push: {
-          awsRoles: {
-            id,
-            roleArn,
-            createdAt,
-            access,
+      // Reject the bind if the connector can't assume the role yet — better a
+      // clear error here than a dead binding that fails on first use.
+      await verifyRoleAssumable(teamId, roleArn)
+
+      // Bindings must be unique across teams: credential minting reverse-
+      // looks-up the team from the role ARN (findAwsOidcTeamForRoleArn), so two
+      // teams sharing one OIDC-bound ARN would make that lookup ambiguous. A
+      // concurrent-bind race can slip past this check, but the loser's binding
+      // is inert — its tokens are rejected by the role's `sub` trust condition.
+      const oidcOwner = await findAwsOidcTeamForRoleArn(roleArn)
+
+      if (oidcOwner && !oidcOwner.equals(teamId)) {
+        throw new AppError(
+          409,
+          'role_bound_elsewhere',
+          `AWS role ${roleArn} is already bound via OIDC by another team`,
+        )
+      }
+
+      const id = new ObjectId()
+      const createdAt = new Date()
+      const access = await newBindingAccess(c, { now: createdAt })
+
+      const inserted = await appendCheckedBinding(
+        teamId,
+        'awsRoles',
+        check,
+        { 'awsRoles.roleArn': { $ne: roleArn } },
+        {
+          $push: {
+            awsRoles: {
+              id,
+              roleArn,
+              createdAt,
+              access,
+            },
           },
+          $set: { updatedAt: createdAt },
         },
-        $set: { updatedAt: createdAt },
-      },
-    )
+      )
 
-    if (!inserted) {
-      throw new AppError(409, 'role_already_bound', `AWS role ${roleArn} is already bound`)
-    }
+      if (!inserted) {
+        throw new AppError(409, 'role_already_bound', `AWS role ${roleArn} is already bound`)
+      }
 
-    return c.json(
-      {
-        roleId: id.toHexString(),
-        accountId,
-        roleArn,
-        createdAt,
-      },
-      201,
-    )
-  })
+      return c.json(
+        {
+          roleId: id.toHexString(),
+          accountId,
+          roleArn,
+          createdAt,
+        },
+        201,
+      )
+    },
+  )
 }

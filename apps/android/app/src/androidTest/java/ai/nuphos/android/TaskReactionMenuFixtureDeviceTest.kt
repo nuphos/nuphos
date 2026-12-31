@@ -206,12 +206,12 @@ class TaskReactionMenuFixtureDeviceTest {
     @Test fun aReadOnlyViewerIsNotOffered() {
         readOnly = true
         open()
-        assertTrue(compose.onAllNodesWithTag("message-actions:a1").fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodesWithTag("message-actions:u1").fetchSemanticsNodes().isEmpty())
         // Without the menu the viewer's message stays selectable by a long press, as before.
         compose.onAllNodesWithTag("user-selectable", useUnmergedTree = true).assertCountEquals(1)
+        // A finished reply can still be read aloud (#6007), so its menu offers only that.
         compose.onNodeWithText(answer).performTouchInput { longClick() }
-        compose.waitForIdle()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("message-read-aloud").fetchSemanticsNodes().isNotEmpty() }
         assertFalse(compose.onAllNodesWithTag("message-add-reaction").fetchSemanticsNodes().isNotEmpty())
     }
 

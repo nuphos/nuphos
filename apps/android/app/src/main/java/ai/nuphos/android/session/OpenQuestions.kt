@@ -5,6 +5,8 @@ import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.CredentialSelection
+import ai.nuphos.android.model.EntityRef
+import ai.nuphos.android.model.ResolvedEntity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +33,8 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
         suspend fun dismiss(sessionId: String, requestId: String, reason: String?) {}
         /** Sets [requestId] aside in its owner's Inbox until [until], or brings it back with null; the agent is not told. */
         suspend fun snooze(sessionId: String, requestId: String, until: Instant?) {}
+        /** What [refs] name now, for the viewer; one the answer leaves out is one they cannot see. */
+        suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> = emptyList()
         /** [sessionId]'s stored credential selection. */
         suspend fun credentials(sessionId: String): JsonValue? = null
         /** Saves [sessionId]'s credential selection, as its picker would. */
@@ -64,12 +68,27 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
         override suspend fun snooze(sessionId: String, requestId: String, until: Instant?) =
             AgentChatApi.snoozeDecision(token, teamId, sessionId, requestId, until)
 
+        override suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> {
+            val body = JsonValue.obj("refs" to JsonValue.Arr(refs.map { JsonValue.obj("kind" to JsonValue.Str(it.kind.name), "id" to JsonValue.Str(it.id)) }))
+            val data = AgentChatApi.send("POST", "teams/${android.net.Uri.encode(teamId)}/entity-refs/resolve", token, body = body, encodedPath = true)
+            return JsonValue.parse(data)?.get("refs")?.arrayValue.orEmpty().mapNotNull(ResolvedEntity::from)
+        }
+
         override suspend fun credentials(sessionId: String): JsonValue? =
             NuphosApi.conversationDetail(token, teamId, sessionId, tail = 1, runtimeState = false).credentialAccess
 
         override suspend fun saveCredentials(sessionId: String, access: JsonValue) =
             AgentChatApi.updateCredentials(token, teamId, sessionId, access)
     }
+
+    /** What [ref] names now; unavailable when it is missing, hidden from the viewer, or could not be read. */
+    suspend fun resolve(ref: EntityRef): ResolvedEntity = try {
+        source.resolve(listOf(ref)).firstOrNull { it.ref == ref }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } ?: ResolvedEntity.unavailable(ref)
 
     private var listed by mutableStateOf<List<BotQuestion>>(emptyList())
     /** Answered here; hidden until the listing no longer has them open. */
@@ -88,14 +107,27 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
     /** When the listing was last read: a snoozed question comes back with the first read after its time. */
     private var now by mutableStateOf(clock())
 
-    /** What the cards show: the listing, less what was answered or dismissed here. */
+    /** Original questions retained to quote alongside submitted chat answers. */
+    var answeredCards by mutableStateOf(emptyMap<String, BotQuestion>())
+        private set
+    /** The listing without questions answered or dismissed here. */
     val list: List<BotQuestion> get() = listed.filter { it.id !in answered }
 
-    /** The Inbox's list, and its badge: [list] less what its owner snoozed until a time still to come. */
-    val waiting: List<BotQuestion> get() = list.filter { !it.request.snoozed(now) }
+    /** The Inbox's cards. A screen's is picked before answered ones leave, so a newer card never takes its place. */
+    private val cards: List<BotQuestion> get() = BotQuestions.onePerScreen(listed).filter { it.id !in answered }
+
+    /** The Inbox's list, and its badge: [cards] less what its owner snoozed until a time still to come. */
+    val waiting: List<BotQuestion> get() = cards.filter { !it.request.snoozed(now) }
 
     /** The Inbox's Snoozed section: what [waiting] leaves out until its time. */
-    val snoozed: List<BotQuestion> get() = list.filter { it.request.snoozed(now) }
+    val snoozed: List<BotQuestion> get() = cards.filter { it.request.snoozed(now) }
+
+    /**
+     * What waits on the viewer in [sessions], less the snoozed. Not from [waiting]: that may list
+     * another Task's card for the same computer screen instead of theirs.
+     */
+    fun waitingIn(sessions: Set<String>): List<BotQuestion> =
+        list.filter { it.sessionId in sessions && !it.request.snoozed(now) }
 
     /** Which of the listing's questions this list shows: all of them, or a Bot's; kept for refreshes after a save. */
     private var pick: (List<AgentConversation>) -> List<BotQuestion> = BotQuestions::open
@@ -190,6 +222,7 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
      * [inInbox] tells the server it was given in the Inbox, which the chat's record of it says, as on iOS (#3548).
      */
     fun answer(question: BotQuestion, body: JsonValue, scope: CoroutineScope, inInbox: Boolean = false) {
+        if (!inInbox) answeredCards = answeredCards + (question.id to question)
         answered = answered + question.id
         failures = failures - question.id
         val sent = if (inInbox && body is JsonValue.Obj) JsonValue.Obj(body.value + ("answeredIn" to JsonValue.Str("inbox"))) else body
@@ -199,6 +232,7 @@ class OpenQuestions(private val source: Source, private val clock: () -> Instant
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                answeredCards = answeredCards - question.id
                 answered = answered - question.id
                 failures = failures + (question.id to ChannelSession.postFailureMessage(e))
             }

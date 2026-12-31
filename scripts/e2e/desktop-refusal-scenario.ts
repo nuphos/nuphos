@@ -1,7 +1,7 @@
 // A computer's screen the backend refuses to stream says why at once and dials no more, while a
-// dropped one still reconnects (#7003). The host is a stand-in for the Mac's (fake-mac-screen-host.mjs).
+// dropped one still reconnects (#7003), also through the 404 while its computer comes back. The host is a stand-in for the Mac's (fake-mac-screen-host.mjs).
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { backendLines, backendLog } from './backend-log.ts'
@@ -15,7 +15,7 @@ import type { Page } from 'playwright-core'
 
 const LABEL = 'E2E refusing screen'
 const NOT_AVAILABLE = 'This desktop isn’t available to you right now.'
-const NO_SCREEN = 'The computer couldn’t open its screen.'
+const REFUSAL = 'Screen Recording is not allowed for Nuphos yet.'
 
 /** The statuses the backend answered the screen's streams with since `from`. */
 const streamStatuses = (from: number) =>
@@ -48,7 +48,7 @@ async function refusedOnReconnect(page: Page, stack: Stack) {
     host,
     [
       '#!/bin/sh',
-      `if [ -e ${JSON.stringify(refuse)} ]; then echo 'mac-screen-host: Screen Recording is not allowed for Nuphos yet.' >&2; exit 1; fi`,
+      `if [ -e ${JSON.stringify(refuse)} ]; then echo 'mac-screen-host: ${REFUSAL}' >&2; exit 1; fi`,
       `exec node ${JSON.stringify(resolve(import.meta.dirname, 'fake-mac-screen-host.mjs'))} "$@"`,
       '',
     ].join('\n'),
@@ -57,7 +57,6 @@ async function refusedOnReconnect(page: Page, stack: Stack) {
   const computer = await startSecondComputer(stack, LABEL, {
     env: { NUPHOS_E2E_MAC_SCREEN_HOST: host, NUPHOS_E2E_MAC_SCREEN_LOG: hostLog },
   })
-  const pool = join(computer.home, '.nuphos-agent', 'desktops')
   const starts = () => [...readFileSync(hostLog, 'utf8').matchAll(/^(\d+) listening$/gmu)]
   const killHost = () => process.kill(Number(starts().at(-1)![1]))
 
@@ -73,19 +72,33 @@ async function refusedOnReconnect(page: Page, stack: Stack) {
     await shown(page, 'the screen to paint again after a drop')
     assert.deepEqual(streamStatuses(from), ['200'])
 
-    // Back after its record lapsed (mac-screen.ts IDLE_MS), the host can no longer start: 409.
+    // The computer drops: until it is back the backend does not find the desktop (404), and
+    // the view keeps reconnecting instead of saying it is not available.
+    from = backendLines()
+    await computer.stop()
+    await until('a reconnect to be answered 404', async () => streamStatuses(from).includes('404'))
+    assert.ok(!(await page.getByRole('status').filter({ hasText: NOT_AVAILABLE }).isVisible()))
+    await page.screenshot({
+      path: join(artifacts, 'desktop-screen-computer-back-reconnecting.png'),
+    })
+    await computer.start()
+    await shown(page, 'the screen to paint again once its computer is back')
+    await page.screenshot({ path: join(artifacts, 'desktop-screen-computer-back.png') })
+    assert.equal(streamStatuses(from).at(-1), '200')
+    assert.ok(!(await page.getByRole('status').filter({ hasText: NOT_AVAILABLE }).isVisible()))
+
+    // The host can no longer start: 409 with its reason, though the computer still lists the screen (#8528).
     from = backendLines()
     writeFileSync(refuse, '')
     killHost()
-    for (const name of readdirSync(pool)) if (name.endsWith('.session')) rmSync(join(pool, name))
-    await stopsWith(page, NO_SCREEN, '409', from)
+    await stopsWith(page, REFUSAL, '409', from)
 
     // Try again once the computer is gone: 404.
     await computer.stop()
     from = backendLines()
     await page
       .getByRole('status')
-      .filter({ hasText: NO_SCREEN })
+      .filter({ hasText: REFUSAL })
       .getByRole('button', { name: 'Try again' })
       .click()
     await stopsWith(page, NOT_AVAILABLE, '404', from)
@@ -96,7 +109,7 @@ async function refusedOnReconnect(page: Page, stack: Stack) {
 }
 
 export const desktopRefusalScenario: Scenario = {
-  name: 'a screen the backend refuses says why at once instead of reconnecting; a dropped one reconnects',
+  name: 'a screen the backend refuses says why at once instead of reconnecting; a dropped one reconnects, also while its computer comes back',
   expected: /\/runtime-desktop\/runtime\/[^"]+","status":(?:404|409)/u,
   run: refusedOnReconnect,
 }

@@ -4,10 +4,7 @@ import { newerVersion } from '../../lib/agentUpdate.ts'
 import type { AgentDevice } from '../../api/device-types.ts'
 
 function updateHint(device: AgentDevice, thisComputer: boolean): string {
-  if (device.box)
-    return device.access === 'use'
-      ? t('Ask whoever manages this computer to update it.')
-      : t('Update it from its ⋯ menu.')
+  if (device.box) return t('Update it from its ⋯ menu.')
   if (thisComputer) return t('Restart Nuphos from the Help menu to update it.')
   // Nuphos on a person's computer is theirs to update, whoever else manages the computer.
   if (device.access !== 'owner') return t('Ask its owner to update Nuphos on it.')

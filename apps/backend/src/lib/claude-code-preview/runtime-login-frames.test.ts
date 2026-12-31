@@ -85,6 +85,20 @@ test('Grok Build and Antigravity sign in through their own pages only', () => {
   ])
 })
 
+test('GitHub Copilot shows its code on GitHub’s device page only', () => {
+  const frames: RuntimeLoginFrame[] = []
+  const read = loginFrameReader((frame) => frames.push(frame))
+  const device = { verificationUri: 'https://github.com/login/device', userCode: 'ABCD-1234' }
+
+  read(`${JSON.stringify({ type: 'device', ...device })}\n`)
+  expect(() =>
+    read(
+      `${JSON.stringify({ type: 'device', verificationUri: 'https://github.com.evil.example/login/device', userCode: 'ABCD-1234' })}\n`,
+    ),
+  ).toThrow('Invalid login response')
+  expect(frames).toEqual([{ type: 'device', ...device }])
+})
+
 test('only a runtime that signs in by steps may ask, and only within bounds', () => {
   const frames: unknown[] = []
   const choose = {
@@ -168,6 +182,21 @@ test('a sign-in that ran out of time says so, and a plain failure keeps the gene
   expect(messages[1]).toBe(
     'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
   )
+})
+
+test('a CodeBuddy sign-in that never got a page names the site of the chosen sign-in', () => {
+  const messages: string[] = []
+  const read = loginFrameReader(
+    (frame) => frame.type === 'error' && messages.push(frame.message),
+    'CodeBuddy advice.',
+  )
+
+  read(`${JSON.stringify({ type: 'error', reason: 'codebuddy_no_page_internal' })}\n`)
+  read(`${JSON.stringify({ type: 'error', reason: 'codebuddy_no_page_external' })}\n`)
+  expect(messages).toEqual([
+    "Couldn't get a sign-in link from CodeBuddy. Check that this runtime's computer can reach copilot.tencent.com, then try again.",
+    "Couldn't get a sign-in link from CodeBuddy. Check that this runtime's computer can reach codebuddy.ai, then try again.",
+  ])
 })
 
 test('a reason this backend does not know shows the provider own advice, not another provider', () => {

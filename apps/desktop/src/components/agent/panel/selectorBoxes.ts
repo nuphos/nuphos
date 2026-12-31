@@ -1,7 +1,12 @@
 import { t } from '../../../i18n/index.ts'
 import { listedAgents } from '../../../lib/agentName.ts'
-import { quotaSignedOut } from '../../../lib/runtimeQuota.ts'
-import { agentDisplayName, canManage } from '../../../views/settings/agentPresentation.ts'
+import {
+  quotaLeftPercent,
+  quotaSignedOut,
+  quotaWindowTone,
+  tightestQuotaRow,
+} from '../../../lib/runtimeQuota.ts'
+import { agentDisplayName } from '../../../views/settings/agentPresentation.ts'
 import { diskWarning } from '../../../views/settings/boxMetricsPresentation.ts'
 import { computerOwner, ownerName } from '../../../views/settings/computerOwner.ts'
 
@@ -31,11 +36,7 @@ export function selectorBoxes(
 
   for (const agent of listed) {
     const deviceId = agent.local?.deviceId
-    const id = deviceId
-      ? `device:${deviceId}`
-      : agent.kind === 'managed'
-        ? 'cloud'
-        : `runtime:${agent.id}`
+    const id = deviceId ? `device:${deviceId}` : `runtime:${agent.id}`
     let group = groups.get(id)
 
     if (!group) {
@@ -44,8 +45,7 @@ export function selectorBoxes(
       group = {
         id,
         device,
-        label:
-          device?.label ?? agent.local?.deviceLabel ?? (id === 'cloud' ? t('Cloud') : agent.label),
+        label: device?.label ?? agent.local?.deviceLabel ?? agent.label,
         agents: [],
         unavailable: null,
       }
@@ -56,7 +56,9 @@ export function selectorBoxes(
 
   for (const group of groups.values()) {
     // Its agents' state, not unavailable()'s text: that is translated.
-    if (group.agents.every((agent) => agent.local?.online === false)) group.unavailable = 'Offline'
+    // One with a reason is on a connected computer, which is not offline.
+    if (group.agents.every((agent) => agent.local?.online === false && !agent.local.probeError))
+      group.unavailable = 'Offline'
   }
 
   return [...groups.values()].sort(
@@ -81,6 +83,38 @@ export function signInChoices(
     listed: agents.filter((agent) => !signedOut(agent)),
     signIn: agents.filter(signedOut),
   }
+}
+
+/**
+ * A computer's runnable agents by the usage left in the window each row shows, most first; the
+ * used-up ones end the list in their own group. The selected agent stays first and listed, used
+ * up or not. Agents that report no usage keep their order after the ranked ones.
+ */
+export function quotaChoices(
+  agents: readonly RuntimeInstance[],
+  quotas?: ReadonlyMap<string, RuntimeQuota>,
+  selectedId?: string,
+) {
+  const window = (agent: RuntimeInstance) => tightestQuotaRow(quotas?.get(agent.id))?.window
+  const usedUp = (agent: RuntimeInstance) => {
+    const tightest = window(agent)
+
+    return (
+      agent.id !== selectedId && tightest !== undefined && quotaWindowTone(tightest) === 'exhausted'
+    )
+  }
+  // Selected above every share left (0–100), no usage below it.
+  const rank = (agent: RuntimeInstance) => {
+    const tightest = window(agent)
+
+    if (agent.id === selectedId) return 101
+
+    return tightest ? quotaLeftPercent(tightest) : -1
+  }
+  // Array.prototype.sort is stable, so equal ranks keep the connection order.
+  const ranked = agents.filter((agent) => !usedUp(agent)).sort((a, b) => rank(b) - rank(a))
+
+  return { listed: ranked, outOfQuota: agents.filter(usedUp) }
 }
 
 export type SelectorMetrics = NonNullable<ReturnType<typeof selectorMetrics>>
@@ -135,7 +169,7 @@ export function boxAgentName(agent: Pick<RuntimeInstance, 'label' | 'local' | 'p
 export function showSharedComputerDisclosure(
   group: Pick<SelectorBox, 'device' | 'agents'>,
 ): boolean {
-  if (group.device?.access) return group.device.access === 'use'
+  if (group.device?.access) return group.device.access === 'use' || group.device.access === 'manage'
 
   return group.agents.some((agent) => Boolean(agent.local?.shared))
 }
@@ -157,27 +191,14 @@ export function sharedBoxOwner(
   return name ? t('Shared by {name}', { name }) : t('Shared by a teammate')
 }
 
-/**
- * The disk meter's tooltip once the disk is almost full, or null. Someone who cannot free
- * space there is told who can: they get no banner above the composer (see `computerNotice`).
- */
-export function diskMeterHint(
-  group: Pick<SelectorBox, 'device' | 'label'>,
-  members: readonly TeamMember[] | null,
-): string | null {
+/** The disk meter's tooltip once the disk is almost full, or null. */
+export function diskMeterHint(group: Pick<SelectorBox, 'device' | 'label'>): string | null {
   const warning = group.device && diskWarning(group.device)
 
   if (!group.device || !warning) return null
-  const full = t('{box}’s disk is almost full ({percent}%).', {
+
+  return t('{box}’s disk is almost full ({percent}%).', {
     box: group.label,
     percent: String(warning.percent),
   })
-
-  if (canManage(group.device)) return full
-  const owner = computerOwner(group.device)
-  const name = owner && ownerName(owner, members)
-
-  return name
-    ? `${full} ${t('Ask {name} to free space.', { name })}`
-    : `${full} ${t('Ask the computer’s owner to free space.')}`
 }

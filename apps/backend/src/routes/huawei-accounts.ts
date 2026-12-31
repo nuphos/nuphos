@@ -1,29 +1,33 @@
 import { Hono } from 'hono'
 import { MongoServerError, ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import { huaweiConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
 import { huaweiOidcInfo, verifyHuaweiIdentity } from '@/lib/byos/huawei'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
-import { huaweiAccountScoped } from '@/routes/huawei-accounts-scoped'
+import { huaweiAccountRouter } from '@/routes/huawei-accounts-scoped'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { HuaweiAccountBinding } from '@/models'
 
-export const huaweiAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/huawei-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // OIDC federation details the customer needs to register Nuphos as an IAM
 // identity provider: issuer URL, audience (client id), and this team's
 // subject claim to condition the assigned trust agency's trust policy on.
 // Team-scoped; safe to expose (all values are meant to be shared with the
 // customer).
-huaweiAccountsRoutes.get('/oidc-info', (c) => {
+router.handle('teams.huaweiAccounts.oidcInfo.list', (c) => {
   return c.json(huaweiOidcInfo(c.get('teamId')))
 })
 
@@ -33,27 +37,22 @@ export function huaweiAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const all = bindings ?? []
-  const visibleBindings = isAdmin
-    ? all
-    : all.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(all, userId)
 
-  return visibleBindings.map((b) => ({
+  return seen.map((b) => ({
     accountId: b.id.toHexString(),
     label: b.label,
     domainId: b.domainId,
     idpId: b.idpId,
     agencyName: b.agencyName,
-    // The ACL (allow list + updatedAt/updatedBy) is admin-only metadata —
-    // /access is admin-gated, so don't leak it to members in the list.
-    ...(isAdmin ? { access: accessView(b.access) } : {}),
+    access: accessView(b.access),
     canUse: canUseBinding(b.access, userId, teamRole),
     createdAt: b.createdAt,
   }))
 }
 
-huaweiAccountsRoutes.get('/', async (c) => {
+router.handle('teams.huaweiAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -65,8 +64,8 @@ huaweiAccountsRoutes.get('/', async (c) => {
   })
 })
 
-huaweiAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.huaweiAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', huaweiConnectorSchema),
   async (c) => {
@@ -143,4 +142,6 @@ huaweiAccountsRoutes.post(
   },
 )
 
-huaweiAccountsRoutes.route('/:accountId', huaweiAccountScoped)
+router.include(huaweiAccountRouter)
+
+export const huaweiAccountsRoutes = router.mount()

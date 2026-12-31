@@ -9,7 +9,7 @@ import { deviceAccessDeps } from './box-access'
 import { tunnelBus } from './local-runtime/bus'
 import { runtimePresenceStore } from './local-runtime/presence'
 import { DeviceRuntimeSocket } from './local-runtime/socket'
-import { requireShellAccess } from './manage-access'
+import { requireDeviceUse } from './manage-access'
 
 import type { DeviceAccessDeps } from './box-access'
 import type { DeviceRuntimeSocketDeps } from './local-runtime/socket'
@@ -104,7 +104,7 @@ export async function dispatchLocalUpload(
 
   if (!(await access.role(actorId, teamId))) return { error: 'device_unavailable' }
   // It reads a file off the computer, as a shell would.
-  const device = await requireShellAccess(actorId, teamId, deviceId, 'exec', access)
+  const device = await requireDeviceUse(actorId, teamId, deviceId, access)
 
   if (!device.allowLocalExec) return { error: 'device_unavailable' }
   const socket = new DeviceRuntimeSocket(

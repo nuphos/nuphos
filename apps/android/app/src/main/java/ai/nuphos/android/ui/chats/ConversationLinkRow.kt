@@ -9,6 +9,7 @@ import ai.nuphos.android.session.ConversationLink
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.LinkLead
+import ai.nuphos.android.ui.components.isMention
 import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
@@ -212,7 +213,7 @@ internal fun ConversationLinkRow(lifted: LiftedLink, onLink: (String) -> Unit) {
 
 /** A conversation link's mark in a post's words, as [MarkdownText] places it before the link. */
 // A Bot named by mention already reads as its name, so it takes no mark.
-internal val ConversationLinkLead = LinkLead(marks = { url, label -> !label.startsWith("@") && ConversationLink.parse(url) != null }) { url ->
+internal val ConversationLinkLead = LinkLead(marks = { url, label -> ConversationLink.parse(url) != null && !isMention(url, label) }) { url ->
     ConversationLink.parse(url)?.let { link ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { ConversationLinkMark(link, Modifier.fillMaxSize(0.82f)) }
     }

@@ -9,6 +9,7 @@ import { botTriggerRowScenarios } from '../bot-trigger-row-scenarios.ts'
 import { chain } from '../chain.ts'
 import { connectorScenarios } from '../connector-scenarios.ts'
 import { connectorSharingFlow } from '../connector-sharing-scenarios.ts'
+import { forkSharedTaskScenarios } from '../fork-shared-task-scenarios.ts'
 import { instructionScenarios } from '../instruction-scenarios.ts'
 import { leaveChatScenarios } from '../leave-chat-scenarios.ts'
 import { leaveTaskScenarios } from '../leave-task-scenarios.ts'
@@ -35,6 +36,7 @@ import { teammateBotScenarios } from '../teammate-bot-scenarios.ts'
 import { triggerHistoryScenarios } from '../trigger-history-scenarios.ts'
 import { triggerScenarios } from '../trigger-scenarios.ts'
 import { turnScenarios } from '../turn-scenarios.ts'
+import { unstoredChatScenarios } from '../unstored-chat-scenarios.ts'
 import { newTask, send } from '../ui.ts'
 import { usageScenarios } from '../usage-scenarios.ts'
 import { voiceScenarios } from '../voice-scenarios.ts'
@@ -67,6 +69,7 @@ chain('1', [
   ...teammateBotScenarios,
   ...leaveTaskScenarios,
   ...archiveSharedTaskScenarios,
+  ...forkSharedTaskScenarios,
   ...archivePopoverScenarios,
   ...leaveChatScenarios,
   ...memberInviteScenarios,
@@ -80,6 +83,8 @@ chain('1', [
       await page.getByText('ACK E2E_DELIVERY:first').waitFor()
     },
   },
+  // A second app of its own, behind a proxy that holds its send, which it quits again.
+  ...unstoredChatScenarios,
   ...linkChipScenarios,
   ...voiceScenarios,
   ...personalCredentialScenarios,
@@ -104,6 +109,7 @@ chain('1', [
   {
     name: 'connector sharing enforces ownership and role boundaries',
     run: async (_page, stack) => connectorSharingFlow(stack),
+    expected: /"error_code":"binding_members_retired"/,
   },
   runEndTraceScenario,
 ])

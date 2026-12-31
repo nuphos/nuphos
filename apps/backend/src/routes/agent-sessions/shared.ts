@@ -1,11 +1,11 @@
-import { ObjectId } from 'mongodb'
-
 import { agentConversations, credentialSource } from '@/lib/agent/db'
 import { agentSubjectId } from '@/lib/agents/identity'
 import { canMintCredentials, isCloudCredentialPath } from '@/lib/byos/credential-role'
-import { dashboardPanelIdFromSessionId } from '@/lib/dashboards/panel-principal'
+import {
+  dashboardPanelIdFromSessionId,
+  scriptCredentialSource,
+} from '@/lib/dashboards/panel-principal'
 import { AppError } from '@/lib/errors'
-import { dashboardPanels } from '@/models'
 import { allCredentialAccessFromOptions, withAllExpanded } from '@/routes/agent/credential-access'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { normalizeCredentialAccess } from '@/routes/agent-sessions/credential-normalize'
@@ -32,6 +32,7 @@ import type {
 } from '@/middleware/auth'
 import type { AgentCredentialOptions } from '@/routes/agent/types'
 import type { MiddlewareHandler } from 'hono'
+import type { ObjectId } from 'mongodb'
 
 export { normalizeCredentialAccess }
 
@@ -77,15 +78,10 @@ export function execCredentialResponse(
 
 /** A panel without its own selection gets what a new conversation starts with. */
 async function dashboardPanelCredentialAccess(panelId: ObjectId, agent: AgentRef, teamId: string) {
-  const panel = ObjectId.isValid(teamId)
-    ? await dashboardPanels().findOne(
-        { _id: panelId, teamId: new ObjectId(teamId) },
-        { projection: { credentialAccess: 1 } },
-      )
-    : null
+  const source = await scriptCredentialSource(panelId, teamId)
 
-  if (!panel) throw new AppError(403, 'forbidden', 'Dashboard panel not found')
-  if (panel.credentialAccess) return normalizeCredentialAccess(panel.credentialAccess)
+  if (!source) throw new AppError(403, 'forbidden', 'Dashboard panel not found')
+  if (source.credentialAccess) return normalizeCredentialAccess(source.credentialAccess)
 
   return normalizeCredentialAccess(
     allCredentialAccessFromOptions(

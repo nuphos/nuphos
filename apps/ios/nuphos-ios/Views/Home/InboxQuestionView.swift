@@ -13,11 +13,12 @@ struct InboxQuestionView: View {
     let question: BotQuestion
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.openURL) private var openURL
-    /// "Dismiss" was tapped: the reason box and its Dismiss show.
-    @State private var dismissing = false
     @State private var reason = ""
     @State private var form: QuestionForm
     @FocusState private var focused: Bool
+    @Environment(AuthSession.self) private var auth
+    /// "Other…" may be dictated here: a chat has its composer's microphone, the Inbox has none.
+    @State private var voice = VoiceInput()
 
     init(inbox: OpenQuestions, question: BotQuestion) {
         self.inbox = inbox
@@ -94,15 +95,21 @@ struct InboxQuestionView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !wide, question.choices != nil {
                 VStack(alignment: .leading, spacing: 0) {
-                    if instant { answers } else { QuestionFooter(form: form, onSubmit: answer) { setAside } }
-                    if dismissing, !instant { reasonField.padding(.top, 10) }
+                    if instant { answers } else {
+                        QuestionFooter(form: form, dictating: voice.dictation != nil, onSubmit: answer) { setAside }
+                    }
+                    if form.asksReason, !instant { reasonField.padding(.top, 10) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .background(Theme.canvas)
             }
         }
-        .animation(.snappy, value: dismissing)
+        .animation(.snappy, value: form.asksReason)
+        .voiceInputFailures(voice, teamId: inbox.teamId)
+        // The take's box closed, as another option was picked: its words have nowhere to go.
+        .onChange(of: form.other) { _, other in if !other[voice.field] { voice.cancel() } }
+        .onDisappear(perform: voice.cancel)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -139,8 +146,9 @@ struct InboxQuestionView: View {
 
     @ViewBuilder private var answers: some View {
         if question.choices != nil {
-            QuestionOptions(form: $form, typed: question.typed, onSubmit: answer, footer: wide) { setAside }
-            if dismissing, wide || instant { reasonField.padding(.top, 10) }
+            QuestionOptions(form: $form, typed: question.typed, onSubmit: answer, footer: wide,
+                            voice: dictates) { setAside }
+            if form.asksReason, wide || instant { reasonField.padding(.top, 10) }
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let part = question.secretPart {
@@ -148,11 +156,19 @@ struct InboxQuestionView: View {
                     AskedSecretCard(question: question, part: part, teamId: inbox.teamId) { Task { await inbox.refresh() } }
                 } else if question.connectable {
                     QuestionConnect(questions: inbox, question: question, height: wide ? 40 : 50, size: wide ? 15 : 16, fill: !wide)
+                } else if question.signsInOnDesktop {
+                    QuestionDesktopSignIn()
                 }
                 FlowLayout(spacing: 8) { setAside }.padding(.top, 12)
-                if dismissing { reasonField.padding(.top, 10) }
+                if form.asksReason { reasonField.padding(.top, 10) }
             }
         }
+    }
+
+    /// Words beside a credential question's options are typed: nothing about a credential is recorded.
+    private var dictates: AnswerVoice? {
+        question.request.category == "credential"
+            ? nil : AnswerVoice(input: voice, token: auth.token, teamId: inbox.teamId)
     }
 
     /// Snooze, a menu of its times, and Dismiss, which asks for the reason first: the same pill as the options.
@@ -161,15 +177,18 @@ struct InboxQuestionView: View {
         HStack(spacing: 8) {
             Menu {
                 ForEach(Snooze.times(from: .now), id: \.self) { time in
-                    Button(time.label) { Task { await inbox.snooze(question, until: time.until) } }
+                    Button(time.label) {
+                        voice.cancel()
+                        Task { await inbox.snooze(question, until: time.until) }
+                    }
                 }
             } label: {
                 QuestionPillLabel(title: String(localized: "Snooze"))
             }
             .buttonStyle(.plain)
-            QuestionPill(title: String(localized: "Dismiss"), on: dismissing) {
-                dismissing.toggle()
-                focused = dismissing
+            QuestionPill(title: String(localized: "Dismiss"), on: form.asksReason) {
+                form.toggleReason()
+                focused = form.asksReason
             }
         }
     }
@@ -178,6 +197,7 @@ struct InboxQuestionView: View {
         AnswerField(words: $reason, focused: $focused, prompt: "Reason (optional)",
                     sendLabel: "Dismiss question", optional: true) {
             focused = false
+            voice.cancel()
             Task { await inbox.dismiss(question, reason: Snooze.reason(reason)) }
         }
         .padding(.horizontal, wide ? 0 : -4)
@@ -189,6 +209,7 @@ struct InboxQuestionView: View {
 
     private func answer(_ answer: DecisionAnswer) {
         focused = false
+        voice.cancel()
         Task { await inbox.answer(question, with: answer, inInbox: true) }
     }
 
@@ -258,7 +279,9 @@ struct QuestionSource: View {
 }
 
 /// The answer in words, with its send button; or, `optional`, words that may be left out, such as
-/// a dismissal's reason. Without `arrow`, Return alone sends, as a form's footer does.
+/// a dismissal's reason. Without `arrow`, Return alone sends, as a form's footer does. With `voice`,
+/// a microphone in the box dictates: the take's bar covers the field, and its words join the box, to
+/// be read first with ■ or sent at once with ↑.
 struct AnswerField: View {
     @Binding var words: String
     var focused: FocusState<Bool>.Binding
@@ -266,20 +289,51 @@ struct AnswerField: View {
     var sendLabel: LocalizedStringKey = "Send answer"
     var optional = false
     var arrow = true
+    var voice: AnswerVoice? = nil
     let send: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            // One line, so the return key sends: a vertical field takes it as a new line.
-            TextField(prompt, text: $words)
-                .font(.system(size: 16))
-                .focused(focused)
-                .onSubmit(send)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
+        let dictation = voice?.dictation
+        // The field stays under the bar, as in the composer, so it keeps its identity.
+        ZStack {
+            field
+                .opacity(dictation == nil ? 1 : 0)
+                .allowsHitTesting(dictation == nil)
+                .accessibilityHidden(dictation != nil)
+            if let voice, let dictation {
+                DictationBar(dictation: dictation, tapSize: 46, onCancel: voice.input.cancel,
+                             onFinish: { voice.finish { words = VoiceInput.append($0, to: words) } },
+                             onSend: { voice.finish { words = VoiceInput.append($0, to: words); send() } })
                 .frame(minHeight: 44)
-                .background(Theme.chatCanvas, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.faint, lineWidth: 1))
+                .answerBox()
+                .transition(.opacity)
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: dictation == nil)
+    }
+
+    private var field: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 0) {
+                // One line, so the return key sends: a vertical field takes it as a new line.
+                TextField(prompt, text: $words)
+                    .font(.system(size: 16))
+                    .focused(focused)
+                    // A take's words are not in the form yet, in this box or another's: Return waits, as Send does.
+                    .onSubmit { if voice?.input.dictation == nil { send() } }
+                    .padding(.leading, 16)
+                    .padding(.trailing, voice == nil ? 16 : 4)
+                    .padding(.vertical, 11)
+                    .frame(minHeight: 44)
+                if let voice {
+                    VoiceInputButton(size: 44) {
+                        focused.wrappedValue = false
+                        voice.start()
+                    }
+                    .disabled(voice.input.dictation != nil)
+                }
+            }
+            .answerBox()
             if arrow { Button(action: send) {
                 LucideIcon("arrow-up")
                     .font(.system(size: 17, weight: .semibold))
@@ -291,5 +345,35 @@ struct AnswerField: View {
             .accessibilityLabel(sendLabel)
             .disabled(!optional && words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
         }
+    }
+}
+
+private extension View {
+    /// The rounded box an answer is typed, or dictated, in.
+    func answerBox() -> some View {
+        background(Theme.chatCanvas, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.faint, lineWidth: 1))
+    }
+}
+
+/// Voice input into one of a question's "Other…" boxes: they share `input`, so one records at a
+/// time, and a take's words go to the box it was started in.
+struct AnswerVoice {
+    let input: VoiceInput
+    let token: String?
+    let teamId: String
+    /// The question the box answers, by its place in the form.
+    var field = 0
+
+    /// The take under way for this box.
+    var dictation: VoiceDictation? { input.field == field ? input.dictation : nil }
+
+    func start() { input.start(for: field, token: token, teamId: teamId) }
+    func finish(insert: @escaping (String) -> Void) { input.finish(token: token, teamId: teamId, insert: insert) }
+
+    func at(_ field: Int) -> AnswerVoice {
+        var voice = self
+        voice.field = field
+        return voice
     }
 }

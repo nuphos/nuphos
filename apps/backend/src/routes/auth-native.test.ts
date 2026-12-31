@@ -112,8 +112,8 @@ useDb({ db: (() => ({ collection })) as unknown as typeof dbActual.db })
 useIdentity({
   signInWithGoogleCode: ((code: string, redirectUri: string) =>
     googleSignIn(code, redirectUri)) as unknown as typeof identityActual.signInWithGoogleCode,
-  getNuphosUserById: (async (id: string) =>
-    id === USER.id ? USER : null) as unknown as typeof identityActual.getNuphosUserById,
+  getNuphosUserForCredential: (async (id: string) =>
+    id === USER.id ? USER : null) as unknown as typeof identityActual.getNuphosUserForCredential,
 })
 useIdentitySessions({
   createUserSession: async (userId: string, source?: { ip?: string }) => {

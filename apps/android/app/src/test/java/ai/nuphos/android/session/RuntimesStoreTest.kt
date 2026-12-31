@@ -11,7 +11,7 @@ import java.io.IOException
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class RuntimesStoreTest {
-    private val cloud = AgentRuntime("cloud", "codex", "Cloud", "active", "managed")
+    private val cloud = AgentRuntime("cloud", "codex", "Cloud", "active", "external")
     @Test fun independentFailuresKeepCatalogButNeverStaleObservations() = runTest {
         var fail = false
         val quota = RuntimeQuota("cloud", true)
@@ -49,7 +49,7 @@ class RuntimesStoreTest {
         val another = other.copy(id = "another")
         val device = RuntimeDevice("host", "Synthetic Box", true, RuntimeDevice.Box(null), "live", null, null, null)
         val groups = runtimeGroups(listOf(local, cloud, other, another), listOf(device))
-        assertEquals("cloud", groups.first().key); assertEquals(4, groups.size)
+        assertEquals("device:host", groups.first().key); assertEquals(4, groups.size)
         assertEquals("Synthetic Box", groups.first { it.key == "device:host" }.title)
     }
 }

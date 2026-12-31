@@ -4,7 +4,7 @@ import '@xterm/xterm/css/xterm.css'
 import { RotateCw, Terminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
 import { PageMeta } from '../app/pageMeta'
 import { xtermThemeFor } from '../components/terminalTheme'
 import { toast } from '../components/ui/toast'
@@ -71,7 +71,7 @@ export function LocalTerminalView({ runtime }: { runtime?: TerminalTarget }) {
     terminal.open(host)
     const reportError = (error: unknown) => {
       if (disposed) return
-      const message = error instanceof Error ? error.message : String(error)
+      const message = parseAtlasError(error).message
 
       ended = true
       setClosed(true)

@@ -67,18 +67,17 @@ struct NewBoxTests {
         #expect(NewBox.stateLabel("error") == "Didn't start")
         #expect(NewBox.stateLabel("running") == nil, "a running Box shows no state")
 
-        #expect(NewBox.resumable(state: "paused", access: "owner"))
-        #expect(NewBox.resumable(state: "paused", access: "manage"))
-        #expect(NewBox.resumable(state: "paused", access: nil))
-        #expect(!NewBox.resumable(state: "paused", access: "use"), "a teammate who may only use it cannot resume it")
-        #expect(!NewBox.resumable(state: "running", access: "owner"))
-        #expect(!NewBox.resumable(state: "creating", access: "owner"))
+        #expect(NewBox.resumable(state: "paused"))
+        #expect(!NewBox.resumable(state: "running"))
+        #expect(!NewBox.resumable(state: "creating"))
 
         #expect(NewBox.deletePath(deviceId: "box-1") == "agent/devices/box-1")
-        #expect(NewBox.deletable(isBox: true, access: "owner"))
-        #expect(!NewBox.deletable(isBox: true, access: "manage"), "only its owner deletes a Box")
-        #expect(!NewBox.deletable(isBox: true, access: "use"))
-        #expect(!NewBox.deletable(isBox: true, access: nil))
-        #expect(!NewBox.deletable(isBox: false, access: "owner"), "a personal computer is not deleted here")
+        #expect(NewBox.deletable(isBox: true, canDelete: true, access: "use"), "an administrator deletes any Box of the team")
+        #expect(!NewBox.deletable(isBox: true, canDelete: false, access: "manage"))
+        #expect(!NewBox.deletable(isBox: false, canDelete: true, access: "owner"), "a personal computer is not deleted here")
+        // A backend from before `canDelete` lets its owner.
+        #expect(NewBox.deletable(isBox: true, canDelete: nil, access: "owner"))
+        #expect(!NewBox.deletable(isBox: true, canDelete: nil, access: "use"))
+        #expect(!NewBox.deletable(isBox: true, canDelete: nil, access: nil))
     }
 }

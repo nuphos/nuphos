@@ -1,16 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { HeaderEdge } from '../components/ui/header-edge'
+import { isImeEscape } from '../lib/imeEscape'
 
 import { ArchivedChatsSection } from './settings/ArchivedChatsSection'
 import { BillingSection } from './settings/BillingSection'
 import { ComputersSection } from './settings/ComputersSection'
 import { AuditSection, MembersSection } from './settings/personalSections'
-import {
-  TEAM_SETTINGS_DEFAULT_SECTION,
-  settingsNavGroups,
-  settingsScopeOf,
-} from './settings/settingsNav'
+import { settingsLanding, settingsNavGroups, settingsScopeOf } from './settings/settingsNav'
 import { SettingsNav } from './settings/SettingsNavPanel'
 import { SettingsSectionBody } from './settings/SettingsSectionBody'
 import { MemoriesSection, NoTeam, SkillsSection } from './settings/TeamPageSections'
@@ -58,8 +55,10 @@ export function SettingsPage({
   initialSection,
   initialFilter,
 }: Props) {
-  const [section, setSection] = useState<string>(initialSection ?? TEAM_SETTINGS_DEFAULT_SECTION)
+  const [landing, setLanding] = useState(() => settingsLanding(initialSection))
+  const { section, instructionsScope } = landing
   const [pointAndAsk, setPointAndAsk] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     window.api.pointState().then(
@@ -72,7 +71,13 @@ export function SettingsPage({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Escape' || isImeEscape(e) || e.defaultPrevented) return
+      // A side panel open in a section closes on this Escape; Settings stays.
+      const panel = root.current?.querySelector(
+        '.t-detail-sidebar-frame, .t-agent-panel:not([inert])',
+      )
+
+      if (!panel) onClose()
     }
     window.addEventListener('keydown', onKeyDown)
 
@@ -113,13 +118,18 @@ export function SettingsPage({
   const navGroups = settingsNavGroups(scope, pointAndAsk)
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col content-canvas text-main">
+    <div ref={root} className="fixed inset-0 z-50 flex flex-col content-canvas text-main">
       {/* Match the titlebar row the operation pages sit under, so the settings
           content starts at the same vertical offset. */}
       <div className="titlebar-drag desk-titlebar-row flex-shrink-0" />
 
       <div className="flex min-h-0 flex-1">
-        <SettingsNav groups={navGroups} section={section} onSelect={setSection} onBack={onClose} />
+        <SettingsNav
+          groups={navGroups}
+          section={section}
+          onSelect={(next) => setLanding(settingsLanding(next))}
+          onBack={onClose}
+        />
 
         <main className="flex flex-1 min-h-0 min-w-0 flex-col">
           {/* The settings page is one sheet, starting under the title-bar row. */}
@@ -136,6 +146,7 @@ export function SettingsPage({
                     onTeamRemoved={onTeamRemoved}
                     onSignOut={onSignOut}
                     onOpenConversation={onOpenConversation}
+                    instructionsScope={instructionsScope}
                   />
                 </div>
               </HeaderEdge>

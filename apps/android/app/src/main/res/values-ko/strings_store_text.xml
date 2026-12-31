@@ -58,4 +58,7 @@
     <string name="storetext_permission_bypass_subtitle">모든 명령을 묻지 않고 실행합니다</string>
     <string name="storetext_credentials_clusters">클러스터</string>
     <string name="storetext_credentials_personal">개인 자격 증명</string>
+    <string name="storetext_credentials_included_limit">포함됨 · 한도 도달</string>
+    <string name="storetext_credentials_included_usage">포함됨 · %1$s / %2$s</string>
+    <string name="storetext_credentials_vault">Vault · %1$s</string>
 </resources>

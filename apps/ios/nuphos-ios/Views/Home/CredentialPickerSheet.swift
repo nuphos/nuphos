@@ -8,6 +8,8 @@ struct CredentialPickerSheet: View {
     var scope: CredentialScope = .credentials
     /// An integration question's providers: only the credentials that answer it are offered.
     var providers: [String]? = nil
+    /// A pushed picker uses the parent sheet's Back and Done actions.
+    var pushed = false
 
     private var title: String { scope == .devices ? String(localized: "Computers") : String(localized: "Credentials") }
     private var symbol: String { scope == .devices ? "laptopcomputer" : "key" }
@@ -23,6 +25,7 @@ struct CredentialPickerSheet: View {
             ))
             .font(.system(size: 15))
             .foregroundStyle(Theme.heading)
+            .tint(Theme.toggleOn)
         } footer: {
             Text(scope == .devices ? "Includes computers added later." : "Includes credentials added later.")
         }
@@ -30,7 +33,7 @@ struct CredentialPickerSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             Group {
                 if let catalog {
                     if catalog.isEmpty {
@@ -39,6 +42,18 @@ struct CredentialPickerSheet: View {
                         List {
                             // An integration question picks one credential to connect: no All there.
                             if providers == nil { allSwitch(in: catalog) }
+                            if !listHidden {
+                                // Bulk selection lives in the list, so the toolbar keeps to close and Done.
+                                Section {
+                                    if selection.containsAll(in: catalog) {
+                                        Button("Clear all") { selection.clearAll(scope: scope) }
+                                    } else {
+                                        Button("Select all") { selection.selectAll(in: catalog) }
+                                    }
+                                }
+                                .font(.system(size: 15))
+                                .listRowBackground(Theme.surface)
+                            }
                             ForEach(listHidden ? [] : catalog.sections, id: \.provider.id) { section in
                                 Section {
                                     ForEach(section.items.filter { !$0.offline || selection.contains($0) }) { item in
@@ -95,137 +110,196 @@ struct CredentialPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if let catalog, !catalog.isEmpty, !listHidden {
-                        if selection.containsAll(in: catalog) {
-                            Button("Clear all") { selection.clearAll(scope: scope) }
-                        } else {
-                            Button("Select all") { selection.selectAll(in: catalog) }
-                        }
+                if !pushed {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close")
                     }
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             // Always ask the server: a connector unbound and rebound since launch
             // must not be offered under its old id.
             .task { await store.loadCredentialOptions(force: true) }
             .refreshable { await store.loadCredentialOptions(force: true) }
         }
+        .inNavigationStack(!pushed)
         .tint(Theme.heading)
     }
 }
 
-/// Composer controls for credentials, devices, and permission mode. Bound to the
-/// store on the home page (defaults for new chats) or to a session.
+/// One settings sheet for both new tasks and open conversations.
 struct ComposerControls: View {
     @Environment(AgentStore.self) private var store
     @Binding var selection: CredentialSelection
     @Binding var mode: PermissionMode
     /// The open conversation; nil on the home composer (a new chat).
     var session: ChatSession?
-    /// Opens the open conversation's runtime switcher; nil leaves its runtime chip out.
-    var switchRuntime: (() -> Void)? = nil
-    @State private var showDevices = false
-    @State private var showPicker = false
-    @State private var showModes = false
-    @State private var showRuntimes = false
-    @State private var showModel = false
+    var onMove: (RuntimeInstance) -> Void = { _ in }
+    private enum Destination: Hashable { case runtimes, model, credentials, devices }
+    @State private var showSettings = false
+    @State private var destination: Destination?
 
-    // Runtime and model first, so a phone shows them without scrolling the row.
+    private var isOpen: Bool { session?.isNew == false }
+    private var config: SessionConfigState? { isOpen ? session?.sessionConfig : store.newModelConfig }
+    private var hasModel: Bool {
+        isOpen ? session?.isNativeRuntime == true && session?.sessionConfig?.status != .unsupported : store.canConfigureNewModel
+    }
+    private var ownsSelection: Bool { session?.followsBot != true }
+
     var body: some View {
-        runtimeChip
-
-        if let session, !session.isNew, session.isNativeRuntime, session.sessionConfig?.status != .unsupported {
-            Button { showModel = true } label: {
-                ComposerChip(systemImage: session.sessionConfig?.isFast == true ? "bolt.fill" : "cpu", title: session.modelTitle, isActive: false)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Model settings")
-            .sheet(isPresented: $showModel) { ModelSettingsSheet(session: session).presentationDetents([.medium, .large]) }
-            .task(id: session.sessionId) {
-                while !Task.isCancelled {
-                    await session.refreshSessionConfig()
-                    do { try await Task.sleep(for: .seconds(10)) } catch { return }
+        Button { showSettings = true } label: {
+            ComposerChip(logo: RuntimeInstance.Provider.logo(isOpen ? session?.agentRuntime : store.newConversationRuntime?.provider.rawValue), title: summary, isActive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Composer settings")
+        .accessibilityValue(summary)
+        .sheet(isPresented: $showSettings, onDismiss: { destination = nil }) {
+            NavigationStack {
+                ScrollView {
+                    settings
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                }
+                .background(Theme.canvas)
+                .navigationTitle("Composer settings")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { showSettings = false } label: { LucideIcon("x") }.accessibilityLabel("Close")
+                    }
+                }
+                .navigationDestination(item: $destination) { page in
+                    picker(page)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { showSettings = false }
+                            }
+                        }
                 }
             }
-            .onChange(of: session.isStreaming) { _, streaming in
-                if !streaming { Task { await session.refreshSessionConfig() } }
-            }
-        } else if session == nil || session?.isNew == true, store.canConfigureNewModel {
-            Button { showModel = true } label: {
-                ComposerChip(title: store.newModelTitle, isActive: false)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Model settings")
-            .sheet(isPresented: $showModel) { ModelSettingsSheet().presentationDetents([.medium, .large]) }
-            .task(id: "\(store.selectedTeam?.id ?? "")/\(store.newConversationRuntime?.id ?? "")") {
-                await store.loadNewModelConfig()
+            .tint(Theme.heading)
+            .presentationDetents(destination == nil ? [.height(settingsHeight), .large] : [.large])
+            .presentationDragIndicator(.visible)
+        }
+        .task { await store.loadRuntimes() }
+        .task(id: session?.sessionId) {
+            guard let session, isOpen, hasModel else { return }
+            while !Task.isCancelled {
+                await session.refreshSessionConfig()
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
             }
         }
-
-        // A Task under a Bot uses the Bot's and has none of its own to change.
-        if session?.followsBot != true { ownSelection }
+        .task(id: "\(store.selectedTeam?.id ?? "")/\(store.newConversationRuntime?.id ?? "")") {
+            if !isOpen, store.canConfigureNewModel { await store.loadNewModelConfig() }
+        }
+        .onChange(of: session?.isStreaming) { _, streaming in
+            if streaming == false, isOpen, hasModel, let session { Task { await session.refreshSessionConfig() } }
+        }
     }
 
-    /// Credentials, computers and permission mode: what a conversation with no Bot above it picks.
-    @ViewBuilder private var ownSelection: some View {
-        Button { showPicker = true } label: {
-            ComposerChip(systemImage: "person.badge.key", title: credentialsTitle, isActive: selection.count(in: .credentials) > 0)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Choose Credentials")
-        .sheet(isPresented: $showPicker) { CredentialPickerSheet(selection: $selection).presentationDetents([.medium, .large]) }
-        #if DEBUG
-        .onAppear { if ProcessInfo.processInfo.arguments.contains("-show-iam") { showPicker = true } }
-        #endif
-
-        Button { showDevices = true } label: {
-            ComposerChip(systemImage: "laptopcomputer", title: deviceTitle, isActive: selection.count(in: .devices) > 0)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Choose computers")
-        .sheet(isPresented: $showDevices) { CredentialPickerSheet(selection: $selection, scope: .devices).presentationDetents([.medium, .large]) }
-
-        Button { showModes = true } label: {
-            ComposerChip(title: mode.title, isActive: mode == .bypass)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Permission mode")
-        .sheet(isPresented: $showModes) { PermissionModeSheet(mode: $mode) }
-        #if DEBUG
-        .onAppear { if ProcessInfo.processInfo.arguments.contains("-show-modes") { showModes = true } }
-        #endif
+    private var options: [SessionConfigState.Option] {
+        hasModel ? (config?.options ?? []).filter { $0.kind != .model } : []
     }
 
-    /// A new chat picks its runtime here; an open one switches it here too,
-    /// where the composer's other controls are, rather than from a menu.
+    /// Allow for the navigation bar and padding as well as the visible rows.
+    private var settingsHeight: CGFloat {
+        let rows = 1 + (hasModel ? 1 : 0) + options.count + (ownsSelection ? 3 : 0)
+        return 92 + CGFloat(rows) * 44
+    }
+
     @ViewBuilder
-    private var runtimeChip: some View {
-        if let session, !session.isNew {
-            if let switchRuntime {
-                Button(action: switchRuntime) {
-                    ComposerChip(logo: RuntimeInstance.Provider.logo(session.agentRuntime), title: session.runtimeName(in: store), isActive: true)
-                }
-                .buttonStyle(.plain)
-                .disabled(session.isStreaming)
-                .accessibilityLabel("Switch runtime, \(session.runtimeName(in: store))")
-                .task { await store.loadRuntimes() }
-            }
-        } else {
-            Button { showRuntimes = true } label: {
-                ComposerChip(logo: RuntimeInstance.Provider.logo(store.newConversationRuntime?.provider.rawValue), title: runtimeTitle, isActive: store.newConversationRuntime != nil)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Choose runtime: \(runtimeTitle)")
-            .sheet(isPresented: $showRuntimes) { RuntimePickerSheet() }
-            .task { await store.loadRuntimes() }
-            #if DEBUG
-            .onAppear { if ProcessInfo.processInfo.arguments.contains("-show-runtimes") { showRuntimes = true } }
-            #endif
+    private func picker(_ page: Destination) -> some View {
+        switch page {
+        case .runtimes:
+            RuntimePicker(session: isOpen ? session : nil, onMove: { runtime in
+                showSettings = false
+                onMove(runtime)
+            }, detent: .constant(.large), pushed: true)
+        case .model:
+            ModelSettingsSheet(session: isOpen ? session : nil, pushed: true)
+        case .credentials, .devices:
+            CredentialPickerSheet(selection: $selection, scope: page == .devices ? .devices : .credentials, pushed: true)
         }
     }
+
+    private var settings: some View {
+        VStack(spacing: 0) {
+            row("Runtime", value: runtimeTitle, page: .runtimes)
+                .disabled(session?.isStreaming == true)
+            if hasModel {
+                row("Model", value: modelTitle, page: .model)
+                ForEach(options) { option in
+                    optionRow(option)
+                }
+            }
+            if ownsSelection {
+                HStack {
+                    Text("Permissions").font(.system(size: 15)).foregroundStyle(Theme.heading)
+                    Spacer(minLength: 12)
+                    Picker("Permissions", selection: $mode) {
+                        ForEach(PermissionMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .tint(Theme.muted)
+                }
+                .padding(.horizontal, 16).frame(minHeight: 44)
+                row("Credentials", value: credentialsTitle, page: .credentials)
+                row("Computers", value: deviceTitle, page: .devices)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    /// Effort and fast: the choices the runtime reports, set in place.
+    private func optionRow(_ option: SessionConfigState.Option) -> some View {
+        let saving = session?.sessionConfigSaving ?? store.newModelSaving
+        let locked = !(config?.isEditable ?? false) || saving || (isOpen && session?.ownsChat != true)
+        return HStack {
+            Text(option.name).font(.system(size: 15)).foregroundStyle(Theme.heading)
+            Spacer(minLength: 12)
+            Picker(option.name, selection: Binding(
+                get: { (isOpen ? session?.pendingModelSettings[option.id] : nil) ?? option.currentValue },
+                set: { value in
+                    Task {
+                        if isOpen, let session { await session.setSessionConfig(configId: option.id, value: value) }
+                        else { await store.setNewModelConfig(configId: option.id, value: value) }
+                    }
+                }
+            )) {
+                ForEach(option.choices) { Text($0.name).tag($0.value) }
+            }
+            .labelsHidden()
+            .tint(Theme.muted)
+            .disabled(locked)
+        }
+        .padding(.horizontal, 16).frame(minHeight: 44)
+    }
+
+    private func row(_ title: String, value: String, page: Destination) -> some View {
+        Button { destination = page } label: {
+            HStack(spacing: 8) {
+                Text(LocalizedStringKey(title)).font(.system(size: 15)).foregroundStyle(Theme.heading)
+                Spacer(minLength: 12)
+                Text(value).font(.system(size: 15)).foregroundStyle(Theme.muted).lineLimit(1)
+                LucideIcon("chevron-right", size: 12).foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("composer.setting.\(title)")
+    }
+
+    /// What the chip shows: the runtime, and the model once there is one.
+    private var summary: String {
+        hasModel && !modelTitle.isEmpty ? "\(runtimeTitle) · \(modelTitle)" : runtimeTitle
+    }
+
+    private var modelTitle: String { if let session, isOpen { session.modelTitle } else { store.newModelTitle } }
 
     private var runtimeTitle: String {
+        if let session, isOpen { return session.runtimeName(in: store) }
         guard let runtime = store.newConversationRuntime else {
             if store.selectedRuntimeUnavailable { return String(localized: "Choose runtime") }
             return store.runtimesLoaded ? String(localized: "Runtime") : String(localized: "Runtime…")
@@ -236,13 +310,13 @@ struct ComposerControls: View {
     private var deviceTitle: String {
         let n = selection.count(in: .devices)
         if selection.allDevices { return String(localized: "All computers") }
-        return n == 0 ? String(localized: "Computers") : String(localized: "Computers · \(n)")
+        return n == 0 ? String(localized: "None") : "\(n)"
     }
 
     private var credentialsTitle: String {
         let n = selection.count(in: .credentials)
         if selection.allCredentials { return String(localized: "All credentials") }
-        return n == 0 ? String(localized: "Credentials") : String(localized: "Credentials · \(n)")
+        return n == 0 ? String(localized: "None") : "\(n)"
     }
 }
 
@@ -281,12 +355,13 @@ struct PermissionModeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close")
+                }
             }
         }
         .tint(Theme.heading)
         .presentationDetents([.height(260)])
-        .presentationDragIndicator(.visible)
     }
 }
 

@@ -9,6 +9,7 @@ import {
   CHANNEL_STYLE_NOTE,
   ENTITY_REF_NOTE,
   EXTERNAL_CHANNEL_NOTE,
+  LIVE_STEPS_NOTE,
   OWNER_DECISION_NOTE,
 } from '@/lib/agent/db/channel-notes'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
@@ -172,7 +173,7 @@ async function channelsSection(sessionId: string): Promise<string | null> {
     `## Channels you are in\nThe "Channels you are in:" line that leads each turn names the channels you are a member of; without it, you are in none. channel_read shows who is in each. The people in a channel see you only there: nothing you write in this conversation reaches them, and only channel_post does. Whatever woke this turn (a channel, a sub-agent, an Inbox answer, a Trigger, a Nuphos notice or your owner here), when it produced something a channel's people are meant to see, such as a result, a finding or a blocker for work they asked for, post it in that channel with channel_post.`,
     CHANNEL_STYLE_NOTE,
     CHANNEL_READ_NOTE,
-    nuphos.length ? OWNER_DECISION_NOTE : '',
+    nuphos.length ? `${LIVE_STEPS_NOTE} ${OWNER_DECISION_NOTE}` : '',
     nuphos.length ? ENTITY_REF_NOTE : '',
     slack.length ? EXTERNAL_CHANNEL_NOTE : '',
   ]
@@ -251,10 +252,10 @@ export async function withPageContext(
 
 /** The text appended to Claude Code's system prompt for one conversation. */
 export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise<string> {
-  // An end-to-end encrypted team's agents have no memory tools and no rename_conversation (#7147).
+  // No memory tools or rename_conversation in an encrypted team (#7147); none for memory if off (#7802).
   const team = teamCapabilities(args.teamId)
   const [base, cloudAccess, instructions, where, taskName, channels] = await Promise.all([
-    team.then(({ cloudSearch }) => getSystemPrompt(args.locale, { memory: cloudSearch })),
+    team.then(({ memory }) => getSystemPrompt(args.locale, { memory })),
     credentialAndPermissionWallSections(args).catch(() => ({
       credentials: '',
       cloudGuidance: '',

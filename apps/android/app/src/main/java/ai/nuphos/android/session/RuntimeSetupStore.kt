@@ -28,7 +28,7 @@ class RuntimeSetupStore(
     val selection: RuntimeSelections.Selection,
     private val expired: () -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
-    private val loginAllowed: (AgentRuntime) -> Boolean = { administrator() && it.kind in setOf("managed", "external") },
+    private val loginAllowed: (AgentRuntime) -> Boolean = { administrator() && it.kind == "external" },
     private val useSelectedRuntime: Boolean = true,
 ) {
     var state by mutableStateOf(RuntimeSetupState())

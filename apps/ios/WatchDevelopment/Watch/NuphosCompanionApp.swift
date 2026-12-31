@@ -11,28 +11,23 @@ struct PhoneGuide: View, Identifiable {
     var back: () -> Void
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 5) {
-                Image(systemName: "iphone")
-                Text(title).font(.system(size: 14, weight: .semibold))
-            }.padding(.leading, 8).padding(.trailing, 47)
-                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-            .background(Ink.canvas).zIndex(2)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: place).font(.system(size: 14, weight: .semibold)).minimumScaleFactor(0.86)
-                    Text(verbatim: detail).foregroundStyle(Ink.secondary).font(.system(size: 13))
-                }.fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5)
-            }.clipped().contentShape(Rectangle())
-            Button(action: back) {
-                Text("Back to chat").font(.system(size: 14, weight: .medium))
-                    .frame(maxWidth: .infinity, minHeight: 35)
-                    .foregroundStyle(Ink.canvas).background(Ink.text, in: Capsule())
-            }
-        }.padding(.horizontal, 6).padding(.bottom, 4).foregroundStyle(Ink.text)
-            .buttonStyle(Press()).background(Ink.canvas.ignoresSafeArea())
-            .ignoresSafeArea(.container, edges: .top).privacySensitive()
+        WristScreen(title: title, back: back) {
+            VStack(spacing: 4) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Label(place, systemImage: "iphone").font(.callout.weight(.semibold))
+                        Text(verbatim: detail).foregroundStyle(Ink.secondary).font(.footnote)
+                    }.fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5)
+                }.contentShape(Rectangle())
+                Button(action: back) {
+                    Text("Back to chat").font(.callout.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 35)
+                        .foregroundStyle(Ink.canvas).background(Ink.text, in: Capsule())
+                }
+            }.padding(.horizontal, 6).padding(.bottom, 4).foregroundStyle(Ink.text)
+                .buttonStyle(Press()).privacySensitive()
+        }
     }
 }
 
@@ -344,7 +339,6 @@ private struct LiveDirectory: View {
             }
         }
         .onChange(of: link.page) { _, _ in link.showPage() }
-        .ignoresSafeArea(.container)
     }
 
     private var instructions: String {
@@ -358,34 +352,38 @@ private struct LiveDirectory: View {
 
     // The phone keeps at least one page on, so this only shows if an update is half way.
     private var noPages: some View {
-        VStack(spacing: 5) {
-            Image(systemName: "iphone").font(.system(size: 22))
-            Text("Nothing to show. On your iPhone's \(WatchAppName.display), tap your avatar → Apple Watch → pick what to show.")
-                .multilineTextAlignment(.center)
-                .font(.system(size: 14)).minimumScaleFactor(0.82).foregroundStyle(Ink.secondary)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 7)
+        ScrollView {
+            VStack(spacing: 5) {
+                Image(systemName: "iphone").font(.title2)
+                Text("Nothing to show. On your iPhone's \(WatchAppName.display), tap your avatar → Apple Watch → pick what to show.")
+                    .multilineTextAlignment(.center)
+                    .font(.callout).foregroundStyle(Ink.secondary)
+            }.frame(maxWidth: .infinity).padding(.horizontal, 7)
+        }.scrollBounceBehavior(.basedOnSize)
         .accessibilityIdentifier("no-pages")
     }
 
     private var setup: some View {
-        VStack(spacing: 4) {
-            Text(verbatim: WatchAppName.display).font(.system(size: 13, weight: .medium))
-                .padding(.leading, 8).frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
-            if link.checking {
-                WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text(verbatim: String(localized: "Loading \(link.page.title)")))
-            } else {
-                VStack(spacing: 5) {
-                    Image(systemName: "iphone").font(.system(size: 22))
-                    Text(instructions).multilineTextAlignment(.center)
-                        .font(.system(size: 14)).minimumScaleFactor(0.82).foregroundStyle(Ink.secondary)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                Button { link.syncSelection() } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
-                        .font(.system(size: 14, weight: .medium))
-                        .frame(maxWidth: .infinity, minHeight: 35)
-                        .background(Ink.sunken, in: Capsule()).contentShape(Rectangle())
+        WristScreen(title: WatchAppName.display) {
+            VStack(spacing: 4) {
+                if link.checking {
+                    WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text(verbatim: String(localized: "Loading \(link.page.title)")))
+                } else {
+                    ScrollView {
+                        VStack(spacing: 5) {
+                            Image(systemName: "iphone").font(.title2)
+                            Text(instructions).multilineTextAlignment(.center)
+                                .font(.callout).foregroundStyle(Ink.secondary)
+                        }.frame(maxWidth: .infinity)
+                    }
+                    Button { link.syncSelection() } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
+                            .font(.callout.weight(.medium))
+                            .frame(maxWidth: .infinity, minHeight: 35)
+                            .background(Ink.sunken, in: Capsule()).contentShape(Rectangle())
+                    }
                 }
-            }
-        }.padding(.horizontal, 7).ignoresSafeArea(.container, edges: .top)
+            }.padding(.horizontal, 7)
+        }
     }
 }

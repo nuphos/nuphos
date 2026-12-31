@@ -9,6 +9,22 @@ import { SANDBOX_EXPIRED_MESSAGE } from './constants.ts'
 
 import type { Message } from './model.ts'
 
+// Mirrors backend acp-refusal-notice.ts so Desktop also trims URLs in events stored before that fix.
+const PROVIDER_MANAGEMENT_URL =
+  /https?:\/\/(?:www\.)?openrouter\.ai\/(?:workspaces|keys|settings\/keys)\/[^\s"'<>()`*\]]+/giu
+const TRAILING_PUNCTUATION = new Set(['.', ',', ';', ':'])
+const NUPHOS_TOOLS_START_LINE = /^the nuphos tools could not start:/mu
+
+function sanitizeUpstreamErrorText(text: string): string {
+  return text.replace(PROVIDER_MANAGEMENT_URL, (url) => {
+    let end = url.length
+
+    while (end > 0 && TRAILING_PUNCTUATION.has(url.charAt(end - 1))) end -= 1
+
+    return `https://openrouter.ai${url.slice(end)}`
+  })
+}
+
 // Error text arrives from stream frames and stored events, which carry whatever a
 // producer sent: a string usually, but not always (#4887). Anything else is shown as JSON.
 export function normalizeAgentError(message: unknown): string {
@@ -17,7 +33,7 @@ export function normalizeAgentError(message: unknown): string {
   // (formatAgentLocalError) for logs/telemetry — it must never reach the user's
   // error banner. Strip it before anything else; the main-process logs and the
   // IPC channel still carry the full context for debugging.
-  const base = text.split('\ncontext=')[0].trim()
+  const base = sanitizeUpstreamErrorText(text.split('\ncontext=')[0].trim())
   const normalized = base.toLowerCase()
 
   // AI_MissingToolResultsError: the transcript carries a tool call with
@@ -32,7 +48,11 @@ export function normalizeAgentError(message: unknown): string {
   // stream's reconnect budget exhausting) surfaces as "fetch failed". Show a
   // calm, recoverable message rather than the raw fetch error — the backend
   // usually kept running, so a retry (or reopening the chat) recovers.
-  if (isNetworkError(base)) {
+  // Do not rewrite the runtime's own MCP-bridge startup failure (live SSE from
+  // formatAgentSseError or saved turn-interrupted line): it names a proxy,
+  // firewall or TLS error (ENOTFOUND, ECONNREFUSED, …) rather than a lost
+  // connection to the agent.
+  if (!NUPHOS_TOOLS_START_LINE.test(normalized) && isNetworkError(base)) {
     return 'Lost connection to the agent. Your work is safe — try again.'
   }
   const mentionsSandbox = normalized.includes('sandbox')

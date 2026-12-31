@@ -1,4 +1,5 @@
 import { credentialSource } from '@/lib/agent/db'
+import { credentialArrayKeys } from '@/lib/agent/trigger-credential-access'
 import { isExplicitOptInPersonalProvider } from '@/models'
 
 import { getAgentCredentialOptions } from './credential-options'
@@ -22,9 +23,7 @@ export function allCredentialAccessFromOptions(
     azureAccountIds: options.azureAccounts.map((account) => account.accountId),
     huaweiAccountIds: options.huaweiAccounts.map((account) => account.accountId),
     onpremClusterIds: options.onpremClusters.map((cluster) => cluster.clusterId),
-    betterStackIntegrationIds: options.betterStackIntegrations.map(
-      (integration) => integration.integrationId,
-    ),
+    betterStackIntegrationIds: options.betterStackIntegrations.map((i) => i.integrationId),
     uptimeKumaInstanceIds: options.uptimeKumaInstances.map((instance) => instance.instanceId),
     linearWorkspaceIds: options.linearWorkspaces.map((workspace) => workspace.workspaceId),
     jiraSiteIds: options.jiraSites.map((site) => site.siteId),
@@ -35,17 +34,14 @@ export function allCredentialAccessFromOptions(
     tailscaleClientIds: options.tailscaleClients.map((client) => client.clientId),
     zeaburIds: options.zeaburProviders.map((provider) => provider.zeaburId),
     vantaIntegrationIds: options.vantaIntegrations.map((integration) => integration.integrationId),
-    secureframeIntegrationIds: options.secureframeIntegrations.map(
-      (integration) => integration.integrationId,
-    ),
+    secureframeIntegrationIds: options.secureframeIntegrations.map((i) => i.integrationId),
     trelloIntegrationIds: (options.trelloIntegrations ?? []).map((entry) => entry.integrationId),
     figmaIntegrationIds: (options.figmaIntegrations ?? []).map((entry) => entry.integrationId),
-    supabaseIntegrationIds: (options.supabaseIntegrations ?? []).map(
-      (entry) => entry.integrationId,
-    ),
+    supabaseIntegrationIds: (options.supabaseIntegrations ?? []).map((i) => i.integrationId),
     vercelIntegrationIds: (options.vercelIntegrations ?? []).map((entry) => entry.integrationId),
     canvaIntegrationIds: (options.canvaIntegrations ?? []).map((entry) => entry.integrationId),
     resendIntegrationIds: options.resendIntegrations.map((entry) => entry.integrationId),
+    monidIntegrationIds: (options.monidIntegrations ?? []).map((entry) => entry.integrationId),
     // Offline and long-gone registrations are listed too; a default takes only usable ones.
     deviceIds: options.devices
       .filter((device) => device.available)
@@ -55,9 +51,7 @@ export function allCredentialAccessFromOptions(
           githubInstallationIds: options.githubInstallations.map((entry) => entry.installationId),
           gitlabBindingIds: options.gitlabBindings.map((entry) => entry.bindingId),
           grafanaInstanceIds: options.grafanaInstances.map((entry) => entry.instanceId),
-          sonarqubeIntegrationIds: options.sonarqubeIntegrations.map(
-            (entry) => entry.integrationId,
-          ),
+          sonarqubeIntegrationIds: options.sonarqubeIntegrations.map((i) => i.integrationId),
           notionIntegrationIds: options.notionIntegrations.map((entry) => entry.integrationId),
           upstashAccountIds: options.upstashAccounts.map((entry) => entry.accountId),
           cloudflareAccountIds: options.cloudflareAccounts.map((entry) => entry.accountId),
@@ -169,21 +163,25 @@ export async function resolveTriggerCredentialAccess(
 export async function defaultCredentialAccess(
   teamId: string,
   userId: string,
+  byAgent?: boolean,
 ): Promise<AgentCredentialAccess> {
   const options = await getAgentCredentialOptions(teamId, userId)
 
-  return defaultCredentialAccessFromOptions(options, userId)
+  return defaultCredentialAccessFromOptions(options, userId, byAgent)
 }
 
 export function defaultCredentialAccessFromOptions(
   options: AgentCredentialOptions,
   userId: string,
+  byAgent?: boolean,
 ): AgentCredentialAccess {
-  return {
-    ...allCredentialAccessFromOptions(options, userId, true),
-    allCredentials: true,
-    allDevices: true,
-  }
+  const all = allCredentialAccessFromOptions(options, userId, true)
+
+  // One an agent makes starts without computers and custom MCP servers: those are its person's to
+  // give. It is no "All" either, which would fill both in again.
+  if (byAgent) return { ...all, deviceIds: [], mcpServerIds: [] }
+
+  return { ...all, allCredentials: true, allDevices: true }
 }
 
 export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
@@ -211,6 +209,7 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       options.vantaIntegrations.length +
       options.secureframeIntegrations.length +
       options.resendIntegrations.length +
+      (options.monidIntegrations?.length ?? 0) +
       (options.trelloIntegrations?.length ?? 0) +
       (options.figmaIntegrations?.length ?? 0) +
       (options.supabaseIntegrations?.length ?? 0) +
@@ -235,48 +234,7 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
   if (!access) return true
   if (access.allCredentials || access.allDevices) return false
 
-  return (
-    (access.awsRoleIds?.length ?? 0) +
-      (access.gcpServiceAccountIds?.length ?? 0) +
-      (access.linodeAccountIds?.length ?? 0) +
-      (access.hetznerAccountIds?.length ?? 0) +
-      (access.tencentAccountIds?.length ?? 0) +
-      (access.aliyunAccountIds?.length ?? 0) +
-      (access.volcengineAccountIds?.length ?? 0) +
-      (access.azureAccountIds?.length ?? 0) +
-      (access.huaweiAccountIds?.length ?? 0) +
-      (access.onpremClusterIds?.length ?? 0) +
-      (access.betterStackIntegrationIds?.length ?? 0) +
-      (access.uptimeKumaInstanceIds?.length ?? 0) +
-      (access.linearWorkspaceIds?.length ?? 0) +
-      (access.jiraSiteIds?.length ?? 0) +
-      (access.asanaAccountIds?.length ?? 0) +
-      (access.sentryAccountIds?.length ?? 0) +
-      (access.posthogIntegrationIds?.length ?? 0) +
-      (access.plaudAccountIds?.length ?? 0) +
-      (access.tailscaleClientIds?.length ?? 0) +
-      (access.zeaburIds?.length ?? 0) +
-      (access.vantaIntegrationIds?.length ?? 0) +
-      (access.secureframeIntegrationIds?.length ?? 0) +
-      (access.resendIntegrationIds?.length ?? 0) +
-      (access.trelloIntegrationIds?.length ?? 0) +
-      (access.figmaIntegrationIds?.length ?? 0) +
-      (access.supabaseIntegrationIds?.length ?? 0) +
-      (access.vercelIntegrationIds?.length ?? 0) +
-      (access.canvaIntegrationIds?.length ?? 0) +
-      (access.githubInstallationIds?.length ?? 0) +
-      (access.gitlabBindingIds?.length ?? 0) +
-      (access.grafanaInstanceIds?.length ?? 0) +
-      (access.sonarqubeIntegrationIds?.length ?? 0) +
-      (access.notionIntegrationIds?.length ?? 0) +
-      (access.upstashAccountIds?.length ?? 0) +
-      (access.cloudflareAccountIds?.length ?? 0) +
-      (access.instaboxAccountIds?.length ?? 0) +
-      (access.managedConnectorIds?.length ?? 0) +
-      (access.deviceIds?.length ?? 0) +
-      (access.mcpServerIds?.length ?? 0) ===
-    0
-  )
+  return ![...credentialArrayKeys, 'deviceIds' as const].some((key) => access[key]?.length)
 }
 
 export function credentialAccessResponse(access: AgentCredentialAccess) {
@@ -285,6 +243,7 @@ export function credentialAccessResponse(access: AgentCredentialAccess) {
     onpremClusterIds: access.onpremClusterIds ?? [],
     linearWorkspaceIds: access.linearWorkspaceIds ?? [],
     resendIntegrationIds: access.resendIntegrationIds ?? [],
+    monidIntegrationIds: access.monidIntegrationIds ?? [],
     trelloIntegrationIds: access.trelloIntegrationIds ?? [],
     posthogIntegrationIds: access.posthogIntegrationIds ?? [],
     figmaIntegrationIds: access.figmaIntegrationIds ?? [],

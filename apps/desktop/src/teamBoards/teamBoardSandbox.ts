@@ -3,12 +3,11 @@
 // board's items only through one MessagePort the host hands over after load.
 import {
   artifactBootstrap,
+  readArtifactFrameMessage,
   withArtifactHead,
 } from '../components/agent/artifacts/artifactSandbox.ts'
-import {
-  FRAME_NETWORK_BOOTSTRAP,
-  VISUALIZE_FRAME_SANDBOX,
-} from '../components/agent/visualize/visualizeSandbox.ts'
+import { stripResourceHints } from '../components/agent/artifacts/resourceHints.ts'
+import { VISUALIZE_FRAME_SANDBOX } from '../components/agent/visualize/visualizeSandbox.ts'
 
 /** Keep the page in an opaque frame without forms, popups or top-level navigation. */
 export const TEAM_BOARD_FRAME_SANDBOX = VISUALIZE_FRAME_SANDBOX
@@ -37,7 +36,6 @@ export type TeamBoardRequest = { id: number; op: TeamBoardOp; args: unknown[] }
 /** The bridge the page gets; kept ES5 and self-contained, ahead of the page's own code. */
 function bridge(nonce: string): string {
   return `(function(){
-${FRAME_NETWORK_BOOTSTRAP}
 var nonce=${JSON.stringify(nonce)},port=null,queue=[],seq=0,pending={},listeners=[];
 var board={id:null,theme:'light'};
 function send(m){if(port)port.postMessage(m);else queue.push(m)}
@@ -71,7 +69,7 @@ export function teamBoardSrcDoc(html: string, nonce: string): string {
   const csp = `<meta http-equiv="x-dns-prefetch-control" content="off"><meta http-equiv="Content-Security-Policy" content="${TEAM_BOARD_CSP}">`
 
   return withArtifactHead(
-    html,
+    stripResourceHints(html),
     `${csp}${artifactBootstrap(nonce)}<script>${bridge(nonce)}</script>`,
   )
 }
@@ -84,4 +82,22 @@ export function readTeamBoardRequest(data: unknown): TeamBoardRequest | null {
   if (typeof id !== 'number' || typeof op !== 'string' || !OPS.has(op)) return null
 
   return { id, op: op as TeamBoardOp, args: Array.isArray(args) ? args : [] }
+}
+
+/**
+ * A web page the board asked the app to open, or null. The frame has no allow-popups, so the
+ * bootstrap turns a clicked link and `window.open` into an `open` message instead; only http
+ * and https go on to the browser.
+ */
+export function readTeamBoardLink(data: unknown, nonce: string): string | null {
+  const message = readArtifactFrameMessage(data, nonce)
+
+  if (message?.type !== 'open') return null
+  try {
+    const url = new URL(message.message)
+
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
+  } catch {
+    return null
+  }
 }

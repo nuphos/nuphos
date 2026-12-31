@@ -1,7 +1,4 @@
-import { withShare } from './binding-access'
 import { call } from './client'
-
-import type { BindingShare } from './binding-access'
 
 export type TencentSite = 'china' | 'international'
 
@@ -76,12 +73,11 @@ export async function bindTencentAccount(
   site: TencentSite,
   roleArn: string,
   providerId: string,
-  share?: BindingShare,
 ): Promise<TencentAccount> {
   const a = await call<TencentAccountResponse>(
     'POST',
     `/teams/${teamId}/tencent-accounts`,
-    withShare({ label, site, roleArn, providerId }, share),
+    { label, site, roleArn, providerId },
     // Bind verifies the role is assumable via STS before storing — give it
     // sweep-level headroom so a slow (e.g. proxied) route doesn't abort a bind.
     { retry: false, timeoutMs: 30_000 },
@@ -145,12 +141,11 @@ export async function bindAliyunAccount(
   site: AliyunSite,
   roleArn: string,
   oidcProviderArn: string,
-  share?: BindingShare,
 ): Promise<AliyunAccount> {
   const a = await call<AliyunAccountResponse>(
     'POST',
     `/teams/${teamId}/aliyun-accounts`,
-    withShare({ label, site, roleArn, oidcProviderArn }, share),
+    { label, site, roleArn, oidcProviderArn },
     // Bind verifies the role is assumable via STS before storing — give it
     // sweep-level headroom so a slow (e.g. proxied) route doesn't abort a bind.
     { retry: false, timeoutMs: 30_000 },
@@ -210,12 +205,11 @@ export async function bindVolcengineAccount(
   teamId: string,
   label: string,
   roleTrn: string,
-  share?: BindingShare,
 ): Promise<VolcengineAccount> {
   const a = await call<VolcengineAccountResponse>(
     'POST',
     `/teams/${teamId}/volcengine-accounts`,
-    withShare({ label, roleTrn }, share),
+    { label, roleTrn },
     // Bind verifies the role is assumable via STS before storing — give it the
     // same headroom as the list sweeps so a slow (e.g. proxied) route doesn't
     // abort a bind the backend then completes anyway.

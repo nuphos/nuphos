@@ -1,7 +1,9 @@
 import { forgetConversationPreviewSession } from '@/lib/agent/db'
-import { logError } from '@/lib/observability'
+import { logError, logEvent } from '@/lib/observability'
 
+import { OpenAbConnectError } from './openab-acp-connect'
 import { acpErrorCode, OpenAbRpcError } from './openab-acp-errors'
+import { codexAccountLookupFailed } from './plain-failure'
 import { refusal } from './runtime-refusal'
 
 import type { RuntimeDefaults } from './openab-acp-session'
@@ -23,16 +25,65 @@ export function agentLostSession(error: unknown): boolean {
 }
 
 /**
+ * The runtime runs a limited number of prompts per connection, which every conversation on it
+ * shares, and turns down the next one before it reaches the agent.
+ */
+const connectionFull = (error: OpenAbRpcError) =>
+  error.kind
+    ? error.kind === 'too_many_prompts'
+    : error.code === -32000 && error.message.startsWith('Too many in-flight prompts')
+
+/**
+ * Codex looks up the ChatGPT account's workspace as its session opens and before model requests,
+ * and that lookup fails now and then (openai/codex#67205). Sends the prompt once more, unless
+ * `mayResend` says the turn already said or ran something, so no tool can run twice.
+ */
+export async function resendIfAccountUnchecked<T>(
+  send: () => Promise<T>,
+  mayResend: () => Promise<boolean>,
+  session: Pick<TeamSession, 'conversationId' | 'teamId'>,
+): Promise<T> {
+  try {
+    return await send()
+  } catch (error) {
+    if (!codexAccountLookupFailed(error) || !(await mayResend())) throw error
+    logEvent('warn', 'agent.chat.codex_account_resend', {
+      team_id: session.teamId,
+      session_id: session.conversationId,
+    })
+
+    return send()
+  }
+}
+
+/**
  * What a failed prompt throws. The runtime's own busy rejection means another turn won the race
- * since admission was checked. A runtime before 0.1.62 keeps prompting a session its agent lost,
- * so every later message would fail the same way: forget it, and the next one opens a new session.
+ * since admission was checked, or its connection has no room for one more. A runtime before 0.1.62
+ * keeps prompting a session its agent lost, so every later message would fail the same way: forget
+ * it, and the next one opens a new session.
  */
 export async function promptFailure(
   error: unknown,
   session: Pick<TeamSession, 'conversationId' | 'teamId' | 'openabSessionId'>,
   defaults?: RuntimeDefaults,
+  putBack: (() => Promise<unknown>)[] = [],
 ): Promise<unknown> {
-  if (error instanceof OpenAbRpcError && error.code === -32001) return refusal(error.message)
+  const refused =
+    error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error))
+
+  if (refused || error instanceof OpenAbConnectError) {
+    // The prompt never reached the agent: its resend still needs what this turn used up.
+    // A failed write must not replace the refusal: it is what gets the message sent again.
+    await Promise.all(putBack.map((restore) => restore())).catch((writeError: unknown) => {
+      logError('agent.openab_session.put_back_failed', writeError, {
+        team_id: session.teamId,
+        session_id: session.conversationId,
+        openab_session_id: session.openabSessionId,
+      })
+    })
+
+    return refused ? refusal(error.message) : error
+  }
   // A failed write must not replace the agent's error; the next message forgets it again.
   if (agentLostSession(error))
     await forgetConversationPreviewSession(

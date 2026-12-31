@@ -3,8 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { clearAgentClusterContextCache } from '@/lib/byos/agent-kubeconfig/collect'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { relayConfigured } from '@/lib/byos/relay-token'
 import { encryptOnpremKubeconfig } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
@@ -26,9 +27,8 @@ import {
   requireRelay,
 } from '@/routes/onprem-clusters/shared'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
 import type { OnpremClusterBinding } from '@/models'
-import type { Hono } from 'hono'
+import type { OnpremClustersRouter } from '@/routes/onprem-clusters/router'
 
 const enrolSchema = z
   .object({
@@ -61,10 +61,8 @@ const kubeconfigSchema = z
   })
   .strict()
 
-export function registerOnpremEnrolmentRoutes(
-  onpremClustersRoutes: Hono<{ Variables: TeamAuthVariables }>,
-) {
-  onpremClustersRoutes.get('/', async (c) => {
+export function registerOnpremEnrolmentRoutes(router: OnpremClustersRouter): void {
+  router.handle('teams.onpremClusters.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const doc = await teamByosBindings().findOne(
       { _id: teamId },
@@ -72,13 +70,13 @@ export function registerOnpremEnrolmentRoutes(
     )
 
     return c.json({
-      clusters: (doc?.onpremClusters ?? []).map(publicView),
+      clusters: visibleBindings(doc?.onpremClusters, c.get('userId')).map(publicView),
       relayConfigured: relayConfigured(),
     })
   })
 
-  onpremClustersRoutes.post(
-    '/',
+  router.handle(
+    'teams.onpremClusters.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', enrolSchema),
     async (c) => {
@@ -122,13 +120,13 @@ export function registerOnpremEnrolmentRoutes(
     },
   )
 
-  onpremClustersRoutes.put(
-    '/:clusterId/kubeconfig',
+  router.handle(
+    'teams.onpremClusters.kubeconfig.put',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', kubeconfigSchema),
     async (c) => {
       const teamId = parseObjectId(c.get('teamId'), 'teamId')
-      const binding = await loadBinding(teamId, c.req.param('clusterId'))
+      const binding = await loadBinding(teamId, c.req.param('clusterId'), c.get('userId'))
 
       if (!canRequestUseBinding(c, binding.access)) {
         throw new AppError(
@@ -173,14 +171,14 @@ export function registerOnpremEnrolmentRoutes(
    * right now". Relay-side revocation would need state the relay deliberately does
    * not have today.
    */
-  onpremClustersRoutes.post(
-    '/:clusterId/rotate-token',
+  router.handle(
+    'teams.onpremClusters.rotateToken.create',
     requireTeamRole('ADMINISTRATOR'),
     async (c) => {
       requireRelay()
       const teamId = parseObjectId(c.get('teamId'), 'teamId')
       const clusterId = c.req.param('clusterId')
-      const binding = await loadBinding(teamId, clusterId)
+      const binding = await loadBinding(teamId, clusterId, c.get('userId'))
 
       if (!canRequestUseBinding(c, binding.access)) {
         throw new AppError(
@@ -207,10 +205,10 @@ export function registerOnpremEnrolmentRoutes(
     },
   )
 
-  onpremClustersRoutes.delete('/:clusterId', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  router.handle('teams.onpremClusters.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const clusterId = c.req.param('clusterId')
-    const binding = await loadBinding(teamId, clusterId)
+    const binding = await loadBinding(teamId, clusterId, c.get('userId'))
 
     allowDisconnect(c, binding.access)
     await disconnectBinding(c, teamId, 'onpremClusters', { id: binding.id })

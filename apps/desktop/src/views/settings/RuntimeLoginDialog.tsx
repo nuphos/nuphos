@@ -3,9 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { toast } from '../../components/ui/toast'
+import { useThisComputer } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 import { agentProvider } from '../../types/runtime'
 
+import { ownCliProvider } from './agentPresentation'
+import { AntigravityTerminal } from './AntigravityTerminal'
 import { RuntimeLoginBody } from './RuntimeLoginBody'
 import { useRuntimeLogin } from './useRuntimeLogin'
 
@@ -61,6 +64,9 @@ export function RuntimeLoginDialog({
   onClose: (connected: boolean) => void
 }) {
   const account = agentProvider(instance.provider).account
+  // Antigravity on this computer also signs in with the CLI's own wizard, in a terminal here.
+  const own = ownCliProvider(instance, useThisComputer())
+  const [terminal, setTerminal] = useState(false)
   const [current, setCurrent] = useState<SignInMethod | undefined>(() => {
     if (apiKey) return 'key'
 
@@ -95,6 +101,10 @@ export function RuntimeLoginDialog({
 
   useEffect(() => body.current?.focus(), [])
 
+  async function openTerminal() {
+    if (await state.cancel()) setTerminal(true)
+  }
+
   async function close() {
     if (await state.cancel()) onClose(false)
   }
@@ -106,35 +116,50 @@ export function RuntimeLoginDialog({
       title={t('Sign in with {account}', { account })}
       description={instance.label}
       closeOnBackdrop={false}
-      footer={<RuntimeLoginActions state={state} onClose={() => void close()} />}
+      footer={
+        terminal ? undefined : <RuntimeLoginActions state={state} onClose={() => void close()} />
+      }
     >
-      <div
-        ref={body}
-        tabIndex={-1}
-        className="space-y-5 p-5 outline-none"
-        role="status"
-        aria-live="polite"
-      >
-        <RuntimeLoginBody
-          teamId={teamId}
+      {terminal ? (
+        <AntigravityTerminal
           instance={instance}
           state={state}
-          {...(current ? { current } : {})}
-          onVault={() => {
+          onBack={() => setTerminal(false)}
+          onSignedIn={() => {
             toast.success(t('{name} is now signed in.', { name: instance.label }))
             onClose(true)
           }}
-          onSignOut={async (next) => {
-            switching.current = next
-            try {
-              await state.submitCode('sign-out')
-            } catch (cause) {
-              switching.current = false
-              toast.apiError(t('Could not remove the API key'), cause)
-            }
-          }}
         />
-      </div>
+      ) : (
+        <div
+          ref={body}
+          tabIndex={-1}
+          className="space-y-5 p-5 outline-none"
+          role="status"
+          aria-live="polite"
+        >
+          <RuntimeLoginBody
+            teamId={teamId}
+            instance={instance}
+            state={state}
+            {...(current ? { current } : {})}
+            onVault={() => {
+              toast.success(t('{name} is now signed in.', { name: instance.label }))
+              onClose(true)
+            }}
+            {...(own === 'antigravity' ? { onTerminal: () => void openTerminal() } : {})}
+            onSignOut={async (next) => {
+              switching.current = next
+              try {
+                await state.submitCode('sign-out')
+              } catch (cause) {
+                switching.current = false
+                toast.apiError(t('Could not remove the API key'), cause)
+              }
+            }}
+          />
+        </div>
+      )}
     </Modal>
   )
 }

@@ -2,7 +2,7 @@
 // #4354); one moved to another agent on that computer keeps it (#5465). All fictional, on a stack of
 // its own: restarting its backend for the sweep touches no other scenario.
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { nuphosSessionHomeEnv } from '../../apps/runtime/image/session-home.mjs'
@@ -69,6 +69,9 @@ const MOVED_QUEUE = `const row = await db.collection('agent_conversations').find
   process.argv[2] })
 console.log(row?.archiveHomePendingEpochs?.length ?? 0)`
 
+// The sweep's wait after a restart, shortened: longer than the 10 s a computer takes at most to
+// redial. Not at the first start, where it could run before the checks that precede a restart.
+const AFTER_RESTART = { E2E_SWEEP_MS: '20000' }
 let failed = false
 
 try {
@@ -155,6 +158,12 @@ try {
   // A process a turn left running, as a dev server or an agent's children: archiving ends the
   // archived Task's, not another Task's.
   const archivedLeftover = leftover(target.home)
+  // As Go leaves its module cache; the sweep has to remove it too.
+  const module = join(target.home, 'go', 'pkg', 'mod', 'example@v1')
+
+  mkdirSync(module, { recursive: true })
+  writeFileSync(join(module, 'main.go'), '')
+  chmodSync(module, 0o555)
   const otherLeftover = leftover(control.home)
 
   // Work done on Claude Code, then the Task moves to Codex on the same computer (#5465).
@@ -168,7 +177,7 @@ try {
   await archive(target)
   await archive(offline)
 
-  // Archiving removes the Task's Triggers at once; the sweep, a minute after the backend
+  // Archiving removes the Task's Triggers at once; the sweep, which runs after the backend
   // starts, removes its home while its computer is online (#4629).
   must((await triggersOf(target)).length === 0, "the archived Task's Triggers to be deleted")
   must((await triggersOf(child)).length === 0, 'the Triggers of a sub-Task archived with it to go')
@@ -178,7 +187,7 @@ try {
   )
   must(existsSync(target.home), "the archived Task's home to be left to the sweep")
   must(!reclaimedAt(stack, target), 'the archived Task not to be marked reclaimed before the sweep')
-  await stack.restartBackend()
+  await stack.restartBackend(AFTER_RESTART)
   await until(
     "the archived Task's home and its sub-Task's to be removed from the computer",
     async () =>
@@ -210,11 +219,11 @@ try {
   must(restored !== target.home, 'the restored Task to get a new home')
   for (const home of [restored, restoredAway]) mkdirSync(home, { recursive: true })
 
-  // The computer that was off comes back; the sweep, a minute after the backend starts,
+  // The computer that was off comes back; the sweep, which runs after the backend starts,
   // reclaims the home archived while it was off.
   await away.start()
   await online('E2E homes away', 2)
-  await stack.restartBackend()
+  await stack.restartBackend(AFTER_RESTART)
   // Restored since, the Task is not marked reclaimed by that older generation: watch the home.
   await until(
     'the home archived while its computer was off to be removed',
@@ -239,7 +248,7 @@ try {
 
   mkdirSync(target.home, { recursive: true })
   await archive(target)
-  await stack.restartBackend()
+  await stack.restartBackend(AFTER_RESTART)
   await until(
     "the archived Task's home of each generation to be removed",
     async () =>

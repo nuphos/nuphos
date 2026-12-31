@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import type { SlackEventEnvelope, SlackRuntime } from '@/routes/slack/types'
-
 import { appendMessageOriginLine, buildSlackMessageOrigin } from '@/lib/agent/message-origin'
-import { signNuphosToken } from '@/lib/identity'
 import {
   appendSlackThreadMessage,
   getSlackAgentThread,
@@ -32,6 +29,8 @@ import { beginThreadStatus } from '@/routes/slack/status'
 import { checkNotificationReplyAccess, verifyThreadTeamAccess } from '@/routes/slack/thread-gates'
 import { executeSlackAgentTurn } from '@/routes/slack/turn'
 import { claimSlackTurnOrQueue } from '@/routes/slack/turn-admission'
+
+import type { SlackEventEnvelope, SlackRuntime } from '@/routes/slack/types'
 
 // Exported for tests (see handleAppMention).
 export async function handleThreadMessage(envelope: SlackEventEnvelope): Promise<void> {
@@ -173,7 +172,6 @@ export async function handleThreadMessage(envelope: SlackEventEnvelope): Promise
   ) {
     return
   }
-  const turnNuphosToken = signNuphosToken(senderMapping.nuphosUserId, 60 * 60 * 8)
   const channelName = await fetchSlackChannelName(runtime.botToken, slackWorkspaceId, event.channel)
   const threadAttachments = await ingestSlackAttachments({
     runtime,
@@ -197,7 +195,7 @@ export async function handleThreadMessage(envelope: SlackEventEnvelope): Promise
         senderName,
         channelName,
         threadContext: joinThreadContext(
-          renderForkedThreadOrigin(thread),
+          await renderForkedThreadOrigin(thread),
           renderMissedThreadMessages(history),
         ),
       }),
@@ -248,7 +246,6 @@ export async function handleThreadMessage(envelope: SlackEventEnvelope): Promise
       teamId: thread.teamId,
       channel: event.channel,
       threadTs: event.thread_ts,
-      nuphosToken: turnNuphosToken,
       sender: { slackUserId: event.user, displayName: senderName },
       messages,
       firstMessage: resolvedText,

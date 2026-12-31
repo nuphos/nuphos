@@ -152,7 +152,6 @@ enum TeamBoardSandbox {
     private static func bridgeScript(boardId: String, nonce: String, theme: String) -> String {
         """
         (function(){
-        ['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});
         window.open=function(){return null};
         var nonce=\(jsString(nonce)),seq=0,pending={},listeners=[];
         var board={id:\(jsString(boardId)),theme:\(jsString(theme))};
@@ -301,7 +300,10 @@ final class TeamBoardHost {
     }
 
     private func requireItemId(_ value: JSONValue?) throws -> String {
-        guard let id = value?.stringValue, !id.isEmpty else {
+        // Item ids come from Board HTML and end up in a request path, so only plain id characters pass.
+        guard let id = value?.stringValue, !id.isEmpty, id.count <= 128,
+              id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
+        else {
             throw HostError(code: "invalid_request", message: "id")
         }
         return id

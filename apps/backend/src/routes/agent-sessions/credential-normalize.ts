@@ -41,6 +41,7 @@ export function normalizeCredentialAccess(
     vantaIntegrationIds: credentialIds(access?.vantaIntegrationIds),
     secureframeIntegrationIds: credentialIds(access?.secureframeIntegrationIds),
     resendIntegrationIds: credentialIds(access?.resendIntegrationIds),
+    monidIntegrationIds: credentialIds(access?.monidIntegrationIds),
     trelloIntegrationIds: credentialIds(access?.trelloIntegrationIds),
     posthogIntegrationIds: credentialIds(access?.posthogIntegrationIds),
     figmaIntegrationIds: credentialIds(access?.figmaIntegrationIds),

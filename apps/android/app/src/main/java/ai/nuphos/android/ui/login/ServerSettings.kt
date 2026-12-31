@@ -1,11 +1,14 @@
 package ai.nuphos.android.ui.login
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import ai.nuphos.android.ui.components.NuphosFormField
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,24 +27,25 @@ internal fun ServerSettings(origin: String, onSave: (String) -> Unit, onDismiss:
         catch (failure: IllegalArgumentException) { error = failure.message }
         catch (_: IllegalStateException) { error = saveFailed }
     }
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.shell_server_settings)) },
         text = {
             Column {
                 Text(stringResource(R.string.shell_server_body))
-                OutlinedTextField(address, onValueChange = { address = it; error = null },
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
+                NuphosFormField(address, onValueChange = { address = it; error = null },
                     label = { Text(stringResource(R.string.shell_server_address)) }, placeholder = { Text("https://nuphos.example.com") },
-                    singleLine = true, isError = error != null,
+                    singleLine = true, isError = error != null, errorMessage = error,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
-                if (!BackendOrigin.isCloud(origin)) TextButton(onClick = { save(BackendOrigin.DEFAULT) }) {
+                if (!BackendOrigin.isCloud(origin)) NuphosTextButton(onClick = { save(BackendOrigin.DEFAULT) }) {
                     Text(stringResource(R.string.shell_use_nuphos_cloud))
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { save(address) }, enabled = address.isNotBlank()) { Text(stringResource(R.string.shell_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { NuphosDialogButton(onClick = { save(address) }, enabled = address.isNotBlank()) { Text(stringResource(R.string.shell_save)) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

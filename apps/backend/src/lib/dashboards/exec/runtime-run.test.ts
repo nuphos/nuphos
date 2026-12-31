@@ -7,7 +7,7 @@ import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
 import { ERROR_SENTINEL, OUTPUT_SENTINEL } from '../panel-output'
 
 import { PanelExecError } from './errors'
-import { parseRunnerError, RUNTIME_BUSY_MESSAGE, runOnRuntime } from './runtime-run'
+import { parseOutput, parseRunnerError, RUNTIME_BUSY_MESSAGE, runOnRuntime } from './runtime-run'
 
 import type { PanelRuntime } from './runtime-select'
 import type { RuntimeJobRequest } from '@/lib/claude-code-preview/openab-acp-lifecycle'
@@ -66,7 +66,7 @@ function run(target: PanelRuntime) {
     nuphosToken: token,
     code: 'emit(1)',
     params: { teamId: 't' },
-    panel,
+    parse: (stdout) => parseOutput(stdout, panel),
   })
 }
 

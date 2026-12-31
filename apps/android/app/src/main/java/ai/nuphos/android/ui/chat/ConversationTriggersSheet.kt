@@ -1,5 +1,14 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.NuphosSpinner
+import ai.nuphos.android.ui.components.NuphosSwitch
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import ai.nuphos.android.data.ConversationTrigger
 import ai.nuphos.android.data.ConversationTriggersApi
@@ -63,14 +73,15 @@ fun ConversationTriggersSheet(
     }
     LaunchedEffect(token, team, session) { while (true) { reload(); delay(30_000) } }
     // iOS presents it at the large detent.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = Modifier.fillMaxHeight()) {
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = Modifier.fillMaxHeight(), dragHandle = null) {
         val openedTrigger = triggers.firstOrNull { it.id == opened }
         BackHandler(enabled = openedTrigger != null) { opened = null }
         if (openedTrigger != null) TriggerDetails(openedTrigger, onBack = { opened = null }, onEdit = onEdit?.let { edit -> { draft: String -> edit(draft); onDismiss() } })
-        else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.chat_triggers_title), style = MaterialTheme.typography.titleLarge)
-            if (loading) CircularProgressIndicator()
+        else ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { NuphosSheetHeader(stringResource(R.string.chat_triggers_title), actions = { NuphosSheetTextAction(stringResource(R.string.done), ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), Modifier.testTag("triggers-close"), emphasized = true) }) }) {
+Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            
+            if (loading) NuphosSpinner()
             failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (!loading && triggers.isEmpty() && failure == null) Text(stringResource(R.string.chat_triggers_empty))
             triggers.forEach { trigger ->
@@ -83,7 +94,7 @@ fun ConversationTriggersSheet(
                         nextRunLabel(trigger)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     val enableLabel = stringResource(R.string.chat_trigger_enable, trigger.name)
-                    Switch(checked = trigger.enabled, enabled = trigger.canManage && trigger.id !in pending,
+                    NuphosSwitch(checked = trigger.enabled, enabled = trigger.canManage && trigger.id !in pending,
                         modifier = Modifier.semantics { contentDescription = enableLabel },
                         onCheckedChange = { enabled ->
                             if (trigger.id !in pending) {
@@ -101,8 +112,9 @@ fun ConversationTriggersSheet(
                         })
                 }
             }
-            TextButton(onClick = { scope.launch { reload() } }) { Text(stringResource(R.string.chat_triggers_refresh)) }
+            NuphosTextButton(onClick = { scope.launch { reload() } }) { Text(stringResource(R.string.chat_triggers_refresh)) }
         }
+}
     }
 }
 
@@ -126,14 +138,15 @@ private fun nextRunLabel(trigger: ConversationTrigger): String? {
 @Composable
 private fun TriggerDetails(trigger: ConversationTrigger, onBack: () -> Unit, onEdit: ((String) -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
-        TopAppBar(
-            title = { Text(trigger.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("trigger-title")) },
-            navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back)) }
-            },
+        ai.nuphos.android.ui.components.NuphosTopBar(
+            background = Color.Transparent,
             windowInsets = WindowInsets(0, 0, 0, 0),
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        )
+            navigation = { ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chat_back)) },
+        ) {
+            Text(trigger.name, style = ai.nuphos.android.ui.theme.IosText.headline, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("trigger-title").semantics { heading() })
+        }
         // Instruction, schedule and action as separate groups, like the iOS sections and Desktop cards.
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -149,13 +162,16 @@ private fun TriggerDetails(trigger: ConversationTrigger, onBack: () -> Unit, onE
                 Text(trigger.schedule, style = MaterialTheme.typography.bodyMedium)
                 nextRunLabel(trigger)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (onEdit != null) {
-                val draft = stringResource(R.string.chat_trigger_edit_draft, trigger.name)
-                OutlinedButton(onClick = { onEdit(draft) }, Modifier.fillMaxWidth().testTag("trigger-edit")) { Text(stringResource(R.string.chat_trigger_edit)) }
-            } else {
-                TriggerGroup {
-                    Text(stringResource(R.string.chat_trigger_ask_to_change), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // A viewer reads the schedule and instruction; changing a Trigger is for those who manage it, as on iOS.
+            if (trigger.canManage) {
+                if (onEdit != null) {
+                    val draft = stringResource(R.string.chat_trigger_edit_draft, trigger.name)
+                    NuphosTonalButton(onClick = { onEdit(draft) }, Modifier.fillMaxWidth().testTag("trigger-edit")) { Text(stringResource(R.string.chat_trigger_edit)) }
+                } else {
+                    TriggerGroup {
+                        Text(stringResource(R.string.chat_trigger_ask_to_change), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }

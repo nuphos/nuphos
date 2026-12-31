@@ -8,6 +8,8 @@ import ai.nuphos.android.model.ConversationScope
 import ai.nuphos.android.model.CredentialCatalog
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.model.Team
+import ai.nuphos.android.model.TeamDirectoryEnvelope
+import ai.nuphos.android.model.TeamDirectoryMember
 import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.model.TeamMembersEnvelope
 import ai.nuphos.android.model.TeamsEnvelope
@@ -75,6 +77,10 @@ object NuphosApi {
         return get<TeamMembersEnvelope>("teams/$teamId/members", token, query, timeoutSeconds = 20).members
     }
 
+    /** The team's people with the Bots they may be reached through; a teammate's private Bot is not in it. */
+    suspend fun teamDirectory(token: String, teamId: String): List<TeamDirectoryMember> =
+        get<TeamDirectoryEnvelope>("agent/team-directory", token, listOf("teamId" to teamId), timeoutSeconds = 20).members
+
     suspend fun conversations(
         token: String,
         teamId: String,
@@ -87,9 +93,10 @@ object NuphosApi {
         pendingDecision: Boolean = false,
         includeOnboarding: Boolean = false,
         archived: Boolean = false,
+        timeoutSeconds: Long = 20,
     ): AgentConversationsPage {
         val query = conversationQuery(teamId, cursor, limit, scope, includeArchived, channels, bots, pendingDecision, includeOnboarding, archived)
-        return get("agent/conversations", token, query, timeoutSeconds = 20)
+        return get("agent/conversations", token, query, timeoutSeconds = timeoutSeconds)
     }
 
     fun conversationQuery(
@@ -125,20 +132,45 @@ object NuphosApi {
 
     /** The agents brought into a chat. */
     suspend fun channelAgents(token: String, teamId: String, channelId: String, transport: OkHttpClient = Http.client): List<ChannelAgent> =
-        get<ChannelAgentsEnvelope>("agent/conversations/${requireSession(channelId)}/agents", token,
+        get<ChannelAgentsEnvelope>("agent/conversations/${requirePathId(channelId)}/agents", token,
             listOf("teamId" to teamId), timeoutSeconds = 20, forbiddenIsUnauthorized = false, transport = transport).agents
 
     /** A file group posted in a chat, readable by anyone who can read the chat. */
     suspend fun channelAttachment(token: String, teamId: String, channelId: String, groupId: String,
                                   transport: OkHttpClient = Http.client): TransferDownloadGroup {
         require(groupId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
-        return get("agent/conversations/${requireSession(channelId)}/attachments/$groupId", token,
+        return get("agent/conversations/${requirePathId(channelId)}/attachments/$groupId", token,
             listOf("teamId" to teamId), timeoutSeconds = 20, forbiddenIsUnauthorized = false, transport = transport)
     }
 
-    private fun requireSession(id: String): String {
-        require(id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+    private val PATH_ID = Regex("[A-Za-z0-9_-]{1,128}")
+
+    internal fun isValidPathId(id: String): Boolean = PATH_ID.matches(id)
+
+    internal fun requirePathId(id: String): String {
+        require(isValidPathId(id)) { "Invalid path id." }
         return id
+    }
+
+    /**
+     * Refuses request paths with dot segments, encoded dots or slashes, backslashes, `?`, or `#`
+     * before OkHttp builds the URL. Callers pass query parameters separately; assumes the backend
+     * decodes each path segment at most once (`%25`-prefixed forms are not decoded twice).
+     */
+    internal fun isSafeRequestPath(path: String): Boolean =
+        path.isNotEmpty() && path.split('/').all { segment ->
+            val lower = segment.lowercase()
+            lower != "." &&
+                lower != ".." &&
+                !lower.contains("%2e") &&
+                !lower.contains("%2f") &&
+                !lower.contains("%5c") &&
+                segment.none { it == '\\' || it == '?' || it == '#' }
+        }
+
+    internal fun requireSafeRequestPath(path: String): String {
+        require(isSafeRequestPath(path)) { "Invalid request path." }
+        return path
     }
 
     /** `runtimeState = false` for a read that never shows the runtime: with it, a read is about 10x slower. */
@@ -164,6 +196,22 @@ object NuphosApi {
         timeoutSeconds = 20,
         forbiddenIsUnauthorized = false,
         transport = client,
+    )
+
+    /** The 100 messages before the index [before]: only the messages and the index of the first are set. */
+    suspend fun messagesBefore(token: String, teamId: String, sessionId: String, before: Int): AgentConversationDetail {
+        val page: MessagesPage = get(
+            "agent/conversations/$sessionId/messages", token, listOf("teamId" to teamId, "before" to before.toString()),
+            timeoutSeconds = 20, forbiddenIsUnauthorized = false,
+        )
+        return AgentConversationDetail(messages = page.messages, messagesFirstIndex = page.firstIndex)
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class MessagesPage(
+        @kotlinx.serialization.Serializable(with = ai.nuphos.android.model.ReadableChatMessagesSerializer::class)
+        val messages: List<ai.nuphos.android.model.ChatMessage>,
+        val firstIndex: Int,
     )
 
     /** Same endpoint and team scope as iOS; a denial must not sign out the chat. */
@@ -192,6 +240,7 @@ object NuphosApi {
         forbiddenIsUnauthorized: Boolean = true,
         transport: OkHttpClient = Http.client,
     ): T = withContext(Dispatchers.IO) {
+        requireSafeRequestPath(path)
         val url = baseUrl(token).toHttpUrl().newBuilder().addPathSegments(path).apply {
             query.forEach { (k, v) -> addQueryParameter(k, v) }
         }.build()

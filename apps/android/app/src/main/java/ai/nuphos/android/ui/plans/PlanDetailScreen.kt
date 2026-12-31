@@ -1,32 +1,26 @@
 package ai.nuphos.android.ui.plans
 
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.nuphosBackdropSource
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosScaffold
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,12 +29,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import ai.nuphos.android.model.Plan
 import ai.nuphos.android.model.PlanChatTarget
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalPlansStore
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosTopBar
 import ai.nuphos.android.ui.components.StatusBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -49,7 +49,6 @@ import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlanDetailScreen(
     planId: String,
@@ -76,33 +75,38 @@ fun PlanDetailScreen(
         }
     }
 
-    Scaffold(
+    // The plan scrolls under the translucent bar, as under iOS's navigation bar.
+    val backdrop = ai.nuphos.android.ui.components.rememberNuphosBackdropState()
+    NuphosScaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(plan?.displayNumber ?: stringResource(R.string.plans_title_fallback)) },
-                navigationIcon = {
-                    IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.plans_back)) }
-                },
-                actions = {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.plans_actions)) }
-                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            NuphosTopBar(
+                title = plan?.displayNumber ?: stringResource(R.string.plans_title_fallback),
+                onBack = { nav.popBackStack() },
+                backContentDescription = stringResource(R.string.plans_back),
+                backdrop = backdrop,
+            ) {
+                Box {
+                    NuphosIconButton(onClick = { menu = true }, contentDescription = stringResource(R.string.plans_actions)) { tint ->
+                        Image(painterResource(R.drawable.chat_lucide_ellipsis), contentDescription = null, colorFilter = ColorFilter.tint(tint))
+                    }
+                    NuphosMenu(menu, onDismissRequest = { menu = false }) {
                         val target = plan?.let { PlanChatTarget.from(it) }
                         if (showsChatActions && target != null) {
-                            DropdownMenuItem(text = { Text(target.buttonTitle) }, onClick = {
+                            NuphosMenuItem(text = target.buttonTitle, onClick = {
                                 menu = false
                                 store.session(target.sessionId, target.title)
                                 nav.navigate("conversation/${target.sessionId}")
                             })
                         }
                         if (plan?.isCancellable == true) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.plans_mark_unplanned)) }, onClick = {
+                            NuphosMenuItem(text = stringResource(R.string.plans_mark_unplanned), onClick = {
                                 menu = false
                                 confirmUnplan = true
                             })
                         }
                     }
-                },
-            )
+                }
+            }
         },
         bottomBar = {
             plan?.let { ActionBar(it, showsChatActions, nav) }
@@ -111,9 +115,10 @@ fun PlanDetailScreen(
         when {
             plan != null -> Column(
                 Modifier
-                    .padding(padding)
+                    .padding(bottom = padding.calculateBottomPadding())
+                    .nuphosBackdropSource(backdrop)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 16.dp + padding.calculateTopPadding()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CardSection {
@@ -169,14 +174,14 @@ fun PlanDetailScreen(
             else -> Text(stringResource(R.string.plans_loading), modifier = Modifier.padding(padding).padding(24.dp))
         }
     }
-    if (confirmUnplan && plan != null) AlertDialog(
+    if (confirmUnplan && plan != null) NuphosAlertDialog(
         onDismissRequest = { confirmUnplan = false },
         title = { Text(stringResource(R.string.plans_unplan_confirm_title, plan.displayNumber)) },
         text = { Text(stringResource(R.string.plans_unplan_confirm_body)) },
-        confirmButton = { TextButton(onClick = { confirmUnplan = false; scope.launch { plans.markUnplanned(plan) } }) { Text(stringResource(R.string.plans_mark_unplanned), color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirmUnplan = false }) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { NuphosDialogButton(onClick = { confirmUnplan = false; scope.launch { plans.markUnplanned(plan) } }) { Text(stringResource(R.string.plans_mark_unplanned), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { NuphosDialogButton(onClick = { confirmUnplan = false }) { Text(stringResource(R.string.cancel)) } },
     )
-    plans.actionError?.let { message -> AlertDialog(onDismissRequest = { plans.actionError = null }, title = { Text(stringResource(R.string.plans_error_title)) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { plans.actionError = null }) { Text(stringResource(R.string.plans_ok)) } }) }
+    plans.actionError?.let { message -> NuphosAlertDialog(onDismissRequest = { plans.actionError = null }, title = { Text(stringResource(R.string.plans_error_title)) }, text = { Text(message) }, confirmButton = { NuphosDialogButton(onClick = { plans.actionError = null }) { Text(stringResource(R.string.plans_ok)) } }) }
 }
 
 @Composable
@@ -189,20 +194,20 @@ private fun ActionBar(plan: Plan, showsChatActions: Boolean, nav: NavHostControl
     var notice by remember(plan.id) { mutableStateOf<String?>(null) }
     val alreadyRecorded = stringResource(R.string.plans_approval_already_recorded)
     val approveFailed = stringResource(R.string.plans_approve_failed)
-    notice?.let { message -> AlertDialog(onDismissRequest = { notice = null }, title = { Text(stringResource(R.string.plans_approval_notice_title)) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { notice = null }) { Text(stringResource(R.string.plans_ok)) } }) }
+    notice?.let { message -> NuphosAlertDialog(onDismissRequest = { notice = null }, title = { Text(stringResource(R.string.plans_approval_notice_title)) }, text = { Text(message) }, confirmButton = { NuphosDialogButton(onClick = { notice = null }) { Text(stringResource(R.string.plans_ok)) } }) }
     val canApprove = plan.status == "proposed" && plan.isReadyForApproval
     if (!canApprove && (chat == null || plan.status !in setOf("proposed", "approved"))) return
     Surface(tonalElevation = 3.dp) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (canApprove) {
-                Button(
+                NuphosFilledButton(
                     enabled = !busy,
                     onClick = { if (!busy) { busy = true; scope.launch { try { val updated = plans.approve(plan); if (updated.status != "approved" && updated.approvalCount == plan.approvalCount) notice = alreadyRecorded } catch (e: Exception) { if (e is CancellationException) throw e; notice = e.message ?: approveFailed } finally { busy = false } } } },
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.approve)) }
             }
             if (chat != null) {
-                FilledTonalButton(
+                NuphosTonalButton(
                     enabled = !busy,
                     onClick = {
                         store.session(chat.sessionId, chat.title)

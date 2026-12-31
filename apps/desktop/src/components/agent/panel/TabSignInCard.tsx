@@ -33,6 +33,7 @@ export function TabSignInCard({
       runtimeId={tab.runtimeId}
       message={tab.agentSetupRequired?.message}
       reason={tab.agentSetupRequired?.reason}
+      renewUrl={tab.agentSetupRequired?.renewUrl}
       details={tab.agentSetupRequired ? statusLabel : null}
       signInRequest={signInRequest}
       messages={tab.messages}

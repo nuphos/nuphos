@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_preferences">環境設定</string>
+    <string name="account_security_privacy">セキュリティとプライバシー</string>
+    <string name="account_data_sharing">データ共有</string>
+</resources>

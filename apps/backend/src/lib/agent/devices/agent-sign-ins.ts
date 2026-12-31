@@ -142,8 +142,8 @@ function someoneLost(previous: TeamAccess | null, next: TeamAccess | null): bool
 }
 
 /**
- * Ends the sign-ins a change to who may use or manage a computer puts out of reach: all of them
- * when anyone loses access, else those its new non-managers made in the team.
+ * Ends the sign-ins a change to who may use a computer puts out of reach: all of them when anyone
+ * loses access. Moving someone from its managers to its users keeps theirs (#7535).
  */
 export async function endSignInsAfter(
   before: AgentDevice,
@@ -151,14 +151,8 @@ export async function endSignInsAfter(
   reset: Reset = requestAgentReset,
 ): Promise<void> {
   const { previous, next, teamId, actorUserId } = entry
-  const managers = new Set(next?.managerIds)
   // A Box changing hands keeps them (#2425): its grants stay as they were.
-  const ending = someoneLost(previous, next)
-    ? current(before)
-    : current(before).filter(
-        ({ teamId: team, userId }) =>
-          team === teamId && previous?.managerIds.includes(userId) && !managers.has(userId),
-      )
+  const ending = someoneLost(previous, next) ? current(before) : []
 
   await endSignIns(before, ending, { actorId: actorUserId, teamId }, reset)
 }

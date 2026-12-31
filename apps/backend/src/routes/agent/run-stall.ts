@@ -1,5 +1,6 @@
 import { logError, logEvent } from '@/lib/observability'
 
+import { AGENT_RUN_STALL_REASON } from './constants'
 import { finishAgentRun } from './run-frames'
 import { listInFlightAgentRuns } from './run-registry'
 import { traceAgentChatEvent } from './trace'
@@ -51,7 +52,7 @@ export function sweepStalledAgentRuns(now: number = Date.now()): number {
     } catch (err) {
       logError('agent.chat.run.stall_abort_failed', err, { stream_id: run.streamId })
     }
-    finishAgentRun(run, 'producer-stalled')
+    finishAgentRun(run, AGENT_RUN_STALL_REASON)
   }
 
   return stalled.length

@@ -2,14 +2,16 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { visibleBindings } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { encryptSonarqubeSecret } from '@/lib/byos/secrets'
 import { blockedSonarqubeBaseUrlReason, verifySonarqubeCredentials } from '@/lib/byos/sonarqube'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireSonarqubeIntegration, requireTeamRole } from '@/middleware/auth'
 import { emptyTeamByosBindings, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 import { registerSonarqubeScopedRoutes } from '@/routes/sonarqube-integrations/scoped'
 import { mapSonarqubeError, sonarqubePublicView } from '@/routes/sonarqube-integrations/shared'
 
@@ -18,7 +20,10 @@ import type { SonarqubeIntegrationBinding } from '@/models'
 
 export { sonarqubePublicView } from '@/routes/sonarqube-integrations/shared'
 
-export const sonarqubeIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/sonarqube-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const bindSchema = z
   .object({
@@ -36,7 +41,7 @@ const bindSchema = z
   })
   .strict()
 
-sonarqubeIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.sonarqubeIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -44,14 +49,14 @@ sonarqubeIntegrationsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    integrations: (doc?.sonarqubeIntegrations ?? []).map((binding) =>
+    integrations: visibleBindings(doc?.sonarqubeIntegrations, c.get('userId')).map((binding) =>
       sonarqubePublicView(binding, c),
     ),
   })
 })
 
-sonarqubeIntegrationsRoutes.post(
-  '/',
+router.handle(
+  'teams.sonarqubeIntegrations.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -71,7 +76,7 @@ sonarqubeIntegrationsRoutes.post(
       encryptedToken: encryptSonarqubeSecret(token),
       version: discovered.version,
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
     // `$push` owns sonarqubeIntegrations in this update, so initialize every
     // other binding collection without writing the same path twice.
@@ -92,11 +97,21 @@ sonarqubeIntegrationsRoutes.post(
   },
 )
 
-const scoped = new Hono<{ Variables: SonarqubeIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/sonarqube-integrations/:integrationId',
+  new Hono<{ Variables: SonarqubeIntegrationVariables }>(),
+)
 
-scoped.use('*', requireSonarqubeIntegration())
-registerBindingAccessRoutes(scoped, 'sonarqubeIntegrations', (c) => c.get('sonarqubeBinding'))
+integrationRouter.use(requireSonarqubeIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.sonarqubeIntegrations.access.list', put: 'teams.sonarqubeIntegrations.access.put' },
+  'sonarqubeIntegrations',
+  (c) => c.get('sonarqubeBinding'),
+)
 
-registerSonarqubeScopedRoutes(scoped)
+registerSonarqubeScopedRoutes(integrationRouter)
 
-sonarqubeIntegrationsRoutes.route('/:integrationId', scoped)
+router.include(integrationRouter)
+
+export const sonarqubeIntegrationsRoutes = router.mount()

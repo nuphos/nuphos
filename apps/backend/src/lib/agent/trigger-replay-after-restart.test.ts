@@ -49,7 +49,6 @@ const persisted: { role: string; parts: unknown[] }[][] = []
 useRedis({ redisEnabled: () => false, withRedis: async () => null })
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
-  signNuphosToken: () => 'test-token',
 })
 
 const cursor = () => ({
@@ -128,7 +127,11 @@ function reattachRestarted() {
   sessionsByConversation.set(`${TEAM}:task`, {
     openabSessionId: 'sess-1',
     reattached: Promise.resolve(true),
-    client: { getSessionExecutionState: async () => ({ state: 'idle' }) },
+    client: {
+      // The prompt reached the agent.
+      reclaimPrompt: async () => false,
+      getSessionExecutionState: async () => ({ state: 'idle' }),
+    },
   } as unknown as TeamSession)
 }
 
@@ -138,7 +141,7 @@ async function fire() {
     conversation,
     'Nightly check',
     'agent.resource',
-    systemSender(`trigger:${TRIGGER}`, 'Nightly check'),
+    systemSender({ kind: 'trigger', triggerId: TRIGGER }, 'Nightly check'),
   )
   const finishReason = await run
 

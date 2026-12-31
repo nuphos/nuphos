@@ -15,9 +15,8 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
     let teamId: String
 
     static func usage(token: String, teamId: String) async throws -> LiveVoiceUsage {
-        var request = makeRequest(token: token, teamId: teamId, path: "voice-usage", method: "GET")
-        request.timeoutInterval = 5
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let request = makeRequest(token: token, teamId: teamId, path: "voice-usage", method: "GET")
+        let (data, response) = try await TeamTextTransport.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             throw LiveVoiceProtocol.parseError(data: data, statusCode: status)
@@ -28,7 +27,7 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
     func startCall(sessionId: String) async throws -> LiveVoiceGrant {
         var request = Self.makeRequest(token: token, teamId: teamId, path: "voice-calls", method: "POST")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["sessionId": sessionId])
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 || status == 201 else {
             throw LiveVoiceProtocol.parseError(data: data, statusCode: status)
@@ -38,7 +37,7 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
 
     func renewCall(callId: String) async throws -> LiveVoiceGrant {
         let request = Self.makeRequest(token: token, teamId: teamId, path: "voice-calls/\(callId)/renew", method: "POST")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 || status == 201 else {
             throw LiveVoiceProtocol.parseError(data: data, statusCode: status)
@@ -48,6 +47,8 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
 
     func endCall(callId: String, usage: [String: Double]?) async {
         var request = Self.makeRequest(token: token, teamId: teamId, path: "voice-calls/\(callId)/end", method: "POST")
+        // A call can always be ended.
+        request.setValue(nil, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = 10
         if let usage, !usage.isEmpty {
             request.httpBody = try? JSONSerialization.data(withJSONObject: ["usage": usage])
@@ -66,6 +67,7 @@ struct LiveVoiceAPI: LiveVoiceAPIClient {
             "nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")",
             forHTTPHeaderField: "x-atlas-client"
         )
+        request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         if method != "GET" {
             request.setValue("application/json", forHTTPHeaderField: "content-type")
         }
@@ -196,6 +198,9 @@ final class URLSessionLiveVoiceTransport: LiveVoiceTransport {
             didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
             reason: Data?
         ) {
+            Logger(subsystem: "ai.nuphos.ios", category: "live-voice").error(
+                "socket closed: \(LiveVoiceProtocol.closeSummary(code: closeCode.rawValue, reason: reason), privacy: .public)"
+            )
             notifyClosed(nil)
         }
 
@@ -291,11 +296,30 @@ final class LiveVoiceSession {
 
     let channelId: String
     let botName: String
+    /// Post ids already visible when the call started; newer posts wait until the call ends.
+    let baselinePostIds: Set<String>
 
     private(set) var phase: Phase = .connecting
     private(set) var isMuted = false
     private(set) var startedAt: Date?
     private(set) var activeRequestText: String?
+
+    /// Separates pre-call history from messages added during an active live voice call.
+    /// Call-period posts stay hidden until the call ends; earlier pages before the baseline stay visible.
+    static func partitionPosts(
+        _ posts: [ChannelPost],
+        baselineIds: Set<String>,
+        callActive: Bool
+    ) -> (visible: [ChannelPost], deferredCount: Int) {
+        guard callActive else { return (posts, 0) }
+        guard !baselineIds.isEmpty else { return ([], posts.count) }
+        guard let lastBaselineIndex = posts.lastIndex(where: { baselineIds.contains($0.id) }) else {
+            return ([], posts.count)
+        }
+        let deferredCount = posts.count - (lastBaselineIndex + 1)
+        guard deferredCount > 0 else { return (posts, 0) }
+        return (Array(posts[...lastBaselineIndex]), deferredCount)
+    }
 
     var isActive: Bool {
         if case .ended = phase { return false }
@@ -338,6 +362,7 @@ final class LiveVoiceSession {
         self.init(
             channelId: channel.channelId,
             botName: channel.title,
+            baselinePostIds: Set(channel.posts.map(\.id)),
             api: LiveVoiceAPI(token: token, teamId: teamId),
             link: ChannelSessionLiveVoiceLink(channel: channel, store: store, botId: botId),
             transport: URLSessionLiveVoiceTransport(),
@@ -365,6 +390,7 @@ final class LiveVoiceSession {
     init(
         channelId: String,
         botName: String,
+        baselinePostIds: Set<String> = [],
         api: LiveVoiceAPIClient,
         link: LiveVoiceChannelLink,
         transport: LiveVoiceTransport = URLSessionLiveVoiceTransport(),
@@ -374,6 +400,7 @@ final class LiveVoiceSession {
     ) {
         self.channelId = channelId
         self.botName = botName
+        self.baselinePostIds = baselinePostIds
         self.api = api
         self.link = link
         self.transport = transport
@@ -766,8 +793,16 @@ private final class PreviewLiveVoiceConnection: LiveVoiceSocketConnection {
                 let frame = #"{"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"\#(silence)"}}]}}}"#
                 self.onMessage(Data(frame.utf8))
             case "thinking":
-                let frame = #"{"toolCall":{"functionCalls":[{"id":"demo-call-1","name":"ask_nuphos","args":{"request":"Check the weekend itinerary"}}]}} "#
+                let frame = #"{"toolCall":{"functionCalls":[{"id":"demo-call-1","name":"ask_nuphos","args":{"request":"Check the weekend itinerary"}}]}}"#
                 self.onMessage(Data(frame.utf8))
+            case "speaking-reply":
+                let toolFrame = #"{"toolCall":{"functionCalls":[{"id":"demo-call-2","name":"ask_nuphos","args":{"request":"What should we pack for Saturday's hike?"}}]}}"#
+                self.onMessage(Data(toolFrame.utf8))
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !self.closed else { return }
+                let silence = Data(count: 960).base64EncodedString()
+                let audioFrame = #"{"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"\#(silence)"}}]}}}"#
+                self.onMessage(Data(audioFrame.utf8))
             default:
                 break
             }

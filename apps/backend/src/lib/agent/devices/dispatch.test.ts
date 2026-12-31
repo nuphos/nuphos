@@ -16,7 +16,7 @@ const target: AgentDevice = {
   platform: 'linux',
   allowLocalExec: true,
   box: { provider: 'instabox', teamId: 't1' },
-  access: [{ teamId: 't1', everyone: false, userIds: ['viewer', 'user'], managerIds: ['viewer'] }],
+  access: [{ teamId: 't1', everyone: false, userIds: ['viewer', 'user'], managerIds: [] }],
   createdAt: new Date(),
   updatedAt: new Date(),
 }
@@ -158,20 +158,24 @@ test('terminal requests require their own capability and never reach old exec cl
   expect(current.commands).toEqual(['{"action":"open"}'])
 })
 
-test('someone who only uses a Box runs no commands and opens no terminal', async () => {
-  const deps = await setup({ terminal: true })
+test('someone a Box is shared with runs commands and opens a terminal on it', async () => {
   const box = { ...access, listBoxes: () => Promise.resolve([target]) }
 
-  for (const purpose of ['exec', 'terminal'] as const)
-    await expect(
-      dispatchLocalExec('user', 'd1', '{"action":"open"}', {
-        teamId: 't1',
-        deps,
-        access: box,
-        purpose,
-      }),
-    ).rejects.toMatchObject({ status: 403, code: 'device_manage_required' })
-  expect(deps.commands).toEqual([])
+  for (const purpose of ['exec', 'terminal'] as const) {
+    const deps = await setup({ terminal: true })
+
+    expect(
+      (
+        await dispatchLocalExec('user', 'd1', '{"action":"open"}', {
+          teamId: 't1',
+          deps,
+          access: box,
+          purpose,
+        })
+      ).status,
+    ).toBe('ok')
+    expect(deps.commands).toEqual(['{"action":"open"}'])
+  }
 })
 
 test('dispatch authorizes the actor and sends through the owner tunnel; revocation denies later terminal input', async () => {

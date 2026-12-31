@@ -80,6 +80,10 @@ Open the address the CLI prints on your laptop or phone (on Nuphos Cloud,
 - On a **self-hosted server**, the approval page signs the terminal in as you
   only (agent tokens are not offered on `/auth/social/device`).
 
+If you have two-factor turned on and haven't confirmed it in the last 10
+minutes, the page asks for a code from your authenticator app or a recovery
+code before it approves.
+
 The CLI finishes signing in by itself. The code expires after 10 minutes and
 works once.
 
@@ -126,10 +130,27 @@ An agent token:
 - can do in that team what you can do, except manage tokens, approve sign-in
   codes, change your account or profile, manage members and roles, change
   billing, manage the team's runtimes and computers, import Bots, change the
-  Vault's devices or items, or answer your questions, tool approvals, and
-  credential choices. Full Access and the connections a Task may use stay
+  Vault's devices or items, sign a runtime in or out, open a runtime's terminal,
+  desktop or browser tabs, change the team key or encryption, or answer your questions, tool approvals,
+  permission requests, and credential choices. Full Access and the connections a Task may use stay
   yours to change too, so a Bot or Task it creates starts without Full
-  Access;
+  Access, and a Bot it creates or a Task it starts over
+  [MCP](/connectors/mcp) starts without your computers and custom MCP servers;
+- can also get the credentials of the connections you may use in that team,
+  whether the team shares them or only you can use them, such as a cloud
+  account; cloud credentials go only to Admins and Editors;
+- cannot share what you own or link a chat account to you: it cannot invite
+  people or Bots into a conversation, change who can see or join one, switch
+  one of your connections between personal and shared with the team, make a
+  Bot public, bring a Bot into a Slack channel or Telegram chat, give teammates
+  use of a computer when it moves a conversation, link or unlink your Slack or
+  Lark account, or start a Slack or Discord install;
+- cannot hand out new access: it cannot open a shell on an AWS, Lightsail or
+  Google Cloud instance, replace an on-prem cluster's relay token, connect or
+  disconnect a Slack, Lark or Discord channel or the team's Slack, Lark or
+  Discord app, or connect or remove your WhatsApp;
+- cannot change these team settings: it cannot turn Bot memory or Instructions
+  on or off, rename or delete the team, or change its allowed email domains;
 - is recorded as the sender of every message it posts, so you can tell what it
   did.
 
@@ -165,6 +186,7 @@ nuphos agent-profile --name "Grok Bot" --avatar bot.png
 ```
 
 The avatar is a PNG, JPEG or WebP file, or an `http(s)` URL to download one from.
+That is the token's own avatar. An agent token cannot set or remove the team's picture.
 
 ### Bot tokens
 
@@ -197,8 +219,6 @@ tokens in the browser at
 kind, team, created, and last used; **Revoke** signs it out immediately;
 browser and desktop sign-ins are not listed).
 
-Changing your password revokes all of them.
-
 ## Run this computer as a runtime
 
 `nuphos agent` turns this machine into a [computer](/concepts) for your team
@@ -226,6 +246,11 @@ machine:
 | Linux with systemd | Installs and starts the user service `nuphos-agent`, which starts again after a crash or a restart |
 | macOS | Installs the LaunchAgent `ai.nuphos.agent`, which starts when you sign in to the Mac |
 | Linux without systemd, such as a container | Runs in the foreground until you stop it |
+
+If the computer is removed from Nuphos, `nuphos agent` stops and its service
+does not restart it: it exits with status 78, or 0 under the LaunchAgent. Run
+`nuphos agent` again to add a signed-in computer back, or join it again with a
+new token.
 
 You'll know it worked when the machine appears under **Settings → Computers**
 in the desktop app. If it does not, read the log the command prints, for
@@ -262,7 +287,7 @@ computer.
 
 | Command | What it does |
 | --- | --- |
-| `nuphos agents [NAME]` | List runtimes. With `NAME`, `--session <id>` moves a Task to it, `--default` makes it the runtime for new Tasks you start from this CLI, and `--login` signs the runtime `NAME` on a computer from Nuphos in to its provider. `NAME` alone is refused |
+| `nuphos agents [NAME]` | List runtimes. With `NAME`, `--session <id>` moves a Task to it, `--default` makes it the runtime for new Tasks you start from this CLI, and `--login` signs the runtime `NAME` on a computer from Nuphos in to its provider (not with an agent token). `NAME` alone is refused |
 | `nuphos bots [NAME]` | List your Bots in the team. `--create` creates a Bot named `NAME`, which runs with Full Access when you are signed in as yourself, and without it when signed in with an agent token; `--avatar` picks its face and `--agent <runtime id or label>` its runtime. `NAME --token` prints a [Bot token](#bot-tokens) |
 | `nuphos agent` | [Run this computer as a runtime](#run-this-computer-as-a-runtime) |
 | `nuphos agent-profile` | Change an agent token's name (`--name`) or avatar (`--avatar`) |
@@ -283,6 +308,12 @@ computer.
 | `nuphos vault team approve <id>` | As an administrator, give a waiting phone or computer the team key, after you check its fingerprint |
 
 In an end-to-end encrypted team, a computer that runs `nuphos agent` without the desktop app can serve the team's turns. Add the computer to your Vault from the desktop app, then have an administrator approve it for the team key. Until then, it refuses the team's turns.
+
+With two-factor authentication on, `nuphos vault approve`,
+`nuphos vault team approve` and `nuphos bots NAME --token` ask for a code from
+your authenticator app or a recovery code if you haven't confirmed it in the last
+10 minutes. This applies when the CLI is signed in through the browser or
+Desktop. Without a terminal to type the code in, the command stops and says so.
 
 **Account and setup**
 
@@ -312,6 +343,7 @@ Add these to any command:
 | `NUPHOS_API_URL` | Your server's address, if your team [runs its own Nuphos server](/developers/self-host) |
 | `NUPHOS_JOIN_TOKEN` | One-time join token for `nuphos agent` |
 | `NUPHOS_NO_UPDATE_CHECK` | Set to `1` to skip the update check on start |
+| `NUPHOS_OPENH264` | Set to `off` so `nuphos agent` never downloads or uses OpenH264 on a Linux computer with a desktop pool, and streams the desktop over WebSocket instead. Otherwise it encodes the screen with OpenH264 Video Codec provided by Cisco Systems, Inc., which it downloads once from Cisco and checks against a fixed SHA-256 |
 
 ## Use the CLI from scripts
 
@@ -332,8 +364,13 @@ Add these to any command:
 - The install script supports macOS and Linux only. There is no Windows build.
 - An agent token cannot create tokens, approve sign-in codes, or manage
   members, roles, billing, runtimes, computers, or Vault devices and items,
-  import Bots, grant Full Access, or answer your questions, tool approvals,
-  and credential choices.
+  sign a runtime in or out, open a runtime's terminal, desktop or browser tabs, change the team key or encryption,
+  import Bots, grant Full Access, switch a connection between personal and
+  shared, or answer your questions, tool approvals, permission requests, and
+  credential choices. It also cannot share what you own, link a chat account to
+  you, open an instance shell, replace an on-prem relay token, connect or
+  disconnect a Slack, Lark or Discord channel or the team's Slack, Lark or
+  Discord app, or connect or remove your WhatsApp.
 - `nuphos vault set` reads values from stdin only. To change who an item is
   shared with, use the desktop app.
 

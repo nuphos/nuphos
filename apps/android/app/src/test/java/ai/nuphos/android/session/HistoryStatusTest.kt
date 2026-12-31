@@ -12,10 +12,10 @@ class HistoryStatusTest {
     @Test fun decodeAndKnownStatusesExpireWithoutInventingUnknown() {
         val row = row()
         assertEquals(4L, HistoryStatus.sequence(row.activitySeq))
-        assertEquals("Running", HistoryStatus.observe(row, 10.0).label(21.999))
+        assertEquals(HistoryStatus.Indicator.Running, HistoryStatus.observe(row, 10.0).label(21.999))
         assertNull(HistoryStatus.observe(row, 10.0).label(22.0))
-        assertEquals("Paused", HistoryStatus.observe(row(phase = "resume_disconnected"), 10.0).label(11.0))
-        assertEquals("Background tools", HistoryStatus.observe(row("idle", "background_tools").copy(activeRun = null), 10.0).label(11.0))
+        assertEquals(HistoryStatus.Indicator.Paused, HistoryStatus.observe(row(phase = "resume_disconnected"), 10.0).label(11.0))
+        assertEquals(HistoryStatus.Indicator.Background, HistoryStatus.observe(row("idle", "background_tools").copy(activeRun = null), 10.0).label(11.0))
         assertNull(HistoryStatus.observe(row("unknown"), 10.0).label(11.0))
         assertFalse(HistoryStatus.unread(row.copy(isOwner = false)))
         assertNull(HistoryStatus.sequence(JsonValue.Number(1.5)))
@@ -24,8 +24,8 @@ class HistoryStatusTest {
     @Test fun activeExecutionOutranksCompetingBackgroundAndUnread() {
         val competing = row(phase = "background_tools")
         assertTrue(HistoryStatus.unread(competing))
-        assertEquals("Running", HistoryStatus.observe(competing, 10.0).label(11.0))
-        assertEquals("Paused", HistoryStatus.observe(row(phase = "resume_disconnected"), 10.0).label(11.0))
+        assertEquals(HistoryStatus.Indicator.Running, HistoryStatus.observe(competing, 10.0).label(11.0))
+        assertEquals(HistoryStatus.Indicator.Paused, HistoryStatus.observe(row(phase = "resume_disconnected"), 10.0).label(11.0))
     }
     @Test fun runtimeOrderingRetainsEpochAndRevisionRules() {
         val current = HistoryStatus.observe(row(), 10.0)

@@ -61,6 +61,8 @@ class VoiceInput(private val services: VoiceServices, private val scope: Corouti
         if (!access.current()) { cancel(); return }
         if (!granted) { cancel(); error = "Allow microphone access for Nuphos in Android Settings to use voice input."; return }
         try {
+            // The microphone takes the audio; a reply read aloud stops first.
+            ai.nuphos.android.readaloud.ReadAloud.stop()
             val recording = services.newTake()
             take = recording
             recording.start()

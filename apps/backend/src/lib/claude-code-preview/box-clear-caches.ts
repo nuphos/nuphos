@@ -26,7 +26,7 @@ export type BoxCacheClearDeps = {
 
 const defaultDeps: BoxCacheClearDeps = {
   device: async (actorId, teamId, deviceId) => {
-    const device = await requireDeviceAccess(actorId, teamId, deviceId, 'manage')
+    const device = await requireDeviceAccess(actorId, teamId, deviceId, 'use')
 
     return { userId: device.userId, deviceId: device.deviceId, box: Boolean(device.box) }
   },

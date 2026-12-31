@@ -169,3 +169,50 @@ export async function getConversationTranscriptForAgent(
     lastAssistantAt: last?.role === 'assistant' ? last.createdAt : null,
   }
 }
+
+/** Whether a person's or a Trigger's message began a turn after `since`. */
+export async function hasUserMessageSince(sessionId: string, since: Date): Promise<boolean> {
+  const message = await agentMessages().findOne(
+    { sessionId, role: 'user', createdAt: { $gt: since } },
+    { projection: { _id: 1 } },
+  )
+
+  return message !== null
+}
+
+/**
+ * Whether the message already ran: it drew a reply, and nothing before the next
+ * user message was cut short. Storing it alone does not say so, since its turn
+ * may have been refused or failed.
+ */
+export async function hasBeenAnswered(
+  sessionId: string,
+  userId: string,
+  messageId: string,
+): Promise<boolean> {
+  const scope = { sessionId, userId }
+  const sent = await agentMessages().findOne({ ...scope, messageId }, { projection: { index: 1 } })
+
+  if (!sent) return false
+  const nextUser = await agentMessages().findOne(
+    { ...scope, role: 'user', index: { $gt: sent.index } },
+    { sort: { index: 1 }, projection: { index: 1 } },
+  )
+  const replies = await agentMessages()
+    .find(
+      {
+        ...scope,
+        role: 'assistant',
+        index: { $gt: sent.index, ...(nextUser ? { $lt: nextUser.index } : {}) },
+      },
+      { projection: { parts: 1, turnOrigin: 1 } },
+    )
+    .toArray()
+  const cutShort = replies.some((reply) =>
+    reply.parts.some((part) => (part as { type?: unknown } | null)?.type === 'turn-interrupted'),
+  )
+
+  // Background output answers nothing, but a failure it reports still counts:
+  // a replica that adopted the turn saves the rest of it that way.
+  return !cutShort && replies.some((reply) => reply.turnOrigin !== 'autonomous')
+}

@@ -100,7 +100,7 @@ export type FileTransferGroup = {
   archiveEntryCount?: number
 }
 
-export type ManagedConnectorId = 'monid'
+export type ManagedConnectorId = 'monid' | 'google-meet'
 
 export type ManagedConnectorStatus = 'included' | 'exhausted' | 'not_included' | 'not_configured'
 
@@ -112,11 +112,54 @@ export type ManagedConnectorUsage = {
   resetsAt: string
 }
 
-export type ManagedConnectorView = {
-  id: ManagedConnectorId
+export type MeetingMinutesUsage = {
+  period: string
+  usedMinutes: number
+  includedMinutes?: number
+  resetsAt: string
+}
+
+export type MonidManagedConnectorView = {
+  id: 'monid'
   name: string
   status: ManagedConnectorStatus
   usage?: ManagedConnectorUsage
+}
+
+export type GoogleMeetManagedConnectorView = {
+  id: 'google-meet'
+  name: string
+  status: ManagedConnectorStatus
+  meetingUsage?: MeetingMinutesUsage
+}
+
+export type ManagedConnectorView = MonidManagedConnectorView | GoogleMeetManagedConnectorView
+
+export type GoogleMeetCalendarAccountOption = {
+  id: string
+  login: string
+  supportsAutoJoin: boolean
+  reconnectRequired: boolean
+}
+
+export type GoogleMeetBotOption = {
+  sessionId: string
+  title: string
+  avatar?: string
+  avatarBackground?: string
+}
+
+export type GoogleMeetAutoJoinState = {
+  configured: boolean
+  triggersConfigured: boolean
+  canManage: boolean
+  calendarAccounts: GoogleMeetCalendarAccountOption[]
+  bots: GoogleMeetBotOption[]
+  enabled: boolean
+  botSessionId: string | null
+  credentialId: string | null
+  triggerId: string | null
+  pausedReason: string | null
 }
 
 // Aggregated connector inventory returned by GET /teams/:id/connectors — every
@@ -162,6 +205,7 @@ export type TeamConnectorsBundle = {
   supabase?: SupabaseIntegration[]
   vercel?: VercelIntegration[]
   canva?: CanvaIntegration[]
+  monid?: MonidIntegration[]
   discord?: DiscordConnection
   slack: {
     installation: SlackInstallation | null
@@ -172,6 +216,14 @@ export type TeamConnectorsBundle = {
   }
   lark: { installation: LarkInstallation | null }
   managedConnectors?: ManagedConnectorView[]
+}
+
+export type MonidIntegration = {
+  id: string
+  label: string
+  vaultOwnerUserId: string
+  vaultItemName: string
+  createdAt: string
 }
 
 export type SlackLinkedChannelsSummary = {

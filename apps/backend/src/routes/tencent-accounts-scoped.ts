@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { canSeeBinding } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { tencentHandleFor } from '@/lib/byos/handles'
 import { listTkeClusters, generateTkeKubeconfig, tencentBootstrapRegion } from '@/lib/byos/tencent'
 import { listCvmInstances } from '@/lib/byos/tencent-cvm'
@@ -13,6 +14,7 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { TencentAccountBinding } from '@/models'
@@ -41,7 +43,7 @@ function requireTencentAccount(): MiddlewareHandler<{ Variables: TencentAccountV
     )
     const binding = (doc?.tencentAccounts ?? []).find((b) => b.id.equals(accountId))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(404, 'tencent_account_not_found', 'Tencent account binding not found')
     }
     c.set('tencentBinding', binding)
@@ -49,14 +51,22 @@ function requireTencentAccount(): MiddlewareHandler<{ Variables: TencentAccountV
   }
 }
 
-export const tencentAccountScoped = new Hono<{ Variables: TencentAccountVariables }>()
+export const tencentAccountRouter = createRouter(
+  '/teams/:teamId/tencent-accounts/:accountId',
+  new Hono<{ Variables: TencentAccountVariables }>(),
+)
 
-tencentAccountScoped.use('*', requireTencentAccount())
+tencentAccountRouter.use(requireTencentAccount())
 
-registerBindingAccessRoutes(tencentAccountScoped, 'tencentAccounts', (c) => c.get('tencentBinding'))
+handleBindingAccess(
+  tencentAccountRouter,
+  { get: 'teams.tencentAccounts.access.list', put: 'teams.tencentAccounts.access.put' },
+  'tencentAccounts',
+  (c) => c.get('tencentBinding'),
+)
 
-tencentAccountScoped.delete(
-  '/',
+tencentAccountRouter.handle(
+  'teams.tencentAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('tencentBinding'),
   async (c) => {
@@ -70,14 +80,14 @@ tencentAccountScoped.delete(
 )
 
 // Below: any team member with allow-list access to this binding.
-tencentAccountScoped.use('*', async (c, next) => {
+tencentAccountRouter.use(async (c, next) => {
   if (!canRequestUseBinding(c, c.get('tencentBinding').access)) {
     throw new AppError(403, 'forbidden', 'You do not have access to this Tencent binding')
   }
   await next()
 })
 
-tencentAccountScoped.get('/', (c) => {
+tencentAccountRouter.handle('teams.tencentAccounts.get', (c) => {
   const b = c.get('tencentBinding')
 
   return c.json({
@@ -92,8 +102,8 @@ tencentAccountScoped.get('/', (c) => {
 // gated by the binding's member allow-list above. Assumes the role fresh; the
 // token accompanies the temporary secretId/secretKey. `defaultRegion` lets the
 // CLI setup pick a region the credentials authenticate against.
-tencentAccountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-tencentAccountScoped.get('/credentials', async (c) => {
+tencentAccountRouter.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+tencentAccountRouter.handle('teams.tencentCredentials.get', async (c) => {
   const handle = await tencentHandleFor(c.get('tencentBinding'), c.get('teamId'))
 
   // Reusable secret — never cache in clients or intermediaries.
@@ -108,7 +118,7 @@ tencentAccountScoped.get('/credentials', async (c) => {
   })
 })
 
-tencentAccountScoped.get('/clusters', async (c) => {
+tencentAccountRouter.handle('teams.tencentClusters.list', async (c) => {
   const result = await listTkeClusters(
     await tencentHandleFor(c.get('tencentBinding'), c.get('teamId')),
   )
@@ -117,7 +127,7 @@ tencentAccountScoped.get('/clusters', async (c) => {
 })
 
 // CVM (Cloud Virtual Machine) servers — read-only list, mirroring AWS EC2.
-tencentAccountScoped.get('/cvm-instances', async (c) => {
+tencentAccountRouter.handle('teams.tencentAccounts.cvmInstances.list', async (c) => {
   const result = await listCvmInstances(
     await tencentHandleFor(c.get('tencentBinding'), c.get('teamId')),
   )
@@ -126,11 +136,11 @@ tencentAccountScoped.get('/cvm-instances', async (c) => {
 })
 
 // `:clusterId` is the TKE cluster id (cls-xxxx).
-tencentAccountScoped.use(
+tencentAccountRouter.use(
   '/clusters/:clusterId/kubeconfig',
   requireTeamRole('ADMINISTRATOR', 'EDITOR'),
 )
-tencentAccountScoped.get('/clusters/:clusterId/kubeconfig', async (c) => {
+tencentAccountRouter.handle('teams.tencentAccounts.clusters.kubeconfig.list', async (c) => {
   const clusterId = c.req.param('clusterId')
   const handle = await tencentHandleFor(c.get('tencentBinding'), c.get('teamId'))
   let region = c.req.query('region') || undefined

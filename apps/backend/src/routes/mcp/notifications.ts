@@ -4,12 +4,13 @@ import { streamSSE } from 'hono/streaming'
 
 import { getConversationBySessionId, getReadableConversation } from '@/lib/agent/db'
 import { fail } from '@/lib/mcp/protocol'
+import { isConnectionLive } from '@/lib/oauth/connections'
 import { logError } from '@/lib/observability'
 import { inBotScope } from '@/routes/mcp/bot-scope'
 import { nuphosCheck } from '@/routes/mcp/check'
 import { admitMcpSubscription } from '@/routes/mcp/subscription-limit'
 
-import type { AuthVariables } from '@/middleware/auth'
+import type { McpVariables } from '@/routes/mcp/types'
 import type { Context } from 'hono'
 
 /** A resumable current-state notification, rebuilt from stored answers and Task reports. */
@@ -47,7 +48,7 @@ export async function sessionNotification(sessionId: string, userId: string) {
   return { id, notification: { jsonrpc: '2.0', method: 'notifications/nuphos/session', params } }
 }
 
-export async function subscribeMcpSession(c: Context<{ Variables: AuthVariables }>) {
+export async function subscribeMcpSession(c: Context<{ Variables: McpVariables }>) {
   const sessionId = c.req.query('session_id')?.trim()
   const after = c.req.header('Last-Event-ID')
 
@@ -57,6 +58,7 @@ export async function subscribeMcpSession(c: Context<{ Variables: AuthVariables 
   if (after && !/^[a-f0-9]{64}$/.test(after))
     return c.json(fail(null, -32602, 'Invalid Last-Event-ID.'), 400)
   const userId = c.get('userId')
+  const grant = c.get('mcpGrant')
   const botSessionId = c.get('cliToken')?.botSessionId
 
   if (botSessionId && !inBotScope(botSessionId, await getConversationBySessionId(sessionId)))
@@ -118,7 +120,11 @@ export async function subscribeMcpSession(c: Context<{ Variables: AuthVariables 
         }
         await stream.sleep(1000)
         if (stream.aborted) return
-        current = await sessionNotification(sessionId, userId)
+        // Disconnecting the tool ends its open streams too.
+        current =
+          grant && !(await isConnectionLive(grant, false))
+            ? null
+            : await sessionNotification(sessionId, userId)
         if (stream.aborted) return
         await stream.write(': keepalive\n\n')
       }

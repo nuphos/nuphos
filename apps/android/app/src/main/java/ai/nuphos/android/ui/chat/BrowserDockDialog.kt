@@ -1,5 +1,13 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosTapIcon
+import ai.nuphos.android.ui.components.NuphosLoading
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosCloseButton
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -255,7 +263,7 @@ internal fun BrowserDockDialog(
 
     val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val card = if (light) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh
-    ModalBottomSheet(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = if (light) Color(0xFFF2F0ED) else MaterialTheme.colorScheme.surfaceContainer,
@@ -263,18 +271,17 @@ internal fun BrowserDockDialog(
     ) {
         Column(
             Modifier.fillMaxWidth().fillMaxHeight(0.94f).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.chat_dock_browser_tabs), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.shell_close), Modifier.size(14.dp))
-                }
-            }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            NuphosSheetHeader(
+                title = stringResource(R.string.chat_dock_browser_tabs),
+                modifier = Modifier.outsetHorizontally(16.dp),
+                actions = { ai.nuphos.android.ui.components.NuphosSheetTextAction(stringResource(R.string.done), ai.nuphos.android.ui.components.rememberAnimatedDismiss(onClose), Modifier.testTag("dock-done"), emphasized = true) },
+            )
+            if (busy) NuphosLoading(Modifier.fillMaxWidth())
             if (error) {
-                TextButton(enabled = !busy, onClick = { scope.launch { runAction { refresh() } } }) {
+                NuphosTextButton(enabled = !busy, onClick = { scope.launch { runAction { refresh() } } }) {
                     Text(stringResource(R.string.shell_retry))
                 }
             }
@@ -299,14 +306,14 @@ internal fun BrowserDockDialog(
                                     style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            IconButton(enabled = !busy, modifier = Modifier.size(28.dp), onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } }) {
+                            NuphosTapIcon(enabled = !busy, modifier = Modifier.size(28.dp), onClick = { scope.launch { runAction { request("DELETE", tab.id); refresh() } } }) {
                                 Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.chat_dock_close_tab), Modifier.size(12.dp))
                             }
                         }
                     }
                 }
                 Surface(shape = RoundedCornerShape(percent = 50), color = card) {
-                    IconButton(onClick = { addressFocus.requestFocus() }, modifier = Modifier.size(40.dp)) {
+                    NuphosTapIcon(onClick = { addressFocus.requestFocus() }, modifier = Modifier.size(40.dp)) {
                         Icon(painterResource(R.drawable.dock_lucide_plus), stringResource(R.string.chat_dock_new_tab), Modifier.size(16.dp))
                     }
                 }

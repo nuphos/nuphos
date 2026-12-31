@@ -12,7 +12,7 @@ import type { AgentConversation } from './shared'
  */
 export function isShareable(conversation: AgentConversation): boolean {
   return conversation.kind === 'channel'
-    ? !isBotChat(conversation)
+    ? !conversation.external && !isBotChat(conversation)
     : !isBot(conversation) &&
         !openedByAgent({ ...conversation.metadata, parentSessionId: conversation.parentSessionId })
 }

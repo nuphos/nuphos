@@ -1,27 +1,31 @@
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import { tencentConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendCheckedBinding } from '@/lib/byos/environment-bindings'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { verifyTencentRole, tencentOidcInfo } from '@/lib/byos/tencent'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
-import { assertMayBindRole, canRequestUseBinding, requireTeamRole } from '@/middleware/auth'
+import { assertMayBindRole, isPrivateToAnother, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
-import { tencentAccountScoped } from '@/routes/tencent-accounts-scoped'
+import { createRouter } from '@/routes/registry/router'
+import { tencentAccountRouter } from '@/routes/tencent-accounts-scoped'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { TencentAccountBinding } from '@/models'
 
-export const tencentAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/tencent-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // OIDC federation details the customer needs to register Nuphos as a CAM OIDC
 // identity provider and pin their role's trust policy: issuer URL, audience
 // (client id), and this team's subject claim. Team-scoped; safe to expose.
-tencentAccountsRoutes.get('/oidc-info', (c) => {
+router.handle('teams.tencentAccounts.oidcInfo.list', (c) => {
   return c.json(tencentOidcInfo(c.get('teamId')))
 })
 
@@ -31,20 +35,15 @@ export function tencentAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const all = bindings ?? []
-  const visibleBindings = isAdmin
-    ? all
-    : all.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(all, userId)
 
-  return visibleBindings.map((b) => ({
+  return seen.map((b) => ({
     accountId: b.id.toHexString(),
     label: b.label,
     site: b.site ?? 'china',
     roleArn: b.roleArn,
-    // The ACL (allow list + updatedAt/updatedBy) is admin-only metadata —
-    // /access is admin-gated, so don't leak it to members in the list.
-    ...(isAdmin ? { access: accessView(b.access) } : {}),
+    access: accessView(b.access),
     // Admins pass the member-access gate regardless of the allow-list, so
     // report canUse accordingly (matches the scoped route's gate).
     canUse: canUseBinding(b.access, userId, teamRole),
@@ -52,7 +51,7 @@ export function tencentAccountsView(
   }))
 }
 
-tencentAccountsRoutes.get('/', async (c) => {
+router.handle('teams.tencentAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -64,8 +63,8 @@ tencentAccountsRoutes.get('/', async (c) => {
   })
 })
 
-tencentAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.tencentAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', tencentConnectorSchema),
   async (c) => {
@@ -85,7 +84,7 @@ tencentAccountsRoutes.post(
       const heldById = bindings.some(
         (binding) =>
           /uin\/(\d+):role\//.exec(binding.roleArn)?.[1] === uin &&
-          !canRequestUseBinding(c, binding.access),
+          isPrivateToAnother(c, binding.access),
       )
 
       if (heldById) {
@@ -128,4 +127,6 @@ tencentAccountsRoutes.post(
   },
 )
 
-tencentAccountsRoutes.route('/:accountId', tencentAccountScoped)
+router.include(tencentAccountRouter)
+
+export const tencentAccountsRoutes = router.mount()

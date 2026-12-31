@@ -1,6 +1,6 @@
 import type { AgentProvider } from '../../../types/runtime'
 
-import { AGENT_PHASE_LABELS } from './agentPhase'
+import { AGENT_PHASE_LABELS } from './agentPhase.ts'
 
 import type { AgentPhase } from './agentPhase'
 import type { Part } from './parts'
@@ -83,6 +83,8 @@ export function getToolInputDescription(input: unknown): string | null {
 export type AgentSetupRequiredInfo = {
   message: string
   reason?: 'reauthentication'
+  /** Where a lapsed plan is renewed, named in `message`. */
+  renewUrl?: string
 }
 
 export type Tab = {
@@ -198,6 +200,8 @@ export type QueuedMessage = {
   filePaths: string[]
   steering?: boolean
   turnKind?: Message['turnKind']
+  /** `text` is why it could not be opened, so it is never sent or put in the composer. */
+  unreadable?: boolean
   /** Why it was not sent: the server never held it, so it waits here to be sent again. */
   failed?: string
 }

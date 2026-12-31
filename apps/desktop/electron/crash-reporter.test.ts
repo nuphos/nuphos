@@ -16,6 +16,8 @@ type StartOptions = {
 }
 
 const noop = () => {}
+// Reports go one at a time, so tests let each finish before the next change.
+const settle = () => new Promise((resolve) => setImmediate(resolve))
 const userData = mkdtempSync(path.join(tmpdir(), 'crash-reporter-'))
 const settingFile = path.join(userData, 'diagnostics.json')
 let uploads = false
@@ -23,6 +25,7 @@ let started: StartOptions | undefined
 let launchSteps: string[] = []
 let analytics: boolean[] = []
 let broadcasts: unknown[][] = []
+let exceptions: { error: unknown; properties?: Record<string, unknown> }[] = []
 const syncHandlers = new Map<string, (event: { returnValue?: unknown }) => void>()
 const CLOUD = 'https://api.nuphos.ai'
 const SELF_HOSTED = 'https://api.example.test'
@@ -58,7 +61,7 @@ before(async () => {
   process.env.NUPHOS_API_URL = SELF_HOSTED
   mock.module('electron', {
     namedExports: {
-      app: { getPath: () => userData },
+      app: { getPath: () => userData, getVersion: () => '9.8.7' },
       BrowserWindow: {
         getAllWindows: () => [
           { webContents: { send: (...args: unknown[]) => broadcasts.push(args) } },
@@ -84,7 +87,8 @@ before(async () => {
   })
   mock.module('./analytics.ts', {
     namedExports: {
-      captureMainException: noop,
+      captureMainException: (error: unknown, properties?: Record<string, unknown>) =>
+        exceptions.push({ error, properties }),
       setMainAnalyticsEnabled: (on: boolean) => analytics.push(on),
     },
   })
@@ -105,6 +109,7 @@ beforeEach(() => {
   processes = ''
   analytics = []
   broadcasts = []
+  exceptions = []
   extra.clear()
 })
 
@@ -242,4 +247,137 @@ test('a launch ends the Crashpad handlers a quit Nuphos left running before star
   }
 
   assert.deepEqual(launchSteps, ['kill 501', 'kill 1204', 'start'])
+})
+
+test('an unhandled rejection is reported with the app version', async () => {
+  const existing = new Set(process.listeners('unhandledRejection'))
+  const errorMock = mock.method(console, 'error', noop)
+
+  await launch()
+
+  const added = process.listeners('unhandledRejection').filter((l) => !existing.has(l))
+  const reason = new Error('Cannot update while running on a read-only volume.')
+
+  assert.equal(added.length, 1)
+  added[0]?.(reason, Promise.resolve())
+  errorMock.mock.restore()
+  for (const listener of added) process.off('unhandledRejection', listener)
+
+  assert.deepEqual(exceptions, [
+    { error: reason, properties: { kind: 'unhandled_rejection', current_version: '9.8.7' } },
+  ])
+})
+
+test('the backend learns an explicit usage data choice on sign-in and on every change', async (t) => {
+  const { authSession } = await import('./auth-session.ts')
+  const calls: { url: string; auth: string | undefined; body: unknown }[] = []
+
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    calls.push({
+      url,
+      auth: (init.headers as Record<string, string>).Authorization,
+      body: JSON.parse(String(init.body)),
+    })
+
+    return new Response('{}')
+  })
+  const sent = () => {
+    const unique = [...new Set(calls.map((call) => JSON.stringify(call)))]
+
+    calls.length = 0
+
+    return unique.map((call) => JSON.parse(call) as (typeof calls)[number])
+  }
+  const expected = (send: boolean) => [
+    {
+      url: `${SELF_HOSTED}/auth/usage-data`,
+      auth: 'Bearer token-1',
+      body: { deviceId: 'hardware-uuid-1234', send },
+    },
+  ]
+
+  // Never touched: nothing is reported.
+  const { setSendDiagnostics } = await launch()
+
+  authSession.set('token-0', 'user-0')
+  assert.deepEqual(sent(), [])
+  authSession.set(null, null)
+
+  // Turned off before this version: reported at the next sign-in, which includes each launch.
+  writeFileSync(settingFile, JSON.stringify({ send: false }))
+  authSession.set('token-1', 'user-1')
+  await settle()
+  assert.deepEqual(sent(), expected(false))
+
+  setSendDiagnostics(true)
+  await settle()
+  assert.deepEqual(sent(), expected(true))
+  setSendDiagnostics(false)
+  await settle()
+  assert.deepEqual(sent(), expected(false))
+
+  authSession.set(null, null)
+  assert.deepEqual(sent(), [])
+})
+
+test('a slow first report cannot overwrite a newer choice', async (t) => {
+  const { authSession } = await import('./auth-session.ts')
+  const { setSendDiagnostics } = await launch()
+  let release = noop
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let requests = 0
+  let applied: boolean | undefined
+
+  authSession.set(null, null)
+  rmSync(settingFile, { force: true })
+  authSession.set('token-1', 'user-1')
+  // Every earlier launch listens too; let theirs finish while there is no choice to send.
+  await settle()
+  // The backend keeps whichever choice it handles last; the first one is slow.
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    requests += 1
+    if (requests === 1) await held
+    applied = (JSON.parse(String(init.body)) as { send: boolean }).send
+
+    return new Response('{}')
+  })
+
+  setSendDiagnostics(true)
+  setSendDiagnostics(false)
+  await settle()
+  release()
+  await settle()
+  await settle()
+  assert.equal(applied, false)
+  authSession.set(null, null)
+})
+
+test('a report that could not be delivered is sent again', async (t) => {
+  const { authSession } = await import('./auth-session.ts')
+  const { setSendDiagnostics } = await launch()
+  let requests = 0
+
+  authSession.set(null, null)
+  rmSync(settingFile, { force: true })
+  authSession.set('token-1', 'user-1')
+  // Every earlier launch listens too; let theirs finish while there is no choice to send.
+  await settle()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.method(console, 'warn', noop)
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests += 1
+    if (requests === 1) throw new Error('offline')
+
+    return new Response('{}')
+  })
+
+  setSendDiagnostics(false)
+  await settle()
+  assert.equal(requests, 1)
+  t.mock.timers.tick(60_000)
+  await settle()
+  assert.equal(requests, 2)
+  authSession.set(null, null)
 })

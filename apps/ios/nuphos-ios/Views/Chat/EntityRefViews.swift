@@ -9,7 +9,7 @@ extension ResolvedEntity.Tone {
         case .quiet: Theme.muted
         case .attention: Theme.attention
         case .success: Theme.success
-        case .warning: Theme.paused
+        case .warning: Theme.warning
         }
     }
 }
@@ -32,7 +32,7 @@ private struct EntityGlyph: View {
             }
         case .trigger:
             if entity.status == "paused" {
-                LucideIcon("pause", size: size).foregroundStyle(Theme.paused)
+                LucideIcon("pause", size: size).foregroundStyle(Theme.warning)
             } else {
                 LucideIcon("clock", size: size).foregroundStyle(Theme.body)
             }
@@ -66,7 +66,7 @@ private struct EntityLead: View {
     private var tint: Color {
         switch entity.status {
         case "pending": Theme.attention.opacity(0.1)
-        case "paused": Theme.paused.opacity(0.1)
+        case "paused": Theme.warning.opacity(0.1)
         default: Theme.sunken
         }
     }
@@ -314,8 +314,10 @@ struct EntitySheet: View {
     /// Opens the Task the object belongs to.
     let onOpenTask: (String) -> Void
 
+    @State private var decision: InboxRound?
     @State private var questions: OpenQuestions
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     init(entity: ResolvedEntity, token: String, teamId: String, onOpenTask: @escaping (String) -> Void) {
         self.entity = entity
@@ -329,25 +331,25 @@ struct EntitySheet: View {
     }
 
     var body: some View {
+        Group {
+            if let decision {
+                InboxRoundSheet(inbox: questions, round: decision, openSource: { onOpenTask($0.sessionId) },
+                                inInbox: false, open: open(link:))
+            } else {
+                object.presentationDetents([.medium, .large])
+            }
+        }
+        .task {
+            guard entity.kind == .decision, entity.status == "pending", let session else { return }
+            await questions.refresh { BotQuestions.open(rows: $0.filter { $0.sessionId == session }) }
+            if let question { decision = InboxRound(only: question) }
+        }
+    }
+
+    private var object: some View {
         NavigationStack {
             ScrollView {
-                Group {
-                    if let question {
-                        BotQuestionCard(
-                            question: question, showsFrom: false, onOpen: openTask, teamId: questions.teamId, questions: questions,
-                            onAnswer: { answer in
-                                Task { await questions.answer(question, with: answer) }
-                                dismiss()
-                            },
-                            onDismiss: {
-                                Task { await questions.dismiss(question) }
-                                dismiss()
-                            })
-                    } else {
-                        EntityRow(entity: entity).raisedCard(cornerRadius: Theme.Radius.card)
-                    }
-                }
-                .padding(16)
+                EntityRow(entity: entity).raisedCard(cornerRadius: Theme.Radius.card).padding(16)
             }
             .navigationTitle(entity.kind == .todo ? "Todo" : "Inbox")
             .navigationBarTitleDisplayMode(.inline)
@@ -358,15 +360,17 @@ struct EntitySheet: View {
                 }
             }
         }
-        .task {
-            guard entity.kind == .decision, entity.status == "pending", let session else { return }
-            await questions.refresh { BotQuestions.open(rows: $0.filter { $0.sessionId == session }) }
-        }
     }
 
     private func openTask() {
         guard let session else { return }
         dismiss()
         onOpenTask(session)
+    }
+
+    /// Nuphos pages open in the app, as a conversation's links do, with the sheet closed over them;
+    /// anything else leaves.
+    private func open(link url: URL) {
+        if PushNotifications.shared.open(url) { dismiss() } else { openURL(url) }
     }
 }

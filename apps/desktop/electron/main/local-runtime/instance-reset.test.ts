@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 
 import { readInstances } from './agent-instances.ts'
@@ -24,17 +25,15 @@ function setup(t: { after: (fn: () => void) => void }) {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const events: string[] = []
   const removedCredentials: string[] = []
-  // An OpenCode 2.x whose `auth list` answers what `connections` holds, and a stop that waits
-  // when held.
+  // An OpenCode 2.x whose server refuses every removal, and a stop that waits when held.
   const bin = path.join(root, 'bin')
-  const connections = path.join(root, 'connections')
+  const server = `require('node:http').createServer((q, r) => r.writeHead(500).end()).listen(0, '127.0.0.1', function () { console.log(JSON.stringify({ url: 'http://127.0.0.1:' + this.address().port })) })`
   let held: Promise<void> | undefined
 
   mkdirSync(bin)
-  writeFileSync(connections, '[]')
   writeFileSync(
     path.join(bin, 'opencode'),
-    `#!/bin/sh\nif [ "$1 $2" = "auth list" ]; then cat '${connections}'; exit 0; fi\nexit 1\n`,
+    `#!/bin/sh\nif [ "$1" = auth ]; then echo '[]'; exit 0; fi\nexec '${process.execPath}' -e "${server}"\n`,
     { mode: 0o700 },
   )
   const deps = {
@@ -114,7 +113,7 @@ function setup(t: { after: (fn: () => void) => void }) {
     held = until
   }
 
-  return { root, instances, events, removedCredentials, dirOf, write, connections, hold }
+  return { root, instances, events, removedCredentials, dirOf, write, hold }
 }
 
 /** Created and signed in, as the backend leaves an added agent once its sign-in finished. */
@@ -193,13 +192,19 @@ test(
   { skip: process.platform === 'win32' },
   async (t) => {
     const context = setup(t)
-    const { instances, events, dirOf, connections } = context
+    const { instances, events, dirOf } = context
 
     await instances.load('alice')
     const agent = await signedIn(context, 'opencode')
+    const home = path.join(dirOf(agent.instanceId), 'opencode-home')
+    // OpenCode 2.x keeps its logins in a database, which no file deletion reaches.
+    const db = new DatabaseSync(path.join(home, '.local', 'share', 'opencode', 'opencode.db'))
 
-    // OpenCode 2.x keeps provider credentials in its database, which no file deletion reaches.
-    writeFileSync(connections, JSON.stringify([{ id: 'openai', connections: [{ type: 'env' }] }]))
+    db.exec(
+      "create table credential (id text, integration_id text); insert into credential values ('cred_a', 'openai')",
+    )
+    db.close()
+
     await assert.rejects(
       instances.request({ method: 'reset', instanceId: agent.instanceId }, 'alice'),
       /OpenCode still holds provider credentials/,

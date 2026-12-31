@@ -1,10 +1,9 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import type { TeamAuthVariables, GithubInstallationVariables } from '@/middleware/auth'
-
 import { sessionTrailer } from '@/lib/agent/github-pull-autobind'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { visibleBindings } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { findGithubInstallation } from '@/lib/byos/account'
 import {
   GithubApiError,
@@ -21,6 +20,7 @@ import { AppError } from '@/lib/errors'
 import { getNuphosUserById } from '@/lib/identity'
 import { parseObjectId } from '@/lib/objectid'
 import { personalCredentialSubjectFor, personalGithubToken } from '@/lib/personal-credentials'
+import { handOut } from '@/lib/personal-credentials/held'
 import { zv } from '@/lib/validate'
 import {
   disconnectBinding,
@@ -32,16 +32,22 @@ import {
 import { teamByosBindings } from '@/models'
 import { registerGithubRepoDataRoutes } from '@/routes/github-installations/repo-data'
 import { handleGithubError, publicView } from '@/routes/github-installations/shared'
+import { createRouter } from '@/routes/registry/router'
+
+import type { TeamAuthVariables, GithubInstallationVariables } from '@/middleware/auth'
 
 export { publicView } from '@/routes/github-installations/shared'
 
-export const githubInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/github-installations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 const bindSchema = z.object({
   installationId: z.number().int().positive(),
 })
 
-githubInstallationsRoutes.get('/', async (c) => {
+router.handle('teams.githubInstallations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -49,12 +55,12 @@ githubInstallationsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    installations: (doc?.githubInstallations ?? []).map(publicView),
+    installations: visibleBindings(doc?.githubInstallations, c.get('userId')).map(publicView),
   })
 })
 
 // The trailer a session puts on its commits so its PR is linked to it when opened.
-githubInstallationsRoutes.get('/session-trailer', (c) => {
+router.handle('teams.githubInstallations.sessionTrailer.list', (c) => {
   const bearer = c.req.header('Authorization')?.slice('Bearer '.length)
   const sessionId = bearer ? verifyPreviewMcpToken(bearer)?.sid : undefined
   const repository = c.req.query('repository') ?? ''
@@ -67,41 +73,45 @@ githubInstallationsRoutes.get('/session-trailer', (c) => {
   return c.json({ trailer: sessionId ? sessionTrailer(sessionId, repository, branch) : null })
 })
 
-githubInstallationsRoutes.get('/install-url', requireTeamRole('ADMINISTRATOR'), (c) => {
-  const slug = getGithubAppSlug()
-  const state = c.req.query('state')
-  const share = c.req.query('shareMode')
-    ? bindingShareSchema.safeParse({
-        mode: c.req.query('shareMode'),
-        memberIds: c.req.query('shareMemberIds')?.split(',').filter(Boolean),
-      })
-    : null
+router.handle(
+  'teams.githubInstallations.installUrl.list',
+  requireTeamRole('ADMINISTRATOR'),
+  (c) => {
+    const slug = getGithubAppSlug()
+    const state = c.req.query('state')
+    const share = c.req.query('shareMode')
+      ? bindingShareSchema.safeParse({
+          mode: c.req.query('shareMode'),
+          memberIds: c.req.query('shareMemberIds')?.split(',').filter(Boolean),
+        })
+      : null
 
-  if (share && !share.success) throw new AppError(400, 'invalid_share', 'shareMode is not valid')
-  const url = githubInstallStartUrl(
-    signInstallFlowState({
-      t: c.get('teamId'),
-      u: c.get('userId'),
-      ...(state ? { s: state } : {}),
-      ...(share?.data ? { sh: bindingShareOf(share.data, c) } : {}),
-    }),
-  )
-
-  if (!slug || !url) {
-    throw new AppError(
-      503,
-      'github_app_not_configured',
-      'GitHub App is not configured (set GITHUB_APP_SLUG and NUPHOS_PUBLIC_BACKEND_URL)',
+    if (share && !share.success) throw new AppError(400, 'invalid_share', 'shareMode is not valid')
+    const url = githubInstallStartUrl(
+      signInstallFlowState({
+        t: c.get('teamId'),
+        u: c.get('userId'),
+        ...(state ? { s: state } : {}),
+        ...(share?.data ? { sh: bindingShareOf(share.data, c) } : {}),
+      }),
     )
-  }
 
-  return c.json({ url, appSlug: slug })
-})
+    if (!slug || !url) {
+      throw new AppError(
+        503,
+        'github_app_not_configured',
+        'GitHub App is not configured (set GITHUB_APP_SLUG and NUPHOS_PUBLIC_BACKEND_URL)',
+      )
+    }
+
+    return c.json({ url, appSlug: slug })
+  },
+)
 
 // The GitHub setup callback binds after verifying the installer; this only
 // confirms the result to clients that finish the flow by calling it.
-githubInstallationsRoutes.post(
-  '/',
+router.handle(
+  'teams.githubInstallations.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -123,12 +133,15 @@ githubInstallationsRoutes.post(
   },
 )
 
-const installationScoped = new Hono<{ Variables: GithubInstallationVariables }>()
+const installationRouter = createRouter(
+  '/teams/:teamId/github-installations/:installationId',
+  new Hono<{ Variables: GithubInstallationVariables }>(),
+)
 
-installationScoped.use('*', requireGithubInstallation())
+installationRouter.use(requireGithubInstallation())
 
-installationScoped.delete(
-  '/',
+installationRouter.handle(
+  'teams.githubInstallations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('githubBinding'),
   async (c) => {
@@ -142,15 +155,18 @@ installationScoped.delete(
   },
 )
 
-registerBindingAccessRoutes(installationScoped, 'githubInstallations', (c) =>
-  c.get('githubBinding'),
+handleBindingAccess(
+  installationRouter,
+  { get: 'teams.githubInstallations.access.list', put: 'teams.githubInstallations.access.put' },
+  'githubInstallations',
+  (c) => c.get('githubBinding'),
 )
 
 // Registered after the admin routes above, so it guards only the routes below,
 // which all act with an installation token.
-installationScoped.use('*', requireGithubMemberAccess())
+installationRouter.use(requireGithubMemberAccess())
 
-installationScoped.get('/', async (c) => {
+installationRouter.handle('teams.githubInstallations.get', async (c) => {
   const installationId = c.get('githubInstallationId')
   const accountLogin = c.get('githubAccountLogin')
   const accountType = c.get('githubAccountType')
@@ -182,7 +198,7 @@ installationScoped.get('/', async (c) => {
   })
 })
 
-installationScoped.get('/repositories', async (c) => {
+installationRouter.handle('teams.githubInstallations.repositories.list', async (c) => {
   const installationId = c.get('githubInstallationId')
 
   try {
@@ -194,39 +210,46 @@ installationScoped.get('/repositories', async (c) => {
   }
 })
 
-installationScoped.get('/token', requireTeamRole('ADMINISTRATOR', 'EDITOR'), async (c) => {
-  const installationId = c.get('githubInstallationId')
+installationRouter.handle(
+  'teams.githubInstallations.token.list',
+  requireTeamRole('ADMINISTRATOR', 'EDITOR'),
+  async (c) => {
+    const installationId = c.get('githubInstallationId')
 
-  try {
-    // The turn acts as its member (the sender, or the session owner for
-    // automated work) when they connected a Personal Credential, unless the
-    // agent asks for the team identity.
-    const subject = await personalCredentialSubjectFor(
-      'github',
-      c.req.header('Authorization'),
-      c.req.query('identity'),
-    )
-    const personal = subject ? await personalGithubToken(subject.userId, installationId) : null
-    const { token, expiresAt } = personal ?? (await getInstallationToken(installationId))
+    try {
+      // The turn acts as its member (the sender, or the session owner for
+      // automated work) when they connected a Personal Credential, unless the
+      // agent asks for the team identity.
+      const subject = await personalCredentialSubjectFor(
+        'github',
+        c.req.header('Authorization'),
+        c.req.query('identity'),
+      )
+      const own = subject ? await personalGithubToken(subject.userId, installationId) : null
+      const personal = subject && own ? await handOut(subject.sessionId, own) : null
+      const { token, expiresAt } = personal ?? (await getInstallationToken(installationId))
 
-    // Conversation auth sets userId to the current actor, not the runtime owner.
-    const actor = await getNuphosUserById(c.get('userId'))
+      // Conversation auth sets userId to the current actor, not the runtime owner.
+      const actor = await getNuphosUserById(c.get('userId'))
 
-    if (expiresAt) c.header('X-Credentials-Expires-At', expiresAt.toISOString())
+      if (expiresAt) c.header('X-Credentials-Expires-At', expiresAt.toISOString())
 
-    return c.json({
-      token,
-      expiresAt: expiresAt?.toISOString() ?? null,
-      commitCoAuthor: actor ? { name: actor.name, email: actor.email } : null,
-      installationId,
-      accountLogin: c.get('githubAccountLogin'),
-      actor: personal ? { kind: 'personal', login: personal.login } : { kind: 'team' },
-    })
-  } catch (e) {
-    handleGithubError(e, 'Failed to mint installation token')
-  }
-})
+      return c.json({
+        token,
+        expiresAt: expiresAt?.toISOString() ?? null,
+        commitCoAuthor: actor ? { name: actor.name, email: actor.email } : null,
+        installationId,
+        accountLogin: c.get('githubAccountLogin'),
+        actor: personal ? { kind: 'personal', login: personal.login } : { kind: 'team' },
+      })
+    } catch (e) {
+      handleGithubError(e, 'Failed to mint installation token')
+    }
+  },
+)
 
-registerGithubRepoDataRoutes(installationScoped)
+registerGithubRepoDataRoutes(installationRouter)
 
-githubInstallationsRoutes.route('/:installationId', installationScoped)
+router.include(installationRouter)
+
+export const githubInstallationsRoutes = router.mount()

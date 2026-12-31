@@ -27,6 +27,25 @@ test('the sign-in model is the only part of the root config a profile copies', (
   assert.equal(modelBlock('agent:\n  max_turns: 9\n'), '')
 })
 
+test("a profile keeps the whole model block of an installer's config", () => {
+  const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    mkdirSync(join(home, '.hermes'))
+    writeFileSync(
+      join(home, '.hermes', 'config.yaml'),
+      'model:\n  default: gpt-5.5\n\n# Inference provider\n  provider: openai-codex\n\nagent:\n  max_turns: 9\n',
+    )
+    const config = readFileSync(join(hermesProfile(home, home), 'config.yaml'), 'utf8')
+    assert.ok(
+      config.startsWith(
+        'model:\n  default: gpt-5.5\n\n# Inference provider\n  provider: openai-codex\ngateway:\n',
+      ),
+    )
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('each conversation and each teammate in it runs Hermes from a profile of its own', () => {
   const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
   try {
@@ -56,6 +75,77 @@ test('each conversation and each teammate in it runs Hermes from a profile of it
     assert.doesNotMatch(config, /max_turns|check: true/u)
   } finally {
     rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("a computer's profile lets Hermes install what its provider needs", () => {
+  const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    const computer = { HOME: home, NUPHOS_AGENT_HOME: home, PATH: '/bin' }
+    const { HERMES_HOME } = agentEnv('hermes', { env: {} }, computer)
+    const config = readFileSync(join(HERMES_HOME, 'config.yaml'), 'utf8')
+    assert.match(config, /^ {2}adopt_external_logins: false\nupdates:$/mu)
+    assert.doesNotMatch(config, /allow_lazy_installs/u)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("a computer's profile keeps installs off when its owner turned them off", () => {
+  const home = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    mkdirSync(join(home, '.hermes'))
+    const computer = { HOME: home, NUPHOS_AGENT_HOME: home, PATH: '/bin' }
+    const profile = (owned) => {
+      writeFileSync(join(home, '.hermes', 'config.yaml'), owned)
+      const { HERMES_HOME } = agentEnv('hermes', { env: {} }, computer)
+      return readFileSync(join(HERMES_HOME, 'config.yaml'), 'utf8')
+    }
+    for (const off of [
+      'security:\n  allow_lazy_installs: false\n',
+      "security:\r\n# why\r\n\r\n  redact_secrets: true\r\n  allow_lazy_installs: 'Off'\r\n",
+      'security: {allow_lazy_installs: false}\n',
+      '{"security": {"allow_lazy_installs": false}}\n',
+      'security:\n  "allow_lazy_installs": false\n',
+      'security:\n  allow_lazy_installs: 0\n',
+      'security:\n  allow_lazy_installs: n\n',
+      'security:\n  allow_lazy_installs: null\n',
+      'security:\n  allow_lazy_installs: ~\n',
+      'security:\n  allow_lazy_installs: !!bool false\n',
+      "security:\n  allow_lazy_installs: 'true'\n",
+    ])
+      assert.match(profile(off), /^security:\n {2}allow_lazy_installs: false$/mu)
+    for (const on of [
+      'security:\n  allow_lazy_installs: true\n',
+      'security: {allow_lazy_installs: Yes, redact_secrets: true}\n',
+      'security:\r\n  allow_lazy_installs: on # default\r\n',
+      'security:\n  # allow_lazy_installs: false\n  redact_secrets: true\n',
+    ])
+      assert.doesNotMatch(profile(on), /allow_lazy_installs/u)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("installs stay off when the user's own Hermes, outside Nuphos's home, turned them off", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hermes-runtime-'))
+  try {
+    const home = join(dir, 'nuphos')
+    const owner = join(dir, 'owner')
+    mkdirSync(join(owner, '.hermes'), { recursive: true })
+    writeFileSync(
+      join(owner, '.hermes', 'config.yaml'),
+      'security:\n  allow_lazy_installs: false\n',
+    )
+    const profile = hermesProfile(home, join(dir, 'session'), dir, true, owner)
+    assert.match(readFileSync(join(profile, 'config.yaml'), 'utf8'), /allow_lazy_installs: false/u)
+    // A config that cannot be read, here a directory, keeps them off instead of stopping anything.
+    rmSync(join(owner, '.hermes', 'config.yaml'))
+    mkdirSync(join(owner, '.hermes', 'config.yaml'))
+    hermesProfile(home, join(dir, 'session'), dir, true, owner)
+    assert.match(readFileSync(join(profile, 'config.yaml'), 'utf8'), /allow_lazy_installs: false/u)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })
 
@@ -107,7 +197,7 @@ function fakeHermes(output = {}) {
     const done = new Promise((resolve) => {
       finish = resolve
     })
-    if (args[0] === 'config' || args[1] === 'list') finish('')
+    if (args[0] === 'config' || args[0] === 'pm' || args[1] === 'list') finish('')
     else if (args[3] === 'api-key') {
       /* finishes once the key arrives */
     } else
@@ -189,6 +279,39 @@ test('the image, whose Hermes is prepared already, asks at once and prepares not
   const frames = await signIn(['openrouter', 'api-key', 'sk-secret'], hermes, false, false)
   assert.equal(frames[0].message, 'Choose a model provider')
   assert.ok(hermes.calls.every((call) => call.args[1] !== 'list'))
+})
+
+test("a computer installs Anthropic's package at sign-in, before a key or account is added", async () => {
+  const page = 'Open this link:\n  https://claude.ai/oauth/authorize?x=1\n\nAuthorization code: '
+  for (const method of ['api-key', 'oauth']) {
+    const hermes = fakeHermes({ paste: true, anthropic: page })
+    await signIn(['anthropic', method, 'secret'], hermes)
+    const ran = hermes.calls.map((call) => call.args.slice(0, 2).join(' '))
+    assert.ok(ran.indexOf('pm install') > ran.indexOf('auth list'))
+    assert.ok(ran.indexOf('pm install') < ran.indexOf('auth add'))
+  }
+})
+
+test('a sign-in fails when that package cannot be installed', async () => {
+  const hermes = fakeHermes()
+  const { run } = hermes
+  hermes.run = (command, args, options) =>
+    args[0] === 'pm'
+      ? { write() {}, end() {}, done: Promise.reject(new Error('offline')) }
+      : run(command, args, options)
+  await assert.rejects(signIn(['anthropic', 'api-key', 'sk-secret'], hermes), /offline/u)
+  assert.ok(hermes.calls.every((call) => call.args[1] !== 'add'))
+})
+
+test('other providers, and the image, install nothing at sign-in', async () => {
+  for (const [provider, prepare] of [
+    ['openrouter', true],
+    ['anthropic', false],
+  ]) {
+    const hermes = fakeHermes()
+    await signIn([provider, 'api-key', 'sk-secret'], hermes, false, prepare)
+    assert.ok(hermes.calls.every((call) => call.args[0] !== 'pm'))
+  }
 })
 
 test('an API key reaches Hermes on stdin, never on its command line', async () => {
@@ -285,6 +408,8 @@ test('the shipped provider list has what the sign-in features and offers', () =>
   for (const id of ['nous', 'openai-codex', 'anthropic', 'openrouter'])
     assert.ok(ids.includes(id), id)
   assert.ok(!ids.includes('qwen-oauth'))
+  // A Free ChatGPT plan answers HTTP 400 to gpt-6-sol; this one works on every plan.
+  assert.equal(providers.find((provider) => provider.id === 'openai-codex').model, 'gpt-5.6-luna')
   assert.equal(new Set(providers.map((provider) => provider.name)).size, providers.length)
 })
 

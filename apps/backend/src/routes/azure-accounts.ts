@@ -1,27 +1,31 @@
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import { azureOidcInfo, verifyAzureBinding } from '@/lib/byos/azure'
 import { azureConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendCheckedBinding } from '@/lib/byos/environment-bindings'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { assertMayBindIdentity, requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
-import { azureAccountScoped } from '@/routes/azure-accounts-scoped'
+import { azureAccountRouter } from '@/routes/azure-accounts-scoped'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AzureAccountBinding } from '@/models'
 
-export const azureAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/azure-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // OIDC federation details the customer needs to add a federated credential to
 // their Entra app registration: issuer URL, this team's subject claim, and the
 // audience. Team-scoped; safe to expose.
-azureAccountsRoutes.get('/oidc-info', (c) => {
+router.handle('teams.azureAccounts.oidcInfo.list', (c) => {
   return c.json(azureOidcInfo(c.get('teamId')))
 })
 
@@ -31,13 +35,10 @@ export function azureAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const all = bindings ?? []
-  const visibleBindings = isAdmin
-    ? all
-    : all.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(all, userId)
 
-  return visibleBindings.map((b) => ({
+  return seen.map((b) => ({
     accountId: b.id.toHexString(),
     label: b.label,
     tenantId: b.tenantId,
@@ -46,16 +47,14 @@ export function azureAccountsView(
     // Surfaced so the UI can badge break-glass bindings and never offer them for
     // agent use.
     purpose: b.purpose ?? null,
-    // The ACL is admin-only metadata — /access is admin-gated, so don't leak it
-    // to members in the list.
-    ...(isAdmin ? { access: accessView(b.access) } : {}),
+    access: accessView(b.access),
     // Admins pass the member-access gate regardless of the allow-list.
     canUse: canUseBinding(b.access, userId, teamRole),
     createdAt: b.createdAt,
   }))
 }
 
-azureAccountsRoutes.get('/', async (c) => {
+router.handle('teams.azureAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -67,8 +66,8 @@ azureAccountsRoutes.get('/', async (c) => {
   })
 })
 
-azureAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.azureAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', azureConnectorSchema),
   async (c) => {
@@ -79,7 +78,7 @@ azureAccountsRoutes.post(
       { projection: { azureAccounts: 1 } },
     )
 
-    const check = (bindings: AzureAccountBinding[]) =>
+    const check = (bindings: AzureAccountBinding[]) => {
       assertMayBindIdentity(
         c,
         bindings.filter(
@@ -90,6 +89,7 @@ azureAccountsRoutes.post(
         ),
         `Azure app ${clientId}`,
       )
+    }
 
     check(sameApp?.azureAccounts ?? [])
 
@@ -147,4 +147,6 @@ azureAccountsRoutes.post(
   },
 )
 
-azureAccountsRoutes.route('/:accountId', azureAccountScoped)
+router.include(azureAccountRouter)
+
+export const azureAccountsRoutes = router.mount()

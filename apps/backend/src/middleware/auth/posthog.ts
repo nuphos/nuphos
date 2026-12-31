@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { findPosthogIntegration } from '@/lib/byos/account'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -24,7 +25,7 @@ export function requirePosthogIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findPosthogIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'posthog_integration_not_bound',

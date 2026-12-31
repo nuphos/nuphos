@@ -12,7 +12,7 @@ import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useByosHuawei } from '@/lib/test/doubles/byos-huawei'
 import { useModels } from '@/lib/test/doubles/models'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 type UpdateCall = {
   filter: Record<string, unknown>
@@ -72,7 +72,7 @@ function app() {
 
   outer.onError(errorHandler)
   outer.use('*', async (c, next) => {
-    c.set('teamId', TEAM_ID.toHexString())
+    c.set('teamId', TEAM_ID.toHexString() as VerifiedTeamId)
     c.set('userId', new ObjectId().toHexString())
     c.set('teamRole', 'ADMINISTRATOR')
     await next()

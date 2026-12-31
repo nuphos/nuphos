@@ -23,7 +23,7 @@ const conversationAccess = useAgentDb({
 })
 
 useIdentity({ getTeamMembership: () => Promise.resolve({ role: 'EDITOR' } as TeamMembership) })
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
+useAutoModeStore({ turnFullAccess: () => Promise.resolve(false) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 type Listener = (event: { data?: unknown }) => void
@@ -223,16 +223,6 @@ describe('local_browser', () => {
     expect(description).toContain('each conversation starts signed out')
     expect(description).toContain('show and fill are refused there')
   })
-})
-
-test('an automatic OpenCode turn in Auto mode does not drive the browser', async () => {
-  const run = { ...ctx, agentRuntime: 'opencode', turnOrigin: 'trigger' as const }
-  const result = await localBrowserToolModule.handlers(run).local_browser!({ action: 'tabs' })
-
-  expect((result.content[0] as { text: string }).text).toStartWith(
-    'Not run: nuphos-tools: local_browser needs approval',
-  )
-  expect(result.isError).toBe(true)
 })
 
 test('an authorized teammate can use the selected conversation browser', async () => {

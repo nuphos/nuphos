@@ -1,12 +1,13 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding, closedWithoutList } from '@/lib/byos/access'
 import { findCanvaIntegration } from '@/lib/byos/canva'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { canRequestUseBinding } from '@/middleware/auth/binding-access'
 
-import type { BindingAccess, CanvaIntegrationBinding } from '@/models'
 import type { TeamAuthVariables } from '@/middleware/auth/types'
+import type { BindingAccess, CanvaIntegrationBinding } from '@/models'
 import type { MiddlewareHandler } from 'hono'
 
 export type CanvaIntegrationVariables = TeamAuthVariables & {
@@ -33,7 +34,7 @@ export function requireCanvaIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findCanvaIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'canva_integration_not_bound',
@@ -53,10 +54,9 @@ export function requireCanvaMemberAccess(): MiddlewareHandler<{
 }> {
   return async (c, next) => {
     const access = c.get('canvaAccess')
-    // Like Trello, a Canva binding without a list is closed, not team-wide.
-    const closed = { updatedAt: new Date(0), updatedBy: '', ...access }
 
-    if (!canRequestUseBinding(c, { ...closed, memberAllowList: access?.memberAllowList ?? [] })) {
+    // Like Trello, a Canva binding without a list is closed, not team-wide.
+    if (!canRequestUseBinding(c, closedWithoutList(access))) {
       throw new AppError(
         403,
         'canva_integration_access_denied',

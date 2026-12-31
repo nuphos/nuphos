@@ -95,7 +95,6 @@
     <string name="onboarding_claim_slow">평소보다 오래 걸리고 있습니다</string>
     <string name="onboarding_claim_ready">준비됨</string>
     <string name="onboarding_claim_instabox_body">InstaBox는 컴퓨터를 운영합니다. Nuphos 컴퓨터도 그 중 하나라서, 봇은 파일과 도구를 한곳에 두고 휴대폰이 잠겨도 계속 일합니다.</string>
-    <string name="onboarding_claim_instabox_visit">instabox.sh 방문</string>
     <string name="onboarding_claim_failed">무료 컴퓨터가 시작되지 않았습니다. 대신 내 컴퓨터를 사용할 수 있습니다.</string>
     <string name="onboarding_claim_nubie_failed">Nubie를 설정하지 못했습니다. 다시 시도하세요.</string>
     <string name="onboarding_connector_connect">%1$s 연결</string>
@@ -118,4 +117,46 @@
     <string name="onboarding_try_prompt_plaud">Plaud를 연결했어요. 가장 최근 녹음을 요약해 주세요.</string>
     <string name="onboarding_try_prompt_github">GitHub를 연결했어요. 제가 확인해야 할 최근 pull request나 이슈를 최대 세 개 알려 주세요.</string>
     <string name="onboarding_try_prompt_sentry">Sentry를 연결했어요. 최근 해결되지 않은 오류를 최대 세 개 알려 주세요.</string>
+    <!-- #7651 AI subscription step -->
+    <string name="onboarding_ai_title">AI 구독 연결</string>
+    <string name="onboarding_ai_detail">Bot은 내 구독으로 생각합니다. 하나만 연결하면 시작할 수 있어요. 로그인은 방금 받은 컴퓨터에서 진행됩니다.</string>
+    <string name="onboarding_ai_none">아직 구독이 없어요</string>
+    <string name="onboarding_ai_plan_codex">Codex가 포함된 ChatGPT 요금제</string>
+    <string name="onboarding_ai_plan_claude">유료 개인, Team 또는 Enterprise 요금제</string>
+    <string name="onboarding_ai_plan_grok">xAI 계정</string>
+    <string name="onboarding_ai_plan_antigravity">개인 Google 계정, Gemini API 키 또는 Google Cloud</string>
+    <string name="onboarding_ai_plan_hermes">Nous Portal, OpenRouter 같은 모델 제공업체</string>
+    <string name="onboarding_ai_plan_dsh">DeepSeek 계정, DeepSeek API 키 또는 OpenCode Go 키</string>
+    <string name="onboarding_ai_plan_pi">모델 제공업체의 API 키 또는 로그인</string>
+    <string name="onboarding_ai_plan_cursor">Cursor 계정</string>
+    <string name="onboarding_ai_plan_codebuddy">CodeBuddy 계정</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax 계정</string>
+    <string name="onboarding_ai_plan_copilot">GitHub Copilot 플랜</string>
+    <string name="onboarding_ai_plan_omp">모델 제공업체의 API 키 또는 로그인</string>
+    <string name="onboarding_ai_name_codex">ChatGPT(Codex)</string>
+    <string name="onboarding_ai_preparing">컴퓨터를 준비하는 중…</string>
+    <string name="onboarding_ai_retry">다시 시도</string>
+    <string name="onboarding_ai_nosub_title">AI 구독</string>
+    <string name="onboarding_ai_nosub_detail">Bot은 무료 컴퓨터의 OpenCode로 시작할 수 있으며, 제한된 무료 AI 사용량이 포함됩니다. 본인의 구독을 사용하려면 구독이 생긴 뒤 ‘컴퓨터 및 런타임’에서 로그인하세요.</string>
+    <string name="onboarding_ai_nosub_free">무료 OpenCode로 시작</string>
+    <string name="onboarding_ai_nosub_back">뒤로</string>
+    <string name="onboarding_ai_gpt_title">먼저 기기 코드 로그인을 켜세요</string>
+    <string name="onboarding_ai_gpt_detail">ChatGPT에서 한 번만 설정하면 되며 약 1분 걸립니다.</string>
+    <string name="onboarding_ai_gpt_step1">웹에서 ChatGPT를 열고 오른쪽 위 프로필을 눌러 설정으로 이동하세요.</string>
+    <string name="onboarding_ai_gpt_step2">보안으로 이동해 기기 코드 로그인 스위치를 켜세요(이름에 Codex, Excel, PowerPoint, Word가 들어 있습니다).</string>
+    <string name="onboarding_ai_gpt_step3">여기로 돌아오면 코드가 나옵니다. 복사해서 ChatGPT에서 허용하세요.</string>
+    <string name="onboarding_ai_gpt_admin">Team 또는 Enterprise 계정인가요? 워크스페이스 관리자가 먼저 켜야 합니다. 옵션이 보이지 않으면 이 메모를 관리자에게 보내세요.</string>
+    <string name="onboarding_ai_gpt_admin_copy">관리자용 메모 복사</string>
+    <string name="onboarding_ai_gpt_admin_copied">복사됨</string>
+    <string name="onboarding_ai_gpt_admin_note">저희 ChatGPT 워크스페이스(워크스페이스 설정, 보안)에서 Codex 기기 코드 로그인을 켜 주세요. Nuphos에 로그인하는 데 필요합니다.</string>
+    <string name="onboarding_ai_gpt_open">ChatGPT 열기</string>
+    <string name="onboarding_ai_gpt_ready">켰어요</string>
+    <string name="onboarding_ai_connected_title">%1$s 연결됨</string>
+    <string name="onboarding_ai_connected_detail">컴퓨터에 이제 AI 두뇌가 생겼어요. 준비되면 계속하세요.</string>
+    <string name="onboarding_ai_continue">계속</string>
+    <string name="onboarding_ai_connect_another">다른 것 연결</string>
+    <string name="onboarding_ai_error_not_ready">컴퓨터가 아직 로그인할 수 없어요. 오프라인이거나 일시 중지되었을 수 있어요. 다시 시도하거나 뒤로 가세요.</string>
+    <string name="onboarding_ai_error_unreachable">Nuphos에 연결할 수 없어요. 연결 상태를 확인한 뒤 다시 시도하세요.</string>
+    <string name="onboarding_ai_leave">뒤로</string>
+    <!-- /#7651 -->
 </resources>

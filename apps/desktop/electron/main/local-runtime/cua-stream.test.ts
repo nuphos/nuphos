@@ -4,8 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { CUA_PLUGIN_CACHE } from './agent-home.ts'
 import { CuaHost } from './cua-host.ts'
+import { CUA_PLUGIN_CACHE } from './cua-paths.ts'
 import {
   CUA_RESULT_MAX_CHARS,
   LocalCuaStream,

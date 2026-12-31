@@ -111,3 +111,39 @@ test('an API error keeps its code for the page', async () => {
     error: { code: 'board_item_conflict', message: 'stale' },
   })
 })
+
+test('item ids that cannot stay on their route are rejected before any API call', async () => {
+  const { api, calls } = fakeApi()
+  const handle = createTeamBoardHost({ teamId: 't', boardId: 'b', api })
+  const rejected = [
+    '../members',
+    '..',
+    '.',
+    'a/b',
+    'a\\b',
+    'x?y=1',
+    'x#y',
+    '%2e%2e',
+    '%2E%2E%2Fmembers',
+    'a%2fb',
+    'a b',
+    '',
+    'a'.repeat(129),
+  ]
+
+  for (const [idx, id] of rejected.entries()) {
+    const updated = await handle({ id: 10 + idx, op: 'update', args: [id, 1, {}] })
+    const removed = await handle({ id: 50 + idx, op: 'remove', args: [id, 1] })
+
+    assert.equal(updated.ok, false, `update(${id})`)
+    assert.equal(!updated.ok && updated.error.code, 'invalid_request', `update(${id})`)
+    assert.equal(removed.ok, false, `remove(${id})`)
+    assert.equal(!removed.ok && removed.error.code, 'invalid_request', `remove(${id})`)
+  }
+  assert.deepEqual(calls, [])
+
+  const ok = await handle({ id: 99, op: 'update', args: ['64f0c1_a-9', 1, {}] })
+
+  assert.equal(ok.ok, true)
+  assert.equal(calls.length, 1)
+})

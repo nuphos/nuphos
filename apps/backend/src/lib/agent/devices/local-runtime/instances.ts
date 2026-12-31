@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { AppError } from '@/lib/errors'
+import { logEvent } from '@/lib/observability'
 
 import { tunnelBus } from './bus'
 import { runtimePresenceStore } from './presence'
@@ -57,7 +58,7 @@ const responseSchema = z.discriminatedUnion('ok', [
     stopDocker: z.boolean().optional(),
     vault: vaultTokensSchema.optional(),
     shared: vaultSharedSchema.optional(),
-    path: z.string().max(4096).optional(),
+    path: z.string().min(1).max(4096).optional(),
   }),
   z.object({ ok: z.literal(false), error: z.string().max(500) }),
 ])
@@ -65,6 +66,23 @@ const responseSchema = z.discriminatedUnion('ok', [
 type Target = { userId: string; actorId: string; deviceId: string; teamId: string }
 type Options = { deps?: DeviceRuntimeSocketDeps; timeoutMs?: number }
 type Answer = Omit<Extract<z.infer<typeof responseSchema>, { ok: true }>, 'ok'>
+type RequestBody = {
+  method:
+    | 'create'
+    | 'commit'
+    | 'install'
+    | 'remove'
+    | 'reset'
+    | 'desktop'
+    | 'update'
+    | 'agentUpdate'
+    | 'autoInstall'
+    | 'memoryProtection'
+    | 'vaultTokens'
+    | 'useVaultToken'
+    | 'vaultList'
+    | 'vaultGet'
+} & Record<string, unknown>
 
 const invalid = () =>
   new AppError(502, 'agent_instance_invalid_response', 'The computer returned an invalid answer.')
@@ -72,23 +90,7 @@ const invalid = () =>
 /** One request over the device's own tunnel; the host answers once and closes. */
 export function requestInstances(
   target: Target,
-  body: {
-    method:
-      | 'create'
-      | 'commit'
-      | 'install'
-      | 'remove'
-      | 'reset'
-      | 'desktop'
-      | 'update'
-      | 'agentUpdate'
-      | 'autoInstall'
-      | 'memoryProtection'
-      | 'vaultTokens'
-      | 'useVaultToken'
-      | 'vaultList'
-      | 'vaultGet'
-  } & Record<string, unknown>,
+  body: RequestBody,
   options: Options,
 ): Promise<Answer> {
   const socket = new DeviceRuntimeSocket(
@@ -121,6 +123,15 @@ export function requestInstances(
         const response = responseSchema.parse(JSON.parse(String(event.data)))
 
         if (!response.ok) {
+          logEvent('warn', 'agent.local_runtime.instance_request_failed', {
+            user_id: target.userId,
+            actor_id: target.actorId,
+            device_id: target.deviceId,
+            team_id: target.teamId,
+            method: body.method,
+            error_code: 'agent_instance_failed',
+            reason: response.error,
+          })
           finish(new AppError(409, 'agent_instance_failed', response.error))
 
           return
@@ -140,22 +151,27 @@ export function requestInstances(
   })
 }
 
+async function requestField<K extends keyof Answer>(
+  target: Target,
+  body: RequestBody,
+  field: K,
+  options: Options = {},
+): Promise<NonNullable<Answer[K]>> {
+  const value = (await requestInstances(target, body, options))[field]
+
+  if (value === undefined) throw invalid()
+
+  return value
+}
+
 /** The host records the agent as pending and answers before it starts. Retrying an
  * instance id is idempotent on the host; no second tunnel or cloud credential is used. */
-export async function createLocalAgentInstance(
+export function createLocalAgentInstance(
   target: Target,
   instance: AgentInstance,
   options: Options = {},
 ): Promise<AgentInstance> {
-  const { instance: created } = await requestInstances(
-    target,
-    { method: 'create', ...instance },
-    options,
-  )
-
-  if (!created) throw invalid()
-
-  return created
+  return requestField(target, { method: 'create', ...instance }, 'instance', options)
 }
 
 /** Tells the host a sign-in succeeded; the host checks the login itself. An added agent (named by
@@ -194,22 +210,17 @@ export async function resetLocalAgentInstance(
   await requestInstances(target, { method: 'reset', ...agent }, { timeoutMs: 45_000, ...options })
 }
 
-/** Has the Box hold a desktop for the session, its own if it has one; answers the display. */
-export async function openLocalDesktop(
+/** Has the computer hold a desktop for the session, its own if it has one; answers the display. */
+export function openLocalDesktop(
   target: Target,
   sessionId: string,
   options: Options = {},
 ): Promise<number> {
   // Bringing up Xvnc and XFCE takes seconds.
-  const { display } = await requestInstances(
-    target,
-    { method: 'desktop', sessionId },
-    { timeoutMs: 30_000, ...options },
-  )
-
-  if (display === undefined) throw invalid()
-
-  return display
+  return requestField(target, { method: 'desktop', sessionId }, 'display', {
+    timeoutMs: 30_000,
+    ...options,
+  })
 }
 
 /** Turns the computer's automatic updates on or off; it answers with the switch as it now is. */
@@ -218,11 +229,9 @@ export async function setLocalAutoInstall(
   enabled: boolean,
   options: Options = {},
 ): Promise<{ enabled: boolean }> {
-  const answer = await requestInstances(target, { method: 'autoInstall', enabled }, options)
-
-  if (typeof answer.enabled !== 'boolean') throw invalid()
-
-  return { enabled: answer.enabled }
+  return {
+    enabled: await requestField(target, { method: 'autoInstall', enabled }, 'enabled', options),
+  }
 }
 
 /** Has the computer's Nuphos Desktop restart into the update it staged; it refuses while busy. */
@@ -231,21 +240,18 @@ export async function updateLocalApp(target: Target, options: Options = {}): Pro
 }
 
 /** The Claude Code tokens shared with the computer: it opens each item itself, and answers who and which item only. */
-export async function listLocalVaultTokens(
+export function listLocalVaultTokens(
   target: Target,
   instanceId?: string,
   options: Options = {},
 ): Promise<VaultTokens> {
   // Each item is read and opened on the computer.
-  const { vault } = await requestInstances(
+  return requestField(
     target,
     { method: 'vaultTokens', ...(instanceId && { instanceId }) },
+    'vault',
     { timeoutMs: 30_000, ...options },
   )
-
-  if (!vault) throw invalid()
-
-  return vault
 }
 
 /**
@@ -268,33 +274,21 @@ export async function useLocalVaultToken(
 }
 
 /** Every item shared with the computer, by owner and name; the computer lists them, never a value. */
-export async function listLocalVaultItems(
-  target: Target,
-  options: Options = {},
-): Promise<VaultShared> {
-  const { shared } = await requestInstances(target, { method: 'vaultList' }, options)
-
-  if (!shared) throw invalid()
-
-  return shared
+export function listLocalVaultItems(target: Target, options: Options = {}): Promise<VaultShared> {
+  return requestField(target, { method: 'vaultList' }, 'shared', options)
 }
 
 /**
  * Has the computer open one item shared with it, with its own key, into a file only its OS
  * user can read. Only the file's path comes back; the value stays on the computer.
  */
-export async function readLocalVaultItem(
+export function readLocalVaultItem(
   target: Target,
   ref: { owner: string; item: string },
   options: Options = {},
 ): Promise<string> {
-  const { path } = await requestInstances(
-    target,
-    { method: 'vaultGet', vault: ref },
-    { timeoutMs: 30_000, ...options },
-  )
-
-  if (!path) throw invalid()
-
-  return path
+  return requestField(target, { method: 'vaultGet', vault: ref }, 'path', {
+    timeoutMs: 30_000,
+    ...options,
+  })
 }

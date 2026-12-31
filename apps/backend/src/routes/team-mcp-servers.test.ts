@@ -1,9 +1,12 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import dns from 'node:dns/promises'
+
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
+import { connectionCheckLimits } from '@/lib/mcp/connection-check'
 import { setupTeamMcpServerIndexes } from '@/lib/mcp/team-servers'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -180,6 +183,29 @@ describe('team MCP server routes', () => {
       expect((await call('POST', '', valid)).status).toBe(403)
       expect((await call('PATCH', '/abc', { name: 'x' })).status).toBe(403)
       expect((await call('DELETE', '/abc')).status).toBe(403)
+    }
+  })
+
+  test('gives every member the OAuth redirect URL, or null without a public HTTPS address', async () => {
+    const agent = config.agent as { publicBackendUrl: string | undefined }
+    const previous = agent.publicBackendUrl
+
+    role = 'VIEWER'
+    try {
+      agent.publicBackendUrl = 'https://api.nuphos.test'
+      const res = await call('GET', '/oauth-callback')
+
+      expect(res.status).toBe(200)
+      expect(JSON.parse(await bodyOf(res))).toEqual({
+        redirectUri: 'https://api.nuphos.test/personal-credentials/custom-mcp/callback',
+      })
+
+      agent.publicBackendUrl = 'http://localhost:8787'
+      expect(JSON.parse(await bodyOf(await call('GET', '/oauth-callback')))).toEqual({
+        redirectUri: null,
+      })
+    } finally {
+      agent.publicBackendUrl = previous
     }
   })
 
@@ -361,25 +387,44 @@ describe('team MCP server routes', () => {
     expect(table('team_mcp_servers')).toHaveLength(20)
   })
 
-  test.each(['nuphos-credentials', 'Nuphos-Tools', 'NUPHOS-CREDENTIALS', 'nuphos-tools_nuphos'])(
-    'rejects the built-in server name %s',
-    async (name) => {
-      const created = await call('POST', '', { ...valid, name })
-      const raw = await bodyOf(created)
+  test.each([
+    'nuphos-credentials',
+    'Nuphos-Tools',
+    'NUPHOS-CREDENTIALS',
+    'nuphos-tools_nuphos',
+    'nuphos-tools-2',
+    'nuphos_tools',
+    'NuphosTools',
+    'nuphos',
+  ])('rejects the built-in server name %s', async (name) => {
+    const created = await call('POST', '', { ...valid, name })
+    const raw = await bodyOf(created)
 
-      expect(created.status).toBe(400)
-      expect(raw).toContain('reserved')
-      expect(raw).not.toContain(SECRET)
-      expect(table('team_mcp_servers')).toHaveLength(0)
+    expect(created.status).toBe(400)
+    expect(raw).toContain('reserved')
+    expect(raw).not.toContain(SECRET)
+    expect(table('team_mcp_servers')).toHaveLength(0)
 
-      const { id } = await create()
-      const renamed = await call('PATCH', `/${id}`, { name })
+    const { id } = await create()
+    const renamed = await call('PATCH', `/${id}`, { name })
 
-      expect(renamed.status).toBe(400)
-      expect(await bodyOf(renamed)).not.toContain(SECRET)
-      expect(stored().name).toBe('Homelab')
-    },
-  )
+    expect(renamed.status).toBe(400)
+    expect(await bodyOf(renamed)).not.toContain(SECRET)
+    expect(stored().name).toBe('Homelab')
+  })
+
+  test.each(['nuphos', 'nuphos-tools_x'])('a server saved as %s is still edited', async (name) => {
+    const { id } = await create()
+
+    stored().name = name
+    const url = 'https://mcp.example.com/v2/mcp'
+    const edited = await call('PATCH', `/${id}`, { name, url })
+
+    expect(edited.status).toBe(200)
+    expect(stored()).toMatchObject({ name, url })
+    expect((await call('PATCH', `/${id}`, { name: 'nuphos_tools' })).status).toBe(400)
+    expect((await call('PATCH', `/${id}`, { name: 'nuphos-toolbox' })).status).toBe(200)
+  })
 
   test('a server from another team is invisible', async () => {
     const { id } = await create()
@@ -563,5 +608,284 @@ describe('team MCP server routes', () => {
     expect(JSON.parse(await bodyOf(switched))).toMatchObject({
       mcpServer: { authType: 'headers', headers: [] },
     })
+  })
+})
+
+describe('POST /mcp-servers/:id/test', () => {
+  let offersSignIn = false
+  let hangDiscovery = false
+  let authorizationServer: string | undefined
+  let authenticated = 0
+  let restoreLookup: (() => void) | undefined
+  const limits = { ...connectionCheckLimits }
+  const fake = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(req) {
+      const { origin, pathname } = new URL(req.url)
+
+      if (hangDiscovery && pathname.startsWith('/.well-known/')) return new Promise<never>(() => {})
+      if (pathname === '/slow') await Bun.sleep(400)
+      if (pathname.startsWith('/.well-known/oauth-protected-resource') && authorizationServer) {
+        return Response.json({ authorization_servers: [authorizationServer] })
+      }
+      if (req.headers.get('authorization') === SECRET) authenticated += 1
+      if (pathname === '/endless') {
+        const { id = 0 } = (await req.json()) as { id?: number }
+
+        await Bun.sleep(100)
+
+        return Response.json({ jsonrpc: '2.0', id, result: { tools: [], nextCursor: String(id) } })
+      }
+      if (pathname.startsWith('/.well-known/oauth-authorization-server') && offersSignIn) {
+        return Response.json({
+          issuer: origin,
+          authorization_endpoint: `${origin}/authorize`,
+          token_endpoint: `${origin}/token`,
+        })
+      }
+      if (pathname === '/html') return new Response('<html></html>')
+      if (pathname.startsWith('/stalled-')) {
+        // The status and headers arrive, and the body never ends.
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{'))
+            },
+          }),
+          { status: Number(pathname.slice('/stalled-'.length)) },
+        )
+      }
+      if (pathname === '/forbidden') return new Response(SECRET, { status: 403 })
+      if (pathname !== '/mcp' && pathname !== '/slow') return new Response(SECRET, { status: 404 })
+      // Echoes what it was sent, as a careless server might.
+      if (req.headers.get('authorization') !== SECRET) {
+        return new Response(req.headers.get('authorization'), { status: 401 })
+      }
+      const { id, method } = (await req.json()) as { id?: number; method: string }
+
+      if (id === undefined) return new Response(null, { status: 202 })
+
+      return Response.json({
+        jsonrpc: '2.0',
+        id,
+        result: method === 'tools/list' ? { tools: [{ name: 'ping' }] } : {},
+      })
+    },
+  })
+  const fakeUrl = (path: string) => `http://127.0.0.1:${String(fake.port)}${path}`
+  const agent = config.agent as { publicBackendUrl: string | undefined }
+  const publicBackendUrl = agent.publicBackendUrl
+
+  beforeEach(() => {
+    config.byos.outbound.allowPrivateHosts = true
+    agent.publicBackendUrl = 'https://api.nuphos.test'
+    offersSignIn = false
+    hangDiscovery = false
+    authorizationServer = undefined
+    authenticated = 0
+    Object.assign(connectionCheckLimits, limits)
+  })
+
+  afterEach(() => {
+    restoreLookup?.()
+    restoreLookup = undefined
+  })
+
+  afterAll(async () => {
+    Object.assign(connectionCheckLimits, limits)
+    agent.publicBackendUrl = publicBackendUrl
+    await fake.stop(true)
+  })
+
+  /** Answers lookups of `host` with loopback, but only after `delay` settles. */
+  function delayLookup(host: string, delay: () => Promise<unknown>) {
+    const real = dns.lookup.bind(dns) as (name: string, options: object) => Promise<unknown>
+    const spy = spyOn(dns, 'lookup').mockImplementation((async (name: string, options: object) => {
+      if (name !== host) return await real(name, options)
+      await delay()
+
+      return [{ address: '127.0.0.1', family: 4 }]
+    }) as unknown as typeof dns.lookup)
+
+    restoreLookup = () => {
+      spy.mockRestore()
+    }
+  }
+
+  async function check(url: string, value = SECRET) {
+    const { id } = await create({
+      ...valid,
+      url,
+      headers: [{ name: 'Authorization', value }],
+    })
+    const res = await call('POST', `/${id}/test`)
+    const raw = await bodyOf(res)
+
+    expect(raw).not.toContain('s3cret')
+    expect(raw).not.toContain('wrong-token')
+
+    return { status: res.status, body: JSON.parse(raw) as unknown }
+  }
+
+  test('passes when the stored headers can read the tool list', async () => {
+    expect(await check(fakeUrl('/mcp'))).toEqual({ status: 200, body: { ok: true } })
+  })
+
+  test('reports rejected headers without anything the server sent back', async () => {
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toEqual({
+      ok: false,
+      reason: 'rejected',
+      status: 401,
+      offersSignIn: false,
+    })
+  })
+
+  test('says when the server that rejected the headers also offers browser sign-in', async () => {
+    offersSignIn = true
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toMatchObject({
+      offersSignIn: true,
+    })
+  })
+
+  test('answers that the headers were rejected while sign-in discovery hangs', async () => {
+    hangDiscovery = true
+    connectionCheckLimits.signInProbeMs = 200
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toEqual({
+      ok: false,
+      reason: 'rejected',
+      status: 401,
+      offersSignIn: false,
+    })
+  })
+
+  test('gives up on a tool list that outlasts the whole check', async () => {
+    // Every request answers in time on its own, and together they do not.
+    connectionCheckLimits.toolListMs = 600
+
+    expect((await check(fakeUrl('/slow'))).body).toEqual({ ok: false, reason: 'timeout' })
+  })
+
+  test('answers that the headers were rejected while the authorization server does not resolve', async () => {
+    authorizationServer = `http://auth.localhost:${String(fake.port)}`
+    delayLookup('auth.localhost', () => new Promise<never>(() => {}))
+    connectionCheckLimits.signInProbeMs = 200
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toEqual({
+      ok: false,
+      reason: 'rejected',
+      status: 401,
+      offersSignIn: false,
+    })
+  })
+
+  test('starts no further lookup once sign-in discovery has run out of time', async () => {
+    authorizationServer = `http://auth.localhost:${String(fake.port)}`
+    let lookups = 0
+
+    delayLookup('auth.localhost', () => {
+      lookups += 1
+
+      return Bun.sleep(300)
+    })
+    connectionCheckLimits.signInProbeMs = 100
+
+    await check(fakeUrl('/mcp'), 'Bearer wrong-token')
+    await Bun.sleep(500)
+    expect(lookups).toBe(1)
+  })
+
+  test('sends nothing more once it has given up on a tool list', async () => {
+    connectionCheckLimits.toolListMs = 350
+
+    expect((await check(fakeUrl('/endless'))).body).toEqual({ ok: false, reason: 'timeout' })
+    // The request in flight at the deadline may not have reached the fake server yet.
+    await Bun.sleep(200)
+    const sent = authenticated
+
+    await Bun.sleep(500)
+    expect(authenticated).toBe(sent)
+  })
+
+  test('never sends the headers to a server that resolves after the check gave up', async () => {
+    delayLookup('mcp.localhost', () => Bun.sleep(300))
+    connectionCheckLimits.toolListMs = 100
+
+    expect((await check(`http://mcp.localhost:${String(fake.port)}/mcp`)).body).toEqual({
+      ok: false,
+      reason: 'timeout',
+    })
+    await Bun.sleep(500)
+    expect(authenticated).toBe(0)
+  })
+
+  test.each([200, 500])('calls an HTTP %d body that stalls a timeout', async (status) => {
+    // Shortens only the limit each tool list request has of its own.
+    const real = AbortSignal.timeout.bind(AbortSignal)
+    const spy = spyOn(AbortSignal, 'timeout').mockImplementation((ms) =>
+      real(ms === 8_000 ? 200 : ms),
+    )
+
+    try {
+      expect((await check(fakeUrl(`/stalled-${String(status)}`))).body).toEqual({
+        ok: false,
+        reason: 'timeout',
+      })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('does not suggest browser sign-in where this deployment cannot offer it', async () => {
+    offersSignIn = true
+    agent.publicBackendUrl = 'http://localhost:8787'
+
+    expect((await check(fakeUrl('/mcp'), 'Bearer wrong-token')).body).toMatchObject({
+      offersSignIn: false,
+    })
+  })
+
+  test.each([
+    ['/forbidden', { ok: false, reason: 'rejected', status: 403 }],
+    ['/missing', { ok: false, reason: 'http', status: 404 }],
+    ['/html', { ok: false, reason: 'invalid_response' }],
+  ])('classifies the answer of %s', async (path, body) => {
+    expect((await check(fakeUrl(path))).body).toEqual(body)
+  })
+
+  test('reports a server nothing listens on as unreachable', async () => {
+    const closed = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() })
+    const url = `http://127.0.0.1:${String(closed.port)}/mcp`
+
+    await closed.stop(true)
+
+    expect((await check(url)).body).toEqual({ ok: false, reason: 'unreachable' })
+  })
+
+  test('applies the outbound URL checks to the saved address', async () => {
+    const { id } = await create()
+
+    stored().url = 'https://192.168.1.9/mcp'
+    config.byos.outbound.allowPrivateHosts = false
+
+    expect(await (await call('POST', `/${id}/test`)).json()).toEqual({
+      ok: false,
+      reason: 'blocked',
+    })
+  })
+
+  test('is for administrators and static-header servers only', async () => {
+    const headers = await create()
+    const oauth = await create({
+      name: 'SignIn',
+      url: 'https://oauth.example.com/mcp',
+      authType: 'oauth',
+    })
+
+    expect((await call('POST', `/${oauth.id}/test`)).status).toBe(400)
+    role = 'EDITOR'
+    expect((await call('POST', `/${headers.id}/test`)).status).toBe(403)
   })
 })

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 
-import { answerCustomMcpSignInAsks } from '@/lib/agent/credential-asks'
+import { answerCustomMcpSignInAsks, answerOwnSignInAsks } from '@/lib/agent/credential-asks'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
@@ -14,8 +14,11 @@ import {
 } from '@/lib/personal-credentials'
 import {
   claimCustomMcpOAuth,
+  customMcpServerOfState,
+  customMcpClientMetadata,
   stageCustomMcpOAuth,
 } from '@/lib/personal-credentials/custom-mcp-oauth'
+import { OAuth21UpstreamError } from '@/lib/personal-credentials/oauth21-http'
 import { requireAuth } from '@/middleware/auth'
 import { CUSTOM_MCP_PROVIDER } from '@/models'
 
@@ -75,14 +78,17 @@ personalCredentialRoutes.post('/:provider/complete', requireAuth, async (c) => {
     return c.json(claimed)
   }
 
-  return c.json(
-    await claimPersonalCredential(
-      c.get('userId'),
-      providerParam(rawProvider),
-      body.state,
-      body.code,
-    ),
+  const claimed = await claimPersonalCredential(
+    c.get('userId'),
+    providerParam(rawProvider),
+    body.state,
+    body.code,
   )
+
+  // Awaited: a client that reloads its questions once signed in must see them gone.
+  await answerOwnSignInAsks(c.get('userId'), claimed.provider)
+
+  return c.json(claimed)
 })
 
 personalCredentialRoutes.delete('/:provider', requireAuth, async (c) => {
@@ -94,6 +100,27 @@ personalCredentialRoutes.delete('/:provider', requireAuth, async (c) => {
   )
 
   return c.body(null, 204)
+})
+
+function callbackErrorCode(provider: string, error: unknown): string {
+  if (error instanceof AppError) return error.code
+  // A custom MCP server's token endpoint says which setting it refused.
+  if (provider === CUSTOM_MCP_PROVIDER && error instanceof OAuth21UpstreamError) {
+    return /^[a-z_]{1,64}$/u.exec(error.oauthError ?? '')?.[0] ?? 'exchange_failed'
+  }
+
+  return 'exchange_failed'
+}
+
+// Public: authorization servers fetch this to identify Nuphos by URL (CIMD).
+personalCredentialRoutes.get(`/${CUSTOM_MCP_PROVIDER}/client-metadata.json`, (c) => {
+  const metadata = customMcpClientMetadata()
+
+  if (!metadata) throw new AppError(404, 'not_found', 'Browser sign-in is not available here.')
+
+  c.header('Cache-Control', 'public, max-age=300')
+
+  return c.json(metadata)
 })
 
 // Public: the provider redirects the browser here. The state ties the code to
@@ -109,9 +136,16 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
   const error = c.req.query('error') ?? (composio === 'failed' ? 'access_denied' : undefined)
   const back = (params: Record<string, string>) =>
     desktopCallbackResponse(c, DESKTOP_RETURN, params)
+  // Two custom MCP sign-ins can be open at once, so a failure has to say whose it is.
+  const serverId =
+    provider === CUSTOM_MCP_PROVIDER && state
+      ? await customMcpServerOfState(state).catch(() => undefined)
+      : undefined
+  const refused = (error: string) =>
+    back({ provider, ...(state ? { state } : {}), ...(serverId ? { serverId } : {}), error })
 
   if (!state || error || (!code && composio !== 'success')) {
-    return back({ provider, ...(state ? { state } : {}), error: error ?? 'missing_code' })
+    return refused(error ?? 'missing_code')
   }
   try {
     const staged =
@@ -123,10 +157,6 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
   } catch (error) {
     logError('personal_credential.callback_failed', error, { provider })
 
-    return back({
-      provider,
-      state,
-      error: error instanceof AppError ? error.code : 'exchange_failed',
-    })
+    return refused(callbackErrorCode(provider, error))
   }
 })

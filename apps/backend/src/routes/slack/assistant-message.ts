@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
-import type { SlackEventEnvelope, SlackRuntime } from '@/routes/slack/types'
-
 import { getConversation } from '@/lib/agent/db'
 import { appendMessageOriginLine, buildSlackMessageOrigin } from '@/lib/agent/message-origin'
-import { signNuphosToken } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
 import {
   getOrCreateSlackAgentThread,
@@ -33,6 +30,8 @@ import {
 import { checkNotificationReplyAccess } from '@/routes/slack/thread-gates'
 import { executeSlackAgentTurn } from '@/routes/slack/turn'
 import { claimSlackTurnOrQueue } from '@/routes/slack/turn-admission'
+
+import type { SlackEventEnvelope, SlackRuntime } from '@/routes/slack/types'
 
 // A user message in the assistant DM pane (message event, channel_type 'im').
 // Mirrors the channel flow but resolves the team from the workspace binding
@@ -154,7 +153,7 @@ export async function handleAssistantMessage(envelope: SlackEventEnvelope): Prom
       runtime.botToken,
       event.channel,
       threadTs,
-      deriveThreadTitle(text || 'Shared a file'),
+      await deriveThreadTitle(text || 'Shared a file'),
     )
   }
   // What the user was viewing when they wrote this: message.im payloads carry no
@@ -245,7 +244,6 @@ export async function handleAssistantMessage(envelope: SlackEventEnvelope): Prom
       teamId: thread.teamId,
       channel: event.channel,
       threadTs,
-      nuphosToken: signNuphosToken(turnIdentity.actorUserId, 60 * 60 * 8),
       sender: { slackUserId: event.user, displayName: senderName },
       messages,
       firstMessage: text,
@@ -274,7 +272,7 @@ export async function handleAssistantMessage(envelope: SlackEventEnvelope): Prom
               runtime.botToken,
               dmChannel,
               threadTs,
-              deriveThreadTitle(generatedTitle),
+              await deriveThreadTitle(generatedTitle),
             )
           }
         } catch (err) {

@@ -12,9 +12,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
 import { memberDisplayName, useTeamMembers } from '../../lib/bindingAccess'
 
-import { isOwner } from './boxPresentation'
 import {
-  accessChanged,
   ACCESS_ROLE_LABEL,
   initialRoles,
   roleOptions,
@@ -27,7 +25,7 @@ import { SharedComputerNotice } from './SharedComputerNotice'
 import type { AccessRole } from './computerAccess'
 import type { AgentDevice, LocalAgentShareState } from '../../api/device-types'
 
-/** Who in this team may use, or also manage, a person's computer: the owner names managers. */
+/** Who in this team may use a person's computer: only its owner opens this. */
 export function LocalAgentShareDialog({
   teamId,
   device,
@@ -35,25 +33,19 @@ export function LocalAgentShareDialog({
   onSaved,
 }: {
   teamId: string
-  device: Pick<AgentDevice, 'deviceId' | 'label' | 'access' | 'ownerUserId'>
+  device: Pick<AgentDevice, 'deviceId' | 'label' | 'ownerUserId'>
   onClose: () => void
   onSaved: () => void
 }) {
-  // Each load replaces the form, so a reload after a refused save starts from what is stored now.
-  const [state, setState] = useState<{ value: LocalAgentShareState; load: number } | null>(null)
+  const [state, setState] = useState<LocalAgentShareState | null>(null)
   const [failed, setFailed] = useState(false)
-  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
     const live = { current: true }
 
     api
       .localShareGet(device.deviceId, teamId)
-      .then(
-        (next) =>
-          live.current &&
-          setState((previous) => ({ value: next, load: (previous?.load ?? 0) + 1 })),
-      )
+      .then((next) => live.current && setState(next))
       .catch((error: unknown) => {
         if (!live.current) return
         toast.apiError(t('Couldn’t load sharing for {device}.', { device: device.label }), error)
@@ -63,7 +55,7 @@ export function LocalAgentShareDialog({
     return () => {
       live.current = false
     }
-  }, [device.deviceId, device.label, teamId, revision])
+  }, [device.deviceId, device.label, teamId])
 
   useEffect(() => {
     if (failed) onClose()
@@ -72,16 +64,13 @@ export function LocalAgentShareDialog({
   return (
     state && (
       <ShareForm
-        key={state.load}
         teamId={teamId}
         deviceId={device.deviceId}
         deviceLabel={device.label}
-        owner={isOwner(device)}
         ownerUserId={device.ownerUserId}
-        state={state.value}
+        state={state}
         onClose={onClose}
         onSaved={onSaved}
-        onStale={() => setRevision((value) => value + 1)}
       />
     )
   )
@@ -91,24 +80,18 @@ function ShareForm({
   teamId,
   deviceId,
   deviceLabel,
-  owner,
   ownerUserId,
   state,
   onClose,
   onSaved,
-  onStale,
 }: {
   teamId: string
   deviceId: string
   deviceLabel: string
-  /** Whether the viewer owns it: only the owner names managers. */
-  owner: boolean
   ownerUserId?: string
   state: LocalAgentShareState
   onClose: () => void
   onSaved: () => void
-  /** Loads access again after someone changed it while this form was open. */
-  onStale: () => void
 }) {
   const currentUserId = useCurrentUser()?.id
   // The owner is never in their own list.
@@ -118,23 +101,17 @@ function ShareForm({
   const [everyone, setEveryone] = useState(state.share.everyone)
   const [roles, setRoles] = useState(() => initialRoles(state.share, state.managerIds))
   const [saving, setSaving] = useState(false)
-  const options = roleOptions(everyone, owner)
+  const options = roleOptions(everyone)
   const setRole = (id: string, role: AccessRole) =>
     setRoles((previous) => new Map(previous).set(id, role))
   const save = async () => {
     setSaving(true)
     try {
-      await api.localShareSet(deviceId, teamId, shareRequest(roles, everyone, owner))
+      await api.localShareSet(deviceId, teamId, shareRequest(roles, everyone, state.managerIds))
       onSaved()
       onClose()
     } catch (error) {
-      if (accessChanged(error)) {
-        toast.error(
-          t('Access changed while you were editing'),
-          t('Manage access now shows the latest. Make your change again.'),
-        )
-        onStale()
-      } else toast.apiError(t('Could not change who can use this computer'), error)
+      toast.apiError(t('Could not change who can use this computer'), error)
     } finally {
       setSaving(false)
     }
@@ -146,7 +123,7 @@ function ShareForm({
       onClose={onClose}
       title={t('Share {device}', { device: deviceLabel })}
       description={t(
-        'Choose who may use this computer. Managers can also add runtimes, rename it and let others use it.',
+        'Choose who may use this computer. They can run commands and open terminals on it, and sign it in or out of the accounts its chats use. Only you can rename it or change who it is shared with.',
       )}
       width={560}
       footer={
@@ -214,11 +191,6 @@ function ShareForm({
             )}
           </ul>
         </div>
-        {!owner && (
-          <p className="text-[12px] text-tertiary">
-            {t('Only the owner can choose who manages it.')}
-          </p>
-        )}
         <AccessHistory deviceId={deviceId} teamId={teamId} />
       </div>
     </Modal>

@@ -75,8 +75,10 @@ own client.
     - `https://api.nuphos.ai/personal-credentials/google-docs/callback`
     - `https://api.nuphos.ai/personal-credentials/google-slides/callback`
 
-    If you self-host Nuphos, replace `https://api.nuphos.ai` with your
-    backend's public URL (`NUPHOS_PUBLIC_BACKEND_URL`).
+    If you self-host Nuphos, use the **Authorized redirect URIs** shown in
+    **Settings → General → Google OAuth client**, which are derived from
+    `NUPHOS_PUBLIC_BACKEND_URL` (the list is empty if
+    `NUPHOS_PUBLIC_BACKEND_URL` is unset or not an HTTPS URL).
   </Step>
   <Step title="Save it in Nuphos">
     Copy the **Client ID** and **Client secret**. In Nuphos, open
@@ -94,6 +96,12 @@ Google Docs and Google Slides, including connections made through Composio. [Tri
 Composio connection pause. A grant made through a client only works with the client that
 issued it. Adding a client when your team had none keeps existing Composio
 connections; members move to your client the next time they reconnect.
+
+Each member's access is revoked at Google before the client changes. If Google
+can't confirm a revocation, for example during an outage, the change fails
+and the client stays as it was, so you can save or remove again to retry. If another
+admin changed the client while you were saving, you're asked to reload and try
+again.
 
 If you belong to several Nuphos teams, you connect separately in each team.
 
@@ -150,18 +158,17 @@ client has them changes nothing, and so does reconnecting a Gmail connection
 that wasn't made through your team's own client: Google doesn't allow filters
 there.
 
-A Task asks before it sends mail, shares a file, or moves anything to the
-trash. Disconnecting removes the grant from Nuphos. With your team's own
-client, Google revokes it once none of Gmail, Google Drive, Google Calendar,
-Google Sheets, Google Docs and Google Slides is still connected.
+Outside Full Access, a Task asks before it sends mail, shares a file, or moves anything to the
+trash. To remove one connection, click **Disconnect** next to the account
+for that service. With your team's own OAuth client, Google revokes the grant
+only when you disconnect the last Google service for that account in this team.
+If Google can't confirm the revocation, the connection stays and you can
+disconnect again to retry.
 
 <Note>
-  You can connect one account for each of **Gmail**, **Google Drive** and
-  **Google Calendar** per Nuphos team. To use a different Google account in the
-  same team, click **Disconnect** under **Connectors → Manage connections → My
-  connections**, then connect the other account. If you belong to several Nuphos
-  teams, you can connect separately in each team. For tools that support
-  connecting more than one personal account at once, see
+  With Composio or your team's own Google OAuth client, you can connect multiple Google
+  accounts to the same service in Desktop. Open **Connectors → Manage connections → My connections**, select
+  the service, then click **Connect another account**. See
   [Multiple accounts for the same tool](/connectors/overview#multiple-accounts-for-the-same-tool).
 </Note>
 

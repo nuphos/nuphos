@@ -13,11 +13,12 @@ class RuntimeIdentityTest {
         assertEquals("Codex", RuntimeIdentity.detail("codex", "Codex"))
         assertEquals("Codex · Studio laptop", RuntimeIdentity.detail("codex", "Studio laptop"))
         assertEquals("OpenCode · Claude", RuntimeIdentity.detail("opencode", "Claude"))
-        assertEquals(listOf("openai", "claude", "grok", "opencode", "antigravity", "deepseek", "hermes", "pi", "cursor", "codebuddy", "minimax"),
-            listOf("codex", "claude-code", "grok", "opencode", "antigravity", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax").map(RuntimeIdentity::logo))
+        assertEquals(listOf("openai", "claude", "grok", "opencode", "antigravity", "deepseek", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot", "omp"),
+            listOf("codex", "claude-code", "grok", "opencode", "antigravity", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot", "omp").map(RuntimeIdentity::logo))
         assertEquals("DeepSeek Harness", RuntimeIdentity.name("dsh"))
         assertEquals("Custom ACP", RuntimeIdentity.name("custom"))
         assertTrue(RuntimeIdentity.originalColor("claude-code"))
+        assertTrue(RuntimeIdentity.originalColor("omp"))
         assertFalse(RuntimeIdentity.originalColor("antigravity"))
         assertFalse(RuntimeIdentity.originalColor("codex"))
     }

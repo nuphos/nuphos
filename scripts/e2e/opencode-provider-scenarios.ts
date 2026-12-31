@@ -16,7 +16,8 @@ import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { artifacts, home, until } from './processes.ts'
-import { newTask, openComputers, pickInRow, send } from './ui.ts'
+import { openRuntime } from './runtime-list.ts'
+import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 import type { Server } from 'node:http'
@@ -35,7 +36,14 @@ async function stub(name: string, asked: string[]): Promise<{ url: string; serve
       body += chunk.toString()
     })
     req.on('end', () => {
-      if (!req.url?.endsWith('/chat/completions')) return res.writeHead(404).end()
+      // Only the base URL plus the endpoint, so a base URL with an extra path segment fails.
+      if (req.url !== '/v1/chat/completions') {
+        const error = { message: `The specified action is invalid: ${req.url ?? ''}` }
+
+        return res
+          .writeHead(404, { 'content-type': 'application/json' })
+          .end(JSON.stringify({ error }))
+      }
       const json = (body ? JSON.parse(body) : {}) as { model?: string; stream?: boolean }
       const content = `Hello from ${name}.`
       const base = { id: 'chatcmpl-e2e', created: 0, model: json.model }
@@ -119,7 +127,7 @@ async function turn(page: Page, computer: string, label: string, reply: string) 
 /** The provider in a runtime's details, and Azure's form with a pasted URL, never saved. */
 async function details(page: Page, label: string) {
   await openComputers(page)
-  await page.getByRole('button', { name: `Open ${label} details` }).click()
+  await openRuntime(page, label)
   const card = page.getByRole('complementary', { name: new RegExp(label) })
 
   await card.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -136,8 +144,7 @@ async function details(page: Page, label: string) {
   await card.getByLabel('API key').fill('e2e-fictional-key')
   await shot(page, '6-details-azure')
   await card.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await page.getByText('Back to app', { exact: true }).waitFor({ state: 'detached' })
+  await escapeRuntimeSettings(page)
 }
 
 const files = (dir: string) => readdirSync(dir, { recursive: true, encoding: 'utf8' }) as string[]
@@ -175,7 +182,8 @@ export const opencodeProviderScenarios: Scenario[] = [
 
         await page.keyboard.press('Escape')
         await addOpenCode(page, 'Acme gateway A', a.url, 'model-a')
-        await addOpenCode(page, 'Acme gateway B', b.url, 'model-b')
+        // Entered as an endpoint URL, which OpenCode would add its own endpoint to.
+        await addOpenCode(page, 'Acme gateway B', `${b.url}/responses`, 'model-b')
         const { instances = [], instanceProviders = {} } = await page.evaluate(() =>
           window.api.localRuntimeGetState(),
         )
@@ -211,7 +219,10 @@ export const opencodeProviderScenarios: Scenario[] = [
           .map((file) => readFileSync(join(instanceDir(second), file), 'utf8'))
           .join('')
 
-        if (!config.includes(b.url) || !config.includes('{env:NUPHOS_OPENCODE_PROVIDER_KEY}'))
+        if (
+          !config.includes(`"baseURL": "${b.url}"`) ||
+          !config.includes('{env:NUPHOS_OPENCODE_PROVIDER_KEY}')
+        )
           throw new Error(`B's opencode.json: ${config}`)
 
         await remove(first)

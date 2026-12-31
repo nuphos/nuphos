@@ -1,10 +1,18 @@
 package ai.nuphos.android.ui.members
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosTapIcon
+import ai.nuphos.android.ui.components.NuphosLoading
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosFormField
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +36,9 @@ import ai.nuphos.android.model.TeamInvitation
 import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.session.TeamMembersStore
 import ai.nuphos.android.ui.components.NuphosAvatar
+import ai.nuphos.android.ui.components.NuphosMenuDivider
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 /** Builds the members store for [team] and shows its page; [onLeft] runs after the viewer has left. */
 @Composable
@@ -78,11 +89,11 @@ fun TeamMembersPage(store: TeamMembersStore) {
         onDispose { store.close() }
     }
     val locked = state.busy != null
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("members-error")) }
         state.notice?.let { Text(it, modifier = Modifier.testTag("members-notice")) }
-        if (state.refreshing && !state.loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.refreshing && !state.loaded) NuphosLoading(Modifier.fillMaxWidth())
         if (store.canManage) InviteForm(store, locked)
         Section(stringResource(R.string.members_section_members)) {
             state.members.forEach { member ->
@@ -96,7 +107,7 @@ fun TeamMembersPage(store: TeamMembersStore) {
             }
         }
         if (store.canLeave && state.loaded) {
-            OutlinedButton(onClick = { confirm = Confirm.Leave }, enabled = !locked, modifier = Modifier.fillMaxWidth().testTag("members-leave"),
+            NuphosTonalButton(onClick = { confirm = Confirm.Leave }, enabled = !locked, modifier = Modifier.fillMaxWidth().testTag("members-leave"),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text(stringResource(R.string.members_leave))
             }
@@ -121,15 +132,15 @@ fun TeamMembersPage(store: TeamMembersStore) {
 
 @Composable
 private fun ConfirmDialog(message: String, action: String, destructive: Boolean = true, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = { onDismiss(); onConfirm() }, modifier = Modifier.testTag("confirm-action")) {
+            NuphosDialogButton(onClick = { onDismiss(); onConfirm() }, modifier = Modifier.testTag("confirm-action")) {
                 Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -149,22 +160,22 @@ private fun InviteForm(store: TeamMembersStore, locked: Boolean) {
     var role by remember { mutableStateOf("EDITOR") }
     var picking by remember { mutableStateOf(false) }
     Section(stringResource(R.string.members_invite_title)) {
-        OutlinedTextField(value = email, onValueChange = { email = it }, singleLine = true, enabled = !locked,
+        NuphosFormField(value = email, onValueChange = { email = it }, singleLine = true, enabled = !locked,
             label = { Text(stringResource(R.string.members_email)) }, modifier = Modifier.fillMaxWidth().testTag("members-invite-email"))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
-                OutlinedButton(onClick = { picking = true }, enabled = !locked, modifier = Modifier.testTag("members-invite-role")) {
+                NuphosTonalButton(onClick = { picking = true }, enabled = !locked, modifier = Modifier.testTag("members-invite-role")) {
                     Text(stringResource(R.string.members_role) + ": " + teamRoleName(role))
                 }
-                DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                NuphosMenu(expanded = picking, onDismissRequest = { picking = false }) {
                     ROLES.forEach { option ->
-                        DropdownMenuItem(text = { RoleOption(option) }, onClick = { role = option; picking = false },
-                            trailingIcon = { if (option == role) Icon(Icons.Outlined.Check, null) },
+                        NuphosMenuItem(text = teamRoleName(option), supportingText = teamRoleSummaryRes(option)?.let { stringResource(it) },
+                            onClick = { role = option; picking = false }, selected = option == role,
                             modifier = Modifier.testTag("invite-role:$option"))
                     }
                 }
             }
-            Button(onClick = { store.invite(email, role) { email = "" } }, enabled = !locked && email.isNotBlank(),
+            NuphosFilledButton(onClick = { store.invite(email, role) { email = "" } }, enabled = !locked && email.isNotBlank(),
                 modifier = Modifier.testTag("members-invite-send")) {
                 Text(stringResource(R.string.members_invite))
             }
@@ -190,18 +201,19 @@ private fun MemberRow(store: TeamMembersStore, member: TeamMember, locked: Boole
         Text(if (store.isOwner(member)) stringResource(R.string.members_owner) else teamRoleName(member.role),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (store.canChange(member)) Box {
-            IconButton(onClick = { menu = true }, enabled = !locked, modifier = Modifier.testTag("member-menu:${member.id}")) {
+            NuphosTapIcon(onClick = { menu = true }, enabled = !locked, modifier = Modifier.testTag("member-menu:${member.id}")) {
                 Icon(Icons.Outlined.MoreVert, stringResource(R.string.members_actions, member.displayName))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 ROLES.forEach { option ->
-                    DropdownMenuItem(text = { RoleOption(option) }, trailingIcon = { if (option == member.role) Icon(Icons.Outlined.Check, null) },
+                    NuphosMenuItem(text = teamRoleName(option), supportingText = teamRoleSummaryRes(option)?.let { stringResource(it) },
+                        selected = option == member.role,
                         modifier = Modifier.testTag("member-role:${member.id}:$option"),
                         // Choosing the role it already has changes nothing, so there is nothing to confirm.
                         onClick = { menu = false; if (option != member.role) onRole(option) })
                 }
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text(stringResource(R.string.members_remove), color = MaterialTheme.colorScheme.error) },
+                NuphosMenuDivider()
+                NuphosMenuItem(text = stringResource(R.string.members_remove), destructive = true,
                     onClick = { menu = false; onRemove() })
             }
         }
@@ -216,8 +228,8 @@ private fun InvitationRow(invitation: TeamInvitation, manage: Boolean, locked: B
             Text(teamRoleName(invitation.role), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (manage) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onResend, enabled = !locked) { Text(stringResource(R.string.members_resend)) }
-            TextButton(onClick = onCancel, enabled = !locked) { Text(stringResource(R.string.members_cancel_invite), color = MaterialTheme.colorScheme.error) }
+            NuphosTextButton(onClick = onResend, enabled = !locked) { Text(stringResource(R.string.members_resend)) }
+            NuphosTextButton(onClick = onCancel, enabled = !locked) { Text(stringResource(R.string.members_cancel_invite), color = MaterialTheme.colorScheme.error) }
         }
     }
 }

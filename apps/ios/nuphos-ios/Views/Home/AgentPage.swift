@@ -9,6 +9,9 @@ struct AgentPage: View {
     @Binding var openChat: OpenChat?
     @Binding var showNewBot: Bool
     var insetSelection = false
+    /// Whether a sheet presented outside this page is up.
+    var holdsAlerts = false
+    var dismissDrawer: (() -> Void)?
 
     /// Whether the keyboard on screen is this page's composer's.
     @State private var ownsKeyboard = false
@@ -41,6 +44,11 @@ struct AgentPage: View {
         var prompt: ComposerSubmission?
         var channel: ChannelSession?
         var id: String { channel?.channelId ?? session?.sessionId ?? "" }
+    }
+
+    /// An alert presented while a sheet is up would close it.
+    private var sheetUp: Bool {
+        holdsAlerts || showRuntimeSetup || showArchived || showWorkspaceSetup || showInvitations
     }
 
     var body: some View {
@@ -78,14 +86,14 @@ struct AgentPage: View {
             .sheet(isPresented: $showWorkspaceSetup, onDismiss: reloadInvitations) { WorkspaceSetupSheet() }
             .sheet(isPresented: $showInvitations, onDismiss: reloadInvitations) { TeamInvitationsSheet(invitations: $invitations).environment(store) }
             .sheet(isPresented: $showNewBot) {
-                NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }) { title, avatar in
+                NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }, pickableFaces: { await store.pickableFaces() }) { title, avatar in
                     guard let bot = try await store.createBot(title: title, avatar: avatar) else { return }
                     await openBotChat(bot)
                 }
             }
             .alert(
                 LocalizedStringKey(store.rowActionFailure?.title ?? ""),
-                isPresented: Binding(get: { store.rowActionFailure != nil && !refreshing }, set: { if !$0 { store.rowActionFailure = nil } }),
+                isPresented: Binding(get: { store.rowActionFailure != nil && !refreshing && !sheetUp }, set: { if !$0 { store.rowActionFailure = nil } }),
                 presenting: store.rowActionFailure
             ) { failure in
                 Button("OK", role: .cancel) {}
@@ -112,7 +120,7 @@ struct AgentPage: View {
                 if let team = store.selectedTeam {
                     AgentSetupSheet(
                         team: team,
-                        runtime: RuntimeInstance(id: "preview", provider: .claudeCode, label: "Claude Code", status: .active, kind: "managed", local: nil),
+                        runtime: RuntimeInstance(id: "preview", provider: .claudeCode, label: "Claude Code", status: .active, kind: "development", local: nil),
                         login: WorkspaceAPI.Login(attemptId: "preview", state: "awaiting_authorization", authorizationUrl: "https://claude.ai/oauth/authorize", verificationUri: nil, userCode: nil, error: nil, codeSubmitted: false)
                     )
                 }
@@ -529,9 +537,15 @@ struct AgentPage: View {
     /// The list's selection is the open chat's id; picking a row opens it.
     private var selection: Binding<String?> {
         Binding {
-            openChat?.id
+            // The row draws its own highlight. Let List report a fresh pick
+            // even for the current conversation when it is in a drawer.
+            dismissDrawer == nil ? openChat?.id : nil
         } set: { id in
-            guard id != openChat?.id else { return }
+            if dismissDrawer != nil && id == nil { return }
+            guard id != openChat?.id else {
+                dismissDrawer?()
+                return
+            }
             endEditing()
             if let channel = store.channels.first(where: { $0.sessionId == id }) {
                 openChat = OpenChat(channel: store.channel(for: channel))
@@ -548,11 +562,12 @@ struct AgentPage: View {
                 Section {
                 } header: {
                     PinShelf(pins: store.pins) { row in
-                        if row.isChannel { openChat = OpenChat(channel: store.channel(for: row)) }
+                        if row.sessionId == openChat?.id, let dismissDrawer { dismissDrawer() }
+                        else if row.isChannel { openChat = OpenChat(channel: store.channel(for: row)) }
                         else { Task { await openBotChat(row.sessionId) } }
                     }
                     .textCase(nil)
-                    .padding(.vertical, 12)
+                    .padding(.bottom, 12)
                 }
                 .listRowInsets(EdgeInsets())
             }

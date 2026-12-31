@@ -43,8 +43,8 @@ export async function laptopOnline(
     restoreFails?: boolean
     /** The host adds agents of its own, as Desktop 0.125.0 and later do. */
     agentInstances?: boolean
-    /** The agents the host says it has added, each signed in. */
-    instances?: { provider: string; label: string }[]
+    /** The agents the host says it has added, each signed in unless it says otherwise. */
+    instances?: { provider: string; label: string; signedOut?: boolean }[]
     /** Every message the computer is sent, for checking what reached it. */
     heard?: string[]
     /** The host opens each stream the backend asks for and answers nothing on it, so what is sent on one is heard. */
@@ -81,11 +81,11 @@ export async function laptopOnline(
         app,
         cliVersion,
         agentInstances,
-        instances: instances?.map((instance) => ({
+        instances: instances?.map(({ signedOut, ...instance }) => ({
           ...instance,
           instanceId: randomUUID(),
           state: 'ready',
-          cli: { installed: true, loggedIn: true },
+          cli: { installed: true, loggedIn: !signedOut },
         })),
         agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } },
       },
@@ -143,7 +143,7 @@ async function laptopRegistered(
 }
 
 /** A running Box, as box-scenarios makes one; `remove` takes it away again. A teammate's is
- *  shared with this person, who may use it but not manage it. */
+ *  shared with this person, who may use it but not rename or reshare it. */
 async function boxRegistered(stack: Stack, box: string | { label: string; ownerId: string }) {
   const { label, ownerId } = typeof box === 'string' ? { label: box, ownerId: undefined } : box
   const deviceId = randomUUID()

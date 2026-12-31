@@ -7,6 +7,7 @@ import { useAccountLabelledInstances } from '../../hooks/useAccountLabelledInsta
 import { usePageAside } from '../../hooks/usePageAside'
 import { useRuntimeInstances } from '../../hooks/useRuntimeInstances'
 import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
+import { useStableCallback } from '../../hooks/useStableCallback'
 import { useToolbarPrimaryAction } from '../../hooks/useToolbarPrimaryAction'
 import { useWorkspaceTab } from '../../hooks/useWorkspaceTab'
 import { t } from '../../i18n'
@@ -20,11 +21,29 @@ import { AGENT_SECTION_IDS, AGENT_SECTION_LABELS } from './sectionOrderPresentat
 import { TokenUsage } from './TokenUsage'
 import { useSectionOrder } from './useSectionOrder'
 
-import type { CSSProperties, KeyboardEvent } from 'react'
+import type { CSSProperties } from 'react'
 
 const PANEL_WIDTH = 'min(560px,48cqw)'
 // Matches .t-agent-panel's width transition in agents.css.
 const PANEL_CLOSE_MS = 300
+
+// Wherever the focus is. A dialog or menu on top has claimed the key by the time it
+// reaches `window`, and claiming it here keeps the Settings page open.
+function usePanelEscape(shown: boolean, onClose: () => void) {
+  const close = useStableCallback(onClose)
+
+  useEffect(() => {
+    if (!shown) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+      event.preventDefault()
+      close()
+    }
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [shown, close])
+}
 
 export function AgentSection({
   teamId,
@@ -69,15 +88,10 @@ export function AgentSection({
     setSelectedId(id)
     setOpen(true)
   }
-  // Escape from the overview or the panel, but not from a dialog opened on top: those
-  // portal outside both and handle their own Escape, though React still bubbles it here.
-  const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Escape' || !open) return
-    if (event.currentTarget.contains(event.target as Node)) close()
-  }
-
   const { isActive } = useWorkspaceTab()
   const panelShown = isActive && aside !== null && selected !== undefined
+
+  usePanelEscape(panelShown && open, close)
 
   // Any member may add their own computer; the dialog offers a Box only to administrators.
   useToolbarPrimaryAction(isActive ? t('Add computer') : null, () => setAdding(true))
@@ -96,10 +110,7 @@ export function AgentSection({
   }, [open, selectedId])
 
   return (
-    <div
-      onKeyDown={closeOnEscape}
-      className="t-agents-page flex min-h-0 flex-1 flex-col overflow-hidden"
-    >
+    <div className="t-agents-page flex min-h-0 flex-1 flex-col overflow-hidden">
       {adding && (
         <AddAgentDialog
           key={teamId}
@@ -125,7 +136,7 @@ export function AgentSection({
               boxes: (
                 <BoxSection
                   teamId={teamId}
-                  instances={catalog.instances}
+                  instances={listed}
                   onSelect={select}
                   canCreate={isAdmin}
                 />
@@ -158,7 +169,6 @@ export function AgentSection({
           <aside
             aria-label={selected.label}
             inert={!open}
-            onKeyDown={closeOnEscape}
             style={{ '--agent-panel-w': open ? PANEL_WIDTH : '0px' } as CSSProperties}
             className="t-agent-panel flex h-full shrink-0 overflow-hidden border-l border-line-control/60 sidebar-surface"
           >

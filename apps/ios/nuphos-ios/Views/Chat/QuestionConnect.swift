@@ -1,5 +1,16 @@
 import SwiftUI
 
+/// In place of `QuestionConnect` on a question that signs in to a custom MCP server, in the Inbox and a Bot's chat.
+struct QuestionDesktopSignIn: View {
+    var body: some View {
+        Text("Finish signing in on Nuphos Desktop.")
+            .font(.subheadline)
+            .foregroundStyle(Theme.body)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("question.desktopSignIn")
+    }
+}
+
 /// An integration question's "Choose credentials", the same in the Inbox and a Bot's chat: the
 /// member's own credentials are added as named, with no picker, after signing in to any not
 /// connected yet; otherwise the asking conversation's picker opens on its own selection, offering
@@ -13,13 +24,21 @@ struct QuestionConnect: View {
     let height: CGFloat
     let size: CGFloat
     var fill = false
+    /// In a question's sheet: its bottom button.
+    var inSheet = false
 
     /// The picker shows, on the asking conversation's selection as edited there.
     @State private var connecting = false
     @State private var selection = CredentialSelection()
 
     var body: some View {
-        InboxOption(title: label, primary: true, height: height, size: size, fill: fill) { Task { await connect() } }
+        Group {
+            if inSheet {
+                Button(label) { Task { await connect() } }.buttonStyle(QuestionButtonStyle())
+            } else {
+                InboxOption(title: label, primary: true, height: height, size: size, fill: fill) { Task { await connect() } }
+            }
+        }
             .sheet(isPresented: $connecting, onDismiss: save) {
                 CredentialPickerSheet(selection: $selection, providers: question.request.providers).presentationDetents([.medium, .large])
             }

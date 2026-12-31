@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="read_aloud">Read aloud</string>
+    <string name="read_aloud_stop">Stop reading</string>
+    <string name="read_aloud_status">Reading aloud</string>
+    <string name="read_aloud_nothing">This reply has nothing to read aloud.</string>
+    <string name="read_aloud_no_voice">No %1$s voice is installed on this device.</string>
+    <string name="read_aloud_get_voices">Get voices</string>
+    <string name="read_aloud_no_engine">No text-to-speech engine is available on this device.</string>
+    <string name="read_aloud_failed">Couldn\'t read this reply aloud.</string>
+</resources>

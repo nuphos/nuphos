@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test'
 
+import { config } from '@/config'
 import { agentRuns } from '@/lib/agent/run-admission'
 import { byCodeUnit } from '@/lib/agent/sort-order'
+import { AppError } from '@/lib/errors'
+import { useBotFaces } from '@/lib/test/doubles/bot-faces'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
@@ -93,7 +96,9 @@ useDb({
     collection: () => ({
       findOne: (filter: { conversationId: string; userId: string }) =>
         Promise.resolve(
-          filter.conversationId === 'c' && filter.userId === 'u' ? { bypass: callerBypass } : null,
+          filter.conversationId === 'c' && filter.userId === 'u'
+            ? { bypass: callerBypass }
+            : { bypass: bypass.get(`${filter.userId}:${filter.conversationId}`) },
         ),
       updateOne: (
         filter: { conversationId: string; userId: string },
@@ -134,14 +139,21 @@ useAgentDb({
       hasMore: false,
     }
   },
+  getConversation: async (sessionId) =>
+    ({ avatar: sessionId === 'c' ? '30-christmas-napoleon' : '07-ada' }) as Awaited<
+      ReturnType<typeof dbActual.getConversation>
+    >,
   updateBotSelf: async (sessionId, userId, teamId, update) => {
     selfUpdates.push(update)
+    if (update.instructions === 'Too long with the section.')
+      throw new AppError(400, 'invalid_request', '8001 characters, 1 over the 8000 limit')
 
     return (
       (sessionId === 'c' ||
         (instructionsSaved && shells.some((shell) => shell.sessionId === sessionId))) &&
       userId === 'u' &&
-      teamId === 'team'
+      teamId === 'team' &&
+      update
     )
   },
   upsertConversationShell: async (data) => {
@@ -355,6 +367,31 @@ test('update_self changes only the fields it is given, on the current conversati
   expect(selfUpdates.at(-1)).toEqual({ title: 'Release Helper', avatar: '07-ada' })
 })
 
+// A face the team has not been given.
+useBotFaces({
+  faceUnavailable: async (_team, name) => name === '30-christmas-napoleon',
+  pickableFaces: async () => ['05-rembrandt', '07-ada'],
+})
+
+test('update_self keeps a limited face the Bot already wears, and refuses it to the others', async () => {
+  const self = { label: 'Face', avatar: '30-christmas-napoleon' } as const
+  const kept = await createSessionTools('u', 'c', 'team').update_self!.execute!(self, {
+    toolCallId: 'self',
+    messages: [],
+  })
+  const refused = await createSessionTools('u', 'c2', 'team').update_self!.execute!(self, {
+    toolCallId: 'self',
+    messages: [],
+  })
+
+  expect(kept).toEqual({ updated: ['avatar'] })
+  // The refusal names the faces the team can pick, so the agent can choose again.
+  expect(refused).toEqual({
+    error: expect.any(String),
+    available_faces: ['05-rembrandt', '07-ada'],
+  })
+})
+
 test('update_self refuses an empty change and a conversation that is not a Bot', async () => {
   const empty = await createSessionTools('u', 'c', 'team').update_self!.execute!(
     { label: 'Nothing' },
@@ -415,6 +452,18 @@ test('create_bot makes a Bot owned by the person the agent works for, as "+ New 
   expect(selfUpdates.at(-1)).toEqual({ instructions: 'Watch releases.' })
 })
 
+test('create_bot refuses a face the team cannot pick, naming the ones it can', async () => {
+  const result = await createSessionTools('u', 'c', 'team').create_bot!.execute!(
+    { label: 'New Bot', name: 'Helper', avatar: '30-christmas-napoleon' },
+    { toolCallId: 'bot', messages: [] },
+  )
+
+  expect(result).toEqual({
+    error: expect.any(String),
+    available_faces: ['05-rembrandt', '07-ada'],
+  })
+})
+
 test('create_bot picks a face when none is given and writes no empty instructions', async () => {
   const updates = selfUpdates.length
   const result = (await createSessionTools('u', 'c', 'team').create_bot!.execute!(
@@ -454,6 +503,15 @@ test('create_bot says so when the instructions were not saved', async () => {
   } finally {
     instructionsSaved = true
   }
+})
+
+test('update_self tells the Bot why a rewrite that does not fit was refused (#8484)', async () => {
+  const result = await createSessionTools('u', 'c', 'team').update_self!.execute!(
+    { instructions: 'Too long with the section.', label: 'Rewrite' },
+    { toolCallId: 't', messages: [] },
+  )
+
+  expect(result).toEqual({ error: '8001 characters, 1 over the 8000 limit' })
 })
 
 test('update_self explicitly completes onboarding with confirmed responsibilities', async () => {

@@ -18,7 +18,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // OpenAB starts a sign-in command in a process group of its own and, on cancel, a superseding
 // sign-in or a lost connection, SIGKILLs that group, so no handler in the script runs.
-for (const name of ['antigravity', 'codebuddy', 'cursor', 'grok', 'minimax']) {
+for (const name of ['antigravity', 'codebuddy', 'copilot', 'cursor', 'grok', 'minimax']) {
   test(
     `${name}: a sign-in stopped the way OpenAB stops it leaves no CLI behind`,
     { skip: process.platform === 'win32' && 'no process groups on Windows' },
@@ -43,6 +43,10 @@ for (const name of ['antigravity', 'codebuddy', 'cursor', 'grok', 'minimax']) {
           },
         )
 
+        // These three ask a choice before they start the CLI.
+        if (name === 'antigravity') child.stdin.write('google\n')
+        if (name === 'codebuddy') child.stdin.write('internal\n')
+        if (name === 'minimax') child.stdin.write('global\n')
         for (let wait = 0; wait < 100 && !cli; wait++) {
           await pause(50)
           cli = Number(await readFile(pidFile, 'utf8').catch(() => '')) || undefined

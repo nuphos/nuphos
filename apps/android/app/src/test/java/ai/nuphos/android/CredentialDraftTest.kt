@@ -6,6 +6,7 @@ import ai.nuphos.android.model.CredentialDraft
 import ai.nuphos.android.model.CredentialSelection
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.Locale
 
 class CredentialDraftTest {
     private fun catalog(text: String) = CredentialCatalog(JsonValue.parse(text)!!, CredentialCatalog.NEW_CONVERSATION_PROVIDERS)
@@ -45,7 +46,7 @@ class CredentialDraftTest {
             it.optionsKey to JsonValue.arr(JsonValue.obj(it.idKey to JsonValue.Str("id-${it.optionsKey}")))
         }), providers)
         val selection = loaded(all).selection
-        assertEquals(37, providers.size)
+        assertEquals(39, providers.size)
         providers.forEach {
             // Every kind, Resend, Trello and the member's own credentials included, as on the desktop (#4028, #4940).
             assertEquals(setOf("id-${it.optionsKey}"), selection.ids[it.selectionKey])
@@ -123,6 +124,36 @@ class CredentialDraftTest {
         assertNull(stored.clearComputers().json["allDevices"])
         assertEquals(JsonValue.Bool(true), stored.clearComputers().json["allCredentials"])
         assertEquals(JsonValue.Bool(true), stored.selectAllComputers(mixed).json["allDevices"])
+    }
+
+    // Robinhood needs an explicit choice, as on the desktop and the server: with All on, the server takes a
+    // listed one as chosen by hand, so no default, All or unset kind may add it.
+    private val own = catalog("""{"personalCredentials":[{"provider":"github","login":"octocat"},{"provider":"robinhood","login":"trader-demo"}]}""")
+    private fun sentOwn(selection: CredentialSelection) =
+        selection.json["personalCredentialIds"]?.arrayValue?.mapNotNull { it.stringValue }
+
+    @Test fun aNewChatsDefaultsLeaveRobinhoodOut() {
+        assertEquals(listOf("github"), sentOwn(loaded(own).selection))
+    }
+
+    @Test fun theAllSwitchLeavesRobinhoodOut() {
+        assertEquals(listOf("github"), sentOwn(CredentialSelection(newConversation = true).setAll(true, own, devices = false)))
+    }
+
+    @Test fun aStoredAllOrUnsetKindDoesNotShowRobinhoodTicked() {
+        fun shown(stored: String) = CredentialSelection(JsonValue.parse(stored)!!).reaching(own).ids["personalCredentialIds"]
+        assertEquals(setOf("github"), shown("""{"allCredentials":true}"""))
+        assertEquals(setOf("github"), shown("""{"awsRoleIds":[]}"""))
+    }
+
+    @Test fun robinhoodTickedByHandIsSentAndStaysThroughAllAndAReload() {
+        val robinhood = own.allItems.single { it.id == "robinhood" }
+        val ticked = CredentialSelection(newConversation = true).toggle(robinhood)
+            .setAll(true, own, devices = false).setAll(false, own, devices = false).setAll(true, own, devices = false)
+        assertEquals(listOf("github", "robinhood"), sentOwn(ticked))
+        assertEquals(JsonValue.Bool(true), ticked.json["allCredentials"])
+        assertEquals(setOf("github", "robinhood"), CredentialSelection(ticked.json).reaching(own).ids["personalCredentialIds"])
+        assertEquals(listOf("github"), sentOwn(ticked.toggle(robinhood)))
     }
 
     @Test fun clearAllDoesNotReapplyDefaultsOnRefresh() {
@@ -246,5 +277,53 @@ class CredentialDraftTest {
         // One that never set PostHog gains it as an explicit list, and nothing else unset is sent.
         val posthog = CredentialSelection(JsonValue.Obj(emptyMap())).toggle(mixed.allItems.single { it.id == "analytics" })
         assertEquals(setOf("posthogIntegrationIds"), posthog.json.objectValue!!.keys)
+    }
+
+    private val monid = catalog("""{
+        "awsRoles":[{"roleId":"cloud"}],
+        "managedConnectors":[{"id":"monid","label":"Monid","status":"included","includedUsd":5,"spentUsd":0.42}],
+        "monidIntegrations":[{"integrationId":"own","label":"Acme Monid","vaultItemName":"Monid key"}]
+    }""")
+    private fun shownMonid(stored: String) = CredentialSelection(JsonValue.parse(stored)!!).reaching(monid)
+    private fun sentMonid(selection: CredentialSelection) =
+        selection.json["managedConnectorIds"]?.arrayValue?.map { it.stringValue }
+
+    @Test fun monidIsListedWithItsBudgetAndItsVaultKey() {
+        assertEquals(listOf("cloud" to "AWS", "monid" to "Monid", "own" to "Monid"), monid.allItems.map { it.id to it.provider.title })
+        val locale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            val rows = catalog("""{
+                "managedConnectors":[{"id":"monid","label":"Monid","status":"included","includedUsd":5,"spentUsd":0.42},
+                    {"id":"spent","label":"Monid","status":"exhausted","includedUsd":5,"spentUsd":5}],
+                "monidIntegrations":[{"integrationId":"own","label":"Acme Monid","vaultItemName":"Monid key"}]
+            }""").allItems
+            assertEquals(listOf("Included · $0.42 / $5.00", "Included · Limit reached", "Vault · Monid key"), rows.map { it.detail })
+        } finally { Locale.setDefault(locale) }
+    }
+
+    @Test fun aMonidQuestionTakesTheIncludedOneOrTheTeamsOwnKey() {
+        assertEquals(listOf("monid", "own"), monid.answering(listOf("monid")).allItems.map { it.id })
+        assertEquals(listOf("cloud"), monid.answering(listOf("aws")).allItems.map { it.id })
+    }
+
+    @Test fun onlyAMissingManagedConnectorKeyShowsMonidTicked() {
+        val unset = shownMonid("""{"awsRoleIds":["cloud"]}""")
+        assertEquals(setOf("monid"), unset.ids["managedConnectorIds"])
+        assertNull("The team's own key is never on by itself", unset.ids["monidIntegrationIds"])
+        for (none in listOf("null", "[]")) {
+            val selection = shownMonid("""{"awsRoleIds":["cloud"],"managedConnectorIds":$none}""")
+            assertTrue("$none shows Monid unticked", selection.ids["managedConnectorIds"].orEmpty().isEmpty())
+            assertEquals("$none stays none", emptyList<String>(), sentMonid(selection))
+        }
+    }
+
+    @Test fun untickingMonidSendsNoneAndANewChatStartsWithBoth() {
+        val unset = shownMonid("""{"awsRoleIds":["cloud"]}""")
+        assertEquals(listOf("cloud", "monid", "own"), monid.allItems.map { it.id })
+        assertEquals(emptyList<String>(), sentMonid(unset.toggle(monid.allItems.single { it.id == "monid" })))
+        val fresh = loaded(monid).selection
+        assertEquals(listOf("monid"), sentMonid(fresh))
+        assertEquals(setOf("own"), fresh.ids["monidIntegrationIds"])
     }
 }

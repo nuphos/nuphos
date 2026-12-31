@@ -7,7 +7,6 @@
     <string name="new_runtime_name">ランタイム名</string>
     <string name="new_runtime_name_taken">このコンピュータの別のランタイムがすでにこの名前を使用しています。</string>
     <string name="new_runtime_name_help">コンピュータ上や、エージェントのランタイムを選択するときに表示される名前です。</string>
-    <string name="new_runtime_ask_owner">ランタイムはまだありません。所有者に追加を依頼してください。</string>
     <string name="new_runtime_install">ランタイムはまだありません。%1$s に Claude Code または Codex をインストールしてサインインしてください。</string>
     <string name="new_runtime_request_failed">ランタイムのリクエストを確認できませんでした。もう一度お試しください。</string>
 </resources>

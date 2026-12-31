@@ -27,12 +27,13 @@ computer's OS account: through their own tools they can read the files and run
 the commands that account can. Share a dedicated team machine rather than a
 personal environment containing unrelated private data.
 
-`manage` also permits Nuphos's own device tools (local exec, file upload and
+`use` also permits Nuphos's own device tools (local exec, file upload and
 browser/computer control), opening a terminal, signing the computer's agents in
-or out, computer management, and changing who may use it. A terminal always takes
-`manage`, so to let a teammate open one, give them `manage`. The owner retains
-ownership actions. Team membership or team-administrator status does not by
-itself grant access to another member's personal computer.
+or out, and opening a cloud computer's desktop or pausing and resuming it. There
+is no separate `manage` level. Only the owner can change who may use the
+computer, rename it, see when and from where it was last online, read its access
+history and revoke its credentials. Team membership or team-administrator status
+does not by itself grant access to another member's personal computer.
 
 Inviting someone to a conversation that runs on a computer they cannot use asks
 whether to give them `use` of that whole computer. Removing them from the
@@ -41,6 +42,14 @@ conversation later does not take that back.
 Slack, Discord, scheduled triggers and agent threads can run work where the person
 accountable for that work has computer access. They are not categorically
 blocked by their source.
+
+## Removing a computer
+
+A computer joined with `nuphos agent --join` stops its host when it is removed
+from Nuphos, or, if it was offline then, when it next tries to connect. It prints
+"This computer was disconnected from Nuphos. Join it again with a new token:
+`nuphos agent --join -`." Create a new join token and run that command to add it
+again.
 
 ## Privacy on the host
 
@@ -64,10 +73,12 @@ messages, even when the computer is shared.
 
 ## Device-operation records
 
-Computer owners and managers may inspect supported device-operation records.
-Ordinary `use` permission does not grant audit access. Records include the
+A computer's owner may inspect all of its supported device-operation records.
+Someone with `use` sees only the records, in the team they ask from, that they
+started or that ran in their own conversations. Records include the
 requesting participant, conversation owner and title, session, source, command
 summary, timestamps and outcome. They do not grant access to the full transcript.
+In an end-to-end encrypted team a record has no command summary.
 
 Device-operation records have a 90-day retention policy, enforced by a backend
 TTL index; expired records can remain until its next cleanup. Command summaries
@@ -82,6 +93,10 @@ unfinished record has an unknown outcome, not proof of success or failure.
 These records are not a tamper-proof or complete security log.
 
 ## Removing access
+
+When someone loses access, or a computer or team is removed, Nuphos also cancels
+the affected conversations' turns, including a turn still being prepared. This
+is best effort too.
 
 Removing a grant prevents subsequent authorized access and attempts to close
 existing streams. Already dispatched one-shot commands may finish, and stream

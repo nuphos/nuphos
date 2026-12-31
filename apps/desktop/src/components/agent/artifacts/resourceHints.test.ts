@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { Window } from 'happy-dom'
+
 import { filePreviewSrcDoc } from './filePreviewSandbox.ts'
 import { isHintRel, serializeDocument, stripResourceHints } from './resourceHints.ts'
 
@@ -25,7 +27,7 @@ function fakeParser(pieces: Piece[], doctype: Partial<DocumentType> | null = { n
           .join('')
       },
     },
-    querySelectorAll: () => links,
+    querySelectorAll: (selector: string) => (selector === 'link' ? links : []),
   }
   let calls = 0
   const parse = () => {
@@ -90,10 +92,7 @@ test('markup that never mentions "link" is not even parsed', () => {
 test('the doctype, and so the rendering mode, survives serialization', () => {
   const root = { outerHTML: '<html></html>' }
 
-  assert.equal(
-    serializeDocument({ doctype: null, documentElement: root } as never),
-    '<html></html>',
-  )
+  assert.equal(serializeDocument({ doctype: null, documentElement: root }), '<html></html>')
   assert.equal(
     serializeDocument({
       doctype: {
@@ -102,14 +101,14 @@ test('the doctype, and so the rendering mode, survives serialization', () => {
         systemId: 'http://w3.test/s.dtd',
       },
       documentElement: root,
-    } as never),
+    }),
     '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://w3.test/s.dtd"><html></html>',
   )
   assert.equal(
     serializeDocument({
       doctype: { name: 'html', publicId: '', systemId: 'about:legacy-compat' },
       documentElement: root,
-    } as never),
+    }),
     '<!DOCTYPE html SYSTEM "about:legacy-compat"><html></html>',
   )
 })
@@ -146,4 +145,18 @@ test('the srcdoc has no hints and still leads its head with the CSP', () => {
   assert.ok(policy < doc.indexOf('x-dns-prefetch-control'))
   assert.match(doc, /<meta http-equiv="x-dns-prefetch-control" content="off">/)
   assert.match(doc, /<body><p>Hi<\/p><\/body>/)
+})
+
+test('declarative shadow roots are removed from the markup, other templates stay', () => {
+  const parse = (html: string) =>
+    new new Window().DOMParser().parseFromString(html, 'text/html') as unknown as Document
+  const html =
+    '<div><template shadowrootmode="open"><iframe src="about:blank"></iframe></template></div>' +
+    '<template shadowroot="closed"><b>x</b></template><template id="keep"><i>y</i></template>'
+  const out = stripResourceHints(html, parse)
+
+  assert.doesNotMatch(out, /shadowroot/i)
+  assert.doesNotMatch(out, /<iframe/)
+  assert.match(out, /<template id="keep"><i>y<\/i><\/template>/)
+  assert.equal(stripResourceHints('<p>plain</p>', parse), '<p>plain</p>')
 })

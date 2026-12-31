@@ -8,6 +8,7 @@ import {
   supportsRuntimeAuthority,
 } from './openab-acp-session'
 
+import type { HostRelease } from './host-release'
 import type { AcpHttpMcpServer, OpenAbAcpClient, OpenAbSessionUpdate } from './openab-acp-client'
 import type { OpenAbSessionRuntime } from './openab-acp-session'
 import type { OpenAbProvider } from './runtime-provider'
@@ -18,6 +19,7 @@ export type TeamPreviewClient = Pick<
   OpenAbAcpClient,
   | 'initialize'
   | 'getSessionExecutionState'
+  | 'reclaimPrompt'
   | 'sessionRequests'
   | 'getRuntimeExecutionState'
   | 'runtimeLogin'
@@ -49,6 +51,8 @@ export type TeamRuntimeEndpoint = {
   backendUrl?: string
   /** The owner's own computer, reached through its tunnel; `authKey` then names the purpose. */
   local?: { userId: string; deviceId: string }
+  /** The Nuphos that computer reports running, for error reports. */
+  host?: HostRelease
   /** A hosted runtime that joined as a device is dialled here, not at `url`. */
   tunnelUrl?: string
 }

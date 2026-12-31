@@ -7,6 +7,7 @@ import { readLocalStorage, writeLocalStorage } from '../../../app/localStorage'
 import { Button } from '../../../components/ui/button'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
+import { botAvatarSrc } from '../../../lib/botAvatars'
 import { isMac, isWindows } from '../../../lib/platform'
 import { AGENT_PROVIDER } from '../../../types/runtime'
 
@@ -131,7 +132,7 @@ export function NotificationsPage({
                   lead={
                     <span className="relative size-8 shrink-0">
                       <img
-                        src="/bot-avatars/09-frida.svg"
+                        src={botAvatarSrc('09-frida.svg')}
                         alt=""
                         className="size-8 rounded-full bg-white/60"
                       />

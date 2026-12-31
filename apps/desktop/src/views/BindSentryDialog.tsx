@@ -16,9 +16,7 @@ import { Checkbox } from '../components/ui/checkbox'
 import { toast } from '../components/ui/toast'
 import { UiIcon } from '../components/ui/ui-icon'
 import { t } from '../i18n'
-import { shareFromAllowList } from '../lib/bindingShare'
 
-import { BindShareField } from './bind-account/share-field'
 import { Fill } from './bind-account/shared'
 import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
@@ -40,7 +38,6 @@ const DEFAULT_SCOPE_ACCESS: Record<SentryScopeKey, boolean> = {
 }
 
 export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
-  const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
   const [scopeAccess, setScopeAccess] =
     useState<Record<SentryScopeKey, boolean>>(DEFAULT_SCOPE_ACCESS)
@@ -48,7 +45,6 @@ export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
 
   useResetOnKey(open ? teamId : '', () => {
     if (open) {
-      setShareList(null)
       setScopeAccess(DEFAULT_SCOPE_ACCESS)
       setPhase('idle')
     }
@@ -69,11 +65,7 @@ export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
     ]
 
     try {
-      await api.atlasStartSentryOAuth(
-        teamId,
-        shareList ? shareFromAllowList(shareList) : undefined,
-        scopes.length > 0 ? scopes : undefined,
-      )
+      await api.atlasStartSentryOAuth(teamId, scopes.length > 0 ? scopes : undefined)
       if (!finish()) return
       setPhase('idle')
       onBound()
@@ -174,15 +166,6 @@ export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
               </label>
             </div>
           </>
-        )}
-
-        {phase !== 'waiting' && (
-          <BindShareField
-            teamId={teamId}
-            provider="sentry"
-            value={shareList}
-            onChange={setShareList}
-          />
         )}
 
         {phase === 'waiting' && (

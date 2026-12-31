@@ -6,33 +6,42 @@ import AppKit
 #endif
 
 /// Palette that follows the system appearance. Every color here has a light
-/// and a dark value; views never force a color scheme.
+/// and a dark value; views never force a color scheme. Shared colors come from
+/// `DesignTokens`, generated from `packages/design-tokens`; the rest are only for iOS.
 enum Theme {
     // Nuphos Design System v0.6, November 2026.
-    static let canvas = adaptive(light: 0xF5F4F2, dark: 0x141312)
-    static let surface = adaptive(light: 0xFCFBF9, dark: 0x1A1917)
-    static let sunken = adaptive(light: 0xEEECE8, dark: 0x272624)
+    static let canvas = DesignTokens.surfaceCanvas
+    static let surface = DesignTokens.surfaceSheet
+    static let sunken = DesignTokens.surfaceSunken
     /// Cards that ask for an action, as the composer: lifted by a ring, not a tint.
-    static let raised = adaptive(light: 0xFFFFFE, dark: 0x242321)
-    static let heading = adaptive(light: 0x1C1A17, dark: 0xF2F0EC)
-    static let body = adaptive(light: 0x5C5852, dark: 0xB8B4AD)
-    static let muted = adaptive(light: 0x69645D, dark: 0xA09C95)
-    static let link = adaptive(light: 0x2F4F7F, dark: 0x7C9CCB)
-    static let success = adaptive(light: 0x2B7346, dark: 0x5FB57E)
-    static let attention = adaptive(light: 0xB83A0A, dark: 0xF47A3F)
+    static let raised = DesignTokens.surfaceRaised
+    static let heading = DesignTokens.textPrimary
+    static let body = DesignTokens.textSecondary
+    static let muted = DesignTokens.textTertiary
+    static let link = DesignTokens.textLink
+    /// A switch's on color. The app tints with `heading`, which is near-white in dark
+    /// and blends into the white knob, so switches take the success green instead.
+    static let toggleOn = success
+    static let success = DesignTokens.statusSuccess
+    static let attention = DesignTokens.statusAttention
     /// The Bot widget's card: `sunken`, a step lighter in the dark so it stands off the Home Screen.
     static let widgetCard = adaptive(light: 0xEEECE8, dark: 0x2A2927)
     /// A Bot widget's speech bubble: always a step lighter than the card under it.
     static let widgetBubble = adaptive(light: 0xFFFFFF, dark: 0x383633)
-    static let warning = attention
-    /// A schedule set aside: amber, apart from what waits on someone (#6602).
-    static let paused = adaptive(light: 0xA04606, dark: 0xF5A623)
+    /// A risk or something set aside, such as a paused schedule. What waits on someone is `attention`.
+    static let warning = DesignTokens.statusWarning
+    static let danger = DesignTokens.statusDanger
     static let unread = heading
     static let badge = attention
 
     // Compatibility names keep existing controls on the shared palette.
     static let chatCanvas = surface
     static let bubble = sunken
+    /// The viewer's own message. Light: the brand fill, as the primary
+    /// button. Dark: the Bot widget's bubble color (the brand there is
+    /// near-white), so the white text keeps 12:1 contrast.
+    static let sentBubble = adaptive(light: 0x1C1A17, dark: 0x383633)
+    static let onSentBubble = adaptive(light: 0xFCFBF9, dark: 0xFFFFFF)
     static let brand = heading
     static let brandText = link
     static let violet500 = body
@@ -61,7 +70,7 @@ enum Theme {
         static let card: CGFloat = 14
     }
 
-    private static func adaptive(
+    static func adaptive(
         light: UInt32, dark: UInt32,
         lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1
     ) -> Color {
@@ -223,6 +232,20 @@ struct DesignPrimaryButtonStyle: ButtonStyle {
     }
 }
 
+/// The quieter answer beside the filled one: the sunken fill, the heading's ink.
+struct DesignSecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .foregroundStyle(enabled ? Theme.heading : Theme.muted)
+            .background(Theme.sunken, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
+            .scaleEffect(configuration.isPressed && enabled ? 0.97 : 1)
+    }
+}
+
 struct SetupEmptyState: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
@@ -272,5 +295,79 @@ struct PageEmptyState<Actions: View>: View {
 extension PageEmptyState where Actions == EmptyView {
     init(image: String, title: LocalizedStringKey, message: LocalizedStringKey, identifier: String = "page.empty") {
         self.init(image: image, title: title, message: message, identifier: identifier) { EmptyView() }
+    }
+}
+
+/// The viewer's choice of light or dark. System follows the device.
+enum AppTheme: String, CaseIterable, Identifiable {
+    case system, light, dark
+    static let storageKey = "appTheme"
+    var id: String { rawValue }
+    var title: LocalizedStringKey {
+        switch self { case .system: "System"; case .light: "Light"; case .dark: "Dark" }
+    }
+    /// nil lets the device decide.
+    var colorScheme: ColorScheme? {
+        switch self { case .system: nil; case .light: .light; case .dark: .dark }
+    }
+}
+
+/// Applies the saved theme to everything under it, sheets included.
+///
+/// On iOS the window's `overrideUserInterfaceStyle` is set directly: SwiftUI's
+/// `preferredColorScheme` applied Light but then ignored a later switch back to Dark.
+struct AppThemeModifier: ViewModifier {
+    @AppStorage(AppTheme.storageKey) private var theme = AppTheme.system.rawValue
+
+    func body(content: Content) -> some View {
+        #if canImport(UIKit)
+        content.background(WindowStyleSetter(style: Self.style(theme)))
+        #else
+        content.preferredColorScheme((AppTheme(rawValue: theme) ?? .system).colorScheme)
+        #endif
+    }
+
+    #if canImport(UIKit)
+    private static func style(_ raw: String) -> UIUserInterfaceStyle {
+        switch AppTheme(rawValue: raw) ?? .system {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+    #endif
+}
+
+#if canImport(UIKit)
+/// Reaches the hosting window and sets its interface style whenever `style` changes.
+private struct WindowStyleSetter: UIViewRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        // The view has no window until it is installed, so set on the next turn.
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            for w in window.windowScene?.windows ?? [window] { w.overrideUserInterfaceStyle = style }
+        }
+    }
+}
+#endif
+
+/// The disc behind a Bot's character: its scene when it picked one, else its tint.
+struct AvatarBackground: View {
+    let name: String?
+
+    var body: some View {
+        if let scene = BotAvatars.scene(name) {
+            Image(scene).resizable().scaledToFill().clipShape(Circle())
+        } else {
+            Circle().fill(Theme.avatarBackground(name))
+        }
     }
 }

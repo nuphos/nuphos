@@ -48,6 +48,31 @@ final class AgentSummaryUITests: XCTestCase {
         app.buttons["Close summary"].tap()
     }
 
+    /// What an open command shows starts at the row's left edge, however narrow it is.
+    func testAnOpenCommandShowsItsOutputAtTheLeft() throws {
+        let app = launch(empty: true, tools: [
+            ["id": "test", "terminal": ["status": "running", "command": "npm test", "output": "ok 1"]],
+            ["id": "wait", "terminal": ["status": "running", "command": "sleep 60"]],
+        ])
+        let button = app.buttons["agent-summary-button"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        let list = app.scrollViews["agent-summary-list"]
+        // The last row first, so the row above it does not move it. With no output it says "Running".
+        for (command, shown) in [("sleep 60", "Running"), ("npm test", "ok 1")] {
+            let row = list.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", command)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10))
+            let texts = list.staticTexts.matching(NSPredicate(format: "label == %@", shown))
+            let before = texts.count
+            row.tap()
+            XCTAssertTrue(texts.element(boundBy: before).waitForExistence(timeout: 5), "\(command) shows nothing")
+            // Every row's own subtitle says "Running" too. What the row opened is the lowest one.
+            let left = texts.allElementsBoundByIndex.map(\.frame).max { $0.minY < $1.minY }?.minX ?? 0
+            XCTAssertEqual(left, row.frame.minX, accuracy: 1, "\(command) shows \"\(shown)\" away from the left edge")
+        }
+        shot("agent-summary-command-output")
+    }
+
     /// A question answered from the summary closes, and leaves the summary's list.
     func testAnAnswerClosesTheQuestion() throws {
         continueAfterFailure = false
@@ -60,6 +85,7 @@ final class AgentSummaryUITests: XCTestCase {
         question.tap()
         XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5))
         app.buttons["Ship it"].tap()
+        app.buttons["question.send"].tap()
         XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5), "The answered question stays open")
         XCTAssertTrue(app.staticTexts["No questions waiting for you."].waitForExistence(timeout: 5),
                       "The answered question is still listed")
@@ -72,7 +98,7 @@ final class AgentSummaryUITests: XCTestCase {
         XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10), "The chat waited for the lists")
     }
 
-    private func launch(empty: Bool = false, listDelay: Int? = nil) -> XCUIApplication {
+    private func launch(empty: Bool = false, tools: [[String: Any]] = [], listDelay: Int? = nil) -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/agent-summary-responses.json")
         var responses = try! JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as! [String: Any]
@@ -80,7 +106,7 @@ final class AgentSummaryUITests: XCTestCase {
         if empty {
             var detail = responses["GET /agent/conversations/dock-a"] as! [String: Any]
             var body = detail["body"] as! [String: Any]
-            body["runtimeState"] = ["schemaVersion": 2, "state": "idle", "phase": "idle"]
+            body["runtimeState"] = ["schemaVersion": 2, "state": "idle", "phase": "idle", "tools": tools]
             detail["body"] = body
             responses["GET /agent/conversations/dock-a"] = detail
             var parent = body

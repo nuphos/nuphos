@@ -186,6 +186,7 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'secureframeIntegrationIds',
     ),
     resendIntegrationIds: normalizeObjectIdList(raw.resendIntegrationIds, 'resendIntegrationIds'),
+    monidIntegrationIds: normalizeObjectIdList(raw.monidIntegrationIds, 'monidIntegrationIds'),
     trelloIntegrationIds: normalizeObjectIdList(raw.trelloIntegrationIds, 'trelloIntegrationIds'),
     posthogIntegrationIds: normalizeObjectIdList(
       raw.posthogIntegrationIds,

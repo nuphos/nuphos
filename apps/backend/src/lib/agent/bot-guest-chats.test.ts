@@ -13,7 +13,12 @@ useIdentity({
   getTeamMembers: async () =>
     [
       { id: 'owner', name: 'Olive', email: 'olive@example.com', avatarURL: '' },
-      { id: 'mate', name: 'Tom', email: 'tom@example.com', avatarURL: '' },
+      {
+        id: 'mate',
+        name: 'Tom',
+        email: 'tom@example.com',
+        avatarURL: 'https://lh3.googleusercontent.com/a/tom',
+      },
     ] as never,
 })
 
@@ -36,7 +41,13 @@ async function seed(sessionId: string, userId: string, extra: Record<string, unk
   })
 }
 
-async function post(sessionId: string, userId: string, index: number, senderId: string) {
+async function post(
+  sessionId: string,
+  userId: string,
+  index: number,
+  senderId: string,
+  type = 'user',
+) {
   await agentMessages().insertOne({
     sessionId,
     userId,
@@ -45,8 +56,11 @@ async function post(sessionId: string, userId: string, index: number, senderId: 
     parts: [{ type: 'text', text: `from ${senderId}` }],
     metadata: {
       version: 1,
-      source: 'nuphos',
-      sender: { type: 'user', id: senderId, displayName: senderId },
+      // A Bot posts from its own session.
+      ...(type === 'agent'
+        ? { source: 'agent.thread', sourceSessionId: senderId }
+        : { source: 'nuphos' }),
+      sender: { type, id: senderId, displayName: senderId },
       sentAt: new Date().toISOString(),
     },
     createdAt: new Date(),
@@ -105,6 +119,23 @@ test('a Bot’s owner sees the chats teammates brought it into, direct or group 
   expect(await botGuestChats('bot', 'owner', 'other-team')).toBeNull()
 })
 
+test('the owner reads, on either Bot’s page, the Bot DM of their own two Bots', async () => {
+  await seed('bot-2', 'owner', { avatar: '09-ada', public: true })
+  await seed('pair-dm', 'owner', chat('bot', { messageCount: 1, botToBot: true }))
+  await addChannelAgent('pair-dm', 'bot-2', 'owner')
+  await post('pair-dm', 'owner', 0, 'bot')
+
+  const own = (await botGuestChats('bot', 'owner', 'team'))?.find(
+    (one) => one.sessionId === 'pair-dm',
+  )
+
+  expect(own).toMatchObject({ own: true, botToBot: true, bots: ['bot', 'bot-2'] })
+  expect(
+    (await botGuestChats('bot-2', 'owner', 'team'))?.some((one) => one.sessionId === 'pair-dm'),
+  ).toBe(true)
+  expect(await readable('pair-dm')).toEqual(['from bot'])
+})
+
 test('the owner also reads, whole, the chats their Bot opened with a teammate’s Bot', async () => {
   await seed('mate-bot', 'mate', { avatar: '08-ada', public: true })
   await seed('bot-dm', 'owner', chat('bot', { messageCount: 2, botToBot: true }))
@@ -134,6 +165,24 @@ test('the owner also reads, whole, the chats their Bot opened with a teammate’
   expect(
     (await botGuestChats('mate-bot', 'mate', 'team'))?.find((one) => one.sessionId === 'bot-dm'),
   ).toMatchObject({ own: false, bots: ['bot', 'mate-bot'] })
+})
+
+test('a Bot-to-Bot chat reads as one only while it holds just the two Bots (#7440)', async () => {
+  await seed('mate-bot', 'mate', { avatar: '08-ada', public: true })
+  await agentConversations().updateOne(
+    { sessionId: 'mate-dm' },
+    { $set: { botToBot: true, participantIds: ['mate'] } },
+  )
+  await addChannelAgent('mate-dm', 'mate-bot', 'mate')
+  const mine = async () =>
+    (await botGuestChats('bot', 'owner', 'team'))?.find((one) => one.sessionId === 'mate-dm')
+
+  expect(await mine()).toMatchObject({ botToBot: true, bots: ['bot', 'mate-bot'] })
+  await agentConversations().updateOne(
+    { sessionId: 'mate-dm' },
+    { $set: { participantIds: ['mate', 'owner2'] } },
+  )
+  expect(await mine()).toMatchObject({ botToBot: false, bots: [] })
 })
 
 test('a chat stays in the audit once others join, until its owner does', async () => {
@@ -264,4 +313,54 @@ test('a later member’s own Bot in a direct chat is not the opener’s Bot', as
   expect(messages.find((one) => one.sender?.id === 'carol-bot')?.sender).not.toHaveProperty(
     'fromRequester',
   )
+})
+
+test('a chat over the cap keeps its newest messages, oldest first (#8252)', async () => {
+  for (let index = 1; index <= 1000; index += 1) await post('mate-dm', 'mate', index, `m${index}`)
+
+  const texts = await readable('mate-dm')
+
+  expect(texts).toHaveLength(1000)
+  expect(texts?.[0]).toBe('from m1')
+  expect(texts?.at(-1)).toBe('from m1000')
+})
+
+test('each post names its sender with their face: a person’s photo, a Bot’s face and tint (#7293)', async () => {
+  await seed('mate-bot', 'mate', { avatar: '09-frida', avatarBackground: 'sky' })
+  await seed('mate-task', 'mate')
+  at(3)
+  await post('mate-dm', 'mate', 1, 'bot', 'agent')
+  await post('mate-dm', 'mate', 2, 'mate-bot', 'agent')
+  await post('mate-dm', 'mate', 3, 'mate-task', 'agent')
+  await post('mate-dm', 'mate', 4, 'gone')
+
+  expect(
+    (await botGuestChatMessages('bot', 'owner', 'team', 'mate-dm'))?.map((one) => one.sender),
+  ).toEqual([
+    {
+      type: 'user',
+      id: 'mate',
+      name: 'mate',
+      avatarURL: 'https://lh3.googleusercontent.com/a/tom',
+    },
+    { type: 'agent', id: 'bot', name: 'bot', avatarURL: '', avatar: '07-ada' },
+    {
+      type: 'agent',
+      id: 'mate-bot',
+      name: 'mate-bot',
+      avatarURL: '',
+      avatar: '09-frida',
+      avatarBackground: 'sky',
+    },
+    // With no picked face, the one its id derives, as in a chat.
+    {
+      type: 'agent',
+      id: 'mate-task',
+      name: 'mate-task',
+      avatarURL: '',
+      avatar: expect.stringMatching(/^\d{2}-/),
+    },
+    // Not in the team: no photo.
+    { type: 'user', id: 'gone', name: 'gone', avatarURL: '' },
+  ])
 })

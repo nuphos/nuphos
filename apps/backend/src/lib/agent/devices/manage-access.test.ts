@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { requireAgentSignInAccess, requireShellAccess } from './manage-access'
+import { requireDeviceUse } from './manage-access'
 
 import type { DeviceAccessDeps } from './box-access'
 import type { AgentDevice } from './store'
@@ -13,9 +13,7 @@ function box(): AgentDevice {
     platform: 'linux',
     allowLocalExec: true,
     box: { provider: 'instabox', teamId: 't1', createdBy: 'owner' },
-    access: [
-      { teamId: 't1', everyone: false, userIds: ['user', 'manager'], managerIds: ['manager'] },
-    ],
+    access: [{ teamId: 't1', everyone: false, userIds: ['user'], managerIds: ['manager'] }],
     createdAt: new Date(),
     updatedAt: new Date(),
   }
@@ -32,31 +30,19 @@ function deps(device: AgentDevice): DeviceAccessDeps {
   }
 }
 
-test('commands and a terminal take managing the computer; one who only uses it is told why', async () => {
-  // A record saved while an owner could let users open a terminal still grants nothing more.
-  const legacy = { ...box(), box: { ...box().box!, useTerminal: true } } as AgentDevice
-
-  for (const device of [box(), legacy])
-    for (const purpose of ['exec', 'terminal'] as const) {
-      for (const actor of ['owner', 'manager'])
-        expect((await requireShellAccess(actor, 't1', 'box', purpose, deps(device))).deviceId).toBe(
-          'box',
-        )
-      await expect(
-        requireShellAccess('user', 't1', 'box', purpose, deps(device)),
-      ).rejects.toMatchObject({ status: 403, code: 'device_manage_required' })
-      await expect(
-        requireShellAccess('stranger', 't1', 'box', purpose, deps(device)),
-      ).rejects.toMatchObject({ status: 404 })
-    }
+test('whoever the computer is shared with opens a shell and signs its agents in (#7535)', async () => {
+  // Someone a release before #7535 let manage it is just one more person it is shared with.
+  for (const actor of ['owner', 'user', 'manager'])
+    expect((await requireDeviceUse(actor, 't1', 'box', deps(box()))).deviceId).toBe('box')
 })
 
-test('only those who manage the computer sign its agents in or out', async () => {
-  const device = box()
-
-  await expect(requireAgentSignInAccess('user', 't1', 'box', deps(device))).rejects.toMatchObject({
-    status: 403,
+test('one it is not shared with does not learn it exists', async () => {
+  await expect(requireDeviceUse('stranger', 't1', 'box', deps(box()))).rejects.toMatchObject({
+    status: 404,
   })
-  for (const actor of ['owner', 'manager'])
-    expect((await requireAgentSignInAccess(actor, 't1', 'box', deps(device))).deviceId).toBe('box')
+  const unshared = { ...box(), access: [] }
+
+  await expect(requireDeviceUse('user', 't1', 'box', deps(unshared))).rejects.toMatchObject({
+    status: 404,
+  })
 })

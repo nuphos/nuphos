@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosTapIcon
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,7 +13,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.FileDownload
@@ -35,6 +36,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.NuphosTheme
+import ai.nuphos.android.ui.components.NuphosMenuDivider
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 /** The bar's corners, as on the desktop app. */
 private val BAR_SHAPE = RoundedCornerShape(10.dp)
@@ -110,9 +114,8 @@ internal fun ViewerBar(place: ViewerPlace, zoom: ViewerZoomState?, export: Image
 
 @Composable
 private fun BarButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled,
-        colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurface,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .38f))) {
+    NuphosTapIcon(onClick = onClick, enabled = enabled,
+        tint = MaterialTheme.colorScheme.onSurface) {
         Icon(icon, label)
     }
 }
@@ -142,7 +145,7 @@ private fun FileMenu(place: ViewerPlace, export: ImageExport?, counted: Boolean,
         return
     }
     Box {
-        TextButton(onClick = { open = true },
+        NuphosTextButton(onClick = { open = true },
             contentPadding = if (roomy) PaddingValues(start = 12.dp, end = 4.dp) else PaddingValues(start = 8.dp, end = 0.dp),
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
             modifier = Modifier.semantics {
@@ -153,13 +156,13 @@ private fun FileMenu(place: ViewerPlace, export: ImageExport?, counted: Boolean,
             text()
             Icon(Icons.Outlined.ArrowDropDown, null)
         }
-        DropdownMenu(open, { open = false }) {
+        NuphosMenu(open, { open = false }) {
             if (name != null) {
                 Column(Modifier.widthIn(max = 280.dp).padding(horizontal = 12.dp, vertical = 8.dp)) {
                     Text(name, color = variant, style = MaterialTheme.typography.labelMedium)
                     if (!inBar) Text(count, color = variant, style = MaterialTheme.typography.labelSmall)
                 }
-                HorizontalDivider()
+                NuphosMenuDivider()
             }
             if (export != null) {
                 if (!roomy) MenuItem(Icons.Outlined.Share, stringResource(R.string.chat_image_share), enabled = !export.busy) { open = false; export.share() }
@@ -194,18 +197,18 @@ private fun ZoomControls(zoom: ViewerZoomState, roomy: Boolean) {
             BarButton(Icons.Outlined.Add, zoomIn, enabled = ViewerZoom.canZoomIn(level, fit)) { zoom.zoomIn() }
         }
         Box {
-            TextButton(onClick = { open = true }, contentPadding = PaddingValues(start = if (roomy) 8.dp else 4.dp, end = 0.dp),
+            NuphosTextButton(onClick = { open = true }, contentPadding = PaddingValues(start = if (roomy) 8.dp else 4.dp, end = 0.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 // As wide as the % and its arrow, not a text button's usual 58dp, so the file name keeps the room.
                 modifier = Modifier.widthIn(min = 48.dp).semantics { contentDescription = description; stateDescription = percent }) {
                 Text(percent, maxLines = 1)
                 Icon(Icons.Outlined.ArrowDropDown, null)
             }
-            DropdownMenu(open, { open = false }) {
+            NuphosMenu(open, { open = false }) {
                 if (!roomy) {
                     MenuItem(Icons.Outlined.Remove, zoomOut, enabled = ViewerZoom.zoomed(level)) { zoom.zoomOut() }
                     MenuItem(Icons.Outlined.Add, zoomIn, enabled = ViewerZoom.canZoomIn(level, fit)) { zoom.zoomIn() }
-                    HorizontalDivider()
+                    NuphosMenuDivider()
                 }
                 MenuItem(null, stringResource(R.string.chat_image_zoom_fit), checked = !ViewerZoom.zoomed(level)) { open = false; zoom.toFit() }
                 ViewerZoom.presets(fit).forEach { preset ->
@@ -217,9 +220,7 @@ private fun ZoomControls(zoom: ViewerZoomState, roomy: Boolean) {
 }
 
 @Composable
-private fun MenuItem(icon: ImageVector?, label: String, enabled: Boolean = true, checked: Boolean = false, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(label) }, onClick = onClick, enabled = enabled,
-        leadingIcon = icon?.let { { Icon(it, null) } },
-        trailingIcon = if (checked) { { Icon(Icons.Outlined.Check, null) } } else null,
-        modifier = Modifier.semantics { if (checked) selected = true })
+private fun MenuItem(icon: ImageVector?, label: String, enabled: Boolean = true, checked: Boolean? = null, onClick: () -> Unit) {
+    NuphosMenuItem(text = label, onClick = onClick, enabled = enabled, selected = checked,
+        leadingIcon = icon?.let { vector -> { tint: Color -> Icon(vector, null, tint = tint) } })
 }

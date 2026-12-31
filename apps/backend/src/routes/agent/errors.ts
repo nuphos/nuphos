@@ -8,6 +8,9 @@ import {
   RUNTIME_AUTH_REQUIRED_CODE,
   RUNTIME_USAGE_EXHAUSTED_CODE,
   runtimeUsageExhaustedMessage,
+  sanitizeUpstreamErrorText,
+  shownErrorText,
+  subscriptionRenewUrl,
 } from '@/lib/claude-code-preview/openab-acp-errors'
 import { plainTurnFailure } from '@/lib/claude-code-preview/plain-failure'
 import { runtimeFailure } from '@/lib/claude-code-preview/runtime-failure'
@@ -94,7 +97,7 @@ function agentRuntimeFailure(error: unknown) {
   return error instanceof CodexTurnFailedError ? undefined : runtimeFailure(error)
 }
 
-export function formatAgentStreamError(error: unknown): string {
+function rawAgentStreamError(error: unknown): string {
   // A signed-out or out-of-usage runtime is a product state with its own UI,
   // not a transport failure. Every client — including those that do not read
   // errorCode yet — gets the sentence instead of the gateway's wrapper.
@@ -113,6 +116,10 @@ export function formatAgentStreamError(error: unknown): string {
   return message.trim().replace(/^undefined:\s*/, '') || 'Unknown error'
 }
 
+export function formatAgentStreamError(error: unknown): string {
+  return shownErrorText(rawAgentStreamError(error))
+}
+
 export function formatAgentStreamErrorForRequest(
   error: unknown,
   _requestId: string | undefined,
@@ -121,9 +128,12 @@ export function formatAgentStreamErrorForRequest(
 }
 
 function agentStreamErrorDiagnostics(error: unknown): Record<string, unknown> {
-  const props = { ...errorTelemetryProperties(error) }
+  const props: Record<string, unknown> = {}
 
-  delete props.error_stack
+  for (const [key, value] of Object.entries(errorTelemetryProperties(error))) {
+    if (key === 'error_stack') continue
+    props[key] = typeof value === 'string' ? sanitizeUpstreamErrorText(value) : value
+  }
 
   return props
 }
@@ -160,11 +170,14 @@ export function agentStreamErrorFrame(
     ...extras,
   }
   const code = agentStreamErrorCode(error, details)
+  // A lapsed Claude plan is renewed there; signing in again with the same account does not help.
+  const renewUrl = subscriptionRenewUrl(error)
 
   return {
     type: 'error',
     errorText: formatAgentStreamError(error),
     ...(code ? { errorCode: code } : {}),
+    ...(renewUrl ? { renewUrl } : {}),
     ...(typeof details.error_name === 'string' ? { errorName: details.error_name } : {}),
     ...(typeof details.error_status === 'number' ? { errorStatus: details.error_status } : {}),
     requestId: trace?.requestId,

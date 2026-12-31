@@ -5,6 +5,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { artifactSourceSchema, reuseArtifactBoard } from '@/lib/agent/board-artifact-source'
 import { placeBoard } from '@/lib/agent/board-folder-placement'
 import {
   createItemSchema,
@@ -21,6 +22,8 @@ import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { boards } from '@/models/boards'
+
+import { boardRunnersRoutes } from './board-runners'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Board } from '@/models/boards'
@@ -39,6 +42,8 @@ const boardSchema = z
       .optional(),
   })
   .strict()
+// Only a save from an artifact sets the source; metadata edits never change it.
+const createSchema = boardSchema.extend({ source: artifactSourceSchema.optional() }).strict()
 const metadataSchema = boardSchema.partial().refine((input) => Object.keys(input).length > 0)
 const positionSchema = z
   .object({ before: anchorSchema, folderId: anchorSchema.optional() })
@@ -51,6 +56,7 @@ type BoardContext = Context<{ Variables: TeamAuthVariables }>
 export const boardsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
 boardsRoutes.use('*', bodyLimit({ maxSize: 4 * 1024 * 1024 }))
+boardsRoutes.route('/:boardId/runners', boardRunnersRoutes)
 
 function boardFilter(c: BoardContext) {
   return {
@@ -60,10 +66,7 @@ function boardFilter(c: BoardContext) {
   }
 }
 
-type BoardSummaryFields = Pick<
-  Board,
-  '_id' | 'title' | 'botId' | 'folderId' | 'position' | 'pinnedAt' | 'createdAt' | 'updatedAt'
->
+type BoardSummaryFields = Omit<Board, 'teamId' | 'html' | 'items' | 'runners' | 'deletedAt'>
 
 function summary(board: BoardSummaryFields) {
   return {
@@ -73,6 +76,7 @@ function summary(board: BoardSummaryFields) {
     folderId: board.folderId ?? null,
     position: board.position ?? null,
     pinnedAt: board.pinnedAt ?? null,
+    source: board.source ?? null,
     createdAt: board.createdAt,
     updatedAt: board.updatedAt,
   }
@@ -103,25 +107,32 @@ async function checkBot(c: BoardContext, botId: string | null | undefined) {
 boardsRoutes.get('/', async (c) => {
   const rows = await boards()
     .find({ teamId: c.get('teamId'), deletedAt: { $exists: false } })
-    .project<BoardSummaryFields>({
+    .project<BoardSummaryFields & Pick<Board, 'runners'>>({
       title: 1,
       botId: 1,
       folderId: 1,
       position: 1,
       pinnedAt: 1,
+      source: 1,
       createdAt: 1,
       updatedAt: 1,
+      'runners.id': 1,
     })
     .sort({ updatedAt: -1 })
     .toArray()
 
-  return c.json({ boards: rows.map(summary) })
+  return c.json({
+    boards: rows.map((row) => ({ ...summary(row), runnerCount: row.runners?.length ?? 0 })),
+  })
 })
 
-boardsRoutes.post('/', edit, zv('json', boardSchema), async (c) => {
+boardsRoutes.post('/', edit, zv('json', createSchema), async (c) => {
   const input = c.req.valid('json')
 
   await checkBot(c, input.botId)
+  const saved = await reuseArtifactBoard(c.get('teamId'), c.get('userId'), input)
+
+  if (saved) return c.json({ ...summary(saved), html: saved.html, updated: true })
   const now = new Date()
   const board: Board = {
     ...input,
@@ -171,7 +182,7 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
 
 boardsRoutes.delete('/:boardId', edit, async (c) => {
   const result = await boards().updateOne(boardFilter(c), {
-    $set: { title: '', html: '', items: [], botId: null, folderId: null },
+    $set: { title: '', html: '', items: [], runners: [], botId: null, folderId: null },
     $unset: { position: '', pinnedAt: '' },
     $currentDate: { deletedAt: true, updatedAt: true },
   })

@@ -3,9 +3,10 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { visibleBindings } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
+import { requestedBindingShare, requestedWriteConsent } from '@/lib/byos/initial-access'
 import { supabaseConnectLink } from '@/lib/byos/supabase'
-import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -23,11 +24,15 @@ import {
   supabasePendingOAuth,
   teamByosBindings,
 } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { SupabaseIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { BindingAccess, SupabaseIntegrationBinding } from '@/models'
 
-export const supabaseIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/supabase-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Supabase connects through a Composio-managed OAuth app, like Trello: Composio
 // holds the grant and the agent reaches Supabase only through the tool allow-list
@@ -45,47 +50,54 @@ export function publicView(binding: SupabaseIntegrationBinding) {
   }
 }
 
-supabaseIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.supabaseIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
     { projection: { supabaseIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.supabaseIntegrations ?? []).map(publicView) })
-})
-
-supabaseIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const requesterUserId = c.get('userId')
-  const state = randomBytes(24).toString('hex')
-  const expiresAt = new Date(Date.now() + 10 * 60_000)
-  const base = publicBackendUrl()
-
-  if (!base?.startsWith('https://'))
-    throw new AppError(503, 'supabase_not_configured', 'A public HTTPS backend URL is required')
-  const callback = new URL('/supabase-app/setup', base)
-
-  callback.searchParams.set('state', state)
-  const link = await supabaseConnectLink(
-    composioUserId(teamId.toHexString(), requesterUserId),
-    callback.href,
-  )
-
-  await supabasePendingOAuth().insertOne({
-    ...(await requestedBindingShare(c)),
-    _id: state,
-    teamId,
-    requesterUserId,
-    composioAccountId: link.accountId,
-    expiresAt,
+  return c.json({
+    integrations: visibleBindings(doc?.supabaseIntegrations, c.get('userId')).map(publicView),
   })
-
-  return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
 })
 
-supabaseIntegrationsRoutes.delete(
-  '/start-oauth/:state',
+router.handle(
+  'teams.supabaseIntegrations.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const requesterUserId = c.get('userId')
+    const state = randomBytes(24).toString('hex')
+    const expiresAt = new Date(Date.now() + 10 * 60_000)
+    const base = publicBackendUrl()
+
+    if (!base?.startsWith('https://'))
+      throw new AppError(503, 'supabase_not_configured', 'A public HTTPS backend URL is required')
+    const callback = new URL('/supabase-app/setup', base)
+
+    callback.searchParams.set('state', state)
+    const link = await supabaseConnectLink(
+      composioUserId(teamId.toHexString(), requesterUserId),
+      callback.href,
+    )
+
+    await supabasePendingOAuth().insertOne({
+      ...(await requestedBindingShare(c)),
+      ...((await requestedWriteConsent(c)) && { writeConsent: true }),
+      _id: state,
+      teamId,
+      requesterUserId,
+      composioAccountId: link.accountId,
+      expiresAt,
+    })
+
+    return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
+  },
+)
+
+router.handle(
+  'teams.supabaseIntegrations.startOauth.delete',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const owner = {
@@ -108,15 +120,23 @@ supabaseIntegrationsRoutes.delete(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: SupabaseIntegrationVariables }>()
-
-integrationScoped.use('*', requireSupabaseIntegration())
-registerBindingAccessRoutes(integrationScoped, 'supabaseIntegrations', (c) =>
-  c.get('supabaseBinding'),
+const integrationRouter = createRouter(
+  '/teams/:teamId/supabase-integrations/:integrationId',
+  new Hono<{ Variables: SupabaseIntegrationVariables }>(),
 )
-integrationScoped.get('/', (c) => c.json(publicView(c.get('supabaseBinding'))))
-integrationScoped.delete(
-  '/',
+
+integrationRouter.use(requireSupabaseIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.supabaseIntegrations.access.list', put: 'teams.supabaseIntegrations.access.put' },
+  'supabaseIntegrations',
+  (c) => c.get('supabaseBinding'),
+)
+integrationRouter.handle('teams.supabaseIntegrations.get', (c) =>
+  c.json(publicView(c.get('supabaseBinding'))),
+)
+integrationRouter.handle(
+  'teams.supabaseIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('supabaseAccess'),
   async (c) => {
@@ -131,11 +151,19 @@ integrationScoped.delete(
     return c.body(null, 204)
   },
 )
-supabaseIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const supabaseIntegrationsRoutes = router.mount()
 
 type Draft = Pick<
   SupabaseIntegrationBinding,
-  'supabaseOrgId' | 'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy'
+  | 'supabaseOrgId'
+  | 'handle'
+  | 'email'
+  | 'composioAccountId'
+  | 'composioUserId'
+  | 'authorizedBy'
+  | 'writeEnabled'
 >
 
 export async function persistSupabaseBinding(
@@ -157,7 +185,8 @@ export async function persistSupabaseBinding(
     label: existing?.label ?? draft.handle,
     createdAt: existing?.createdAt ?? new Date(),
     access: existing?.access ?? access,
-    writeEnabled: true,
+    // Only an explicit consent changes the flag; a reconnect otherwise keeps what the binding had.
+    writeEnabled: draft.writeEnabled === true || existing?.writeEnabled === true,
   }
 
   if (existing) {

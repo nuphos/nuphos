@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_preferences">Préférences</string>
+    <string name="account_security_privacy">Sécurité et confidentialité</string>
+    <string name="account_data_sharing">Partage des données</string>
+</resources>

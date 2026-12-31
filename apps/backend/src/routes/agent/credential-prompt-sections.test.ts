@@ -83,7 +83,7 @@ describe('appendSupabaseIntegrationLines', () => {
 
     const text = lines.join('\n')
 
-    expect(text).toContain('access=read-only (reconnect for writes)')
+    expect(text).toContain('access=read-only (reconnect from the Desktop app for writes)')
     expect(text).toContain('access=read and write')
     expect(text).not.toContain('rendered images')
   })
@@ -110,7 +110,9 @@ describe('appendVercelIntegrationLines', () => {
     const text = lines.join('\n')
 
     expect(text).toContain('access=read and write;')
-    expect(text).toContain('access=read-only (reconnect for writes);')
+    expect(text).toContain('access=read-only (reconnect from the Desktop app for writes);')
+    expect(text).toContain('Vercel integrations:')
+    expect(text).not.toContain('via Composio')
     expect(text).toContain('skills/vercel/scripts/composio.sh team-1 0123456789abcdef01234569 TOOL')
     expect(text).not.toContain('rendered images')
   })

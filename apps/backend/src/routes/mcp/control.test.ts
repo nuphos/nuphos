@@ -13,13 +13,16 @@ import { usePendingMessages } from '@/lib/test/doubles/pending-messages'
 import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
 import { useRunCancel } from '@/lib/test/doubles/run-cancel'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+import { signIn } from '@/lib/test/sign-in'
 
 import type { AgentConversation } from '@/lib/agent/db'
+import type { MessageMetadata } from '@/lib/agent/message-metadata'
 import type { PendingUserMessage } from '@/lib/agent/pending-message-types'
+import type { McpCallContext } from '@/routes/mcp/types'
 
 const ME = 'a'.repeat(24)
 const TEAMMATE = 'b'.repeat(24)
-const ctx = { userId: ME }
+const ctx = { userId: ME, principal: signIn(ME) }
 const session = { sessionId: 's1', userId: ME, teamId: 't1', messageCount: 6 } as AgentConversation
 
 let member: boolean
@@ -249,6 +252,28 @@ describe('nuphos_list_queue and nuphos_remove_queued', () => {
       errorText(await nuphosRemoveQueued({ session_id: 's1', queued_id: 'm2' }, ctx)),
     ).toContain('Only the person who sent')
     expect(queue).toHaveLength(1)
+  })
+
+  test('a Bot token takes back what it sent, not what its person queued', async () => {
+    const bot = {
+      ...ctx,
+      cliToken: { token: 'x', principal: { id: 'tok-1', botSessionId: 'bot-1' } },
+    } as unknown as McpCallContext
+
+    queue = [
+      waiting('m1', ME, 'app'),
+      waiting('m2', ME),
+      { ...waiting('m3', ME), metadata: { cliTokenId: 'tok-1' } as MessageMetadata },
+    ]
+    for (const id of ['m1', 'm2'])
+      expect(errorText(await nuphosRemoveQueued({ session_id: 's1', queued_id: id }, bot))).toBe(
+        'Only the person who sent a message can take it back',
+      )
+    const listed = body(await nuphosListQueue({ session_id: 's1' }, bot)).queued
+
+    expect(listed.map((entry: { mine: boolean }) => entry.mine)).toEqual([false, false, true])
+    await nuphosRemoveQueued({ session_id: 's1', queued_id: 'm3' }, bot)
+    expect(queue.map((message) => message.id)).toEqual(['m1', 'm2'])
   })
 
   test('an unreadable session lists nothing', async () => {

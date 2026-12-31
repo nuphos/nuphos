@@ -12,7 +12,10 @@ import { wakeOfflineComputer } from '@/lib/agent/devices/box-wake'
 import { localRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { UPDATABLE_AGENTS } from '@/lib/agent/devices/local-runtime/agent-update-schema'
 import { requestInstances, updateLocalApp } from '@/lib/agent/devices/local-runtime/instances'
-import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
+import {
+  failedPresenceReads,
+  runtimePresenceStore,
+} from '@/lib/agent/devices/local-runtime/presence'
 import { statusAgents } from '@/lib/agent/devices/local-runtime/status-agents'
 import { AppError } from '@/lib/errors'
 
@@ -49,7 +52,7 @@ export type ComputerUpdateDeps = {
 }
 
 const defaultDeps: ComputerUpdateDeps = {
-  manage: (actorId, teamId, deviceId) => requireDeviceAccess(actorId, teamId, deviceId, 'manage'),
+  manage: (actorId, teamId, deviceId) => requireDeviceAccess(actorId, teamId, deviceId, 'use'),
   status: async ({ userId, deviceId }) =>
     (await runtimePresenceStore().get(userId, deviceId))?.status,
   wake: ({ userId, deviceId }) => wakeOfflineComputer(userId, deviceId),
@@ -62,12 +65,17 @@ const defaultDeps: ComputerUpdateDeps = {
 const isAgent = (target: string): target is UpdatableAgent =>
   (UPDATABLE_AGENTS as readonly string[]).includes(target)
 
+// Hosts before the probe-version fix (CLI 0.41.2 / Desktop 0.175.0) omitted `version` when
+// rejecting a CLI below its minimum version, naming the version only in `cli.probeError`.
+const probeErrorVersion = (cli?: { probeError?: string }) =>
+  /\b(\d+\.\d+\.\d+)\s+is too old to run here\./u.exec(cli?.probeError ?? '')?.[1]
+
 function reportedAgentVersions(status: LocalRuntimeStatus): Map<LocalAgentProvider, string> {
   const versions = new Map<LocalAgentProvider, string>()
 
   for (const agent of statusAgents(status)) {
     // The host reports "<provider> <version>".
-    const version = agent.version?.trim().split(/\s+/u).at(-1)
+    const version = agent.version?.trim().split(/\s+/u).at(-1) ?? probeErrorVersion(agent.cli)
 
     if (version && !versions.has(agent.provider)) versions.set(agent.provider, version)
   }
@@ -189,13 +197,19 @@ async function endpointHasActiveTurn(endpoint: TeamRuntimeEndpoint): Promise<boo
   }
 }
 
-/** Whether that agent is mid-turn, asked as `actorId`; an agent that cannot be reached counts as idle. */
+/**
+ * Whether that agent is mid-turn, asked as `actorId`; an agent that cannot be reached counts as
+ * idle. A failed presence read says nothing about the agent, so then it counts as busy.
+ */
 export async function agentBusy(teamId: string, runtimeId: string, actorId: string) {
+  const failedBefore = failedPresenceReads()
   const endpoint = await resolveLocalRuntimeEndpoint(teamId, runtimeId, actorId, 'control').catch(
     () => null,
   )
 
-  return endpoint ? endpointHasActiveTurn(endpoint) : false
+  const active = endpoint ? await endpointHasActiveTurn(endpoint) : false
+
+  return active || failedPresenceReads() !== failedBefore
 }
 
 /** Every agent the host runs; one restart ends them all. */

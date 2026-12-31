@@ -149,6 +149,8 @@ pub struct SessionActivity {
     last_active_ms: AtomicU64,
     /// True while a prompt turn is in flight (mutex likely held).
     prompt_in_flight: AtomicBool,
+    /// Milliseconds since process boot (monotonic) when the last prompt went in flight.
+    turn_began_ms: AtomicU64,
     /// Milliseconds since process boot when a client prompt began waiting on a
     /// human permission decision, or 0 when no wait is open.
     prompt_permission_wait_ms: AtomicU64,
@@ -286,6 +288,7 @@ impl SessionActivity {
             connection_ended: AtomicBool::new(false),
             last_active_ms: AtomicU64::new(Self::now_ms()),
             prompt_in_flight: AtomicBool::new(false),
+            turn_began_ms: AtomicU64::new(Self::now_ms()),
             prompt_permission_wait_ms: AtomicU64::new(0),
             agent_relay_ms: AtomicU64::new(0),
             agent_permission_wait_ms: AtomicU64::new(0),
@@ -353,6 +356,7 @@ impl SessionActivity {
 
     pub fn set_in_flight(&self, in_flight: bool) {
         if in_flight {
+            self.turn_began_ms.store(Self::now_ms(), Ordering::Release);
             // A new prompt's failure should show that prompt's output, not an earlier one's.
             self.stderr_tail
                 .lock()
@@ -376,6 +380,12 @@ impl SessionActivity {
     pub fn age(&self) -> std::time::Duration {
         let last = self.last_active_ms.load(Ordering::Acquire);
         std::time::Duration::from_millis(Self::now_ms().saturating_sub(last))
+    }
+
+    /// Time since the last prompt went in flight. Unlike `age`, agent updates leave it alone.
+    pub fn turn_age(&self) -> std::time::Duration {
+        let began = self.turn_began_ms.load(Ordering::Acquire);
+        std::time::Duration::from_millis(Self::now_ms().saturating_sub(began))
     }
 
     pub fn in_flight(&self) -> bool {
@@ -1093,8 +1103,10 @@ impl AcpConnection {
 
         // Restoring a session does everything opening one does (auth, skills, MCP servers, the
         // model list) plus reading its transcript, so it gets at least the same budget.
+        // `initialize` waits on the agent's cold start, which a loaded disk stretches well
+        // past an ordinary request.
         let timeout_secs = match method {
-            "session/new" | "session/load" | "session/resume" => 120,
+            "initialize" | "session/new" | "session/load" | "session/resume" => 120,
             _ => 30,
         };
         let resp = tokio::time::timeout(std::time::Duration::from_secs(timeout_secs), rx)

@@ -16,7 +16,7 @@ copy or rotate.
 
 - You need the **Admin** role on your Nuphos team to install the team GitHub
   App. Editors can use it once an Admin shares it with them. Viewers cannot use
-  a team GitHub connection; they can connect a personal GitHub account instead.
+  a shared GitHub connection; they can connect a personal GitHub account instead.
   See
   [Teams and roles](/team/members-and-roles).
 - On GitHub, you need permission to install apps on the organization or account
@@ -28,10 +28,6 @@ copy or rotate.
   <Step title="Open the GitHub connector">
     Open **Connectors**, find **GitHub**, and start a new connection. The
     **Connect GitHub** dialog opens.
-  </Step>
-  <Step title="Choose who can use it">
-    Under **Who can use it**, pick the teammates who may use this connection.
-    New connections are private to you until you share them.
   </Step>
   <Step title="Install on GitHub">
     Click **Install GitHub App**. GitHub opens in your browser. Pick the
@@ -72,7 +68,7 @@ There are two ways a Bot or Task can act on GitHub:
 | **Who connects it** | An Admin | You |
 | **Where** | **Connectors** → GitHub | **Connectors** → **Personal** → GitHub |
 | **Shows up on GitHub as** | The Nuphos GitHub App | Your own GitHub login |
-| **Who can use it** | Admins and Editors on its **Who can use it** list | Only you |
+| **Who can use it** | Only you until you share it, then Admins and Editors | Only you |
 
 Use the team app for shared work like reviewing pull requests, reading CI runs,
 or opening issues for the team. Connect a **personal account** when you want
@@ -88,14 +84,21 @@ leave the organization.
 
 ## Who can use the connection
 
-- **Admin**: installs the app, and manages or removes any shared connection.
-- **Admins and Editors on the list**: can select the connection for their Tasks and Bots. Viewers cannot use a team GitHub connection.
+- **Admin**: installs the app, and can remove any shared connection.
 - **The person who connected it**: is the only one who can use it while it is
-  still private.
+  a personal connector. To share it, open it in **Connectors** and choose
+  **Switch to shared connector**.
+- **Admins and Editors**: can select a shared connection for their Tasks and Bots. Viewers cannot use a shared connection.
+  If a member becomes a Viewer, the pull requests and issues linked to their
+  Tasks through a shared connection stop updating.
+- **Viewers**: can read through a GitHub connection that is private to them and
+  link its pull requests and issues to their Tasks. Agents never get its token
+  for them, so they can't run `git` or `gh` with it. To let an agent run them, connect your
+  personal GitHub account.
 
 A Bot or Task only reaches GitHub through a connection selected for it, and
-Nuphos checks the list again every time access is requested. Destructive or
-high-risk cloud changes wait for your approval; repository edits, pull requests
+Nuphos checks who can use it again every time access is requested. Destructive or
+high-risk cloud changes wait for your approval unless the conversation is in Full Access; repository edits, pull requests
 and other routine GitHub actions follow
 [Auto Mode and Full Access](/security/auto-mode) and don't ask for approval
 unless you explicitly ask the agent to confirm first. See
@@ -117,9 +120,18 @@ unless you explicitly ask the agent to confirm first. See
 - **A repository is missing.** Add it to the app's repository access on GitHub.
 - **You can't start the connection.** Only an Admin can install the team app.
   Ask an Admin, or connect your personal account instead.
-- **A Bot says it has no GitHub access.** Check that you are on the connection's
-  **Who can use it** list and that the connection is selected for that Bot or
-  Task. See [Access control](/security/access-control).
+- **A Bot says it has no GitHub access.** Check that the connection is shared,
+  or that you connected it, and that it is selected for that Bot or Task. See [Access control](/security/access-control).
+- **A Bot says your personal account must be reconnected.** Your GitHub login can
+  no longer be refreshed. Reconnect it under **Connectors** → **Personal** →
+  GitHub, or ask the Bot to use the team identity. While your personal account is
+  connected, a Bot acts as you and does not switch to the team app on its own.
+- **A Bot says it could not refresh your account right now.** GitHub did not
+  answer the refresh. Try again in a few minutes, or ask the Bot to use the team
+  identity.
+- **A Bot says refreshing your account is not configured.** This Nuphos server
+  has no GitHub OAuth client to refresh personal tokens with. Ask whoever runs the
+  server to configure one, or ask the Bot to use the team identity.
 
 ## Next steps
 

@@ -1,5 +1,6 @@
 import { describe, expect, setSystemTime, test } from 'bun:test'
 
+import { config } from '@/config'
 import { useCredentialListing } from '@/lib/test/doubles/claude-code-credential-listing'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
@@ -132,6 +133,21 @@ describe('credentialsMcpTools', () => {
     expect(task.runtimeEnv).not.toHaveProperty('CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION')
   })
 
+  test('a session compacts at the window the server is configured with', async () => {
+    const previous = config.claudeCodePreview.autoCompactWindow
+
+    config.claudeCodePreview.autoCompactWindow = 400_000
+    try {
+      const access = await previewSessionAccess('conv-1', 'team-1', 'owner', 'owner', {
+        backendUrl: 'https://backend.example',
+      })
+
+      expect(access.runtimeEnv).toMatchObject({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000' })
+    } finally {
+      config.claudeCodePreview.autoCompactWindow = previous
+    }
+  })
+
   // Measured on a production Bot (#3970): a 100k window compacted at 69-73k tokens,
   // so Claude Code keeps about 31k of the window back, and every compacted request
   // still carried ~57k of fixed prompt, tools and instructions plus an ~11k summary.
@@ -157,13 +173,19 @@ describe('credentialsMcpTools', () => {
   })
 
   test('automated turns act as the session owner, in the owner’s HOME', async () => {
-    for (const actor of ['owner', 'guest']) {
-      const automated = await previewSessionAccess('conv-1', 'team-1', actor, 'owner', {
-        backendUrl: 'https://backend.example',
-      })
+    const automated = await previewSessionAccess('conv-1', 'team-1', 'owner', 'owner', {
+      backendUrl: 'https://backend.example',
+    })
 
-      expect(automated.runtimeEnv).not.toHaveProperty('NUPHOS_SESSION_ACTOR')
-    }
+    expect(automated.runtimeEnv).not.toHaveProperty('NUPHOS_SESSION_ACTOR')
+  })
+
+  test('a turn acting for a teammate runs in their HOME, even one not sent as their message', async () => {
+    const access = await previewSessionAccess('conv-1', 'team-1', 'guest', 'owner', {
+      backendUrl: 'https://backend.example',
+    })
+
+    expect(access.runtimeEnv).toMatchObject({ NUPHOS_SESSION_ACTOR: 'guest' })
   })
 
   test('the nuphos-tools URL carries the tools version the runtime compares', async () => {

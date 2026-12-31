@@ -60,7 +60,7 @@ function context(runtime: AgentProvider) {
       provider: runtime,
       label: `${runtime} work`,
       status: 'active',
-      kind: 'managed',
+      kind: 'development',
       createdAt: '',
     },
     newConversationSessionConfig: {},
@@ -111,7 +111,7 @@ test('an upload retains the runtime captured at send time even when the next dra
   // Accepted with the loading card: the chat owns the draft, the upload follows.
   assert.equal(
     runStartChatWith(state.ctx, 'inspect attachment', undefined, {
-      messageId: 'upload',
+      filePaths: ['/upload.txt'],
       run: () => upload.promise,
     }),
     true,

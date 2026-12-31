@@ -1,7 +1,10 @@
 import { BSON } from 'mongodb'
 
-import { redactSignedTokens } from '@/lib/claude-code-preview/mcp-token'
+import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
+import { SEALED_TEXT } from '@/lib/identity/encryption'
 import { findSecrets, redactTokenShapes } from '@/lib/secrets/scan'
+import { redactTokenShapesIn } from '@/lib/secrets/scan-value'
+import { mapStrings } from '@/lib/secrets/shown-text'
 
 import { preserveRuntimeToolResults, runtimeToolResults } from './transcript-runtime-tool-results'
 import { withoutToolOutputs } from './transcript-tool-output'
@@ -38,37 +41,31 @@ function alreadyStored(stored: AgentMessage | undefined, fields: Record<string, 
   )
 }
 
-// Agent output arrives in chunks that can split a token, so redact once the
-// message is assembled. Token characters are never JSON-escaped. Well-known
-// key shapes are a safety net for a secret an agent printed by mistake.
-async function redacted(parts: unknown[]): Promise<unknown[]> {
+// Chunks can split a token, so redact once the message is assembled. Well-known key shapes, a net
+// for a secret printed by mistake, are looked for in the decoded strings: the provider rules cannot
+// tell where a token starts after a JSON escape.
+export async function redacted(parts: unknown[], sealed: boolean): Promise<unknown[]> {
   const json = JSON.stringify(parts)
   const clean = redactSignedTokens(json)
 
-  if (clean === json && (await findSecrets(json, 'tokenShapes')).length === 0) {
-    return parts
+  if (clean === json) {
+    const decoded = stringsIn(parts).join('\n')
+
+    if ((await findSecrets(decoded, 'tokenShapes')).length === 0) return parts
   }
 
-  // Per string, so a match can never span two JSON values.
-  return (await mapStrings(JSON.parse(clean), redactTokenShapes)) as unknown[]
+  // Per string, so a match can never span two JSON values. In an end-to-end encrypted team a
+  // string that is nothing but ciphertext is kept: rewriting it would destroy it.
+  return (await mapStrings(JSON.parse(clean), async (text) =>
+    sealed && SEALED_TEXT.test(text) ? text : redactTokenShapes(text),
+  )) as unknown[]
 }
 
-async function mapStrings(
-  value: unknown,
-  map: (text: string) => Promise<string>,
-): Promise<unknown> {
-  if (typeof value === 'string') return map(value)
-  if (Array.isArray(value)) return Promise.all(value.map((item) => mapStrings(item, map)))
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value).map(async ([key, item]) => [
-      key,
-      await mapStrings(item, map),
-    ])
+function stringsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (!value || typeof value !== 'object') return []
 
-    return Object.fromEntries(await Promise.all(entries))
-  }
-
-  return value
+  return Object.entries(value).flatMap(([key, item]) => [key, ...stringsIn(item)])
 }
 
 /**
@@ -88,9 +85,11 @@ export async function messageWrites(
     now: Date
     /** Index of the first message in `data.messages`. */
     offset?: number
+    /** The team is end-to-end encrypted. */
+    sealed?: boolean
   },
 ) {
-  const { attribution, runtimeToolParts, storedAt, now, offset = 0 } = stored
+  const { attribution, runtimeToolParts, storedAt, now, offset = 0, sealed = false } = stored
   // Once per sync: rebuilt per message, this scanned every stored part for
   // every message and stalled the event loop for seconds on long conversations.
   const results = runtimeToolResults(runtimeToolParts)
@@ -99,21 +98,26 @@ export async function messageWrites(
 
   for (const [position, message] of data.messages.entries()) {
     const index = offset + position
+    const metadata = attribution.get(message.id)?.metadata ?? message.metadata
     const fields = {
-      ...(attribution.get(message.id) || message.metadata
-        ? { metadata: attribution.get(message.id)?.metadata ?? message.metadata }
-        : {}),
+      // Names and quoted text are people's words too.
+      ...(metadata ? { metadata: (await redacted([metadata], sealed))[0] as MessageMetadata } : {}),
       messageId: message.id,
       role: attribution.get(message.id)?.role ?? message.role,
-      parts: await redacted(
-        withoutToolOutputs(
-          preserveRuntimeToolResults(
-            attribution.get(message.id)?.role === 'user'
-              ? attribution.get(message.id)!.parts
-              : message.parts,
-            results,
+      // The live stream's pass runs too: it reads a secret together with its field name.
+      parts: redactTokenShapesIn(
+        await redacted(
+          withoutToolOutputs(
+            preserveRuntimeToolResults(
+              attribution.get(message.id)?.role === 'user'
+                ? attribution.get(message.id)!.parts
+                : message.parts,
+              results,
+            ),
           ),
+          sealed,
         ),
+        sealed,
       ),
       // Only ever set, never unset: a re-sync that rebuilt history
       // without the bridge context must not erase where the message

@@ -6,11 +6,12 @@ import { capabilities } from '@/lib/identity/encryption'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useVaultLastKey } from '@/lib/test/doubles/vault-last-key'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { TransferTeamOwnershipResult } from '@/lib/identity/team-roles'
 import type { NuphosTeam, NuphosTeamMember } from '@/lib/identity/types'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const MEMBER: NuphosTeamMember = {
   id: 'member-1',
@@ -108,6 +109,14 @@ useBoxInstabox({
   },
 })
 
+useVaultLastKey({
+  retireComputerVaultKeys: async (_userId, _deviceId, remove) => {
+    await remove()
+
+    return true
+  },
+})
+
 const { registerTeamManagementRoutes } = await import('./management')
 
 function createApp(teamId = 'team-1', userEmail = 'admin@example.com') {
@@ -115,7 +124,7 @@ function createApp(teamId = 'team-1', userEmail = 'admin@example.com') {
 
   app.onError(errorHandler)
   app.use('*', async (c, next) => {
-    c.set('teamId', teamId)
+    c.set('teamId', teamId as VerifiedTeamId)
     c.set('teamRole', 'ADMINISTRATOR')
     c.set('userEmail', userEmail)
     c.set('team', { ...TEAM, id: teamId })

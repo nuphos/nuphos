@@ -277,3 +277,23 @@ export function buildManagedConnectorCredentialSections(
     }
   })
 }
+
+export function buildMonidIntegrationCredentialSections(
+  integrations: AgentCredentialOptions['monidIntegrations'] = [],
+): CredentialSection[] {
+  if (integrations.length === 0) return []
+  const single = integrations.length === 1
+
+  return [
+    {
+      id: 'monid-vault',
+      provider: 'monid' as const,
+      title: 'Monid',
+      items: integrations.map((integration) => ({
+        id: integration.integrationId,
+        label: single ? t('{label} · Vault', { label: integration.label }) : integration.label,
+        sublabel: t('Vault · {name}', { name: integration.vaultItemName }),
+      })),
+    },
+  ]
+}

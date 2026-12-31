@@ -3,7 +3,6 @@ import { createHash, randomBytes } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 
 import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
-import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { mcpServerAuthType, teamMcpServers } from '@/lib/mcp/team-servers'
@@ -11,6 +10,8 @@ import { pinnedFetch } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { CUSTOM_MCP_PROVIDER, personalCredentialPendingOAuth, personalCredentials } from '@/models'
 
+import { signInFields } from './account-key'
+import { customMcpClientMetadata, customMcpOAuthCallbackUrl } from './custom-mcp-client'
 import {
   buildOAuth21AuthorizeUrl,
   clearCachedOAuth21Client,
@@ -19,16 +20,18 @@ import {
   generatePkce,
   OAuth21UpstreamError,
   pickTokenAuthMethod,
-  registerOAuth21Client,
 } from './oauth21'
+import { registerCustomMcpClient } from './oauth21-client-resolve'
 import { revokeQuietly } from './revoke'
 import { open, seal } from './seal'
 
 import type { OAuth21Fetch } from './oauth21'
 import type { PersonalOAuth21Metadata } from '@/models'
 
+export { customMcpClientMetadata, customMcpOAuthCallbackUrl }
 export {
   customMcpOAuthStatuses,
+  customMcpServerOfState,
   disconnectCustomMcpOAuth,
   personalCustomMcpToken,
   revokeAllGrantsForCustomMcpServer,
@@ -46,14 +49,6 @@ const trimSlash = (value: string): string => {
   while (end > 0 && value[end - 1] === '/') end -= 1
 
   return value.slice(0, end)
-}
-
-export function customMcpOAuthCallbackUrl(): string | null {
-  const base = publicBackendUrl()
-
-  return base?.startsWith('https://')
-    ? `${base.replace(/\/$/u, '')}/personal-credentials/${CUSTOM_MCP_PROVIDER}/callback`
-    : null
 }
 
 async function loadOAuthServer(teamId: string, serverId: string) {
@@ -88,18 +83,17 @@ export async function startCustomMcpOAuth(
   }
   const server = await loadOAuthServer(teamId, serverId)
   const meta = await discoverOAuth21Metadata(server.url, fetchFn)
-  let clientId = server.oauth?.clientId
-
-  if (!clientId) {
-    if (!meta.registrationEndpoint) {
-      throw new AppError(
-        400,
-        'oauth_client_id_required',
-        'This MCP server does not advertise Dynamic Client Registration. Configure a Client ID in Advanced settings.',
-      )
-    }
-    clientId = await registerOAuth21Client(meta.registrationEndpoint, redirectUri, fetchFn)
-  }
+  const clientId =
+    server.oauth?.clientId ??
+    (await registerCustomMcpClient(
+      meta.registrationEndpoint,
+      redirectUri,
+      fetchFn,
+      // The document declares a public client, so it cannot be used with a stored secret.
+      meta.clientIdMetadataDocumentSupported && !server.oauth?.encryptedClientSecret
+        ? customMcpClientMetadata()?.client_id
+        : undefined,
+    ))
   const tokenEndpointAuthMethod = pickTokenAuthMethod(
     Boolean(server.oauth?.encryptedClientSecret),
     meta.tokenEndpointAuthMethods,
@@ -278,7 +272,12 @@ export async function claimCustomMcpOAuth(
       customMcpServerId: ready.staged.customMcpServerId,
     },
     {
-      $set: { ...ready.staged, customMcpServerUrl: server.url, updatedAt: now },
+      $set: {
+        ...ready.staged,
+        ...signInFields(ready.staged, CUSTOM_MCP_PROVIDER),
+        customMcpServerUrl: server.url,
+        updatedAt: now,
+      },
       $unset: { reconnectRequiredAt: '' },
       $setOnInsert: { _id: newId, createdAt: now },
     },

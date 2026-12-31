@@ -2,9 +2,13 @@ import Foundation
 
 /// Account operations deliberately do not use the agent transport.
 enum AccountAPI {
-    /// Bump together with the displayed notice and backend AI_CONSENT_VERSION.
-    static let aiConsentVersion = "2026-11-23"
-    struct Consent: Codable { let version: String; let accepted: Bool }
+    static let aiConsentVersion = SharedShareSession.aiConsentVersion
+    struct Consent: Codable {
+        let version: String
+        let accepted: Bool
+        /// Data sharing was turned off, rather than a notice not agreed to yet; nil from an older backend.
+        var declined: Bool?
+    }
     struct SignIn: Decodable { let token: String; let user: NuphosUser }
     struct OK: Decodable { let ok: Bool }
     /// For a 204 reply.
@@ -45,9 +49,21 @@ enum AccountAPI {
                 }
             default: break
             }
-            throw NuphosAPI.Failure.http(response.statusCode, message: error?["message"] as? String)
+            let message = error?["message"] as? String
+            throw NuphosAPI.Failure.http(response.statusCode, message: signInErrorText(code: error?["code"] as? String) ?? message)
         }
         return try JSONDecoder().decode(T.self, from: data.isEmpty ? Data("{}".utf8) : data)
+    }
+
+    /// Sign-in refusals the app words itself, by the backend's code; any other
+    /// error shows the backend's own (English) message.
+    static func signInErrorText(code: String?) -> String? {
+        switch code {
+        case "invalid_mfa_code": String(localized: "That code is not valid. Check it and try again.")
+        case "mfa_too_many_attempts": String(localized: "Too many wrong codes. Wait a while, then try again.")
+        case "mfa_challenge_expired": String(localized: "This sign-in has expired. Sign in again.")
+        default: nil
+        }
     }
 
     /// `GET /auth/sessions`: the account's sign-ins.
@@ -131,5 +147,10 @@ enum AccountAPI {
         request.timeoutInterval = 10
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         _ = try? await URLSession.shared.data(for: request)
+    }
+
+    /// Best effort: the backend's own usage analytics follows this installation's choice.
+    static func setUsageData(_ send: Bool, deviceID: String, token: String) async {
+        let _: [String: Bool]? = try? await request("usage-data", method: "PUT", token: token, body: ["deviceId": deviceID, "send": send])
     }
 }

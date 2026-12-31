@@ -1,9 +1,12 @@
+import { isEnvelope } from '@/lib/identity/encryption'
+
+import { extractTerminalOutput } from './terminal-output'
+
+import type { TerminalOutputUpdate } from './terminal-output'
 import type { TurnTiming } from './turn-timing'
 
-export type PreviewTextMetadata = {
-  messageId?: string
-  phase?: 'commentary' | 'final_answer'
-}
+export type { TerminalOutputUpdate } from './terminal-output'
+export type { PreviewTextMetadata } from './text-owners'
 
 export type PreviewAgentUpdate =
   | { kind: 'thought'; text: string }
@@ -18,6 +21,8 @@ export type PreviewAgentUpdate =
       title: string
       /** The raw `mcp__<server>__<tool>` id when the call is an MCP tool. */
       mcpToolId?: string
+      /** The tool is known by its name or the adapter's own wrapping, not by a title an agent can write. */
+      toolNamed?: true
       status: string
       rawInput?: unknown
       rawOutput?: unknown
@@ -35,10 +40,16 @@ export type PreviewAgentUpdate =
       /**
        * From a `ToolCallContent::Terminal` embed (`{type: 'terminal', terminalId}`)
        * on the raw ACP content array — correlates this chat-stream tool card with
-       * its shells-panel entry. Live output/status/exit for that terminal ride the
-       * `runtime-state` snapshot's `tools[].terminal` (openab#41), not this field.
+       * its shells-panel entry. Live output rides the run SSE as `tool-output-delta`
+       * via `terminalOutput`, not `runtime-state`.
        */
       terminalId?: string
+      /**
+       * Ephemeral live output from ACP `_meta.terminal_output` (string or `{ data }`)
+       * or `_meta.terminal_output_delta` (string or `{ data }`). Streamed over the
+       * run SSE, never stored in `runtime_state`, Redis, or MongoDB.
+       */
+      terminalOutput?: TerminalOutputUpdate
     }
   // The provider's reported usage for a finished turn. The runtime relays it as
   // a non-schema `turn_usage` session update carrying ACP `PromptResponse.usage`
@@ -113,8 +124,10 @@ function toolTitle(updatePayload: Record<string, unknown>): string {
     // Credentials tools carry `description`; the adapted Nuphos tools keep
     // the classic `label` field. Either is the user-facing step title.
     const intent = fields.description ?? fields.label
+    const title = typeof intent === 'string' ? intent.trim() : ''
 
-    if (typeof intent === 'string' && intent.trim()) return intent.trim()
+    // A sealed one would show as ciphertext: a title opens as a title only.
+    if (title && !isEnvelope(title)) return title
   }
 
   return prettifyToolTitle(raw)
@@ -156,6 +169,32 @@ function asClaudeCodeMcpCall(payload: Record<string, unknown>): Record<string, u
   return { ...payload, title: `mcp__${server}__${tool}`, rawInput: args ?? {} }
 }
 
+/** The name Antigravity sends for every MCP call: its wrapper's, whichever tool that runs. */
+const MCP_WRAPPER = 'call_mcp_tool'
+
+/** The real name of the tool, which a runtime sends beside a title the agent may have written. */
+function statedToolName(
+  payload: Record<string, unknown>,
+  meta: Record<string, unknown>,
+  unwrapped: boolean,
+): string | undefined {
+  const name = [meta.toolName, payload.name].find(
+    (value): value is string => typeof value === 'string' && value !== '',
+  )
+
+  if (name !== MCP_WRAPPER || name === meta.toolName) return name
+
+  // It still counts against a title that reads like some tool's id.
+  return unwrapped || !String(payload.title).startsWith('mcp__') ? undefined : name
+}
+
+/** Whether a call came in Antigravity's `{ ServerName, ToolName, Arguments }`, not Codex's form. */
+function inAntigravityForm(input: unknown): boolean {
+  return (
+    input !== null && typeof input === 'object' && 'Arguments' in input && !('arguments' in input)
+  )
+}
+
 /** Claude Code's own `_meta` namespace; other providers carry none. */
 function claudeCodeMeta(payload: Record<string, unknown>): Record<string, unknown> {
   const meta = payload._meta
@@ -173,23 +212,33 @@ export function parseToolUpdate(
   const updatePayload = asClaudeCodeMcpCall(codexOrClaudeUpdate)
   const contentText = extractToolContentText(updatePayload.content)
   const terminalId = extractTerminalId(updatePayload.content)
+  const terminalOutput = extractTerminalOutput(updatePayload)
   const rawTitle = typeof updatePayload.title === 'string' ? updatePayload.title : ''
   const meta = claudeCodeMeta(updatePayload)
   const parentToolUseId =
     typeof meta.parentToolUseId === 'string' && meta.parentToolUseId
       ? meta.parentToolUseId
       : undefined
+  const wrapped = updatePayload.title !== codexOrClaudeUpdate.title
+  const stated = statedToolName(
+    updatePayload,
+    meta,
+    wrapped && inAntigravityForm(codexOrClaudeUpdate.rawInput),
+  )
+  const toolId = stated ?? rawTitle
 
   return {
     kind: 'tool',
     toolCallId,
     title: toolTitle(updatePayload),
-    ...(rawTitle.startsWith('mcp__') ? { mcpToolId: rawTitle } : {}),
+    ...(toolId.startsWith('mcp__') ? { mcpToolId: toolId } : {}),
+    ...(stated !== undefined || wrapped ? { toolNamed: true as const } : {}),
     status: typeof updatePayload.status === 'string' ? updatePayload.status : '',
     ...(updatePayload.rawInput === undefined ? {} : { rawInput: updatePayload.rawInput }),
     ...(updatePayload.rawOutput === undefined ? {} : { rawOutput: updatePayload.rawOutput }),
     ...(contentText ? { contentText } : {}),
     ...(terminalId ? { terminalId } : {}),
+    ...(terminalOutput ? { terminalOutput } : {}),
     ...(parentToolUseId ? { parentToolUseId } : {}),
     ...(meta.subagent === true ? { subagent: true as const } : {}),
   }

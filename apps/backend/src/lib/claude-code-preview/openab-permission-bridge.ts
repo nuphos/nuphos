@@ -1,4 +1,4 @@
-import { getSessionBypass } from '@/lib/agent/auto-mode/store'
+import { turnFullAccess } from '@/lib/agent/auto-mode/store'
 import { hasWaitingMessageFrom } from '@/lib/agent/pending-queue'
 import { logEvent } from '@/lib/observability'
 import { capture } from '@/lib/posthog'
@@ -8,19 +8,18 @@ import {
   registerPreviewWait,
   supersedePendingAgentPermissions,
 } from './decision-waiter'
+import { allowOnce, cancelled, deniedOutcome, optionById } from './openab-permission-options'
 import { askableInOwnerBotChat } from './owner-bot-chat'
+import { nuphosAsksFirst } from './tool-approval'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
 
 import type { PreviewDecision, PreviewToolCall, PreviewWait } from './decision-waiter'
-import type {
-  OpenAbPermissionOption,
-  OpenAbPermissionOutcome,
-  OpenAbPermissionRequest,
-} from './openab-acp-session'
+import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-acp-session'
 import type { PreviewAgentUpdate } from './preview-agent-update'
-import type { KnownTool, UnattendedRun } from './unattended-permission'
+import type { KnownTool } from './requested-nuphos-tool'
+import type { UnattendedRun } from './unattended-permission'
 
 // OpenAB's ACP gateway currently gives a prompt roughly three minutes to
 // finish. Keep the human decision inside that envelope so a missed approval
@@ -33,7 +32,7 @@ const PERMISSION_SUPERSEDED_TEXT =
   'Not run: a new message cancelled the pending approval. Ask again if you still want it.'
 
 type PermissionBridgeDeps = {
-  getSessionBypass: (conversationId: string, userId: string) => Promise<boolean>
+  turnFullAccess: typeof turnFullAccess
   registerWait: (args: {
     userId: string
     sessionId: string
@@ -66,37 +65,11 @@ type PermissionBridgeDeps = {
 }
 
 const defaultDeps: PermissionBridgeDeps = {
-  getSessionBypass,
+  turnFullAccess,
   registerWait: registerPreviewWait,
   awaitDecision: awaitPreviewDecision,
   hasPendingMessages: hasWaitingMessageFrom,
   supersedePermissions: supersedePendingAgentPermissions,
-}
-
-const cancelled = (): OpenAbPermissionOutcome => ({ outcome: { outcome: 'cancelled' } })
-
-function optionById(
-  options: OpenAbPermissionOption[],
-  optionId: unknown,
-): OpenAbPermissionOption | undefined {
-  return typeof optionId === 'string'
-    ? options.find((option) => option.optionId === optionId)
-    : undefined
-}
-
-function allowOnce(options: OpenAbPermissionOption[]): OpenAbPermissionOption | undefined {
-  return options.find((option) => option.kind === 'allow_once')
-}
-
-/** A reject lets the turn go on with the refusal; a cancel ends it. */
-function deniedOutcome(
-  options: OpenAbPermissionOption[],
-  answer: 'cancel' | 'reject',
-): OpenAbPermissionOutcome {
-  const rejected =
-    answer === 'reject' ? options.find((option) => option.kind === 'reject_once') : undefined
-
-  return rejected ? { outcome: { outcome: 'selected', optionId: rejected.optionId } } : cancelled()
 }
 
 export async function handleOpenAbPermissionRequest(
@@ -113,6 +86,8 @@ export async function handleOpenAbPermissionRequest(
     signal?: AbortSignal
     /** Called with the decision before the agent is answered, so the continuation lands on the decider's stream. */
     onDecision?: (decision: PreviewDecision) => void
+    /** Runs before anything is asked: the turn's own send leaves the queue, so it cannot supersede its approval. */
+    beforeAsk?: () => Promise<unknown>
     /** The turn's run: a headless one has nobody in the app to approve its requests. */
     run?: UnattendedRun
   },
@@ -120,6 +95,9 @@ export async function handleOpenAbPermissionRequest(
 ): Promise<OpenAbPermissionOutcome> {
   const { request } = args
   const unattended = unattendedTurn(args.run)
+
+  await args.beforeAsk?.()
+  if (args.signal?.aborted) return cancelled()
   const toolCallId = request.toolCall.toolCallId
 
   if (!toolCallId || request.options.length === 0) {
@@ -130,21 +108,22 @@ export async function handleOpenAbPermissionRequest(
 
     return cancelled()
   }
-  const bypass = await deps.getSessionBypass(
+  const bypass = await deps.turnFullAccess(
     args.conversationId,
     args.conversationOwnerUserId ?? args.userId,
+    args.userId,
   )
+  const nuphosAsks = !bypass && nuphosAsksFirst(request, args.knownTool)
 
   // Nuphos MCP tool cards are normally hidden (the handler renders its own);
   // an approval request has nowhere to attach unless this card is visible.
-  // Full Access asks nothing, so revealing it would show such a call twice,
-  // beside the card its handler renders.
+  // Full Access, or a host tool Nuphos asks about itself, would show such a call twice.
   args.handleTool({
     kind: 'tool',
     toolCallId,
     title: request.toolCall.title,
     status: 'pending',
-    ...(bypass ? {} : { revealed: true }),
+    ...(bypass || nuphosAsks ? {} : { revealed: true }),
     ...(request.toolCall.rawInput === undefined ? {} : { rawInput: request.toolCall.rawInput }),
   })
 
@@ -171,6 +150,7 @@ export async function handleOpenAbPermissionRequest(
   }
 
   if (bypass) return allow('bypass', 'Full Access is enabled for this conversation.')
+  if (nuphosAsks) return allow('nuphos', 'Nuphos asks before this tool runs.')
   if (
     unattended.headless &&
     allowedUnattended(request.toolCall, unattended.wokenChannelIds, args.knownTool)
@@ -226,17 +206,20 @@ export async function handleOpenAbPermissionRequest(
       sessionId: args.conversationId,
     })
 
+    // Analytics gets no user ids beyond its distinctId; the log keeps them.
     const properties = {
       session_id: args.conversationId,
-      conversation_owner_user_id: conversationOwnerUserId,
-      active_actor_user_id: args.userId,
       tool_call_id: toolCallId,
       superseded_count: superseded,
       source: 'openab_permission_bridge',
       race_order: 'message_before_permission',
     }
 
-    logEvent('info', 'agent.permission.superseded_by_user_message', properties)
+    logEvent('info', 'agent.permission.superseded_by_user_message', {
+      ...properties,
+      conversation_owner_user_id: conversationOwnerUserId,
+      active_actor_user_id: args.userId,
+    })
     capture('agent_permission_superseded_by_user_message', {
       distinctId: args.userId,
       properties,

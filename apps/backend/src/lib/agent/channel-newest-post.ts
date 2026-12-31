@@ -1,3 +1,5 @@
+import { isEnvelope } from '@/lib/identity/encryption'
+
 import { postText } from './db/channels'
 import { agentMessages } from './db/shared'
 import { parseMessageMetadata } from './message-metadata'
@@ -24,9 +26,11 @@ export function firstLine(text: string): string {
     .map((line) => line.trim())
     .find((line) => line && !line.startsWith('```'))
 
+  // Cut before the marks go, with room for a link's URL; a URL the cut ends goes too.
   return (line ?? '')
+    .slice(0, 2_000)
     .replace(/^(#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/, '')
-    .replace(/\]\([^)]*\)/g, '')
+    .replace(/\]\([^)]*(?:\)|$)/g, '')
     .replace(/!?\[|\]/g, '')
     .replace(/(\*\*|__|~~|`)/g, '')
     .trim()
@@ -36,7 +40,8 @@ export function firstLine(text: string): string {
 /**
  * The newest post of a page an agent was shown, as people see it on the agent's
  * page: who posted it, its first line (or its file's name; empty for an agent's
- * files), and how many other posts came with it.
+ * files), and how many other posts came with it. None for a sealed post, which opens only in
+ * its own chat: the agent's page then names the chat alone.
  */
 export async function newestPost(
   channel: Pick<AgentConversation, 'sessionId' | 'userId'>,
@@ -52,7 +57,9 @@ export async function newestPost(
     }))
   const metadata = doc ? parseMessageMetadata(doc.metadata) : undefined
 
-  if (!doc || !metadata) return undefined
+  const words = postText(doc?.parts)
+
+  if (!doc || !metadata || isEnvelope(words)) return undefined
   const { type, id, displayName, avatarURL, agentRuntime } = metadata.sender
 
   return {
@@ -65,7 +72,7 @@ export async function newestPost(
       ...(avatarURL ? { avatarURL } : {}),
       ...(agentRuntime ? { agentRuntime } : {}),
     },
-    text: firstLine(postText(doc.parts)) || firstFileName(doc.parts),
+    text: firstLine(words) || firstFileName(doc.parts),
     more: page.messages.length - 1,
   }
 }

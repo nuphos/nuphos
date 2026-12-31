@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
+import { plaintextRefused } from '@/lib/team-encryption'
 
 import { getConversationBySessionId } from './db'
 import { isTimeZone, parseDueAt } from './reminder-time'
@@ -99,8 +100,11 @@ type CreateReminder = {
   callerSessionId?: string
 }
 
-/** Who is asking: the owner, narrowed to one conversation when an agent conversation is. */
-export type ReminderScope = { userId: string; sessionId?: string }
+/**
+ * Who is asking: the owner, narrowed to one team when the request is for one,
+ * and to one conversation when an agent conversation is.
+ */
+export type ReminderScope = { userId: string; teamId?: string; sessionId?: string }
 
 /** The conversation must be the caller's own, in a team they belong to. */
 export async function ownConversation(userId: string, sessionId: string, teamId?: string) {
@@ -108,6 +112,7 @@ export async function ownConversation(userId: string, sessionId: string, teamId?
 
   if (
     !conversation ||
+    conversation.external ||
     conversation.userId !== userId ||
     !conversation.teamId ||
     (teamId && conversation.teamId !== teamId) ||
@@ -151,6 +156,13 @@ export async function createReminder(
   const conversation = await ownConversation(input.userId, sessionId, input.teamId)
 
   if (!conversation) throw new AppError(404, 'not_found', 'Conversation not found')
+  // An alarm's words are the server's own.
+  if (input.kind !== 'alarm' && (await plaintextRefused(conversation.teamId, text)))
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      'This team is end-to-end encrypted, so it stores no reminder in words. An agent can add a note with a dueAt through its todos tool instead.',
+    )
   const reminder: Reminder = {
     _id: new ObjectId(),
     userId: input.userId,
@@ -177,14 +189,37 @@ export async function createReminder(
 
     return { reminder, created: true }
   } catch (error) {
-    const existing = input.dedupeKey
-      ? await reminders().findOne({ userId: input.userId, dedupeKey: input.dedupeKey })
-      : null
-
-    if (!existing) throw error
-
-    return { reminder: existing, created: false }
+    return { reminder: await retriedReminder(error, input, reminder), created: false }
   }
+}
+
+/**
+ * The reminder an earlier create with the same `dedupeKey` made, when this
+ * insert hit it. The key is unique per person, but a retry only ever means the
+ * same conversation's own reminder: one of another conversation or team is
+ * never returned, and the key answers 409 instead.
+ */
+async function retriedReminder(
+  error: unknown,
+  input: CreateReminder,
+  attempted: Reminder,
+): Promise<Reminder> {
+  if (!input.dedupeKey || (error as { code?: unknown }).code !== 11000) throw error
+  const existing = await reminders().findOne({
+    userId: input.userId,
+    dedupeKey: input.dedupeKey,
+    teamId: attempted.teamId,
+    sessionId: attempted.sessionId,
+  })
+
+  if (!existing)
+    throw new AppError(
+      409,
+      'reminder_dedupe_conflict',
+      'That dedupeKey is already used by another reminder; choose another one',
+    )
+
+  return existing
 }
 
 export async function listReminders(
@@ -194,7 +229,7 @@ export async function listReminders(
   return reminders()
     .find({
       userId: scope.userId,
-      ...(filter.teamId ? { teamId: filter.teamId } : {}),
+      ...(scope.teamId || filter.teamId ? { teamId: scope.teamId ?? filter.teamId } : {}),
       // An agent conversation sees only its own, whatever it asks for.
       ...(scope.sessionId
         ? { sessionId: scope.sessionId }
@@ -213,6 +248,7 @@ export async function getReminder(scope: ReminderScope, id: string): Promise<Rem
     ? await reminders().findOne({
         _id: new ObjectId(id),
         userId: scope.userId,
+        ...(scope.teamId ? { teamId: scope.teamId } : {}),
         ...(scope.sessionId ? { sessionId: scope.sessionId } : {}),
       })
     : null

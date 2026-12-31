@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding, closedWithoutList } from '@/lib/byos/access'
 import { findTrelloIntegration } from '@/lib/byos/account'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -24,7 +25,7 @@ export function requireTrelloIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findTrelloIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'trello_integration_not_bound',
@@ -44,10 +45,9 @@ export function requireTrelloMemberAccess(): MiddlewareHandler<{
 }> {
   return async (c, next) => {
     const access = c.get('trelloAccess')
-    // Unlike other bindings, a Trello binding without a list is closed.
-    const closed = { updatedAt: new Date(0), updatedBy: '', ...access }
 
-    if (!canRequestUseBinding(c, { ...closed, memberAllowList: access?.memberAllowList ?? [] })) {
+    // Unlike other bindings, a Trello binding without a list is closed.
+    if (!canRequestUseBinding(c, closedWithoutList(access))) {
       throw new AppError(
         403,
         'trello_integration_access_denied',

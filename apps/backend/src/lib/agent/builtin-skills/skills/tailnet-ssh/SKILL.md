@@ -19,8 +19,6 @@ session ends.
   channels (SSM, IAP) that need no network membership at all.
 - **Reading tailnet metadata** (devices, ACLs, DNS) → the `tailscale` skill.
   Do not join the tailnet just to list machines.
-- **Databases on the tailnet** → the database tools already route through the
-  backend's tailnet dialer. Do not SSH to run a query.
 
 ## Authorization model — read before troubleshooting
 
@@ -61,6 +59,9 @@ ssh deploy@web-01.tailnet-name.ts.net 'df -h'
 Non-SSH tools can use the SOCKS5 proxy the script prints (default
 `127.0.0.1:1055`), for example `curl --proxy socks5h://127.0.0.1:1055 …`.
 
+A database on the tailnet has no separate route: run its client (`psql`,
+`mysql`, `mongosh`; see the `database-cli` skill) on a tailnet host over SSH.
+
 ## Never create SSH keys
 
 Authentication is **Tailscale SSH**: the target authenticates this node's
@@ -85,7 +86,7 @@ prevent.
 | Symptom | Cause |
 |---|---|
 | `tailscale_sandbox_access_disabled` | No administrator has enabled private network access on this binding. |
-| `tailscale_client_agent_access_denied` | The binding is not selected in this session's credential selector. |
+| `tailscale_client_agent_access_denied` | The binding is not selected in this session's credential selector, it is another member's personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the user to select it, or the member who connected it to choose **Switch to shared connector** in Connectors; a Viewer needs a team admin to make them an Editor. |
 | `tailscale_auth_key_denied` | The customer's OAuth client lacks the `auth_keys` scope, or does not own the configured tag. |
 | Joins, but no peers listed | The ACL grants this tag nothing. The customer needs a `grants` entry with this tag as `src`. |
 | Peer listed, SSH times out | The ACL allows discovery but not port 22, or the host is not running tailscaled. |

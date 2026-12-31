@@ -49,7 +49,11 @@ enum BotWidgetFeed {
             }
         }
         var isUnread: Bool { (activitySeq ?? 0) > (readSeq ?? 0) }
-        var name: String { [title, firstMessage].compactMap { $0 }.first { !$0.isEmpty } ?? "" }
+        /// An end-to-end encrypted team's names are ciphertext here: the widget has no key.
+        var name: String {
+            let name = [title, firstMessage].compactMap { $0 }.first { !$0.isEmpty } ?? ""
+            return name.contains("e2e1.") ? String(localized: "Bot") : name
+        }
     }
 
     private struct Page: Decodable { let conversations: [Row] }
@@ -67,33 +71,52 @@ enum BotWidgetFeed {
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: bot.name,
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
                 lastActiveAt: row.lastActiveAt ?? .distantPast,
-                lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) }, state: state)
+                // An end-to-end encrypted team's words are ciphertext here: the widget has no key.
+                lastMessage: row.lastMessage.flatMap { $0.text.contains("e2e1.") ? nil : BotWidgetSnapshot.post($0.text, mine: $0.mine) }, state: state)
         }
     }
 
-    typealias Get = (URLRequest) async -> Data?
+    /// The server refused the list because this account does not share data.
+    struct NotSharing: Error {}
 
-    private static func live(_ request: URLRequest) async -> Data? {
+    /// Nil when the list fails; throws `NotSharing` when the server refuses it.
+    typealias Get = (URLRequest) async throws -> Data?
+
+    private static func live(_ request: URLRequest) async throws -> Data? {
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return data
+              let status = (response as? HTTPURLResponse)?.statusCode else { return nil }
+        return try answer(data, status: status)
+    }
+
+    static func answer(_ data: Data, status: Int) throws -> Data? {
+        if status == 403, data.range(of: Data(#""ai_consent_required""#.utf8)) != nil { throw NotSharing() }
+        return status == 200 ? data : nil
     }
 
     /// The snapshot as the server has it now, else the one the app and pushes last wrote.
-    /// The widget never writes it: the app's own rule stays the one that does.
+    /// The widget never writes it: the app's own rule stays the one that does. A refused list
+    /// removes it, so the Bot picker, which reads the file, lists nothing either.
     /// The sign-in is read again once the lists are in: after a sign-out or an account switch
     /// they are another sign-in's Bots, and the file the app cleared or rewrote is what to show.
     static func snapshot(
         session: () -> SharedShareSession.Record? = { try? SharedShareSession.read() }, get: Get = live,
-        file: () -> BotWidgetSnapshot? = { BotWidgetSnapshot.load() }
+        file: () -> BotWidgetSnapshot? = { BotWidgetSnapshot.load() }, remove: () -> Void = BotWidgetSnapshot.remove
     ) async -> BotWidgetSnapshot? {
-        if let lease = session(), let bots = await fetch(session: lease, get: get),
-           SharedShareSession.matches(session(), lease: lease) { return BotWidgetSnapshot(bots: bots) }
+        guard let lease = session() else { return file() }
+        do {
+            let bots = try await fetch(session: lease, get: get)
+            if let bots, SharedShareSession.matches(session(), lease: lease) { return BotWidgetSnapshot(bots: bots) }
+        } catch {
+            if SharedShareSession.matches(session(), lease: lease) {
+                remove()
+                return nil
+            }
+        }
         return file()
     }
 
     /// Lists the signed-in viewer's Bots the way the app does. Nil when a list fails.
-    static func fetch(session: SharedShareSession.Record, get: Get = live) async -> [BotWidgetSnapshot.Bot]? {
+    static func fetch(session: SharedShareSession.Record, get: Get = live) async throws -> [BotWidgetSnapshot.Bot]? {
         guard let team = session.context?.teamID else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
@@ -105,18 +128,20 @@ enum BotWidgetFeed {
             }
             return date
         }
-        func list(_ query: [String: String]) async -> [Row]? {
+        func list(_ query: [String: String]) async throws -> [Row]? {
             var components = URLComponents(url: session.backend.appending(path: "agent/conversations"), resolvingAgainstBaseURL: false)
             components?.queryItems = (["teamId": team, "limit": "100", "scope": "mine", "sort": "activity", "archived": "exclude"]
                 .merging(query) { $1 }).map { URLQueryItem(name: $0.key, value: $0.value) }
             guard let url = components?.url else { return nil }
             var request = URLRequest(url: url, timeoutInterval: 15)
             request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
-            guard let data = await get(request) else { return nil }
+            // The server lists nothing for an account that does not share data, as for the app.
+            request.setValue(SharedShareSession.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
+            guard let data = try await get(request) else { return nil }
             return (try? decoder.decode(Page.self, from: data))?.conversations
         }
-        guard let mine = await list(["kind": "channel"]), let shared = await list(["kind": "channel", "scope": "shared"]),
-              let bots = await list(["bots": "true"]), let asking = await list(["pendingDecision": "true"]) else { return nil }
+        guard let mine = try await list(["kind": "channel"]), let shared = try await list(["kind": "channel", "scope": "shared"]),
+              let bots = try await list(["bots": "true"]), let asking = try await list(["pendingDecision": "true"]) else { return nil }
         let seen = Set(mine.map(\.sessionId))
         return Self.bots(team: team, channels: mine + shared.filter { !seen.contains($0.sessionId) }, bots: bots, asking: asking)
     }

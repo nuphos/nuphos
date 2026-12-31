@@ -1,5 +1,6 @@
 import { accountFailure, accountSignal, signedIn, stillCurrent } from '../account-request.ts'
 import { buildAtlasError } from '../atlas/error.ts'
+import { assertSafeRequestRoute } from '../atlas/request-path.ts'
 import { requestContext } from '../auth/request-context.ts'
 import { authSession } from '../auth-session.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../client-version.ts'
@@ -58,6 +59,7 @@ export async function callJson<T>(
   body?: unknown,
   timeoutMs?: number,
 ): Promise<T> {
+  assertSafeRequestRoute(route)
   const account = await agentAccount()
   const headers: Record<string, string> = {
     authorization: `Bearer ${account.token}`,
@@ -80,9 +82,9 @@ export async function callJson<T>(
   } catch (error) {
     throw backendFailure(accountFailure(account, error), route, requestId)
   }
-  const unchanged = notModified(get, res)
+  const unchanged = notModified(get, res, route)
 
-  if (unchanged) return unchanged.value as T
+  if (unchanged) return (await unchanged.value) as T
   if (!res.ok) {
     let message = `HTTP ${String(res.status)}`
     let code: string | undefined
@@ -102,7 +104,7 @@ export async function callJson<T>(
     throw new AtlasHttpError(message, res.status, code, details)
   }
   if (res.status === 204) return undefined as T
-  const value = await readJson<T>(get, res)
+  const value = await readJson<T>(get, res, route)
 
   stillCurrent(account)
 

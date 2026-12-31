@@ -11,9 +11,7 @@ final class OfflineComputerPickerUITests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 15))
         XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         create.tap()
-        let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose runtime'")).firstMatch
-        XCTAssertTrue(choose.waitForExistence(timeout: 5))
-        choose.tap()
+        app.openComposerSetting("Runtime")
         XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 5))
 
         let team = box(app, "runtime:rt_team"), online = box(app, "device:demo-macbook"), offline = box(app, "device:studio-mac")
@@ -28,6 +26,29 @@ final class OfflineComputerPickerUITests: XCTestCase {
         online.tap()
         XCTAssertTrue(app.buttons["agent-local_preview_demo-macbook_claude-code"].waitForExistence(timeout: 3))
         keep(app, "picker-online-computer")
+    }
+
+    /// #8830: a connected computer whose agent is not available opens, and says why.
+    func testAnUnavailableAgentOnAConnectedComputerSaysWhy() throws {
+        let reason = "Codex could not start on this computer: the codex command was not found on the PATH that Nuphos searches. Install the Codex command line tool on Studio Mac, make sure it runs from a new terminal window, then reopen Nuphos there so it can check again."
+        var studio = local("studio-mac", "Studio Mac", "codex", online: false, signedIn: true)
+        var fields = try XCTUnwrap(studio["local"] as? [String: Any])
+        fields["probeError"] = reason
+        studio["local"] = fields
+        let app = try launch(studio: [studio], studioConnected: true)
+        let create = app.buttons["New Task"]
+        XCTAssertTrue(create.waitForExistence(timeout: 15))
+        XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        create.tap()
+        app.openComposerSetting("Runtime")
+        let studioBox = box(app, "device:studio-mac")
+        XCTAssertTrue(studioBox.waitForExistence(timeout: 10))
+        studioBox.tap()
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", String(reason.prefix(80)))).firstMatch
+        _ = said.waitForExistence(timeout: 5)
+        keep(app, "unavailable-ios-picker")
+        XCTAssertTrue(said.exists, "The picker did not say why the agent is unavailable")
+        XCTAssertFalse(app.staticTexts["Offline · open Nuphos on that computer"].exists)
     }
 
     private func box(_ app: XCUIApplication, _ id: String) -> XCUIElement {
@@ -47,17 +68,20 @@ final class OfflineComputerPickerUITests: XCTestCase {
          "local": ["ownerUserId": "preview", "deviceId": device, "deviceLabel": label, "online": online, "signedIn": signedIn]]
     }
 
-    private func launch() throws -> XCUIApplication {
+    private func launch(studio: [[String: Any]]? = nil, studioConnected: Bool = false) throws -> XCUIApplication {
         let here = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: here.appending(path: "tests/fixtures/channel-responses.json"))) as? [String: Any])
-        let runtimes: [[String: Any]] = [
-            ["id": "rt_team", "provider": "claude-code", "label": "Team Claude", "status": "active", "kind": "external"],
+        let studioAgents = studio ?? [
             local("studio-mac", "Studio Mac", "claude-code", online: false, signedIn: true),
             local("studio-mac", "Studio Mac", "codex", online: false, signedIn: false),
+        ]
+        let runtimes: [[String: Any]] = [
+            ["id": "rt_team", "provider": "claude-code", "label": "Team Claude", "status": "active", "kind": "development"],
+        ] + studioAgents + [
             local("demo-macbook", "Demo MacBook", "claude-code", online: true, signedIn: true),
         ]
         let devices: [[String: Any]] = [
-            ["deviceId": "studio-mac", "label": "Studio Mac", "access": "owner", "online": false, "metricsStatus": "offline", "metrics": NSNull()],
+            ["deviceId": "studio-mac", "label": "Studio Mac", "access": "owner", "online": studioConnected, "metricsStatus": "offline", "metrics": NSNull()],
             ["deviceId": "demo-macbook", "label": "Demo MacBook", "access": "owner", "online": true, "metricsStatus": "offline", "metrics": NSNull()],
         ]
         responses["GET /agent/conversations"] = ["status": 200, "body": ["conversations": [], "hasMore": false, "nextCursor": NSNull()]]

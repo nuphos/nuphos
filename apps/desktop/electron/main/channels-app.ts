@@ -15,6 +15,7 @@ import { readAIConsent, saveAIConsent } from '../auth/ai-consent'
 import { removeAvatar, updateProfile, uploadAvatar } from '../auth/profile'
 import * as fileTransfer from '../fileTransfer'
 import { readImageAttachment } from '../imageAttachment'
+import { readVideoAttachment } from '../videoAttachment'
 import { raiseWindow } from '../window-raise'
 
 import { getChangelogState } from './changelog'
@@ -188,6 +189,7 @@ export const appChannels = {
       teamId: string
       runtimeId: string
       agentRuntime: AgentProvider
+      permissionMode: 'auto' | 'bypass'
       withChildren?: boolean
     },
   ) => importLocalSession(args),
@@ -245,6 +247,7 @@ export const appChannels = {
   ...fileTransferReadChannels,
   // Read an attached image into a data URL for the composer's thumbnail — no upload.
   'attachment:readImage': (_e: IpcMainInvokeEvent, path: string) => readImageAttachment(path),
+  'attachment:readVideo': (_e: IpcMainInvokeEvent, path: string) => readVideoAttachment(path),
   // Which of these paths are directories — drop gives paths but not
   // their kind, so the composer asks here to label folder chips correctly.
   'attachment:directoryPaths': async (_e: IpcMainInvokeEvent, paths: string[]) => {

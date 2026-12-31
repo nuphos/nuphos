@@ -17,11 +17,6 @@ export function agentConfig() {
     // turn). External-residency ids are rejected as the global default (A1:
     // override-only, consent-gated).
     memoryProvider: optional('MEMORY_PROVIDER') ?? 'native',
-    // 0 preserves all history. Positive values expire both headers and chunks.
-    mongoTraceRetentionDays: boundedInt('AGENT_MONGO_TRACE_RETENTION_DAYS', 0, {
-      min: 0,
-      max: 36500,
-    }),
     maxOutputTokens: boundedInt('ATLAS_AGENT_MAX_OUTPUT_TOKENS', 32_000, {
       min: 1,
       max: AGENT_OUTPUT_TOKEN_CONFIG_MAX,
@@ -42,8 +37,6 @@ export function agentConfig() {
     triggers: {
       maxPerTeam: 500,
     },
-    // Conversations idle this many days are archived by an hourly sweep; 0 = off.
-    autoArchiveIdleDays: boundedInt('AGENT_AUTO_ARCHIVE_IDLE_DAYS', 7, { min: 0, max: 365 }),
     // How long a turn waits for its agent host to come back, and the back-off that reattaches
     // the host's sessions. A local stack shortens them (see local-stack-timers.ts).
     turnOfflineGraceMs: fast?.turnOfflineGraceMs ?? TURN_OFFLINE_GRACE_MS,

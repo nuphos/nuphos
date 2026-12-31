@@ -7,7 +7,6 @@
     <string name="new_runtime_name">ชื่อรันไทม์</string>
     <string name="new_runtime_name_taken">มีรันไทม์อื่นบนคอมพิวเตอร์นี้ใช้ชื่อนี้แล้ว</string>
     <string name="new_runtime_name_help">ชื่อที่แสดงบนคอมพิวเตอร์และเมื่อเลือกรันไทม์ให้เอเจนต์</string>
-    <string name="new_runtime_ask_owner">ยังไม่มีรันไทม์ ขอให้เจ้าของเพิ่ม</string>
     <string name="new_runtime_install">ยังไม่มีรันไทม์ ติดตั้ง Claude Code หรือ Codex บน %1$s แล้วลงชื่อเข้าใช้</string>
     <string name="new_runtime_request_failed">ยืนยันคำขอรันไทม์ไม่ได้ โปรดลองอีกครั้ง</string>
 </resources>

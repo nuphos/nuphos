@@ -1,5 +1,8 @@
 package ai.nuphos.android.data
 
+import ai.nuphos.android.R
+import ai.nuphos.android.model.ChatRow
+import ai.nuphos.android.session.RuntimeRemoval
 import kotlinx.coroutines.test.runTest
 import okhttp3.*
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -9,7 +12,7 @@ import org.junit.Test
 
 class AgentRuntimeApiTest {
     private var status = 200
-    private val runtime = """{"id":"saved-id","provider":"codex","label":"Saved","status":"active","kind":"managed","defaults":{"secret":"must-not-be-kept"}}"""
+    private val runtime = """{"id":"saved-id","provider":"codex","label":"Saved","status":"active","kind":"external","defaults":{"secret":"must-not-be-kept"}}"""
     private val attemptId = "00000000-0000-4000-8000-000000000001"
     private var response = """{"runtimes":[$runtime]}"""
     private val requests = mutableListOf<Request>()
@@ -49,6 +52,17 @@ class AgentRuntimeApiTest {
         assertEquals("Laptop", runtime.local?.deviceLabel)
         assertEquals("Build helper", runtime.local?.agentLabel)
         assertEquals("Codex in Laptop", runtime.label)
+    }
+    @Test fun anAbsentAgentOnAConnectedComputerIsUnavailableNotOffline() = runTest { // #8830
+        val reason = "Grok Build is not installed on this computer."
+        response = """{"runtimes":[{"id":"local","provider":"grok","label":"Grok Build","status":"active","kind":"local","local":{"deviceId":"host","deviceLabel":"Laptop","online":false,"probeError":"$reason"}}]}"""
+        val runtime = api.catalog().single()
+        val presence = ComputerPresence.of(runtime.local, emptyList())
+        for (refusal in listOf(null, "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")) {
+            val hint = ChatRow.rows(emptyList(), error = refusal, presence = presence).filterIsInstance<ChatRow.Hint>().single()
+            assertEquals(reason, hint.text)
+        }
+        assertEquals(R.string.agent_remove_local_body, RuntimeRemoval.description(runtime)?.resId)
     }
     @Test fun managementUsesExactPatchAndBothDeletionReceipts() = runTest {
         response = runtime

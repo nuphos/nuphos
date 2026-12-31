@@ -4,6 +4,7 @@ import { config } from '@/config'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { chatInMeeting, joinMeeting, leaveMeetingTask } from '@/lib/meetings/meetings'
 import { logEvent } from '@/lib/observability'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { toolInputJsonSchema } from './ai-sdk-adapter'
 
@@ -87,6 +88,11 @@ export function meetingToolModule(): PreviewToolModule {
         const parsed = join.safeParse(args)
 
         if (!parsed.success) return toolError(parsed.error.message)
+        // The server writes the meeting Task's messages itself, so it has nothing sealed to store.
+        if (!(await teamCapabilities(ctx.teamId)).plaintextTurns)
+          return toolError(
+            'This team is end-to-end encrypted, so its agents cannot join meetings yet.',
+          )
 
         return answer('meeting_join', joinMeeting(ctx, parsed.data.url, parsed.data.brief))
       },

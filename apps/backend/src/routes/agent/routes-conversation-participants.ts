@@ -6,6 +6,7 @@ import { cleanUpArchived } from '@/lib/agent/archive-cleanup'
 import { appendConversationMessages, getReadableConversation } from '@/lib/agent/db'
 import { generalAccessOf, generalAccessValues } from '@/lib/agent/db/access'
 import { isBotChat, setConversationArchived } from '@/lib/agent/db/archive'
+import { isBotDm } from '@/lib/agent/db/bot-dm'
 import {
   conversationParticipantIds,
   handOverChannel,
@@ -23,27 +24,36 @@ import { inviteToConversation } from '@/lib/agent/mentions'
 import { systemSender } from '@/lib/agent/message-metadata'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
+import { createRouter } from '@/routes/registry/router'
 
 import { buildConversationOwnerMap } from './conversation-view'
 import { requireInviter, requireOwnedConversation } from './participant-gates'
 import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
 import type { AgentConversation } from '@/lib/agent/db'
-import type { GeneralAccess } from '@/lib/agent/db/access'
+import type { ConversationAccess, GeneralAccess } from '@/lib/agent/db/access'
+import type { ConversationOwner } from './conversation-view'
 import type { AuthVariables } from '@/middleware/auth'
 
 // Its own sub-router rather than a registration on the shared `agent` router,
 // so a test can mount it behind its own auth without the whole agent surface.
-export const conversationParticipantsRoutes = new Hono<{ Variables: AuthVariables }>()
+export const conversationParticipantsRoutes = createRouter(
+  '/agent',
+  new Hono<{ Variables: AuthVariables }>(),
+)
 
 const MAX_INVITES_PER_REQUEST = 200
 
 async function serializeAccess(conversation: AgentConversation, teamId: string | undefined) {
-  const ids = conversationParticipantIds(conversation)
-  const [byId, roles] = await Promise.all([
-    buildConversationOwnerMap(teamId, ids),
-    Promise.all(ids.map((id) => resolveConversationAccess(conversation, id))),
-  ])
+  // A Bot DM is strictly 1:1 between its two Bots: the record owner is not a member (#7440, #7543).
+  const ids = isBotDm(conversation) ? [] : conversationParticipantIds(conversation)
+  // Skip buildConversationOwnerMap when empty: it loads all team members even for [].
+  const [byId, roles] = ids.length
+    ? await Promise.all([
+        buildConversationOwnerMap(teamId, ids),
+        Promise.all(ids.map((id) => resolveConversationAccess(conversation, id))),
+      ])
+    : [new Map<string, ConversationOwner>(), [] as (ConversationAccess | null)[]]
 
   return {
     generalAccess: generalAccessOf(conversation),
@@ -105,7 +115,7 @@ async function computerUseToGrant(
 // `getReadableConversation` reads undefined as "my own conversations only", so
 // a missing or unverifiable teamId would quietly 404 a teammate who is in fact
 // allowed to read this. Same contract as the model-config routes.
-conversationParticipantsRoutes.get('/conversations/:sessionId/participants', async (c) => {
+conversationParticipantsRoutes.handle('agent.conversations.participants.list', async (c) => {
   const sessionId = c.req.param('sessionId')
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
 
@@ -119,7 +129,7 @@ conversationParticipantsRoutes.get('/conversations/:sessionId/participants', asy
 
 // Inviting is a grant: the invitee may read, and reply on the conversation's
 // computer, which they are given `use` of once the invite confirms it.
-conversationParticipantsRoutes.post('/conversations/:sessionId/participants', async (c) => {
+conversationParticipantsRoutes.handle('agent.conversations.participants.create', async (c) => {
   const userId = c.get('userId')
   const sessionId = c.req.param('sessionId')
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
@@ -128,7 +138,11 @@ conversationParticipantsRoutes.post('/conversations/:sessionId/participants', as
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
   const userIds = Array.isArray(body.userIds)
     ? Array.from(
-        new Set(body.userIds.filter((id): id is string => typeof id === 'string' && id.length > 0)),
+        new Set(
+          body.userIds
+            .filter((id): id is string => typeof id === 'string' && id.length > 0)
+            .map((id) => id.toLowerCase()),
+        ),
       )
     : null
 
@@ -182,40 +196,37 @@ conversationParticipantsRoutes.post('/conversations/:sessionId/participants', as
 // Anyone may remove themselves: that is leaving, and needs no owner. A group
 // chat's owner may leave too: it passes to whoever joined first, or is archived
 // when nobody else is in it.
-conversationParticipantsRoutes.delete(
-  '/conversations/:sessionId/participants/:userId',
-  async (c) => {
-    const userId = c.get('userId')
-    const sessionId = c.req.param('sessionId')
-    const targetId = c.req.param('userId')
-    const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
+conversationParticipantsRoutes.handle('agent.conversations.participants.delete', async (c) => {
+  const userId = c.get('userId')
+  const sessionId = c.req.param('sessionId')
+  const targetId = c.req.param('userId')
+  const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c))
 
-    if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
-    const conversation =
-      targetId === userId
-        ? await getReadableConversation(sessionId, userId, teamId)
-        : await requireOwnedConversation(sessionId, userId, teamId)
+  if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
+  const conversation =
+    targetId === userId
+      ? await getReadableConversation(sessionId, userId, teamId)
+      : await requireOwnedConversation(sessionId, userId, teamId)
 
-    if (!conversation) throw new AppError(404, 'not_found', 'Conversation not found')
-    const owner = targetId === conversation.userId
+  if (!conversation) throw new AppError(404, 'not_found', 'Conversation not found')
+  const owner = targetId === conversation.userId
 
-    // A Task, a Bot or a Bot's own chat goes with its owner; only a group chat outlives them.
-    if (owner && (conversation.kind !== 'channel' || isBotChat(conversation)))
-      throw new AppError(400, 'invalid_request', 'The conversation owner cannot be removed')
-    const updated = owner
-      ? await leaveChannelAsOwner(conversation, teamId)
-      : await removeConversationParticipant(sessionId, userId, targetId)
+  // A Task, a Bot or a Bot's own chat goes with its owner; only a group chat outlives them.
+  if (owner && (conversation.kind !== 'channel' || isBotChat(conversation)))
+    throw new AppError(400, 'invalid_request', 'The conversation owner cannot be removed')
+  const updated = owner
+    ? await leaveChannelAsOwner(conversation, teamId)
+    : await removeConversationParticipant(sessionId, userId, targetId)
 
-    if (!updated) throw new AppError(404, 'not_found', 'Conversation not found')
-    // The removal is done; failing to work out the notice must not report it as failed.
-    const shared = await computerStillSharedOrNone(conversation, userId, targetId)
+  if (!updated) throw new AppError(404, 'not_found', 'Conversation not found')
+  // The removal is done; failing to work out the notice must not report it as failed.
+  const shared = await computerStillSharedOrNone(conversation, userId, targetId)
 
-    return c.json({
-      ...(await serializeAccess(updated, teamId)),
-      ...(shared ? { computerStillShared: shared } : {}),
-    })
-  },
-)
+  return c.json({
+    ...(await serializeAccess(updated, teamId)),
+    ...(shared ? { computerStillShared: shared } : {}),
+  })
+})
 
 /**
  * A group chat's owner leaves it to whoever joined first, and the chat says so;
@@ -254,7 +265,7 @@ async function leaveChannelAsOwner(
             text: `${name(owner)} left. ${name(handed.userId)} now owns this chat.`,
           },
         ],
-        metadata: systemSender('nuphos:chat', 'Nuphos'),
+        metadata: systemSender({ kind: 'nuphos', subkind: 'chat' }, 'Nuphos'),
       },
     ],
   })
@@ -262,7 +273,7 @@ async function leaveChannelAsOwner(
   return handed
 }
 
-conversationParticipantsRoutes.patch('/conversations/:sessionId/access', async (c) => {
+conversationParticipantsRoutes.handle('agent.conversations.access.update', async (c) => {
   const sessionId = c.req.param('sessionId')
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.teamId))

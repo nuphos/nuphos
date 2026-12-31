@@ -75,7 +75,7 @@ class ModelSettingsFixtureDeviceTest {
     @Test fun newConversationLegalControlsAndModelDependentReset() {
         render(newChat = true)
         compose.onNodeWithText("On").assertIsDisplayed()
-        compose.onNodeWithText("Done").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close").assertIsDisplayed()
         capture("model-new-light.png")
         compose.onNodeWithText("Beta").performClick()
         compose.waitUntil { store.config?.modelTitle == "Beta" && !store.saving }
@@ -139,7 +139,8 @@ class ModelSettingsFixtureDeviceTest {
         compose.runOnIdle { hasSettings = true }
         compose.onNodeWithText("Alpha").assertExists()
         capture("model-composer-after-light.png")
-        compose.onNodeWithText("Alpha").performClick()
+        compose.openComposerSettings("composer-setting-model")
+        compose.onNodeWithTag("composer-setting-model").assert(hasText("Alpha")).performClick()
         compose.onNodeWithText("Beta").assertExists()
     }
 
@@ -158,8 +159,9 @@ class ModelSettingsFixtureDeviceTest {
         compose.onNodeWithText("On").performScrollTo().performClick()
         compose.waitUntil { fast == "on" && !store.saving }
         assertEquals(2, writes)
-        compose.onNodeWithText("Done").performScrollTo()
-        compose.onNodeWithText("On").assertIsDisplayed()
+        // Done is in the sheet's header: back at the top, the choice is still made.
+        compose.onNodeWithContentDescription("Close").assertIsDisplayed()
+        compose.onNodeWithText("On").performScrollTo().assertIsDisplayed()
         capture("model-effort-fast-light.png")
     }
 

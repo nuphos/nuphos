@@ -1,4 +1,6 @@
-import { callJson, teamQuery } from './http'
+import { requirePathId } from '../atlas/request-path.ts'
+
+import { callJson, teamQuery } from './http.ts'
 
 export type PlanCommandStatus = 'pending' | 'running' | 'done' | 'failed'
 export type PlanLifecycleStatus =
@@ -109,5 +111,8 @@ export async function listPlans(args: {
 }
 
 export async function getPlan(planId: string, teamId?: string): Promise<Plan> {
-  return callJson<Plan>('GET', `/agent/plans/${encodeURIComponent(planId)}${teamQuery(teamId)}`)
+  return callJson<Plan>(
+    'GET',
+    `/agent/plans/${requirePathId(planId, 'planId')}${teamQuery(teamId)}`,
+  )
 }

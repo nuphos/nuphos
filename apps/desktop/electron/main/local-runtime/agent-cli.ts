@@ -10,9 +10,10 @@ import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
 import { readAccountKey } from './agent-account.ts'
 import { appManagedCli, homeOf } from './agent-cli-apps.ts'
 import { locateAgentCli } from './agent-cli-find.ts'
-import { OPENCODE_AUTH_LIST, parseOpenCodeAuthList } from './agent-cli-opencode.ts'
+import { ompLogin } from './agent-cli-omp.ts'
+import { OPENCODE_AUTH_LIST, openCodeStatus } from './agent-cli-opencode.ts'
 import { MIN_VERSIONS, olderThan, versionOf } from './agent-cli-version.ts'
-import { claudeKeychainService } from './claude-keychain.ts'
+import { claudeKeychainService, claudeSignInEnv } from './claude-keychain.ts'
 import { agentCliEnv } from './config.ts'
 import { homeLogin, LOCAL_AGENT_NAMES } from './providers.ts'
 
@@ -21,14 +22,17 @@ import type { LocalAgentProvider } from './providers.ts'
 export { LOCAL_AGENT_PROVIDERS } from './providers.ts'
 export type { LocalAgentProvider } from './providers.ts'
 
-export function probeFailure(cli: AgentCliStatus | null) {
+export function probeFailure(cli: AgentCliStatus | null, provider?: LocalAgentProvider) {
   return cli && !cli.installed && cli.error
-    ? { cli: { installed: false, loggedIn: false, probeError: cli.error } }
+    ? {
+        cli: { installed: false, loggedIn: false, probeError: cli.error },
+        ...(provider && cli.version ? { version: `${provider} ${cli.version}` } : {}),
+      }
     : undefined
 }
 
 export type AgentCliStatus =
-  | { installed: false; error?: string }
+  | { installed: false; version?: string; bundled?: true; error?: string }
   | {
       installed: true
       path: string
@@ -108,9 +112,11 @@ async function loginOf(
   if (!runtimeEnv || !agentHome) return { loggedIn: null }
   if (provider === 'antigravity') return { loggedIn: await antigravityStatus(file, runtimeEnv) }
   if (provider === 'opencode')
-    return run(file, OPENCODE_AUTH_LIST, runtimeEnv).then(parseOpenCodeAuthList, () => ({
-      loggedIn: true,
-    }))
+    return run(file, OPENCODE_AUTH_LIST, runtimeEnv).then(
+      (output) => openCodeStatus(output, agentHome),
+      () => ({ loggedIn: true }),
+    )
+  if (provider === 'omp') return ompLogin(run, file, runtimeEnv, agentHome)
   const fromHome = await homeLogin(provider, agentHome)
 
   if (fromHome !== undefined) return { loggedIn: fromHome }
@@ -252,14 +258,21 @@ export async function probeAgentCli(
       }
     }
   }
-  const [version, auth, accountKey] = await Promise.all([
+  const versionRead =
     provider === 'dsh'
       ? Promise.resolve(dshVersion)
-      : run(file, ['--version'], env).then(versionOf, () => {}),
-    loginOf(provider, file, runtimeEnv, agentHome),
+      : run(file, ['--version'], env).then(versionOf, () => {})
+  const [version, auth, accountKey] = await Promise.all([
+    versionRead,
+    provider === 'claude-code'
+      ? versionRead.then((v) => loginOf(provider, file, claudeSignInEnv(v, runtimeEnv), agentHome))
+      : loginOf(provider, file, runtimeEnv, agentHome),
     runtimeEnv ? readAccountKey(provider, runtimeEnv) : undefined,
   ])
 
+  // Usage is sampled on its own timer, never here: this probe gates the agent's
+  // startup, and a provider that hangs must not hold an agent back.
+  const bundled = appManagedCli(realPath(file), env)
   const minimum = MIN_VERSIONS[provider]
 
   if (minimum && version && olderThan(version, minimum)) {
@@ -267,13 +280,11 @@ export async function probeAgentCli(
 
     return {
       installed: false,
+      version,
+      ...(bundled ? { bundled } : {}),
       error: `${name} ${version} is too old to run here. Update ${name} to ${minimum} or newer, then try again.`,
     }
   }
-
-  // Usage is sampled on its own timer, never here: this probe gates the agent's
-  // startup, and a provider that hangs must not hold an agent back.
-  const bundled = appManagedCli(realPath(file), env)
 
   return {
     installed: true,

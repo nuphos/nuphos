@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RuntimeInventoryDestinationDeviceTest {
     @get:Rule val compose=createComposeRule()
-    private val cloud=AgentRuntime("cloud","codex","Synthetic current","active","managed")
+    private val cloud=AgentRuntime("cloud","codex","Synthetic current","active","external")
     private val box=AgentRuntime("box","opencode","Synthetic Box runtime","active","local",local=RuntimeHost("host","Synthetic Box",true))
     private var creates=0;private var starts=0;private var answers=0;private var cancels=0;private var closes=0
         private var lastStart="";private var lastAnswerRuntime="";private var lastAnswer="";private var lastAttempt=""
@@ -40,7 +40,7 @@ class RuntimeInventoryDestinationDeviceTest {
         compose.setContent {
             val scope=rememberCoroutineScope()
             selection=remember {RuntimeSelections().bind("fixture-account","fixture-team").apply {saveCatalog(listOf(cloud,box));select(cloud.id)}}
-            store=remember {RuntimeSetupStore(api,scope,{true},{!boxSignIn},selection,{},now={0},loginAllowed={if(boxSignIn)it.id==box.id else it.kind=="managed"},useSelectedRuntime=pickerMode)}
+            store=remember {RuntimeSetupStore(api,scope,{true},{!boxSignIn},selection,{},now={0},loginAllowed={if(boxSignIn)it.id==box.id else it.kind=="external"},useSelectedRuntime=pickerMode)}
             RuntimeFixtureTheme {
                 RuntimeSetupSheet(store,{closes++},initialManaging=!pickerMode,initialSignInRuntimeId=if(boxSignIn)box.id else null,inventoryMode=!pickerMode)
             }
@@ -99,6 +99,8 @@ class RuntimeInventoryDestinationDeviceTest {
         compose.onNodeWithText("Create runtime").assertDoesNotExist()
         assertEquals(cloud.id,selection.selectedId);assertEquals(0,creates);assertEquals(0,starts)
         compose.onNodeWithContentDescription("Close runtime picker").performClick()
+        // The sheet slides closed before it reports the close.
+        compose.waitUntil(5_000) { closes == 1 }
         assertEquals(1,closes)
     }
     @Test fun localInstructionsAreReadableAtLargeFontAndOnlyClose() {

@@ -11,6 +11,7 @@ import {
 } from '@/lib/claude-code-preview/runtime-routing'
 import { sessionConfigPickSchema } from '@/lib/claude-code-preview/session-config-options'
 import { AppError } from '@/lib/errors'
+import { assertTranscriptSealed } from '@/lib/team-encryption'
 
 // POSIX or Windows absolute; the runtime checks the folder itself when it spawns.
 export function isFolderWorkspace(value: unknown): value is { kind: 'folder'; path: string } {
@@ -140,6 +141,7 @@ export async function acceptClientTail(
     throw new AppError(409, 'transcript_out_of_sync', 'Conversation not found for baseIndex')
   }
 
+  await assertTranscriptSealed(teamId ?? conversationForResume?.teamId, messages)
   await attributeAppMessages(
     messages,
     sessionId,

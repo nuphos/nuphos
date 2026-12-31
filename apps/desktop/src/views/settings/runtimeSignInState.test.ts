@@ -27,7 +27,7 @@ const online = {
 test('a self-hosted runtime that says it holds no account asks for sign-in up front', () => {
   assert.deepEqual(runtimeStatusView(external, { ...online, authenticated: false }, false), {
     label: 'Sign in required',
-    tone: 'pending',
+    tone: 'attention',
   })
 })
 
@@ -56,13 +56,9 @@ test('a disabled runtime says so rather than asking for a sign-in it cannot run'
   )
 })
 
-test('a managed agent that does not answer yet is starting; a self-hosted one is unreachable', () => {
+test('a self-hosted agent that does not answer is unreachable', () => {
   const silent = { ...online, online: false }
 
-  assert.deepEqual(runtimeStatusView({ ...external, kind: 'managed' }, silent, false), {
-    label: 'Starting…',
-    tone: 'pending',
-  })
   assert.deepEqual(runtimeStatusView(external, silent, false), {
     label: 'Unreachable',
     tone: 'error',

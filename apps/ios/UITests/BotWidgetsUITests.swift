@@ -5,6 +5,8 @@ import XCTest
 /// that Bot's chat, and signing out leaves the widget signed out.
 final class BotWidgetsUITests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    /// The preview server's answers.
+    private let live = URL.temporaryDirectory.appending(path: "bot-widgets-\(UUID()).json")
 
     func testWidgetShowsTheUnreadBotOpensItAndSignsOut() throws {
         continueAfterFailure = false
@@ -56,6 +58,47 @@ final class BotWidgetsUITests: XCTestCase {
         shot("widget-bot-replied")
     }
 
+    /// Turning data sharing off in the app clears the widget, and agreeing to the notice again brings the Bots back.
+    func testWidgetFollowsTheDataSharingChoice() throws {
+        continueAfterFailure = false
+        let app = try launch()
+        XCTAssertTrue(app.staticTexts["Release notes"].firstMatch.waitForExistence(timeout: 15), "The app listed no Bots")
+        XCUIDevice.shared.press(.home)
+        addSmallWidget()
+        XCTAssertTrue(element(containing: "Release notes").waitForExistence(timeout: 20), "The widget does not show the Bot")
+        shot("widget-sharing-on")
+
+        app.activate()
+        try answerConsent(accepted: false)
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 10))
+        app.buttons["Account"].tap()
+        let sharing = app.buttons["Data sharing"].firstMatch
+        for _ in 0..<5 where !sharing.isHittable { app.swipeUp() }
+        sharing.tap()
+        app.buttons["Withdraw AI data sharing permission"].tap()
+        let agree = app.buttons["Agree and continue"]
+        XCTAssertTrue(agree.waitForExistence(timeout: 10), "Turning data sharing off did not show the notice")
+        XCUIDevice.shared.press(.home)
+        let cleared = element(containing: "Sign in to Nuphos").waitForExistence(timeout: 20)
+        shot("widget-sharing-off")
+        XCTAssertTrue(cleared, "The widget still shows a Bot after data sharing was turned off")
+
+        app.activate()
+        try answerConsent(accepted: true)
+        agree.tap()
+        XCTAssertTrue(app.staticTexts["Release notes"].firstMatch.waitForExistence(timeout: 15), "The app listed no Bots")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(element(containing: "Release notes").waitForExistence(timeout: 20), "The Bots did not come back to the widget")
+        shot("widget-sharing-on-again")
+    }
+
+    /// What the server answers the next choice with; the app reads the file on every request.
+    private func answerConsent(accepted: Bool) throws {
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
+        responses["PUT /auth/ai-consent"] = ["status": 200, "body": ["version": "2026-11-23", "accepted": accepted]]
+        try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
+    }
+
     /// Two Bots; Release notes has a reply the viewer has not read, and `lastMessage` is its chat's newest message.
     private func launch(
         lastMessage: [String: Any] = ["text": "The 0.26 release notes are ready for review.", "from": "bot-plain"]
@@ -73,9 +116,8 @@ final class BotWidgetsUITests: XCTestCase {
         body["conversations"] = rows
         listing["body"] = body
         responses[key] = listing
-        let live = URL.temporaryDirectory.appending(path: "bot-widgets-\(UUID()).json")
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
-        addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+        addTeardownBlock { [live] in try? FileManager.default.removeItem(at: live) }
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-saved-account", "-preview-no-push", "-page", "chats", "-AppleInterfaceStyle", "Light"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
@@ -122,6 +164,7 @@ final class BotWidgetsUITests: XCTestCase {
         let account = app.buttons["Account"]
         XCTAssertTrue(account.waitForExistence(timeout: 10), "No Account button to sign out from")
         account.tap()
+        app.buttons["account.current"].tap()
         let options = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account options for'")).firstMatch
         XCTAssertTrue(options.waitForExistence(timeout: 5))
         options.tap()

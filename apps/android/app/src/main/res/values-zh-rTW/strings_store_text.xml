@@ -58,4 +58,7 @@
     <string name="storetext_permission_bypass_subtitle">直接執行所有指令，不另行詢問</string>
     <string name="storetext_credentials_clusters">叢集</string>
     <string name="storetext_credentials_personal">個人憑證</string>
+    <string name="storetext_credentials_included_limit">已包含 · 已達上限</string>
+    <string name="storetext_credentials_included_usage">已包含 · %1$s / %2$s</string>
+    <string name="storetext_credentials_vault">保險庫 · %1$s</string>
 </resources>

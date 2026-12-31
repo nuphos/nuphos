@@ -4,6 +4,7 @@ import { mock, test } from 'node:test'
 let activeContext: { isActive: boolean } | null = null
 let cleanup: (() => void) | undefined
 let focused = true
+let visibleSessions: string[] = []
 let visibilityState = 'visible'
 const windowEvents = new EventTarget()
 const documentEvents = new EventTarget()
@@ -13,6 +14,9 @@ Object.defineProperty(globalThis, 'window', {
   configurable: true,
   value: Object.assign(windowEvents, {
     api: {
+      agentSetVisibleSessions: async (ids: string[]) => {
+        visibleSessions = ids
+      },
       agentMarkConversationRead: (sessionId: string, seq: number) => {
         const current = server.get(sessionId)!
 
@@ -96,6 +100,26 @@ test('inactive workspace tabs and collapsed panels leave it unread', async () =>
   assert.equal(server.get('inactive')!.readSeq, 1)
 })
 
+test('a chat not read to its newest post stays unread until it is', async () => {
+  reset()
+  newTurn('behind')
+  useConversationRead('behind', true, false)
+  await settle()
+  assert.equal(isUnread('behind'), true)
+  assert.equal(server.get('behind')!.readSeq, 0)
+  assert.deepEqual(visibleSessions, ['behind'], 'still on screen')
+  windowEvents.dispatchEvent(new Event('focus'))
+  newTurn('behind')
+  await settle()
+  assert.equal(server.get('behind')!.readSeq, 0, 'neither focus nor a new post reads it')
+  cleanup?.()
+  useConversationRead('behind', true, true)
+  await settle()
+  assert.equal(isUnread('behind'), false)
+  assert.equal(server.get('behind')!.readSeq, 2)
+  reset()
+})
+
 test('returning focus marks read without a streaming transition', async () => {
   reset()
   focused = false
@@ -122,5 +146,26 @@ test('a hidden document keeps it unread until it becomes visible again', async (
   documentEvents.dispatchEvent(new Event('visibilitychange'))
   await settle()
   assert.equal(isUnread('hidden'), false)
+  reset()
+})
+
+test('reports visible panes even before their window gains focus', () => {
+  reset()
+  focused = false
+  activeContext = { isActive: false }
+  useConversationRead('inactive', true)
+  assert.deepEqual(visibleSessions, [])
+  activeContext = { isActive: true }
+  useConversationRead('a', true)
+  const closeFirst = cleanup
+
+  useConversationRead('b', true)
+  assert.deepEqual(visibleSessions, ['a', 'b'])
+  assert.ok(closeFirst)
+  closeFirst()
+  assert.deepEqual(visibleSessions, ['b'])
+  visibilityState = 'hidden'
+  documentEvents.dispatchEvent(new Event('visibilitychange'))
+  assert.deepEqual(visibleSessions, [])
   reset()
 })

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A group chat's members, opened from its title as Desktop's member list is:
 /// its Bots, each with whether it can reply now, its people, and leaving it.
-/// Anyone here adds people and their own Bots; only the owner removes people.
+/// Anyone here adds people, their own Bots and teammates' public ones; only the owner removes people.
 struct ChannelMembersSheet: View {
     let channel: ChannelSession
     /// After leaving: the chat is no longer the viewer's to show.
@@ -18,6 +18,7 @@ struct ChannelMembersSheet: View {
     @State private var access: SessionAccess?
     @State private var loadError: String?
     @State private var members: [TeamMember]?
+    @State private var directory: [TeamDirectoryMember] = []
     @State private var membersError: String?
     @State private var search = ""
     /// What a request is changing: `leave`, or a person's or Bot's id.
@@ -68,7 +69,9 @@ struct ChannelMembersSheet: View {
             .navigationTitle("Members")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close")
+                }
             }
             .navigationDestination(for: Page.self) { page in
                 switch page {
@@ -77,7 +80,6 @@ struct ChannelMembersSheet: View {
                 }
             }
         }
-        .presentationDragIndicator(.visible)
         .alert(failure?.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK") {}
         } message: {
@@ -166,28 +168,46 @@ struct ChannelMembersSheet: View {
         List {
             Section {
                 ForEach(store.bots.addable(to: channel.agents)) { bot in
-                    Button {
-                        run(bot.sessionId, "Couldn’t add the Bot") { try await channel.addAgent(bot.sessionId) }
-                    } label: {
-                        HStack(spacing: 10) {
-                            AgentAvatar(agentId: bot.sessionId, runtime: bot.agentRuntime, size: 28)
-                            Text(bot.displayTitle).foregroundStyle(Theme.heading).lineLimit(1)
-                            Spacer()
-                            if let presence = bot.presence, presence.tag.tone != .ready { PresenceTag(presence: presence) }
-                            if pending == bot.sessionId { ProgressView() } else { LucideIcon("circle-plus").foregroundStyle(Theme.brandText) }
-                        }
-                    }
-                    .disabled(pending != nil)
-                    .accessibilityIdentifier("channel.addBot.\(bot.sessionId)")
+                    addBotRow(bot.sessionId, name: bot.displayTitle, runtime: bot.agentRuntime, presence: bot.presence)
                 }
             } header: {
                 Text("Your Bots")
             } footer: {
                 Text("Adding your Bot lets everyone here talk to it. Anything that needs approval still waits for you in its own chat.")
             }
+            let teammateBots = directory.teammateBots(viewerId: viewerId, notIn: channel.agents)
+            if !teammateBots.isEmpty {
+                // One tap adds the Bot, so this is said before it.
+                Section {
+                    ForEach(teammateBots) { addBotRow($0.id, name: $0.name).accessibilityHint("The Bot’s owner can view this chat.") }
+                } footer: {
+                    Text("The Bot’s owner can view this chat.")
+                }
+            }
         }
         .navigationTitle("Add Bot")
         .navigationBarTitleDisplayMode(.inline)
+        // Without it the viewer's own Bots can still be added.
+        .task {
+            guard directory.isEmpty else { return }
+            directory = (try? await channel.teamDirectory()) ?? []
+        }
+    }
+
+    private func addBotRow(_ id: String, name: String, runtime: String? = nil, presence: BotPresence? = nil) -> some View {
+        Button {
+            run(id, "Couldn’t add the Bot") { try await channel.addAgent(id) }
+        } label: {
+            HStack(spacing: 10) {
+                AgentAvatar(agentId: id, runtime: runtime, size: 28)
+                Text(name).foregroundStyle(Theme.heading).lineLimit(1)
+                Spacer()
+                if let presence, presence.tag.tone != .ready { PresenceTag(presence: presence) }
+                if pending == id { ProgressView() } else { LucideIcon("circle-plus").foregroundStyle(Theme.brandText) }
+            }
+        }
+        .disabled(pending != nil)
+        .accessibilityIdentifier("channel.addBot.\(id)")
     }
 
     /// The Share sheet's invite list, for the people of this chat's team.
@@ -197,7 +217,7 @@ struct ChannelMembersSheet: View {
                 if let membersError {
                     Text(membersError).foregroundStyle(Theme.muted)
                 } else if let members {
-                    InviteRows(members: members, joined: Set((access?.participants ?? []).map(\.id)), search: search, pending: pending) {
+                    InviteRows(members: members, joined: Self.addPeopleJoined(participants: access?.participants ?? [], ownerId: channel.ownerId), search: search, pending: pending) {
                         invite($0.id, name: $0.displayName)
                     }
                 } else {
@@ -216,8 +236,17 @@ struct ChannelMembersSheet: View {
         }
     }
 
+    /// People already in the chat plus its record owner: a Bot DM returns `participants: []`,
+    /// so without `ownerId` the record owner would appear under Add people (#7549).
+    static func addPeopleJoined(participants: [SessionAccess.Participant], ownerId: String?) -> Set<String> {
+        var ids = Set(participants.map(\.id))
+        if let ownerId, !ownerId.isEmpty { ids.insert(ownerId) }
+        return ids
+    }
+
     /// Always says whether to give use of the computer, as the Share sheet does.
     private func invite(_ id: String, name: String = "", grantComputerUse: Bool = false) {
+        guard id != channel.ownerId else { return }
         struct Body: Encodable { let userIds: [String]; let grantComputerUse: Bool }
         pending = id
         Task {

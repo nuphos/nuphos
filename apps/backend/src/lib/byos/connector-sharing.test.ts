@@ -11,11 +11,11 @@ const access = (list: string[], owner = 'owner') => ({
   updatedBy: owner,
 })
 
-test('a shared binding is managed only by admins', () => {
-  expect(canEditAccess(access(['*']), 'owner', 'EDITOR')).toBe(false)
-  expect(canEditAccess(access(['*']), 'admin', 'ADMINISTRATOR')).toBe(true)
-  expect(canEditAccess(access(['owner']), 'owner', 'EDITOR')).toBe(true)
-  expect(canEditAccess(access(['owner']), 'admin', 'ADMINISTRATOR')).toBe(false)
+test('only the member who connected a binding switches its type', () => {
+  expect(canEditAccess(access(['*']), 'owner')).toBe(true)
+  expect(canEditAccess(access(['*']), 'admin')).toBe(false)
+  expect(canEditAccess(access(['owner']), 'owner')).toBe(true)
+  expect(canEditAccess(access(['owner']), 'admin')).toBe(false)
 })
 test('viewers cannot use a shared binding', () => {
   expect(canUseBinding(access(['*']), 'viewer', 'VIEWER')).toBe(false)

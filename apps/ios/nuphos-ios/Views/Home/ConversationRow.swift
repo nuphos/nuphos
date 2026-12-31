@@ -167,11 +167,11 @@ struct ListRow<Gutter: View, Avatar: View, Detail: View, Accessory: View>: View 
             Text(HistoryTime.stamp(time))
                 .font(.footnote.monospacedDigit())
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            Group {
-                if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "chevron.forward") }
+            if busy {
+                ProgressView().controlSize(.mini)
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityHidden(true)
             }
-            .font(.footnote.weight(.semibold))
-            .accessibilityHidden(true)
         }
         .foregroundStyle(Theme.stamp)
         .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
@@ -182,11 +182,12 @@ enum ListRowMetrics {
     static let avatar: CGFloat = 45
     /// The state's column, before the avatar.
     static let gutter: CGFloat = 26
+    static let dotSize: CGFloat = 10.7
 
     /// A state in the gutter: unread, waiting, or a background task. Always plain
     /// ink; a Bot list carries no red, and the label names the state.
     static func dot() -> some View {
-        Circle().fill(Theme.unread).frame(width: 10.7, height: 10.7)
+        Circle().fill(Theme.unread).frame(width: dotSize, height: dotSize)
     }
 }
 

@@ -10,13 +10,16 @@ import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.LocalAgentStore
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import ai.nuphos.android.ui.inbox.InboxPage
 import ai.nuphos.android.ui.theme.NuphosTheme
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
@@ -55,14 +59,14 @@ import org.junit.runner.RunWith
 class InboxDetailParityFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val inst = InstrumentationRegistry.getInstrumentation()
-    private val dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
+    private var dark = InstrumentationRegistry.getArguments().getString("darkTheme") == "true"
 
     private class Source(val asked: List<AgentConversation>) : ChannelSession.Transport {
         override suspend fun detail(tail: Int): AgentConversationDetail = Http.json.decodeFromString("""{"kind":"channel","messages":[]}""")
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup = error("No files in this fixture")
         override suspend fun upload(attachments: List<ai.nuphos.android.model.ComposerAttachment>): String = error("Not posting in this fixture")
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("Not posting in this fixture")
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) = error("Not posting in this fixture")
         override suspend fun pending() = asked
     }
 
@@ -85,13 +89,15 @@ class InboxDetailParityFixtureDeviceTest {
                 )))),
     )
 
-    private fun show(questions: List<AgentConversation> = asked) {
+    private fun show(questions: List<AgentConversation> = asked, chrome: PaddingValues = PaddingValues(0.dp)) {
         val inbox = OpenQuestions(Source(questions))
         runBlocking { inbox.refresh() }
         val store = ai.nuphos.android.session.AgentStore("synthetic-no-credentials", inst.targetContext)
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
-                CompositionLocalProvider(LocalAgentStore provides store) { InboxPage(inbox, rememberNavController(), allowed = { true }) }
+                CompositionLocalProvider(LocalAgentStore provides store, LocalNuphosChromeInsets provides chrome) {
+                    InboxPage(inbox, rememberNavController(), allowed = { true })
+                }
             }
         }
         compose.waitForIdle()
@@ -108,47 +114,31 @@ class InboxDetailParityFixtureDeviceTest {
     private fun tag(name: String) = compose.onNodeWithTag(name, useUnmergedTree = true)
     private fun all(name: String) = compose.onAllNodesWithTag(name, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
 
-    @Test fun aOneTapQuestionIsLaidOutAsOnIos() {
+    @Test fun aSingleDecisionWaitsForAnExplicitChoice() {
         show()
         compose.onNodeWithText("Which region should the docs site deploy to?", substring = true).performClick()
-        val page = compose.onNodeWithTag("inbox-detail").bounds()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("inbox-skip").assertDoesNotExist()
+        val send = compose.onNodeWithTag("decision-forward")
+        send.assertIsNotEnabled()
+        val first = compose.onNodeWithText("us-east")
+        val second = compose.onNodeWithText("eu-west")
+        assertTrue(first.bounds().bottom <= second.bounds().top)
+        first.performClick()
+        first.assertIsSelected()
+        second.performClick()
+        first.assertIsNotSelected()
+        second.assertIsSelected()
+        send.assertIsEnabled()
+        capture("decision")
+    }
 
-        // The bar: back at the leading edge, the arrow that opens the conversation at the other; 44 high.
-        assertTrue("A 44 high bar", tag("inbox-back").bounds().height >= px(44.dp) - 1f)
-        assertTrue(tag("inbox-open").bounds().right <= page.right + 1f)
-
-        // 20 at the sides; the title 10 under the source row, the body 18 under the title.
-        val from = tag("bot-question-from").bounds()
-        assertEquals("20 from the leading edge", px(20.dp), from.left - page.left, 1f)
-        val title = tag("bot-question-title")
-        assertEquals("10 under the source", px(10.dp), title.bounds().top - from.bottom, 2f)
-        assertEquals(22.sp, title.style().fontSize)
-        assertEquals(FontWeight.SemiBold, title.style().fontWeight)
-        assertEquals((-0.2).sp, title.style().letterSpacing)
-        assertEquals(px(20.dp), title.bounds().left - page.left, 1f)
-        val body = tag("bot-question-body").bounds()
-        assertEquals("18 under the title", px(18.dp), body.top - title.bounds().bottom, 2f)
-        assertTrue("The whole body, not cut", all("bot-question-more").isEmpty())
-
-        // The answers rest on the canvas at the bottom: 20 in from the side, 16 above the screen's edge, pills 44 high, 8 apart.
-        val options = all("bot-question-option")
-        assertEquals(2, options.size)
-        assertEquals(px(20.dp), options[0].left - page.left, 1f)
-        assertTrue("44 high", options[0].height >= px(44.dp) - 1f)
-        assertEquals("8 between pills", px(8.dp), options[1].left - options[0].right, 1f)
-        val dismiss = tag("bot-question-dismiss").bounds()
-        assertEquals("16 above the edge", px(16.dp), page.bottom - dismiss.bottom, 2f)
-        assertTrue("The body ends above the answers", body.bottom < options[0].top)
-        capture("detail-instant")
-
-        // Dismiss opens its reason 10 under the row, 4 wider than the margins, and fills its pill.
-        tag("bot-question-dismiss").performClick()
-        compose.waitForIdle()
-        val reason = tag("bot-question-dismiss-reason").bounds()
-        val field = all("bot-question-dismiss-send").single()
-        assertTrue("A 44 circle", kotlin.math.abs(field.width - px(44.dp)) <= 1f)
-        assertTrue("The reason is a field", reason.height > 0)
-        capture("detail-dismiss")
+    @Test fun closingTheSheetReturnsToTheList() {
+        show()
+        compose.onNodeWithText("Which region should the docs site deploy to?", substring = true).performClick()
+        compose.onNodeWithContentDescription("Close question").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("decision-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("inbox-list").assertIsDisplayed()
     }
 
     @Test fun aLongTitleWrapsInFull() {
@@ -159,32 +149,58 @@ class InboxDetailParityFixtureDeviceTest {
                 "It has been idle for thirty days.")))))
         compose.onNode(hasTestTag("inbox-question-text") and hasText(text, substring = true), useUnmergedTree = true).performClick()
 
-        // The whole question over several lines, spaced by 3 (28 a line), with no tap to open it; the body still 18 under it.
-        val title = tag("bot-question-title")
-        val wrapped = title.layout()
+        val wrapped = tag("decision-title").layout()
         assertEquals(text, wrapped.layoutInput.text.text)
-        assertTrue("Wraps onto more than one line", wrapped.lineCount > 1)
-        assertFalse("Shows the whole question", wrapped.hasVisualOverflow)
-        assertFalse("No ellipsis on its last line", wrapped.isLineEllipsized(wrapped.lineCount - 1))
-        assertEquals(28.sp, title.style().lineHeight)
-        assertFalse("No tap to open it", title.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
-        val body = tag("bot-question-body").bounds()
-        assertEquals("18 under the title", px(18.dp), body.top - title.bounds().bottom, 2f)
-        capture("detail-long-title")
+        assertTrue(!wrapped.hasVisualOverflow)
+        capture("long-title")
     }
 
-    @Test fun aFormScrollsAndItsFooterStaysAtTheBottom() {
+    @Test fun aFormKeepsTheFooterWhileReviewingAnswers() {
         show()
         compose.onNode(hasTestTag("inbox-question-text") and hasText("Plan the quarterly offsite", substring = true), useUnmergedTree = true).performClick()
-        val page = compose.onNodeWithTag("inbox-detail").bounds()
-        val send = compose.onNodeWithTag("bot-question-send")
-        assertEquals("Answer 2 more", send.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text })
-        assertEquals("16 above the edge", px(16.dp), page.bottom - send.bounds().bottom, 2f)
-        assertEquals("20 from the trailing edge", px(20.dp), page.right - send.bounds().right, 1f)
-        assertTrue("44 high", send.bounds().height >= px(44.dp) - 1f)
-        val markers = all("bot-question-marker")
-        assertEquals(2, markers.size)
-        capture("detail-form")
+        val next = compose.onNodeWithTag("decision-forward")
+        next.assertIsNotEnabled()
+        compose.onNodeWithText("Mon").performClick()
+        compose.onNodeWithText("Tue").performClick()
+        capture("decision-multiple")
+        next.assertIsDisplayed().performClick()
+        next.assertIsNotEnabled()
+        compose.onNodeWithText("Office").performClick()
+        next.performClick()
+        compose.onNodeWithText("Mon, Tue").assertExists()
+        compose.onNodeWithText("Office").assertExists()
+        next.assertIsDisplayed().assertTextEquals("Send 2 answers")
+        assertTrue(next.bounds().bottom <= compose.onNodeWithTag("decision-sheet").bounds().bottom)
+        capture("review")
+    }
+
+    @Test fun longComputerChoicesStackInDarkMode() {
+        dark = true
+        val title = "Sign in to the test workspace to check the deployment?"
+        val first = "I signed in with the account that manages the release environment"
+        val second = "Cancel sign-in and keep the current release unchanged"
+        show(listOf(AgentConversation(sessionId = "demo", title = "Release", isOwner = true,
+            inputRequests = listOf(InputRequest("q-computer", "computer", title, listOf(first, second),
+                "2026-12-04T09:00:00Z", desktop = ai.nuphos.android.model.ComputerDesktop("sample", 1, "Demo"))))))
+        compose.onNodeWithText(title, substring = true).performClick()
+        val top = compose.onNodeWithText(first).assertIsDisplayed().bounds()
+        val bottom = compose.onNodeWithText(second).assertIsDisplayed().bounds()
+        assertTrue(top.bottom <= bottom.top)
+        capture("decision-computer")
+    }
+
+    @Test fun longChoicesRemainReadableInDarkMode() {
+        dark = true
+        val title = "Choose how the release notes should be distributed to everyone who joined the preview"
+        val option = "Share the release notes with the entire preview group after the final accessibility review (Recommended)"
+        show(listOf(AgentConversation(sessionId = "release", title = "Release", isOwner = true,
+            inputRequests = listOf(InputRequest("q-release", "preference", title, listOf("Wait", option),
+                "2026-12-04T09:00:00Z")))))
+        compose.onNodeWithText(title, substring = true).performClick()
+        compose.onNodeWithTag("decision-forward").assertIsNotEnabled()
+        compose.onNodeWithText(option).assertIsNotSelected().performClick()
+        compose.onNodeWithTag("decision-forward").assertIsEnabled()
+        capture("decision-long-choice")
     }
 
     @Test fun theSnoozedSectionIsAGroupedCard() {
@@ -211,7 +227,7 @@ class InboxDetailParityFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         Thread.sleep(500)
-        val dir = inst.targetContext.getExternalFilesDir(null)!!.apply { mkdirs() }
+        val dir = File(inst.targetContext.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
         val bitmap = inst.uiAutomation.takeScreenshot() ?: error("Screenshot unavailable")
         try { File(dir, "$name-${if (dark) "dark" else "light"}.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
         finally { bitmap.recycle() }

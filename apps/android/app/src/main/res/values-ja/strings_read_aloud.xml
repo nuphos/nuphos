@@ -1,0 +1,10 @@
+<resources>
+    <string name="read_aloud">読み上げ</string>
+    <string name="read_aloud_stop">読み上げを停止</string>
+    <string name="read_aloud_status">読み上げ中</string>
+    <string name="read_aloud_nothing">この返信には読み上げる内容がありません。</string>
+    <string name="read_aloud_no_voice">このデバイスには%1$sの音声がインストールされていません。</string>
+    <string name="read_aloud_get_voices">音声を入手</string>
+    <string name="read_aloud_no_engine">このデバイスで使用できる音声合成エンジンがありません。</string>
+    <string name="read_aloud_failed">この返信を読み上げられませんでした。</string>
+</resources>

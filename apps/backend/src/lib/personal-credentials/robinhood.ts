@@ -34,7 +34,7 @@ const trimSlash = (value: string): string => {
 }
 
 export type RobinhoodTokenResult =
-  | { status: 'connected'; token: string; login: string }
+  | { status: 'connected'; token: string; login: string; account: string }
   | { status: 'not_connected' | 'reconnect_required' | 'unavailable' }
 
 export type RobinhoodOAuthDeps = {
@@ -111,7 +111,19 @@ export async function startRobinhoodOAuth(
   }
   const fetchFn = deps.fetch ?? pinnedFetch
   const mcpUrl = deps.mcpUrl ?? ROBINHOOD_MCP_URL
-  const meta = await discoverOAuth21Metadata(mcpUrl, fetchFn)
+  const meta = await discoverOAuth21Metadata(mcpUrl, fetchFn).catch((error: unknown) => {
+    // The shared discovery error tells a custom connector to switch to Static headers,
+    // which Robinhood does not have: here it is Robinhood's side that is not answering.
+    if (error instanceof AppError && error.code === 'oauth_metadata_not_found') {
+      throw new AppError(
+        502,
+        'oauth_discovery_failed',
+        'Robinhood Trading MCP did not publish OAuth 2.1 metadata, so sign-in is not available right now. Try again later.',
+        error.details,
+      )
+    }
+    throw error
+  })
 
   if (!meta.registrationEndpoint) {
     throw new AppError(
@@ -233,7 +245,13 @@ export async function personalRobinhoodToken(userId: string): Promise<RobinhoodT
   if (expired && !doc.encryptedRefreshToken) return { status: 'reconnect_required' }
   const current = await personalTokenOf(doc)
 
-  if (current) return { status: 'connected', token: current.token, login: current.login }
+  if (current)
+    return {
+      status: 'connected',
+      token: current.token,
+      login: current.login,
+      account: current.account,
+    }
   const latest = await personalCredentials().findOne(
     { _id: doc._id },
     { projection: { reconnectRequiredAt: 1 } },

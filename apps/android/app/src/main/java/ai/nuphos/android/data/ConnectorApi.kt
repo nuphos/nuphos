@@ -22,6 +22,8 @@ class ConnectorApi(private val token: String) : ConnectorTransport, PersonalCred
         send(method, emptyList(), path, body, query)
 
     private suspend fun send(method: String, prefix: List<String>, path: String, body: JsonValue?, query: Map<String, String>): JsonValue = withContext(Dispatchers.IO) {
+        prefix.forEach { NuphosApi.requirePathId(it) }
+        NuphosApi.requireSafeRequestPath(path)
         val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().apply { prefix.forEach(::addPathSegment) }.addPathSegments(path).apply {
             query.forEach { (key, value) -> addQueryParameter(key, value) }
         }.build()

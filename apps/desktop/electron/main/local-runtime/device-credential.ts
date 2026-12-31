@@ -101,12 +101,17 @@ export async function credentialRevoked(
 /**
  * Exits for good: the saved credential stays, so a restart fails the same way. With `dataDir`,
  * another host with this computer's identity took over, which a restart would take back, forever
- * (#4844).
+ * (#4844). With `signedIn`, a computer on a person's sign-in was removed, and it is added back
+ * when `nuphos agent` starts again (#7462).
  */
-export function exitRevoked(dataDir?: string): never {
+export function exitRevoked(dataDir?: string, signedIn = false): never {
+  const removed = signedIn
+    ? 'This computer was removed from Nuphos. Run `nuphos agent` again to add it back.'
+    : 'This computer was disconnected from Nuphos. Join it again with a new token: `nuphos agent --join -`.'
+
   console.error(
     dataDir === undefined
-      ? 'This computer was disconnected from Nuphos. Join it again with a new token: `nuphos agent --join -`.'
+      ? removed
       : `Another Nuphos app or computer with this computer's identity took over the local runtime. If this machine is a copy of another one, give it its own /etc/machine-id, remove device-identity.json and device-credential.json from ${dataDir}, and sign in again.`,
   )
   process.exit(EXIT_REVOKED)

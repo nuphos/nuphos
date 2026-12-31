@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { getReadableConversation } from '@/lib/agent/db'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
-import { requireShellAccess } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { AppError } from '@/lib/errors'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
@@ -27,8 +27,8 @@ export async function runtimeTerminalTarget(teamId: string, userId: string, sess
   const runtime = await requireRuntimeInstance(teamId, conversation.runtimeId, userId)
   const local = runtime.kind === 'local' ? parseLocalRuntimeId(runtime.id) : undefined
 
-  // A terminal on a computer is a shell there, not just a way to use its agent.
-  if (local) await requireShellAccess(userId, teamId, local.deviceId, 'terminal')
+  // Whoever uses the computer may open a terminal on it.
+  if (local) await requireDeviceUse(userId, teamId, local.deviceId)
   const endpoint =
     runtime.kind === 'local'
       ? await resolveLocalRuntimeEndpoint(teamId, runtime.id, userId, 'control')

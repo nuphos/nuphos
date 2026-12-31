@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.*
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -165,19 +168,19 @@ class AccountParityFixtureDeviceTest {
                     }
                     request.method == "GET" && path == "/invitations" -> """{"invitations":[]}"""
                     request.method == "GET" && path == "/teams" -> if (draftNavigation) """{"teams":[{"id":"aaaaaaaaaaaaaaaaaaaaaaaa","name":"Draft fixture"},{"id":"bbbbbbbbbbbbbbbbbbbbbbbb","name":"Other draft fixture"}]}""" else if (draftTeam) """{"teams":[{"id":"aaaaaaaaaaaaaaaaaaaaaaaa","name":"Draft fixture"}]}""" else """{"teams":[]}"""
-                    draftTeam && request.method == "GET" && path == "/teams/aaaaaaaaaaaaaaaaaaaaaaaa/connectors" -> """{"aws":[],"gcp":[],"cloudflare":[],"linode":[],"hetzner":[],"tencent":[],"aliyun":[],"volcengine":[],"azure":[],"huawei":[],"vanta":[],"secureframe":[],"sonarqube":[],"notion":[],"onprem":[],"upstash":[],"resend":[],"posthog":[],"betterstack":[],"uptimeKuma":[],"tailscale":[],"zeabur":[],"github":[],"gitlab":[],"grafana":[],"linear":[],"jira":[],"asana":[],"sentry":[]}"""
+                    request.method == "GET" && path == "/teams/aaaaaaaaaaaaaaaaaaaaaaaa/connectors" -> """{"aws":[],"gcp":[],"cloudflare":[],"linode":[],"hetzner":[],"tencent":[],"aliyun":[],"volcengine":[],"azure":[],"huawei":[],"vanta":[],"secureframe":[],"sonarqube":[],"notion":[],"onprem":[],"upstash":[],"resend":[],"posthog":[],"betterstack":[],"uptimeKuma":[],"tailscale":[],"zeabur":[],"github":[],"gitlab":[],"grafana":[],"linear":[],"jira":[],"asana":[],"sentry":[]}"""
                     draftTeam && request.method == "GET" && path == "/teams/aaaaaaaaaaaaaaaaaaaaaaaa/members" -> """{"members":[]}"""
                     request.method == "GET" && path == "/teams/aaaaaaaaaaaaaaaaaaaaaaaa/favorites" -> """{"entries":[],"revision":0}"""
                     draftNavigation && request.method == "GET" && path == "/agent/conversations" && request.url.queryParameter("teamId") == "aaaaaaaaaaaaaaaaaaaaaaaa" -> """{"conversations":[{"sessionId":"draft-one","teamId":"aaaaaaaaaaaaaaaaaaaaaaaa","title":"Draft chat one","isOwner":true},{"sessionId":"draft-two","teamId":"aaaaaaaaaaaaaaaaaaaaaaaa","title":"Draft chat two","isOwner":true}]}"""
                     draftNavigation && request.method == "GET" && path in setOf("/agent/conversations/draft-one", "/agent/conversations/draft-two") && request.url.queryParameter("teamId") == "aaaaaaaaaaaaaaaaaaaaaaaa" -> """{"messages":[],"isOwner":true,"readOnly":false,"title":"${if (path.endsWith("draft-one")) "Draft chat one" else "Draft chat two"}"}"""
                     draftNavigation && request.method == "GET" && path == "/agent/auto-mode/bypass" && request.url.queryParameter("sessionId") in setOf("draft-one", "draft-two") -> """{"bypass":false}"""
                     draftNavigation && request.method == "GET" && path == "/teams/bbbbbbbbbbbbbbbbbbbbbbbb/favorites" -> """{"entries":[],"revision":0}"""
-                    draftNavigation && request.method == "GET" && path == "/teams/bbbbbbbbbbbbbbbbbbbbbbbb/connectors" -> """{}"""
+                    request.method == "GET" && path == "/teams/bbbbbbbbbbbbbbbbbbbbbbbb/connectors" -> """{}"""
                     draftNavigation && request.method == "GET" && path == "/teams/bbbbbbbbbbbbbbbbbbbbbbbb/members" -> """{"members":[]}"""
                     request.method == "GET" && path.matches(Regex("/teams/[a-f0-9]{24}/agent-runtimes/quota")) -> """{"quotas":[]}"""
                     // The workspace has a runtime, so the pages list as before rather than asking to set one up.
                     request.method == "GET" && path.matches(Regex("/teams/[a-f0-9]{24}/agent-runtimes")) ->
-                        """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
+                        """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"external"}]}"""
                     // Background reads the composer and transcript make. Writes stay unexpected.
                     request.method == "GET" && path == "/agent/credential-options" -> """{"options":{}}"""
                     request.method == "GET" && path == "/agent/devices" -> """{"devices":[]}"""
@@ -276,13 +279,27 @@ class AccountParityFixtureDeviceTest {
      * Leaves Account with its own close button. A system Back goes to whichever window the system has focused,
      * which trails the app by a few frames after a sheet opens or closes, so it can miss the Account sheet.
      */
-    private fun closeAccount() = compose.onNodeWithContentDescription(app.getString(R.string.profile_close_account)).performClick()
+    private fun closeAccount() {
+        val close = app.getString(R.string.profile_close_account)
+        compose.onNodeWithContentDescription(close).performClick(); compose.waitForIdle()
+        // On a pushed page the same X goes back one level first.
+        if (compose.onAllNodesWithContentDescription(close).fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithContentDescription(close).performClick()
+    }
     /** As iOS, Edit profile lives in the active account's options menu. */
     private fun editProfile() {
+        openAccountManagement()
         tapByDescription(app.getString(R.string.profile_accounts_options, "account-fixture@example.invalid"))
         tapAction("Edit profile")
     }
-    private fun deletion() { account(); tap("Delete account"); awaitText("Request permanent deletion") }
+    /** As iOS, Delete account lives on the account-management page behind the account card. */
+    private fun openAccountManagement() {
+        // Idempotent: a closed Edit profile sheet leaves the management page open.
+        // The card stays in the tree under the pushed page, where a tap on it would land on that page.
+        if (compose.onAllNodesWithTag("account-management-title").fetchSemanticsNodes().isNotEmpty()) return
+        if (compose.onAllNodesWithTag("account-card").fetchSemanticsNodes().isEmpty()) return
+        compose.onNodeWithTag("account-card").performScrollTo().performClick(); compose.waitForIdle()
+    }
+    private fun deletion() { account(); openAccountManagement(); tap("Delete account"); awaitText("Request permanent deletion") }
     /** The profile sheet's top bar doesn't scroll, so its actions are tapped where they are. */
     private fun tapAction(text: String) = compose.onNodeWithText(text).performClick()
     private fun tapByDescription(description: String) = compose.onNodeWithContentDescription(description).performScrollTo().performClick()
@@ -290,7 +307,7 @@ class AccountParityFixtureDeviceTest {
      * Sets a sheet field's text without focusing it, so no keyboard opens. An open keyboard resizes the sheet
      * between a scroll and the tap that follows, and takes the next Back press for itself.
      */
-    private fun enter(label: String, value: String) = compose.onNodeWithText(label).performScrollTo()
+    private fun enter(label: String, value: String) = compose.onNode(hasSetTextAction() and (hasText(label) or hasContentDescription(label))).performScrollTo()
         .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
     private fun submits() = count("POST", "/auth/account-deletion")
 
@@ -364,7 +381,7 @@ class AccountParityFixtureDeviceTest {
         compose.onNodeWithContentDescription(app.getString(R.string.composer_ask_nuphos)).assertTextEquals(text)
         compose.onNodeWithTag("new-task-cancel").performClick()
         compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
-        tap(app.getString(R.string.profile_withdraw_action))
+        tap("Data sharing"); tap(app.getString(R.string.profile_withdraw_action))
         compose.onNodeWithText(app.getString(R.string.profile_withdraw_confirm)).performClick()
         awaitText(app.getString(R.string.profile_consent_title))
         assertEquals("", lease.text)
@@ -532,7 +549,7 @@ class AccountParityFixtureDeviceTest {
         editProfile()
         screenshot("edit-profile")
         enter("Name", "Cancelled fixture name")
-        tapAction("Cancel")
+        compose.onNodeWithContentDescription("Cancel").performClick()
         assertEquals("Cancel sent a profile mutation", 0, count("PATCH", "/auth/me"))
         editProfile()
         enter("Username", "occupied_fixture")
@@ -540,7 +557,7 @@ class AccountParityFixtureDeviceTest {
         awaitText("That username is already in use. Choose another one.")
         compose.onNodeWithText("occupied_fixture").assertExists()
         assertEquals("Conflict changed authenticated user", "account_fixture", app.authSession.user?.username)
-        tapAction("Cancel")
+        compose.onNodeWithContentDescription("Cancel").performClick()
         editProfile()
         enter("Name", "Updated fixture name")
         tapAction("Save")
@@ -556,7 +573,7 @@ class AccountParityFixtureDeviceTest {
         compose.waitUntil(8_000) { count("GET", "/teams") > 0 }
         compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription(app.getString(R.string.home_toolbar_account)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
-        tap("Withdraw AI sharing consent")
+        tap("Data sharing"); tap("Withdraw AI sharing consent")
         compose.onNodeWithText("Withdraw").performClick()
         awaitText("Before you use AI agents")
         compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).assertDoesNotExist()
@@ -586,7 +603,7 @@ class AccountParityFixtureDeviceTest {
         awaitText("Before you use AI agents")
         assertEquals("Recreation submitted a password draft", 0, submits())
         tap("Not now — manage my account")
-        tap("Delete account")
+        openAccountManagement(); tap("Delete account")
         awaitText("Request permanent deletion")
         compose.waitUntil(8_000) { compose.onAllNodes(hasText("Send verification code") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         tap("Confirm with my password")
@@ -606,7 +623,7 @@ class AccountParityFixtureDeviceTest {
         compose.activityRule.scenario.recreate()
         awaitText("Before you use AI agents")
         tap("Not now — manage my account")
-        tap("Delete account")
+        openAccountManagement(); tap("Delete account")
         awaitText("Request received")
         assertEquals("Recreation resubmitted deletion", 1, submits())
         assertNotNull("A saved request signed the user out", app.authSession.user)
@@ -694,6 +711,9 @@ class AccountParityFixtureDeviceTest {
         compose.onNodeWithText("Agree and continue").assertDoesNotExist()
         assertEquals("Failed consent read initialized teams", 0, count("GET", "/teams"))
         tap("Manage my account")
+        awaitText("Signed-in devices")
+        // A system overlay change can relaunch the activity at any moment, and the sheet must stay open.
+        compose.activityRule.scenario.recreate()
         awaitText("Signed-in devices")
         assertNotNull("Consent error removed authenticated account access", app.authSession.user)
         closeAccount()

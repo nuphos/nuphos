@@ -1,5 +1,11 @@
 package ai.nuphos.android.desktop
 
+import ai.nuphos.android.ui.components.NuphosDisc
+import androidx.compose.foundation.layout.padding
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.BackHand
@@ -138,10 +144,11 @@ private fun DesktopScreen(
     val valid by rememberUpdatedState(auth.aiAllowed && eligible() && auth.user?.id==account && auth.token==token &&
         auth.generation==authRevision && store.selectedTeam?.id==teamId && store.workspaceRevision==workspaceRevision &&
         ai.nuphos.android.session.AiAccess.revision==consentRevision && foreground)
-    val desktop=remember(teamId,targetId,runtimeTarget,existingDisplay,device,preview,browserTab,account,token,authRevision,workspaceRevision,consentRevision) {
+    val unreachable = stringResource(R.string.shell_desktop_unreachable)
+    val desktop=remember(teamId,targetId,runtimeTarget,existingDisplay,device,preview,browserTab,account,token,authRevision,workspaceRevision,consentRevision,unreachable) {
         DesktopSession(token,teamId,targetId,scope,{ valid && auth.token==token && auth.user?.id==account &&
             auth.generation==authRevision && store.workspaceRevision==workspaceRevision && store.selectedTeam?.id==teamId &&
-            ai.nuphos.android.session.AiAccess.revision==consentRevision && auth.aiAllowed && eligible() }, runtimeTarget = runtimeTarget, existingDisplay = existingDisplay, browserTab = browserTab, device = device)
+            ai.nuphos.android.session.AiAccess.revision==consentRevision && auth.aiAllowed && eligible() }, runtimeTarget = runtimeTarget, existingDisplay = existingDisplay, browserTab = browserTab, device = device, unreachable = unreachable)
     }
     val decoder=remember(desktop) { DesktopVideo() }
     val recovery=remember(decoder) { DesktopDecodeRecovery(decoder::drain,decoder::close) }
@@ -161,7 +168,8 @@ private fun DesktopScreen(
         }
         lifecycle.addObserver(observer)
         desktop.onVideo={ w,h,bytes,flags -> decoder.frame(w,h,bytes,flags); video=true }
-        onDispose { lifecycle.removeObserver(observer); desktop.onVideo=null; desktop.stop(); decoder.surface(null) }
+        decoder.onSize=desktop::resized
+        onDispose { lifecycle.removeObserver(observer); desktop.onVideo=null; decoder.onSize=null; desktop.stop(); decoder.surface(null) }
     }
     LaunchedEffect(desktop,valid) { if(valid)desktop.start() else { desktop.stop(); if (!preview) onClose() } }
     LaunchedEffect(decoder) { withContext(Dispatchers.IO) { while(isActive) { if(recovery.tick()) withContext(Dispatchers.Main) { video=false; desktop.fail(decodeFailed) }; delay(16) } } }
@@ -179,10 +187,11 @@ private fun DesktopScreen(
                 DesktopCanvas(desktop, decoder, video)
             }
         }
+        desktop.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         if (phase == DesktopSession.Phase.Failed) {
-            OutlinedButton(onClick = { recovery.reset(); video = false; desktop.retry() }) { Text(stringResource(R.string.shell_retry)) }
+            NuphosTonalButton(onClick = { recovery.reset(); video = false; desktop.retry() }) { Text(stringResource(R.string.try_again)) }
         }
-        Button(onClick = {
+        NuphosFilledButton(onClick = {
             desktop.stop()
             onTakeOver()
         }, enabled = phase == DesktopSession.Phase.Live) { Text(stringResource(R.string.shell_desktop_take_over)) }
@@ -222,7 +231,7 @@ private fun DesktopScreen(
             }
             val controlButton: @Composable () -> Unit = {
                 if (phase == DesktopSession.Phase.Live) {
-                    FilledTonalButton(
+                    NuphosTonalButton(
                         onClick = { desktop.control(!desktop.controlling) },
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xD9313131), contentColor = Color.White),
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -235,11 +244,11 @@ private fun DesktopScreen(
             }
             val status: @Composable () -> Unit = {
                 when (phase) {
-                    DesktopSession.Phase.Connecting -> CircularProgressIndicator(Modifier.size(24.dp))
+                    DesktopSession.Phase.Connecting -> NuphosSpinner(Modifier.size(24.dp))
                     DesktopSession.Phase.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(desktop.error ?: stringResource(R.string.shell_desktop_failed), color = Color.White)
-                        TextButton(onClick = { recovery.reset(); video = false; desktop.retry() }) {
-                            Text(stringResource(R.string.shell_retry))
+                        NuphosTextButton(onClick = { recovery.reset(); video = false; desktop.retry() }) {
+                            Text(stringResource(R.string.try_again))
                         }
                     }
                     DesktopSession.Phase.Closed -> Text(stringResource(R.string.shell_desktop_closed), color = Color.White)
@@ -346,11 +355,12 @@ private fun DesktopScreen(
 
 @Composable
 private fun ViewerIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, circular: Boolean = false, onClick: () -> Unit) {
-    FilledIconButton(
+    NuphosDisc(
         onClick = onClick,
         modifier = Modifier.size(if (circular) 36.dp else 40.dp, if (circular) 36.dp else 32.dp),
         shape = RoundedCornerShape(if (circular) 18.dp else 8.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0x33FFFFFF), contentColor = Color.White),
+        container = Color(0x33FFFFFF),
+        ink = Color.White,
     ) { Icon(icon, label, Modifier.size(20.dp)) }
 }
 
@@ -374,6 +384,8 @@ internal fun DesktopCanvas(session: DesktopSession,decoder: DesktopVideo,video: 
     val ratio=if(session.width>0 && session.height>0)session.width.toFloat()/session.height else 1.6f
     fun move(px: Float,py: Float,mask: Int) { if(size.width>0 && size.height>0) { val point=viewport.remote(androidx.compose.ui.geometry.Offset(px,py),size.width.toFloat(),size.height.toFloat(),session.width,session.height); x=point.x; y=point.y; session.pointer(x,y,mask) } }
     val image=remember(session.picture) { session.picture?.let { Bitmap.createBitmap(it,session.width,session.height,Bitmap.Config.ARGB_8888).asImageBitmap() } }
+    // Video clears the picture, so a picture is newer than it: as when WebRTC fell back to the WebSocket.
+    val showsVideo=video && image==null
     Box(Modifier.fillMaxWidth().then(pane ?: Modifier.aspectRatio(ratio)).background(Color.Black).onSizeChanged { size=it }
         .clipToBounds()
         .semantics { contentDescription=pictureLabel; stateDescription="${(viewport.scale*100).toInt()}%" }
@@ -396,7 +408,7 @@ internal fun DesktopCanvas(session: DesktopSession,decoder: DesktopVideo,video: 
         .pointerInput(session,session.controlling) { detectTapGestures(onTap={ if(session.controlling) { move(it.x,it.y,1); move(it.x,it.y,0) } },onLongPress={ if(session.controlling) { move(it.x,it.y,4); move(it.x,it.y,0) } }) }
         .pointerInput(session,session.controlling) { detectDragGestures(onDragStart={ move(it.x,it.y,1) },onDragEnd={ session.pointer(x,y,0) },onDragCancel={ session.pointer(x,y,0) }) { change,_ -> change.consume(); move(change.position.x,change.position.y,1) } }) {
         Box(Modifier.fillMaxSize().graphicsLayer { transformOrigin=TransformOrigin(0f,0f); scaleX=viewport.scale; scaleY=viewport.scale; translationX=viewport.translation.x; translationY=viewport.translation.y }) {
-        if(image!=null && !video) Image(image,stringResource(R.string.shell_desktop_frame),Modifier.fillMaxSize())
+        if(image!=null) Image(image,stringResource(R.string.shell_desktop_frame),Modifier.fillMaxSize())
         AndroidView(factory={ context -> TextureView(context).apply {
             surfaceTextureListener=object: TextureView.SurfaceTextureListener {
                 private var output: Surface?=null
@@ -405,7 +417,7 @@ internal fun DesktopCanvas(session: DesktopSession,decoder: DesktopVideo,video: 
                 override fun onSurfaceTextureUpdated(texture: SurfaceTexture)=Unit
                 override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean { decoder.surface(null); output?.release(); output=null; return true }
             }
-        } },update={ it.alpha=if(video)1f else 0f },modifier=Modifier.fillMaxSize())
+        } },update={ it.alpha=if(showsVideo)1f else 0f },modifier=Modifier.fillMaxSize())
         session.cursor?.let { cursor ->
             val bitmap=remember(cursor) { Bitmap.createBitmap(cursor.pixels,cursor.width,cursor.height,Bitmap.Config.ARGB_8888).asImageBitmap() }
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
@@ -446,11 +458,20 @@ private fun DesktopKeyboard(session: DesktopSession, input: TextFieldState) {
             keyboard?.hide()
         }
     }
-    OutlinedTextField(
+    val label = stringResource(R.string.shell_desktop_type_on)
+    androidx.compose.foundation.text.BasicTextField(
         state = input,
         inputTransformation = InputTransformation.maxLength(4096),
-        label = { Text(stringResource(R.string.shell_desktop_type_on)) },
-        modifier = Modifier.fillMaxWidth().background(Color.Black).focusRequester(focus),
+        textStyle = ai.nuphos.android.ui.theme.IosText.body.copy(color = Color.White),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+        modifier = Modifier.fillMaxWidth().background(Color.Black).padding(horizontal = 8.dp, vertical = 6.dp).focusRequester(focus)
+            .semantics { contentDescription = label },
+        decorator = { field ->
+            Box(Modifier.background(Color(0xFF292929), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                if (input.text.isEmpty()) Text(label, color = Color(0xFF9B9B9B), style = ai.nuphos.android.ui.theme.IosText.body)
+                field()
+            }
+        },
     )
 }
 

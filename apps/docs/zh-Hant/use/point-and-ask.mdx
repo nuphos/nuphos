@@ -1,0 +1,82 @@
+---
+title: "Point and Ask"
+description: "指向 Mac 畫面上的東西，說出你的問題並連同截圖傳送給任務或 Bot。"
+---
+
+Point and Ask 讓你不用切換 App，就能詢問 [Bot](/zh-Hant/concepts#bot) 關於 Mac 畫面上的任何東西。你指向一個視窗、按下快捷鍵，然後說出你的問題。Nuphos 會把問題和那個畫面的截圖傳送給[任務](/zh-Hant/concepts#任務)，或傳到 Bot 的聊天中。
+
+<Note>
+  Point and Ask 需要 macOS 14 或以上版本的 Nuphos 桌面應用程式。在你開啟之前，它都是關閉的。
+</Note>
+
+## 開啟功能
+
+<Steps>
+  <Step title="開啟設定">
+    前往 **設定** → **這台電腦** 底下的 **Point and Ask**。
+  </Step>
+  <Step title="開啟開關">
+    開啟 **Point and Ask**。第一次開啟時，會有一段簡短的說明介紹三個步驟。選擇 **知道了**。
+  </Step>
+  <Step title="允許螢幕錄製">
+    在 **螢幕錄製** 旁選擇 **允許**，並在 macOS 系統設定中允許 Nuphos。如果 Nuphos 詢問，請選擇 **結束並重新打開 Nuphos**，因為 macOS 要在重新啟動後才會套用螢幕錄製權限。
+  </Step>
+  <Step title="允許麥克風">
+    在 **麥克風** 旁選擇 **允許**。沒有麥克風權限時，你仍然可以用打字輸入問題。
+  </Step>
+</Steps>
+
+兩項權限都顯示為已允許，且 **快捷鍵** 列顯示要按的按鍵時，就代表成功了。
+
+{/* shot: point-and-ask-settings — Settings, This computer, Point and Ask, turned on with both permissions allowed */}
+
+## 提問
+
+<Steps>
+  <Step title="指向">
+    把指標移到你正在看的東西上。
+  </Step>
+  <Step title="按下快捷鍵並說話">
+    按 **Control** + **Option** + **Space**。Nuphos 會框出指標下方的視窗、擷取截圖並開始聆聽。說出你的問題。
+  </Step>
+  <Step title="停止">
+    再按一次快捷鍵，或按 **Return**。
+  </Step>
+  <Step title="確認並傳送">
+    檢查文字和旁邊的截圖。你的問題會傳送到 **新增任務**。如果 Nuphos 中有開啟的任務，或你的團隊有 Bot，文字旁的選單也會提供 **目前任務**（加入那個任務）以及每個 Bot（在它的聊天中詢問它）。按 **Return** 傳送。
+  </Step>
+</Steps>
+
+卡片顯示 **已傳送到新任務**、**已加入目前任務**，或 **已傳送給** 加上 Bot 的名稱時，就代表成功了。選擇 **在 Nuphos 中開啟** 即可追蹤對話。
+
+下次使用時，選單會從你上次傳送的位置開始。如果那個任務已不再開啟，或那個 Bot 已不存在，就會從 **新增任務** 開始。
+
+{/* shot: point-and-ask-card — the one-row question bar over another app, below the pointed spot in the outlined window: the screenshot thumbnail, the text, the menu showing a Bot, and the round Send button */}
+
+隨時按 **Esc** 即可取消。按 **Shift** + **Return** 可以在問題中換行。
+
+## 變更快捷鍵
+
+當 macOS 或其他 App 已經使用 **Control** + **Option** + **Space** 時，**設定** → **Point and Ask** 會顯示提示。在 **快捷鍵** 旁選擇 **變更**，並選擇 **Control** + **Shift** + **Space** 或 **Shift** + **Command** + **Space**。
+
+## Nuphos 會傳送什麼
+
+- **你的語音**會在你停止說話時傳送出去轉成文字。錄音在兩分鐘後會自動停止。
+- **截圖**在你選擇傳送之前都留在你的 Mac 上。截圖包含指標所在的整個螢幕，並在你指向的位置加上標記。Nuphos 自己的提問卡片絕對不會出現在截圖中。
+- **當你取消時**，截圖會被刪除，不會傳送任何內容。
+
+## 目前還不能做的事
+
+- Point and Ask 不支援 Windows、Linux，以及 macOS 13 或更早的版本。
+- 你無法只選取畫面的一部分。截圖一律包含指標所在的整個螢幕。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="任務" icon="list-check" href="/zh-Hant/use/tasks">
+    追蹤你的問題啟動的任務。
+  </Card>
+  <Card title="桌面應用程式導覽" icon="desktop" href="/zh-Hant/use/desktop-tour">
+    認識 Nuphos 桌面應用程式的各個部分。
+  </Card>
+</CardGroup>

@@ -47,6 +47,10 @@ class AccountApi internal constructor(private val token: String, private val cli
             ?.takeIf { it.isNotBlank() } ?: throw NuphosApi.Failure.InvalidResponse
     }
 
+    suspend fun setUsageData(deviceId: String, send: Boolean) {
+        execute<JsonObject>("usage-data", "PUT", buildJsonObject { put("deviceId", deviceId); put("send", send) })
+    }
+
     suspend fun consent(): AIConsent = execute("ai-consent", "GET")
 
     suspend fun setConsent(accepted: Boolean): AIConsent = execute("ai-consent", "PUT", buildJsonObject {
@@ -173,6 +177,7 @@ class AccountApi internal constructor(private val token: String, private val cli
         path: String, method: String, body: JsonObject? = null, authenticated: Boolean = true, allowRedirects: Boolean = true,
         upload: ByteArray? = null,
     ): T = withContext(Dispatchers.IO) {
+        NuphosApi.requireSafeRequestPath(path)
         val request = Request.Builder().url("${origin}/auth/$path")
             .header("Accept", "application/json")
             .header("x-atlas-client", Http.clientHeader())

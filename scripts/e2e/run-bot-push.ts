@@ -7,6 +7,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
+import { mentionPushes } from './mention-push-scenarios.ts'
+import { postedKeys } from './posted-key-scenarios.ts'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
@@ -115,9 +117,7 @@ try {
   const directBot = await bot('E2E Direct Bot', '02-leonardo')
   const decisionBot = await bot('E2E Decision Bot', '03-mona-lisa')
   const parentBot = await bot('E2E Parent Bot', '04-venus')
-  const botChat = await api<{ sessionId: string }>('POST', '/agent/channels', {
-    teamId,
-  })
+  const botChat = await api<{ sessionId: string }>('POST', '/agent/channels', { teamId })
 
   await api('POST', `/agent/conversations/${botChat.sessionId}/agents`, {
     teamId,
@@ -290,6 +290,8 @@ try {
     nudgeTaskPushes: 0,
     reminderBodies: [reminderText],
   })
+  for (const check of [postedKeys, mentionPushes])
+    await check({ teamId, ownerId, botId: directBot.sessionId, api, teammate, forSession })
   await mongo.close()
   console.log('PASS')
 } finally {

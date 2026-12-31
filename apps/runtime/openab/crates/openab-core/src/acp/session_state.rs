@@ -6,14 +6,16 @@ use std::sync::Mutex;
 /// (claude-agent-acp 0.74.0, codex-acp 1.1.4) calls the ACP spec's `terminal/*`
 /// RPCs. Both instead report terminal activity inline on ordinary
 /// `tool_call`/`tool_call_update` notifications — a `ToolCallContent::Terminal`
-/// content item (`{"type":"terminal","terminalId":...}`) plus live output/exit
+/// content item (`{"type":"terminal","terminalId":...}`) plus output/exit
 /// bundled onto the notification's own `_meta` (`terminal_info`,
 /// `terminal_output`, `terminal_output_delta`, `terminal_exit`) — a convention
 /// originated by Zed (`_meta.terminal_output` at `initialize`; see
-/// `connection.rs`), not the spec's `terminal/*` RPC family. This extracts that
-/// into the tool's tracked state so it survives the ACP passthrough forwarding
-/// (`ChatAdapter::forward_agent_update`) into the same `runtime_state` snapshot
-/// the client already reads (`AppState::acp_session_snapshot`).
+/// `connection.rs`), not the spec's `terminal/*` RPC family. This extracts the
+/// terminal's id, command and status into the tool's tracked state so they
+/// survive the ACP passthrough forwarding (`ChatAdapter::forward_agent_update`)
+/// into the same `runtime_state` snapshot the client already reads
+/// (`AppState::acp_session_snapshot`). Output is not kept: every change would
+/// republish all of it in that snapshot.
 fn terminal_id_from_content(update: &Value) -> Option<&str> {
     update
         .get("content")
@@ -55,24 +57,6 @@ fn apply_terminal_fields(tool: &mut Value, update: &Value) {
     {
         terminal.insert("command".into(), json!(command));
     }
-    if let Some(output) = update
-        .pointer("/_meta/terminal_output")
-        .and_then(Value::as_str)
-    {
-        terminal.insert("output".into(), json!(output));
-    }
-    if let Some(delta) = update
-        .pointer("/_meta/terminal_output_delta")
-        .and_then(Value::as_str)
-    {
-        let mut appended = terminal
-            .get("output")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
-        appended.push_str(delta);
-        terminal.insert("output".into(), json!(appended));
-    }
     // An exited terminal leaves the snapshot with its tool, so a tracked one is running.
     terminal.insert("status".into(), json!("running"));
 }
@@ -85,11 +69,16 @@ fn apply_terminal_fields(tool: &mut Value, update: &Value) {
 fn step_description(update: &Value) -> Option<String> {
     let title = update["title"].as_str()?;
     // Claude Code sends `mcp__<server>__<tool>` with the arguments at the top;
-    // codex-acp sends `mcp.<server>.<tool>` with them under `arguments`.
-    let input = match title.strip_prefix("mcp")? {
-        rest if rest.starts_with("__") => &update["rawInput"],
-        rest if rest.starts_with('.') => &update["rawInput"]["arguments"],
-        _ => return None,
+    // codex-acp sends `mcp.<server>.<tool>` with them under `arguments`, and
+    // Antigravity `MCP Tool <tool>` with them under `Arguments`.
+    let input = if title.starts_with("mcp__") {
+        &update["rawInput"]
+    } else if title.starts_with("mcp.") {
+        &update["rawInput"]["arguments"]
+    } else if title.starts_with("MCP Tool ") {
+        &update["rawInput"]["Arguments"]
+    } else {
+        return None;
     };
     let words = input["description"]
         .as_str()
@@ -484,6 +473,14 @@ mod tests {
             ),
             "Posting a note"
         );
+        // Antigravity's lazily loaded MCP call wraps them under `Arguments`.
+        assert_eq!(
+            described(
+                "MCP Tool channel_post",
+                json!({"ServerName":"nuphos-tools","ToolName":"channel_post","Arguments":{"label":"Checking the fictional rota"}})
+            ),
+            "Checking the fictional rota"
+        );
         // A built-in tool's input is not read: the transcript does not read it either.
         assert_eq!(described("Bash", json!({"description":"List files"})), Value::Null);
         assert_eq!(described("mcp__a__b", json!({"label":"   "})), Value::Null);
@@ -762,7 +759,7 @@ mod tests {
         let terminal = &snapshot["tools"]["t1"]["terminal"];
         assert_eq!(terminal["terminalId"], "term-1");
         assert_eq!(terminal["command"], "ls -la");
-        assert_eq!(terminal["output"], "line one\n");
+        assert!(terminal.get("output").is_none());
         assert_eq!(terminal["status"], "running");
 
         state.observe(Some(&json!({"update": {
@@ -772,10 +769,9 @@ mod tests {
             "_meta": {"terminal_output_delta": "line two\n"}
         }})));
         let snapshot = state.snapshot();
-        assert_eq!(
-            snapshot["tools"]["t1"]["terminal"]["output"],
-            "line one\nline two\n"
-        );
+        let terminal = &snapshot["tools"]["t1"]["terminal"];
+        assert_eq!(terminal["command"], "ls -la");
+        assert!(terminal.get("output").is_none());
 
         state.observe(Some(&json!({"update": {
             "sessionUpdate": "tool_call_update",

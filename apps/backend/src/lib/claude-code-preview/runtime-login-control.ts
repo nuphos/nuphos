@@ -19,19 +19,23 @@ const CODEX_LOGIN_FAILED =
   'Sign-in did not complete. Retry and check device-code login in ChatGPT security settings.'
 const CLAUDE_LOGIN_FAILED =
   'Sign-in did not complete. Start again and paste the whole code Claude shows you.'
-const LOGIN_FAILED: Record<OpenAbProvider, string> = {
+
+/** Each provider's own advice when its sign-in fails without a reason of its own. */
+export const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   'claude-code': CLAUDE_LOGIN_FAILED,
   codex: CODEX_LOGIN_FAILED,
   grok: 'Sign-in did not complete. Start again and confirm the code on the xAI page.',
   antigravity:
-    'Sign-in did not complete. Start again and paste the code or full callback address Google shows you.',
+    'Sign-in did not complete. Start again and paste the code or full callback address Google shows you, or check the key or project details you entered.',
   opencode: 'Sign-in did not complete. Start again and check the details you entered.',
   hermes: 'Sign-in did not complete. Start again and check the details you entered.',
-  dsh: 'Sign-in did not complete. Start again and paste the full address the browser ends on.',
+  dsh: 'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
   pi: 'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
   cursor: 'Sign-in did not complete. Start again and approve the sign-in on the Cursor page.',
   codebuddy: 'Sign-in did not complete. Start again and approve the sign-in on the CodeBuddy page.',
   minimax: 'Sign-in did not complete. Start again and approve the sign-in on the MiniMax page.',
+  copilot: 'Sign-in did not complete. Start again and enter the code on the GitHub page.',
+  omp: 'Sign-in did not complete. Start again and finish the sign-in, or check the API key if you entered one.',
   custom:
     'This runtime has no sign-in in Nuphos. It starts with an empty home folder, so pass any key it needs as an environment variable in the computer settings.',
 }
@@ -248,7 +252,18 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(provider),
+    [
+      'antigravity',
+      'opencode',
+      'hermes',
+      'dsh',
+      'pi',
+      'cursor',
+      'codebuddy',
+      'minimax',
+      'copilot',
+      'omp',
+    ].includes(provider),
   )
 }
 

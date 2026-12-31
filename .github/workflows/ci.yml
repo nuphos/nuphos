@@ -177,12 +177,20 @@ jobs:
               - 'apps/runtime/image/antigravity-status.mjs'
               - '.bun-version'
               - '.github/workflows/ci.yml'
-            # electron main imports these program texts from the backend.
+            # electron main imports these program texts, and what redacts a sealed turn's keys, from
+            # the backend.
             desktop:
               - 'apps/desktop/**'
+              - 'packages/design-tokens/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/backend/src/lib/claude-code-preview/runtime-file-program.ts'
               - 'apps/backend/src/lib/claude-code-preview/runtime-quota-grok-billing.ts'
+              - 'apps/backend/src/lib/claude-code-preview/streamed-keys.ts'
+              - 'apps/backend/src/lib/claude-code-preview/fail-closed-text.ts'
+              - 'apps/backend/src/lib/claude-code-preview/streamed-key-shapes.ts'
+              - 'apps/backend/src/lib/claude-code-preview/text-owners.ts'
+              - 'apps/backend/src/lib/identity/encryption.ts'
+              - 'apps/backend/src/lib/secrets/**'
               # The local runtime bundles most of the runtime image (apps/runtime/README.md).
               - 'apps/runtime/image/**'
               - '.github/workflows/ci.yml'
@@ -205,6 +213,7 @@ jobs:
             # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
+              - 'apps/android/rtcview/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/android/app/src/test/resources/message-reactions.json'
             cli:
@@ -221,6 +230,11 @@ jobs:
               - '.github/workflows/ci.yml'
             dev_scripts:
               - 'scripts/**'
+              - 'packages/design-tokens/**'
+              - 'apps/ios/Shared/DesignTokens.generated.swift'
+              - 'apps/ios/BotAvatars/BotAvatars.swift'
+              - 'apps/ios/WatchDevelopment/Watch/WatchTheme.swift'
+              - 'apps/android/app/src/main/java/ai/nuphos/android/ui/theme/DesignTokens.generated.kt'
               - '.github/workflows/ci.yml'
               - '.github/workflows/release-*.yml'
               - 'eslint.config.mjs'
@@ -276,6 +290,8 @@ jobs:
               - 'apps/desktop/electron/main/updater*.ts'
               - 'apps/desktop/electron/main/auto-update-electron.ts'
               - 'apps/desktop/electron/main/quit-teardown.ts'
+              - 'apps/desktop/electron/main/launch-guard.ts'
+              - 'apps/desktop/electron/main/debug-switches.ts'
               - 'apps/desktop/package.json'
               - 'apps/desktop/pnpm-lock.yaml'
               - 'scripts/e2e/run-desktop-update.ts'
@@ -285,9 +301,18 @@ jobs:
               - 'apps/desktop/electron/main/local-runtime/agent-cli-apps.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.ts'
               - 'apps/desktop/electron/main/local-runtime/agent-cli.test.ts'
+              - 'apps/desktop/electron/main/local-runtime/cli-sign-in.ts'
+              - 'apps/desktop/electron/main/local-runtime/cli-sign-in.test.ts'
+              - 'apps/desktop/electron/main/local-runtime/agent-cli-update.ts'
               - 'apps/desktop/scripts/windows-npm-claude-spawn.ts'
+              - 'apps/desktop/scripts/windows-npm-codex-update.ts'
               - 'apps/desktop/scripts/windows-npm-opencode-turn.ts'
               - 'apps/runtime/image/acp-shim.mjs'
+              - 'apps/runtime/image/antigravity-login.mjs'
+              - 'apps/runtime/image/antigravity-status.mjs'
+              - 'apps/desktop/electron/main/local-runtime/config.ts'
+              - 'apps/desktop/electron/main/local-runtime/providers.ts'
+              - 'apps/desktop/electron/main/local-runtime/antigravity-login-env.test.ts'
               - '.github/workflows/ci.yml'
             # Not ci.yml: this check compares the branch with main, so it only means something
             # for a change to the login link itself.
@@ -369,6 +394,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The app binds the desktop's WebRTC viewer, a Go package, as it builds (#7718).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The simulator boots after the build, not beside it: beside a booting simulator the build
       # took 25 minutes (runs 47081333286, 47087424302), where it alone takes about 8.
       # Only the arch this Mac's simulator runs: a generic destination builds x86_64 too.
@@ -442,7 +472,7 @@ jobs:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-ios-suites
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -678,22 +708,22 @@ jobs:
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/0
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-0")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-0")
           - name: Unit tests (2/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/1
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-1")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-1")
           - name: Unit tests (3/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/2
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-2")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-2")
           - name: Unit tests (4/4)
             working-directory: apps/backend
             env:
               TEST_REDIS_URL: redis://127.0.0.1:6379/3
-            run: bun test $(cat "$RUNNER_TEMP/suites/shared-3")
+            run: bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test $(cat "$RUNNER_TEMP/suites/shared-3")
           - name: Unit tests (isolated suites)
             working-directory: apps/backend
             env:
@@ -701,7 +731,7 @@ jobs:
             run: |
               for suite in $(cat "$RUNNER_TEMP/suites/isolated"); do
                 echo "::group::$suite"
-                bun test "$suite"
+                bash "$GITHUB_WORKSPACE/scripts/ci-quiet-log.sh" bun test "$suite"
                 echo "::endgroup::"
               done
           # For the `*.mongo.test.ts` suites, which check what the database itself does
@@ -761,15 +791,15 @@ jobs:
   # the same command a contributor runs. It runs on pull requests and on main after
   # a merge; the merge queue skips it (see `if`).
   e2e:
-    # The five chains of the main scenarios (E2E_SHARD names a file in scripts/e2e/chains) and the suites
+    # The chains of the main scenarios (E2E_SHARD names a file in scripts/e2e/chains) and the suites
     # that start a stack of their own run side by side; the first shard keeps the check name
     # and the `e2e` artifact. On a pull request a shard the change cannot reach skips its
     # steps (scripts/e2e/affected.ts).
-    name: Desktop against a real backend${{ matrix.part == 'standalone' && ' (standalone suites)' || matrix.part == 'bots' && ' (Bot chats)' || matrix.part != '1' && format(' ({0})', matrix.part) || '' }}
+    name: Desktop against a real backend${{ matrix.part == 'standalone' && ' (standalone suites)' || matrix.part == 'bots' && ' (Bot chats)' || matrix.part == 'bots2' && ' (Bot chats 2)' || matrix.part != '1' && format(' ({0})', matrix.part) || '' }}
     strategy:
       fail-fast: false
       matrix:
-        part: ['1', '1b', bots, '2', '2b', standalone]
+        part: ['1', '1b', bots, bots2, '2', '2b', standalone]
     needs: changes
     # On dispatch and workflow_call `changes` is skipped, which skips this job unless the
     # condition says otherwise. In the merge queue the shards a group reaches are required
@@ -778,15 +808,14 @@ jobs:
     # every shard.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-24.04
-    # Trusted pull request runs share six lanes per part, at most 36 machines (#4152).
+    # Trusted pull request runs share six lanes per part, at most 42 machines (#4152).
     # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
     # their own: a queued group must not wait behind pull requests.
     concurrency:
       group: e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
-    # The Bot chats take about 15 minutes with openab from the cache, the other shards of the
-    # main scenarios about 11 to 13 and the standalone leg about 9. A change to prepare.mjs or the
-    # openab source misses that cache until it lands on main, and compiling openab adds about 6 minutes.
+    # With openab from the cache, a shard takes about 12 to 22 minutes. A change to prepare.mjs or
+    # the openab source misses that cache until it lands on main, and compiling openab adds about 6.
     timeout-minutes: 50
     permissions:
       contents: read
@@ -837,6 +866,13 @@ jobs:
           bun install --frozen-lockfile
           (cd apps/backend && bun install --frozen-lockfile)
           (cd apps/desktop && pnpm install --frozen-lockfile)
+      # Electron's binary is fetched on first use, so a failed download would otherwise cost the
+      # first scenario its 180 s wait for a DevTools port (#7739).
+      - name: Download Electron
+        if: steps.plan.outputs.run == 'true'
+        working-directory: apps/desktop
+        run: |
+          for i in 1 2 3 4 5; do pnpm exec electron --version && break; [ "$i" = 5 ] && exit 1; sleep $((i * 15)); done
       # Before the 35-minute run, since a scenario that does not typecheck fails late and
       # obscurely. Here rather than in its own job: the scenarios reach into the Desktop
       # sources, so they need the install above to resolve what those import.
@@ -864,8 +900,6 @@ jobs:
           disk="$workdir/disk.img"
           mountpoint="$workdir/mount"
           mkdir -p "$mountpoint" "$E2E_ARTIFACTS"
-          # Install Electron before HOME points at the nearly full test filesystem.
-          (cd apps/desktop && xvfb-run --auto-servernum pnpm exec electron --version)
           truncate -s 2G "$disk"
           mkfs.ext4 -q -F -m 0 "$disk"
           sudo mount -o loop "$disk" "$mountpoint"
@@ -1003,6 +1037,14 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun run e2e:bot-push
+      # Its own stack: avatar URLs on the API origin Desktop trusts, which also offers Boxes (#7453).
+      - name: An uploaded Bot photo shows in the sidebar
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-avatar
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          xvfb-run --auto-servernum bun run e2e:avatar
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && steps.plan.outputs.run == 'true'
@@ -1051,6 +1093,9 @@ jobs:
             ${{ runner.temp }}/e2e-bot-push
             !${{ runner.temp }}/e2e-bot-push/mongo
             !${{ runner.temp }}/e2e-bot-push/sign-in
+            ${{ runner.temp }}/e2e-avatar
+            !${{ runner.temp }}/e2e-avatar/mongo
+            !${{ runner.temp }}/e2e-avatar/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
@@ -1088,6 +1133,17 @@ jobs:
         timeout-minutes: 3
         working-directory: apps/desktop
         run: pnpm test
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
+          cache: false
+      # The screen's WebRTC peer, which prepare.mjs builds for a Mac and for Linux.
+      - name: Test rtc-host
+        working-directory: apps/desktop/local-runtime/rtc-host
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race ./...
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -1153,6 +1209,11 @@ jobs:
       - name: Build renderer and main bundles
         working-directory: apps/desktop
         run: pnpm exec vite build
+      - if: github.event_name != 'merge_group'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
+          cache: false
       - name: Stage the local agent adapter
         if: github.event_name != 'merge_group'
         working-directory: apps/desktop
@@ -1197,6 +1258,26 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: ${{ inputs.no_cache == true }}
+      # The list of files the route rules skip may lose files but not gain any. The base is
+      # chosen as for the version-only diff; a run without one only checks the listed files exist.
+      - name: Check the route lint baseline only shrinks
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_ref }}
+        run: |
+          if [ -n "$BASE" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+            node scripts/check-route-lint-baseline.mjs FETCH_HEAD
+          else
+            node scripts/check-route-lint-baseline.mjs
+          fi
+      # Route ids are public operation ids. One may change only when route-id-changes.json says so.
+      - name: Check that route ids keep their method and path
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_ref }}
+        if: env.BASE != ''
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          node scripts/check-route-ids.mjs FETCH_HEAD
       - name: Install dependencies
         working-directory: apps/backend
         run: bun install --frozen-lockfile
@@ -1280,6 +1361,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && ((inputs.nightly || inputs.ref) || needs.changes.outputs.dev_scripts == 'true') }}
     runs-on: ubuntu-24.04
+    # Usually under a minute; a test that leaves its process running must not hold the queue.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1297,20 +1380,34 @@ jobs:
       - name: Lint scripts/
         # BLOCKING. Errors are at zero here; warnings do not fail the run.
         run: bun run lint
+      - name: Check that the generated iOS and Android colors match the design tokens
+        run: node packages/design-tokens/src/generate.mjs --check
+      - name: Test the design tokens
+        run: node --test packages/design-tokens/src/*.test.mjs
       - name: Test the dev launcher's local stack wiring
         run: node --test --experimental-strip-types scripts/dev*.test.ts
       - name: Test which backend log lines fail an e2e run
         run: node --test --experimental-strip-types scripts/e2e/*.test.ts
       - name: Test filling mobile strings from the Desktop translations
         run: node --test scripts/fill-mobile-locales.test.mjs
+      - name: Test the RFB latency probe
+        run: node --test scripts/rfb-latency-probe.test.mjs
+      - name: Test that leftover test temp directories never fail a run
+        run: node --test scripts/test-tmpdir.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
+      - name: Test the Android auto release
+        run: node --test scripts/android-auto-release.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
         run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs scripts/ios-ui-pr-tests.test.mjs
+      - name: Test the route lint baseline check
+        run: node --test scripts/check-route-lint-baseline.test.mjs
+      - name: Test the route id check
+        run: node --test scripts/check-route-ids.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
@@ -1388,7 +1485,8 @@ jobs:
       - name: Check import cycles
         run: bun run check:cycles
 
-  # Android unit tests and lint; the APK and its device tests are built once, in android-device.
+  # Android unit tests and lint, plus a compile of the device tests so the merge queue catches ones
+  # that stop building; the APK is built and the device tests run once, in android-device.
   android:
     name: Android (tests, lint)
     needs: changes
@@ -1410,6 +1508,11 @@ jobs:
           # Gradle's dependency and wrapper caches. Only this pull request's later pushes can
           # read what it saves: nothing runs this job on main.
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      # The desktop's WebRTC viewer is Go, bound for the app by gomobile (rtcview).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       - name: Accept SDK licenses and install platform
         run: |
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
@@ -1424,7 +1527,8 @@ jobs:
         working-directory: apps/android
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+          (cd rtcview && go vet ./... && go test -race ./...)
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin
       # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
       # this step writes a fictional one and removes it again.
       - name: Check R8 keeps what WorkManager creates by reflection, and lint the release build
@@ -1437,11 +1541,16 @@ jobs:
   # The emulator run is the longest job here, so the merge queue and releases skip it: a pull
   # request that changes Android and the nightly run cover it.
   android-device:
-    name: Android (device tests on an emulator)
+    name: Android (device tests on an emulator, shard ${{ matrix.shard }})
     needs: changes
     if: ${{ !cancelled() && (inputs.nightly || github.event_name == 'pull_request' && needs.changes.outputs.android == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # The suite is split over two emulators so that each job stays well inside the timeout.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1452,6 +1561,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The emulator needs hardware acceleration, which the runner allows once its user can open /dev/kvm.
       - name: Enable KVM
         run: |
@@ -1469,9 +1582,9 @@ jobs:
       # The fixture tests only. The live smoke test skips itself without its opt-in arguments.
       # The emulator is disposable and starts with no account, so the conversation link fixture,
       # which skips by default to protect a developer's signed-in emulator, is opted in here.
-      # A cold boot reports completed before the home screen comes up. When it comes up during the
-      # first tests, it covers their activity, and Compose finds no hierarchy to test. So the tests
-      # wait, up to two minutes, for the home screen to have focus.
+      # Record activity, window, focus, configuration and test-runner events from boot through the
+      # suite so a "No compose hierarchies found" failure (#7131) shows what paused or recreated the
+      # test activity; waiting for the launcher before Gradle (#7132) did not stop recurrences.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -1479,14 +1592,29 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/android
-          script: |
-            adb shell 'for i in $(seq 120); do dumpsys window | grep -q "mCurrentFocus=.*[Ll]auncher" && break; sleep 1; done; echo "waited $i s"; dumpsys window | grep mCurrentFocus'
+          script: >-
+            bash -c 'adb logcat -b main -b system -b events -b crash -v time < /dev/null 2>&1
+            | grep --line-buffered -E "[IWEF]/(TestRunner|ActivityTaskManager|WindowManager *[(]|AndroidRuntime|wm_|am_(crash|anr|wtf|proc_died)|configuration_changed|input_focus|screen_toggled)"'
+            > "$RUNNER_TEMP/logcat-lifecycle.txt" &
+            logcat_pid=$!; status=0;
             ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
+            -Pandroid.testInstrumentationRunnerArguments.numShards=2
+            -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }} || status=$?;
+            pkill -P "$logcat_pid" 2>/dev/null || true;
+            kill "$logcat_pid" 2>/dev/null || true;
+            wait "$logcat_pid" 2>/dev/null || true;
+            if [ "$status" != 0 ]; then
+            mkdir -p app/build/outputs/connected_android_test_additional_output;
+            mv -f "$RUNNER_TEMP/logcat-lifecycle.txt" app/build/outputs/connected_android_test_additional_output/logcat-lifecycle.txt;
+            else
+            rm -f "$RUNNER_TEMP/logcat-lifecycle.txt";
+            fi;
+            exit "$status"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
         with:
-          name: android-device-tests
+          name: android-device-tests-${{ matrix.shard }}
           # The report, and the screenshots tests write to the build's additional test output.
           path: |
             apps/android/app/build/reports/androidTests
@@ -1502,6 +1630,10 @@ jobs:
     if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      KUBECONFORM_VERSION: v0.7.0
+      # The schemas the chart is validated against: the Kubernetes of the kind node below.
+      KUBERNETES_VERSION: 1.37.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1510,6 +1642,16 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+      # kubeconform fetches its schemas from raw.githubusercontent.com, which fails now and
+      # then. The nightly run saves them on main, where every pull request can read them.
+      - name: Restore the Kubernetes schemas
+        id: schemas
+        if: ${{ !inputs.no_cache }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-cache
+          key: kubeconform-${{ env.KUBECONFORM_VERSION }}-k8s-${{ env.KUBERNETES_VERSION }}-${{ hashFiles('deploy/helm/**') }}
+          restore-keys: kubeconform-${{ env.KUBECONFORM_VERSION }}-k8s-${{ env.KUBERNETES_VERSION }}-
       # Docker Hub through mirror.gcr.io (see the Backend job), tagged with the names the
       # Compose file, the backend's Dockerfile and the Railway test use.
       - name: Pull the Docker Hub images
@@ -1528,10 +1670,21 @@ jobs:
               python3 smoke.py
           - name: Lint and validate the rendered Helm manifests
             run: |
-              curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" linux-amd64/helm
-              curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" kubeconform
+              fetch() { curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/$1" "$2"; }
+              fetch helm.tar.gz https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz
+              fetch kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+              tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP" linux-amd64/helm
+              tar -xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP" kubeconform
               "$RUNNER_TEMP/linux-amd64/helm" lint deploy/helm/nuphos -f deploy/helm/ci-values.yaml --strict
-              "$RUNNER_TEMP/linux-amd64/helm" template nuphos deploy/helm/nuphos -f deploy/helm/ci-values.yaml | "$RUNNER_TEMP/kubeconform" -strict -summary
+              "$RUNNER_TEMP/linux-amd64/helm" template nuphos deploy/helm/nuphos -f deploy/helm/ci-values.yaml > "$RUNNER_TEMP/manifests.yaml"
+              mkdir -p "$RUNNER_TEMP/kubeconform-cache"
+              # A schema that is not cached yet still needs the network. Each pass keeps what it
+              # fetched; an invalid manifest fails all three.
+              for attempt in 1 2 3; do
+                "$RUNNER_TEMP/kubeconform" -strict -summary -kubernetes-version "$KUBERNETES_VERSION" -cache "$RUNNER_TEMP/kubeconform-cache" "$RUNNER_TEMP/manifests.yaml" && break
+                [ "$attempt" = 3 ] && exit 1
+                sleep $((attempt * 20))
+              done
           - name: Validate the Railway project specifications
             working-directory: deploy/railway
             run: |
@@ -1539,6 +1692,12 @@ jobs:
               npm run check
               npm test
               python3 smoke.py
+      - name: Save the Kubernetes schemas
+        if: ${{ !inputs.no_cache && steps.schemas.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/kubeconform-cache
+          key: ${{ steps.schemas.outputs.cache-primary-key }}
       - name: Show container health
         if: always()
         working-directory: deploy/compose
@@ -1761,6 +1920,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD/test:/smoke:ro" --entrypoint bash nuphos-runtime:ci \
             /smoke/image-smoke.sh $TOOLS
+      - name: Smoke-test the health check
+        run: bash apps/runtime/test/health-check-smoke.sh nuphos-runtime:ci
 
   desktop-update:
     name: Desktop updates from the previous release (Linux)
@@ -1804,7 +1965,8 @@ jobs:
           set -euo pipefail
           # The app reaches sign-in without its local agents.
           mkdir -p build/local-runtime/linux-x64
-          pnpm exec vite build
+          # The test reads the updated app over DevTools, which only a debuggable build allows.
+          NUPHOS_DEBUGGABLE_BUILD=1 pnpm exec vite build
           pnpm exec electron-builder --linux --x64 --publish never \
             --config.extraMetadata.version="$E2E_NEW_VERSION"
           echo "E2E_NEW_APPIMAGE=$PWD/release/Nuphos-$E2E_NEW_VERSION-x86_64.AppImage" >> "$GITHUB_ENV"
@@ -1892,14 +2054,19 @@ jobs:
         run: |
           npm install -g --prefix "$env:APPDATA\npm" --allow-scripts=opencode-ai opencode-ai
           Get-ChildItem "$env:APPDATA\npm"
-      # Through the runtime's ACP shim, as Desktop runs it, on one of OpenCode's
-      # free models, which need no login.
+      # Through the runtime's ACP shim, as Desktop runs it, on a stub model. The runner has
+      # long paths on; a user's Windows has them off.
       - name: It picks opencode.exe, and a first turn finishes
         if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
         working-directory: apps/desktop/electron/main/local-runtime
-        env:
-          OPENCODE_MODEL: opencode/big-pickle
-        run: node ../../../scripts/windows-npm-opencode-turn.ts agent-cli-find.ts ../../../../runtime/image/acp-shim.mjs
+        run: |
+          $longPaths = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
+          Set-ItemProperty $longPaths LongPathsEnabled 0
+          node ../../../scripts/windows-npm-opencode-turn.ts agent-cli-find.ts ../../../../runtime/image/acp-shim.mjs
+          $code = $LASTEXITCODE
+          Set-ItemProperty $longPaths LongPathsEnabled 1
+          exit $code
       # On real cmd.exe, where DeepSeek Harness's "C:\Program Files\...\dsh.cmd"
       # was split at its spaces and reported as not installed (#5250).
       - name: Probe a .cmd whose directory has spaces
@@ -1910,6 +2077,29 @@ jobs:
           node --experimental-strip-types --test
           --test-name-pattern "directory with spaces"
           electron/main/local-runtime/agent-cli.test.ts
+
+      # An npm or pnpm Claude Code before 2.1.113 leaves only a .cmd to sign in with.
+      - name: A terminal sign-in starts a .cmd Claude Code
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test electron/main/local-runtime/cli-sign-in.test.ts
+
+      # The sign-in and the host's check must look for the Antigravity token in the same place.
+      - name: Antigravity sign-in and its check share one environment
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        working-directory: apps/desktop
+        run: node --experimental-strip-types --test electron/main/local-runtime/antigravity-login-env.test.ts
+
+      # A computer with two Node installations: Codex is in one npm directory, while
+      # the npm that `codex update` runs installs into another (#8098).
+      - name: A Codex update reaches the Codex that is run
+        if: env.ALL == 'true' || env.AGENT_CLI == 'true'
+        shell: pwsh
+        working-directory: apps/desktop/electron/main/local-runtime
+        run: |
+          $prefix = "$env:RUNNER_TEMP\codex-npm"
+          npm install -g --prefix $prefix @openai/codex@0.177.4
+          node ../../../scripts/windows-npm-codex-update.ts agent-cli-update.ts $prefix
 
       - name: Install Codex
         if: env.CODEX_LOGIN == 'true'

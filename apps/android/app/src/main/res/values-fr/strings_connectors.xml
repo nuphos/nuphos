@@ -82,7 +82,7 @@
     <string name="connectors_personal_connect_another">Connecter un autre compte</string>
     <string name="connectors_personal_disconnect_failed">Impossible de déconnecter %1$s</string>
     <string name="connectors_personal_google_client">Nécessite un client OAuth Google dans les paramètres de l’équipe.</string>
-    <string name="connectors_personal_disconnect_account">%1$s est déconnecté et son autorisation est révoquée chez le fournisseur. Vos autres comptes restent connectés. Les Bots et tâches qui utilisaient %1$s devront peut-être choisir un autre compte.</string>
+    <string name="connectors_personal_disconnect_account">%1$s est déconnecté et son autorisation est révoquée chez le fournisseur. Les Bots et tâches qui utilisaient %1$s devront peut-être choisir un autre compte.</string>
     <string name="connectors_personal_disconnect_google">Vos Bots et tâches n’y auront plus accès. Google révoque l’autorisation lorsque vous déconnectez le dernier service Google de ce compte dans cette équipe.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s sera déconnecté. Les Bots et tâches qui l’utilisaient n’y auront plus accès.</string>
     <string name="connectors_category_all">Toutes</string>

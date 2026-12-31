@@ -6,7 +6,7 @@ import posthog from 'posthog-js'
 
 import { setFrontendErrorReporter } from './frontendErrorReporter'
 import { skipPersonProcessing } from './personlessEvents'
-import { sanitizeReportText } from './reportRedaction'
+import { redactedExceptionProperties, reportedException } from './secretRedaction'
 
 import type { UserInfo } from '../types'
 
@@ -239,16 +239,10 @@ const recentErrorReports = new Map<string, number>()
 export function trackError(report: RendererErrorReport, cause?: unknown): void {
   if (!sending) return
   try {
-    const message = sanitizeReportText(report.message) ?? 'unknown error'
-    const description = sanitizeReportText(report.description)
-    const causeType = cause instanceof Error ? sanitizeReportText(cause.name) : undefined
-    const safeReport: RendererErrorReport = {
-      ...report,
-      message,
-      description,
-      cause_type: causeType,
-    }
-    const key = `${safeReport.source}:${safeReport.phase ?? ''}:${message}:${description ?? ''}`
+    // The text stays on this computer: it only tells two failures apart here.
+    const { message, description, ...rest } = report
+    const causeType = cause instanceof Error ? cause.name : undefined
+    const key = JSON.stringify([rest.source, rest.phase, message, description])
     const now = Date.now()
     const last = recentErrorReports.get(key)
 
@@ -259,7 +253,7 @@ export function trackError(report: RendererErrorReport, cause?: unknown): void {
       }
     }
     recentErrorReports.set(key, now)
-    posthog.capture('renderer_error', withTeam(safeReport))
+    posthog.capture('renderer_error', withTeam({ ...rest, cause_type: causeType }))
   } catch {
     // Never let telemetry break an error path.
   }
@@ -280,5 +274,10 @@ export function trackPageview(location: { pathname: string; href: string }, prop
 export function captureRendererException(error: unknown, props?: Props): string | null {
   if (!sending) return null
 
-  return posthog.captureException(error, withTeam(props))?.uuid ?? null
+  // As in the main process: `$exception_list` is built from the error itself,
+  // not from props.
+  return (
+    posthog.captureException(reportedException(error), withTeam(redactedExceptionProperties(props)))
+      ?.uuid ?? null
+  )
 }

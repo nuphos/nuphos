@@ -8,12 +8,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -21,8 +30,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import ai.nuphos.android.data.AgentRuntimeApi
 import ai.nuphos.android.data.ComputerPresence
 import ai.nuphos.android.data.RuntimeQuota
+import ai.nuphos.android.data.UsageLevel
 import ai.nuphos.android.model.Words
 import ai.nuphos.android.session.AiAccess
+import ai.nuphos.android.ui.components.WORD_JOINER
+import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -137,36 +149,95 @@ internal data class ResetsIn(val days: Long, val hours: Long, val minutes: Long)
 @Composable
 internal fun resetsInText(at: ResetsIn?): String? = at?.text(androidx.compose.ui.platform.LocalContext.current.resources)
 
+/** The widest resets the formatter writes. Room kept for them never changes as the time ticks down. */
+private val WidestResets = listOf(ResetsIn(0, 23, 59), ResetsIn(29, 23, 0))
+
+/** From the first number through the last one's unit, which Chinese, Japanese and Korean run into the next word. */
+private val ResetTime = Regex("\\d(.*\\d)?\\s*(小時|小时|時間|시간|分鐘|分钟|分|분|\\S+)")
+
+/** Between two characters, a Thai vowel or tone mark staying with its letter. */
+private val BetweenCharacters = Regex("(?<=.)(?=\\P{M})")
+
+/**
+ * A [resetsInText] whose time, "3h 0m", stays on one line: no-break spaces, and word joiners for the languages that
+ * wrap between any two characters. The words around it wrap as usual.
+ */
+internal fun unbrokenTime(resetText: String): String = ResetTime.replace(resetText) {
+    it.value.replace(' ', '\u00A0').replace(BetweenCharacters, WORD_JOINER)
+}
+
+/** The room that keeps the time of any [resetsInText] on one line, whatever time is left now. */
+@Composable
+internal fun widestResetTime(style: TextStyle): Dp =
+    WidestResets.mapNotNull { resetsInText(it)?.let { text -> ResetTime.find(text) }?.value }.maxOf { lineWidth(it, style) }
+
+/** How wide a [Text] of these words is on one line. */
+@Composable
+internal fun lineWidth(text: String, style: TextStyle): Dp {
+    val width = rememberTextMeasurer().measure(text, LocalTextStyle.current.merge(style), maxLines = 1).size.width
+    return with(LocalDensity.current) { width.toDp() }
+}
+
+/**
+ * "62% left · resets in 2h 10m" for the window closest to its limit. Antigravity's names the model family first, so it
+ * can need another line, which never starts inside the time.
+ */
+@Composable
+internal fun QuotaText(quota: RuntimeQuota, style: TextStyle, color: Color, maxLines: Int = Int.MAX_VALUE, overflow: TextOverflow = TextOverflow.Clip) {
+    val window = quota.tightest ?: return
+    val family = quota.tightestFamily
+    val left = if (window.isExhausted) stringResource(R.string.agent_limit_reached)
+        else stringResource(R.string.agent_percent_left, window.leftPercent.toString())
+    val resets = resetsInText(ResetsIn.of(window.resetsAt))
+    fun line(time: String?) = listOfNotNull(family, left, time).joinToString(" · ")
+    Text(
+        line(if (family == null) resets else resets?.let(::unbrokenTime)),
+        // Read aloud without the characters that hold the time together.
+        if (family == null) Modifier else Modifier.semantics { text = AnnotatedString(line(resets)) },
+        style = style, color = color, maxLines = maxLines, overflow = overflow,
+    )
+}
+
+/** The colour of a bar and its figure at this much use; null while there is plenty left. */
+@Composable
+internal fun usageTint(usedPercent: Double): Color? = when (UsageLevel.of(usedPercent)) {
+    UsageLevel.Ok -> null
+    UsageLevel.Warning -> NuphosTheme.colors.warning
+    UsageLevel.Danger -> NuphosTheme.colors.danger
+}
+
 @Composable
 fun RuntimeUsage(quota: RuntimeQuota?, compact: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (quota?.available != true || quota.windows.isEmpty()) {
             Text(stringResource(R.string.agent_usage_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            val windows = if (compact) listOf(quota.windows.maxBy { it.usedPercent }) else quota.windows
+            val windows = if (compact) listOfNotNull(quota.tightest) else quota.windows
             // One trailing column for every bar's reset, as wide as the widest the formatter writes,
             // so the bars all end at the same x and the text never moves them as it ticks.
             val resetStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
-            val widest = listOfNotNull(resetsInText(ResetsIn(0, 23, 59)), resetsInText(ResetsIn(29, 23, 0)))
+            val widest = WidestResets.mapNotNull { resetsInText(it) }
             val column = windows.any { ResetsIn.of(it.resetsAt) != null }
             windows.forEach { window ->
                 val reset = resetsInText(ResetsIn.of(window.resetsAt))
                 val left = window.leftPercent
+                val tint = usageTint(window.usedPercent)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ContinuousUsageBar(progress = left / 100f, modifier = Modifier.weight(1f))
+                    ContinuousUsageBar(progress = left / 100f, modifier = Modifier.weight(1f), color = tint ?: MaterialTheme.colorScheme.primary)
                     if (column) Box(contentAlignment = Alignment.CenterEnd) {
                         widest.forEach { Text(it, style = resetStyle, color = Color.Transparent, maxLines = 1, modifier = Modifier.clearAndSetSemantics {}) }
                         Text(reset.orEmpty(), style = resetStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
                 val percent = left.toString()
-                Text(when {
+                val status = when {
                     window.isExhausted && compact -> stringResource(R.string.agent_limit_reached)
                     window.isExhausted -> stringResource(R.string.agent_window_limit_reached, window.label)
                     compact -> stringResource(R.string.agent_percent_left, percent)
                     else -> stringResource(R.string.agent_window_percent_left, window.label, percent)
-                },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(listOfNotNull(if (compact) quota.tightestFamily else null, status).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = tint ?: MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

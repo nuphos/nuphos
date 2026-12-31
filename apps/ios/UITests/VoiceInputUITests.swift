@@ -32,8 +32,9 @@ final class VoiceInputUITests: XCTestCase {
     /// A team without a subscription is shown the plans before recording: the microphone opens
     /// the paywall, never the microphone prompt or the recording bar. Each paywall test attaches a
     /// shot in the simulator's appearance: neither `XCUIDevice.appearance` nor a launch argument
-    /// reaches the app on the CI runtime.
-    func testPaywallBeforeRecording() throws {
+    /// reaches the app on the CI runtime. The microphone opens a fresh paywall each time: once more
+    /// to find nothing to restore, and once more to buy a plan billing confirms.
+    func testPaywallBeforeRecordingThenNothingToRestoreThenAConfirmedPurchase() throws {
         let app = try openPaywall()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCTAssertFalse(app.buttons["Finish voice input"].exists, "Voice input started recording")
@@ -52,6 +53,19 @@ final class VoiceInputUITests: XCTestCase {
         let mic = app.buttons["Voice input"]
         XCTAssertTrue(mic.waitForExistence(timeout: 5), "Close did not go back to the composer")
         XCTAssertFalse(app.buttons["Finish voice input"].exists, "Voice input started recording after the paywall")
+
+        mic.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["paywall-title"].waitForExistence(timeout: 10), "The microphone did not open the paywall")
+        waitUntilEnabled(app.buttons["paywall-restore"]).tap()
+        expectNotice(app, "No subscription found for this Apple ID.")
+        snap(app, "paywall-7-nothing-to-restore")
+
+        app.buttons["paywall-close"].tap()
+        XCTAssertTrue(mic.waitForExistence(timeout: 5), "Close did not go back to the composer")
+        mic.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["paywall-title"].waitForExistence(timeout: 10), "The microphone did not open the paywall")
+        waitUntilEnabled(app.buttons["paywall-subscribe"]).tap()
+        XCTAssertTrue(app.buttons["Voice input"].waitForExistence(timeout: 10), "A confirmed purchase did not close the paywall")
     }
 
     func testPaywallWhilePurchasing() throws {
@@ -113,13 +127,6 @@ final class VoiceInputUITests: XCTestCase {
         snap(app, "paywall-6-cancelled")
     }
 
-    func testPaywallWhenThereIsNothingToRestore() throws {
-        let app = try openPaywall()
-        waitUntilEnabled(app.buttons["paywall-restore"]).tap()
-        expectNotice(app, "No subscription found for this Apple ID.")
-        snap(app, "paywall-7-nothing-to-restore")
-    }
-
     func testPaywallWhenAPlanIsRestored() throws {
         let app = try openPaywall(store: ["prices": Self.prices, "restore": "ai.nuphos.ios.plan.pro.monthly"])
         waitUntilEnabled(app.buttons["paywall-restore"]).tap()
@@ -152,12 +159,6 @@ final class VoiceInputUITests: XCTestCase {
         subscribe.tap()
         expectNotice(app, "This subscription belongs to another team.")
         XCTAssertTrue(subscribe.label.contains("Subscribe"), "Another team's plan is taken as this team's: \(subscribe.label)")
-    }
-
-    func testPaywallWhenBillingConfirmsAPurchase() throws {
-        let app = try openPaywall()
-        waitUntilEnabled(app.buttons["paywall-subscribe"]).tap()
-        XCTAssertTrue(app.buttons["Voice input"].waitForExistence(timeout: 10), "A confirmed purchase did not close the paywall")
     }
 
     func testPaywallBeforeBillingConfirmsAPurchase() throws {
@@ -263,21 +264,28 @@ final class VoiceInputUITests: XCTestCase {
         if let store {
             app.launchEnvironment["NUPHOS_PREVIEW_STORE"] = String(decoding: try JSONSerialization.data(withJSONObject: store), as: UTF8.self)
         }
-        app.resetAuthorizationStatus(for: .microphone)
-        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
-            let allow = alert.buttons["Allow"].firstMatch
-            guard allow.exists else { return false }
-            allow.tap()
-            return true
-        }
+        answerMicrophonePrompt(of: app, with: ["Allow"])
         app.launch()
         return app
+    }
+}
+
+/// Shared with the Inbox's voice input.
+extension XCTestCase {
+    /// Asks for the microphone afresh, and answers the prompt with the first of `labels` it has.
+    func answerMicrophonePrompt(of app: XCUIApplication, with labels: [String]) {
+        app.resetAuthorizationStatus(for: .microphone)
+        addUIInterruptionMonitor(withDescription: "Microphone") { alert in
+            guard let answer = labels.map({ alert.buttons[$0].firstMatch }).first(where: \.exists) else { return false }
+            answer.tap()
+            return true
+        }
     }
 
     /// Taps the microphone and waits until `ready` takes taps; the first
     /// time, the microphone prompt comes up, and touching the app answers it.
-    private func startRecording(_ app: XCUIApplication, mic: XCUIElement, stop ready: XCUIElement) {
-        XCTAssertTrue(mic.waitForExistence(timeout: 10), "No microphone in the chat composer")
+    func startRecording(_ app: XCUIApplication, mic: XCUIElement, stop ready: XCUIElement) {
+        XCTAssertTrue(mic.waitForExistence(timeout: 10), "No microphone")
         mic.tap()
         let enabled = NSPredicate(format: "exists == true AND isEnabled == true")
         for _ in 0..<5 where XCTWaiter.wait(for: [expectation(for: enabled, evaluatedWith: ready)], timeout: 3) != .completed {

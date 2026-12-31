@@ -1,6 +1,7 @@
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
+import { botAvatarSrc } from '../../lib/botAvatars'
 import {
   BOT_AVATAR_LOOP_MS,
   loopingBotAvatarUrl,
@@ -19,13 +20,19 @@ import type React from 'react'
 export function BotAvatarImage({
   file,
   looping = false,
+  still = false,
   className,
   style,
+  onPointerEnter,
 }: {
   file: BotAvatarFile
   looping?: boolean
+  /** Leave the still frame in place. A moving carousel must not swap in a clip mid-slide. */
+  still?: boolean
   className?: string
   style?: React.CSSProperties
+  /** Called with the same pointing that plays the loop, e.g. to light its scene. */
+  onPointerEnter?: (event: React.PointerEvent) => void
 }) {
   const reduceMotion = useReducedMotion() ?? false
   const loop = looping && !reduceMotion
@@ -66,7 +73,7 @@ export function BotAvatarImage({
   }
 
   const playOnce = async () => {
-    if (loop || reduceMotion || playing.current) return
+    if (still || loop || reduceMotion || playing.current) return
     playing.current = true
     const url = await playOnceBotAvatarUrl(file)
 
@@ -89,10 +96,13 @@ export function BotAvatarImage({
 
   return (
     <img
-      src={moving ?? `/bot-avatars/${file}`}
+      src={moving ?? botAvatarSrc(file)}
       alt=""
       draggable={false}
-      onPointerEnter={() => void playOnce()}
+      onPointerEnter={(event) => {
+        onPointerEnter?.(event)
+        void playOnce()
+      }}
       className={className}
       style={style}
     />

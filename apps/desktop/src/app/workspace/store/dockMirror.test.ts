@@ -97,6 +97,7 @@ test("the phone opens and closes pages only in this team and this conversation's
   const unexpose = exposeDockBrowserTabs({
     userId: 'u1',
     getState: () => state,
+    dispatch: () => assert.fail('opening a phone tab should use openTabInSession'),
     actions: {
       mountTab: () => {},
       closeTab: (id) => closed.push(id),

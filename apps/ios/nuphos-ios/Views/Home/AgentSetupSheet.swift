@@ -11,7 +11,7 @@ struct AgentSetupSheet: View {
     var body: some View {
         NavigationStack {
             AgentSetupView(team: team, runtime: runtime, login: login)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { CancelToolbarButton { dismiss() } } }
         }
     }
 }
@@ -25,7 +25,10 @@ struct AgentSetupView: View {
     @Environment(\.scenePhase) private var scenePhase
     let team: Team
     private let selectOnCompletion: Bool
+    private let canRemove: Bool
     private let runtime: RuntimeInstance
+    /// Called once the sign-in has finished and its Done was tapped, with the runtime as the store now lists it.
+    private let onConnected: ((RuntimeInstance) -> Void)?
     @State private var login: WorkspaceAPI.Login?
     @State private var code = ""
     @State private var search = ""
@@ -35,15 +38,25 @@ struct AgentSetupView: View {
     /// The wait and sign-in start, which must not outlive the view: Cancel removes a just-added runtime.
     @State private var starting: Task<Void, Never>?
     @State private var copied = false
-    @State private var error: String?
+    @State private var error: String? { didSet { if error != nil { errorsShown += 1 } } }
+    /// Counted, as the same error twice in a row is no change to `error`.
+    @State private var errorsShown = 0
     /// The sign-in page, shown inside the app when this iPhone runs the agent.
     @State private var signInPage: SignInPage?
     /// The one sign-in recheck running; a new one replaces it.
     @State private var recheck: Task<Void, Never>?
+    @State private var confirmingSignInAgain = false
+    @State private var confirmingRemoval = false
 
-    init(team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil, selectOnCompletion: Bool = true) {
+    init(
+        team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil,
+        selectOnCompletion: Bool = true, canRemove: Bool = false,
+        onConnected: ((RuntimeInstance) -> Void)? = nil
+    ) {
+        self.onConnected = onConnected
         self.team = team
         self.selectOnCompletion = selectOnCompletion
+        self.canRemove = canRemove
         self.runtime = runtime
         _login = State(initialValue: login)
     }
@@ -54,7 +67,14 @@ struct AgentSetupView: View {
         (.dsh, "DeepSeek"),
     ]
 
+    private var currentRuntime: RuntimeInstance { store.runtimes.first { $0.id == runtime.id } ?? runtime }
     private var connected: Bool { login?.state == "connected" }
+    /// A computer's runtime that is signed in already. Signing in again first signs it out,
+    /// so this shows its status and asks before that (#7530). One its quota says needs a sign-in is not.
+    private var signedIn: Bool {
+        login == nil && !agentStarting && store.quotas[runtime.id]?.needsSignIn != true
+            && currentRuntime.local?.signedIn == true
+    }
     private var needsCode: Bool { login?.needsAnswer == true && login?.step?.kind != "choose" }
     private var trimmedCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -94,13 +114,28 @@ struct AgentSetupView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         Form {
-            signIn(runtime)
+            signIn(currentRuntime)
+            if canRemove, !agentStarting, login?.pending != true, !connected {
+                Section {
+                    Button("Remove Runtime", role: .destructive) { confirmingRemoval = true }
+                        .frame(maxWidth: .infinity)
+                        .disabled(busy)
+                        .accessibilityIdentifier("remove-runtime-button")
+                }
+                .alert("Remove \(currentRuntime.label)?", isPresented: $confirmingRemoval) {
+                    Button("Remove Runtime", role: .destructive) { removeRuntime() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(RuntimeRemoval.description(for: currentRuntime))
+                }
+            }
             if let error {
-                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }
+                Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }.id("error")
             }
         }
-        .navigationTitle(runtime.label)
+        .navigationTitle(runtime.providerName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -113,6 +148,8 @@ struct AgentSetupView: View {
                 }
             }
         }
+        // The error is the last row, so the keyboard or large text can leave it out of view.
+        .onChange(of: errorsShown) { withAnimation { proxy.scrollTo("error", anchor: .bottom) } }
         .interactiveDismissDisabled(busy || login?.pending == true)
         .sheet(item: $signInPage, onDismiss: recheckSignIn) { SafariView(url: $0.url).ignoresSafeArea() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { recheckSignIn() } }
@@ -133,6 +170,7 @@ struct AgentSetupView: View {
                 catch {}
             }
         }
+        }
     }
 
     // MARK: - Sign in
@@ -143,7 +181,7 @@ struct AgentSetupView: View {
             VStack(spacing: 12) {
                 ZStack(alignment: .bottomTrailing) {
                     ProviderIcon(provider: runtime.provider, size: 64)
-                    if connected {
+                    if connected || signedIn {
                         LucideIcon("circle-check")
                             .font(.system(size: 22))
                             .foregroundStyle(.white, .green)
@@ -152,8 +190,9 @@ struct AgentSetupView: View {
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
-                Text(connected ? "Connected" : "Sign in to \(runtime.providerName)")
+                Text(connected ? "Connected" : signedIn ? "Signed In" : "Sign in to \(runtime.label)")
                     .font(.title3.weight(.semibold))
+                    .multilineTextAlignment(.center)
                 Text(headline(runtime))
                     .font(.subheadline)
                     .foregroundStyle(Theme.body)
@@ -174,24 +213,7 @@ struct AgentSetupView: View {
                 stepSections(step, login: login)
             } else {
                 // Device sign-in: the code comes first, since the page asks for it.
-                if let userCode = login.userCode {
-                    Section {
-                        HStack {
-                            Text(userCode).font(.title2.monospaced().weight(.semibold)).textSelection(.enabled)
-                            Spacer()
-                            DesignButton(copied ? "Copied" : "Copy", image: copied ? "lucide-check" : "lucide-copy") {
-                                UIPasteboard.general.string = userCode
-                                copied = true
-                            }
-                            .labelStyle(.iconOnly)
-                            .contentTransition(.symbolEffect(.replace))
-                        }
-                    } header: {
-                        Text("Verification Code")
-                    } footer: {
-                        Text("1. Copy this code.\n2. Open the sign-in page and sign in with your \(vendor(runtime.provider)) account.\n3. Enter the code when asked. This page updates once you're signed in.")
-                    }
-                }
+                if let userCode = login.userCode { verificationCode(userCode) }
                 if let url = login.url {
                     Section {
                         Button { openSignInPage(url) } label: {
@@ -227,6 +249,18 @@ struct AgentSetupView: View {
                     Section { HStack { Spacer(); ProgressView("Waiting for \(runtime.providerName)…"); Spacer() } }
                 }
             }
+        } else if signedIn {
+            Section {
+                Button("Sign In Again") { confirmingSignInAgain = true }
+                    .frame(maxWidth: .infinity)
+                    .disabled(busy)
+            }
+            .alert("Sign in again?", isPresented: $confirmingSignInAgain) {
+                Button("Sign In Again", role: .destructive) { startLogin(runtime) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("\(runtime.label) is signed out first, and its conversations wait until you finish signing in.")
+            }
         } else if !connected {
             Section {
                 Button { startLogin(runtime) } label: {
@@ -238,6 +272,27 @@ struct AgentSetupView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
+        }
+    }
+
+    /// The device code, large, with Copy: shown the same for every provider that signs in with one.
+    @ViewBuilder
+    private func verificationCode(_ userCode: String) -> some View {
+        Section {
+            HStack {
+                Text(userCode).font(.title2.monospaced().weight(.semibold)).textSelection(.enabled)
+                Spacer()
+                DesignButton(copied ? "Copied" : "Copy", image: copied ? "lucide-check" : "lucide-copy") {
+                    UIPasteboard.general.string = userCode
+                    copied = true
+                }
+                .labelStyle(.iconOnly)
+                .contentTransition(.symbolEffect(.replace))
+            }
+        } header: {
+            Text("Verification Code")
+        } footer: {
+            Text("1. Copy this code.\n2. Open the sign-in page and sign in with your \(vendor(runtime.provider)) account.\n3. Enter the code when asked. This page updates once you're signed in.")
         }
     }
 
@@ -339,6 +394,7 @@ struct AgentSetupView: View {
 
     private func headline(_ runtime: RuntimeInstance) -> String {
         if agentStarting { return String(localized: "A new runtime takes a moment to start.") }
+        if signedIn { return String(localized: "\(runtime.label) is ready to use.") }
         guard let login else { return String(localized: "Use your own \(account(runtime.provider)) account. Your plan's usage limits apply.") }
         switch login.state {
         case "connected": return String(localized: "\(runtime.label) is ready to use.")
@@ -394,12 +450,29 @@ struct AgentSetupView: View {
         }
     }
 
+    private func removeRuntime() {
+        guard let token = auth.token, !busy else { return }
+        guard let request = RuntimeRemoval.request(for: currentRuntime, teamId: team.id) else { return }
+        busy = true; error = nil
+        Task {
+            defer { busy = false }
+            do {
+                _ = try await AgentChatAPI.send(
+                    "DELETE", request.path, query: request.query,
+                    token: token, body: JSONValue?.none, timeout: 60)
+                await store.loadRuntimes()
+                dismiss()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
     private func finish(_ runtime: RuntimeInstance) {
         Task {
             async let runtimes: Void = store.loadRuntimes()
             async let quotas: Void = store.loadQuotas()
             _ = await (runtimes, quotas)
             if selectOnCompletion { store.selectRuntime(runtime) }
+            onConnected?(currentRuntime)
             dismiss()
         }
     }
@@ -440,3 +513,4 @@ private struct SafariView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
+

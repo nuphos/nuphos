@@ -9,13 +9,12 @@ import { agentName } from '../../../lib/agentName'
 import { agentProvider } from '../../../types/runtime'
 import { RuntimeUsageBar } from '../../../views/settings/RuntimeUsageBar'
 import { useAgentDevices } from '../../../views/settings/useAgentDevices'
-import { ConfirmDialog } from '../../ConfirmDialog'
-import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
 import { fieldClass } from '../../ui/input-group'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../ui/menu'
 import { SummaryMenuNote, SummaryMenuRow } from '../summary/ChatSummaryRows'
 
 import { AgentProviderIcon } from './icons'
+import { RuntimeMoveConfirm } from './RuntimeMoveConfirm'
 import { selectedAgentReachability } from './runtimeControlSignOut'
 import { selectorBoxes } from './selectorBoxes'
 import { SelectorBoxMenu } from './SelectorBoxMenu'
@@ -24,7 +23,7 @@ import { usePickerFixes } from './usePickerFixes'
 
 import type { AgentDevice } from '../../../api/device-types'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 export type RuntimeControl = {
   /** Lets the selector ask each agent whether an update is available. */
@@ -52,14 +51,12 @@ export type RuntimeControl = {
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
-  /**
-   * A group chat's member Bots that cannot reply (#3308, #6838), or a Bot's own last reply that
-   * failed (#7045).
-   */
+  /** A Bot's own last reply that failed (#7045); pickRuntime: its button opens this list. */
   offlineAgent?: {
-    kind: 'offline' | 'signIn' | 'gone' | 'failed'
+    kind: 'failed'
     text: string
     action: { label: string; run: () => void } | null
+    pickRuntime?: boolean
   }
   /** The composer only reports on the agent; it is picked elsewhere, as a Bot's in its details. */
   statusOnly?: boolean
@@ -83,7 +80,7 @@ export type RuntimeControl = {
 
 const AGENT_DOT = {
   ready: { color: 'bg-success', label: t('Computer online · runtime ready') },
-  signIn: { color: 'bg-warning', label: t('Computer online · runtime needs sign-in') },
+  signIn: { color: 'bg-status-attention', label: t('Computer online · runtime needs sign-in') },
   offline: { color: 'bg-error', label: t('Computer offline') },
 } as const
 
@@ -110,6 +107,7 @@ export function RuntimeSelector({
   asRow,
   rowFooter,
   asField,
+  trigger,
 }: RuntimeControl & {
   /** Lets the composer open the list, e.g. from the agent-status banner. */
   menuOpen?: boolean
@@ -126,6 +124,7 @@ export function RuntimeSelector({
   rowFooter?: ReactNode
   /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. Its list opens below. */
   asField?: boolean
+  trigger?: ReactElement
 }) {
   const owner = useThisComputer()
   const selected = value?.id ? options.find((instance) => instance.id === value.id) : undefined
@@ -140,13 +139,17 @@ export function RuntimeSelector({
     enabled: open && Boolean(teamId),
     teamId,
   })
+  // The list the menu closed with, shown again on opening until the next one arrives.
+  const [closedList, setClosedList] = useState(devices.list)
+
+  if (!open && closedList !== devices.list) setClosedList(devices.list)
   const groups = selectorBoxes(options, devices.list?.devices)
   const label = value
     ? agentName(selected ?? { ...(value.id ? { id: value.id } : {}), label: value.label }, owner)
     : loading
       ? t('Loading runtimes…')
       : (emptyLabel ?? t('Choose runtime'))
-  const updates = useAgentUpdates(teamId, options, canUpdateTeamAgents)
+  const updates = useAgentUpdates(teamId, options)
   const { fixes, dialogs } = usePickerFixes({
     teamId,
     isTeamAdmin: Boolean(canUpdateTeamAgents),
@@ -194,22 +197,11 @@ export function RuntimeSelector({
   return (
     <>
       {dialogs}
-      {confirm && (
-        <ConfirmDialog
-          open
-          title={confirm.title}
-          description={
-            <>
-              {confirm.description} {confirm.sharedComputerDocs && <SharedComputerLearnMore />}
-            </>
-          }
-          confirmLabel={confirm.confirmLabel}
-          onConfirm={confirm.onConfirm}
-          onClose={confirm.onCancel}
-        />
-      )}
+      <RuntimeMoveConfirm confirm={confirm} />
       <Menu open={open} onOpenChange={setOpen}>
-        {asRow ? (
+        {trigger ? (
+          <MenuTrigger data-keep="" render={trigger} />
+        ) : asRow ? (
           <SummaryMenuRow
             aria-label={t('Runtime: {label}', { label })}
             title={title}
@@ -261,6 +253,7 @@ export function RuntimeSelector({
                 group={group}
                 selectedId={value?.id}
                 metricsUnavailable={devices.error}
+                metricsLeftOver={devices.list === closedList}
                 quotas={quotas}
                 updates={updates}
                 fixes={fixes}

@@ -163,6 +163,29 @@ describe('runtime-owned MCP presentation', () => {
     }
   })
 
+  test('a replica that takes the turn over while the work runs shows the call too', async () => {
+    const h = harness()
+    let hosting = false
+    const module = toolModuleFromAiSdkTools(
+      {
+        local_exec: {
+          execute: async () => {
+            hosting = true
+
+            return 'ok'
+          },
+        },
+      },
+      { publish: async (_, frame) => (hosting ? h.publish(_, frame) : undefined) },
+    )
+
+    h.start('acp-1')
+    await module.handlers(context).local_exec!(input)
+    // A runtime that passes on the answer without its `_meta`.
+    h.update('acp-1', { status: 'completed', rawOutput: 'ok' })
+    expect(visibleIds(h.frames)).toEqual(['acp-1'])
+  })
+
   test('an approval keeps the original card tool type and structured output', async () => {
     const h = harness()
 
@@ -195,39 +218,6 @@ describe('runtime-owned MCP presentation', () => {
       type: 'tool-render_chart',
       output: { title: 'Synthetic chart', type: 'bar', data: [] },
     })
-  })
-
-  test('a legacy hosting replica still receives a usable standard card pair', async () => {
-    const legacyFrames: Record<string, unknown>[] = []
-    let calls = 0
-    const module = toolModuleFromAiSdkTools(
-      {
-        local_exec: {
-          execute: () => {
-            calls++
-
-            return Promise.resolve('legacy-compatible')
-          },
-        },
-      },
-      {
-        publish: (_ctx, frame) => {
-          legacyFrames.push(frame)
-
-          return Promise.resolve()
-        },
-      },
-    )
-    const result = await module.handlers(context).local_exec!(input)
-
-    expect(calls).toBe(1)
-    expect(legacyFrames.map((f) => f.type)).toEqual([
-      'tool-input-available',
-      'tool-output-available',
-    ])
-    expect(visibleIds(legacyFrames)).toHaveLength(1)
-    expect(legacyFrames.at(-1)?.output).toBe('legacy-compatible')
-    expect(result.structuredContent).toBe('legacy-compatible')
   })
 
   test.each(Object.entries(wrappedCalls))(
@@ -433,7 +423,7 @@ describe('approval lifecycle with one runtime card', () => {
           handleTool: (update) => handlePreviewToolUpdate(h.emit, h.log, update),
         },
         {
-          getSessionBypass: async () => mode === 'full-access',
+          turnFullAccess: async () => mode === 'full-access',
           registerWait: async (args) => {
             waits++
 
@@ -530,7 +520,7 @@ describe('Full Access permission requests', () => {
         handleTool: (update) => handlePreviewToolUpdate(h.emit, h.log, update),
       },
       {
-        getSessionBypass: async () => true,
+        turnFullAccess: async () => true,
         registerWait: () => Promise.reject(new Error('Full Access never waits')),
         awaitDecision: () => Promise.reject(new Error('Full Access never waits')),
       },

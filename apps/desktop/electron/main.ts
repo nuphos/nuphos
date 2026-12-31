@@ -45,6 +45,7 @@ import { instructionsChannels } from './main/channels-instructions'
 import { integrationsChannels } from './main/channels-integrations'
 import { k8sChannels } from './main/channels-k8s'
 import { localTerminalChannels } from './main/channels-local-terminal'
+import { monidChannels } from './main/channels-monid'
 import { monitoringChannels } from './main/channels-monitoring'
 import { posthogChannels } from './main/channels-posthog'
 import { teamChannels } from './main/channels-team'
@@ -66,6 +67,7 @@ import { resumeLocalSetupSync } from './main/local-setup-watch'
 import { initMainLocale, onMainLocaleChange } from './main/i18n-electron.ts'
 import { installApplicationMenu } from './main/menu'
 import { applyAppIcon, readAppIcon, setDockBadge } from './main/app-icon'
+import { acquireInstanceLock } from './main/instance-lock'
 import { teardownOnQuit } from './main/quit-teardown'
 import { readPersistedThemeSource } from './main/theme'
 import { disposePointAndAsk, initPointAndAsk } from './main/point-and-ask'
@@ -73,7 +75,8 @@ import { initAutoUpdaterEvents, startUpdatePolling, stopUpdatePolling } from './
 import { initBrowserSessions } from './main/browser-sessions'
 import { offerMoveIfReadOnly } from './main/move-to-applications'
 import { initWindowChannels } from './main/window-channels'
-import { markAppQuitting } from './main/window-session'
+import { isAppQuitting, markAppQuitting } from './main/window-session'
+import { syncTitleBarOverlay } from './main/window-titlebar'
 import { focusedAppWindow, restoreWindows, showMainWindow } from './main/windows'
 import * as podExec from './pod-exec'
 import * as plaudInstall from './plaud-install'
@@ -93,14 +96,6 @@ initDeepLinkWindowHooks({ focusedAppWindow, showMainWindow })
 // renderer that was launched for an earlier webContents.
 if (process.platform === 'darwin') {
   app.commandLine.appendSwitch('scroll-bounce')
-}
-
-// Dev-only: expose a CDP remote-debugging port so an e2e harness can attach to
-// the renderer. `bun run dev` claims a free one per instance and records it in
-// `bun run dev:instances`. Gated behind ATLAS_DEV_CDP_PORT so prod is
-// unaffected. Runs before app.whenReady() below; appendSwitch is a no-op after ready.
-if (process.env.ATLAS_DEV_CDP_PORT) {
-  app.commandLine.appendSwitch('remote-debugging-port', process.env.ATLAS_DEV_CDP_PORT)
 }
 
 // stdout/stderr are pipes to whoever launched us (the dev launcher, a
@@ -130,23 +125,24 @@ if (!isDev) {
 // delivered to the running window via `second-instance` instead of starting a
 // duplicate process.
 const claimIntro = prepareFirstLaunch(userDataDir)
-const gotInstanceLock = app.requestSingleInstanceLock()
+const instanceLock = acquireInstanceLock(app)
 
 // Only with the lock: it ends the Crashpad handlers a quit Nuphos left behind (#4708).
-if (gotInstanceLock) watchCrashes()
-else app.quit()
+void instanceLock.then((got) => (got ? watchCrashes() : app.quit()))
 
-let firstLaunchPending = gotInstanceLock && (isDev || claimIntro())
+let firstLaunchPending = instanceLock.then((got) => got && (isDev || claimIntro()))
 
 ipcMain.handle('app:claimFirstLaunchIntro', () => {
   const showIntro = firstLaunchPending
 
-  firstLaunchPending = false
+  firstLaunchPending = Promise.resolve(false)
 
   return showIntro
 })
 
 app.on('second-instance', (_event, argv) => {
+  // An update's relaunched copy asks for the lock while this one quits: no window for it.
+  if (isAppQuitting()) return
   showMainWindow()
   const url = findDeepLinkInArgv(argv)
 
@@ -199,14 +195,15 @@ teardownOnQuit(app, () => {
 
 app
   .whenReady()
-  .then(() => {
+  .then(async () => {
+    if (!(await instanceLock)) return
     routeFetchThroughChromium(net)
     // Before any window exists: web-contents-created only fires for contents created
     // after registration, or the first window never gets the will-attach-webview hook.
     initBrowserSessions()
     // Warm the shell env cache so the first local exec skips the shell probe.
     void resolveShellEnv()
-    initMainAnalytics()
+    initMainAnalytics(app.getVersion())
     startDevBackendHealthProbe()
     // The tunnel's first dial must already know the proxy.
     void routeBackendSocketsThroughSystemProxy(session.defaultSession, apiUrl()).finally(
@@ -226,6 +223,7 @@ app
     // renderer decides whether to act on it (only when the preference is System).
     nativeTheme.on('updated', () => {
       for (const win of BrowserWindow.getAllWindows()) {
+        syncTitleBarOverlay(win, nativeTheme.shouldUseDarkColors)
         win.webContents.send('app:nativeThemeUpdated', {
           shouldUseDarkColors: nativeTheme.shouldUseDarkColors,
         })
@@ -273,6 +271,7 @@ const channels = {
   ...cloudflareAppsChannels,
   ...monitoringChannels,
   ...integrationsChannels,
+  ...monidChannels,
   ...posthogChannels,
   ...connectChannels,
   ...cloudInfraChannels,

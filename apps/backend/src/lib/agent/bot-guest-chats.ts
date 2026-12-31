@@ -1,5 +1,7 @@
 import { getTeamMembers } from '@/lib/identity'
 
+import { isBotDm } from './db/bot-dm'
+import { listChannelAgents } from './db/channel-agents'
 import { postText } from './db/channels'
 import { agentConversations, agentMessages } from './db/shared'
 import { parseMessageMetadata } from './message-metadata'
@@ -29,7 +31,18 @@ export type GuestChatSummary = {
 
 export type GuestChatMessage = {
   index: number
-  sender: { type: string; id: string; name: string } | null
+  /**
+   * Who wrote it, with their face: a person's photo (empty when they have none), and for a
+   * Bot its picked or derived face and tint, which the roster may not hold for a teammate's private Bot.
+   */
+  sender: {
+    type: string
+    id: string
+    name: string
+    avatarURL: string
+    avatar?: string
+    avatarBackground?: string
+  } | null
   sentAt: string | null
   text: string
 }
@@ -62,7 +75,7 @@ const teammateChats = (botId: string, ownerId: string, teamId: string) => ({
 })
 
 /**
- * The chats the owner's own Bot opened with a teammate's Bot, which the owner is behind and
+ * The Bot DMs of the owner's own Bot, with a teammate's Bot or their own, which the owner is behind and
  * may read whole. They are not in the owner's chat list: this is where they read them.
  */
 const ownBotChats = (botId: string, ownerId: string, teamId: string) => ({
@@ -71,7 +84,6 @@ const ownBotChats = (botId: string, ownerId: string, teamId: string) => ({
   userId: ownerId,
   botToBot: true as const,
   agentSessionIds: botId,
-  'guestSpans.0': { $exists: true },
 })
 
 const chatsOf = (botId: string, ownerId: string, teamId: string) => ({
@@ -91,9 +103,7 @@ function lastSeen(chat: AgentConversation, spans: GuestSpan[]) {
 
 /** The names of the Bots in these chats, by session. */
 async function botNames(chats: AgentConversation[]) {
-  const ids = [
-    ...new Set(chats.filter((chat) => chat.botToBot).flatMap((chat) => chat.agentSessionIds ?? [])),
-  ]
+  const ids = [...new Set(chats.filter(isBotDm).flatMap((chat) => chat.agentSessionIds ?? []))]
   const bots = ids.length
     ? await agentConversations()
         .find({ sessionId: { $in: ids } }, { projection: { sessionId: 1, title: 1 } })
@@ -101,6 +111,13 @@ async function botNames(chats: AgentConversation[]) {
     : []
 
   return new Map(bots.map((bot) => [bot.sessionId, bot.title]))
+}
+
+/** The team's members by id; someone who has left the team is still named in what they wrote. */
+async function membersOf(teamId: string) {
+  return new Map(
+    (await getTeamMembers(teamId, { includeRemoved: true })).map((member) => [member.id, member]),
+  )
 }
 
 /** Who brought the owner's Bot into a chat, newest first; null when it is not their Bot. */
@@ -115,11 +132,7 @@ export async function botGuestChats(
     .sort({ lastActiveAt: -1 })
     .limit(MAX_CHATS)
     .toArray()
-  // Someone who has left the team is still named in what they wrote.
-  const members = new Map(
-    (await getTeamMembers(teamId, { includeRemoved: true })).map((member) => [member.id, member]),
-  )
-
+  const members = await membersOf(teamId)
   const botTitles = await botNames(chats)
 
   return chats.map((chat) => {
@@ -138,8 +151,8 @@ export async function botGuestChats(
       },
       lastActiveAt: (own ? chat.lastActiveAt : lastSeen(chat, spansOf(chat, botId))).toISOString(),
       archived: Boolean(chat.archivedAt),
-      botToBot: Boolean(chat.botToBot),
-      bots: chat.botToBot
+      botToBot: isBotDm(chat),
+      bots: isBotDm(chat)
         ? (chat.agentSessionIds ?? []).flatMap((id) => botTitles.get(id) ?? [])
         : [],
       own,
@@ -147,7 +160,7 @@ export async function botGuestChats(
   })
 }
 
-/** One such chat as it was written, oldest first; null when it is not one of them. */
+/** One such chat's newest messages, oldest first; null when it is not one of them. */
 export async function botGuestChatMessages(
   botId: string,
   ownerId: string,
@@ -174,12 +187,28 @@ export async function botGuestChatMessages(
             })),
           }),
     })
-    .sort({ index: 1 })
+    .sort({ index: -1 })
     .limit(MAX_MESSAGES)
     .toArray()
 
-  return docs.map((doc) => {
-    const metadata = parseMessageMetadata(doc.metadata)
+  docs.reverse()
+
+  const parsed = docs.map((doc) => ({ doc, metadata: parseMessageMetadata(doc.metadata) }))
+  const botIds = [
+    ...new Set(
+      parsed.flatMap(({ metadata }) =>
+        metadata?.sender.type === 'agent' ? [metadata.sender.id] : [],
+      ),
+    ),
+  ]
+  const [members, bots] = await Promise.all([
+    membersOf(teamId),
+    listChannelAgents({ agentSessionIds: botIds, teamId }),
+  ])
+  const faces = new Map(bots.map((bot) => [bot.sessionId, bot]))
+
+  return parsed.map(({ doc, metadata }) => {
+    const face = metadata?.sender.type === 'agent' ? faces.get(metadata.sender.id) : undefined
 
     return {
       index: doc.index,
@@ -188,6 +217,12 @@ export async function botGuestChatMessages(
             type: metadata.sender.type,
             id: metadata.sender.id,
             name: metadata.sender.displayName ?? '',
+            avatarURL:
+              metadata.sender.type === 'user'
+                ? (members.get(metadata.sender.id)?.avatarURL ?? '')
+                : '',
+            ...(face ? { avatar: face.avatar } : {}),
+            ...(face?.avatarBackground ? { avatarBackground: face.avatarBackground } : {}),
           }
         : null,
       sentAt: metadata?.sentAt ?? null,

@@ -3,7 +3,7 @@ import { routePath } from 'hono/route'
 import { ZodError } from 'zod'
 
 import { cloudErrorResponse } from '@/lib/cloud-errors'
-import { errorTelemetryProperties, logError } from '@/lib/observability'
+import { logError } from '@/lib/observability'
 import { captureException } from '@/lib/posthog'
 
 import type { Context, ErrorHandler, NotFoundHandler } from 'hono'
@@ -43,6 +43,9 @@ export const notFoundHandler: NotFoundHandler = (c: Context) => {
 export const errorHandler: ErrorHandler = (err, c) => {
   if (err instanceof AppError) {
     captureHttpError(err, c, err.status, err.code)
+    // A WebSocket client sees the status and headers of a refused handshake, never its body.
+    if (c.req.header('upgrade'))
+      c.header('x-nuphos-refusal', encodeURIComponent(err.message.slice(0, 300).toWellFormed()))
 
     return c.json(
       {
@@ -155,9 +158,9 @@ function captureHttpError(err: unknown, c: Context, status: number, code: string
   if (status < 500) return
   const userId = c.get('userId')
 
-  // A feature this deployment never set up is not a server fault, so it stays
-  // out of error-level alerting and Error Tracking.
-  if (code.endsWith('_not_configured')) {
+  // A feature this deployment never set up, or GitHub being down, is not a
+  // server fault, so it stays out of error-level alerting and Error Tracking.
+  if (code.endsWith('_not_configured') || code === 'github_unavailable') {
     logError('http.request.error', err, { context: c, status, error_code: code }, 'warn')
 
     return
@@ -167,10 +170,6 @@ function captureHttpError(err: unknown, c: Context, status: number, code: string
     source: 'http.request',
     distinctId: typeof userId === 'string' ? userId : undefined,
     context: c,
-    properties: {
-      ...errorTelemetryProperties(err),
-      status,
-      error_code: code,
-    },
+    properties: { status, error_code: code },
   })
 }

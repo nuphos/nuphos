@@ -1,8 +1,10 @@
 import { chatName, isBotChat } from './db/archive'
+import { isBotDm } from './db/bot-dm'
 import { listChannelAgents } from './db/channel-agents'
 import { conversationParticipantIds } from './db/participants'
 import { agentMessages } from './db/shared'
 import { parseMessageMetadata } from './message-metadata'
+import { perTranscript } from './per-transcript'
 
 import type { AgentConversation } from './db/shared'
 
@@ -21,6 +23,18 @@ const FACES = 3
 // Enough recent posts to find who spoke last.
 const RECENT_POSTS = 20
 
+/** Who wrote the newest posts, latest first. */
+const recentSpeakers = perTranscript(async (chat) => {
+  const posts = await agentMessages()
+    .find({ sessionId: chat.sessionId, userId: chat.userId })
+    .sort({ index: -1 })
+    .limit(RECENT_POSTS)
+    .project<{ metadata?: unknown }>({ _id: 0, metadata: 1 })
+    .toArray()
+
+  return posts.flatMap((post) => parseMessageMetadata(post.metadata)?.sender.id ?? [])
+})
+
 /**
  * A chat's members other than the viewer, as iMessage orders them: whoever
  * spoke last first, then the rest in the order they joined.
@@ -28,20 +42,21 @@ const RECENT_POSTS = 20
 export async function channelMembers(
   channel: Pick<
     AgentConversation,
-    'sessionId' | 'userId' | 'teamId' | 'participantIds' | 'agentSessionIds'
+    | 'sessionId'
+    | 'userId'
+    | 'teamId'
+    | 'participantIds'
+    | 'agentSessionIds'
+    | 'kind'
+    | 'external'
+    | 'group'
+    | 'botToBot'
+    | 'transcriptUpdatedAt'
   >,
   viewerId: string,
   people: Map<string, Person>,
 ): Promise<ChannelFace[]> {
-  const [agents, posts] = await Promise.all([
-    listChannelAgents(channel),
-    agentMessages()
-      .find({ sessionId: channel.sessionId, userId: channel.userId })
-      .sort({ index: -1 })
-      .limit(RECENT_POSTS)
-      .project<{ metadata?: unknown }>({ _id: 0, metadata: 1 })
-      .toArray(),
-  ])
+  const [agents, spoke] = await Promise.all([listChannelAgents(channel), recentSpeakers(channel)])
   const members = new Map<string, ChannelFace>()
 
   for (const agent of agents)
@@ -54,7 +69,7 @@ export async function channelMembers(
         provider: agent.provider,
       },
     })
-  for (const id of conversationParticipantIds(channel)) {
+  for (const id of isBotDm(channel) ? [] : conversationParticipantIds(channel)) {
     const person = people.get(id)
 
     if (person)
@@ -65,7 +80,6 @@ export async function channelMembers(
       })
   }
   members.delete(viewerId)
-  const spoke = posts.flatMap((post) => parseMessageMetadata(post.metadata)?.sender.id ?? [])
   const order = new Set([...spoke.filter((id) => members.has(id)), ...members.keys()])
 
   return [...order].flatMap((id) => members.get(id) ?? [])

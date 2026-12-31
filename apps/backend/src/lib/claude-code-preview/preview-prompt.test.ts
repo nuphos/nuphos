@@ -74,13 +74,20 @@ describe('buildPreviewSystemPrompt', () => {
     })
 
     expect(prompt).toContain('## Tool memory budgets')
-    expect(prompt).toContain('the kernel kills one process rather than the whole container')
+    expect(prompt).toContain('share the memory of one machine')
+    // Managed runtime pods are gone (#7675), so no pod limit or env budget is promised.
+    expect(prompt).not.toContain('Managed runtimes')
+    expect(prompt).not.toContain('8 GiB')
+    expect(prompt).not.toContain('GOMEMLIMIT')
     expect(prompt).toContain('## Credential handling')
     expect(prompt).toContain('`~/.aws/credentials`')
     // A throwaway checkout goes with the conversation's home when it is archived (#3939, #4988).
     expect(prompt).toContain('Make a throwaway clone or worktree for this conversation under `~`')
     expect(prompt).toContain(
       'Never `git clone` or `git worktree add` into `/tmp` or any other path outside `~`, into the working directory, or next to a repository in it (`../<name>`)',
+    )
+    expect(prompt).toContain(
+      'Never run either through `local_exec` on the computer this conversation runs on',
     )
     expect(prompt).toContain('## Memory scope')
     expect(prompt).toContain('always pass `scope` explicitly')

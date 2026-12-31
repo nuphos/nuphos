@@ -5,7 +5,7 @@ import WidgetKit
 
 /// What the Bot widgets show (#5803). The app writes it to the App Group, a push
 /// patches the one Bot it is about, and a widget reload lists the Bots itself with the
-/// shared sign-in and shows that instead (`BotWidgetFeed`, #6057), never writing the file. No file means signed out.
+/// shared sign-in and shows that instead (`BotWidgetFeed`, #6057), never writing the file. No file: signed out, or not sharing data.
 struct BotWidgetSnapshot: Codable, Equatable {
     /// Most important first: a question waits on the viewer, then a turn runs, then a reply is unread.
     enum State: String, Codable, Comparable {
@@ -90,10 +90,15 @@ struct BotWidgetSnapshot: Codable, Equatable {
         }
     }
 
-    /// Signing out leaves nothing behind for the widget.
+    /// Signing out, or no longer sharing data, leaves nothing behind for the widget.
     static func clear() {
-        coordinate(.forDeleting) { try? FileManager.default.removeItem(at: $0) }
+        remove()
         reload()
+    }
+
+    /// `clear` without a reload, for a widget that is reloading already.
+    static func remove() {
+        coordinate(.forDeleting) { try? FileManager.default.removeItem(at: $0) }
     }
 
     /// A chat's newest message as the Bot's bubble shows it: the viewer's own is not the Bot speaking.
@@ -102,7 +107,7 @@ struct BotWidgetSnapshot: Codable, Equatable {
     /// Markdown reduced to its first paragraph of plain text.
     static func plain(_ markdown: String) -> String {
         let paragraph = markdown.components(separatedBy: "\n\n").first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? ""
-        let text = (try? AttributedString(markdown: paragraph, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+        let text = (try? AttributedString(markdown: SingleTilde.escaped(paragraph), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             .map { String($0.characters) } ?? paragraph
         return String(text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces).prefix(280))
     }

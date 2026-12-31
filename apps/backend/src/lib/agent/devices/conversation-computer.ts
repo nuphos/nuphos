@@ -52,7 +52,7 @@ export async function usableConversationComputer(
 /**
  * Who among these people cannot use the computer the conversation runs on (or
  * would, on `runtimeId`), and whether `actorId` may give them `use` of it, as
- * its owner or a manager. Undefined when nobody is missing it.
+ * its owner. Undefined when nobody is missing it.
  */
 export async function computerUseGap(
   conversation: ConversationAccessFields,
@@ -68,7 +68,7 @@ export async function computerUseGap(
   if (needing.length === 0) return undefined
   const computer = (await usableConversationComputer(conversation, actorId, deps)) ?? null
   const canGrant =
-    computer !== null && allows(deviceAccess(computer, actorId, conversation.teamId), 'manage')
+    computer !== null && allows(deviceAccess(computer, actorId, conversation.teamId), 'owner')
 
   return { computer, needing, canGrant }
 }

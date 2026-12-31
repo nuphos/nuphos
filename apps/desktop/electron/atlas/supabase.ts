@@ -1,7 +1,4 @@
-import { withShare } from './binding-access'
 import { call } from './client'
-
-import type { BindingShare } from './binding-access'
 
 // A Supabase account connected through Composio-managed OAuth. No token ever
 // comes back from the backend; the view carries the Supabase account it reached.
@@ -25,14 +22,11 @@ export async function listSupabaseIntegrations(teamId: string): Promise<Supabase
   return data.integrations ?? []
 }
 
-export async function startSupabaseOAuth(
-  teamId: string,
-  share?: BindingShare,
-): Promise<SupabaseOAuthStart> {
+export async function startSupabaseOAuth(teamId: string): Promise<SupabaseOAuthStart> {
   return call<SupabaseOAuthStart>(
     'POST',
     `/teams/${teamId}/supabase-integrations/start-oauth`,
-    withShare({}, share),
+    { writeConsent: true },
     { retry: false },
   )
 }

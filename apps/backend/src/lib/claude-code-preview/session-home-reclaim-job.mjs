@@ -31,9 +31,9 @@ const ours = new RegExp(
     '(?:\\.g-([1-9][0-9]*))?(?:\\.[0-9a-f]{64})?)(\\.reclaim-([0-9]+)-.*)?$',
 )
 const homes = path.join(os.homedir(), '.nuphos', 'session-homes')
-let unreadable
+let unreadable, blocked
 const done = (result) => {
-  process.stdout.write(JSON.stringify({ result, unreadable }))
+  process.stdout.write(JSON.stringify({ result, unreadable, blocked }))
   process.exit(0)
 }
 // Only Linux (/proc) and macOS (ps, lsof) can tell a home is in use; elsewhere,
@@ -157,38 +157,73 @@ const endUsers = async (dir, byHome) => {
   if (pids?.length) await new Promise((resolve) => setTimeout(resolve, 200))
   return inUse(dir, byHome)
 }
-const matches = (await fs.readdir(homes).catch(() => []))
+const names = await fs
+  .readdir(homes)
+  .catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))
+const matches = names
   .map((name) => ours.exec(name))
   .filter((match) => match && Number(match[2] ?? 0) <= (epoch ?? 0))
-// A job killed during the rm, or a failed rename back, leaves a home's
-// <home>.reclaim-<ms>-* behind; its next reclaim removes it once nothing uses it.
-// One younger than any job may still belong to a running job, so it waits.
-for (const [name, home, , leftover, ms] of matches) {
-  if (!leftover || !(Date.now() - Number(ms) > 10 * 60_000)) continue
-  const left = path.join(homes, name)
-  if (!(await inUse(left, path.join(homes, home))))
-    await fs.rm(left, { recursive: true, force: true }).catch(() => {})
+// Tools such as Go leave directories read-only, which keeps their files from being removed.
+// Only this user's can be changed; links are not followed.
+const makeWritable = async (dir) => {
+  await fs.chmod(dir, 0o700).catch(() => {})
+  for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => []))
+    if (entry.isDirectory()) await makeWritable(path.join(dir, entry.name))
+}
+// Every removal is tried; a failed one fails the job after the rest are done. What still
+// is not permitted needs another user (files left by sudo): it is reported as blocked,
+// and the home is not reclaimed.
+let failure
+const remove = async (dir) => {
+  const rm = () => fs.rm(dir, { recursive: true, force: true })
+  await rm()
+    .catch(async () => {
+      await makeWritable(dir)
+      await rm()
+    })
+    .catch((err) => {
+      if (err.code === 'EACCES' || err.code === 'EPERM') blocked ??= err.path
+      else failure ??= err
+    })
 }
 const reclaim = async (home) => {
-  if (!(await fs.lstat(home).catch(() => null))) return 'absent'
   if (await (epoch === undefined ? inUse : endUsers)(home, home)) return 'in_use'
   // Set aside first: a session that starts now gets a fresh home, and one that
   // started during the scan is caught by the second scan and keeps this one.
   const aside = home + '.reclaim-' + Date.now() + '-' + randomUUID()
-  // Gone since the check: another backend replica's sweep took it first.
+  // Gone since it was listed: another job took it and may not have removed it yet.
   const moved = await fs.rename(home, aside).then(
     () => true,
     (err) => (err.code === 'ENOENT' ? false : Promise.reject(err)),
   )
-  if (!moved) return 'absent'
+  if (!moved) return 'in_use'
   if (await inUse(aside, home)) {
     await fs.rename(aside, home).catch(() => {})
     return 'in_use'
   }
-  await fs.rm(aside, { recursive: true, force: true })
+  await remove(aside)
   return 'removed'
 }
 const results = []
+// Homes first, so a leftover that cannot be removed never keeps one.
 for (const [name, , , leftover] of matches)
   if (!leftover) results.push(await reclaim(path.join(homes, name)))
-done(results.includes('in_use') ? 'in_use' : results.includes('removed') ? 'removed' : 'absent')
+// <home>.reclaim-<ms>-* is left by a killed or failed removal. One younger than any job may
+// still be a running job's, so it waits; a removal that fails again fails this job.
+for (const [name, home, , leftover, ms] of matches) {
+  if (!leftover) continue
+  const left = path.join(homes, name)
+  const waits =
+    !(Date.now() - Number(ms) > 10 * 60_000) || (await inUse(left, path.join(homes, home)))
+  if (!waits) await remove(left)
+  results.push(waits ? 'in_use' : 'removed')
+}
+if (failure) throw failure
+// `in_use` is what every backend keeps queued, one that predates `blocked` included.
+done(
+  blocked || results.includes('in_use')
+    ? 'in_use'
+    : results.includes('removed')
+      ? 'removed'
+      : 'absent',
+)

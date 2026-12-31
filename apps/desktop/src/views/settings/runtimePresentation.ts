@@ -6,11 +6,12 @@ import type { QuotaTone } from '../../lib/runtimeQuota'
 import type { RuntimeInstance, RuntimeMetricSample } from '../../types/runtime'
 import type { OpenAbRuntimeStatus } from '../../types/team'
 
-export type RuntimeStatusTone = 'online' | 'pending' | 'off' | 'error'
+export type RuntimeStatusTone = 'online' | 'attention' | 'pending' | 'off' | 'error'
 export type RuntimeStatusView = { label: string; tone: RuntimeStatusTone }
 
 export const STATUS_DOT: Record<RuntimeStatusTone, string> = {
   online: 'bg-status-success',
+  attention: 'bg-status-attention',
   pending: 'bg-status-warning',
   off: 'bg-line-control',
   error: 'bg-status-danger',
@@ -27,28 +28,15 @@ export function runtimeStatusView(
       : { label: t('Deleting…'), tone: 'pending' }
   }
   if (instance.status !== 'active') return { label: t('Disabled'), tone: 'off' }
-  if (runtime?.authenticated === false) return { label: t('Sign in required'), tone: 'pending' }
+  if (runtime?.authenticated === false) return { label: t('Sign in required'), tone: 'attention' }
   if (runtime?.credentialRevoked) return { label: t('Connection revoked'), tone: 'error' }
   if (statusError) return { label: t('Status unavailable'), tone: 'error' }
   if (runtime?.online) return { label: t('Online'), tone: 'online' }
-  // Nuphos runs a managed agent, so not answering yet means its pod is still starting.
-  if (runtime?.configured)
-    return instance.kind === 'managed'
-      ? { label: t('Starting…'), tone: 'pending' }
-      : { label: t('Unreachable'), tone: 'error' }
+  if (runtime?.configured) return { label: t('Unreachable'), tone: 'error' }
 
   return runtime
     ? { label: t('Starting…'), tone: 'pending' }
     : { label: t('Connecting…'), tone: 'pending' }
-}
-
-/** `…/nuphos-openab-runtime:0d6d5c8-1@sha256:8324d1…` → `0d6d5c8-1 (8324d13)`. */
-export function imageVersion(image: string): string {
-  const [ref, digest] = image.split('@sha256:')
-  const name = ref?.slice(ref.lastIndexOf('/') + 1) ?? ''
-  const tag = name.includes(':') ? name.slice(name.indexOf(':') + 1) : name
-
-  return digest ? `${tag} (${digest.slice(0, 7)})` : tag
 }
 
 export function formatUptime(totalSeconds: number): string {
@@ -72,11 +60,12 @@ export function reportedSeries<Series extends { key: RuntimeMetricKey }>(
   return series.filter(({ key }) => samples.some((sample) => sample[key] !== null))
 }
 
-/** A draining usage bar is green while healthy, amber when it runs low and red once it is spent. */
-// Data, as every usage meter: green is the running dot's alone.
+/** A draining usage bar is amber when it runs low and red when it is nearly or fully spent. */
+// Data while healthy, as every usage meter: green is the running dot's alone.
 export const QUOTA_FILL_CLASS: Record<QuotaTone, string> = {
   ok: 'bg-data-1',
   warning: 'bg-warning',
+  danger: 'bg-error',
   exhausted: 'bg-error',
 }
 
@@ -84,15 +73,12 @@ export const QUOTA_FILL_CLASS: Record<QuotaTone, string> = {
 export const QUOTA_LABEL_CLASS: Record<QuotaTone, string> = {
   ok: '',
   warning: 'text-warning',
+  danger: 'text-error',
   exhausted: 'text-error',
 }
 
 /** What removing a runtime takes with it, for the confirmation. */
 export function runtimeRemovalDescription(instance: RuntimeInstance): string {
-  if (instance.kind === 'managed')
-    return t(
-      'This permanently deletes the runtime, its disks, workspaces, and sign-in, and stops tasks running on it. Your task history stays in Nuphos. Move any workspace you want to keep to another runtime before removing this one.',
-    )
   const local = instance.local
 
   if (!local)
@@ -105,7 +91,7 @@ export function runtimeRemovalDescription(instance: RuntimeInstance): string {
       'This removes {name} and its settings from {device}. The CLI sign-in on {device} is yours and stays.',
       { name: instance.label, device: local.deviceLabel },
     )
-  if (local.online === false)
+  if (local.online === false && !local.probeError)
     return t(
       '{device} is offline. The runtime leaves this team now, and {device} deletes it and its sign-in the next time it connects.',
       { device: local.deviceLabel },

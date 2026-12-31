@@ -1,5 +1,11 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.nuphosSheetTopInset
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.model.EntityRef
 import ai.nuphos.android.model.ResolvedEntity
@@ -38,7 +44,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +76,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 
 // The Nuphos objects a post names (#6602), as iOS draws them: card rows under the post, chips
 // in its text, and the marks both wear.
@@ -347,59 +353,60 @@ private fun EntityChip(entity: ResolvedEntity?, words: String, onLink: () -> Uni
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EntitySheetFrame(title: String, onDismiss: () -> Unit, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background,
-        dragHandle = {
-            Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
-        },
+        dragHandle = null,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
-                Text(title, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-                TextButton(onClick = onDismiss, Modifier.align(Alignment.CenterEnd).testTag("entity.sheet.done")) {
-                    Text(stringResource(R.string.done), style = IosText.headline)
-                }
-            }
+        ai.nuphos.android.ui.components.NuphosSheetTopBar(header = {
+
+            NuphosSheetHeader(title, actions = {
+                NuphosSheetTextAction(stringResource(R.string.done), ai.nuphos.android.ui.components.rememberAnimatedDismiss(onDismiss), Modifier.testTag("entity.sheet.done"), emphasized = true)
+            })
+}) {
+Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).nuphosSheetTopInset().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Column(content = content)
             footer?.invoke()
         }
+}
     }
 }
 
 /**
- * A to-do or Inbox card opened over the chat. An Inbox card still open is answered here; any
- * other shows as it is now.
+ * A to-do or Inbox card opened over the chat or an Inbox question. An Inbox card still open is
+ * answered here, through [inbox] when the Inbox opened it; any other shows as it is now.
  */
 @Composable
-internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, onOpenTask: (String) -> Unit, onDismiss: () -> Unit) {
-    val questions = remember(token, teamId) { OpenQuestions(OpenQuestions.Api(token, teamId)) }
-    val scope = rememberCoroutineScope()
+internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, onOpenTask: (String) -> Unit, onLink: (String) -> Unit, inbox: Pair<OpenQuestions, CoroutineScope>? = null, onDismiss: () -> Unit) {
+    val questions = inbox?.first ?: remember(token, teamId) { OpenQuestions(OpenQuestions.Api(token, teamId)) }
+    // The Inbox's own scope outlives the sheet, so a refused answer still comes back with why.
+    val scope = inbox?.second ?: rememberCoroutineScope()
+    val inInbox = inbox != null
     val connect = rememberQuestionConnect(questions) { true }
     val session = entity.sessionId
     val question = questions.list.firstOrNull { it.sessionId == session && it.request.id == entity.ref.id }
     LaunchedEffect(entity) {
         if (entity.ref.kind != EntityRef.Kind.decision || entity.status != "pending" || session == null) return@LaunchedEffect
-        questions.refresh { rows -> BotQuestions.open(rows.filter { it.sessionId == session }) }
+        // The Inbox's list keeps every question; a sheet's own reads only this Task's.
+        if (inInbox) questions.refresh() else questions.refresh { rows -> BotQuestions.open(rows.filter { it.sessionId == session }) }
     }
     val title = stringResource(if (entity.ref.kind == EntityRef.Kind.todo) R.string.entity_todo else R.string.entity_inbox)
     EntitySheetFrame(title, onDismiss, footer = session?.let { id ->
         {
-            TextButton(onClick = { onDismiss(); onOpenTask(id) }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("entity.openTask")) {
-                Text(stringResource(R.string.entity_open_task), style = IosText.body)
-            }
+            NuphosButton(text = stringResource(R.string.entity_open_task), onClick = { onDismiss(); onOpenTask(id) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("entity.openTask"))
         }
     }) {
         if (question != null) {
             BotQuestionCard(
                 question, showsFrom = false,
                 onOpen = { onDismiss(); onOpenTask(question.sessionId) },
-                onAnswer = { questions.answer(question, it, scope); onDismiss() },
-                onForm = { questions.answer(question, it, scope); onDismiss() },
+                onAnswer = { questions.answer(question, it, scope, inInbox); onDismiss() },
+                onForm = { questions.answer(question, it, scope, inInbox); onDismiss() },
                 failure = questions.failures[question.id],
                 onConnect = { connect(question) },
                 onDismiss = { reason -> questions.dismiss(question, reason, scope); onDismiss() },
+                onLink = onLink,
             )
         } else {
             Box(Modifier.fillMaxWidth().clip(NuphosRadius.card).background(IosColor.raised).border(1.dp, IosColor.separator, NuphosRadius.card)) {

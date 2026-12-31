@@ -158,6 +158,8 @@ and reads these keys from yours:
 | `ATLAS_REDIS_URL` | When `redis.urlSecret.name` points at this Secret. |
 | `RUNTIME_JOIN_TOKEN` | Optional. The runtime's join token. |
 | `GEMINI_API_KEY` | Optional. Without it, live voice calls are off. |
+| `OPENAI_API_KEY` | Optional. Without it, voice input in the mobile apps is off. |
+| `WEBRTC_TURN_SECRET` | Optional. The TURN relay's shared secret (coturn's `static-auth-secret`), with `webrtc.turnUrls`. |
 | `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET`, `OIDC_CLIENT_SECRET` | Optional. See [Sign-in and email](#sign-in-and-email). |
 
 If a secrets manager owns these values, render an `ExternalSecret` or a similar
@@ -384,7 +386,7 @@ installation**.
 | Callback URL | `https://api.example.com/github-app/setup` and `https://api.example.com/personal-credentials/github/callback` |
 | Setup URL | `https://api.example.com/github-app/setup` |
 | Webhook URL | `https://api.example.com/github-app/webhook` |
-| Webhook events | **Pull request**, **Pull request review**, **Issue comment**, **Check suite** and **Status**. Installation events are always sent. |
+| Webhook events | **Pull request**, **Pull request review**, **Issues**, **Issue comment**, **Check suite** and **Status**. Installation events are always sent. |
 
 Grant the repository permissions your agents need, such as **Contents**,
 **Pull requests** and **Issues**. Nuphos uses whatever the installation allows.
@@ -509,7 +511,7 @@ Each needs an OAuth app at the provider and four variables:
 | --- | --- | --- | --- |
 | Jira | An Atlassian OAuth 2.0 (3LO) app | `https://api.example.com/jira-app/setup` | `read:jira-work`, `write:jira-work`, `read:jira-user`, `offline_access` |
 | Asana | An Asana OAuth app | `https://api.example.com/asana-app/setup` | `default` |
-| Sentry | A Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read` |
+| Sentry | A Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read`; also `event:write`, `project:releases`, `alerts:read`, `alerts:write` so Administrators can enable [write scopes](/connectors/sentry#scopes-and-blast-radius) |
 
 ### Lark and Feishu
 
@@ -547,14 +549,26 @@ every key and its fallback.
 
 ### Microsoft 365, Figma, Trello and others through Composio
 
-Outlook, Outlook Calendar, OneDrive, Microsoft Teams, Figma, Trello, Supabase,
-Vercel and Canva connect through [Composio](https://composio.dev). There is no
+Outlook, Outlook Calendar, OneDrive, Microsoft Teams, Figma, Trello, Supabase
+and Canva connect through [Composio](https://composio.dev). There is no
 Microsoft app to create.
 
 | Variable | Needed | Value |
 | --- | --- | --- |
 | `NUPHOS_COMPOSIO_API_KEY` | Yes | Your Composio API key. It turns all of these connectors on. |
 | `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | For triggers | The `whsec_...` secret Composio shows for a webhook sent to `https://api.example.com/webhooks/composio` |
+
+### Vercel
+
+Vercel connects through your own Vercel integration. Create it in the Vercel
+Integrations Console with the Redirect URL `https://api.example.com/vercel-app/setup`
+and keep its **Access Tokens** setting on.
+
+| Variable | Needed | Value |
+| --- | --- | --- |
+| `VERCEL_CLIENT_ID` | Yes | The integration's client ID |
+| `VERCEL_CLIENT_SECRET` | Yes | The integration's client secret |
+| `VERCEL_INTEGRATION_SLUG` | Yes | The slug in `vercel.com/integrations/<slug>` |
 
 ### Meetings
 
@@ -585,6 +599,10 @@ These are the settings you're most likely to change. Each one is documented in
 | `voice.geminiApiKey` | none | The Gemini API key for live voice calls. Without it, live voice calls are off. With `secrets.existingSecret`, put `GEMINI_API_KEY` there instead. |
 | `voice.monthlyMinutes` | none, no limit | The voice minutes each team may use per month. See [Voice minutes](/billing#voice-minutes). |
 | `voice.openaiApiKey` | none | The OpenAI API key for voice input in the mobile apps. Without it, voice input is off. With `secrets.existingSecret`, put `OPENAI_API_KEY` there instead. |
+| `webrtc.stunUrls` | `[]` | STUN servers, such as `stun:turn.example.com:3478`. With these or a TURN relay, desktops connect to their viewers peer to peer over WebRTC, and stay on the WebSocket stream when it cannot connect. |
+| `webrtc.turnUrls` | `[]` | TURN relay addresses, such as `turn:turn.example.com:3478?transport=udp`. The chart runs no relay: run coturn on a host your viewers and computers can reach. |
+| `webrtc.turnSecret` | none | The relay's shared secret (coturn's `static-auth-secret`). With `secrets.existingSecret`, put `WEBRTC_TURN_SECRET` there instead. |
+| `webrtc.turnTtlSeconds` | `600` | How long the TURN credential the backend gives each stream lasts |
 
 ### Data services
 
@@ -746,9 +764,10 @@ Back up these, in order of importance:
   your own MongoDB, use its backups.
 
 - **The chart's Secret** (`nuphos-secrets`, or your `existingSecret`) and your
-  connectors Secret. Without the JWT secret everyone must sign in again, and
-  without the encryption keys every connector must be connected again. Keep a
-  copy somewhere safe outside the cluster.
+  connectors Secret. Without the JWT secret, MCP clients must be authorized
+  again and any email sign-in code still waiting stops working (signed-in
+  sessions are unaffected), and without the encryption keys every connector must
+  be connected again. Keep a copy somewhere safe outside the cluster.
 - **File storage.** Copy the buckets with any S3 tool, or snapshot the RustFS
   volume.
 - **Valkey** needs no backup for schedules: the backend recreates them when it

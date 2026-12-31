@@ -78,7 +78,7 @@ final class TeamMembersUITests: XCTestCase {
         app.buttons["leave-team"].tap()
         app.buttons.matching(identifier: "Leave team").allElementsBoundByIndex.last?.tap()
         let bar = app.navigationBars["Team members"]
-        let close = bar.buttons["Done"]
+        let close = bar.buttons["Close"]
         XCTAssertTrue(close.waitForExistence(timeout: 2))
         XCTAssertFalse(close.isEnabled, "Closing early would reload teams before the leave request finishes")
         bar.swipeDown()
@@ -95,7 +95,7 @@ final class TeamMembersUITests: XCTestCase {
         app.buttons.matching(identifier: "Leave team").allElementsBoundByIndex.last?.tap()
         XCTAssertTrue(app.staticTexts["You're the only administrator. Make someone else an administrator first."].waitForExistence(timeout: 5))
         let bar = app.navigationBars["Team members"]
-        bar.buttons["Done"].tap()
+        bar.buttons["Close"].tap()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 3))
     }
 
@@ -188,15 +188,17 @@ final class TeamMembersUITests: XCTestCase {
         }
     }
 
-    /// Opens the members from the switcher.
+    /// Opens the members from Account's Team section.
     private func launch() {
         try? write()
         app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-preview-home", "-preview-no-push", "-page", "chats"] + (XCUIDevice.shared.appearance == .dark ? ["-AppleInterfaceStyle", "Dark"] : [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
-        XCTAssertTrue(app.buttons["Switch team"].waitForExistence(timeout: 10))
-        app.buttons["Switch team"].tap()
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 10))
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["team-current"].waitForExistence(timeout: 5))
+        app.buttons["team-current"].tap()
         XCTAssertTrue(app.buttons["team-members"].waitForExistence(timeout: 5))
         app.buttons["team-members"].tap()
         XCTAssertTrue(app.staticTexts["Bruce Wayne (you)"].waitForExistence(timeout: 5), "The members are not listed")

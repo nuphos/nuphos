@@ -127,6 +127,8 @@ kubectl -n nuphos create secret generic nuphos-mongo \
 | `ATLAS_REDIS_URL` | 當 `redis.urlSecret.name` 指向這個 Secret 時需要。 |
 | `RUNTIME_JOIN_TOKEN` | 選用。執行環境的加入權杖。 |
 | `GEMINI_API_KEY` | 選用。沒有它時，即時語音通話會關閉。 |
+| `OPENAI_API_KEY` | 選用。沒有它時，行動版 App 的語音輸入會關閉。 |
+| `WEBRTC_TURN_SECRET` | 選用。TURN 中繼的共用密鑰（coturn 的 `static-auth-secret`），搭配 `webrtc.turnUrls` 使用。 |
 | `RESEND_API_KEY`、`GOOGLE_OAUTH_CLIENT_SECRET`、`OIDC_CLIENT_SECRET` | 選用。請見[登入與電子郵件](#登入與電子郵件)。 |
 
 如果這些值由機密管理工具負責，請透過 `extraObjects`，隨 release 一起產生 `ExternalSecret` 或類似的物件。
@@ -304,7 +306,7 @@ kubectl -n nuphos create secret generic nuphos-connectors \
 | Callback URL | `https://api.example.com/github-app/setup` 與 `https://api.example.com/personal-credentials/github/callback` |
 | Setup URL | `https://api.example.com/github-app/setup` |
 | Webhook URL | `https://api.example.com/github-app/webhook` |
-| Webhook events | **Pull request**、**Pull request review**、**Issue comment**、**Check suite** 與 **Status**。Installation 事件一律會傳送。 |
+| Webhook events | **Pull request**、**Pull request review**、**Issues**、**Issue comment**、**Check suite** 與 **Status**。Installation 事件一律會傳送。 |
 
 授予 Agent 需要的儲存庫權限，例如 **Contents**、**Pull requests** 與 **Issues**。Nuphos 會使用該安裝所允許的一切。Review、留言與 CI 事件會喚醒連結到 pull request 的任務，其中後兩者需要 **Checks** 與 **Commit statuses** 的讀取權限。
 
@@ -410,7 +412,7 @@ Nuphos 會要求 `read,write` scopes。
 | --- | --- | --- | --- |
 | Jira | 一個 Atlassian OAuth 2.0 (3LO) App | `https://api.example.com/jira-app/setup` | `read:jira-work`, `write:jira-work`, `read:jira-user`, `offline_access` |
 | Asana | 一個 Asana OAuth App | `https://api.example.com/asana-app/setup` | `default` |
-| Sentry | 一個 Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read` |
+| Sentry | 一個 Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read`；若要讓管理員能啟用[寫入範圍](/zh-Hant/connectors/sentry#權限範圍與影響邊界)，另加 `event:write`, `project:releases`, `alerts:read`, `alerts:write` |
 
 ### Lark 與飛書
 
@@ -437,12 +439,22 @@ Notion，以及使用者透過貼上權杖來連接的雲端帳號（例如 Lino
 
 ### 透過 Composio 連接 Microsoft 365、Figma、Trello 等服務
 
-Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supabase、Vercel 與 Canva 透過 [Composio](https://composio.dev) 連接。不需要建立 Microsoft App。
+Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supabase 與 Canva 透過 [Composio](https://composio.dev) 連接。不需要建立 Microsoft App。
 
 | 變數 | 是否需要 | 值 |
 | --- | --- | --- |
 | `NUPHOS_COMPOSIO_API_KEY` | 是 | 你的 Composio API 金鑰。它會開啟以上所有連接器。 |
 | `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | 使用觸發條件時 | Composio 為傳送到 `https://api.example.com/webhooks/composio` 之 Webhook 顯示的 `whsec_...` secret |
+
+### Vercel
+
+Vercel 透過你自己的 Vercel 整合連接。請在 Vercel Integrations Console 建立整合，Redirect URL 設為 `https://api.example.com/vercel-app/setup`，並讓它的 **Access Tokens** 設定保持開啟。
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `VERCEL_CLIENT_ID` | 是 | 整合的 client ID |
+| `VERCEL_CLIENT_SECRET` | 是 | 整合的 client secret |
+| `VERCEL_INTEGRATION_SLUG` | 是 | `vercel.com/integrations/<slug>` 中的 slug |
 
 ### 會議
 
@@ -470,6 +482,10 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `voice.geminiApiKey` | 無 | 即時語音通話使用的 Gemini API 金鑰。沒有它時，即時語音通話會關閉。使用 `secrets.existingSecret` 時，請改把 `GEMINI_API_KEY` 放在那裡。 |
 | `voice.monthlyMinutes` | 無，不設上限 | 每個團隊每月可使用的語音分鐘數。請見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。 |
 | `voice.openaiApiKey` | 無 | 行動版 App 語音輸入使用的 OpenAI API 金鑰。沒有它時，語音輸入會關閉。使用 `secrets.existingSecret` 時，請改把 `OPENAI_API_KEY` 放在那裡。 |
+| `webrtc.stunUrls` | `[]` | STUN 伺服器，例如 `stun:turn.example.com:3478`。設定了它或 TURN 中繼時，桌面會透過 WebRTC 與觀看者點對點連線；連不上時則留在 WebSocket 串流。 |
+| `webrtc.turnUrls` | `[]` | TURN 中繼位址，例如 `turn:turn.example.com:3478?transport=udp`。這個 chart 不會執行中繼：請在觀看者和電腦都連得到的主機上執行 coturn。 |
+| `webrtc.turnSecret` | 無 | 中繼的共用密鑰（coturn 的 `static-auth-secret`）。使用 `secrets.existingSecret` 時，請改把 `WEBRTC_TURN_SECRET` 放在那裡。 |
+| `webrtc.turnTtlSeconds` | `600` | 後端發給每個串流的 TURN 憑證有效多久 |
 
 ### 資料服務
 
@@ -595,7 +611,7 @@ Chart 0.6.0 讓 Redis 在每種設定下只有一個入口：內建的 Valkey，
 
   以同樣方式用 `mongorestore --archive --gzip --drop` 還原。使用你自己的 MongoDB 時，請使用它的備份機制。
 
-- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的連接器 Secret。沒有 JWT secret，所有人都必須重新登入；沒有加密金鑰，每個連接器都必須重新連接。請在叢集外的安全地方保留一份副本。
+- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的連接器 Secret。沒有 JWT secret，MCP 用戶端必須重新授權，尚未使用的電子郵件登入代碼也會失效（已登入的工作階段不受影響）；沒有加密金鑰，每個連接器都必須重新連接。請在叢集外的安全地方保留一份副本。
 - **檔案儲存空間。** 用任何 S3 工具複製 bucket，或為 RustFS 磁碟區建立快照。
 - **Valkey** 不需要為排程備份：後端啟動時會重新建立排程。仍在其佇列中等待的工作（例如尚未傳送到任務的 GitHub 事件）會隨之遺失。它的磁碟區會在重新啟動之間保留這些工作。
 

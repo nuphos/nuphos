@@ -1,13 +1,13 @@
 // An end-to-end encrypted team's conversations keep no first message, get no title made from
-// one, and keep a title only as ciphertext (nuphos/nuphos#7147). Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing
-// at the same server.
+// one, and keep a title or a Bot's name only as ciphertext (nuphos/nuphos#7147, #7148). Runs when
+// TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 
-import { renameConversation, updateConversationTitle } from './maintenance'
+import { renameConversation, updateBotSelf, updateConversationTitle } from './maintenance'
 import { agentConversations } from './shared'
 import { syncConversationTranscriptUnlocked } from './transcript'
 
@@ -15,7 +15,10 @@ const PLAIN = new ObjectId()
 const ENCRYPTED = new ObjectId()
 const USER = new ObjectId().toHexString()
 const FIRST = 'Rotate the staging database password tonight'
-const SEALED = `e2e1.1.${'c2VhbGVk'.repeat(8)}`
+const BARE = `e2e1.1.${'c2VhbGVk'.repeat(8)}`
+const SEALED = `sealed-for:name:${BARE}`
+// As long as 120 characters of Chinese come out.
+const LONG = `sealed-for:name:e2e1.1.${'c2VhbGVk'.repeat(67)}`
 
 const sync = (teamId: ObjectId, title = '') =>
   syncConversationTranscriptUnlocked({
@@ -81,8 +84,28 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('titles in an encrypted team', ()
     await expect(renameConversation(sessionId, USER, teamId, 'Rotate it')).rejects.toThrow(
       'Titles in an end-to-end encrypted team are encrypted',
     )
-    expect(await renameConversation(sessionId, USER, teamId, `${SEALED}Zw`)).toBe(true)
-    expect((await stored(ENCRYPTED))?.title).toBe(`${SEALED}Zw`)
+    // An envelope that does not say it is a name opens for no reader that meets it elsewhere.
+    await expect(renameConversation(sessionId, USER, teamId, BARE)).rejects.toThrow('encrypted')
+    expect(await renameConversation(sessionId, USER, teamId, LONG)).toBe(true)
+    expect((await stored(ENCRYPTED))?.title).toBe(LONG)
+    expect(await renameConversation(sessionId, USER, teamId, 'x'.repeat(121))).toBe(false)
+  })
+
+  test('a Bot names itself only with a sealed name', async () => {
+    const sessionId = 'titles-bot'
+    const teamId = ENCRYPTED.toHexString()
+    const bot = { sessionId, userId: USER, teamId, title: SEALED, avatar: '07-ada' }
+
+    await agentConversations().insertOne(bot as never)
+    await expect(updateBotSelf(sessionId, USER, teamId, { title: 'Olive' })).rejects.toThrow(
+      'Titles in an end-to-end encrypted team are encrypted',
+    )
+    expect((await agentConversations().findOne({ sessionId }))?.title).toBe(SEALED)
+    expect(await updateBotSelf(sessionId, USER, teamId, { title: LONG })).toEqual({ title: LONG })
+    expect((await agentConversations().findOne({ sessionId }))?.title).toBe(LONG)
+    expect(await updateBotSelf(sessionId, USER, teamId, { instructions: 'Be brief.' })).toEqual({
+      instructions: 'Be brief.',
+    })
   })
 
   test('an agent naming a conversation from before encryption keeps it unnamed', async () => {

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   boxAgentName,
   diskMeterHint,
+  quotaChoices,
   selectorBoxes,
   selectorMetrics,
   sharedBoxOwner,
@@ -25,7 +26,7 @@ function agent(
     provider: 'claude-code',
     label: id,
     status: 'active',
-    kind: deviceId ? 'local' : 'managed',
+    kind: deviceId ? 'local' : 'external',
     createdAt: '2026-10-22T00:00:00Z',
     ...(deviceId && {
       local: { ownerUserId: 'u1', deviceId, deviceLabel: `${deviceId} label`, signedIn: true },
@@ -51,7 +52,7 @@ function device(deviceId: string, extra: Partial<AgentDevice> = {}): AgentDevice
   }
 }
 
-test('agents group by device id in first-seen order; Cloud agents share one group', () => {
+test('agents group by device id in first-seen order; an agent without a device gets its own group', () => {
   const groups = selectorBoxes(
     [agent('a', 'm5'), agent('cloud-1'), agent('b', 'box'), agent('c', 'm5'), agent('cloud-2')],
     [device('box', { box: { provider: 'instabox', state: 'running' } })],
@@ -61,8 +62,9 @@ test('agents group by device id in first-seen order; Cloud agents share one grou
     groups.map((group) => [group.id, group.label, group.agents.map((item) => item.id)]),
     [
       ['device:m5', 'm5 label', ['a', 'c']],
-      ['cloud', 'Cloud', ['cloud-1', 'cloud-2']],
+      ['runtime:cloud-1', 'cloud-1', ['cloud-1']],
       ['device:box', 'box device', ['b']],
+      ['runtime:cloud-2', 'cloud-2', ['cloud-2']],
     ],
   )
 })
@@ -102,7 +104,8 @@ test('runtimes group per computer in listed order; an offline computer is one ro
     [
       ['device:box', null, ['signed-out', 'ready']],
       ['device:pc', null, ['only-signed-out']],
-      ['cloud', null, ['cloud-ok', 'cloud-out']],
+      ['runtime:cloud-ok', null, ['cloud-ok']],
+      ['runtime:cloud-out', null, ['cloud-out']],
       ['device:mac', 'Offline', ['away']],
       ['device:old', 'Offline', ['away-signed-out']],
     ],
@@ -113,17 +116,73 @@ test('runtimes group per computer in listed order; an offline computer is one ro
     listed.map((item) => item.id),
     signIn.map((item) => item.id),
   ]
-  const [box, pc, cloud] = groups.map((group) => group.agents)
+  const [box, pc, , cloudOut] = groups.map((group) => group.agents)
 
   // Only runnable agents are listed; the signed-out ones wait behind one sign-in entry.
   assert.deepEqual(ids(signInChoices(box ?? [])), [['ready'], ['signed-out']])
   assert.deepEqual(ids(signInChoices(pc ?? [])), [[], ['only-signed-out']])
-  assert.deepEqual(ids(signInChoices(cloud ?? [], quotas)), [['cloud-ok'], ['cloud-out']])
+  assert.deepEqual(ids(signInChoices(cloudOut ?? [], quotas)), [[], ['cloud-out']])
   // The selected agent stays listed even when signed out, so its check shows.
   assert.deepEqual(ids(signInChoices(box ?? [], quotas, 'signed-out')), [
     ['signed-out', 'ready'],
     [],
   ])
+})
+
+/** A Claude Code runtime's usage: its 5-hour and weekly windows, and an Opus one if given. */
+const usage = (
+  id: string,
+  session: number,
+  week: number,
+  opus?: number,
+): [string, RuntimeQuota] => [
+  id,
+  {
+    runtimeId: id,
+    provider: 'claude-code',
+    fetchedAt: '2026-10-22T00:00:00Z',
+    available: true,
+    windows: [
+      { id: 'five_hour', label: '5-hour', usedPercent: session, resetsAt: null },
+      { id: 'seven_day', label: 'Weekly', usedPercent: week, resetsAt: null },
+      ...(opus === undefined
+        ? []
+        : [{ id: 'seven_day_opus', label: 'Weekly · Opus', usedPercent: opus, resetsAt: null }]),
+    ],
+  },
+]
+
+test('runtimes run by the share left in the window their row shows; used-up ones go to their own group', () => {
+  const quotas = new Map([
+    // 18% left in its week; its Opus window, kept for the tooltip, does not count.
+    usage('claude', 0, 82, 88),
+    usage('codex', 38, 100),
+    usage('dsh', 10, 25),
+    usage('grok', 45, 20),
+    usage('agy', 100, 15),
+  ])
+  const agents = ['none', 'claude', 'codex', 'dsh', 'grok', 'agy'].map((id) => agent(id, 'box'))
+  const ids = ({ listed, outOfQuota }: ReturnType<typeof quotaChoices>) => [
+    listed.map((item) => item.id),
+    outOfQuota.map((item) => item.id),
+  ]
+
+  // Most left first, no usage after the ranked ones, the used-up ones behind one entry.
+  assert.deepEqual(ids(quotaChoices(agents, quotas)), [
+    ['dsh', 'grok', 'claude', 'none'],
+    ['codex', 'agy'],
+  ])
+  // The selected agent stays first and listed, used up or not.
+  assert.deepEqual(ids(quotaChoices(agents, quotas, 'codex')), [
+    ['codex', 'dsh', 'grok', 'claude', 'none'],
+    ['agy'],
+  ])
+  assert.deepEqual(ids(quotaChoices(agents, quotas, 'claude')), [
+    ['claude', 'dsh', 'grok', 'none'],
+    ['codex', 'agy'],
+  ])
+  // Without usage the connection order holds and nothing is used up.
+  assert.deepEqual(ids(quotaChoices(agents)), [agents.map((item) => item.id), []])
 })
 
 test('metrics are a live, sane reading or nothing', () => {
@@ -195,7 +254,7 @@ test('inside its computer a runtime shows its own name, or its provider', () => 
   )
 })
 
-test('shared-host disclosure follows use grants, without warning owners or managers', async () => {
+test('shared-host disclosure follows grants, without warning owners', async () => {
   const { showSharedComputerDisclosure } = await import('./selectorBoxes.ts')
   const agents = [{ local: { shared: { level: 'full' } } }] as unknown as Parameters<
     typeof selectorBoxes
@@ -204,7 +263,7 @@ test('shared-host disclosure follows use grants, without warning owners or manag
   for (const access of ['owner', 'manage', 'use'] as const) {
     assert.equal(
       showSharedComputerDisclosure({ device: device('fixture', { access }), agents }),
-      access === 'use',
+      access !== 'owner',
     )
   }
   assert.equal(showSharedComputerDisclosure({ agents }), true)
@@ -246,7 +305,7 @@ test("a teammate's computer names its owner; the viewer's own, a cloud one and t
   assert.equal(sharedBoxOwner({}, members), null)
 })
 
-test('the disk meter tells someone who cannot free space who can', () => {
+test('the disk meter tells anyone a computer is shared with that it is almost full', () => {
   const shared = (access: AgentDevice['access']) => ({
     label: 'Studio Mac',
     device: device('m5', {
@@ -260,16 +319,16 @@ test('the disk meter tells someone who cannot free space who can', () => {
       },
     }),
   })
-  const members = [{ id: 'u1', email: 'ana@example.com' }] as never
 
-  assert.equal(
-    diskMeterHint(shared('use'), members),
-    'Studio Mac’s disk is almost full (96%). Ask ana@example.com to free space.',
-  )
-  assert.equal(
-    diskMeterHint(shared('use'), null),
-    'Studio Mac’s disk is almost full (96%). Ask the computer’s owner to free space.',
-  )
-  assert.equal(diskMeterHint(shared('manage'), members), 'Studio Mac’s disk is almost full (96%).')
-  assert.equal(diskMeterHint({ label: 'm5', device: device('m5') }, members), null)
+  // #7535: whoever it is shared with may free space, whichever word the backend uses.
+  assert.equal(diskMeterHint(shared('use')), 'Studio Mac’s disk is almost full (96%).')
+  assert.equal(diskMeterHint(shared('manage')), 'Studio Mac’s disk is almost full (96%).')
+  assert.equal(diskMeterHint({ label: 'm5', device: device('m5') }), null)
+})
+
+test('a connected computer whose agents are absent is not grouped as offline', () => {
+  const absent = agent('a', 'mac')
+
+  absent.local = { ...absent.local!, online: false, probeError: 'The agent stopped.' }
+  assert.equal(selectorBoxes([absent], [])[0]?.unavailable, null)
 })

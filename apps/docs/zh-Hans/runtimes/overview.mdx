@@ -18,7 +18,7 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 | **你的笔记本电脑** | 否 | 任何成员 | 试用 Nuphos，以及处理你已打开的代码的任务 |
 | **你自己的服务器** | 是，只要服务器保持开机 | 任何成员 | 在你已有的硬件或云账号上全天候运行 |
 
-这三种都会一起出现在**设置 → 电脑**。你可以从团队菜单的**计算机与运行时**打开，或按 **⌘⇧E**（Windows 和 Linux 为 **Ctrl+Shift+E**）。每台电脑都有一张卡片，列出它的运行环境与状态。
+这三种都会一起出现在**设置 → 电脑**。你可以从头像菜单的**计算机与运行时**打开，或按 **⌘⇧E**（Windows 和 Linux 为 **Ctrl+Shift+E**）。每台电脑都有一张卡片，上面的运行环境按钮会按名称列出每个运行环境，并标出哪些需要处理。
 
 <Frame caption="设置 → 电脑会列出每台电脑、它的状态，以及已安装的运行环境。">
   <img className="block dark:hidden" src="/zh-Hans/images/shots/computers-overview-light.avif" alt="设置 → 电脑页面，显示 Ada's MacBook（离线）、Studio server（运行中…）和 Nuphos 提供的电脑（运行中…）" />
@@ -34,19 +34,27 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 
 | 运行环境 | 登录方式 | 在 Nuphos 提供的电脑上 | 在你自己的电脑上 |
 | --- | --- | --- | --- |
-| **Claude Code** | 你的 Claude 账号，或保险库中的令牌 | 支持 | 支持 |
-| **Codex** | 你的 ChatGPT 账号 | 支持 | 支持 |
-| **OpenCode** | 模型提供商，或使用 OpenCode 的免费模型而无需登录 | 支持 | 支持 |
-| **Grok Build** | 你的 xAI 账号 | 支持 | 支持 |
-| **Antigravity** | 你的 Google 账号 | 支持 | 支持，需 Antigravity CLI 1.5.26 或更新版本 |
+| [**Claude Code**](/zh-Hans/runtimes/claude-code) | Claude 账号、API 密钥、Vault token 或自定义提供商 | 支持 | 支持（`claude`） |
+| [**Codex**](/zh-Hans/runtimes/codex) | ChatGPT 账号、OpenAI API 密钥、Azure OpenAI 或 gateway | 支持 | 支持（`codex` 0.155.0+） |
+| [**Grok Build**](/zh-Hans/runtimes/grok) | xAI 账号 | 支持 | 支持 |
+| [**Antigravity**](/zh-Hans/runtimes/antigravity) | 个人 Google、Workspace／Gemini Enterprise、Gemini API 密钥或 Google Cloud | 支持 | 支持（`agy` 1.5.26+） |
+| [**OpenCode**](/zh-Hans/runtimes/opencode) | 免费模型（免登录）、模型提供商或自定义端点 | 支持 | 支持 |
+| [**Hermes Agent**](/zh-Hans/runtimes/hermes) | 模型提供商（Nous Portal、OpenAI、Anthropic、OpenRouter、Gemini 等） | 支持 | 支持 |
+| [**DeepSeek Harness**](/zh-Hans/runtimes/deepseek-harness) *（预览）* | DeepSeek 账号、DeepSeek API 密钥或 OpenCode Go API 密钥 | 支持 | 支持（Node.js 24.9+） |
+| [**Pi**](/zh-Hans/runtimes/pi) *（预览）* | 模型提供商（API 密钥或 OAuth） | 支持 | 支持（Node.js 22.19+） |
+| [**Cursor**](/zh-Hans/runtimes/cursor) *（预览）* | Cursor 账号 | 支持 | 仅限 macOS 和 Linux |
+| [**CodeBuddy**](/zh-Hans/runtimes/codebuddy) *（预览）* | CodeBuddy 账号 | 支持 | 仅限 macOS 和 Linux |
+| [**MiniMax Code**](/zh-Hans/runtimes/minimax) *（预览）* | MiniMax 账号（国际站或中国区） | 支持 | 仅限 macOS 和 Linux（Node.js 22.19–22.x 或 24–26） |
+| [**GitHub Copilot**](/zh-Hans/runtimes/copilot) *（预览）* | 拥有 Copilot 订阅的 GitHub 账号 | 支持 | 仅限 macOS 和 Linux |
+| [**Oh My Pi**](/zh-Hans/runtimes/omp) *（预览）* | 模型提供商（API 密钥，或 Claude、ChatGPT、GitHub Copilot 账号） | 支持 | 支持 |
 
-电脑也可以运行 **Hermes Agent**，以及预览中的 **DeepSeek Harness**、**Pi**、**Cursor**、**CodeBuddy** 和 **MiniMax Code**。每一个都用各自提供商的账号登录。工具缺失时 Nuphos 会自动安装，但 Cursor、CodeBuddy 和 MiniMax Code 只会安装在 macOS 和 Linux 上，不支持 Windows。想在笔记本电脑上运行其他 Agent 程序，请见[自定义 Agent](/zh-Hans/agent/custom-acp)。
+工具缺失时，Nuphos 会自动安装上述所有内置运行环境。想在电脑上运行其他 Agent 程序（macOS 和 Linux，预览），请见[自定义 ACP](/zh-Hans/agent/custom-acp)。
 
 任务使用的模型与推理强度，在消息输入框中选择。Bot 的运行环境与模型，则在它的 **Bot 详情**中的**运行环境**下设置，只有 Bot 的所有者可以更改。
 
 ## 添加运行环境
 
-你需要在该运行环境的提供商（例如 Claude 或 ChatGPT）有账号。任何人都可以为自己管理的电脑添加运行环境，只有**管理员**可以向 Nuphos 租用电脑。
+你需要在该运行环境的提供商（例如 Claude 或 ChatGPT）有账号。任何人都可以为自己拥有或与自己共享的电脑添加运行环境，只有**管理员**可以向 Nuphos 租用电脑。
 
 <Steps>
   <Step title="打开你的电脑">
@@ -65,7 +73,7 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
   <Step title="登录">
     Nuphos 会打开提供商的登录页面。请批准访问；如果页面要求，再粘贴它显示的代码或网址。登录状态只会保留在那台电脑上。
 
-    对 Claude Code 来说，你也可以改选**使用 Vault 中的 token**。用 `claude setup-token` 创建令牌，保存到你的[保险库](/zh-Hans/security/vault)，再与该电脑共享。运行环境每次启动时都会读取这个令牌。取消共享该项目就会让运行环境退出登录。令牌无法直接读取套餐用量，所以 Nuphos 会发送一条只有一个 token 的消息，并从回复中读取用量。每次读取都是一条真实消息，因此在闲置的账号上可能会开启新的 5 小时用量窗口。
+    对 Claude Code 来说，你也可以改选**使用 Vault 中的 token**，详见 [Claude Code](/zh-Hans/runtimes/claude-code#使用-vault-中的-token)。各运行环境专属的登录选项（API 密钥、gateway 或云平台），请参阅**支持的运行环境**中对应的说明页。
 
   </Step>
   <Step title="开始一个任务">
@@ -75,7 +83,10 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 
 当电脑卡片上的运行环境显示**在线**，就说明成功了。
 
-如果显示**需要登录**，请打开该运行环境的 **⋯** 菜单，选择**重新登录**。如果整台电脑都离线，请确认它已开机，且 Nuphos 正在上面运行。
+如果显示**需要登录**，请打开该运行环境的 **⋯** 菜单，选择**登录**。如果整台电脑都离线，请确认它已开机，且 Nuphos 正在上面运行。
+
+如果显示**不可用**，表示电脑已连接，但上面的 Agent 没有在运行。
+运行时详情和 Trigger 错过运行的通知会说明原因。
 
 ## 与队友共享你的电脑
 
@@ -83,14 +94,13 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 
 <Steps>
   <Step title="打开电脑的访问设置">
-    在**设置 → 电脑**中，打开该电脑卡片的 **⋯** 菜单，选择**管理访问权限…**。
+    在**设置 → 电脑**中，打开该电脑卡片的 **⋯** 菜单，选择**管理访问权限…**。只有电脑的所有者能看到这个选项。
   </Step>
   <Step title="选择谁可以使用">
     打开**此团队所有成员，包括之后加入的成员**即可包含所有人。或者为每个人选择一个级别：
 
     - **无访问权限**：看不到也无法使用这台电脑。
-    - **使用**：他们的 Bot 和任务可以在上面运行。
-    - **管理**：他们还可以添加运行环境、重命名电脑，并与他人共享。只有所有者可以决定谁能管理。
+    - **使用**：他们的 Bot 和任务可以在上面运行。他们也可以在上面运行命令、打开终端、登录或退出登录它的 Agent，以及添加运行环境。只有所有者可以重命名电脑或更改共享对象。
 
   </Step>
   <Step title="保存">
@@ -104,11 +114,13 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
   **使用**权限会共享这台电脑的账号：包括它的文件、登录状态、桌面和进行中的聊天。队友的 Agent 可以访问你在那台电脑上所有登录所能触及的一切。请只与你信任的人共享。
 </Warning>
 
-在**设置 → 电脑**中，你只会看到自己拥有或与你共享的电脑。**移除电脑**（个人笔记本电脑或服务器）和**删除**（Nuphos 提供的电脑，需再确认**删除电脑**）只会出现在该电脑的所有者面前。管理员无法在队友的电脑上运行工作，除非它已与管理员共享（后端 API 允许管理员删除团队向 Nuphos 租用的电脑，但笔记本电脑和服务器只有所有者可以移除）。
+在**设置 → 电脑**中，你只会看到自己拥有或与你共享的电脑。**移除电脑**（个人笔记本电脑或服务器）只会出现在该电脑的所有者面前，**删除**（Nuphos 提供的电脑，需再确认**删除电脑**）则会出现在所有者和管理员面前。
+
+管理员还会看到**团队的电脑**：团队向 Nuphos 租用的每台电脑，以及与团队共享的每台笔记本电脑和服务器，包括已离开成员的。管理员可以删除 Nuphos 提供的电脑，或将笔记本电脑、服务器从团队中移除；移除后，它仍归所有者保留。管理员无法在队友的电脑上运行工作，除非它已与管理员共享。
 
 ## 当运行环境用量耗尽时
 
-每个运行环境都可以指定另一个运行环境，在它用量耗尽、无法连接或某一轮失败时接手。请在**设置 → 电脑**中，该运行环境卡片的**备用**部分设置。这个选择适用于整个团队。电脑的管理者可为该电脑的运行环境设置，其余的由管理员设置。任务的对话记录会说明何时、为何切换。
+每个运行环境都可以指定另一个运行环境，在它用量耗尽、无法连接或某一轮失败时接手。请在**设置 → 电脑**中，该运行环境卡片的**备用**部分设置。这个选择适用于整个团队。与电脑共享的人都可为该电脑的运行环境设置，其余的由管理员设置。任务的对话记录会说明何时、为何切换。
 
 ## Nuphos 为运行环境增加什么
 
@@ -132,7 +144,7 @@ Nuphos 用短时效令牌让每个 Agent 登录，这个令牌只对它自己的
 ## 目前还做不到的事
 
 - 笔记本电脑上的运行环境只有在 Nuphos 桌面版 App 打开且笔记本电脑处于唤醒状态时才会运行。请见[使用你的笔记本电脑](/zh-Hans/runtimes/your-laptop)。
-- Nuphos 不会在 Windows 上安装 Cursor、CodeBuddy 或 MiniMax Code 的 CLI。
+- Nuphos 不会在 Windows 上安装 Cursor、CodeBuddy、MiniMax Code 或 GitHub Copilot 的 CLI。
 - 自托管的 Nuphos 只有在服务器上设置了 `INSTABOX_API_KEY`，或管理员连接了团队自己的 instabox 账号（请见[使用你自己的 instabox 账号](/zh-Hans/connectors/instabox)）时，才能向 Nuphos 租用电脑。否则请改用你自己的服务器，请见[自托管 Nuphos](/zh-Hans/developers/self-host)。
 - 对话记录不是电脑磁盘的备份。删除 Nuphos 提供的电脑时，Nuphos 会删除它的文件。
 

@@ -331,6 +331,68 @@ test('compaction is a step that ends, not reply text', async (t) => {
   assert.equal(updates[3].rawOutput, 'too long')
 })
 
+// What Claude Code 2.1.358 sends when a few large messages fill the context: an
+// attempt that does nothing, then a full compaction or simply the next answer.
+const compaction = (fields) => ({
+  type: 'system',
+  subtype: 'status',
+  session_id: 'test-session',
+  uuid: randomUUID(),
+  ...fields,
+})
+const emptyAttempt = [
+  compaction({ status: 'compacting' }),
+  compaction({ status: null, compact_result: 'failed', compact_error: 'too_few_groups' }),
+]
+const compacted = [
+  compaction({ status: 'compacting' }),
+  compaction({ status: null, compact_result: 'success' }),
+]
+const compactionSteps = (h) =>
+  h.updates
+    .map(({ update }) => update)
+    .filter((u) => u._meta?.contextCompaction)
+    .map((u) => [u.toolCallId, u.title])
+const compactedStep = [
+  [`compaction-${compacted[0].uuid}`, 'Context compacting'],
+  [`compaction-${compacted[0].uuid}`, 'Context compacted'],
+]
+
+test('compaction that falls back to a full summary is one step', async (t) => {
+  const h = harness(t)
+  for (const message of [...emptyAttempt, ...compacted]) await h.emit(message)
+  assert.deepEqual(compactionSteps(h), compactedStep)
+})
+
+test('a compaction attempt that does nothing is no step, in its turn or the next', async (t) => {
+  const h = harness(t)
+  for (const message of [...emptyAttempt, result('original'), idle]) await h.emit(message)
+  await until(() => h.settled.length === 1)
+  assert.deepEqual(compactionSteps(h), [])
+
+  for (const message of compacted) await h.emit(message)
+  assert.deepEqual(compactionSteps(h), compactedStep)
+})
+
+test('a running compaction shows before it ends', async (t) => {
+  const h = harness(t)
+  await h.emit(compacted[0])
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  assert.deepEqual(compactionSteps(h), compactedStep.slice(0, 1))
+  await h.emit(compacted[1])
+  assert.deepEqual(compactionSteps(h), compactedStep)
+})
+
+test('a forced cancel just after a compaction starts still ends the turn', async (t) => {
+  const h = harness(t)
+  h.agent.forceCancelGraceMs = 100
+  h.agent.logger.error = () => {}
+  await h.emit(compacted[0])
+  await h.agent.cancel({ sessionId: 'test-session' })
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  assert.equal(h.settled[0]?.stopReason, 'cancelled')
+})
+
 // Claude Code folds a prompt sent while it runs a turn of its own (a background
 // task finished) into that turn. The result keeps the task-notification origin
 // but names the prompt, so it is the prompt's answer: settle or fail it there.
@@ -367,6 +429,75 @@ test('a prompt folded into a task-notification turn fails there on a usage limit
   assert.equal(h.settled[0].message, `Internal error: ${usageLimit.message.content[0].text}`)
 })
 
+test('an answer that quotes the sign-in prompt is not a sign-out', async (t) => {
+  const h = harness(t)
+  const text = 'The log has no 401 and no `Please run /login`.'
+
+  await h.emit({
+    type: 'assistant',
+    message: {
+      id: 'msg-quote',
+      model: 'claude-sonnet-5-5',
+      role: 'assistant',
+      usage: result().usage,
+      content: [{ type: 'text', text }],
+      stop_reason: 'end_turn',
+    },
+    parent_tool_use_id: null,
+    uuid: randomUUID(),
+    session_id: 'test-session',
+  })
+  await h.emit(result('original', { result: text }))
+  await until(() => h.settled.length === 1)
+  assert.equal(h.settled[0].stopReason, 'end_turn')
+})
+
+test('a signed-out turn still asks the client to sign in', async (t) => {
+  const h = harness(t)
+  const text = 'Not logged in · Please run /login'
+
+  await h.emit({
+    type: 'assistant',
+    error: 'authentication_failed',
+    message: {
+      id: 'msg-login',
+      model: '<synthetic>',
+      role: 'assistant',
+      usage: result().usage,
+      content: [{ type: 'text', text }],
+      stop_reason: 'stop_sequence',
+    },
+    parent_tool_use_id: null,
+    uuid: randomUUID(),
+    session_id: 'test-session',
+  })
+  await h.emit(
+    result('original', {
+      is_error: true,
+      result: text,
+      stop_reason: 'stop_sequence',
+      terminal_reason: 'api_error',
+    }),
+  )
+  await until(() => h.settled.length === 1)
+  assert.equal(h.settled[0].code, -32000)
+})
+
+test('an error result that asks to sign in fails the turn as a sign-out', async (t) => {
+  const h = harness(t)
+
+  await h.emit(
+    result('original', {
+      is_error: true,
+      result: 'Not logged in · Please run /login',
+      stop_reason: 'stop_sequence',
+      terminal_reason: 'api_error',
+    }),
+  )
+  await until(() => h.settled.length === 1)
+  assert.equal(h.settled[0].code, -32000)
+})
+
 test('a prompt folded into a task-notification turn completes with its result', async (t) => {
   const h = harness(t)
 
@@ -384,10 +515,10 @@ async function createdUsageBaseline(t, creationOpts) {
     import.meta.url,
   )
   const instrumented = new URL(`./nuphos-usage-baseline-${process.pid}-${randomUUID()}.js`, target)
-  writeFileSync(
-    instrumented,
-    readFileSync(target, 'utf8').replace('const q = query({', 'const q = globalThis.nuphosQuery({'),
-  )
+  const source = readFileSync(target, 'utf8')
+  const anchor = 'q = query({ prompt: input,'
+  assert.equal(source.split(anchor).length, 2)
+  writeFileSync(instrumented, source.replace(anchor, 'q = globalThis.nuphosQuery({ prompt: input,'))
   const home = mkdtempSync(join(tmpdir(), 'nuphos-usage-baseline-'))
   const previousHome = process.env.HOME
   process.env.HOME = home

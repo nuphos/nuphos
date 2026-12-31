@@ -1,7 +1,7 @@
 import { t } from '../../i18n/index.ts'
 import { agentProvider } from '../../types/runtime.ts'
 
-import { agentName, canManage } from './agentPresentation.ts'
+import { agentName } from './agentPresentation.ts'
 
 import type { RuntimeStatusView } from './runtimePresentation'
 import type { AgentDevice, BoxState, BoxStatus, LocalAgentProvider } from '../../api/device-types'
@@ -104,7 +104,9 @@ export function boxPollMs(devices: AgentDevice[], signingIn: boolean): number {
 const OS_LABEL: Record<string, string> = { darwin: 'macOS', linux: 'Linux', win32: 'Windows' }
 
 /** "macOS · MacBook Pro", "Linux · instabox". */
-export function machineLine(device: AgentDevice): string {
+export function machineLine(
+  device: Pick<AgentDevice, 'platform' | 'model'> & { box?: unknown },
+): string {
   const os = OS_LABEL[device.platform] ?? device.platform
 
   if (device.box) return `${os} · instabox`
@@ -112,7 +114,7 @@ export function machineLine(device: AgentDevice): string {
   return device.model ? `${os} · ${device.model}` : os
 }
 
-/** "Taipei, TW · 1.2.3.4" for a manager; null when the viewer may not see it or it never reported. */
+/** "Taipei, TW · 1.2.3.4" for the owner; null when the viewer may not see it or it never reported. */
 export function seenFrom(device: AgentDevice): string | null {
   if (!device.lastSeen) return null
   const place = [device.lastSeen.city, device.lastSeen.country].filter(Boolean).join(', ')
@@ -120,11 +122,11 @@ export function seenFrom(device: AgentDevice): string | null {
   return [place, device.lastSeen.ip].filter(Boolean).join(' · ')
 }
 
-/** A manager's view of who may use a Box; null for a computer or a viewer who only uses it. */
+/** Who may use a Box, for anyone it is shared with (#7535); null for a computer. */
 export function accessHint(device: AgentDevice): string | null {
   const access = device.box?.access
 
-  if (!access || !canManage(device)) return null
+  if (!access) return null
   if (access.everyone) return t('Everyone')
   if (!access.userIds.length) return t('Private')
 

@@ -1,10 +1,11 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
@@ -64,7 +65,7 @@ fun IncomingShareSheet(nav: NavHostController) {
     var slow by remember(request.id) { mutableStateOf(false) }
     LaunchedEffect(request.id) { delay(SLOW_SHARE_MILLIS); slow = true }
     if (problem == null && !slow) return
-    AlertDialog(
+    NuphosAlertDialog(
         // Back and outside taps keep the share; only Cancel share discards it.
         onDismissRequest = {},
         title = { Text(if (problem == null) stringResource(R.string.composer_preparing_draft) else stringResource(R.string.composer_open_draft_failed)) },
@@ -77,9 +78,9 @@ fun IncomingShareSheet(nav: NavHostController) {
                 team == null && store.teamsPhase == AgentStore.Phase.Failed -> ({ scope.launch { store.loadTeams() } })
                 else -> null
             }
-            if (retry != null) TextButton(onClick = retry) { Text(stringResource(R.string.composer_retry)) }
+            if (retry != null) NuphosTextButton(onClick = retry) { Text(stringResource(R.string.composer_retry)) }
         },
-        dismissButton = { TextButton(onClick = { mailbox.cancel(request.id) }) { Text(stringResource(R.string.composer_cancel_share)) } },
+        dismissButton = { NuphosDialogButton(onClick = { mailbox.cancel(request.id) }) { Text(stringResource(R.string.composer_cancel_share)) } },
     )
 }
 

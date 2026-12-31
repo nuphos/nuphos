@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">Actualiser l’état de la demande</string>
     <string name="profile_close">Fermer</string>
     <string name="profile_devices_title">Appareils connectés</string>
-    <string name="profile_devices_intro">Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas, puis changez votre mot de passe.</string>
+    <string name="profile_devices_intro">Les endroits où votre compte est connecté. Déconnectez tout ce que vous ne reconnaissez pas. Activez ensuite la double authentification si elle est désactivée, et sécurisez l’adresse e-mail ou le compte social que vous utilisez pour vous connecter.</string>
     <string name="profile_devices_sign_in_again_title">Reconnectez-vous pour gérer vos appareils.</string>
     <string name="profile_devices_sign_in_again_body">Cet appareil s’est connecté avant l’existence de la gestion des appareils.</string>
     <string name="profile_sign_out_and_sign_in_again">Se déconnecter et se reconnecter</string>
@@ -81,7 +81,6 @@
     <string name="profile_withdraw_confirm">Retirer</string>
     <string name="profile_group_accounts">Comptes</string>
     <string name="profile_group_app_icon">Icône de l’app</string>
-    <string name="profile_group_privacy">Confidentialité</string>
     <string name="profile_withdraw_action">Retirer le consentement au partage avec l’IA</string>
     <string name="profile_ai_sharing_off">Le partage de données avec l’IA est désactivé. Fermez Compte pour lire l’avis.</string>
     <string name="profile_edit_image_unreadable">Impossible de lire cette image.</string>
@@ -118,13 +117,10 @@
         <item quantity="many">%1$d autres appareils déconnectés.</item>
         <item quantity="other">%1$d autres appareils déconnectés.</item>
     </plurals>
-    <plurals name="profile_two_factor_recovery_codes_left">
-        <item quantity="one">%1$d code de récupération restant</item>
-        <item quantity="many">%1$d codes de récupération restants</item>
-        <item quantity="other">%1$d codes de récupération restants</item>
-    </plurals>
-    <string name="account_danger_zone">Zone de danger</string>
     <string name="account_delete_account">Supprimer le compte</string>
     <string name="profile_usage_data">Envoyer les données d’utilisation</string>
-    <string name="profile_usage_data_help">Ce réglage est enregistré sur cet appareil. Nuphos pour Android n’envoie pas encore de données d’utilisation.</string>
+    <string name="profile_usage_data_help">Ce réglage est enregistré sur cet appareil. Nuphos pour Android n’envoie pas encore de données d’utilisation. La désactivation arrête aussi les analyses d’utilisation de votre compte sur les serveurs Nuphos.</string>
+    <string name="profile_two_factor_status">Statut</string>
+    <string name="profile_two_factor_recovery_codes_label">Codes de récupération restants</string>
+    <string name="profile_edit_photo_footer">Sans photo, vos initiales sont affichées.</string>
 </resources>

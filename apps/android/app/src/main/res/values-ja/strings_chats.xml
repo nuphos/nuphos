@@ -2,8 +2,8 @@
     <string name="chats_question_credentials_and">%1$s と %2$s</string>
     <string name="chats_question_use_own">自分の %1$s を使用</string>
     <string name="chats_question_choose_credentials">認証情報を選択</string>
+    <string name="chats_question_desktop_sign_in">Nuphos Desktop でサインインを完了してください。</string>
     <string name="chats_question_other">その他…</string>
-    <string name="chats_question_reply">返信…</string>
     <string name="chats_question_send_failed">メッセージを送信できませんでした · %1$s</string>
     <string name="chats_show_less">表示を減らす</string>
     <string name="chats_show_more">もっと見る</string>
@@ -61,7 +61,6 @@
     <string name="chats_question_dismiss_reason">理由（任意）</string>
     <string name="chats_empty_bot_body">ここで %1$s と一緒に仕事を進めましょう。手伝ってほしいことを話し、一緒に仕事の進め方を決めましょう。</string>
     <string name="chats_empty_bot_start">まずは %1$s にやりたいことを伝えてみましょう。</string>
-    <string name="chats_bot_computer_offline">%1$s のコンピューターはオフラインです。</string>
     <string name="chats_presence_online">オンライン</string>
     <string name="chats_presence_busy">作業中</string>
     <string name="chats_presence_offline">オフライン</string>
@@ -77,6 +76,7 @@
     <string name="chats_members_add_bot">ボットを追加</string>
     <string name="chats_members_your_bots">あなたのボット</string>
     <string name="chats_members_add_bot_note">ボットを追加すると、ここにいる全員がそのボットと話せます。承認が必要なものは、引き続きボット自身のチャットであなたを待ちます。</string>
+    <string name="chats_bot_owner_note">この Bot のオーナーはこのチャットを見られます。</string>
     <string name="chats_members_you">%1$s（あなた）</string>
     <string name="chats_members_add">%1$s を追加</string>
     <string name="chats_members_leave">チャットから退出</string>

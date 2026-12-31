@@ -43,7 +43,11 @@ const openWebSocket: OpenSocket = (url, on) => {
   ws.binaryType = 'arraybuffer'
   ws.onopen = () => on.open()
   ws.onmessage = ({ data }: MessageEvent<string | ArrayBuffer>) => on.message(data)
-  ws.onclose = () => on.close()
+  // Google closes a refused call with a code (1008: rejected model or token). The URL holds the token, so only code and reason are logged.
+  ws.onclose = ({ code, reason }: CloseEvent) => {
+    console.warn('[live-voice] socket closed', { code, reason })
+    on.close()
+  }
 
   return ws
 }

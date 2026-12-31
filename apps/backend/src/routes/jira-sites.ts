@@ -2,8 +2,9 @@ import crypto from 'node:crypto'
 
 import { Hono } from 'hono'
 
+import { visibleBindings } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import {
   buildAuthorizeUrl,
   getAccessTokenWithExpiry,
@@ -22,11 +23,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { jiraPendingOAuth, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables, JiraSiteVariables } from '@/middleware/auth'
 import type { JiraSiteBinding } from '@/models'
 
-export const jiraSitesRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/jira-sites',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // read:jira-work/write:jira-work cover reading + creating/updating issues and
 // comments; read:jira-user resolves assignees; offline_access yields the
@@ -47,16 +52,16 @@ export function publicView(b: JiraSiteBinding) {
   }
 }
 
-jiraSitesRoutes.get('/', async (c) => {
+router.handle('teams.jiraSites.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne({ _id: teamId }, { projection: { jiraSites: 1 } })
 
   return c.json({
-    sites: (doc?.jiraSites ?? []).map(publicView),
+    sites: visibleBindings(doc?.jiraSites, c.get('userId')).map(publicView),
   })
 })
 
-jiraSitesRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
+router.handle('teams.jiraSites.startOauth.create', requireTeamRole('ADMINISTRATOR'), async (c) => {
   if (!isJiraConfigured()) {
     throw new AppError(
       503,
@@ -99,7 +104,7 @@ jiraSitesRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c)
   })
 })
 
-jiraSitesRoutes.delete('/start-oauth/:state', requireTeamRole('ADMINISTRATOR'), async (c) => {
+router.handle('teams.jiraSites.startOauth.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
   // Allow the desktop to cancel a pending grant if the user closes the dialog
   // before authorising in the browser. Idempotent.
   const state = c.req.param('state')
@@ -114,17 +119,25 @@ jiraSitesRoutes.delete('/start-oauth/:state', requireTeamRole('ADMINISTRATOR'), 
   return c.body(null, 204)
 })
 
-const bindingScoped = new Hono<{ Variables: JiraSiteVariables }>()
+const bindingRouter = createRouter(
+  '/teams/:teamId/jira-sites/:bindingId',
+  new Hono<{ Variables: JiraSiteVariables }>(),
+)
 
-bindingScoped.use('*', requireJiraSite())
-registerBindingAccessRoutes(bindingScoped, 'jiraSites', (c) => c.get('jiraBinding'))
+bindingRouter.use(requireJiraSite())
+handleBindingAccess(
+  bindingRouter,
+  { get: 'teams.jiraSites.access.list', put: 'teams.jiraSites.access.put' },
+  'jiraSites',
+  (c) => c.get('jiraBinding'),
+)
 
-bindingScoped.get('/', (c) => {
+bindingRouter.handle('teams.jiraSites.get', (c) => {
   return c.json(publicView(c.get('jiraBinding')))
 })
 
-bindingScoped.delete(
-  '/',
+bindingRouter.handle(
+  'teams.jiraSites.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('jiraAccess'),
   async (c) => {
@@ -142,7 +155,7 @@ bindingScoped.delete(
 // sandbox exchanges its NUPHOS_TOKEN for a fresh (auto-refreshed) Atlassian
 // access token + cloudId and calls api.atlassian.com/ex/jira/<cloudId> directly.
 // Gated by the per-binding member allow-list.
-bindingScoped.get('/credentials', requireJiraMemberAccess(), async (c) => {
+bindingRouter.handle('teams.jiraSites.credentials.list', requireJiraMemberAccess(), async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const binding = c.get('jiraBinding')
   const { token, expiresAt } = await getAccessTokenWithExpiry(teamId, binding)
@@ -164,4 +177,6 @@ bindingScoped.get('/credentials', requireJiraMemberAccess(), async (c) => {
   })
 })
 
-jiraSitesRoutes.route('/:bindingId', bindingScoped)
+router.include(bindingRouter)
+
+export const jiraSitesRoutes = router.mount()

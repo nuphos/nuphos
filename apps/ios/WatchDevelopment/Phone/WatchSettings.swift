@@ -52,6 +52,9 @@ struct WatchSettings: View {
             .listRowBackground(Theme.surface)
             }
         }
+        // Draw the page on the app canvas like the other pages, not the grouped-list grey.
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
         // The app accent is near-black (light) and near-white (dark), so a switch left to
         // it reads almost the same on and off. Give these switches a clear on colour.
         .tint(Theme.success)

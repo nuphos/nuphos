@@ -32,7 +32,7 @@
     <string name="profile_deletion_refresh">รีเฟรชสถานะคำขอ</string>
     <string name="profile_close">ปิด</string>
     <string name="profile_devices_title">อุปกรณ์ที่ลงชื่อเข้าใช้</string>
-    <string name="profile_devices_intro">อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก แล้วเปลี่ยนรหัสผ่าน</string>
+    <string name="profile_devices_intro">อุปกรณ์ที่บัญชีของคุณลงชื่อเข้าใช้อยู่ ออกจากระบบอุปกรณ์ที่คุณไม่รู้จัก จากนั้นเปิดการยืนยันตัวตนแบบสองขั้นตอนหากยังปิดอยู่ และรักษาความปลอดภัยของอีเมลหรือบัญชีโซเชียลที่คุณใช้ลงชื่อเข้าใช้</string>
     <string name="profile_devices_sign_in_again_title">ลงชื่อเข้าใช้อีกครั้งเพื่อจัดการอุปกรณ์ของคุณ</string>
     <string name="profile_devices_sign_in_again_body">อุปกรณ์นี้ลงชื่อเข้าใช้ก่อนที่จะมีระบบจัดการอุปกรณ์</string>
     <string name="profile_sign_out_and_sign_in_again">ออกจากระบบแล้วลงชื่อเข้าใช้อีกครั้ง</string>
@@ -81,7 +81,6 @@
     <string name="profile_withdraw_confirm">ถอน</string>
     <string name="profile_group_accounts">บัญชี</string>
     <string name="profile_group_app_icon">ไอคอนแอป</string>
-    <string name="profile_group_privacy">ความเป็นส่วนตัว</string>
     <string name="profile_withdraw_action">ถอนความยินยอมในการแชร์ข้อมูลกับ AI</string>
     <string name="profile_ai_sharing_off">การแชร์ข้อมูลกับ AI ปิดอยู่ ปิดหน้าบัญชีเพื่ออ่านประกาศ</string>
     <string name="profile_edit_image_unreadable">ไม่สามารถอ่านรูปภาพนี้</string>
@@ -116,11 +115,10 @@
     <plurals name="profile_devices_signed_out_others">
         <item quantity="other">ออกจากระบบอุปกรณ์อื่น %1$d เครื่องแล้ว</item>
     </plurals>
-    <plurals name="profile_two_factor_recovery_codes_left">
-        <item quantity="other">เหลือรหัสกู้คืน %1$d รหัส</item>
-    </plurals>
-    <string name="account_danger_zone">โซนอันตราย</string>
     <string name="account_delete_account">ลบบัญชี</string>
     <string name="profile_usage_data">ส่งข้อมูลการใช้งาน</string>
-    <string name="profile_usage_data_help">การตั้งค่านี้บันทึกไว้ในอุปกรณ์เครื่องนี้ Nuphos สำหรับ Android ยังไม่ส่งข้อมูลการใช้งาน</string>
+    <string name="profile_usage_data_help">การตั้งค่านี้บันทึกไว้ในอุปกรณ์เครื่องนี้ Nuphos สำหรับ Android ยังไม่ส่งข้อมูลการใช้งาน เมื่อปิด เซิร์ฟเวอร์ของ Nuphos จะหยุดวิเคราะห์การใช้งานของบัญชีคุณด้วย</string>
+    <string name="profile_two_factor_status">สถานะ</string>
+    <string name="profile_two_factor_recovery_codes_label">รหัสกู้คืนที่เหลือ</string>
+    <string name="profile_edit_photo_footer">หากไม่มีรูปภาพ จะแสดงอักษรย่อชื่อของคุณ</string>
 </resources>

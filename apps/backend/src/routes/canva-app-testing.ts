@@ -12,7 +12,7 @@ import { useModels } from '@/lib/test/doubles/models'
 import { canvaAppRoutes } from './canva-app'
 import { canvaIntegrationsRoutes } from './canva-integrations'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 import type { CanvaIntegrationBinding } from '@/models'
 
 // Shared harness for the Canva route tests: in-memory models and a fake
@@ -194,7 +194,7 @@ export function app() {
 
   outer.onError(errorHandler)
   outer.use('/canva-integrations/*', async (c, next) => {
-    c.set('teamId', TEAM.toHexString())
+    c.set('teamId', TEAM.toHexString() as VerifiedTeamId)
     c.set('userId', MEMBER)
     c.set('teamRole', s.role)
     await next()

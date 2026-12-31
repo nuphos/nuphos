@@ -19,6 +19,8 @@ export type LocalAgentState = {
   available: boolean
   /** This computer lists it; one that is not is only read, for its own sign-in. */
   adopted: boolean
+  /** Not listed, and the computer's own CLI has a sign-in it can be listed with. */
+  adoptable?: true
   /** Its owner can use it from Nuphos right now. */
   online: boolean
   /** Why it cannot come online on its own; absent while it is on its way. */
@@ -131,6 +133,8 @@ export type LocalRuntimeControllerDeps = {
   log?: (message: string, data?: Record<string, unknown>) => void
   /** The vendor's installer an added agent missing its CLI runs once; `installAgentCli` unless replaced. */
   installCli?: (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => Promise<void>
+  /** Whether `nuphos agent` gets this agent's model provider from its environment. */
+  hasHostProvider?: (provider: LocalAgentProvider) => boolean
   /** A Box: Nuphos owns the whole computer, so its default agents' logins are Nuphos's
    *  to delete. A person's computer never removes them; their CLIs keep their logins. */
   ownsMachine?: boolean
@@ -269,4 +273,15 @@ export async function stopAgentProcess(agent: Agent, changed: () => void): Promi
   agent.process = undefined
   changed()
   await process?.stop()
+}
+
+/** Records a refreshed CLI probe, updating any stopped probe error; returns whether an owned agent should (re)launch. */
+export function applyProbedCli(agent: Agent, cli: AgentCliStatus, installHint?: string): boolean {
+  const moved =
+    (agent.cli?.installed ? agent.cli.path : undefined) !== (cli.installed ? cli.path : undefined)
+
+  agent.cli = cli
+  if (installHint && !cli.installed && !agent.process) agent.error = cli.error ?? installHint
+
+  return moved || (!agent.process && cli.installed)
 }

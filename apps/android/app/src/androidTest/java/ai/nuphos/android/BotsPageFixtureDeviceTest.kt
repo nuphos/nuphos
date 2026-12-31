@@ -91,8 +91,9 @@ class BotsPageFixtureDeviceTest {
                     if (runtimesFail) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
                         .code(500).message("fixture").body("""{"error":{"message":"Synthetic failure"}}""".toResponseBody(Http.jsonMedia)).build()
                     if (noRuntimes) """{"runtimes":[]}"""
-                    else """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
+                    else """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"external"}]}"""
                 }
+                request.method == "GET" && path == "/agent/bot-faces" -> """{"faces":["07-ada","08-socrates"]}"""
                 request.method == "POST" && path == "/agent/bots" -> {
                     if (failCreatingBot) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
                         .code(500).message("fixture").body("""{"error":{"message":"Synthetic failure"}}""".toResponseBody(Http.jsonMedia)).build()
@@ -249,12 +250,8 @@ class BotsPageFixtureDeviceTest {
         compose.onNodeWithText(long, useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals("The preview takes two lines", 2, layouts.single().lineCount)
         assertTrue("and is cut after them", layouts.single().hasVisualOverflow)
-        // As on iOS, the chevron follows the time on the name's line, above the preview.
-        val name = compose.onNode(hasText("Ada") and hasAnyAncestor(hasTestTag("chat-row:chat-bot")), useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        val chevron = compose.onNode(hasTestTag("chat-chevron") and hasAnyAncestor(hasTestTag("chat-row:chat-bot")), useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        assertEquals("The chevron is on the name's line", name.center.y, chevron.center.y, 4f)
+        // iOS Bot rows carry no trailing chevron.
+        compose.onNode(hasTestTag("chat-chevron") and hasAnyAncestor(hasTestTag("chat-row:chat-bot")), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun aBotsRowShowsItsChatsDotsWhileItAnswersThenItsReply() {
@@ -561,11 +558,18 @@ class BotsPageFixtureDeviceTest {
         Thread.sleep(800); compose.waitForIdle()
         gone(prompt)
     }
+    /** Clicks by semantics, not by pixel: the keyboard slides the grid while the name is typed, and a tap then lands on the neighbouring face. */
+    private fun pickFace(name: String) {
+        compose.onNodeWithTag("new-bot-face:$name").performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithTag("new-bot-face:$name").assertIsSelected()
+    }
+
     @Test fun aNewBotSendsItsNameAndFaceAndOpensItsChat() {
         renderSheet()
         openSheet()
         nameField().performTextInput("  Grace  ")
-        compose.onNodeWithTag("new-bot-face:07-ada").performScrollTo().performClick()
+        pickFace("07-ada")
         create().performClick()
         waitText("Opened chat-new")
         assertEquals(1, posts("/agent/bots"))
@@ -574,11 +578,23 @@ class BotsPageFixtureDeviceTest {
         compose.onNodeWithTag("new-bot-sheet").assertDoesNotExist()
     }
 
+    @Test fun onlyTheFacesTheTeamCanPickAreOfferedAndTheDefaultIsOneOfThem() {
+        renderSheet()
+        openSheet()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-bot-face:01-vermeer-girl").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("new-bot-face:07-ada").assertExists()
+        compose.onNodeWithTag("new-bot-face:08-socrates").assertExists()
+        nameField().performTextInput("Grace")
+        create().performClick()
+        waitText("Opened chat-new")
+        assertTrue(created.single().second in setOf("07-ada", "08-socrates"))
+    }
+
     @Test fun aRefusedBotKeepsTheSheetAndTryingAgainOpensTheChat() {
         renderSheet()
         openSheet()
         nameField().performTextInput("Grace")
-        compose.onNodeWithTag("new-bot-face:07-ada").performScrollTo().performClick()
+        pickFace("07-ada")
         failCreatingBot = true
         create().performClick()
         waitText("Couldn't create this Bot. Try again.")

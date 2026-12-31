@@ -1,6 +1,8 @@
 package ai.nuphos.android
 
 import ai.nuphos.android.data.*
+import ai.nuphos.android.model.TeamDirectoryBot
+import ai.nuphos.android.model.TeamDirectoryMember
 import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.session.ChannelMembers
 import kotlinx.coroutines.test.runTest
@@ -15,7 +17,7 @@ class ChannelMembersTest {
     private val sam = person("sam")
     private val taylor = TeamMember("taylor", "Taylor", "taylor@example.invalid")
 
-    private class Fake(var people: List<SessionAccess.Participant>) : ChannelMembers.Transport {
+    private class Fake(var people: List<SessionAccess.Participant>, private val team: List<TeamMember> = listOf(TeamMember("taylor", "Taylor", "taylor@example.invalid"))) : ChannelMembers.Transport {
         val calls = mutableListOf<String>()
         var failures = 0
         private fun call(name: String) {
@@ -24,7 +26,9 @@ class ChannelMembersTest {
         }
         private fun access() = SessionAccess(GeneralAccess.Invited, people)
         override suspend fun read() = access()
-        override suspend fun members() = listOf(TeamMember("taylor", "Taylor", "taylor@example.invalid"))
+        override suspend fun members() = team
+        var directory: List<TeamDirectoryMember>? = emptyList()
+        override suspend fun directory() = directory ?: error("Synthetic failure (500)")
         override suspend fun general(value: GeneralAccess) = error("Not used")
         override suspend fun invite(userId: String, grantComputerUse: Boolean): SessionAccess {
             call("invite $userId $grantComputerUse")
@@ -49,6 +53,18 @@ class ChannelMembersTest {
         assertTrue(members.isOwner)
         members.addBot("bot-support")
         assertEquals(listOf("addBot bot-support"), fake.calls)
+        assertNull(members.failure)
+    }
+
+    @Test fun aFailedDirectoryReadKeepsTheTeammatesBotsAndIsNoFailure() = runTest {
+        val fake = Fake(listOf(jordan, riley))
+        val members = ChannelMembers(fake, "jordan").apply { load() }
+        fake.directory = listOf(TeamDirectoryMember("riley", "Riley", bots = listOf(TeamDirectoryBot("bot-docs", "Docs", public = true))))
+        members.loadTeammateBots()
+        assertEquals(listOf("Docs · Riley"), members.teammateBots.map { it.name })
+        fake.directory = null
+        members.loadTeammateBots()
+        assertEquals(listOf("bot-docs"), members.teammateBots.map { it.sessionId })
         assertNull(members.failure)
     }
 
@@ -117,5 +133,24 @@ class ChannelMembersTest {
         assertTrue(members.left)
         assertNull(members.failure)
         assertEquals(listOf("remove jordan", "remove jordan"), fake.calls)
+    }
+
+    @Test fun aBotDmExcludesTheRecordOwnerFromAddPeople() = runTest {
+        val ownerMember = TeamMember("jordan", "Jordan", "jordan@example.invalid")
+        val fake = Fake(emptyList(), listOf(ownerMember, taylor))
+        val members = ChannelMembers(fake, "jordan") { "jordan" }.apply { load() }
+        assertEquals(listOf(taylor), members.sharing.invitable(""))
+        assertFalse(members.sharing.invite(ownerMember))
+        assertTrue(fake.calls.isEmpty())
+    }
+
+    @Test fun aSharedBotDmExcludesTheRecordOwnerForATeammate() = runTest {
+        val ownerMember = TeamMember("jordan", "Jordan", "jordan@example.invalid")
+        val teammateMember = TeamMember("riley", "Riley", "riley@example.invalid")
+        val fake = Fake(emptyList(), listOf(ownerMember, teammateMember, taylor))
+        val members = ChannelMembers(fake, "riley") { "jordan" }.apply { load() }
+        assertEquals(listOf(teammateMember, taylor), members.sharing.invitable(""))
+        assertFalse(members.sharing.invite(ownerMember))
+        assertTrue(fake.calls.isEmpty())
     }
 }

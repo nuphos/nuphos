@@ -118,6 +118,7 @@ export type ZeaburIdentityBinding = {
 
 export type ZeaburProviderBinding = {
   id: ObjectId
+  access?: BindingAccess
   encryptedToken: {
     v: 1
     alg: 'A256GCM'
@@ -134,8 +135,7 @@ export type ZeaburProviderBinding = {
 export type VantaIntegrationBinding = {
   id: ObjectId
   label: string
-  /** Display name of the Vanta organization, discovered on bind when the
-   *  account-info endpoint is reachable; null otherwise. */
+  /** Vanta organization name, discovered on bind when account-info answers. */
   orgDisplayName: string | null
   /**
    * How this binding authenticates against Vanta: the team pasted a "Manage
@@ -191,18 +191,16 @@ export type ResendIntegrationBinding = {
   // sending-access key can only POST /emails; surfaced to the agent so it does
   // not attempt management calls that are guaranteed to 401.
   permission: 'full_access' | 'sending_access'
-  // Verified sending domains at bind time, for labelling only. Null when the
-  // key is sending-access (not allowed to read /domains). Not kept in sync —
-  // the agent reads /domains live when it needs the current list.
+  // Verified sending domains at bind time, for labelling only (null for a
+  // sending-access key); the agent reads /domains live for the current list.
   domains: string[] | null
-  // Resend API key (re_…). Auth is a static `Authorization: Bearer <key>` with
-  // no expiry or refresh, so only the key is stored, encrypted at rest.
+  // Resend API key (re_…): static Bearer auth, no expiry, stored encrypted.
   encryptedApiKey: EncryptedEnvelope
   createdAt: Date
   access?: BindingAccess
 }
 
-// Composio-backed connector (Figma, Supabase, Vercel, Canva); Composio holds the OAuth grant.
+// Composio-backed connector (Figma, Supabase, Canva); Composio holds the OAuth grant.
 type ComposioIntegrationBinding = {
   id: ObjectId
   label: string
@@ -215,10 +213,12 @@ type ComposioIntegrationBinding = {
   access?: BindingAccess
   writeEnabled?: boolean
 }
-
 export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
 export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseOrgId: string }
-export type { ComposioIntegrationBinding as VercelIntegrationBinding }
+export type VercelIntegrationBinding = Omit<
+  ComposioIntegrationBinding,
+  'composioAccountId' | 'composioUserId'
+> & { installationId?: string; composioAccountId?: string }
 export type { ComposioIntegrationBinding as CanvaIntegrationBinding }
 
 // A team's own instabox account, for Boxes billed to it instead of the deployment's
@@ -273,7 +273,7 @@ export type PosthogIntegrationBinding = {
 export type PlaudAccountBinding = {
   id: ObjectId
   label: string
-  // Plaud's stable user id from /open/third-party/users/current.
+  // Plaud's stable user id from the get_current_user MCP tool.
   plaudUserId: string
   userName: string | null
   userEmail: string | null

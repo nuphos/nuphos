@@ -348,7 +348,9 @@ test("a new Codex here may take this computer's own sign-in, which lists that ag
     const done: (string | null)[] = []
 
     dom.document.body.append(container as never)
-    local = { agents: { codex: { adopted, cli } } } as unknown as LocalRuntimeState
+    local = {
+      agents: { codex: { adopted, adoptable: !adopted, cli } },
+    } as unknown as LocalRuntimeState
     await act(() =>
       root.render(
         createElement(BoxAgentSetup, {
@@ -419,5 +421,162 @@ test("a new Codex here may take this computer's own sign-in, which lists that ag
   } finally {
     loginState = 'connected'
     local = null
+  }
+})
+
+test("a new CodeBuddy here may take this computer's own sign-in, though it has no other method", async () => {
+  const own = "Use this computer's sign-in"
+  /** Adds a CodeBuddy up to its sign-in, with its own agent listed or not. */
+  const signIn = async (adopted: boolean) => {
+    const container = dom.document.createElement('div') as unknown as HTMLElement
+    const root = createRoot(container)
+
+    dom.document.body.append(container as never)
+    local = {
+      agents: { codebuddy: { adopted, adoptable: !adopted } },
+    } as unknown as LocalRuntimeState
+    await act(() =>
+      root.render(
+        createElement(BoxAgentSetup, {
+          teamId: 't1',
+          device: { deviceId: 'd1', ownerUserId: 'u1', label: 'Atlas Studio' },
+          provider: 'codebuddy',
+          agents: [],
+          onDone: () => {},
+        } as unknown as Parameters<typeof BoxAgentSetup>[0]),
+      ),
+    )
+    await submit(container)
+
+    return {
+      container,
+      button: [...container.querySelectorAll('button')].find((b) => b.textContent === own),
+      close: async () => {
+        await act(() => root.unmount())
+        container.remove()
+      },
+    }
+  }
+
+  loginState = 'awaiting_authorization'
+  calls.removed = []
+  calls.adopted = []
+  try {
+    const listed = await signIn(true)
+
+    assert.equal(listed.button, undefined, 'an agent already uses the sign-in')
+    await listed.close()
+
+    const view = await signIn(false)
+
+    try {
+      assert.ok(view.button, 'offered beside the browser sign-in')
+      assert.deepEqual(calls.adopted, [], 'never taken without a click')
+      await act(async () => {
+        view.button!.click()
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      })
+      assert.deepEqual(calls.adopted, ['codebuddy'])
+      assert.deepEqual(calls.removed, ['i1'], 'the new runtime is not left behind')
+      assert.match(view.container.textContent ?? '', /CodeBuddy is ready on Atlas Studio/)
+    } finally {
+      await view.close()
+    }
+  } finally {
+    loginState = 'connected'
+    local = null
+  }
+})
+
+async function openAntigravity(container: HTMLElement) {
+  const root = createRoot(container)
+
+  await act(() =>
+    root.render(
+      createElement(BoxAgentSetup, {
+        teamId: 't1',
+        device: { deviceId: 'd1', ownerUserId: 'u1', label: 'Atlas Studio' },
+        provider: 'antigravity',
+        agents: [],
+        onDone: () => {},
+      } as unknown as Parameters<typeof BoxAgentSetup>[0]),
+    ),
+  )
+  const kinds = [...container.querySelectorAll('select[aria-label="Provider"] option')].map(
+    (option) => (option as HTMLOptionElement).value,
+  )
+
+  assert.deepEqual(
+    kinds,
+    ['none', 'openai', 'google-cloud'],
+    'all three sign-ins on the first step',
+  )
+  calls.saved = []
+  calls.logins = 0
+  saveError = null
+
+  return root
+}
+
+async function submit(container: HTMLElement) {
+  await act(async () => {
+    container
+      .querySelector('form')!
+      .dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+}
+
+test('a first Antigravity here takes a Gemini API key without existing first', async () => {
+  const container = dom.document.createElement('div') as unknown as HTMLElement
+
+  dom.document.body.append(container as never)
+  const root = await openAntigravity(container)
+
+  try {
+    await act(() => type(container.querySelector('select[aria-label="Provider"]')!, 'openai'))
+    await act(() => type(container.querySelector('input[type="url"]')!, 'https://gw.example.com'))
+    await act(() => type(container.querySelector('input[type="password"]')!, 'fake-key'))
+    await submit(container)
+    assert.deepEqual(calls.saved, [
+      ['antigravity', { baseUrl: 'https://gw.example.com', models: [], apiKey: 'fake-key' }, 'i1'],
+    ])
+    assert.equal(calls.logins, 0)
+    assert.match(container.textContent ?? '', /Antigravity is ready on Atlas Studio/)
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+  }
+})
+
+test('a first Antigravity here takes Google Cloud without existing first', async () => {
+  const container = dom.document.createElement('div') as unknown as HTMLElement
+
+  dom.document.body.append(container as never)
+  const root = await openAntigravity(container)
+
+  try {
+    await act(() => type(container.querySelector('select[aria-label="Provider"]')!, 'google-cloud'))
+    await act(() =>
+      type(container.querySelector('input[placeholder="my-project"]')!, 'demo-project'),
+    )
+    await submit(container)
+    assert.deepEqual(calls.saved, [
+      [
+        'antigravity',
+        {
+          baseUrl: '',
+          models: [],
+          type: 'google-cloud',
+          project: 'demo-project',
+          location: 'global',
+        },
+        'i1',
+      ],
+    ])
+    assert.equal(calls.logins, 0)
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
   }
 })

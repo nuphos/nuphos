@@ -18,8 +18,9 @@ final class RememberedRuntimeUITests: XCTestCase {
         create.tap()
         XCTAssertTrue(app.navigationBars["New Task"].waitForExistence(timeout: 5))
 
-        let choose = app.buttons["Choose runtime: Choose runtime"]
-        XCTAssertTrue(choose.waitForExistence(timeout: 5), "New Task does not ask for a runtime")
+        let settings = app.buttons["Composer settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "New Task has no composer settings")
+        XCTAssertEqual(settings.value as? String, "Choose runtime", "New Task does not ask for a runtime")
         let composer = app.textViews.firstMatch
         composer.tap()
         composer.typeText("Plan the release")
@@ -57,8 +58,8 @@ final class RememberedRuntimeUITests: XCTestCase {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         responses["GET /agent/conversations"] = ["status": 200, "body": ["conversations": [], "hasMore": false, "nextCursor": NSNull()]]
         responses["GET /teams/\(team)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
-            ["id": gone, "provider": "codex", "label": "Old Codex", "status": "disabled", "kind": "managed"],
-            ["id": ready, "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "managed"],
+            ["id": gone, "provider": "codex", "label": "Old Codex", "status": "disabled", "kind": "development"],
+            ["id": ready, "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "development"],
         ]]]
         responses.merge(extra) { $1 }
         let live = URL.temporaryDirectory.appending(path: "remembered-\(UUID()).json")

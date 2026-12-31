@@ -3,7 +3,8 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { visibleBindings } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { trelloConnectLink } from '@/lib/byos/trello'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
@@ -18,11 +19,15 @@ import {
   requireTrelloIntegration,
 } from '@/middleware/auth'
 import { teamByosBindings, trelloPendingOAuth } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { TrelloIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { BindingAccess, TrelloIntegrationBinding } from '@/models'
 
-export const trelloIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/trello-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 export function publicView(binding: TrelloIntegrationBinding) {
   return {
@@ -35,47 +40,53 @@ export function publicView(binding: TrelloIntegrationBinding) {
   }
 }
 
-trelloIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.trelloIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
     { projection: { trelloIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.trelloIntegrations ?? []).map(publicView) })
-})
-
-trelloIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const requesterUserId = c.get('userId')
-  const state = randomBytes(24).toString('hex')
-  const expiresAt = new Date(Date.now() + 10 * 60_000)
-  const base = publicBackendUrl()
-
-  if (!base?.startsWith('https://'))
-    throw new AppError(503, 'trello_not_configured', 'A public HTTPS backend URL is required')
-  const callback = new URL('/trello-app/setup', base)
-
-  callback.searchParams.set('state', state)
-  const link = await trelloConnectLink(
-    composioUserId(teamId.toHexString(), requesterUserId),
-    callback.href,
-  )
-
-  await trelloPendingOAuth().insertOne({
-    ...(await requestedBindingShare(c)),
-    _id: state,
-    teamId,
-    requesterUserId,
-    composioAccountId: link.accountId,
-    expiresAt,
+  return c.json({
+    integrations: visibleBindings(doc?.trelloIntegrations, c.get('userId')).map(publicView),
   })
-
-  return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
 })
 
-trelloIntegrationsRoutes.delete(
-  '/start-oauth/:state',
+router.handle(
+  'teams.trelloIntegrations.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const requesterUserId = c.get('userId')
+    const state = randomBytes(24).toString('hex')
+    const expiresAt = new Date(Date.now() + 10 * 60_000)
+    const base = publicBackendUrl()
+
+    if (!base?.startsWith('https://'))
+      throw new AppError(503, 'trello_not_configured', 'A public HTTPS backend URL is required')
+    const callback = new URL('/trello-app/setup', base)
+
+    callback.searchParams.set('state', state)
+    const link = await trelloConnectLink(
+      composioUserId(teamId.toHexString(), requesterUserId),
+      callback.href,
+    )
+
+    await trelloPendingOAuth().insertOne({
+      ...(await requestedBindingShare(c)),
+      _id: state,
+      teamId,
+      requesterUserId,
+      composioAccountId: link.accountId,
+      expiresAt,
+    })
+
+    return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
+  },
+)
+
+router.handle(
+  'teams.trelloIntegrations.startOauth.delete',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const pending = await trelloPendingOAuth().findOneAndDelete({
@@ -90,13 +101,23 @@ trelloIntegrationsRoutes.delete(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: TrelloIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/trello-integrations/:integrationId',
+  new Hono<{ Variables: TrelloIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireTrelloIntegration())
-registerBindingAccessRoutes(integrationScoped, 'trelloIntegrations', (c) => c.get('trelloBinding'))
-integrationScoped.get('/', (c) => c.json(publicView(c.get('trelloBinding'))))
-integrationScoped.delete(
-  '/',
+integrationRouter.use(requireTrelloIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.trelloIntegrations.access.list', put: 'teams.trelloIntegrations.access.put' },
+  'trelloIntegrations',
+  (c) => c.get('trelloBinding'),
+)
+integrationRouter.handle('teams.trelloIntegrations.get', (c) =>
+  c.json(publicView(c.get('trelloBinding'))),
+)
+integrationRouter.handle(
+  'teams.trelloIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('trelloAccess'),
   async (c) => {
@@ -111,7 +132,9 @@ integrationScoped.delete(
     return c.body(null, 204)
   },
 )
-trelloIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const trelloIntegrationsRoutes = router.mount()
 
 type Draft = Pick<
   TrelloIntegrationBinding,

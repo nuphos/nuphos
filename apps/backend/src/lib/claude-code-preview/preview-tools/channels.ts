@@ -1,17 +1,17 @@
-import { randomUUID } from 'node:crypto'
-
 import { z } from 'zod'
 
 import { agentFileParts } from '@/lib/agent/channel-attachments'
+import { openBotDmOf } from '@/lib/agent/bot-dm-open'
 import { postAsAgent } from '@/lib/agent/channel-chat'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
-import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
-import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { UNAVAILABLE_REFS_HINT } from '@/lib/agent/db/channel-notes'
+import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
+import { MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
+import { titleOf } from '@/lib/agent/title-schema'
 import { filesField } from '@/lib/agent/tools-skilled/decision-fields'
 import { toolError } from '@/lib/mcp/protocol'
 
@@ -28,7 +28,7 @@ import {
   owner,
   speakerIn,
   teammates,
-  onlyTeammatesBot,
+  openGroup,
 } from './channel-members'
 import { requestOwner } from './decision-requests'
 import { askOwner, ownerDecision, ownerQuestionHint } from './owner-question'
@@ -62,7 +62,7 @@ const post = z
       .string()
       .trim()
       .min(1)
-      .max(20_000)
+      .max(MAX_BOT_POST_CHARS)
       .describe('One short message: one idea, no headings or long tables.'),
     files: filesField.optional(),
     replyTo: z
@@ -91,7 +91,7 @@ const post = z
 const create = z
   .object({
     label,
-    name: z.string().trim().min(1).max(200).describe('Channel name, shown in the sidebar.'),
+    name: titleOf(200).describe('Channel name, shown in the sidebar.'),
     people: z
       .array(z.string().trim().min(1))
       .max(20)
@@ -121,40 +121,34 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   const people = await teammates(ctx, input.people)
   const speaker = await speakingBot(self)
   const agents = await addableBots(ctx, self.userId, input.agents ?? [], speaker.sessionId)
-  const sessionId = randomUUID()
-
-  await upsertConversationShell({
-    sessionId,
-    userId: self.userId,
-    teamId: ctx.teamId,
-    title: input.name,
-    firstMessage: '',
-    kind: 'channel',
-  })
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
-  // Named, it is a group: with only its owner and one Bot it would be the Bot's own chat. One
-  // teammate's Bot asked by this Bot alone is their direct chat, which both owners read (#6620).
-  const direct = invitees.length === 0 && (await onlyTeammatesBot(agents, self.userId))
-  const flag = direct ? { botToBot: true as const } : { group: true as const }
+  // Named, it is a group; one Bot asked by this Bot alone, the owner's or a teammate's, is their
+  // Bot DM, which a pair of Bots has only one of (#7440).
+  const bots = [speaker.sessionId, ...agents]
+  const direct = invitees.length === 0 && agents.length === 1
+  const sessionId = direct
+    ? await openBotDmOf(ctx.teamId, self.userId, [bots[0]!, bots[1]!], input.name, ctx.sessionId)
+    : await openGroup(ctx.teamId, self.userId, input.name)
 
-  await agentConversations().updateOne({ sessionId }, { $set: flag })
-  for (const id of [speaker.sessionId, ...agents]) {
-    const chat = await addChannelAgent(sessionId, id, self.userId)
+  if (!direct)
+    for (const id of bots) {
+      const chat = await addChannelAgent(sessionId, id, self.userId)
 
-    // The agent opening the chat learns of it from this tool's answer.
-    if (chat && id !== ctx.sessionId) await steerMembershipNotice(id, ctx.teamId, chat, true)
-  }
+      // The agent opening the chat learns of it from this tool's answer.
+      if (chat && id !== ctx.sessionId) await steerMembershipNotice(id, ctx.teamId, chat, true)
+    }
   await inviteToConversation(ctx.teamId, sessionId, self.userId, invitees)
 
   return {
     channelId: sessionId,
     url: `/teams/${ctx.teamId}/agent/${sessionId}`,
     people: people.map((member) => ({ id: member.id, name: member.name })),
-    agents: [speaker.sessionId, ...agents],
+    agents: bots,
   }
 }
 
-export function channelToolModule(): PreviewToolModule {
+/** `inChat`: the conversation is in a chat, so its replies go out with channel_post. */
+export function channelToolModule(inChat = false): PreviewToolModule {
   return {
     definitions: [
       {
@@ -195,6 +189,10 @@ export function channelToolModule(): PreviewToolModule {
           'in the channel itself; pass inThread with replyTo to answer in a thread under it ' +
           'instead, where a team keeps the channel quiet that way.',
         inputSchema: toolInputJsonSchema(post),
+        // Claude Code defers MCP tools behind ToolSearch; a Bot woken in a chat would
+        // spend its first round trip looking up the one tool its reply needs. Elsewhere
+        // it stays deferred, out of the context of every session that never posts.
+        ...(inChat ? { _meta: { 'anthropic/alwaysLoad': true } } : {}),
       },
       {
         name: 'channel_create',
@@ -243,7 +241,7 @@ export function channelToolModule(): PreviewToolModule {
         const { channelId: id, text, files = [], replyTo, refs = [], decision } = parsed.data
 
         return answer(
-          speakerIn(ctx, id, text).then(async ({ channel, self, speaker }) => {
+          speakerIn(ctx, id, text, decision).then(async ({ channel, self, speaker }) => {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
             // Before the post, so it carries the card; the post goes out even if the card fails.

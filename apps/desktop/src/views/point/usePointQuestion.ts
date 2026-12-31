@@ -12,13 +12,18 @@ import {
   markVoiceUnsubscribed,
   planAllowsVoice,
 } from '../../components/agent/panel/voiceSubscription'
+import { loadSidebarChats } from '../../components/sidebar/load-sidebar-chats'
+import { askableBots } from '../../dashboards/askBot'
 import { locale } from '../../i18n'
+import { isBotRow } from '../../lib/agentAvatarChoices'
 
+import { pointTarget, sentInto } from './pointTarget'
 import { usePointRecorder } from './usePointRecorder'
 
 import type { PointAsk } from '../../api/app-types'
+import type { AskableBot } from '../../dashboards/askBot'
 import type { AtlasTeam } from '../../types/team'
-import type { ConfirmTarget } from './PointCards'
+import type { SentInto } from './pointTarget'
 
 // One Point and Ask question, from main's 'ask' to Sent: who it goes to, the recording and its
 // transcript, or why it is typed instead. Main (point-and-ask.ts) owns the picture and the keys
@@ -37,8 +42,8 @@ export type PointStage =
   | { kind: 'transcribe-failed'; audio: Blob; again: boolean }
   | { kind: 'typing'; reason: 'subscription' | 'microphone' | 'unavailable' | null }
   | { kind: 'confirm' }
-  /** `into` is the task's title ('' when unknown), or null for a new task. */
-  | { kind: 'sent'; into: string | null }
+  /** `into` is the task or Bot it went to (title '' when unknown), or null for a new task. */
+  | { kind: 'sent'; into: SentInto | null }
 
 const microphoneRefused = (cause: unknown) => {
   const name = (cause as { name?: unknown } | null)?.name
@@ -85,6 +90,19 @@ function useStageKeys(
   }, [askingScreen, handlers])
 }
 
+/** The Bots in the viewer's Bots list, offered as where the question can go; none on failure. */
+async function listBots(teamId: string, isLive: () => boolean): Promise<AskableBot[]> {
+  const rows = await loadSidebarChats(
+    (options) => api.agentListConversations(teamId, options),
+    isLive,
+  ).catch(() => null)
+
+  return askableBots(
+    (rows ?? []).filter((row) => !row.archivedAt),
+    (row) => isBotRow(row),
+  )
+}
+
 export function usePointQuestion() {
   const [ask, setAsk] = useState<PointAsk | null>(null)
   const [team, setTeam] = useState<AtlasTeam | null>(null)
@@ -92,7 +110,11 @@ export function usePointQuestion() {
   const [task, setTask] = useState<string | null>(null)
   const [stage, setStage] = useState<PointStage>({ kind: 'starting' })
   const [question, setQuestion] = useState('')
-  const [target, setTarget] = useState<ConfirmTarget>('new')
+  /** The Bots the question can go to; null until listed. */
+  const [bots, setBots] = useState<AskableBot[] | null>(null)
+  /** Where the question goes: `new`, `current` or a Bot's id, as chosen or last sent. */
+  const [picked, setTarget] = useState('new')
+  const target = pointTarget(picked, task !== null, bots)
   /** The question on screen; 0 once it ends, so late replies for it are dropped. */
   const live = useRef(0)
   const recorder = usePointRecorder()
@@ -189,6 +211,9 @@ export function usePointQuestion() {
     if (!chosen) return setStage({ kind: 'no-team' })
     setTeam(chosen)
     readTask(next, chosen.id)
+    void listBots(chosen.id, isLive).then((listed) => {
+      if (isLive()) setBots(listed)
+    })
     const voice = await planAllowsVoice(chosen.id)
 
     if (!isLive()) return
@@ -207,7 +232,8 @@ export function usePointQuestion() {
     setTeam(null)
     setTask(null)
     setQuestion('')
-    setTarget('new')
+    setBots(null)
+    setTarget(next.target)
     if (next.error === 'no-screen-access') setStage({ kind: 'screen' })
     else if (next.error) setStage({ kind: 'capture' })
     else await start(next)
@@ -215,11 +241,9 @@ export function usePointQuestion() {
 
   async function send() {
     if (!ask || !team || !question.trim()) return
-    const current = target === 'current'
-
-    if (!(await window.api.pointHudSend(question, team.id, current))) return
+    if (!(await window.api.pointHudSend(question, team.id, target))) return
     live.current = 0
-    setStage({ kind: 'sent', into: current ? (task ?? '') : null })
+    setStage({ kind: 'sent', into: sentInto(target, task, bots) })
   }
 
   // Main's keys: a new question, Escape, and the shortcut again, which stops the recording.
@@ -244,6 +268,7 @@ export function usePointQuestion() {
     ask,
     team,
     task,
+    bots,
     stage,
     setStage,
     question,

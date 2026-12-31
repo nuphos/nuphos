@@ -5,6 +5,7 @@ import { ObjectId } from 'mongodb'
 import { startConversationTurn } from '@/lib/agent/conversation-turn'
 import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { pushTimelineEvent } from '@/lib/agent/db/participants'
+import { conversationModel } from '@/lib/agent/db/shared'
 import { systemSender } from '@/lib/agent/message-metadata'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
@@ -15,6 +16,8 @@ import { moveConversationRuntime } from './conversation-runtime-move'
 import { turnFailureCause } from './openab-acp-errors'
 import { userSetupFailure } from './plain-failure'
 import { listRuntimeInstances, listRuntimeQuotas } from './runtime-catalog'
+import { runtimeProvider } from './runtime-provider'
+import { windowsFor } from './runtime-quota-shape'
 
 import type { RuntimeInstance } from './runtime-instances'
 import type { RuntimeQuota } from './runtime-quota'
@@ -22,8 +25,9 @@ import type { AgentConversation } from '@/lib/agent/db'
 import type { RuntimeFallbackReason } from '@/lib/agent/db/timeline-events'
 
 const LOW_PERCENT_LEFT = 10
+
 /** A window this close to its reset is not worth leaving the agent for. */
-const RESET_GRACE_MS = 30 * 60_000
+export const RESET_GRACE_MS = 30 * 60_000
 /** An agent a turn failed on is not tried again for this long, so a fallback never loops. */
 const FAILED_FOR_MS = 60 * 60_000
 /** The move is refused for the conversation, not the destination: trying others is pointless. */
@@ -48,7 +52,7 @@ export function runtimeFailed(error: unknown): boolean {
  * runs on their own computers; anyone may run on a team agent or a computer Nuphos made for the
  * team. A teammate's shared computer is never chosen without a person choosing it.
  */
-function usableBy(instance: RuntimeInstance, conversation: Conversation, actorId: string) {
+export function usableBy(instance: RuntimeInstance, conversation: Conversation, actorId: string) {
   if (instance.kind !== 'local') return true
 
   return (
@@ -63,15 +67,26 @@ async function onBox(conversation: Conversation): Promise<boolean> {
   return Boolean(instances.find((entry) => entry.id === conversation.runtimeId)?.local?.box)
 }
 
-/** Some usage window has under 10% left and does not reset within 30 minutes. */
-export function lowOnUsage(quota: RuntimeQuota | undefined, now = Date.now()): boolean {
+/** Some window `model` draws on has under 10% left and does not reset within 30 minutes. */
+export function lowOnUsage(
+  quota: RuntimeQuota | undefined,
+  now = Date.now(),
+  model?: string,
+): boolean {
   if (!quota?.available) return false
 
-  return quota.windows.some(
+  return windowsFor(quota, model).some(
     (window) =>
       100 - window.usedPercent < LOW_PERCENT_LEFT &&
       !(window.resetsAt && Date.parse(window.resetsAt) - now < RESET_GRACE_MS),
   )
+}
+
+/** The model the conversation keeps on `agent`: a move to another provider drops it. */
+export function modelOn(conversation: Conversation, agent?: RuntimeInstance): string | undefined {
+  if (agent?.provider !== runtimeProvider(conversation.agentRuntime)) return undefined
+
+  return conversationModel(conversation)
 }
 
 /** The agents a turn failed on within the last hour. */
@@ -82,7 +97,7 @@ function recentlyFailed(conversation: AgentConversation, now = Date.now()): stri
 }
 
 /** The agents after the conversation's own, each the fallback of the one before, until one repeats. */
-async function fallbackList(conversation: Conversation): Promise<string[]> {
+export async function fallbackList(conversation: Conversation): Promise<string[]> {
   const docs = await teamRuntimeFallbacks()
     .find({ teamId: new ObjectId(conversation.teamId) })
     .toArray()
@@ -95,7 +110,7 @@ async function fallbackList(conversation: Conversation): Promise<string[]> {
   return list.slice(1)
 }
 
-function placed(conversation: AgentConversation | null): conversation is Conversation {
+export function placed(conversation: AgentConversation | null): conversation is Conversation {
   return Boolean(conversation?.teamId && conversation.runtimeId)
 }
 
@@ -129,7 +144,13 @@ async function fallBack(
     // Removed, or not one this turn's sender may run on: passed over without naming it.
     if (id === runtimeId || !instance) continue
     if (failed.includes(id)) skipped.push({ label: instance.label, reason: 'failed recently' })
-    else if (lowOnUsage(quotas.find((quota) => quota.runtimeId === id)))
+    else if (
+      lowOnUsage(
+        quotas.find((quota) => quota.runtimeId === id),
+        Date.now(),
+        modelOn(conversation, instance),
+      )
+    )
       skipped.push({ label: instance.label, reason: 'low on usage' })
     else {
       try {
@@ -190,6 +211,10 @@ export async function fallBackBeforeTurn<T extends AgentConversation | null>(
   }
 }
 
+/** fallBackBeforeTurn for a claimed session; true when the conversation moved. */
+export const movedToFallback = async (conversation: AgentConversation, actorId: string) =>
+  (await fallBackBeforeTurn(conversation, actorId, true)).runtimeId !== conversation.runtimeId
+
 async function beforeTurnReason(conversation: Conversation): Promise<RuntimeFallbackReason | null> {
   const current = (await listRuntimeInstances(conversation.teamId, conversation.userId)).filter(
     (instance) => instance.id === conversation.runtimeId,
@@ -205,7 +230,7 @@ async function beforeTurnReason(conversation: Conversation): Promise<RuntimeFall
   }
   const [quota] = await listRuntimeQuotas(current)
 
-  return lowOnUsage(quota) ? 'quota' : null
+  return lowOnUsage(quota, Date.now(), modelOn(conversation, current[0])) ? 'quota' : null
 }
 
 /**
@@ -264,7 +289,7 @@ function continueOn(conversation: Conversation, moved: AgentConversation): void 
     moved,
     'The agent this conversation ran on stopped before finishing, so it moved to you. Check what was already done, then continue the task from where it stopped.',
     'agent.resource',
-    systemSender('nuphos:fallback', 'Nuphos'),
+    systemSender({ kind: 'nuphos', subkind: 'fallback' }, 'Nuphos'),
   )
     .then(({ run }) => run)
     .catch((error: unknown) => {

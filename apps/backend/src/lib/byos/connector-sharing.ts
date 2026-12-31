@@ -29,6 +29,7 @@ const PROVIDERS: Record<string, string> = {
   notionIntegrations: 'notion',
   upstashAccounts: 'upstash',
   resendIntegrations: 'resend',
+  monidIntegrations: 'monid',
   trelloIntegrations: 'trello',
   figmaIntegrations: 'figma',
   supabaseIntegrations: 'supabase',
@@ -55,7 +56,16 @@ export function connectorSharing(
     const items: unknown = Reflect.get(doc ?? {}, field)
 
     if (!Array.isArray(items)) continue
-    for (const item of items as {
+    // One Zeabur connection reaches several identities, each listed on its own.
+    const rows =
+      field === 'zeaburProviders'
+        ? (items as { access?: BindingAccess; identities?: { zeaburId: string }[] }[]).flatMap(
+            ({ access, identities }) =>
+              (identities ?? []).map(({ zeaburId }) => ({ access, zeaburId })),
+          )
+        : items
+
+    for (const item of rows as {
       id?: { toString(): string }
       access?: BindingAccess
       roleArn?: string

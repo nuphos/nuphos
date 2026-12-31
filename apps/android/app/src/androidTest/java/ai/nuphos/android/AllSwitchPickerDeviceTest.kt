@@ -91,14 +91,13 @@ class AllSwitchPickerDeviceTest {
         val selection = CredentialSelection(JsonValue.parse("""{"awsRoleIds":["cloud"],"allCredentials":true,"allDevices":true}""")!!)
         sheet(false) { ChatComposer(isStreaming = false, onSend = { true }, showControls = true, selection = selection, onSelectionChange = {}) }
         compose.onNodeWithContentDescription("Ask Nuphos anything").performClick()
-        compose.onNodeWithText("All credentials").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("All computers").performScrollTo().assertIsDisplayed()
+        compose.openComposerSettings("composer-setting-credentials")
+        compose.onNodeWithTag("composer-setting-credentials").assert(hasText("All credentials")).assertIsDisplayed()
+        compose.onNodeWithTag("composer-setting-computers").assert(hasText("All computers")).assertIsDisplayed()
     }
 
     private fun sheet(dark: Boolean, content: @Composable () -> Unit) {
-        @Suppress("UNCHECKED_CAST")
-        val cache = AgentStore::class.java.getDeclaredField("credentials\$delegate").also { it.isAccessible = true }.get(store) as MutableState<ai.nuphos.android.model.CredentialDraft>
-        compose.runOnIdle { cache.value = ai.nuphos.android.model.CredentialDraft(catalog = catalog) }
+        compose.runOnIdle { store.seedCredentialCatalog(catalog) }
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store, ai.nuphos.android.ui.LocalAuthSession provides (instrumentation.targetContext.applicationContext as NuphosApplication).authSession) {

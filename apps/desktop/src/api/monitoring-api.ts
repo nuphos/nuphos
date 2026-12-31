@@ -1,5 +1,3 @@
-import type { BindingShare } from '../lib/bindingShare.ts'
-
 export const monitoringApi = {
   atlasBindUptimeKumaInstance: (
     teamId: string,
@@ -10,8 +8,7 @@ export const monitoringApi = {
       password?: string | null
       authToken?: string | null
     },
-    share?: BindingShare,
-  ) => window.api.atlasBindUptimeKumaInstance(teamId, input, share),
+  ) => window.api.atlasBindUptimeKumaInstance(teamId, input),
   atlasUpdateUptimeKumaInstance: (
     teamId: string,
     instanceId: string,
@@ -75,6 +72,7 @@ export const monitoringApi = {
   }) => window.api.fileTransferReadOne(args),
   fileTransferRevealInFolder: (path: string) => window.api.fileTransferRevealInFolder(path),
   readImageAttachment: (path: string) => window.api.readImageAttachment(path),
+  readVideoAttachment: (path: string) => window.api.readVideoAttachment(path),
   attachmentDirectoryPaths: (paths: string[]) => window.api.attachmentDirectoryPaths(paths),
   fileTransferDownloadOne: (args: {
     teamId: string

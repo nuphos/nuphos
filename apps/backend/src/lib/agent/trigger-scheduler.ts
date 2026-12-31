@@ -1,15 +1,16 @@
 import { Queue, UnrecoverableError, Worker } from 'bullmq'
 import { ObjectId } from 'mongodb'
 
-import { CRON_TIME_ZONE, spreadWithinMinute } from '@/lib/cron'
 import { AppError } from '@/lib/errors'
 import { serving } from '@/lib/event-loop-stall'
 import { logError, logEvent } from '@/lib/observability'
 import { redisEnabled } from '@/lib/redis'
 
+import { isOwnersOrProvidersToClear } from './session-released'
 import { taskReports } from './task-reports'
 import { closeThreadQueue } from './thread-queue'
-import { agentTriggers, liveTriggerShapeFilter } from './trigger-db'
+import { cronScheduleKey, scheduleCron, syncCronSchedules } from './trigger-cron-schedules'
+import { agentTriggers } from './trigger-db'
 import { executeTrigger } from './trigger-executor'
 import { TRIGGER_PAUSED } from './trigger-executor-authorization'
 import { whoseJob } from './trigger-job-owner'
@@ -21,6 +22,8 @@ import { AGENT_TRIGGER_QUEUE, buildBullMQConnection } from './trigger-scheduler-
 // (it schedules through us, we sweep through it) — both sides defer usage to
 // call time, so module eval is safe.
 import { expireTriggers } from './trigger-service/read'
+
+import type { Job } from 'bullmq'
 
 export { buildBullMQConnection } from './trigger-scheduler-setup'
 
@@ -116,14 +119,7 @@ export async function initTriggerScheduler(): Promise<boolean> {
   )
 
   _worker.on('failed', (job, err) => {
-    void whoseJob(job).then((owner) =>
-      logError('agent.trigger_scheduler.job_failed', err, {
-        job_id: job?.id,
-        job_name: job?.name,
-        attempt: job?.attemptsMade,
-        ...owner,
-      }),
-    )
+    void logJobFailure(job, err)
     if (job?.name === 'task-report') {
       void taskReports()
         .updateOne(
@@ -150,16 +146,7 @@ export async function initTriggerScheduler(): Promise<boolean> {
     },
   )
 
-  const cronTriggers = await agentTriggers()
-    .find({ ...liveTriggerShapeFilter, triggerType: 'cron', enabled: true })
-    .toArray()
-
-  for (const trigger of cronTriggers) {
-    if (trigger._id && trigger.cronExpression) {
-      await _upsertJobScheduler(trigger._id.toString(), trigger.cronExpression, trigger.timeZone)
-    }
-  }
-  const removedOrphanCount = await removeOrphanJobSchedulers()
+  const { cronTriggerCount, scheduledCount, removedOrphanCount } = await syncCronSchedules(_queue)
 
   // Hourly expiry sweep: disables triggers whose expiresAt has passed.
   await _queue.upsertJobScheduler(
@@ -171,7 +158,8 @@ export async function initTriggerScheduler(): Promise<boolean> {
   startMissedRunDetector()
 
   logEvent('info', 'agent.trigger_scheduler.initialized', {
-    cron_trigger_count: cronTriggers.length,
+    cron_trigger_count: cronTriggerCount,
+    updated_schedule_count: scheduledCount,
     removed_orphan_schedule_count: removedOrphanCount,
   })
 
@@ -195,53 +183,13 @@ export async function shutdownTriggerScheduler(): Promise<void> {
   await closeTriggerQueues()
 }
 
-async function _upsertJobScheduler(
-  triggerId: string,
-  cronExpression: string,
-  timeZone = CRON_TIME_ZONE,
-): Promise<void> {
-  await _queue!.upsertJobScheduler(
-    `trigger:${triggerId}`,
-    // Within the scheduled minute: hourly Triggers otherwise all start at :00:00 together.
-    { pattern: spreadWithinMinute(triggerId, cronExpression), tz: timeZone },
-    {
-      name: 'run-trigger',
-      data: { triggerId },
-      opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 50 },
-    },
-  )
-}
-
-/** Drops cron schedules whose trigger row is gone or no longer an enabled cron. */
-async function removeOrphanJobSchedulers(): Promise<number> {
-  let removed = 0
-
-  for (const { key } of await _queue!.getJobSchedulers()) {
-    const triggerId = key.startsWith('trigger:') ? key.slice('trigger:'.length) : undefined
-
-    if (!triggerId || !ObjectId.isValid(triggerId)) continue
-    const live = await agentTriggers().countDocuments({
-      ...liveTriggerShapeFilter,
-      _id: new ObjectId(triggerId),
-      triggerType: 'cron',
-      enabled: true,
-    })
-
-    if (live > 0) continue
-    await _queue!.removeJobScheduler(key)
-    removed += 1
-  }
-
-  return removed
-}
-
 export async function scheduleCronTrigger(
   triggerId: string,
   cronExpression: string,
   timeZone?: string,
 ): Promise<void> {
   if (!_queue) return
-  await _upsertJobScheduler(triggerId, cronExpression, timeZone)
+  await scheduleCron(_queue, triggerId, cronExpression, timeZone)
 }
 
 /** A delayed flush for a Trigger's held deliveries; the caller keeps one pending per batch. */
@@ -258,7 +206,7 @@ export async function enqueueHeldFlush(triggerId: string, delayMs: number): Prom
 
 export async function unscheduleCronTrigger(triggerId: string): Promise<void> {
   if (!_queue) return
-  await _queue.removeJobScheduler(`trigger:${triggerId}`)
+  await _queue.removeJobScheduler(cronScheduleKey(triggerId))
 }
 
 /**
@@ -273,6 +221,19 @@ export function endJob(error: unknown): void {
     return
   }
   failForGoodIfGone(error)
+}
+
+export async function logJobFailure(job: Job | undefined, err: Error): Promise<void> {
+  const owner = await whoseJob(job)
+  // failForGoodIfGone wraps the error it gives up on.
+  const cause = err instanceof UnrecoverableError ? err.cause : err
+
+  logError(
+    'agent.trigger_scheduler.job_failed',
+    err,
+    { job_id: job?.id, job_name: job?.name, attempt: job?.attemptsMade, ...owner },
+    isOwnersOrProvidersToClear(cause) ? 'warn' : 'error',
+  )
 }
 
 /**

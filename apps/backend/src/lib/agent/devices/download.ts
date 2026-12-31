@@ -6,7 +6,7 @@ import { deviceAccessDeps } from './box-access'
 import { tunnelBus } from './local-runtime/bus'
 import { runtimePresenceStore } from './local-runtime/presence'
 import { DeviceRuntimeSocket } from './local-runtime/socket'
-import { requireShellAccess } from './manage-access'
+import { requireDeviceUse } from './manage-access'
 
 import type { DeviceAccessDeps } from './box-access'
 import type { DeviceRuntimeSocketDeps } from './local-runtime/socket'
@@ -77,13 +77,7 @@ export async function dispatchLocalDownload(
   if (!(await access.role(actorId, scope.teamId.toHexString())))
     return { error: 'device_unavailable' }
   // It writes a file onto the computer, as a shell would.
-  const device = await requireShellAccess(
-    actorId,
-    scope.teamId.toHexString(),
-    deviceId,
-    'exec',
-    access,
-  )
+  const device = await requireDeviceUse(actorId, scope.teamId.toHexString(), deviceId, access)
 
   if (!device.allowLocalExec) return { error: 'device_unavailable' }
   const file = await pickFile(options.transfers?.resolve ?? resolveDownloads, scope, request)

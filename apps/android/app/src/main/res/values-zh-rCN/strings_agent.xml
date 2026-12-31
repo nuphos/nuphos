@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">选择可用的运行环境</string>
     <string name="agent_choose_runtime">选择运行环境</string>
-    <string name="agent_runtime_for_new_tasks">新任务的运行环境：%1$s</string>
-    <string name="agent_runtime_for_this_task">此任务的运行环境：%1$s</string>
     <string name="agent_close_runtime_picker">关闭运行环境选择器</string>
     <string name="agent_action_failed">操作失败</string>
     <string name="agent_refresh">刷新</string>
@@ -69,7 +67,6 @@
     <string name="agent_first_runtime_body">在电脑上打开 Nuphos，向 Nuphos 租一台电脑或连接你自己的电脑，或请团队管理员连接一台。</string>
     <string name="agent_first_runtime_starting_title">%1$s 正在准备中</string>
     <string name="agent_first_runtime_starting_body">上线后会立即显示在这里，可能需要一两分钟。</string>
-    <string name="agent_cloud">云端</string>
     <plurals name="agent_runtime_count">
         <item quantity="other">%1$d 个运行环境</item>
     </plurals>
@@ -136,8 +133,13 @@
     <string name="agent_unreconciled">请求可能已到达服务器。进行其他更改前，请先刷新已保存的状态。</string>
     <string name="agent_refresh_runtime">刷新运行环境</string>
     <string name="agent_remove_named">移除 %1$s？</string>
-    <string name="agent_remove_managed_body">这会停止运行环境，并永久删除其文件和登录信息。你的任务记录会保留在 Nuphos 中。</string>
     <string name="agent_remove_body">这会断开运行环境的连接。你的任务会保留在 Nuphos 中。</string>
+    <string name="agent_remove_failed">无法移除运行环境</string>
+    <string name="agent_remove_local_linked_body">这会从 %2$s 移除 %1$s 及其设置。%3$s 上的 CLI 登录属于你，会保持不变。</string>
+    <string name="agent_remove_local_offline_body">%1$s 目前离线。该运行环境会立即从此团队移除，%2$s 下次连接时会删除它及其登录信息。</string>
+    <string name="agent_remove_local_body">此操作将从 %1$s 移除该运行环境及其登录信息。你的对话历史记录会保留在 Nuphos 中。</string>
+    <string name="agent_remove_box_codex_body">此操作将在 %2$s 上退出 %1$s 的登录并删除其设置。其上的任务将停止工作，历史记录会保留在 Nuphos 中。</string>
+    <string name="agent_remove_box_body">此操作将在 %2$s 上退出 %1$s 的登录，并删除其 CLI 历史记录和设置。其上的任务将停止工作，历史记录会保留在 Nuphos 中。</string>
     <string name="agent_runtime_details">运行环境详情</string>
     <string name="agent_manage_runtimes">管理运行环境</string>
     <string name="agent_for_new_tasks">用于新任务。现有任务会保留当前的运行环境。</string>
@@ -158,6 +160,9 @@
     <string name="agent_close">关闭</string>
     <string name="agent_signin_title">登录 %1$s</string>
     <string name="agent_signin_connected">已连接</string>
+    <string name="agent_signin_signed_in">已登录</string>
+    <string name="agent_sign_in_again_title">要重新登录吗？</string>
+    <string name="agent_sign_in_again_body">%1$s 会先退出登录，它的对话会等到你完成登录后再继续。</string>
     <string name="agent_signin_own_account">使用你自己的 %1$s 账号，并适用你套餐的用量上限。</string>
     <string name="agent_signin_starting_runtime">正在启动你的运行环境…</string>
     <string name="agent_signin_new_runtime_starts">新的运行环境需要一点时间启动。</string>

@@ -2,6 +2,8 @@ import { BaseEdge, EdgeLabelRenderer, getBezierPath } from '@xyflow/react'
 import { useState } from 'react'
 
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
+import { isImeEscape } from '../../lib/imeEscape'
 
 import { decodeText } from './helpers'
 
@@ -75,8 +77,8 @@ export function FlowLinkEdge({
               onChange={(e) => setDraft(e.target.value)}
               onBlur={finish}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') finish()
-                if (e.key === 'Escape') setEditing(false)
+                if (e.key === 'Enter' && !isImeEnter(e.nativeEvent)) finish()
+                if (e.key === 'Escape' && !isImeEscape(e.nativeEvent)) setEditing(false)
                 e.stopPropagation()
               }}
               placeholder={t('Label')}

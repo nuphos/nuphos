@@ -161,7 +161,7 @@ test('#5562: plenty left: the amount and the bar, with nothing to do', async () 
     createElement(FreeCreditCard, {
       box: BOX,
       credit: { remainingUsd: 0.734, usedPercent: 26.6 },
-      connect: { kind: 'can', run: () => {} },
+      connect: () => {},
     }),
   )
 
@@ -178,7 +178,7 @@ test('#5562: running low: a warning and a secondary Connect a model that signs O
     createElement(FreeCreditCard, {
       box: BOX,
       credit: { remainingUsd: 0.186, usedPercent: 81.4 },
-      connect: { kind: 'can', run: () => connected++ },
+      connect: () => connected++,
     }),
   )
 
@@ -205,7 +205,7 @@ test('#5562: used up: an empty red bar and a primary Connect a model', async () 
     createElement(FreeCreditCard, {
       box: BOX,
       credit: { remainingUsd: 0.186, usedPercent: 81.4 },
-      connect: { kind: 'can', run: () => {} },
+      connect: () => {},
     }),
   )
   const secondary = lowButton.button('Connect a model')?.className
@@ -213,7 +213,7 @@ test('#5562: used up: an empty red bar and a primary Connect a model', async () 
     createElement(FreeCreditCard, {
       box: BOX,
       credit: { remainingUsd: 0.004, usedPercent: 99.6 },
-      connect: { kind: 'can', run: () => {} },
+      connect: () => {},
     }),
   )
 
@@ -227,26 +227,4 @@ test('#5562: used up: an empty red bar and a primary Connect a model', async () 
   assert.notEqual(primary, secondary, 'used up asks louder than running low')
   await lowButton.unmount()
   await view.unmount()
-})
-
-test("#5562: someone who can't sign the Box in is told who can, as the banner gates it", async () => {
-  for (const [owner, line] of [
-    [
-      'richard.hendricks@example.com',
-      'Only richard.hendricks@example.com can connect a model on Pied Piper Box.',
-    ],
-    [null, 'Only those who manage Pied Piper Box can connect a model on it.'],
-  ] as const) {
-    const view = await render(
-      createElement(FreeCreditCard, {
-        box: BOX,
-        credit: { remainingUsd: 0, usedPercent: 100 },
-        connect: { kind: 'ask', owner },
-      }),
-    )
-
-    assert.equal(view.button('Connect a model'), undefined)
-    assert.ok(view.text().includes(line))
-    await view.unmount()
-  }
 })

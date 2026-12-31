@@ -52,6 +52,34 @@ final class TwoFactorUITests: XCTestCase {
         capture("Sign-in second step")
     }
 
+    func testAWrongCodeAtSignInSaysWhatToDo() {
+        let app = launch(["-preview-login"], fixture: "mfa-wrong-code-responses.json")
+        let email = app.textFields["login.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 10))
+        email.tap()
+        email.typeText("alex@example.com")
+        app.buttons["login.submit"].tap()
+        let code = app.textFields["login.code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        code.tap()
+        code.typeText("123456")
+        let mfa = app.textFields["mfa.code"]
+        XCTAssertTrue(mfa.waitForExistence(timeout: 5))
+        mfa.tap()
+        mfa.typeText("000000")
+        // The refused code empties the field, but the reason stays on screen.
+        let error = app.staticTexts["mfa.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertEqual(error.label, "That code is not valid. Check it and try again.")
+        capture("Sign-in wrong code")
+        // A recovery code does not come from the authenticator app, so the step says so.
+        let subtitle = app.staticTexts["mfa.subtitle"]
+        XCTAssertEqual(subtitle.label, "Enter the 6-digit code from your authenticator app.")
+        app.buttons["Use a recovery code"].tap()
+        XCTAssertEqual(subtitle.label, "Enter one of the recovery codes you saved when you turned on two-factor authentication.")
+        capture("Sign-in second step, recovery code")
+    }
+
     func testTurningItOnShowsTheKeyThenTheRecoveryCodes() {
         let app = launch(["-preview-home"], fixture: "mfa-responses.json")
         openTwoFactor(app)
@@ -60,6 +88,8 @@ final class TwoFactorUITests: XCTestCase {
         app.buttons["Turn on"].tap()
         let code = app.textFields["mfa.code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
+        // No recovery codes exist until two-factor is on.
+        XCTAssertFalse(app.buttons["Use a recovery code"].exists)
         capture("Two-factor setup")
         code.tap()
         code.typeText("123456")
@@ -99,5 +129,13 @@ final class TwoFactorUITests: XCTestCase {
         tapRow("Signed-in devices", in: app)
         XCTAssertTrue(app.navigationBars["Confirm it’s you"].waitForExistence(timeout: 5))
         capture("Step-up prompt")
+        // A recovery code does not come from the authenticator app, so the prompt says so.
+        let subtitle = app.staticTexts["mfa.subtitle"]
+        XCTAssertEqual(subtitle.label, "Enter a code from your authenticator app to continue.")
+        app.buttons["mfa.recovery-toggle"].tap()
+        XCTAssertEqual(subtitle.label, "Enter one of the recovery codes you saved when you turned on two-factor authentication.")
+        capture("Step-up prompt, recovery code")
+        app.buttons["mfa.recovery-toggle"].tap()
+        XCTAssertEqual(subtitle.label, "Enter a code from your authenticator app to continue.")
     }
 }

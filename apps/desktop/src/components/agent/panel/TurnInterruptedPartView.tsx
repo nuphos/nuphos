@@ -24,7 +24,7 @@ export function TurnInterruptedPartView({ part }: { part: TurnInterruptedPart })
   // Offered only on the conversation's latest failure line, which the provider names.
   const turnRetry = useContext(TurnRetryContext)
   const retry = turnRetry?.partId === part.id ? turnRetry.retry : undefined
-  const copyText = [HEADLINE[part.reason], part.message, part.createdAt].filter(Boolean).join('\n')
+  const copyText = [HEADLINE[part.reason], detail, part.createdAt].filter(Boolean).join('\n')
   const turnSwitch = useContext(TurnSwitchAgentContext)
 
   // The agent itself could not run the turn: the row a Bot chat shows, with Switch runtime.
@@ -52,7 +52,7 @@ export function TurnInterruptedPartView({ part }: { part: TurnInterruptedPart })
   return (
     <div className="group/interrupted flex items-start gap-1.5 text-[12.5px] text-tertiary">
       <CircleAlert className="mt-[2px] h-3.5 w-3.5 shrink-0 text-status-danger" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 whitespace-pre-line break-words">
         <span className="font-medium text-secondary">{HEADLINE[part.reason]}</span>
         {detail && <> {detail}</>}
         {part.repeats && <span className="tabular-nums"> ×{part.repeats}</span>}

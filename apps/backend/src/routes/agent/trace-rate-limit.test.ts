@@ -10,6 +10,11 @@ const throttled = [
   new OpenAbRpcError('The model provider refused the request (status 429 Too Many Requests)'),
   new Error('wrapped', { cause: new Error('rate_limit_error: slow down') }),
   new Error('overloaded_error'),
+  new OpenAbRpcError('Internal error: turn failed: 429: {"type":"GoUsageLimitError"}', -32603),
+  new OpenAbRpcError(
+    'Internal error: The model provider refused the request: 429: {"code":"insufficient_quota"}',
+    -32603,
+  ),
 ]
 // Not the model provider's throttle: ours, another integration's, or an internal fault.
 const faults = [
@@ -42,4 +47,26 @@ describe('a turn throttled by its model provider', () => {
     expect(throttled.map(isUpstreamRateLimit)).toEqual(throttled.map(() => true))
     expect(faults.map(isUpstreamRateLimit)).toEqual(faults.map(() => false))
   })
+})
+
+// The person's own sign-in expired mid-turn, as Claude Code relays the provider's 401.
+const expiredSignIn = new OpenAbRpcError(
+  '**Internal Error** (code: -32603)\nInternal error: Failed to authenticate. API Error: 401 the sign-in expired\n> {"errorKind":"authentication_failed"}',
+  -32603,
+)
+
+test('an expired sign-in is traced as a warning, while other internal errors stay errors', () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => null)
+  const error = spyOn(console, 'error').mockImplementation(() => null)
+
+  try {
+    traceAgentChatError('agent.example.failed', expiredSignIn, undefined)
+    expect([warn.mock.calls.length, error.mock.calls.length]).toEqual([1, 0])
+    for (const message of ['Internal error: API Error: 500', 'Internal error: stream closed'])
+      traceAgentChatError('agent.example.failed', new OpenAbRpcError(message, -32603), undefined)
+    expect([warn.mock.calls.length, error.mock.calls.length]).toEqual([1, 2])
+  } finally {
+    warn.mockRestore()
+    error.mockRestore()
+  }
 })

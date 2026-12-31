@@ -1,14 +1,18 @@
-import { ArrowLeft, RefreshCw, Trash2 } from 'lucide-react'
+import clsx from 'clsx'
+import { ArrowLeft, Download, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
-import { api } from '../api'
+import { api, parseAtlasError } from '../api'
+import { downloadArtifact } from '../components/agent/artifacts/artifactActions'
 import { AppAlertDialog } from '../components/ui/alert-dialog'
 import { Button } from '../components/ui/button'
 import { IconButton } from '../components/ui/icon-button'
 import { InlineRename } from '../components/ui/inline-rename'
+import { toast } from '../components/ui/toast'
 import { useTheme } from '../hooks/useTheme'
 import { t } from '../i18n'
 
+import { teamBoardExportVersion } from './teamBoardExport'
 import { TeamBoardFrame } from './TeamBoardFrame'
 import { isBoardMissing, isBoardUnavailable, useTeamBoard } from './useTeamBoards'
 
@@ -25,9 +29,10 @@ export function TeamBoardView({
   onBack: () => void
 }) {
   const { resolved: theme } = useTheme()
-  const { board, items } = useTeamBoard(teamId, boardId)
+  const { board, items, runners } = useTeamBoard(teamId, boardId, canEdit)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const value = board.data
 
   if (!value || isBoardUnavailable(board.error)) {
@@ -55,6 +60,47 @@ export function TeamBoardView({
     )
   }
 
+  const scripts = (canEdit ? runners.data : undefined) ?? []
+  const running = scripts.some((runner) => runner.running)
+
+  /** Reads the board again and starts its runners; each result arrives as an item change. */
+  const reload = async () => {
+    const started = Promise.allSettled(
+      scripts
+        .filter((runner) => !runner.running)
+        .map((runner) => api.teamBoardRunnerRun(teamId, boardId, runner.id)),
+    )
+
+    void board.refetch()
+    void items.refetch()
+    const failed = (await started).find(
+      (result) =>
+        result.status === 'rejected' &&
+        // Someone else, or its schedule, started it first.
+        parseAtlasError(result.reason).code !== 'board_runner_running',
+    )
+
+    if (failed?.status === 'rejected') toast.apiError(t('Refresh failed'), failed.reason)
+    if (canEdit) await runners.refetch()
+  }
+
+  const exportBoard = async () => {
+    setExporting(true)
+    try {
+      // Read again: what is on screen can trail the last write until the next push or poll.
+      const [current, saved] = await Promise.all([
+        api.teamBoardGet(teamId, boardId),
+        api.teamBoardItems(teamId, boardId),
+      ])
+
+      await downloadArtifact(teamBoardExportVersion(current, saved, theme))
+    } catch (error) {
+      toast.apiError(t('Could not prepare the download'), error)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* The workspace panel toggle sits over this row's right end. */}
@@ -72,10 +118,18 @@ export function TeamBoardView({
           className="min-w-0 flex-1 truncate text-[13px] font-medium text-main"
         />
         <IconButton
-          label={t('Reload')}
-          icon={<RefreshCw />}
+          label={scripts.length ? t('Refresh data') : t('Reload')}
+          icon={<RefreshCw className={clsx(running && 'animate-spin')} />}
           size="sm"
-          onClick={() => void Promise.all([board.refetch(), items.refetch()])}
+          aria-busy={running}
+          onClick={() => void reload()}
+        />
+        <IconButton
+          label={t('Export')}
+          icon={<Download />}
+          size="sm"
+          disabled={exporting}
+          onClick={() => void exportBoard()}
         />
         {canEdit && (
           <IconButton

@@ -1,10 +1,18 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosPullBox
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosFormField
+import ai.nuphos.android.ui.components.NuphosSpinner
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.components.PageEmptyState
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
+import ai.nuphos.android.ui.theme.isLargeText
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -20,13 +28,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import ai.nuphos.android.session.ConversationNesting
 import ai.nuphos.android.session.ArchivedList
@@ -47,6 +55,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -59,15 +68,10 @@ import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.WifiOff
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import ai.nuphos.android.ui.components.RuntimeMark
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,17 +135,17 @@ fun AgentPage(
     if (archiveTarget == null && renameTarget == null) RowActionErrorDialog(store)
     archiveTarget?.takeIf { store.canArchive(it) }?.let { target ->
         val busy = store.rowActionSessionId != null
-        AlertDialog(onDismissRequest = { if (!busy) { archiveTarget = null; store.clearRowActionError() } },
+        NuphosAlertDialog(onDismissRequest = { if (!busy) { archiveTarget = null; store.clearRowActionError() } },
             title = { Text(stringResource(if (target.isArchived) R.string.agent_restore_task_title else R.string.agent_archive_task_title)) },
             text = { Column {
                 Text(stringResource(if (target.isArchived) R.string.agent_restore_task_body else R.string.agent_archive_task_body))
                 store.rowActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             } },
-            confirmButton = { TextButton(enabled = !busy, onClick = { scope.launch {
+            confirmButton = { NuphosDialogButton(enabled = !busy, onClick = { scope.launch {
                 store.archive(target, !target.isArchived)
                 if (store.rowActionError == null) archiveTarget = null
             } }) { Text(stringResource(if (busy) R.string.agent_saving else if (target.isArchived) R.string.agent_restore else R.string.agent_archive)) } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { archiveTarget = null; store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { NuphosDialogButton(enabled = !busy, onClick = { archiveTarget = null; store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -189,10 +193,8 @@ fun AgentPage(
     val showInitialLoading = store.phase == AgentStore.Phase.Loading || store.phase == AgentStore.Phase.Idle
     // When page 1 contains only hidden Bots/Bot-dispatched threads (#6551), keep loading pages while
     // `hasMore` is true so human Tasks on later pages are not hidden behind a false empty state.
-    var autoLoadAttemptedCount by remember(store, team?.id, revision) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(store.isRefreshing) {
-        if (store.isRefreshing) autoLoadAttemptedCount = null
-    }
+    // An attempt only counts for the list it was made on: a reload starts that list again.
+    var autoLoadAttemptedCount by remember(store, team?.id, revision, store.loadGeneration) { mutableStateOf<Int?>(null) }
     val needsMoreForEmptyList =
         store.phase == AgentStore.Phase.Loaded &&
             listedConversations.isEmpty() &&
@@ -200,9 +202,9 @@ fun AgentPage(
     val autoLoadingMore =
         needsMoreForEmptyList &&
             !store.isRefreshing &&
-            (store.isLoadingMore || autoLoadAttemptedCount != store.conversations.size)
-    LaunchedEffect(store, team?.id, revision, needsMoreForEmptyList, store.isRefreshing, store.conversations.size) {
-        if (needsMoreForEmptyList && !store.isRefreshing && autoLoadAttemptedCount != store.conversations.size) {
+            (store.isReloading || store.isLoadingMore || autoLoadAttemptedCount != store.conversations.size)
+    LaunchedEffect(store, team?.id, revision, store.loadGeneration, needsMoreForEmptyList, store.isRefreshing, store.isReloading, store.conversations.size) {
+        if (needsMoreForEmptyList && !store.isRefreshing && !store.isReloading && autoLoadAttemptedCount != store.conversations.size) {
             autoLoadAttemptedCount = store.conversations.size
             store.loadMore()
         }
@@ -228,11 +230,14 @@ fun AgentPage(
             }
     }
 
+    val chrome = LocalNuphosChromeInsets.current
     Column(Modifier.fillMaxSize().dismissRowActionsOnOutsidePress(rowInteractions)) {
-        if (store.phase == AgentStore.Phase.Loaded && store.phaseError != null) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        val refreshFailed = store.phase == AgentStore.Phase.Loaded && store.phaseError != null
+        if (refreshFailed) {
+            // Home's floating top bar is drawn over the page, so the row starts below it.
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = chrome.calculateTopPadding()), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.agent_refresh_failed), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Button(onClick = { scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_retry_history)) }
+                NuphosFilledButton(onClick = { scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_retry_history)) }
             }
         }
         val showsArchived = ArchivedList.showsEntry(store.archived, store.archivedFailed)
@@ -242,16 +247,22 @@ fun AgentPage(
             showArchived = false
             nav.navigate("conversation/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
         }
-        PullToRefreshBox(
-            isRefreshing = store.isRefreshing && !showInitialLoading,
-            onRefresh = store::refresh,
+        // As iOS's `.refreshable`: the spinner shows only for a pull. The store's own refresh as the page
+        // opens (and on resume) runs quietly, so the page does not open on a refresh animation.
+        var pulled by remember(store) { mutableStateOf(false) }
+        LaunchedEffect(store.isRefreshing) { if (!store.isRefreshing) pulled = false }
+        // Below the row, the list and its spinner start right under it: the row already took the bar's height.
+        CompositionLocalProvider(LocalNuphosChromeInsets provides if (refreshFailed) PaddingValues(bottom = chrome.calculateBottomPadding()) else chrome) {
+        NuphosPullBox(
+            isRefreshing = pulled && store.isRefreshing && !showInitialLoading,
+            onRefresh = { store.refresh(); pulled = store.isRefreshing },
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("chat-history-refresh"),
         ) {
             when {
                 showInitialLoading || autoLoadingMore -> {
                     RefreshableHistoryState {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = LocalMuted.current)
+                            NuphosSpinner(Modifier.size(24.dp), color = LocalMuted.current)
                             Text(
                                 stringResource(R.string.loading_chats),
                                 style = IosText.subheadline,
@@ -284,7 +295,7 @@ fun AgentPage(
                                     textAlign = TextAlign.Center,
                                 )
                             }
-                            Button(
+                            NuphosFilledButton(
                                 onClick = { scope.launch { store.reload() } },
                                 modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp),
                                 shape = NuphosRadius.button,
@@ -307,7 +318,7 @@ fun AgentPage(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            TextButton(
+                            NuphosTextButton(
                                 onClick = {
                                     autoLoadAttemptedCount = null
                                     scope.launch { store.loadMore() }
@@ -338,11 +349,10 @@ fun AgentPage(
                     }
                 }
                 else -> {
-                    val needsInput = stringResource(R.string.agent_needs_your_input)
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("tasks-list"),
                         state = listState,
-                        contentPadding = PaddingValues(0.dp),
+                        contentPadding = LocalNuphosChromeInsets.current,
                         verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         items(tree.rows, key = { "history:${it.conversation.sessionId}" }) { row ->
@@ -368,7 +378,7 @@ fun AgentPage(
                             } else {
                                 val clock = maxOf(statusClock, RuntimeObservation.now())
                                 val shownStatus = ConversationNesting.status(row) { store.historyObservation(it)?.label(clock) }
-                                val ownStatus = if (row.conversation.isWaiting) needsInput else store.historyObservation(row.conversation)?.label(clock)
+                                val ownStatus = if (row.conversation.isWaiting) HistoryStatus.Indicator.Waiting else store.historyObservation(row.conversation)?.label(clock)
                                 ConversationTreeRow(
                                     row = row,
                                     status = shownStatus,
@@ -396,7 +406,7 @@ fun AgentPage(
                         }
                         if (store.hasMore) {
                             item(key = "history:more") {
-                                TextButton(onClick = { scope.launch { store.loadMore() } }, modifier = Modifier.fillMaxWidth()) {
+                                NuphosTextButton(onClick = { scope.launch { store.loadMore() } }, modifier = Modifier.fillMaxWidth()) {
                                     Text(stringResource(R.string.agent_load_more_tasks))
                                 }
                             }
@@ -407,13 +417,14 @@ fun AgentPage(
                 }
             }
         }
+        }
     }
 }
 
 /** An empty/error page still dispatches nested scroll without losing viewport centering. */
 @Composable
 private fun RefreshableHistoryState(content: @Composable () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = LocalNuphosChromeInsets.current) {
         item {
             Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { content() }
         }
@@ -424,7 +435,7 @@ private fun RefreshableHistoryState(content: @Composable () -> Unit) {
 @Composable
 internal fun ConversationTreeRow(
     row: ConversationNesting.Row,
-    status: String?,
+    status: HistoryStatus.Indicator?,
     onToggle: () -> Unit,
     onClick: () -> Unit,
     onUnlink: (() -> Unit)? = null,
@@ -437,7 +448,7 @@ internal fun ConversationTreeRow(
     actionBusy: Boolean = false,
     onRename: (() -> Unit)? = null,
     onSetBot: (() -> Unit)? = null,
-    ownStatus: String? = status,
+    ownStatus: HistoryStatus.Indicator? = status,
 ) {
     val depth = row.depth.coerceAtMost(4)
     val levelDescription = stringResource(R.string.agent_sub_agent_level, row.depth)
@@ -584,7 +595,7 @@ internal fun Modifier.treeLines(
 @Composable
 internal fun ConversationRow(
     conversation: AgentConversation,
-    status: String?,
+    status: HistoryStatus.Indicator?,
     threads: Int = 0,
     folded: Boolean = false,
     onToggle: () -> Unit = {},
@@ -600,7 +611,7 @@ internal fun ConversationRow(
     onRename: (() -> Unit)? = null,
     onSetBot: (() -> Unit)? = null,
     depth: Int = 0,
-    ownStatus: String? = status,
+    ownStatus: HistoryStatus.Indicator? = status,
     treeRow: ConversationNesting.Row? = null,
 ) {
     val rename = stringResource(R.string.agent_rename)
@@ -627,11 +638,11 @@ internal fun ConversationRow(
     val needsInput = stringResource(R.string.agent_needs_your_input)
     val runningLabel = stringResource(R.string.convtext_status_running)
     val pausedLabel = stringResource(R.string.convtext_status_paused)
-    val backgroundLabel = stringResource(R.string.convtext_status_background_tools)
     val backgroundDesc = stringResource(R.string.agent_background_task_running)
     val unreadDesc = stringResource(R.string.agent_unread_reply)
-    val shownStatus = status ?: if (conversation.isWaiting) needsInput else null
-    val detailStatus = ownStatus?.takeUnless { it == "Unread" } ?: if (conversation.isWaiting) needsInput else null
+    val shownStatus = status ?: if (conversation.isWaiting) HistoryStatus.Indicator.Waiting else null
+    val detailStatus = (ownStatus?.takeUnless { it == HistoryStatus.Indicator.Unread } ?: if (conversation.isWaiting) HistoryStatus.Indicator.Waiting else null)
+        ?.words?.let { stringResource(it) }
     ConversationRowActions(conversation.sessionId, actions, interactions, onClick) { surface, _ ->
         Row(
             Modifier
@@ -639,8 +650,8 @@ internal fun ConversationRow(
                 .then(surface)
                 .background(rowBackground)
                 .then(if (treeRow != null) Modifier.treeLines(treeRow, muted.copy(alpha = 0.4f)) else Modifier)
-                // The chevron's glyph ends 16dp from the edge, matching iOS and Bots rows.
-                .padding(top = TreeGeometry.ROW_TOP.dp, bottom = TreeGeometry.ROW_BOTTOM.dp, end = 9.dp),
+                // No trailing chevron (as the iOS rows): the time and text end 16dp from the edge.
+                .padding(top = TreeGeometry.ROW_TOP.dp, bottom = TreeGeometry.ROW_BOTTOM.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // As on iOS `ListRowMetrics.gutter`: 26dp state column at the leading edge, plain ink dots (no amber/red per #6459).
@@ -649,7 +660,7 @@ internal fun ConversationRow(
                 contentAlignment = Alignment.Center,
             ) {
                 when {
-                    shownStatus == needsInput -> {
+                    shownStatus == HistoryStatus.Indicator.Waiting -> {
                         Box(
                             Modifier
                                 .size(TreeGeometry.STATUS_DOT.dp)
@@ -659,14 +670,13 @@ internal fun ConversationRow(
                                 .testTag("task-dot:${conversation.sessionId}"),
                         )
                     }
-                    shownStatus == runningLabel -> {
-                        CircularProgressIndicator(
+                    shownStatus == HistoryStatus.Indicator.Running -> {
+                        NuphosSpinner(
                             Modifier.size(12.dp).semantics { stateDescription = runningLabel },
-                            strokeWidth = 1.5.dp,
                             color = muted,
                         )
                     }
-                    shownStatus == pausedLabel -> {
+                    shownStatus == HistoryStatus.Indicator.Paused -> {
                         Icon(
                             painterResource(R.drawable.task_circle_alert),
                             contentDescription = null,
@@ -677,7 +687,7 @@ internal fun ConversationRow(
                                 .testTag("task-paused:${conversation.sessionId}"),
                         )
                     }
-                    shownStatus == backgroundLabel -> {
+                    shownStatus == HistoryStatus.Indicator.Background -> {
                         Box(
                             Modifier
                                 .size(TreeGeometry.STATUS_DOT.dp)
@@ -687,7 +697,7 @@ internal fun ConversationRow(
                                 .testTag("task-dot:${conversation.sessionId}"),
                         )
                     }
-                    shownStatus == "Unread" || HistoryStatus.unread(conversation) -> {
+                    shownStatus == HistoryStatus.Indicator.Unread || HistoryStatus.unread(conversation) -> {
                         Box(
                             Modifier
                                 .size(TreeGeometry.STATUS_DOT.dp)
@@ -730,18 +740,9 @@ internal fun ConversationRow(
                         color = stamp,
                         maxLines = 1,
                     )
-                    // Shares the title line with the stamp, 11.2dp apart as on iOS (icon box adds 7dp).
-                    Box(Modifier.padding(start = 4.dp).size(20.dp), contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp).testTag("task-chevron:${conversation.sessionId}"),
-                            tint = stamp,
-                        )
-                    }
                 }
                 Row(
-                    Modifier.fillMaxWidth().padding(end = 7.dp),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -750,7 +751,7 @@ internal fun ConversationRow(
                         Modifier.weight(1f).testTag("task-meta:${conversation.sessionId}"),
                         style = IosText.subheadline,
                         color = heading.copy(alpha = 0.52f),
-                        maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) Int.MAX_VALUE else 1,
+                        maxLines = if (isLargeText) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (threads > 0) {
@@ -807,19 +808,19 @@ internal fun ConversationRow(
 @Composable
 internal fun RowActionErrorDialog(store: AgentStore) {
     val scope = rememberCoroutineScope()
-    if (store.rowActionError != null) AlertDialog(
+    if (store.rowActionError != null) NuphosAlertDialog(
         onDismissRequest = { store.clearRowActionError() }, title = { Text(stringResource(R.string.agent_action_failed)) },
         text = { Text(store.rowActionError.orEmpty()) },
-        confirmButton = { TextButton(onClick = { store.clearRowActionError(); scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_refresh)) } },
+        confirmButton = { NuphosDialogButton(onClick = { store.clearRowActionError(); scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_refresh)) } },
     )
 }
 
 @Composable
 internal fun WatchErrorDialog(store: AgentStore) {
     val scope = rememberCoroutineScope()
-    if (store.watchError != null) AlertDialog(onDismissRequest = { store.clearWatchError() },
+    if (store.watchError != null) NuphosAlertDialog(onDismissRequest = { store.clearWatchError() },
         title = { Text(stringResource(R.string.agent_watch_failed)) }, text = { Text(store.watchError.orEmpty()) },
-        confirmButton = { TextButton(onClick = { store.clearWatchError(); scope.launch { store.refreshWatchState() } }) { Text(stringResource(R.string.agent_refresh)) } })
+        confirmButton = { NuphosDialogButton(onClick = { store.clearWatchError(); scope.launch { store.refreshWatchState() } }) { Text(stringResource(R.string.agent_refresh)) } })
 }
 
 /** iOS's Rename alert: one title field, saved only when it holds 1 to 120 characters. */
@@ -828,31 +829,31 @@ internal fun RenameConversationDialog(store: AgentStore, target: AgentConversati
     val scope = rememberCoroutineScope()
     var title by remember(target.sessionId) { mutableStateOf(target.displayTitle) }
     val busy = store.rowActionSessionId != null
-    AlertDialog(onDismissRequest = { if (!busy) { onClose(); store.clearRowActionError() } },
+    NuphosAlertDialog(onDismissRequest = { if (!busy) { onClose(); store.clearRowActionError() } },
         title = { Text(stringResource(if (target.isBot) R.string.agent_rename_bot else R.string.agent_rename_task)) },
         text = { Column {
-            OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true,
+            NuphosFormField(value = title, onValueChange = { title = it }, singleLine = true,
                 enabled = !busy, label = { Text(stringResource(R.string.agent_title)) }, isError = ai.nuphos.android.data.ConversationActions.validTitle(title) == null,
                 modifier = Modifier.testTag("rename-field"))
             store.rowActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
-        confirmButton = { TextButton(enabled = !busy && ai.nuphos.android.data.ConversationActions.validTitle(title) != null,
+        confirmButton = { NuphosDialogButton(enabled = !busy && ai.nuphos.android.data.ConversationActions.validTitle(title) != null,
             onClick = { scope.launch { if (store.rename(target, title)) onClose() } }) { Text(stringResource(if (busy) R.string.agent_saving else R.string.agent_save)) } },
-        dismissButton = { TextButton(enabled = !busy, onClick = { onClose(); store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { NuphosDialogButton(enabled = !busy, onClick = { onClose(); store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
 @Composable
 internal fun UnlinkConfirmation(target: AgentConversation, busy: Boolean, error: String?, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.agent_unlink_task_title)) },
         text = { Column {
             Text(stringResource(R.string.agent_unlink_task_body, target.displayTitle))
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
         } },
-        confirmButton = { TextButton(onClick = onConfirm, enabled = !busy) { Text(stringResource(if (busy) R.string.agent_unlinking else R.string.agent_unlink)) } },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { NuphosDialogButton(onClick = onConfirm, enabled = !busy) { Text(stringResource(if (busy) R.string.agent_unlinking else R.string.agent_unlink)) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -886,7 +887,7 @@ fun EmptyState(
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
         if (action != null && onAction != null) {
-            Button(onClick = onAction, modifier = Modifier.padding(top = 16.dp)) { Text(action) }
+            NuphosFilledButton(onClick = onAction, modifier = Modifier.padding(top = 16.dp)) { Text(action) }
         }
         footer?.invoke()
     }
@@ -933,6 +934,7 @@ fun NewTaskComposer(
     bottomPadding: Dp,
     onSubmitted: () -> Unit,
     sendRequest: ai.nuphos.android.ui.chat.SendRequest? = null,
+    voiceRequest: Long = 0,
 ) {
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
@@ -954,7 +956,7 @@ fun NewTaskComposer(
 
     // The notice opens the picker itself, since the chip it refers to
     // sits in the composer at the bottom of the page.
-    if (selection?.reselectionRequired == true) TextButton(onClick = { setupVisible = true }, enabled = setup != null && auth.aiAllowed, modifier = Modifier.padding(horizontal = 4.dp)) {
+    if (selection?.reselectionRequired == true) NuphosTextButton(onClick = { setupVisible = true }, enabled = setup != null && auth.aiAllowed, modifier = Modifier.padding(horizontal = 4.dp)) {
         Text(stringResource(R.string.agent_select_runtime_before_start))
     }
     val draftAuth = ai.nuphos.android.ui.LocalAuthSession.current
@@ -967,6 +969,7 @@ fun NewTaskComposer(
     LaunchedEffect(modelSettings) { modelSettings?.refresh() }
     ChatComposer(
         autoFocus = true,
+        voiceRequest = voiceRequest,
         bottomPadding = bottomPadding,
         modelSettings = modelSettings,
         mentions = draftTeam?.let { team ->

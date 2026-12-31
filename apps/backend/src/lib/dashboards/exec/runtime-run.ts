@@ -32,12 +32,8 @@ async function runnerSource(): Promise<string> {
   return runnerSourceCache
 }
 
-/** Pull the sentinel-delimited JSON out of stdout, validate it, and confirm the
- *  output variant matches the panel's declared kind. */
-export function parseOutput(
-  stdout: string,
-  panel: DashboardPanel,
-): DashboardPanelSnapshot['output'] {
+/** Pull the sentinel-delimited JSON a script emitted out of stdout. */
+export function emittedJson(stdout: string): unknown {
   const idx = stdout.lastIndexOf(OUTPUT_SENTINEL)
 
   if (idx === -1) {
@@ -45,14 +41,21 @@ export function parseOutput(
   }
   const after = stdout.slice(idx + OUTPUT_SENTINEL.length)
   const line = after.split('\n', 1)[0] ?? ''
-  let json: unknown
 
   try {
-    json = JSON.parse(line)
+    return JSON.parse(line) as unknown
   } catch {
     throw new PanelExecError('invalid_output', 'panel output was not valid JSON')
   }
-  const parsed = panelOutputSchema.safeParse(json)
+}
+
+/** Validate a panel's emitted output and confirm the variant matches the
+ *  panel's declared kind. */
+export function parseOutput(
+  stdout: string,
+  panel: Pick<DashboardPanel, 'kind'>,
+): DashboardPanelSnapshot['output'] {
+  const parsed = panelOutputSchema.safeParse(emittedJson(stdout))
 
   if (!parsed.success) {
     throw new PanelExecError(
@@ -174,15 +177,16 @@ function readJobResult(raw: Record<string, unknown>): JobResult {
   }
 }
 
-export async function runOnRuntime(args: {
+export async function runOnRuntime<T>(args: {
   runtime: PanelRuntime
   jobId: string
   nuphosToken: string
   code: string
   params: Record<string, unknown>
-  panel: DashboardPanel
-}): Promise<{ output: DashboardPanelSnapshot['output']; durationMs: number }> {
-  const { runtime, jobId, nuphosToken, code, params, panel } = args
+  /** Validates what the script emitted, reading it with `emittedJson`. */
+  parse: (stdout: string) => T
+}): Promise<{ output: T; durationMs: number }> {
+  const { runtime, jobId, nuphosToken, code, params, parse } = args
   const backendUrl = runtime.endpoint.backendUrl ?? runtimeBackendUrl(runtime.endpoint.external)
 
   if (!backendUrl) throw new PanelExecError('runtime_unavailable', PUBLIC_URL_MISSING_MESSAGE)
@@ -232,5 +236,5 @@ export async function runOnRuntime(args: {
     throw new PanelExecError('nonzero_exit', detail)
   }
 
-  return { output: parseOutput(result.stdout, panel), durationMs: Date.now() - startedAt }
+  return { output: parse(result.stdout), durationMs: Date.now() - startedAt }
 }

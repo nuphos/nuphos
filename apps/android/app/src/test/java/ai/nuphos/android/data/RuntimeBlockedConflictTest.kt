@@ -37,7 +37,8 @@ class RuntimeBlockedConflictTest {
             AgentChatApi.signInAsk(runtime, catalog, devices, administrator)
         assertNull(ask(devices("owner")))
         assertNull("Someone who manages the computer signs it in, though its id names the owner", ask(devices("manage")))
-        assertEquals("A team role grants nothing on a computer", "Ask owner", ask(devices("use"), administrator = true))
+        assertNull("Whoever it is shared with signs it in (#7535)", ask(devices("use")))
+        assertEquals("A team role grants nothing on a computer", "Ask owner", ask(emptyList(), administrator = true))
         assertEquals("Devices not read yet: not manageable", "Ask owner", ask(null))
         assertEquals("A computer the device list does not have", "Ask owner", ask(emptyList()))
         assertEquals("A runtime the catalog does not list", "Ask owner", ask(devices("manage"), catalog = null))
@@ -60,7 +61,7 @@ class RuntimeBlockedConflictTest {
         fun ask(access: String, signedOut: Boolean = true) = AgentChatApi.signInAsk(refused, signedOut, runtime, runtimes,
             listOf(RuntimeDevice("dev1", "Studio Mac", true, null, "unavailable", null, null, null, access = access)), isAdministrator = false)
         assertNull("Someone who manages the computer signs it in", ask("manage"))
-        assertEquals("Someone who only uses it asks", "Ask owner", ask("use"))
+        assertNull("Whoever it is shared with signs it in (#7535)", ask("use"))
         assertNull("Refused for another reason", ask("use", signedOut = false))
     }
 }

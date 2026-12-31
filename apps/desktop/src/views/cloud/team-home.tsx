@@ -34,6 +34,7 @@ export function TeamHomeView({
   onpremClusters,
   upstashAccounts,
   resendIntegrations,
+  monidIntegrations = [],
   trelloIntegrations,
   instaboxAccounts,
   tencentAccounts,
@@ -63,6 +64,7 @@ export function TeamHomeView({
   loading,
   filter,
   onFilterChange,
+  initialPersonalProvider,
   onCount,
   onOpenAgentChat,
   onOpenSettingsSection,
@@ -117,6 +119,7 @@ export function TeamHomeView({
       canvaIntegrations,
       upstashAccounts,
       resendIntegrations,
+      monidIntegrations,
       trelloIntegrations,
       instaboxAccounts,
       tencentAccounts,
@@ -164,6 +167,7 @@ export function TeamHomeView({
         principal: t('Included'),
         status: item.status === 'exhausted' ? t('Monthly limit reached') : t('Included'),
         attention: item.status === 'exhausted' ? t('Monthly limit reached') : undefined,
+        limitReached: item.status === 'exhausted',
         onAction: () =>
           onOpenConnectorInfo({ provider: item.id, connectorId: item.id, name: item.name }),
       })),
@@ -189,6 +193,7 @@ export function TeamHomeView({
         loading={loading}
         filter={filter}
         onFilterChange={onFilterChange}
+        initialPersonalProvider={initialPersonalProvider}
         onAdd={(key) => bindFlowRef.current?.openIntegration(key)}
         onOpen={openConnector}
         onOpenSettingsSection={onOpenSettingsSection}

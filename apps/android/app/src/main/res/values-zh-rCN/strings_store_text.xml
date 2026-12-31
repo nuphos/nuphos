@@ -58,4 +58,7 @@
     <string name="storetext_permission_bypass_subtitle">直接运行所有命令，无需询问</string>
     <string name="storetext_credentials_clusters">集群</string>
     <string name="storetext_credentials_personal">个人凭据</string>
+    <string name="storetext_credentials_included_limit">已包含 · 已达上限</string>
+    <string name="storetext_credentials_included_usage">已包含 · %1$s / %2$s</string>
+    <string name="storetext_credentials_vault">保险库 · %1$s</string>
 </resources>

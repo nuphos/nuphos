@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 import { cleanUpArchived, stopArchivedTurns } from '@/lib/agent/archive-cleanup'
-import { initializeSessionBypass } from '@/lib/agent/auto-mode/store'
+import { fullAccessFrom } from '@/lib/agent/auto-mode/start-mode'
+import { startMode } from '@/lib/agent/auto-mode/store'
 import { addedCredentialIds, answerCredentialAsks } from '@/lib/agent/credential-asks'
 import {
   archiveConversationAs,
@@ -9,7 +10,6 @@ import {
   getConversationBySessionId,
   getReadableConversation,
   recordAgentEvent,
-  renameConversation,
   setConversationParent,
   setMessageFeedback,
   syncConversationTranscript,
@@ -22,10 +22,15 @@ import {
   validateRequestedRuntimeId,
 } from '@/lib/claude-code-preview/runtime-routing'
 import { AppError } from '@/lib/errors'
+import { isAgentCredential } from '@/lib/identity/cli-token-access'
+import { cutTitle } from '@/lib/identity/encryption'
+import { shownTitle } from '@/lib/secrets/shown-text'
+import { assertTranscriptSealed } from '@/lib/team-encryption'
 
 import { isTranscriptSyncBlockedBySlackBinding } from './chat-slack-bound'
 import { hydrateStoredPrefix } from './chat-validate'
 import { credentialAccessResponse } from './credential-access'
+import { requestedCredentialAccess } from './credential-requested'
 import { resolveAgentCredentialAccess } from './credential-resolve'
 import { agent } from './router'
 import {
@@ -125,25 +130,6 @@ agent.patch('/conversations/:sessionId/credentials', async (c) => {
   return c.json({ credentialAccess: credentialAccessResponse(access), options })
 })
 
-agent.patch('/conversations/:sessionId/title', async (c) => {
-  const body = await c.req.json<Record<string, unknown>>()
-  const title = z.string().trim().min(1).max(120).safeParse(body.title)
-
-  if (!title.success)
-    throw new AppError(400, 'invalid_request', 'Title must contain 1–120 characters')
-  const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.teamId))
-  const found = await renameConversation(
-    c.req.param('sessionId'),
-    c.get('userId'),
-    teamId,
-    title.data,
-  )
-
-  if (!found) throw new AppError(404, 'not_found', 'Conversation not found')
-
-  return c.json({ title: title.data })
-})
-
 agent.patch('/conversations/:sessionId/archive', async (c) => {
   const userId = c.get('userId')
   const sessionId = c.req.param('sessionId')
@@ -163,7 +149,7 @@ agent.patch('/conversations/:sessionId/archive', async (c) => {
     (await archiveConversationAs(
       conversation,
       {
-        source: c.get('agentRun') ? 'agent_run' : 'user',
+        source: isAgentCredential(cliToken) ? 'agent_run' : 'user',
         userId,
         ...(cliToken?.kind === 'agent' ? { agentTokenId: cliToken.id } : {}),
       },
@@ -174,8 +160,7 @@ agent.patch('/conversations/:sessionId/archive', async (c) => {
   if (body.archived) await cleanUpArchived(moved.sessionIds)
   // Only a person's archive stops the turns: an agent that archives its own Task, or the one
   // above it, is still running the turn that made the call.
-  if (body.archived && !c.get('agentRun') && cliToken?.kind !== 'agent')
-    await stopArchivedTurns(moved.sessionIds)
+  if (body.archived && !isAgentCredential(cliToken)) await stopArchivedTurns(moved.sessionIds)
 
   return c.json({ ok: true, archived: body.archived, ...moved })
 })
@@ -242,6 +227,7 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   ) {
     return c.json({ ok: true, skipped: 'server_authoritative', ...importedCount(body, existing) })
   }
+  await assertTranscriptSealed(teamId ?? existing?.teamId, messages)
   if (baseIndex > 0) {
     // Same suffix protocol as /chat: hydrate the stored prefix so the sync
     // below still receives the full transcript and can't delete messages the
@@ -257,12 +243,26 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
   }
   const title =
     typeof body.title === 'string' && body.title.trim()
-      ? body.title.trim().slice(0, 120)
+      ? cutTitle(await shownTitle(body.title.trim()), 120)
       : 'New chat'
   const firstMessage = getFirstTranscriptMessage(messages, title)
   const workspace =
     importing && !existing && instance && requestedWorkspace
       ? { kind: 'folder' as const, path: requestedWorkspace.path, runtimeId: instance.id }
+      : undefined
+  // Full Access and more connections are its person's to give: a task or agent token imports a
+  // session without the first, and may only ask for fewer of the second.
+  const fromAgent = isAgentCredential(c.get('cliToken'))
+  const requestedAccess =
+    importing && !existing
+      ? await requestedCredentialAccess({
+          selection: body.credentialAccess,
+          fromAgent,
+          conversation: existing,
+          ownerUserId: userId,
+          teamId,
+          userId,
+        })
       : undefined
   const { isNew } = await syncConversationTranscript({
     sessionId,
@@ -276,14 +276,13 @@ agent.put('/conversations/:sessionId/transcript', async (c) => {
     runtimeId: instance?.id,
     runtimeLabel: instance?.label,
     workspace,
+    ...requestedAccess,
   })
 
   if (importing && isNew && requestedPermissionMode) {
-    // Full Access is its person's to give: a task or agent token imports a session without it.
-    const fromAgent = Boolean(c.get('agentRun')) || c.get('cliToken')?.kind === 'agent'
-    const bypass = requestedPermissionMode === 'bypass' && !fromAgent
+    const wanted = requestedPermissionMode === 'bypass'
 
-    await initializeSessionBypass(sessionId, userId, bypass)
+    await startMode(sessionId, userId, wanted ? fullAccessFrom(c.get('principal')) : 'ask')
   }
 
   return c.json({ ok: true })

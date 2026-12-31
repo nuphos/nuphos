@@ -1,5 +1,13 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosSpinner
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.foundation.Image
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,8 +30,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +98,7 @@ internal object Grouped {
  * A group chat's Members (#5313), as iOS's ChannelMembersSheet: its Bots, each with whether it can reply now (#3308),
  * its people, adding either, and leaving, in grouped cards under a centred title and Done. A swipe on a row removes
  * it, as iOS's swipe action; one of your own Bots opens its details through [onOpenBot] once this has closed.
- * [yourBots] are the viewer's Bots that could join it.
+ * [yourBots] are the viewer's Bots that could join it; teammates' public ones come from [members].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +114,7 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
     var pending by remember { mutableStateOf<String?>(null) }
     val swipes = remember { ConversationRowInteractions() }
     LaunchedEffect(members) { members.load() }
+    LaunchedEffect(members) { members.loadTeammateBots() }
     LaunchedEffect(members.left) { if (members.left) onLeft() }
     // Each failure once, with Retry; the retry outlives the snackbar it came from.
     members.failure?.let { failure ->
@@ -126,21 +137,23 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
         action()
         if (members.failure == null && members.sharing.needsComputer == null) page = MembersPage.Members
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    val joined = agents.map { it.sessionId }.toSet()
+    val teammateBots = members.teammateBots.filter { it.sessionId !in joined }
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = sheetColor()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 640.dp)) {
             Column(Modifier.fillMaxWidth()) {
                 val membersTitle = stringResource(R.string.chats_members)
-                when (page) {
-                    MembersPage.Members -> SheetBar(membersTitle, onDone = onDismiss)
+                ai.nuphos.android.ui.components.NuphosSheetTopBar(modifier = Modifier.weight(1f, fill = false), header = { Column { when (page) {
+                    MembersPage.Members -> SheetBar(membersTitle, onClose = onDismiss)
                     MembersPage.AddBot -> SheetBar(stringResource(R.string.chats_members_add_bot), back = membersTitle) { page = MembersPage.Members }
                     MembersPage.AddPeople -> {
                         SheetBar(stringResource(R.string.chat_share_add_people), back = membersTitle) { page = MembersPage.Members; search = "" }
                         SearchField(search) { search = it }
                     }
-                }
-                LazyColumn(Modifier.fillMaxWidth().testTag("members-sheet"),
-                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
+                } } }) {
+LazyColumn(Modifier.fillMaxWidth().testTag("members-sheet"),
+                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, top = ai.nuphos.android.ui.components.LocalNuphosSheetTopInset.current, bottom = 24.dp)) {
                     when (page) {
                         MembersPage.Members -> membersPage(members, agents, viewerId, canSend, pending, swipes,
                             onAddBot = { page = MembersPage.AddBot }, onAddPeople = { page = MembersPage.AddPeople },
@@ -148,19 +161,25 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                             onRemoveBot = { agent -> run(agent.sessionId) { members.removeBot(agent.sessionId) } },
                             onRemovePerson = { person -> run(person.id) { members.removePerson(person) } },
                             onLeave = { leaving = true })
-                        MembersPage.AddBot -> item(key = "your-bots") {
-                            val joinable = yourBots.filter { bot -> agents.none { it.sessionId == bot.sessionId } }
-                            Group(stringResource(R.string.chats_members_your_bots), top = Grouped.firstGap, footer = stringResource(R.string.chats_members_add_bot_note),
-                                card = joinable.isNotEmpty()) {
-                                joinable.forEachIndexed { i, bot ->
-                                    if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
-                                    val add = stringResource(R.string.chats_members_add, bot.displayTitle)
-                                    Line(Modifier.testTag("add-bot-row"), enabled = pending == null && !members.busy,
-                                        onClick = { add(bot.sessionId) { members.addBot(bot.sessionId) } }) {
-                                        AgentAvatar(bot.sessionId, bot.agentRuntime, Grouped.avatar)
-                                        Name(bot.displayTitle)
-                                        bot.presence?.takeIf { it.tag.first != BotPresence.Tone.Ready }?.let { PresenceTag(it) }
-                                        if (pending == bot.sessionId) Spinner() else AddMark(add)
+                        MembersPage.AddBot -> {
+                            val joinable = yourBots.filter { it.sessionId !in joined }
+                            val enabled = pending == null && !members.busy
+                            fun addBot(id: String) = add(id) { members.addBot(id) }
+                            if (joinable.isNotEmpty() || teammateBots.isEmpty()) item(key = "your-bots") {
+                                Group(stringResource(R.string.chats_members_your_bots), top = Grouped.firstGap, footer = stringResource(R.string.chats_members_add_bot_note),
+                                    card = joinable.isNotEmpty()) {
+                                    joinable.forEachIndexed { i, bot ->
+                                        if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
+                                        AddBotLine(bot.sessionId, bot.agentRuntime, bot.displayTitle, bot.presence, enabled, pending == bot.sessionId) { addBot(bot.sessionId) }
+                                    }
+                                }
+                            }
+                            // Each says whose it is, so the card needs no header; the note above is about your own.
+                            if (teammateBots.isNotEmpty()) item(key = "teammate-bots") {
+                                Group(null, top = if (joinable.isEmpty()) Grouped.firstGap else Grouped.sectionGap) {
+                                    teammateBots.forEachIndexed { i, bot ->
+                                        if (i > 0) RowDivider(Grouped.avatar + Grouped.gap)
+                                        AddBotLine(bot.sessionId, null, bot.name, null, enabled, pending == bot.sessionId) { addBot(bot.sessionId) }
                                     }
                                 }
                             }
@@ -170,6 +189,9 @@ internal fun ChannelMembersSheet(members: ChannelMembers, title: String, agents:
                         }
                     }
                 }
+}
+                // One tap adds a Bot here, so the note is up before the tap.
+                BotOwnerNote(page == MembersPage.AddBot && teammateBots.isNotEmpty())
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
@@ -248,6 +270,18 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     }
 }
 
+/** A Bot that could join, with why it cannot reply now when it can't. */
+@Composable
+private fun AddBotLine(id: String, runtime: String?, name: String, presence: BotPresence?, enabled: Boolean, adding: Boolean, onAdd: () -> Unit) {
+    val add = stringResource(R.string.chats_members_add, name)
+    Line(Modifier.testTag("add-bot-row"), enabled = enabled, onClick = onAdd) {
+        AgentAvatar(id, runtime, Grouped.avatar)
+        Name(name)
+        presence?.takeIf { it.tag.first != BotPresence.Tone.Ready }?.let { PresenceTag(it) }
+        if (adding) Spinner() else AddMark(add)
+    }
+}
+
 /** The Share sheet's invite list, for the people of this chat's team (ShareSessionSheet.swift:200-234). */
 @Composable
 private fun addPeople(members: ChannelMembers, teamName: String?, search: String, pending: String?, onAdd: (TeamMember) -> Unit) {
@@ -278,14 +312,14 @@ private fun addPeople(members: ChannelMembers, teamName: String?, search: String
 @Composable
 private fun LeaveDialog(members: ChannelMembers, title: String, onDismiss: () -> Unit, onLeave: () -> Unit) {
     val heir = members.heir
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.chats_members_leave_title, title)) },
+    NuphosAlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.chats_members_leave_title, title)) },
         text = { Text(when {
             members.last -> stringResource(R.string.chats_members_leave_last)
             heir != null -> stringResource(R.string.chats_members_leave_owner, heir.displayName)
             else -> stringResource(R.string.chats_members_leave_member)
         }) },
-        confirmButton = { TextButton(onClick = onLeave) { Text(stringResource(R.string.chats_members_leave_confirm), color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
+        confirmButton = { NuphosDialogButton(onClick = onLeave) { Text(stringResource(R.string.chats_members_leave_confirm), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
 /** iOS's sheet behind the grouped cards, and the cards: white and the light grouped grey. */
@@ -298,17 +332,21 @@ internal val LocalGroupedColors = androidx.compose.runtime.compositionLocalOf<Gr
 
 /** The sheet's navigation bar: a centred title, Done on the members, a back button on the pages under them. */
 @Composable
-internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? = null, onBack: () -> Unit = {}) {
-    Box(Modifier.fillMaxWidth().height(Grouped.barHeight).padding(horizontal = Grouped.margin)) {
-        if (back != null) GlassButton(Modifier.align(Alignment.CenterStart).size(Grouped.control).testTag("members-back"), CircleShape, onBack) {
-            Icon(painterResource(R.drawable.members_chevron_left), back, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
-        }
-        Text(title, Modifier.align(Alignment.Center).padding(horizontal = 96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-        if (onDone != null) GlassButton(Modifier.align(Alignment.CenterEnd).height(Grouped.control).testTag("members-done"), CircleShape, onDone) {
-            Text(stringResource(R.string.done), Modifier.padding(horizontal = 16.dp), style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-        }
-    }
+internal fun SheetBar(title: String, back: String? = null, onDone: (() -> Unit)? = null, onClose: (() -> Unit)? = null, onBack: () -> Unit = {}) {
+    NuphosSheetHeader(
+        title = title,
+        onClose = if (back == null) onClose else null,
+        closeContentDescription = stringResource(R.string.shell_close),
+        closeModifier = Modifier.testTag("members-close"),
+        leading = if (back == null) null else ({
+            NuphosIconButton(onClick = onBack, contentDescription = back, modifier = Modifier.testTag("members-back")) { tint ->
+                Image(painterResource(R.drawable.login_chevron_left), contentDescription = null, colorFilter = ColorFilter.tint(tint))
+            }
+        }),
+        actions = {
+            if (onDone != null) NuphosSheetTextAction(stringResource(R.string.done), onDone, Modifier.testTag("members-done"), emphasized = true)
+        },
+    )
 }
 
 /** iOS 26's glass toolbar button, as a raised capsule. */
@@ -362,6 +400,18 @@ internal fun Group(header: String?, footer: String? = null, card: Boolean = true
     }
 }
 
+/**
+ * Under a list of Bots while a teammate's is picked or offered: its owner reads the chat without being a member (#8208).
+ * TalkBack announces text put into a live region it already knew, and Compose leaves a node with no height out of its
+ * tree, so the empty region stays, 1dp high.
+ */
+@Composable
+internal fun BotOwnerNote(shown: Boolean) =
+    Text(if (shown) stringResource(R.string.chats_bot_owner_note) else "",
+        Modifier.testTag("bot-owner-note").semantics { liveRegion = LiveRegionMode.Polite }.fillMaxWidth()
+            .then(if (shown) Modifier.padding(horizontal = Grouped.margin + Grouped.inset, vertical = 8.dp) else Modifier.height(1.dp)),
+        style = IosText.footnote, color = LocalMuted.current)
+
 /** A row of a card: [gap] between its leading face and the rest, the trailing detail at the end. */
 @Composable
 internal fun Line(modifier: Modifier = Modifier, gap: Dp = Grouped.gap, enabled: Boolean = true, minHeight: Dp = Grouped.rowHeight, onClick: (() -> Unit)? = null,
@@ -406,7 +456,7 @@ internal fun ActionLine(icon: Int, text: String, tag: String, color: Color = Ios
 
 /** A row's spinner, as iOS's ProgressView. */
 @Composable
-internal fun Spinner() = CircularProgressIndicator(Modifier.size(18.dp).testTag("grouped-pending"), strokeWidth = 2.dp, color = LocalMuted.current)
+internal fun Spinner() = NuphosSpinner(Modifier.size(18.dp).testTag("grouped-pending"), color = LocalMuted.current)
 
 /** The add page's `circle-plus` in brand text. */
 @Composable

@@ -206,12 +206,18 @@ struct InviteRows: View {
     var picked: Set<String>? = nil
     let invite: (TeamMember) -> Void
 
-    var body: some View {
+    static func invitable(members: [TeamMember], joined: Set<String>, search: String) -> [TeamMember] {
+        members.filter { !joined.contains($0.id) && !$0.isRemoved && matches(search, $0.displayName, $0.email) }
+    }
+
+    /// Whether `search` is empty or in one of `fields`.
+    nonisolated static func matches(_ search: String, _ fields: String...) -> Bool {
         let query = search.trimmingCharacters(in: .whitespaces)
-        ForEach(members.filter { member in
-            !joined.contains(member.id) && !member.isRemoved
-                && (query.isEmpty || member.displayName.localizedCaseInsensitiveContains(query) || member.email.localizedCaseInsensitiveContains(query))
-        }) { member in
+        return query.isEmpty || fields.contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+
+    var body: some View {
+        ForEach(Self.invitable(members: members, joined: joined, search: search)) { member in
             Button {
                 invite(member)
             } label: {

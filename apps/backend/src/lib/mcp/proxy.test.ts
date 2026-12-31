@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
@@ -7,6 +7,8 @@ import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
 import { OutboundBlockedError } from '@/lib/net/safe-outbound'
 import { useDb } from '@/lib/test/doubles/db'
+import { useHeldAccounts } from '@/lib/test/doubles/held-accounts'
+import { useIdentity } from '@/lib/test/doubles/identity'
 
 import { createTeamMcpProxyHandler } from './proxy'
 
@@ -28,6 +30,16 @@ const BROKEN: EncryptedSecret = {
 type Doc = Record<string, unknown>
 const rows: Doc[] = []
 
+/** What the proxy noted, as [conversation, account]. */
+const noted: [string, string][] = []
+
+useHeldAccounts({
+  handOut: async (sessionId, given) => {
+    noted.push([sessionId, given.account])
+
+    return given
+  },
+})
 useDb({
   db: () => ({
     collection: () => ({
@@ -38,6 +50,9 @@ useDb({
     }),
   }),
 })
+
+// Everyone in these tests is a team Admin; all-credentials.test.ts covers the other roles.
+useIdentity({ getTeamMembership: async () => ({ role: 'ADMINISTRATOR', team: {} }) })
 
 const allowPrivateHosts = config.byos.outbound.allowPrivateHosts
 
@@ -229,6 +244,87 @@ describe('createTeamMcpProxyHandler', () => {
     expect(text).not.toContain(SECRET)
   })
 
+  test('logs why the upstream dial failed, without sending it to the client', async () => {
+    const server = serverDoc()
+
+    rows.push(server as unknown as Doc)
+    const app = makeApp({
+      selectedIds: [server._id.toHexString()],
+      fetch: async () => {
+        throw Object.assign(new Error('connect ECONNREFUSED 203.0.113.7:443'), {
+          code: 'ECONNREFUSED',
+        })
+      },
+    })
+    const lines: string[] = []
+    const error = spyOn(console, 'error').mockImplementation((line: unknown) => {
+      lines.push(String(line))
+    })
+    let res: Response
+
+    try {
+      res = await app.request(`/mcp-servers/${server._id.toHexString()}`, {
+        method: 'POST',
+        body: '{}',
+      })
+    } finally {
+      error.mockRestore()
+    }
+    const text = await res.text()
+    const logged = lines
+      .map((line) => {
+        try {
+          return JSON.parse(line) as Record<string, unknown>
+        } catch {
+          return {}
+        }
+      })
+      .find((entry) => entry.event === 'http.request.error')
+
+    expect(res.status).toBe(503)
+    expect(text).toContain('mcp_upstream_error')
+    expect(text).not.toContain('ECONNREFUSED')
+    expect(logged).toMatchObject({
+      error_code: 'mcp_upstream_error',
+      cause_name: 'Error',
+      cause_code: 'ECONNREFUSED',
+    })
+    expect(String(logged?.cause_message)).toContain('ECONNREFUSED')
+    expect(lines.join('\n')).not.toContain(SECRET)
+  })
+
+  test('answers 499 and reports nothing when the runtime closes the request mid-dial', async () => {
+    const server = serverDoc()
+
+    rows.push(server as unknown as Doc)
+    const client = new AbortController()
+    const app = makeApp({
+      selectedIds: [server._id.toHexString()],
+      fetch: async () => {
+        client.abort()
+        throw new DOMException('The operation was aborted.', 'AbortError')
+      },
+    })
+    const lines: string[] = []
+    const error = spyOn(console, 'error').mockImplementation((line: unknown) => {
+      lines.push(String(line))
+    })
+    let res: Response
+
+    try {
+      res = await app.request(`/mcp-servers/${server._id.toHexString()}`, {
+        method: 'POST',
+        body: '{}',
+        signal: client.signal,
+      })
+    } finally {
+      error.mockRestore()
+    }
+
+    expect(res.status).toBe(499)
+    expect(lines).toEqual([])
+  })
+
   test('returns 503 when stored headers cannot be decrypted', async () => {
     const server = serverDoc({ headers: [{ name: 'Authorization', value: BROKEN }] })
 
@@ -281,7 +377,7 @@ describe('createTeamMcpProxyHandler', () => {
         seenActor = userId
         expect(expectedUrl).toBe(server.url)
 
-        return { status: 'connected', token: 'actor-personal-token' }
+        return { status: 'connected', token: 'actor-personal-token', account: 'acct' }
       },
       fetch: async (_url, init) => {
         seenAuth = new Headers(init?.headers).get('authorization') ?? ''
@@ -299,6 +395,7 @@ describe('createTeamMcpProxyHandler', () => {
     })
 
     expect(okRes.status).toBe(200)
+    expect(noted.map(([, account]) => account)).toEqual(['acct'])
     expect(seenActor).toBe('admin-1')
     expect(seenAuth).toBe('Bearer actor-personal-token')
 

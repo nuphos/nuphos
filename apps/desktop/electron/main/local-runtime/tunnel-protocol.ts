@@ -84,6 +84,8 @@ export type LocalRuntimeTunnelStatus = {
       }
     >
   >
+  /** Why one of the computer's own agents is missing from `agents`. */
+  agentErrors?: Partial<Record<LocalAgentProvider, string>>
   instances?: ({
     instanceId: string
     provider: LocalAgentProvider
@@ -101,13 +103,15 @@ export type LocalRuntimeTunnelStatus = {
   app?: AppUpdateStatus
   /** Whether this computer installs updates by itself when idle; the card sets it with `method: 'autoInstall'`. */
   autoInstall?: boolean
-  /** Present where one agent CLI updates with `method: 'agentUpdate'`: the one updating, or why the last failed. */
+  /** Present where one agent CLI updates with `method: 'agentUpdate'`: the one updating, or why updates failed. */
   agentUpdate?: AgentUpdateStatus
   /** Whether this computer reclaims memory under pressure; `method: 'memoryProtection'` sets it. */
   memoryProtection?: { enabled: boolean; stopDocker: boolean }
   desktops?: { sessionId: string; display: number }[]
   /** Opens a conversation's desktop on request (`method: 'desktop'`). */
   desktopOpen?: boolean
+  /** It can serve a desktop as H.264 over WebRTC, besides the RFB bytes (#7476). */
+  webrtc?: boolean
   /** What it opens is this computer's own screen, not a desktop per conversation (#5321). */
   ownScreen?: boolean
 }

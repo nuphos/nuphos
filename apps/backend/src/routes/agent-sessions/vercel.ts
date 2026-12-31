@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import { executeVercelTool } from '@/lib/byos/vercel'
+import { executeVercelBindingTool } from '@/lib/byos/vercel'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireVercelIntegration, requireVercelMemberAccess } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { VercelIntegrationVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -13,13 +14,16 @@ import type { AgentVars } from '@/routes/agent-sessions/shared'
 type AgentVercelVars = AgentVars & VercelIntegrationVariables
 
 // The only way an agent reaches Vercel: a curated tool allow-list executed
-// through Composio, after the binding ACL, session selection, and per-binding
+// against Vercel, after the binding ACL, session selection, and per-binding
 // write consent (`writeEnabled`). No token leaves the backend.
-export const vercelScoped = new Hono<{ Variables: AgentVercelVars }>()
+export const vercelScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/vercel-integrations/:integrationId',
+  new Hono<{ Variables: AgentVercelVars }>(),
+)
 
-vercelScoped.use('*', requireVercelIntegration())
-vercelScoped.use('*', requireVercelMemberAccess())
-vercelScoped.use('*', async (c, next) => {
+vercelScoped.use(requireVercelIntegration())
+vercelScoped.use(requireVercelMemberAccess())
+vercelScoped.use(async (c, next) => {
   const access = await getAgentCredentialAccess(c.get('agent'), c.get('teamId'))
 
   if (!access.vercelIntegrationIds?.includes(c.get('vercelIntegrationId'))) {
@@ -31,8 +35,8 @@ vercelScoped.use('*', async (c, next) => {
   }
   await next()
 })
-vercelScoped.post(
-  '/execute',
+vercelScoped.handle(
+  'agentSessions.teams.vercelIntegrations.execute.create',
   zv(
     'json',
     z
@@ -48,14 +52,6 @@ vercelScoped.post(
 
     c.header('Cache-Control', 'no-store, private')
 
-    return c.json(
-      await executeVercelTool(
-        binding.composioAccountId,
-        binding.composioUserId,
-        body.tool,
-        body.arguments,
-        { writeEnabled: Boolean(binding.writeEnabled) },
-      ),
-    )
+    return c.json(await executeVercelBindingTool(binding, body.tool, body.arguments))
   },
 )

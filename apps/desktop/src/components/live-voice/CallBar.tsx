@@ -53,14 +53,14 @@ function liveTitle(
 
 const CHIP_ICON = {
   working: <Loader2 className="h-3.5 w-3.5 animate-spin text-secondary" />,
-  question: <CircleHelp className="h-3.5 w-3.5 text-warning" />,
+  question: <CircleHelp className="h-3.5 w-3.5 text-status-attention" />,
   done: <Check className="h-3.5 w-3.5 text-success" />,
   failed: <X className="h-3.5 w-3.5 text-error" />,
 }
 
 const CHIP_FILL = {
   working: 'bg-surface-sunken',
-  question: 'bg-warning/10',
+  question: 'bg-status-attention/10',
   done: 'bg-success/10',
   failed: 'bg-error/10',
 }
@@ -69,9 +69,9 @@ function chipText(request: CallRequest) {
   if (request.status === 'question')
     return t('{question} · answer it in the chat', { question: request.question ?? request.text })
   if (request.status === 'done')
-    return t('{request} · the full answer is in the chat', { request: request.text })
+    return t('{request} · full answer appears after the call', { request: request.text })
   if (request.status === 'failed')
-    return t("{request} didn't finish · see the chat", { request: request.text })
+    return t("{request} didn't finish · details after the call", { request: request.text })
 
   return request.text
 }

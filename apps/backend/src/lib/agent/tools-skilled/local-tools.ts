@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
-import { AppError } from '@/lib/errors'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
 
 import { dispatchLocalExec } from '../devices/dispatch'
@@ -10,8 +9,13 @@ import { isActiveTeamMember } from '../devices/store'
 
 import { clientToolWithLabel, withLabel } from './labeling'
 import { createLocalExecAudit } from './local-tools-audit'
+import { explainUnavailable, noTerminal, wakeRefusal } from './local-unavailable'
 
+import type { UnavailableDevice } from './local-unavailable'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
+
+export { wakeRefusal } from './local-unavailable'
+export type { UnavailableDevice, UnavailableReason } from './local-unavailable'
 
 export type LocalExecDevice = {
   /** Persistent transport owner, distinct from the acting viewer of a Box. */
@@ -29,6 +33,8 @@ export type LocalExecTurn = {
   teamId: string
   sessionId: string
   origin: AgentSessionOrigin
+  /** Selected computers this tool cannot use, so a refusal can say why. */
+  unavailable?: UnavailableDevice[]
 }
 
 export type LocalExecToolResult =
@@ -122,30 +128,6 @@ export function describeDevices(devices: LocalExecDevice[]): string {
   return devices.map((d) => `${d.deviceId} (${d.label})`).join(', ')
 }
 
-/** Wakes a paused Box for a command: null once it is up, else why not. A plan refusal (402) says why. */
-export async function wakeRefusal(deviceId: string, wake: (() => Promise<boolean>) | undefined) {
-  if (!wake) return null
-  const woke = await wake().catch((error: unknown) =>
-    error instanceof AppError && error.status === 402 ? error.message : false,
-  )
-
-  if (woke === true) return null
-  if (woke !== false) return { reason: 'box_vcpu_limit' as const, error: woke }
-
-  return {
-    reason: 'device_unavailable' as const,
-    error: `Device ${deviceId} is paused and could not be resumed; try again shortly.`,
-  }
-}
-
-/** A computer whose `nuphos agent` has no terminal is never offered one; say so when it is named. */
-function noTerminal(device: string | undefined, devices: LocalExecDevice[]): string {
-  const others = devices.length ? ` Terminals can open on: ${describeDevices(devices)}.` : ''
-  const subject = device ? `Device ${device} cannot` : 'No selected device can'
-
-  return `${subject} open a terminal: terminals need a computer that is online and whose \`nuphos agent\` supports them. Use local_exec instead.${others}`
-}
-
 /**
  * `local_exec` runs on the backend: it dispatches the command to a Desktop
  * device over its existing WebSocket tunnel and receives the result on that
@@ -177,17 +159,25 @@ export function createLocalExecTool(
         device?: string
       }): Promise<LocalExecToolResult> => {
         const requestedAt = new Date()
+        // Why a selected computer is not offered: the named one, else all of them.
+        const why = (turn.unavailable ?? []).filter((d) => !device || d.deviceId === device)
+        const refused = why.filter((d) => d.reason !== 'no_terminal')
 
         if (
           purpose === 'terminal' &&
           (device || devices.length === 0) &&
           !pickDevice(devices, device)
         )
-          return { error: noTerminal(device, devices) }
+          return {
+            error: refused.length
+              ? explainUnavailable(refused)
+              : noTerminal(device, describeDevices(devices)),
+          }
         if (devices.length === 0) {
           return {
-            error:
-              'No local device is usable in this conversation. Either none is selected in its credential selector, or the selected one is offline: Nuphos Desktop must be open and signed in on it, with local exec allowed. list_credentials shows which.',
+            error: why.length
+              ? `No selected device can run commands now. ${explainUnavailable(why)}`
+              : 'No local device is usable in this conversation. Either none is selected in its credential selector, or the selected one is offline: Nuphos Desktop must be open and signed in on it, with local exec allowed. list_credentials shows which.',
           }
         }
         const deviceId = pickDevice(devices, device)
@@ -201,7 +191,11 @@ export function createLocalExecTool(
             reason: 'device_unavailable',
           })
 
-          return { error: `Device ${device} is not available; ${choices}` }
+          return {
+            error: why.length
+              ? `${explainUnavailable(why)} Otherwise ${choices}`
+              : `Device ${device} is not available; ${choices}`,
+          }
         }
         if (!(await isActiveTeamMember(turn.userId, turn.teamId))) {
           await audit(deviceId, command, requestedAt, {

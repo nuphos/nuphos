@@ -36,13 +36,15 @@ gone. Pulling an upload likewise happens within the active turn.
 
 ```bash
 # Helper: authenticated call to the backend, scoped to this agent session.
-ft() {
+ft() (
   local method="$1" path="$2"; shift 2
+  h=$(mktemp) && trap 'rm -f "$h"' EXIT HUP INT TERM
+  printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN" >"$h"
   curl -fsSL -X "$method" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") \
+    -H "@$h" \
     -H "Content-Type: application/json" \
     "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}/agent-sessions/${NUPHOS_SESSION_ID}/teams/${TEAM}/file-transfers${path}" "$@"
-}
+)
 ```
 
 `$TEAM` is the team id — get it from the `nuphos-api` skill
@@ -157,6 +159,9 @@ The computer fetches the file itself and answers `{path, size}` once it is
 written. If it answers `file_exists`, ask the person before calling again with
 `overwrite: true`. If it answers `update_required`, tell them to update Nuphos
 on that computer. Pass `fileName` when the group holds several files.
+
+An end-to-end encrypted team has neither tool yet: tell the person their files
+stay where they are.
 
 ## Failure handling
 

@@ -60,8 +60,9 @@ async function userId(as: Client): Promise<string> {
   return me.user?.id ?? me.id ?? ''
 }
 
-// The app's own computer stands in for the teammate's: the stack's user owns it, shares it with
-// a manager and with someone who only uses it, and each of them meets its Claude Code agent.
+// The app's own computer stands in for the teammate's: the stack's user owns it and shares it
+// with a former manager and with someone who uses it, who may each sign its Claude Code agent in
+// (#7535). A teammate it is not shared with is refused and asks them instead.
 export async function managerSignInFlow(
   page: Page,
   stack: Stack,
@@ -86,6 +87,7 @@ export async function managerSignInFlow(
   const ownerId = await userId(owner)
   const manager = await join(stack, owner, 'manager')
   const user = await join(stack, owner, 'user')
+  const outsider = await join(stack, owner, 'outsider')
   const share = `/agent/devices/${deviceId}/share?teamId=${stack.teamId}`
   const shared = await owner('PUT', share, {
     level: 'full',
@@ -112,25 +114,29 @@ export async function managerSignInFlow(
       return listed.devices.find((device) => device.deviceId === deviceId)?.access
     }
 
-    must((await access(manager.member)) === 'manage', 'the manager to be listed as managing it')
-    must((await access(user.member)) === 'use', 'the other teammate to be listed as using it')
+    // Each keeps the word released apps showed them before #7535, though both may sign it in.
+    must((await access(manager.member)) === 'manage', 'the former manager to be listed as such')
+    must((await access(user.member)) === 'use', 'one who uses it to be listed as using it')
 
-    // Signing its agent in: the manager's attempt starts, the other teammate is refused.
-    const started = await manager.member('POST', `${team}/login`)
+    // Signing its agent in: each one it is shared with may start it; an outsider is refused.
+    for (const [who, as] of [
+      ['former manager', manager.member],
+      ['one who uses it', user.member],
+    ] as const) {
+      const started = await as('POST', `${team}/login`)
 
-    log(`manager signs in: ${String(started.status)} ${started.text.slice(0, 200)}`)
-    must(started.status === 202, `the manager's sign-in to start, got ${String(started.status)}`)
-    const { attemptId } = started.body as { attemptId?: string }
-    const refused = await user.member('POST', `${team}/login`)
+      log(`${who} signs in: ${String(started.status)} ${started.text.slice(0, 200)}`)
+      must(started.status === 202, `the ${who}'s sign-in to start, got ${String(started.status)}`)
+      const { attemptId } = started.body as { attemptId?: string }
 
-    log(`teammate who only uses it signs in: ${String(refused.status)}`)
-    must(
-      refused.status === 403,
-      `one who only uses it to be refused, got ${String(refused.status)}`,
-    )
-    if (attemptId) await manager.member('DELETE', `${team}/login`, { attemptId })
+      if (attemptId) await as('DELETE', `${team}/login`, { attemptId })
+    }
+    const refused = await outsider.member('POST', `${team}/login`)
 
-    // Asking to sign it in, from a conversation the teammate has on it. The conversation is
+    log(`teammate it is not shared with signs in: ${String(refused.status)}`)
+    must(refused.status === 403, `an outsider to be refused, got ${String(refused.status)}`)
+
+    // Asking to sign it in, from a conversation the outsider has on it. The conversation is
     // set up in the database: the suite's fixture agent is not this computer's own agent.
     inDatabase(
       stack.mongoUri,
@@ -140,14 +146,14 @@ export async function managerSignInFlow(
         runtimeLabel: 'Claude Code', title: 'Needs a sign-in', createdAt: now, updatedAt: now })`,
       sessionId,
       stack.teamId,
-      user.id,
+      outsider.id,
       runtimeId,
     )
     const ask = async (as: Client) => as('POST', `${team}/sign-in-requests`, { sessionId })
-    const asked = await ask(user.member)
+    const asked = await ask(outsider.member)
 
-    log(`teammate asks: ${String(asked.status)} ${asked.text.slice(0, 200)}`)
-    must(asked.status === 200, `the teammate's ask to be taken, got ${String(asked.status)}`)
+    log(`outsider asks: ${String(asked.status)} ${asked.text.slice(0, 200)}`)
+    must(asked.status === 200, `the outsider's ask to be taken, got ${String(asked.status)}`)
     const askedUserIds = JSON.parse(
       inDatabase(
         stack.mongoUri,
@@ -159,15 +165,15 @@ export async function managerSignInFlow(
 
     log(`asked: ${JSON.stringify(askedUserIds)}`)
     must(
-      JSON.stringify(askedUserIds) === JSON.stringify([ownerId, manager.id]),
-      'the ask to reach the owner first, then the manager',
+      JSON.stringify(askedUserIds) === JSON.stringify([ownerId, manager.id, user.id]),
+      'the ask to reach the owner first, then everyone it is shared with',
     )
-    const own = await ask(manager.member)
+    const own = await ask(user.member)
 
-    log(`manager asks: ${String(own.status)} ${own.text.slice(0, 200)}`)
+    log(`one who uses it asks: ${String(own.status)} ${own.text.slice(0, 200)}`)
     must(
       own.status === 409 && own.text.includes('can_sign_in'),
-      'the manager to be told they can sign it in themselves',
+      'one who uses it to be told they can sign it in themselves',
     )
   } finally {
     inDatabase(
@@ -179,14 +185,14 @@ export async function managerSignInFlow(
   }
 }
 
-// Refused on purpose: signing the agent in as one who only uses the computer, and asking
-// someone to sign it in as one who manages it.
+// Refused on purpose: signing the agent in as a teammate the computer is not shared with, and
+// asking someone to sign it in as one who may sign it in.
 const REFUSED_SIGN_IN =
   /\/agent-runtimes\/local_[^"/]+\/login","status":403,"error_code":"forbidden"|"error_code":"can_sign_in"/
 
 export const agentSignInScenarios: Scenario[] = [
   {
-    name: "a manager of a teammate's computer signs its agent in; one who only uses it asks",
+    name: "anyone a teammate's computer is shared with signs its agent in; one it is not shared with asks",
     run: async (page, stack) => managerSignInFlow(page, stack),
     expected: REFUSED_SIGN_IN,
   },

@@ -7,6 +7,7 @@ import {
   openToolCalls,
 } from './chat-preview-tool-update'
 import { createPreviewToolLog as createRealToolLog } from './chat-preview-tool-log'
+import { handleOpenAbPermissionRequest } from '@/lib/claude-code-preview/openab-permission-bridge'
 import { parseToolUpdate } from '@/lib/claude-code-preview/preview-agent-update'
 import { INTERRUPTED_TOOL_ERROR } from '@/lib/claude-code-preview/preview-transcript'
 
@@ -129,6 +130,110 @@ describe('handlePreviewToolUpdate', () => {
       toolCallId: 'toolu_1',
       output: { ok: true },
     })
+  })
+  test('a Copilot call to a Nuphos tool has one card beside a server named nuphos', async () => {
+    const { copilotMcpNames, copilotMcpServers } = await import(
+      new URL('../../../../runtime/image/copilot-session.mjs', import.meta.url).href
+    )
+    const frames: Record<string, unknown>[] = []
+    const failures: string[] = []
+    const log = toolLog()
+
+    log.fail = (_id, error) => {
+      failures.push(error)
+
+      return error
+    }
+    const send = (method: string, params: Record<string, unknown>) => {
+      for (const message of [copilotMcpNames({ method, params })].flat()) {
+        const update = parseToolUpdate('c1', message.params.update ?? message.params.toolCall)
+
+        if (update.kind === 'tool') handlePreviewToolUpdate((f) => frames.push(f), log, update)
+      }
+    }
+
+    const [, tools] = copilotMcpServers([{ name: 'nuphos' }, { name: 'nuphos-tools' }])
+
+    send('session/update', {
+      update: {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'c1',
+        title: `${tools.name}-render_chart`,
+        status: 'pending',
+      },
+    })
+    send('session/request_permission', { toolCall: { toolCallId: 'c1', title: 'render_chart' } })
+    // The Nuphos tool shows its own card, so the call's own row stays hidden.
+    expect(frames).toEqual([])
+    expect(log.states.get('c1')?.toolName).toBe('render_chart')
+
+    send('session/update', {
+      update: {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'c1',
+        status: 'completed',
+        rawOutput: {
+          _meta: { 'ai.nuphos/toolPresentation': 'runtime' },
+          isError: true,
+          content: [{ type: 'text', text: 'no data' }],
+        },
+      },
+    })
+    expect(failures).toEqual(['no data'])
+  })
+  test('a Copilot call shown before it asks ends with the name and result of the asked one', async () => {
+    const { copilotMcpNames, copilotMcpServers } = await import(
+      new URL('../../../../runtime/image/copilot-session.mjs', import.meta.url).href
+    )
+    const log = createRealToolLog()
+    const handleTool = (update: Parameters<typeof handlePreviewToolUpdate>[2]) => {
+      handlePreviewToolUpdate(() => undefined, log, update)
+    }
+    const send = async (method: string, params: Record<string, unknown>) => {
+      for (const { params: sent } of copilotMcpNames({ method, params })) {
+        if (sent.update) {
+          const update = parseToolUpdate('late_1', sent.update)
+
+          if (update.kind === 'tool') handleTool(update)
+        } else {
+          await handleOpenAbPermissionRequest(
+            {
+              userId: 'user-1',
+              conversationId: 'conversation-1',
+              request: { ...sent, options: [{ optionId: 'a', name: 'Allow', kind: 'allow_once' }] },
+              emit: () => undefined,
+              handleTool,
+            },
+            {
+              turnFullAccess: async () => true,
+              registerWait: () => Promise.reject(new Error('unused')),
+              awaitDecision: () => Promise.reject(new Error('unused')),
+            },
+          )
+        }
+      }
+    }
+    const update = (fields: Record<string, unknown>) =>
+      send('session/update', { update: { toolCallId: 'late_1', ...fields } })
+
+    // `read` of `files-team`, or `team-read` of `files`: shown by Copilot's title until it asks.
+    copilotMcpServers([{ name: 'files' }, { name: 'files-team' }])
+    await update({ sessionUpdate: 'tool_call', title: 'files-team-read', status: 'pending' })
+    await update({ sessionUpdate: 'tool_call_update', status: 'in_progress' })
+    expect(log.list().map((step) => step.toolName)).toEqual(['files-team-read'])
+
+    await send('session/request_permission', {
+      sessionId: 's',
+      toolCall: { toolCallId: 'late_1', title: 'read' },
+    })
+    await update({
+      sessionUpdate: 'tool_call_update',
+      status: 'failed',
+      content: [{ type: 'content', content: { type: 'text', text: 'no such file' } }],
+    })
+    expect(log.list()).toMatchObject([
+      { toolCallId: 'late_1', toolName: 'mcp__files-team__read', errorText: 'no such file' },
+    ])
   })
   test('a sub-agent step keeps its spawning call id on the step and live frame', () => {
     const frames: Record<string, unknown>[] = []

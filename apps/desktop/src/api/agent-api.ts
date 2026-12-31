@@ -64,6 +64,7 @@ export const agentApi = {
     teamId: string
     runtimeId: string
     agentRuntime: AgentProvider
+    permissionMode: 'auto' | 'bypass'
     withChildren?: boolean
   }) => window.api.agentImportLocalSession(args),
   agentGetSessionConfig: (sessionId: string, teamId: string) =>
@@ -139,6 +140,7 @@ export const agentApi = {
     window.api.agentSetBotInstructions(sessionId, instructions, teamId),
   agentResolveBotPersona: (instructions: string, persona?: string, teamId?: string) =>
     window.api.agentResolveBotPersona(instructions, persona, teamId),
+  agentGetBotFaces: (teamId: string) => window.api.agentGetBotFaces(teamId),
   agentSetConversationArchived: (sessionId: string, archived: boolean, teamId?: string) =>
     window.api.agentSetConversationArchived(sessionId, archived, teamId),
   agentSetConversationWatched: (sessionId: string, watching: boolean, teamId?: string) =>

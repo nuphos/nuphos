@@ -191,6 +191,10 @@ jobs:
           no-cache: true
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
+          cache: false
       # A release uses no cache, so this compiles openab from source.
       - name: Stage local runtime
         env:
@@ -207,7 +211,7 @@ jobs:
           p12-file-base64: ${{ secrets.MAC_CERTS }}
           p12-password: ${{ secrets.MAC_CERTS_PASSWORD }}
       # Under the CLI, mac-screen-host and cua-driver hold Screen Recording and
-      # Accessibility themselves. A Developer ID signature with a fixed identifier keeps those
+      # Accessibility themselves, and rtc-host takes the WebRTC peer's UDP. A Developer ID signature with a fixed identifier keeps those
       # grants across updates; an ad-hoc one would change with every release.
       # Not notarized: the CLI downloads the bundle itself, so it is not quarantined.
       - name: Sign the macOS helpers
@@ -222,7 +226,7 @@ jobs:
             | if length == 1 then .[0].hash else error("Expected one Nuphos Developer ID identity") end
           ' <<< "$SIGNING_IDENTITIES")
           for target in ${TARGETS//,/ }; do
-            for helper in mac-screen-host cua-permission cua-driver; do
+            for helper in mac-screen-host cua-permission cua-driver rtc-host; do
               file="build/local-runtime/$target/$helper"
               codesign --force --sign "$IDENTITY" --identifier "ai.nuphos.$helper" \
                 --options runtime --timestamp "$file"

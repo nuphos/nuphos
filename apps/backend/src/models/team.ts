@@ -45,18 +45,16 @@ import type {
   VantaIntegrationBinding,
   ZeaburProviderBinding,
 } from '@/models/bindings-integrations'
+import type { MonidIntegrationBinding } from '@/models/monid'
 import type { Collection, ObjectId } from 'mongodb'
 
 export type TeamByosBindings = {
   _id: ObjectId
   awsRoles: AwsRoleBinding[]
   gcpServiceAccounts: GcpServiceAccountBinding[]
-  // Optional: existing team docs predate this field and aren't backfilled, so
-  // every reader uses `doc.tencentAccounts ?? []`.
+  // Optional: existing team docs predate these fields; readers default to `[]`.
   tencentAccounts?: TencentAccountBinding[]
-  // Optional for the same reason; readers use `doc.aliyunAccounts ?? []`.
   aliyunAccounts?: AliyunAccountBinding[]
-  // Optional for the same reason; readers use `doc.volcengineAccounts ?? []`.
   volcengineAccounts?: VolcengineAccountBinding[]
   // Optional for the same reason; readers use `doc.azureAccounts ?? []`.
   azureAccounts?: AzureAccountBinding[]
@@ -107,12 +105,11 @@ export type TeamByosBindings = {
   // Optional because bindings created before the SonarQube connector are not
   // backfilled; readers always normalize missing to an empty list.
   sonarqubeIntegrations?: SonarqubeIntegrationBinding[]
-  // Optional: existing team docs predate this field; readers use `doc.notionIntegrations ?? []`.
+  // Optional: existing team docs predate these fields; readers default to `[]`.
   notionIntegrations?: NotionIntegrationBinding[]
-  // Optional: existing team docs predate this field; readers use `doc.upstashAccounts ?? []`.
   upstashAccounts?: UpstashAccountBinding[]
-  // Optional for the same reason; readers use `doc.resendIntegrations ?? []`.
   resendIntegrations?: ResendIntegrationBinding[]
+  monidIntegrations?: MonidIntegrationBinding[]
   trelloIntegrations?: TrelloIntegrationBinding[]
   figmaIntegrations?: FigmaIntegrationBinding[]
   supabaseIntegrations?: SupabaseIntegrationBinding[]
@@ -163,6 +160,7 @@ export function emptyTeamByosBindings(): Omit<TeamByosBindings, '_id' | 'updated
     posthogIntegrations: [],
     figmaIntegrations: [],
     plaudAccounts: [],
+    monidIntegrations: [],
   }
 }
 
@@ -230,6 +228,7 @@ export type HomeLayout = {
     statuses: string[]
   }[]
   panels: { dashboardId: string; panelId: string }[]
+  runners?: { boardId: string; itemId: string }[]
   /** Metric cards, each with its own range and scope. Absent on layouts saved before them. */
   metrics?: { id: string; kind: HomeMetricKind; range: '1d' | '7d' | '30d'; scope: 'me' | 'team' }[]
   grid?: { i: string; x: number; y: number; w: number; h: number }[]

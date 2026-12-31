@@ -13,6 +13,17 @@ const block = (ms: number) => {
 
   while (performance.now() < end);
 }
+// Spins until the process has used this much CPU, however long that takes on a shared core.
+const burnCpu = (ms: number) => {
+  const start = process.cpuUsage()
+  let used = 0
+
+  while (used < ms * 1000) {
+    const { user, system } = process.cpuUsage(start)
+
+    used = user + system
+  }
+}
 const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 test('a stall names its length and the requests in flight during it', async () => {
@@ -24,7 +35,7 @@ test('a stall names its length and the requests in flight during it', async () =
   const done = trackInFlight('POST', '/teams/t-1/agent/chat')
 
   await tick(150)
-  block(700)
+  burnCpu(700)
   await tick(150)
   done()
 
@@ -34,6 +45,21 @@ test('a stall names its length and the requests in flight during it', async () =
   expect(lines[0]?.properties.in_flight_count).toBe(1)
   expect(String(lines[0]?.properties.in_flight)).toContain('POST /teams/t-1/agent/chat')
   expect(lines[0]?.properties.heap_used_mb).toBeGreaterThan(0)
+  expect(lines[0]?.properties.cpu_ms).toBeGreaterThanOrEqual(690)
+})
+
+test('a stall spent off the CPU logs little CPU time', async () => {
+  const lines: Line[] = []
+
+  stop = startEventLoopStallLog((_level, event, properties) => {
+    lines.push({ event, properties: properties ?? {} })
+  })
+  await tick(150)
+  Bun.sleepSync(700)
+  await tick(150)
+
+  expect(lines[0]?.properties.stall_ms).toBeGreaterThanOrEqual(500)
+  expect(lines[0]?.properties.cpu_ms).toBeLessThan(350)
 })
 
 test('short delays are not logged, and stalls are logged at most once per 10 s', async () => {

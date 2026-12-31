@@ -11,8 +11,9 @@ import { Button } from '../../ui/button'
 import { toast } from '../../ui/toast'
 
 import { noticeCopy } from './agentBannerCopy'
-import { BANNER, bannerCopy } from './agentBannerVariants'
+import { bannerCopy, bannerLook } from './agentBannerVariants'
 import { agentProblem } from './agentRowFix'
+import { BannerRuntimePicker } from './BannerRuntimePicker'
 import { CreditMeter } from './CreditMeter'
 import { dismissCredit } from './creditSnooze'
 import { useDeletedFreeBox } from './deletedFreeBox'
@@ -181,7 +182,7 @@ export function AgentStatusBanner({
   if (active && (active !== shown || control !== spoken)) setSaid({ kind: active, control })
   if (notice && JSON.stringify(notice) !== JSON.stringify(noticed)) setNoticed(notice)
   // A Box the cleanup deleted is not a fault, so it is not shown as an error.
-  const variant = shown ? BANNER[deleted ? 'paused' : shown] : null
+  const variant = shown ? bannerLook(deleted ? 'paused' : shown, noticed) : null
   let copy: BannerCopy = { text: '', action: null }
 
   if (shown && isNotice(shown))
@@ -203,9 +204,12 @@ export function AgentStatusBanner({
   if (deleted) copy = { ...copy, text: deletedFreeBoxText() }
   // Read before the guards: runtimeGone narrows what it is handed.
   const offline = spoken.offlineAgent
+  const picker = spoken
 
-  if (offline && !unreachableOf(spoken) && !runtimeGone(spoken) && !(shown && isNotice(shown)))
-    copy = { text: offline.text, action: offline.action }
+  const saysFailure =
+    offline && !unreachableOf(spoken) && !runtimeGone(spoken) && !(shown && isNotice(shown))
+
+  if (saysFailure) copy = { text: offline.text, action: offline.action }
   const { text, action } = copy
   const Icon = shown === 'signIn' && selected?.local?.probeError ? CircleAlert : variant?.Icon
   // Only the disk and low-credit warnings are the person's to put away: the rest fail the message.
@@ -230,7 +234,7 @@ export function AgentStatusBanner({
         // Leaving, it keeps its words for the exit animation but takes no focus or clicks.
         inert={!active}
         className={clsx(
-          't-toast',
+          't-toast composer-banner',
           active ? 'relative' : 'absolute bottom-0',
           active ? (hero ? 'mx-6' : 'mx-4') : hero ? 'inset-x-6' : 'inset-x-4',
           active ? 'is-open' : 'pointer-events-none',
@@ -239,7 +243,7 @@ export function AgentStatusBanner({
         {variant && Icon && (
           <div
             className={clsx(
-              'relative overflow-hidden rounded-t-[10px] border border-b-0 bg-composer',
+              'relative overflow-hidden rounded-[inherit] border border-b-0 bg-composer',
               variant.border,
             )}
           >
@@ -247,7 +251,9 @@ export function AgentStatusBanner({
             {/* A long reason wraps and the tab grows upward, never under the input. */}
             <div className="relative flex min-h-8 min-w-0 items-center gap-2 px-3 py-1 text-[12.5px] leading-snug text-secondary">
               <Icon aria-hidden className={clsx('h-3.5 w-3.5 shrink-0', variant.icon)} />
-              <span className="min-w-0 flex-1">{text}</span>
+              <span className="max-h-32 min-w-0 flex-1 overflow-y-auto whitespace-pre-line break-words">
+                {text}
+              </span>
               {credit && <CreditMeter credit={credit} />}
               {action && (
                 <Button
@@ -260,6 +266,7 @@ export function AgentStatusBanner({
                   {action.label}
                 </Button>
               )}
+              {saysFailure && offline.pickRuntime && <BannerRuntimePicker control={picker} />}
               {putAway && (
                 <Button
                   type="button"

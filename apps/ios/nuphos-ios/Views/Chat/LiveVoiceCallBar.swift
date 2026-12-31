@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Compact native call bar anchored at the bottom of a 1:1 Bot chat while a live voice call is open.
-/// Keeps the chat transcript visible above so spoken `ask_nuphos` posts and Bot replies stream in live.
+/// Call-period messages stay collapsed above until the call ends, while open questions remain answerable.
 struct LiveVoiceCallBar: View {
     let session: LiveVoiceSession
     let faces: [ChatFace]

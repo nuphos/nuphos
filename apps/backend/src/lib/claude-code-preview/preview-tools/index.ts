@@ -3,7 +3,6 @@
 import { randomUUID } from 'node:crypto'
 
 import { getConversationMemoryProvider, recordAgentEvent } from '@/lib/agent/db'
-import { previewMemoryActivityFrame } from '@/lib/agent/memory-slots/preview-activity'
 import { recordPreviewMemoryActivity } from '@/lib/agent/memory-slots/preview-activity-store'
 import { createMemoryObserver, resolveTurnFromStamp } from '@/lib/agent/memory-slots/runtime'
 import { createTurnMemoryAccumulator } from '@/lib/agent/memory-slots/turn-accumulator'
@@ -15,6 +14,7 @@ import { createChartTool } from '@/lib/agent/tools-skilled/chart-tool'
 import { createTeamSkillTools } from '@/lib/agent/tools-team-skills'
 import { teamCapabilities } from '@/lib/team-encryption'
 
+import { channelsOf } from '../preview-prompt-channels'
 import { publishPreviewFrame } from '../run-frame-bridge'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
@@ -28,6 +28,7 @@ import { meetingToolModule } from './meetings'
 import { kubeconfigToolModule } from './kubeconfig'
 import { localBrowserToolModule } from './local-browser'
 import { localCuaToolModule } from './local-cua'
+import { approvedFirst } from './local-cua-approval'
 import { localExecToolModule } from './local-exec'
 import { slackPreviewToolModule } from './slack'
 import { sessionResourceToolModule } from './session-resources'
@@ -35,16 +36,6 @@ import { threadToolModule } from './threads'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 import type { MemoryTool } from '@/lib/agent/memory-slots/types'
-
-async function settleActivity(tasks: Promise<unknown>[]): Promise<void> {
-  try {
-    await Promise.all(tasks)
-  } catch {
-    // Activity is telemetry/provenance. A failed side channel must not turn a
-    // successful provider tool call into an MCP error.
-    return
-  }
-}
 
 async function memoryTools(ctx: PreviewToolContext): Promise<Record<string, unknown>> {
   const resolution = await resolveTurnFromStamp({
@@ -55,17 +46,17 @@ async function memoryTools(ctx: PreviewToolContext): Promise<Record<string, unkn
 
   if (resolution.kind !== 'active' || !resolution.provider.tools) return {}
   const pendingActivity = new Set<Promise<void>>()
-  const publishActivity = (
+  const recordActivity = (
     activity: 'fetched' | 'saved',
     event: Parameters<typeof recordPreviewMemoryActivity>[3],
   ) => {
     // Autonomous/runtime-background MCP calls have no chat turn to attribute.
     // Their ordinary saved UI frame still comes from the local accumulator.
     if (!ctx.turnKey) return
-    const pending = settleActivity([
-      publishPreviewFrame(ctx, previewMemoryActivityFrame(activity, event)),
-      recordPreviewMemoryActivity(ctx.sessionId, ctx.turnKey, activity, event),
-    ])
+    // A failed record must not turn a successful provider tool call into an MCP error.
+    const pending = recordPreviewMemoryActivity(ctx.sessionId, ctx.turnKey, activity, event).catch(
+      () => {},
+    )
 
     pendingActivity.add(pending)
     void pending.finally(() => pendingActivity.delete(pending))
@@ -86,11 +77,11 @@ async function memoryTools(ctx: PreviewToolContext): Promise<Record<string, unkn
     sinks: {
       saved: (event) => {
         accumulator.observer.saved(event)
-        publishActivity('saved', event)
+        recordActivity('saved', event)
       },
       fetched: (event) => {
         accumulator.observer.fetched(event)
-        publishActivity('fetched', event)
+        recordActivity('fetched', event)
       },
       // Search telemetry has no turn-finalizer state; record it once on the
       // MCP replica rather than relaying and duplicating the event.
@@ -128,8 +119,8 @@ async function memoryTools(ctx: PreviewToolContext): Promise<Record<string, unkn
 }
 
 /** Provider observers are synchronous by SPI contract. Hold the MCP result
- * until every activity frame they started has reached the hosting turn, so
- * the finalizer cannot snapshot attribution first. */
+ * until every activity they started is stored, so the finalizer cannot
+ * snapshot attribution first. */
 function flushMemoryActivity(tool: MemoryTool, pending: Set<Promise<void>>): MemoryTool {
   const execute = tool.execute
 
@@ -172,7 +163,9 @@ export async function previewAiSdkToolSets(
         : {}),
     }),
     chart: { render_chart: createChartTool() },
-    artifact: { render_artifact: createArtifactTool() },
+    artifact: {
+      render_artifact: createArtifactTool({ teamId: ctx.teamId, sessionId: ctx.sessionId }),
+    },
     sessions: await sessionTools(ctx),
     todos: createTodoTools(ctx.conversationOwnerUserId ?? ctx.userId, ctx.sessionId, ctx.teamId),
   }
@@ -185,7 +178,7 @@ type ModuleFactory = (ctx: PreviewToolContext) => Promise<PreviewToolModule>
 const EXTRA_MODULES: ModuleFactory[] = [
   () => Promise.resolve(sessionResourceToolModule()),
   () => Promise.resolve(threadToolModule()),
-  () => Promise.resolve(channelToolModule()),
+  async (ctx) => channelToolModule((await channelsOf(ctx.sessionId)).length > 0),
   () => Promise.resolve(channelInviteToolModule()),
   () => Promise.resolve(reactionToolModule()),
   () => Promise.resolve(meetingToolModule()),
@@ -210,5 +203,5 @@ export async function previewToolModules(ctx: PreviewToolContext): Promise<Previ
       .filter((tools) => Object.keys(tools).length > 0)
       .map((tools) => toolModuleFromAiSdkTools(tools)),
     ...extras,
-  ]
+  ].map((module) => approvedFirst(module))
 }

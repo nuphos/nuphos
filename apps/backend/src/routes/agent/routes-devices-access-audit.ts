@@ -3,9 +3,10 @@ import { z } from 'zod'
 
 import { listDeviceAccessAudit } from '@/lib/agent/devices/access-audit'
 import { decodeAuditCursor } from '@/lib/agent/devices/audit'
-import { deviceAccessDeps, requireDeviceAccess } from '@/lib/agent/devices/box-access'
+import { deviceAccessDeps, requireDeviceOwner } from '@/lib/agent/devices/box-access'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
+import { createRouter } from '@/routes/registry/router'
 
 import { readTeamIdCandidate } from './team-scope'
 
@@ -28,28 +29,30 @@ export type DeviceAccessAuditRouteDependencies = {
   listDeviceAccessAudit: typeof listDeviceAccessAudit
 }
 
+const HISTORY_REFUSAL = 'Only the owner of this computer can see who changed its access.'
+
 export function createDeviceAccessAuditRoutes(
   deps: DeviceAccessAuditRouteDependencies = {
     access: deviceAccessDeps,
     listDeviceAccessAudit,
   },
 ) {
-  const routes = new Hono<{ Variables: AuthVariables }>()
+  const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
-  // Who changed who may use the computer, for its owner and managers: this computer, this team.
-  routes.get(
-    '/devices/:deviceId/access-audit',
+  // Who changed who may use the computer, for its owner only: this computer, this team.
+  routes.handle(
+    'agent.devices.accessAudit.list',
     zv('param', z.object({ deviceId: z.string().trim().min(1).max(128) })),
     zv('query', accessAuditQuerySchema),
     async (c) => {
       const teamId = readTeamIdCandidate(c)
 
       if (!teamId) throw new AppError(400, 'team_required', 'Pass the teamId to read it for')
-      const device = await requireDeviceAccess(
+      const device = await requireDeviceOwner(
         c.get('userId'),
         teamId,
         c.req.valid('param').deviceId,
-        'manage',
+        HISTORY_REFUSAL,
         deps.access,
       )
       const { limit, before, since, until } = c.req.valid('query')
@@ -82,5 +85,5 @@ export function createDeviceAccessAuditRoutes(
     },
   )
 
-  return routes
+  return routes.mount()
 }

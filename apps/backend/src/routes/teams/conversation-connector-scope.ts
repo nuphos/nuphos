@@ -11,6 +11,7 @@ export type ConnectorSelectionKey =
   | 'tencentAccountIds'
   | 'aliyunAccountIds'
   | 'volcengineAccountIds'
+  | 'monidIntegrationIds'
   | 'managedConnectorIds'
 
 const SELECTION_SCOPED_CONNECTORS = new Map<string, ConnectorSelectionKey>([
@@ -24,6 +25,7 @@ const SELECTION_SCOPED_CONNECTORS = new Map<string, ConnectorSelectionKey>([
   ['tencent-accounts', 'tencentAccountIds'],
   ['aliyun-accounts', 'aliyunAccountIds'],
   ['volcengine-accounts', 'volcengineAccountIds'],
+  ['monid-integrations', 'monidIntegrationIds'],
 ])
 
 export type ConnectorSelection = Partial<Record<ConnectorSelectionKey, string[]>>

@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosSpinner
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -47,6 +51,8 @@ import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import kotlinx.coroutines.launch
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 /**
  * The Task's Share sheet, as iOS's ShareSessionSheet: a centred title and Done over grouped cards on the
@@ -64,11 +70,11 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
     val colors = GroupedColors(sheet = MaterialTheme.colorScheme.background, card = MaterialTheme.colorScheme.surface)
     LaunchedEffect(state) { state.load() }
     CompositionLocalProvider(LocalGroupedColors provides colors) {
-        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = colors.sheet) {
+        ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = colors.sheet) {
             Column(Modifier.fillMaxWidth().imePadding()) {
-                SheetBar(stringResource(R.string.chat_share_add_people), onDone = onDismiss)
-                LazyColumn(Modifier.fillMaxWidth().testTag("share-sheet"),
-                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
+                ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { SheetBar(stringResource(R.string.chat_share_add_people), onDone = onDismiss) }) {
+LazyColumn(Modifier.fillMaxWidth().testTag("share-sheet"),
+                    contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, top = ai.nuphos.android.ui.components.LocalNuphosSheetTopInset.current, bottom = 24.dp)) {
                     if (url != null) item(key = "link") {
                         // iOS insets a List's first header-less section a full section gap under the bar.
                         Group(null) {
@@ -95,7 +101,7 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
                     val access = state.access
                     if (access == null || state.loadError != null) item(key = "loading") {
                         if (state.loadError == null) Box(Modifier.fillMaxWidth().padding(top = Grouped.sectionGap), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(24.dp).testTag("share-loading"), strokeWidth = 2.dp, color = LocalMuted.current)
+                            NuphosSpinner(Modifier.size(24.dp).testTag("share-loading"), color = LocalMuted.current)
                         } else Group(null) {
                             Line { Text(state.loadError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
                             RowDivider(0.dp)
@@ -123,7 +129,7 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
                                 Group(null) {
                                     Line(Modifier.testTag("share-added")) {
                                         Text(stringResource(R.string.chat_share_added, added.displayName), Modifier.weight(1f), style = IosText.body, color = LocalMuted.current)
-                                        TextButton(enabled = state.editable, onClick = { scope.launch { state.undo() } }) {
+                                        NuphosTextButton(enabled = state.editable, onClick = { scope.launch { state.undo() } }) {
                                             Text(stringResource(R.string.chat_share_undo_invite), style = IosText.body, color = IosColor.link)
                                         }
                                     }
@@ -137,12 +143,13 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
                         }
                     }
                 }
+}
             }
         }
     }
     ComputerUseDialog(state) { scope.launch { state.confirmComputer() } }
-    state.error?.let { message -> AlertDialog(onDismissRequest = state::clearError, title = { Text(stringResource(R.string.chat_share_update_failed)) }, text = { Text(message) },
-        confirmButton = { TextButton(onClick = state::clearError) { Text(stringResource(R.string.chat_ok)) } }) }
+    state.error?.let { message -> NuphosAlertDialog(onDismissRequest = state::clearError, title = { Text(stringResource(R.string.chat_share_update_failed)) }, text = { Text(message) },
+        confirmButton = { NuphosDialogButton(onClick = state::clearError) { Text(stringResource(R.string.chat_ok)) } }) }
 }
 
 /** A card of one row is as round as it is tall, as iOS 26 draws an inset-grouped section of one row. */
@@ -152,10 +159,10 @@ private val SingleRow = RoundedCornerShape(24.dp)
 @Composable
 internal fun ComputerUseDialog(state: SharingState, onConfirm: () -> Unit) {
     if (state.needsComputer == null) return
-    AlertDialog(onDismissRequest = state::cancelComputer, title = { Text(stringResource(R.string.chat_share_computer_title)) },
+    NuphosAlertDialog(onDismissRequest = state::cancelComputer, title = { Text(stringResource(R.string.chat_share_computer_title)) },
         text = { Text(stringResource(R.string.chat_share_computer_body)) },
-        confirmButton = { TextButton(enabled = state.canInvite, onClick = onConfirm) { Text(stringResource(R.string.chat_continue)) } },
-        dismissButton = { TextButton(onClick = state::cancelComputer) { Text(stringResource(R.string.cancel)) } })
+        confirmButton = { NuphosDialogButton(enabled = state.canInvite, onClick = onConfirm) { Text(stringResource(R.string.chat_continue)) } },
+        dismissButton = { NuphosDialogButton(onClick = state::cancelComputer) { Text(stringResource(R.string.cancel)) } })
 }
 
 /** iOS's `Picker("Team access")` as a menu: the label, and the value with its up-down chevrons; a plain value for anyone but the owner. */
@@ -169,8 +176,7 @@ private fun TeamAccessRow(state: SharingState, access: SessionAccess, titles: Ma
         if (!state.canManage) Text(value, style = IosText.body, color = LocalMuted.current)
         else MenuBox(label = "$label: $value", value = value, color = MaterialTheme.colorScheme.onSurface, enabled = state.editable, tag = "share-team-access") { close ->
             GeneralAccess.entries.filter { it != GeneralAccess.Reply || access.generalAccess == GeneralAccess.Reply }.forEach { option ->
-                DropdownMenuItem(text = { Text(titles.getValue(option)) },
-                    trailingIcon = { if (option == access.generalAccess) Icon(painterResource(R.drawable.team_lucide_check), null, Modifier.size(16.dp)) },
+                NuphosMenuItem(text = titles.getValue(option), selected = option == access.generalAccess,
                     onClick = { close(); onSelect(option) })
             }
         }
@@ -200,11 +206,11 @@ private fun ParticipantRow(state: SharingState, person: SessionAccess.Participan
             // iOS's role menu is `Theme.body`, darker than the muted Owner beside it.
             else -> MenuBox(label = stringResource(R.string.chat_share_role_for, person.displayName, role), value = role,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, enabled = state.editable, tag = "share-role") { close ->
-                if (!person.canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_let_reply)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_message_circle), null, Modifier.size(18.dp)) },
+                if (!person.canReply) NuphosMenuItem(text = stringResource(R.string.chat_share_let_reply),
+                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_message_circle), null, Modifier.size(18.dp), tint = it) },
                     onClick = { close(); run { state.letReply(person) } })
-                DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_remove), color = IosColor.destructive) },
-                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_user_minus), null, Modifier.size(18.dp), tint = IosColor.destructive) },
+                NuphosMenuItem(text = stringResource(R.string.chat_share_remove), destructive = true,
+                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_user_minus), null, Modifier.size(18.dp), tint = it) },
                     onClick = { close(); run { state.remove(person) } })
             }
         }
@@ -222,7 +228,7 @@ private fun MenuBox(label: String, value: String, color: Color, enabled: Boolean
             Text(value, style = IosText.body, color = color)
             Icon(painterResource(R.drawable.share_lucide_chevrons_up_down), null, Modifier.size(14.dp), tint = color)
         }
-        DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }, shape = SingleRow) { items { open = false } }
+        NuphosMenu(expanded = open && enabled, onDismissRequest = { open = false }) { items { open = false } }
     }
 }
 

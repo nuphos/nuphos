@@ -3,6 +3,7 @@ import {
   hasPendingUserMessage,
   removePendingUserMessage,
 } from '@/lib/agent/pending-messages'
+import { requeuePendingAtHead } from '@/lib/agent/pending-queue'
 import { agentRuns, claimAgentRunForSession } from '@/lib/agent/run-admission'
 import { addRunChannels, startAgentRunOwnership } from '@/lib/agent/run-store'
 import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
@@ -12,6 +13,7 @@ import { logError, logEvent } from '@/lib/observability'
 
 import { claimAgentRunOrEnqueue } from './claim-or-enqueue'
 import { AGENT_RUN_TTL_MS } from './constants'
+import { recordAgentRunRegistered, recordAgentRunRejectedDraining } from './run-metrics'
 import { traceAgentChatEvent } from './trace'
 
 import type { AgentRun, AgentRunTrace } from './types'
@@ -113,6 +115,7 @@ export function registerAgentRun(run: AgentRun): void {
     // keys) in createAgentRun. Release it before rejecting, otherwise an unregistered
     // run leaks its setInterval and lingering owner keys. Covers every call site.
     run.releaseOwnership()
+    recordAgentRunRejectedDraining(run)
     traceAgentChatEvent('error', 'agent.chat.run.register_rejected_draining', run.trace, {
       run_age_ms: Date.now() - run.createdAt,
       frame_count: run.frames.length,
@@ -123,6 +126,7 @@ export function registerAgentRun(run: AgentRun): void {
   // A new turn, not the adopted one carried on.
   if (!run.runtimeOwned) takeAdoptedTriggerTurn(run.sessionId)
   agentRuns.set(run.key, run)
+  recordAgentRunRegistered(run)
   traceAgentChatEvent('info', 'agent.chat.run.registered', run.trace, {
     run_key: run.key,
     frame_count: run.frames.length,
@@ -219,6 +223,14 @@ export async function awaitQueuedTurn(
         args.sessionId,
         args.actorUserId ?? args.userId,
       )
+
+      // Not taken (no reply from Redis): it stays queued, so running it now would run it twice.
+      if (!carried.some((entry) => entry.id === args.messageId)) {
+        await requeuePendingAtHead(args.userId, args.sessionId, carried)
+        release()
+        await new Promise((resolve) => setTimeout(resolve, timing.pollMs))
+        continue
+      }
 
       return {
         mode: 'run',

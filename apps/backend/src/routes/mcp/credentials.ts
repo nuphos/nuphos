@@ -23,7 +23,7 @@ async function requireOwnSessionInTeam(
 ): Promise<AgentConversation | ToolResult> {
   const conversation = await getConversationBySessionId(sessionId)
 
-  if (!conversation || conversation.userId !== ctx.userId) {
+  if (!conversation || conversation.external || conversation.userId !== ctx.userId) {
     return toolError(`Session not found: ${sessionId}`)
   }
   if ((conversation.teamId ?? undefined) !== teamId) {
@@ -49,6 +49,7 @@ function credentialAccessPayload(access: {
   vantaIntegrationIds: string[]
   secureframeIntegrationIds: string[]
   resendIntegrationIds?: string[]
+  monidIntegrationIds?: string[]
   trelloIntegrationIds?: string[]
   githubInstallationIds?: string[]
   personalCredentialIds?: string[]
@@ -70,6 +71,7 @@ function credentialAccessPayload(access: {
     vanta_integration_ids: access.vantaIntegrationIds,
     secureframe_integration_ids: access.secureframeIntegrationIds,
     resend_integration_ids: access.resendIntegrationIds ?? [],
+    monid_integration_ids: access.monidIntegrationIds ?? [],
     trello_integration_ids: access.trelloIntegrationIds ?? [],
     github_installation_ids: access.githubInstallationIds,
     personal_credential_ids: access.personalCredentialIds ?? [],
@@ -137,6 +139,7 @@ const NAMED_CATEGORIES = {
   vantaIntegrationIds: 'vanta_integration_ids',
   secureframeIntegrationIds: 'secureframe_integration_ids',
   resendIntegrationIds: 'resend_integration_ids',
+  monidIntegrationIds: 'monid_integration_ids',
   trelloIntegrationIds: 'trello_integration_ids',
 } as const
 

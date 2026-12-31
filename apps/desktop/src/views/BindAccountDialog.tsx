@@ -1,17 +1,12 @@
-import { useState } from 'react'
-
 import { api } from '../api'
 import { Modal } from '../components/Modal'
 import { toast } from '../components/ui/toast'
 import { t } from '../i18n'
-import { shareFromAllowList } from '../lib/bindingShare'
 import { isCloudCliProvider } from '../lib/cloudCli'
 
 import { BindDialogBody } from './bind-account/body'
 import { CloudCliSetupChoice } from './bind-account/cli-setup'
 import { BindDialogFooter } from './bind-account/footer'
-import { SHAREABLE_PROVIDERS } from './bind-account/share'
-import { BindShareField } from './bind-account/share-field'
 import { submitBind } from './bind-account/submit'
 import { useBindAccountState, useBindDialogEffects } from './bind-account/use-bind-state'
 import { useCloudCliCheck } from './bind-account/use-cloud-cli-check'
@@ -41,14 +36,10 @@ export function BindAccountDialog({
   onOpenAgentChat,
 }: Props) {
   const st = useBindAccountState(initialProvider)
-  const [shareList, setShareList] = useState<string[] | null>(null)
-  const [defaultShareList, setDefaultShareList] = useState<string[]>([])
 
   useResetOnKey(`${String(open)}|${initialProvider}`, () => {
     if (open) st.setProvider(initialProvider)
   })
-  // A choice made for one team never carries over to another.
-  useResetOnKey(`${String(open)}|${st.provider}|${teamId}`, () => setShareList(null))
   useBindDialogEffects(st, open, teamId)
 
   const { provider, submitting, cloudflareConnecting, reset, error } = st
@@ -74,11 +65,7 @@ export function BindAccountDialog({
     try {
       // Resolves when Cloudflare redirects back through the backend and the
       // desktop receives the nuphos://cloudflare-callback deep link.
-      await api.atlasStartCloudflareConnect(
-        teamId,
-        scopes,
-        shareList ? shareFromAllowList(shareList) : undefined,
-      )
+      await api.atlasStartCloudflareConnect(teamId, scopes)
       if (!finish()) return
       st.setCloudflareConnecting(false)
       reset()
@@ -106,25 +93,11 @@ export function BindAccountDialog({
           teamId,
           onBound,
           onClose,
-          ...(SHAREABLE_PROVIDERS.has(provider)
-            ? { share: shareFromAllowList(shareList ?? defaultShareList) }
-            : {}),
         })
       }
       onCloseRequest={close}
     />
   ) : undefined
-
-  const shareField = (
-    <BindShareField
-      key={teamId}
-      teamId={teamId}
-      provider={provider}
-      value={shareList}
-      onChange={setShareList}
-      onDefaultChange={setDefaultShareList}
-    />
-  )
 
   return (
     <Modal
@@ -152,13 +125,9 @@ export function BindAccountDialog({
           <BindDialogBody
             st={st}
             teamId={teamId}
-            cloudflareShareField={
-              provider === 'cloudflare' && !cloudflareConnecting ? shareField : undefined
-            }
             onConnectCloudflare={(scopes) => void connectCloudflareOAuth(scopes)}
           />
         )}
-        {showFooter && SHAREABLE_PROVIDERS.has(provider) && shareField}
 
         {error && (
           <div className="mt-3 px-3 py-2 rounded-md bg-error/10 text-error text-[12.5px]">

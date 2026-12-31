@@ -62,6 +62,10 @@ enum BotAvatarTests {
         #expect(tinted.background == "mint" && BotAvatars.backgroundHex("mint") == 0xD3EEDF)
         // No Bot is see-through: unset, None and a tint this build doesn't know all paint white.
         for name in [nil, "", "none", "teal"] as [String?] { #expect(BotAvatars.backgroundHex(name) == 0xFFFFFF) }
+        // A scene is an image, not a tint; a tint, unset or a name this build doesn't know has none.
+        #expect(BotAvatars.scene("winter-grove") == "bot-background-winter-grove")
+        for name in [nil, "", "none", "mint", "future-scene"] as [String?] { #expect(BotAvatars.scene(name) == nil) }
+        #expect(BotAvatars.backgroundHex("winter-grove") == 0xFFFFFF)
         #expect(BotAvatars.notificationIdentity(["agentIdentity": ["isBot": true, "avatar": "future-face"]]) == nil)
         for provider in ["codex", "grok", "future-provider"] {
             let identity = BotAvatars.notificationIdentity(["agentIdentity": ["isBot": true, "avatar": "07-ada", "provider": provider]])!
@@ -70,6 +74,7 @@ enum BotAvatarTests {
         }
         let legacyBot = BotAvatars.notificationIdentity(["agentIdentity": ["isBot": true, "avatar": "07-ada"]])!
         #expect(legacyBot.provider == nil && BotAvatars.runtimeLogo(legacyBot.provider) == nil)
+        #expect(["claude-code", "omp"].allSatisfy(BotAvatars.originalColor) && !BotAvatars.originalColor("codex"))
         for raw in [nil, "", "future-provider"] as [String?] {
             #expect(RuntimeInstance.Provider.logo(raw) == nil)
         }

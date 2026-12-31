@@ -1,12 +1,12 @@
 import { ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import { listGcpBindingsForProject } from '@/lib/byos/account'
 import { gcpConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendCheckedBinding } from '@/lib/byos/environment-bindings'
 import { verifyGcpWifImpersonation } from '@/lib/byos/gcp-iam-http'
 import { gcpWifConfigured, gcpWifPrincipalForTeam } from '@/lib/byos/gcp-wif'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
@@ -15,7 +15,7 @@ import { teamByosBindings } from '@/models'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { GcpServiceAccountBinding } from '@/models'
-import type { Hono } from 'hono'
+import type { Router } from '@/routes/registry/router'
 
 /**
  * The IAM principal the customer grants Service Account Token Creator to — the
@@ -42,20 +42,15 @@ export async function gcpProjectsView(
   teamRole: string,
   _teamId: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const all = bindings ?? []
-  const visibleBindings = isAdmin
-    ? all
-    : all.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(all, userId)
 
   return await Promise.all(
-    visibleBindings.map(async (b) => ({
+    seen.map(async (b) => ({
       serviceAccountId: b.id.toHexString(),
       projectId: b.projectId,
       serviceAccountEmail: b.serviceAccountEmail,
-      // The ACL (allow list + updatedAt/updatedBy) is admin-only metadata —
-      // /access is admin-gated, so don't leak it to members in the list.
-      ...(isAdmin ? { access: accessView(b.access) } : {}),
+      access: accessView(b.access),
       canUse: canUseBinding(b.access, userId, teamRole),
       createdAt: b.createdAt,
       purpose: b.purpose ?? null,
@@ -65,13 +60,13 @@ export async function gcpProjectsView(
 }
 
 export function registerGcpBindingRoutes(
-  gcpProjectsRoutes: Hono<{ Variables: TeamAuthVariables }>,
+  router: Router<'/teams/:teamId/gcp-projects', { Variables: TeamAuthVariables }>,
 ): void {
-  gcpProjectsRoutes.get('/wif-info', (c) => {
+  router.handle('teams.gcpProjects.wifInfo.list', (c) => {
     return c.json(gcpWifInfo(c.get('teamId')))
   })
 
-  gcpProjectsRoutes.get('/', async (c) => {
+  router.handle('teams.gcpProjects.list', async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const doc = await teamByosBindings().findOne(
       { _id: teamId },
@@ -88,8 +83,8 @@ export function registerGcpBindingRoutes(
     })
   })
 
-  gcpProjectsRoutes.post(
-    '/',
+  router.handle(
+    'teams.gcpProjects.create',
     requireTeamRole('ADMINISTRATOR'),
     zv('json', gcpConnectorSchema),
     async (c) => {
@@ -111,7 +106,7 @@ export function registerGcpBindingRoutes(
         { projection: { gcpServiceAccounts: 1 } },
       )
 
-      const check = (bindings: GcpServiceAccountBinding[]) =>
+      const check = (bindings: GcpServiceAccountBinding[]) => {
         assertMayBindIdentity(
           c,
           bindings.filter(
@@ -120,6 +115,7 @@ export function registerGcpBindingRoutes(
           ),
           `GCP service account ${serviceAccountEmail}`,
         )
+      }
 
       check(sameAccount?.gcpServiceAccounts ?? [])
       // After the duplicate check (re-binding a known account adds no

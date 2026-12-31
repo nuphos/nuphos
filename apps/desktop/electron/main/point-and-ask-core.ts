@@ -8,7 +8,10 @@ import type { PointSnapshotResult, PointWindow } from './point-helper.ts'
 export const POINT_SHORTCUTS = ['Control+Alt+Space', 'Control+Shift+Space', 'Shift+Command+Space']
 export const POINT_SHORTCUT = POINT_SHORTCUTS[0]
 
-/** The switch and the shortcut a saved file holds; off with the default shortcut unless set. */
+/**
+ * The switch, the shortcut and where the last question went (`new`, `current` or a Bot's id) a
+ * saved file holds; off with the default shortcut, into a new task, unless set.
+ */
 export function pointPreference(read: () => string) {
   let saved: unknown
 
@@ -17,14 +20,16 @@ export function pointPreference(read: () => string) {
   } catch {
     // Never set, or not JSON.
   }
-  const { enabled, shortcut } = (typeof saved === 'object' && saved ? saved : {}) as {
+  const { enabled, shortcut, target } = (typeof saved === 'object' && saved ? saved : {}) as {
     enabled?: unknown
     shortcut?: unknown
+    target?: unknown
   }
 
   return {
     enabled: enabled === true,
     shortcut: POINT_SHORTCUTS.find((item) => item === shortcut) ?? POINT_SHORTCUT,
+    target: typeof target === 'string' && target ? target : 'new',
   }
 }
 
@@ -42,8 +47,8 @@ type Deps = {
   snapshot: (point: { x: number; y: number }) => Promise<PointSnapshotResult>
   /** Shows the HUD for a capture, or passes a key on to the one on screen. */
   hud: { open(capture: PointCapture): void; key(key: 'shortcut' | 'escape'): void }
-  /** Sends the question with its picture, into the task when one is named. */
-  deliver: (chat: { prompt: string; files: string[]; sessionId?: string }) => void
+  /** Sends the question with its picture, into the task or to the Bot when one is named. */
+  deliver: (chat: { prompt: string; files: string[] } & PointTo) => void
   remove: (file: string) => void
 }
 
@@ -53,6 +58,17 @@ export function pointMessage(question: string, window: PointWindow | null) {
   const title = window.title ? ` — "${window.title}"` : ''
 
   return `${question.trim()}\n\nPointed at: ${window.app}${title}`
+}
+
+/** Where a question goes: into a task, to a Bot's chat, or (neither) into a new task. */
+export type PointTo = { sessionId?: string; botId?: string }
+
+/** Where `target` (`new`, `current` or a Bot's id) sends it; `sessionId` is the task open. */
+export function pointTo(target: string, sessionId: string | null): PointTo {
+  if (target === 'current' && sessionId) return { sessionId }
+  if (target === 'new' || target === 'current') return {}
+
+  return { botId: target }
 }
 
 const FAILED = { ok: false, error: 'failed' } as const
@@ -111,15 +127,11 @@ export function createPointAndAsk(deps: Deps) {
       if (open) show({ point, picture })
     },
     /** Sends the question; false when there is no picture or no question to send. */
-    send(question: string, sessionId: string | null) {
+    send(question: string, to: PointTo = {}) {
       const picture = open?.picture
 
       if (!picture?.ok || !question.trim()) return false
-      deps.deliver({
-        prompt: pointMessage(question, picture.window),
-        files: [picture.file],
-        ...(sessionId ? { sessionId } : {}),
-      })
+      deps.deliver({ prompt: pointMessage(question, picture.window), files: [picture.file], ...to })
       release()
 
       return true

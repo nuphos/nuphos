@@ -20,6 +20,8 @@ struct AgentDevice: Decodable, Sendable {
     let deviceId: String
     let label: String
     let access: String?
+    /// Whether the viewer may delete it; missing from older backends.
+    var canDelete: Bool?
     let box: Box?
     let metricsStatus: String?
     let metrics: Metrics?
@@ -45,18 +47,16 @@ struct AgentDevice: Decodable, Sendable {
     /// running whatever its host says, so its own state alone decides for it.
     var running: Bool { online == true && (box.map { $0.state == "running" } ?? true) }
 
-    /// Desktop's `canManage`: a member who may only use a computer sees it without the
-    /// controls the backend would refuse. A team role grants nothing here (box-access.ts).
-    var canManage: Bool { access != "use" }
-
-    /// Desktop's `canAddAgent`: a new runtime goes on a running computer the viewer
-    /// manages, since adding one configures that computer.
-    var canAddRuntime: Bool { running && canManage }
+    /// Desktop's `canAddAgent`: a new runtime goes on a running computer in the viewer's
+    /// device list, theirs or shared with them (#7535).
+    var canAddRuntime: Bool { running }
 }
 
 /// How the conversation's computer stands right now, as its chat tells it.
 enum ComputerPresence: Equatable {
     case online, offline
+    /// The computer is connected, but the agent is not available on it.
+    case unavailable(String)
     /// A paused Box, by its label: sending a message resumes it.
     case paused(label: String)
 
@@ -64,11 +64,18 @@ enum ComputerPresence: Equatable {
     /// loaded (`devices` nil) nothing is said, so a paused Box never shows offline first.
     static func of(_ local: RuntimeInstance.Local?, devices: [AgentDevice]?) -> ComputerPresence {
         guard let local, local.online == false else { return .online }
+        if let reason = local.unavailableReason { return .unavailable(reason) }
         guard let devices else { return .online }
         if let device = devices.first(where: { $0.deviceId == local.deviceId }), device.box?.state == "paused" {
             return .paused(label: device.label)
         }
         return .offline
+    }
+
+    /// A refusal calls the computer offline whichever it is: say why the agent is not there instead.
+    func reword(_ error: String?) -> String? {
+        if case .unavailable(let reason) = self, error == AgentChatAPI.Conflict.runtimeOffline.errorDescription { return reason }
+        return error
     }
 }
 
@@ -78,8 +85,8 @@ struct SelectorBox: Identifiable {
     let device: AgentDevice?
     var agents: [RuntimeInstance]
     var isComputer: Bool { device.map { $0.box == nil } ?? (agents.first?.local != nil) }
-    /// Desktop's `unavailable`: every agent on it is offline, so the picker shows it as one row.
-    var offline: Bool { !agents.isEmpty && agents.allSatisfy { $0.local?.online == false } }
+    /// Desktop's `unavailable`: its computer is offline, so the picker shows it as one row.
+    var offline: Bool { !agents.isEmpty && agents.allSatisfy { $0.local?.online == false && $0.local?.unavailableReason == nil } }
 
     /// Desktop's `selectorBoxes`: the picker's boxes, with offline computers last.
     static func picker(_ agents: [RuntimeInstance], devices: [AgentDevice]) -> [SelectorBox] {
@@ -90,25 +97,36 @@ struct SelectorBox: Identifiable {
     static func grouped(_ agents: [RuntimeInstance], devices: [AgentDevice]) -> [SelectorBox] {
         var groups: [SelectorBox] = []
         for agent in agents {
-            let id = agent.local.map { "device:\($0.deviceId)" } ?? (agent.kind == "managed" ? "cloud" : "runtime:\(agent.id)")
+            let id = agent.local.map { "device:\($0.deviceId)" } ?? "runtime:\(agent.id)"
             if let index = groups.firstIndex(where: { $0.id == id }) { groups[index].agents.append(agent) }
             else {
                 let device = devices.first { $0.deviceId == agent.local?.deviceId }
-                groups.append(.init(id: id, label: device?.label ?? agent.local?.deviceLabel ?? (id == "cloud" ? "Cloud" : agent.label), device: device, agents: [agent]))
+                groups.append(.init(id: id, label: device?.label ?? agent.local?.deviceLabel ?? agent.label, device: device, agents: [agent]))
             }
         }
         return groups
     }
 
-    /// Desktop's `managesRuntime`: a computer's runtime, Box or not, is signed in by those who
-    /// manage the computer, from wherever they are; a team runtime by an administrator.
+    /// Desktop's `managesRuntime`: a computer's runtime, Box or not, is signed in by anyone the
+    /// computer is listed for, from wherever they are; a team runtime by an administrator.
     func canSignIn(_ runtime: RuntimeInstance, administrator: Bool) -> Bool {
         Self.canSignIn(local: runtime.local != nil, device: device, administrator: administrator)
     }
 
+    /// Desktop's `editsRuntime(instance, managesRuntime(...))` for computer runtimes:
+    /// anyone the computer is listed for can remove its runtimes (online or offline).
+    /// Team (cloud) runtimes stay in `AgentDetailView`.
+    func canRemove(_ runtime: RuntimeInstance) -> Bool {
+        Self.canRemove(runtime, device: device)
+    }
+
+    static func canRemove(_ runtime: RuntimeInstance, device: AgentDevice?) -> Bool {
+        runtime.local != nil && device != nil
+    }
+
     /// The same rule for an agent known only by its id, as a chat knows one the catalog may not list (#6055).
     static func canSignIn(local: Bool, device: AgentDevice?, administrator: Bool) -> Bool {
-        if local { return device?.canManage == true }
+        if local { return device != nil }
         return administrator
     }
 

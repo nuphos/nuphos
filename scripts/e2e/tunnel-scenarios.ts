@@ -20,6 +20,7 @@ const LABEL = 'E2E patchy mini'
 const RESET = 'E2E reset mini'
 const UPDATED = 'E2E office mini'
 const CLONED = 'E2E cloned mini'
+const REMOVED = 'E2E removed mini'
 const UPDATE_RELEASE = join(artifacts, 'update-release')
 const RELEASE = join(artifacts, 'tunnel-release')
 
@@ -182,6 +183,39 @@ export const tunnelScenarios: Scenario[] = [
           throw new Error(`It exited ${String(computer.exitCode())}, which its service restarts`)
       } finally {
         await computer.stop()
+        forgetComputer(stack.mongoUri, computer.deviceId)
+      }
+    },
+  },
+  {
+    // #7462: removed while its tunnel was down, `nuphos agent` dialed into 404s until stopped.
+    name: 'a computer removed while its tunnel is down stops for good',
+    run: async (_page, stack) => {
+      const proxy = await proxyTo(Number(new URL(stack.apiUrl).port))
+      const computer = await startSecondComputer(stack, REMOVED, { apiUrl: proxy.url })
+
+      try {
+        const from = backendLines()
+        // Its redial waits while the computer is removed, as on a laptop asleep or offline.
+        const release = proxy.holdNewConnections()
+
+        proxy.resetOpenConnections()
+        forgetComputer(stack.mongoUri, computer.deviceId)
+        release()
+        await until('the computer to stop', async () => computer.exitCode() !== null)
+        const refused = backendLog(from).some(
+          (line) =>
+            line.includes(`/agent/devices/${computer.deviceId}/runtime-tunnel`) &&
+            line.includes('"error_code":"device_not_found"'),
+        )
+
+        if (!refused) throw new Error('It stopped before its redial was refused as removed')
+        // 78 is the status its systemd unit is not restarted after.
+        if (computer.exitCode() !== 78)
+          throw new Error(`It exited ${String(computer.exitCode())}, which its service restarts`)
+      } finally {
+        await computer.stop()
+        proxy.close()
         forgetComputer(stack.mongoUri, computer.deviceId)
       }
     },

@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   noAgentToRun,
+  pausedBoxLabel,
   runtimeControlSendBlock,
   runtimeGone,
   selectedAgentName,
@@ -22,7 +23,7 @@ const noop = (_id: string) => {
 function control(
   local: Partial<NonNullable<RuntimeInstance['local']>> | undefined,
   quota?: Partial<RuntimeQuota>,
-  kind: RuntimeInstance['kind'] = local ? 'local' : 'managed',
+  kind: RuntimeInstance['kind'] = local ? 'local' : 'external',
 ): RuntimeControl {
   return {
     value: { id, provider: 'claude-code', label: 'Claude Code' },
@@ -83,7 +84,7 @@ test('the usage probe sign-in guess never makes an agent yellow or blocks it', (
 
   for (const agent of [
     control(undefined, probeOnly, 'external'),
-    control(undefined, probeOnly, 'managed'),
+    control(undefined, probeOnly, 'external'),
     control({ online: true }, probeOnly),
   ]) {
     assert.notEqual(selectedAgentReachability(agent), 'signIn')
@@ -122,7 +123,7 @@ const agent = (over: Partial<RuntimeInstance> = {}): RuntimeInstance => ({
   provider: 'claude-code',
   label: 'Claude Code',
   status: 'active',
-  kind: 'managed',
+  kind: 'development',
   createdAt: '2026-11-05T00:00:00Z',
   ...over,
 })
@@ -203,4 +204,14 @@ test('a runtime on a free Box the cleanup deleted is told apart from any other m
   assert.equal(wasDeletedFreeBox(team, 'local_user-1_dev-10'), false)
   assert.equal(wasDeletedFreeBox(team, 'cloud_runtime'), false)
   assert.equal(wasDeletedFreeBox({}, 'local_user-1_dev-1'), false)
+})
+
+test('a connected Box whose agent is absent is not a paused Box', () => {
+  const box = { provider: 'instabox' } as NonNullable<RuntimeInstance['local']>['box']
+
+  assert.equal(pausedBoxLabel(control({ online: false, box }).options?.[0]?.local), 'Box 1')
+  assert.equal(
+    pausedBoxLabel(control({ online: false, box, probeError: 'Stopped.' }).options?.[0]?.local),
+    null,
+  )
 })

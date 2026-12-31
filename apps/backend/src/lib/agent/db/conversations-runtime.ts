@@ -143,28 +143,37 @@ export async function getConversationPreviewAttachment(
 }
 
 /**
- * Which of these conversations are archived: their sessions are released instead
- * of resumed (#5002). One read, so a sweep over every session a replica holds
- * costs one query and not one per conversation.
+ * Which of these conversations nothing will prompt on this replica's session
+ * again, and why: archived ones (#5002), and with `idleBefore`, ones idle since
+ * then (#7645). One read, so a sweep over every session a replica holds costs
+ * one query and not one per conversation.
  */
-export async function archivedConversations(
+export async function releasableConversations(
   sessionIds: string[],
   teamId: string,
-): Promise<Set<string>> {
-  if (sessionIds.length === 0) return new Set()
+  idleBefore?: Date,
+): Promise<Map<string, 'archived' | 'idle'>> {
+  if (sessionIds.length === 0) return new Map()
   const docs = await agentConversations()
     .find(
-      { sessionId: { $in: sessionIds }, teamId, archivedAt: { $exists: true } },
-      { projection: { sessionId: 1 } },
+      {
+        sessionId: { $in: sessionIds },
+        teamId,
+        $or: [
+          { archivedAt: { $exists: true } },
+          ...(idleBefore ? [{ lastActiveAt: { $lt: idleBefore } }] : []),
+        ],
+      },
+      { projection: { sessionId: 1, archivedAt: 1 } },
     )
     .toArray()
 
-  return new Set(docs.map((doc) => doc.sessionId))
+  return new Map(docs.map((doc) => [doc.sessionId, doc.archivedAt ? 'archived' : 'idle']))
 }
 
 /** Whether the conversation is archived: its runtime session is not resumed (#5002). */
 export async function isConversationArchived(sessionId: string, teamId: string): Promise<boolean> {
-  return (await archivedConversations([sessionId], teamId)).has(sessionId)
+  return (await releasableConversations([sessionId], teamId)).get(sessionId) === 'archived'
 }
 
 export async function setConversationPreviewAttachment(
@@ -214,6 +223,27 @@ export async function keepFirstSessionPick(
   )
 }
 
+/** A person's Stop, kept for a prompt the runtime has not had: it never hears of the Stop. */
+export async function markConversationStopped(userId: string, sessionId: string): Promise<void> {
+  await agentConversations().updateOne({ userId, sessionId }, { $set: { stoppedAt: new Date() } })
+}
+
+export async function conversationStoppedSince(sessionId: string, since: Date): Promise<boolean> {
+  return Boolean(
+    await agentConversations().findOne(
+      { sessionId, stoppedAt: { $gte: since } },
+      { projection: { _id: 1 } },
+    ),
+  )
+}
+
+export async function markConversationRetracted(sessionId: string, teamId: string): Promise<void> {
+  await agentConversations().updateOne(
+    { sessionId, teamId },
+    { $set: { claudeCodePreviewRetractedAt: new Date() } },
+  )
+}
+
 /** Reads and clears a retraction's mark atomically: whether the runtime holds a taken-back prompt. */
 export async function consumeConversationRetracted(
   sessionId: string,
@@ -238,4 +268,18 @@ export async function setConversationInstructionsDigest(
     { sessionId, teamId },
     { $set: { instructionsDigest: digest } },
   )
+}
+
+/**
+ * Whether computer access was lost for this turn. A cancel sent while the turn was still being
+ * prepared found nothing at the runtime to stop.
+ */
+export async function isTurnRevoked(sessionId: string, turnKey?: string): Promise<boolean> {
+  if (!turnKey) return false
+  const revoked = await agentConversations().findOne(
+    { sessionId, 'claudeCodePreviewContext.revokedTurnKey': turnKey },
+    { projection: { _id: 1 } },
+  )
+
+  return revoked !== null
 }

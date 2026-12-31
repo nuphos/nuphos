@@ -93,6 +93,7 @@ enum TeamBoardsTests {
     private final class FakeItemsClient: TeamBoardItemsClient {
         var items: [TeamBoardItem]
         var nextId = 1
+        var writeCalls = 0
 
         init(items: [TeamBoardItem] = []) { self.items = items }
 
@@ -106,13 +107,39 @@ enum TeamBoardsTests {
         }
 
         func update(teamId: String, boardId: String, itemId: String, version: Int, data: JSONValue) async throws -> TeamBoardItem {
+            writeCalls += 1
             let updated = TeamBoardItem(id: itemId, version: version + 1, data: data)
             if let idx = items.firstIndex(where: { $0.id == itemId }) { items[idx] = updated }
             return updated
         }
 
         func delete(teamId: String, boardId: String, itemId: String, version: Int) async throws {
+            writeCalls += 1
             items.removeAll { $0.id == itemId }
+        }
+    }
+
+    @Test static func itemIdsThatCanLeaveTheirRouteAreRejectedBeforeAnyRequest() async {
+        let client = FakeItemsClient()
+        let host = TeamBoardHost(teamId: "t1", boardId: "b1", client: client)
+        let probe = ["../members", "..", "a/b", "a\\b", "x?y=1", "x#y", "%2e%2e", "%2E%2E%2Fmembers", "a%2fb", "a b", ""]
+        for (idx, id) in probe.enumerated() {
+            let updated = await host.handle(.init(id: 10 + idx, op: .update, args: [.string(id), .number(1), .object([:])]))
+            let removed = await host.handle(.init(id: 50 + idx, op: .remove, args: [.string(id), .number(1)]))
+            #expect(updated.objectValue?["ok"]?.boolValue == false)
+            #expect(removed.objectValue?["ok"]?.boolValue == false)
+        }
+        #expect(client.writeCalls == 0)
+        let ok = await host.handle(.init(id: 99, op: .update, args: [.string("64f0c1_a-9"), .number(1), .object([:])]))
+        #expect(ok.objectValue?["ok"]?.boolValue == true)
+    }
+
+    @Test static func requestPathsCannotLeaveTheirRoute() {
+        for bad in ["teams/t/boards/b/items/../../members", "teams/t/%2e%2e/x", "teams/t/%2E%2E", "a/./b", "a\\b", "a/b?x", "a/b#x", "a%2Fb", "a%5cb"] {
+            #expect(!AgentChatAPI.isSafeRequestPath(bad), "\(bad)")
+        }
+        for good in ["teams/t1/boards/b1/items/i-1", "agent/chat", "teams/t/emoji/😀", "a/b.c/d"] {
+            #expect(AgentChatAPI.isSafeRequestPath(good), "\(good)")
         }
     }
 

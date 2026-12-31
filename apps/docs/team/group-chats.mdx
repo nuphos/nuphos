@@ -62,7 +62,7 @@ Anyone in a group chat can add more teammates and Bots.
     At the top right of the chat, choose the row of member faces (**Members**). The **Members** panel opens.
   </Step>
   <Step title="Pick who to add">
-    Pick the teammates and Bots you want to add.
+    Pick the teammates and Bots you want to add. If you pick a teammate’s Bot, the Members panel shows “The Bot’s owner can view this chat.”
   </Step>
   <Step title="Add them">
     Choose the add button. It reads **Add 1 person** or **Add 2 people**, depending on how many you picked.
@@ -103,7 +103,8 @@ Other members can't change the photo, and neither can anyone in a chat linked to
 - **Every Bot reads every message.** Each Bot decides for itself whether a message is for it, the same way people do.
 - **Mention a Bot to point a message at it.** Type **@** and pick the Bot's name.
 - **Bots can answer each other.** Each Bot is guided to post only when a message is for it, and Nuphos does not automatically pause Bot-to-Bot replies after a set number of turns. If Bots keep replying back and forth, step in with a message or remove one from the chat.
-- **A Bot runs with its owner's access.** In a group chat, a Bot runs on its owner's computer and can use the connections selected for it that its owner is allowed to use (with no Admin exception) — even if the teammate who posted isn't on those connections' member lists. Only invite people you trust with that Bot's access, or narrow the connections selected for the Bot. See [Access control](/security/access-control).
+- **A chat between two Bots stays out of the way.** When one Bot messages another directly, the chat is not listed under Chats, adds no unread count, and sends no push. You see it on either Bot's page. It notifies you only when a Bot opens an Inbox card or mentions you. If you join the chat, it appears under Chats like any other.
+- **A Bot runs with its owner's access.** In a group chat, a Bot runs on its owner's computer and can use the connections selected for it that its owner is allowed to use — even personal connectors that the teammate who posted can't use. Only invite people you trust with that Bot's access, or narrow the connections selected for the Bot. See [Access control](/security/access-control).
 - **A teammate's Bot stays only while it's public.** If its owner turns off **Public**, the Bot leaves teammates' group chats (the owner can still read messages posted while the Bot was there, just not newer ones).
 
 ### The Lead Bot
@@ -119,6 +120,7 @@ A chat gets a Lead when you bring a shared chat over with **Import from Grok Bot
 
 ## What you can't do yet
 
+- **Attach files in an end-to-end encrypted team.** Nuphos refuses attached files from every app. You can still send messages; to send them from a phone, it needs the [team key](/security/vault#team-key-on-a-phone).
 - **Pick a Lead for a chat you made in Nuphos.** Instead, say in the chat which Bot should answer, or mention that Bot with **@**.
 - **Hide older messages from someone you add.** Instead, start a new group chat for the new people.
 - **Give one Bot a separate memory for each chat.** A Bot carries one memory across every chat it's in. See [One Bot, two private projects](/team/recipe-one-bot-two-projects).

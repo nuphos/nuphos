@@ -146,7 +146,7 @@ test('what the new agent picks right after a move goes on the move line', () => 
   const lines = settingsTimelineLines([placed, moved, filled], lookup)
 
   expect(lines.map((line) => [line.kind, line.text])).toEqual([
-    ['runtime_moved', 'Yuanlin moved this session from Box to Mac Mini · GPT-6.2-Sol · Low'],
+    ['runtime_moved', 'Yuanlin moved this task from Box to Mac Mini · GPT-6.2-Sol · Low'],
   ])
   expect(lines[0]).toMatchObject({
     picks: [
@@ -164,7 +164,7 @@ test('what the new agent picks right after a move goes on the move line', () => 
       { ...filled, at: at(12), fast: { to: on } },
     ]),
   ).toEqual([
-    'Yuanlin moved this session from Box to Mac Mini',
+    'Yuanlin moved this task from Box to Mac Mini',
     'Yuanlin changed effort to High',
     'Codex set GPT-6.2-Sol · Low · fast mode on',
   ])
@@ -198,6 +198,22 @@ test('a Task’s change names the Task, cut short, and the person it acted for',
   })
 })
 
+test('a sealed name is kept whole in a line, so the reader can open it', () => {
+  const title = `sealed-for:name:e2e1.1.${'A'.repeat(80)}`
+  const change: SettingsChange = {
+    at: at(1),
+    actorId: 'yuan',
+    agentSessionId: 'notes',
+    via: 'update_thread',
+    model: { from: sol, to: astra },
+  }
+  const agents = new Map([['notes', { sessionId: 'notes', title, provider: 'codex' as const }]])
+
+  expect(settingsTimelineLines([placed, change], { ...lookup, agents })[0]?.text).toBe(
+    `${title} (a Task) changed the model from GPT-6.2-Sol to GPT-6.2-Astra`,
+  )
+})
+
 test('a fallback move keeps its line, and the agent’s own change names the agent', () => {
   const lines = settingsTimelineLines(
     [
@@ -220,7 +236,7 @@ test('a fallback move keeps its line, and the agent’s own change names the age
   )
 
   expect(lines.map((line) => line.text)).toEqual([
-    'Box was low on usage, so this session moved to Mini',
+    'Box was low on usage, so this task moved to Mini',
     'Codex turned fast mode off',
   ])
 })

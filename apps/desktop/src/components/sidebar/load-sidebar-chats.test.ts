@@ -277,29 +277,3 @@ test('a poll lists the Tasks above a row even when they sit on a page it does no
     ],
   )
 })
-
-test('a Bot-to-Bot chat is not listed, a chat the viewer is in with two Bots is', async () => {
-  const rows = await loadSidebarChats(
-    async (options) =>
-      options.kind === 'channel' && options.scope === 'mine'
-        ? {
-            conversations: [
-              channel('bots', { botToBot: true }),
-              // Their own chat with a Bot, to which a second Bot was added: faces `[Nova, Dog]`.
-              channel('with-two-bots', {
-                faces: [
-                  { id: 'nova', name: 'Nova', agent: {} },
-                  { id: 'dog', name: 'Dog', agent: {} },
-                ] as AgentConversation['faces'],
-              }),
-              channel('group', { group: true }),
-            ],
-            nextCursor: null,
-            hasMore: false,
-          }
-        : { conversations: [], nextCursor: null, hasMore: false },
-    () => true,
-  )
-
-  assert.deepEqual(rows?.map((row) => row.sessionId).sort(), ['group', 'with-two-bots'])
-})

@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { readInstances, writeInstances } from './agent-instances.ts'
+import { REMOVE_REPLY_MS } from './answer-in-time.ts'
 import { localProviders } from './custom-provider-local.ts'
 import { readCustomProviders } from './custom-provider.ts'
 import { InstanceControllers, PENDING_TTL_MS } from './instance-controllers.ts'
@@ -134,6 +135,36 @@ test('create answers before the agent starts, and a pending agent is reported as
   fakeOf(agent.instanceId).release!()
 })
 
+test('remove answers while the agent is still starting, and deletes it afterwards', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { instances, fakeOf, dirOf, inventory } = setup(t, { slowStart: true })
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  mkdirSync(dirOf(agent.instanceId), { recursive: true })
+  let reply: unknown
+
+  void instances
+    .request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+    .then((value) => {
+      reply = value
+    })
+  t.mock.timers.tick(REMOVE_REPLY_MS)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(reply, {})
+  const listed = await instances.request({ method: 'list' }, 'alice')
+
+  assert.deepEqual(listed, { instances: [] })
+  // Still on disk: a host that stops here lists it again, so it can be removed again.
+  assert.equal(inventory().length, 1)
+
+  fakeOf(agent.instanceId).release!()
+  while (inventory().length) await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(existsSync(dirOf(agent.instanceId)), false)
+})
+
 test('commit keeps a signed-in agent and refuses one that is not signed in', async (t) => {
   const { instances, fakeOf, inventory } = setup(t)
 
@@ -146,6 +177,26 @@ test('commit keeps a signed-in agent and refuses one that is not signed in', asy
     /not signed in/u,
   )
   fakeOf(agent.instanceId).loggedIn = true
+  await instances.request({ method: 'commit', instanceId: agent.instanceId }, 'alice')
+  assert.deepEqual(inventory(), [{ ...agent, state: 'ready' }])
+  assert.equal(instances.status()[0]?.state, 'ready')
+})
+
+test('commit keeps an agent whose check could not tell after the sign-in succeeded', async (t) => {
+  const { instances, fakeOf, inventory } = setup(t)
+
+  await instances.load('alice')
+  const agent = claude()
+
+  await instances.request({ method: 'create', ...agent }, 'alice')
+  // A check that timed out, as `agy models` does while Google's backend is slow, is unknown.
+  fakeOf(agent.instanceId).loggedIn = null
+  // A restart is not a sign-in: unknown does not make the agent ready.
+  await assert.rejects(
+    instances.request({ method: 'restart', instanceId: agent.instanceId }, 'alice'),
+    /not signed in/u,
+  )
+  assert.equal(inventory()[0]?.state, 'pending')
   await instances.request({ method: 'commit', instanceId: agent.instanceId }, 'alice')
   assert.deepEqual(inventory(), [{ ...agent, state: 'ready' }])
   assert.equal(instances.status()[0]?.state, 'ready')
@@ -273,21 +324,26 @@ test('a provider saved on a pending OpenCode keeps it; removed, it succeeds sign
   assert.equal(inventory()[0]?.state, 'ready')
 })
 
-test('remove says so when the Keychain entry could not be deleted, and still deletes the directory', async (t) => {
-  const { instances, dirOf } = setup(t, { credentialStays: true })
+test('remove keeps an agent whose Keychain entry could not be deleted, so it can be retried', async (t) => {
+  const options = { credentialStays: true }
+  const { instances, dirOf, inventory, removedCredentials } = setup(t, options)
 
   await instances.load('alice')
   const agent = claude()
+  const remove = () =>
+    instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
 
   await instances.request({ method: 'create', ...agent }, 'alice')
   mkdirSync(path.join(dirOf(agent.instanceId), 'users', 'alice'), { recursive: true })
-  await assert.rejects(
-    instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice'),
-    /Keychain/u,
-  )
+  await assert.rejects(remove(), /Keychain/u)
   assert.equal(existsSync(dirOf(agent.instanceId)), false)
-})
+  assert.equal(inventory().length, 1)
 
+  options.credentialStays = false
+  await remove()
+  assert.equal(removedCredentials.length, 1)
+  assert.deepEqual(inventory(), [])
+})
 test('a pending sign-in left past its expiry is removed', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { instances, inventory, advance } = setup(t)
@@ -296,8 +352,10 @@ test('a pending sign-in left past its expiry is removed', async (t) => {
   await instances.request({ method: 'create', ...claude() }, 'alice')
   advance(PENDING_TTL_MS)
   t.mock.timers.tick(PENDING_TTL_MS)
-  // The expiry probes, then removes; let those promises run.
-  for (let i = 0; i < 10; i++) await new Promise<void>((resolve) => setImmediate(resolve))
+  // The expiry probes, then removes; the list is written once the directory is deleted.
+  // setTimeout is mocked here, so the wait is bounded by the clock.
+  for (const end = performance.now() + 5000; inventory().length && performance.now() < end;)
+    await settled()
   assert.deepEqual(inventory(), [])
 })
 
@@ -329,13 +387,13 @@ test('host start removes unfinished and signed-out legacy agents and keeps signe
   )
 })
 
-test('host start still removes an unfinished agent whose Keychain entry could not be deleted', async (t) => {
+test('host start keeps an unfinished agent whose Keychain entry could not be deleted, to retry', async (t) => {
   const { root, instances, inventory } = setup(t, { credentialStays: true })
   const pending = { ...claude(), state: 'pending' as const, createdAt: new Date().toISOString() }
 
   writeInstances(path.join(root, 'users', 'alice'), [pending])
   await instances.load('alice')
-  assert.deepEqual(inventory(), [])
+  assert.equal(inventory().length, 1)
 })
 
 test('a sign-in restarts only agents of its provider, so other turns keep running', async (t) => {
@@ -355,6 +413,22 @@ test('a sign-in restarts only agents of its provider, so other turns keep runnin
   // A bundle update names no provider and restarts every agent.
   await instances.refresh(true)
   assert.deepEqual(fakeOf(codexAgent.instanceId).restarts, [false, true])
+})
+
+test('a targeted instance refresh probes only the named instances', async (t) => {
+  const { instances, fakeOf } = setup(t)
+
+  await instances.load('alice')
+  const outdated = claude()
+  const healthy = { instanceId: randomUUID(), provider: 'codex' as const, label: 'Codex' }
+
+  await instances.request({ method: 'create', ...outdated }, 'alice')
+  await instances.request({ method: 'create', ...healthy }, 'alice')
+  fakeOf(outdated.instanceId).restarts.length = 0
+  fakeOf(healthy.instanceId).restarts.length = 0
+  await instances.refresh(false, [], [outdated.instanceId])
+  assert.deepEqual(fakeOf(outdated.instanceId).restarts, [false])
+  assert.deepEqual(fakeOf(healthy.instanceId).restarts, [])
 })
 
 test("an instance's state carries its own workspace, never the default agent's", async (t) => {
@@ -384,4 +458,91 @@ test('two Antigravity instances each get their own home for their own account', 
   assert.equal(instances.states(false).length, 2)
   assert.notEqual(dirOf(ids[0]), dirOf(ids[1]))
   await instances.shutdown()
+})
+
+/** An agent whose removal waits for its start, which `release` ends. */
+async function held(t: Parameters<typeof setup>[0], credentialStays = false) {
+  const context = setup(t, { slowStart: true, credentialStays })
+  const agent = claude()
+  const create = () => context.instances.request({ method: 'create', ...agent }, 'alice')
+  const remove = () =>
+    context.instances.request({ method: 'remove', instanceId: agent.instanceId }, 'alice')
+
+  await context.instances.load('alice')
+  await create()
+  const { release } = context.fakeOf(agent.instanceId)
+
+  return { ...context, agent, create, remove, release: release! }
+}
+
+const settled = () => new Promise((resolve) => setImmediate(resolve))
+
+test('an agent being removed cannot be added again under its id', async (t) => {
+  const { create, remove, release, inventory } = await held(t)
+  const removal = remove()
+
+  await assert.rejects(create(), /being removed/u)
+  assert.equal(inventory().length, 1)
+  release()
+  await removal
+  assert.deepEqual(inventory(), [])
+})
+test('an account loaded again does not start an agent it is still removing', async (t) => {
+  const { instances, remove, release, inventory } = await held(t)
+  const removal = remove()
+
+  await instances.load(null)
+  await instances.load('alice')
+  assert.deepEqual(instances.status(), [])
+  assert.deepEqual(await instances.request({ method: 'list' }, 'alice'), { instances: [] })
+  release()
+  await removal
+  assert.deepEqual(inventory(), [])
+})
+test('a second removal waits for the first and fails with it', async (t) => {
+  const { remove, release } = await held(t, true)
+  const first = remove()
+  let second = 'pending'
+  const again = remove().then(
+    () => {
+      second = 'removed'
+    },
+    () => {
+      second = 'failed'
+    },
+  )
+
+  await settled()
+  assert.equal(second, 'pending')
+  release()
+  await assert.rejects(first, /Keychain/u)
+  await again
+  assert.equal(second, 'failed')
+})
+test('an agent whose removal failed is started again', async (t) => {
+  const { instances, fakeOf, agent, remove, release } = await held(t, true)
+  const removal = remove()
+
+  release()
+  await assert.rejects(removal, /Keychain/u)
+  assert.equal(fakeOf(agent.instanceId).stopped, true)
+  // A new start of the same controller: the one the failed removal had shut down.
+  assert.notEqual(fakeOf(agent.instanceId).release, release)
+  fakeOf(agent.instanceId).release!()
+  await settled()
+  assert.deepEqual(
+    ((await instances.request({ method: 'list' }, 'alice')) as { instances: unknown[] }).instances
+      .length,
+    1,
+  )
+})
+
+test('a removal that fails after shutdown does not start the agent again', async (t) => {
+  const { instances, fakeOf, agent, remove, release } = await held(t, true)
+  const removal = remove()
+
+  await instances.shutdown()
+  release()
+  await assert.rejects(removal, /Keychain/u)
+  assert.equal(fakeOf(agent.instanceId).release, release)
 })

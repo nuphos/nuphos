@@ -44,10 +44,25 @@ No runtime in the list? Connect one first — see [Runtimes](/runtimes/overview)
 In the message box, use the **Credentials** picker to choose the connected accounts the Task needs. A **connector** links Nuphos to another service, such as GitHub or AWS. New Tasks start on **All** (every connected account you can use, including ones added later).
 
 - A Task a Bot started uses that Bot’s accounts and computers. Change them on the Bot.
-- A team account still follows its member list: in a shared Task, both the person sending the message and the Task's owner must be allowed to use it (with no Admin exception). See [Access control](/security/access-control).
+- A team account still follows who can use it (only the member who connected it while it is a personal connector, every member except Viewers once it is shared): in a shared Task, both the person sending the message and the Task's owner must be allowed to use it, Admins included. See [Access control](/security/access-control).
 - Your personal accounts stay yours. Sharing a Task doesn’t give teammates your personal accounts.
+- When a teammate answers one of the Task’s questions, the Task carries on as that teammate, with their access, just as it does for a message they send. That work never uses your personal accounts. If they can no longer reply when the Task picks up the answer, the question opens again.
 
 When you want the agent to look at one exact account, cluster, or issue, name it in your message.
+
+## Attach photos and videos
+
+You can show the agent a picture or a clip, and point to it in your message. This works in the Desktop app, in Tasks, Bot chats and Group Chats.
+
+1. Paste or drop an image or video into the message box, or select **+** (**Add attachment**), then **Attach** and **Files**.
+2. Each one appears above the box, and a label such as **Image 1** or **Video 1** is added where your cursor is.
+3. Write around the label, for example "make the button in **Image 1** match **Image 2**", then send.
+
+After you send, the label is a button: select it to open that picture or video. Images and videos are counted separately, in the order you attached them.
+
+If one message has more than 20 files, includes a folder, or has files with the same name, the app packs its attachments into one ZIP file. The labels then stay as plain text, such as `[Image #1]`, and don’t become buttons. The ZIP file can be at most 100 MB.
+
+You can also type `[Image #1]` or `[Video #1]` yourself. If there is no matching attachment, it stays as plain text. Removing an attachment also removes its label and renumbers the ones after it.
 
 ## Steer and stop
 
@@ -57,18 +72,26 @@ You see each step the agent takes in the chat as it works.
 - **Answer it:** when the agent needs a decision, a card waits under **Needs your input** in the chat and in your [Inbox](/use/inbox).
 - **Stop it:** select **Stop**. Stopping doesn’t undo commands that already ran.
 
-Risky actions wait for your approval — see [Approvals](/use/approvals).
+Risky actions wait for your approval unless the conversation is in Full Access — see [Approvals](/use/approvals).
 
 ## Call a Task by voice
 
 In the Desktop app, an empty message box shows **Start a voice call** where **Send** usually is. Select it, or press ⌘⇧L (Ctrl+Shift+L on Windows and Linux), to talk with the Task out loud.
 
 - **During the call:** a bar above the message box shows who is talking, how long the call has run, **Mute** and **End call**.
-- **Ask for work:** say what you need. Your request goes to the chat as your message, and the call bar shows it until it is done. When the agent needs a decision, answer it in the chat. The full answer always stays in the chat.
+- **Ask for work:** say what you need. The call bar tracks each request while the call is open, and your spoken requests and full answers appear in the chat once the call ends. When the agent needs a decision or approval, its card stays answerable in the chat during the call.
 - **One call per window:** calling another Task ends the current call. The first Task keeps working on what you already asked. The call goes on while you open other pages, and ends when you close the window.
 - **Minutes:** on Nuphos Cloud, voice calls come with a subscription, which includes voice minutes each month. The call bar warns when few are left, and Admins can change the plan in **Settings › Billing**. A single call also has a maximum length.
 - **Self-hosted:** calls work once your backend sets `GEMINI_API_KEY`. Without billing on your server, every team can call, `VOICE_CALL_MONTHLY_MINUTES` sets each team's minutes a month (no limit when unset), and there is no plan to change. See [Self-host](/developers/self-host#live-voice-calls).
 - **Microphone:** on macOS, allow Nuphos in **System Settings › Privacy & Security › Microphone**.
+
+## Listen to a reply
+
+In the Desktop app on macOS and Windows, select the speaker under a finished reply, next to **Copy**, to hear it read aloud. While it plays, the same button shows **Stop reading**. Select it to stop.
+
+- **One reply at a time:** starting another reply stops the current one. Playback also stops when you switch to another view.
+- **On your device:** the reply is read with a voice installed on your computer, so the text isn't sent anywhere and there's no cost. Code blocks and tables are announced as skipped instead of being read out.
+- **No voice for the language:** a message says so. Add a voice in **System Settings › Accessibility › Spoken Content** on macOS, or **Settings › Time & language › Speech** on Windows.
 
 ## Share a Task
 
@@ -177,21 +200,22 @@ When you archive a Task:
 
 Archiving a Bot also archives your direct chats with it. Unarchive either one to bring both back.
 
-### Tasks left idle
+### Unused Task folders
 
-By default, Nuphos archives a Task on its own when nobody has used it for a week. Its Triggers and its folder on the computer are cleaned up the same way. After you unarchive a Task, the idle clock starts over.
+On Linux and macOS computers, including ones you host yourself, the runtime removes a Task folder that has gone unused for seven days, including the files saved in it and its CLI logins. Folders you picked for a Task aren't touched.
 
-Bots aren’t archived for being idle, unless nobody ever sent them a message.
+### When the computer's disk is nearly full
 
-If you [run your own Nuphos server](/developers/self-host), set `AGENT_AUTO_ARCHIVE_IDLE_DAYS` to change how many idle days it waits. The default is 7, 0 turns it off, and the most is 365.
+On Linux and macOS computers, including ones you host yourself, a runtime frees space while its disk is more than 80% full. From a Task folder that no process has used or changed for 6 hours, it removes what can be downloaded or built again: `node_modules` next to a lockfile, Cargo's `target` next to a `Cargo.toml`, and the download caches of npm, Bun, Cargo, Yarn, Electron, Puppeteer and Node.js. Tools installed globally and anything else inside hidden folders stay, apart from those caches. Directories that hold a git checkout or files git tracks stay, as do your other files and logins.
+
+Edits you made by hand inside a removed directory are lost. To carry on, ask the agent to install or build again, which needs the package registry to be reachable. Folders you picked for a Task aren't touched.
 
 ### Unarchive a Task or Bot
 
 <Steps>
   <Step title="Open Archived">
     Select **Archived** in the sidebar, or open **Settings** → **Archived**.
-    It lists the Bots and Tasks you archived, and those Nuphos archived for
-    being idle.
+    It lists the Bots and Tasks you archived.
   </Step>
   <Step title="Unarchive it">
     Select **Unarchive Task** next to the Task, or **Unarchive Bot** next to

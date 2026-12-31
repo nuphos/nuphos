@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import {
   verifyBetterStackTelemetryToken,
   verifyBetterStackUptimeToken,
 } from '@/lib/byos/betterstack'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireBetterStackIntegration, requireTeamRole } from '@/middleware/auth'
@@ -18,15 +19,19 @@ import {
   encryptBetterStackTokenOrUnavailable,
   publicView,
 } from '@/routes/betterstack-integrations/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { BetterStackIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { BetterStackIntegrationBinding } from '@/models'
 
 export { publicView } from '@/routes/betterstack-integrations/shared'
 
-export const betterStackIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/betterstack-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
-betterStackIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.betterstackIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -34,12 +39,12 @@ betterStackIntegrationsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    integrations: (doc?.betterStackIntegrations ?? []).map(publicView),
+    integrations: visibleBindings(doc?.betterStackIntegrations, c.get('userId')).map(publicView),
   })
 })
 
-betterStackIntegrationsRoutes.post(
-  '/',
+router.handle(
+  'teams.betterstackIntegrations.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -71,7 +76,7 @@ betterStackIntegrationsRoutes.post(
         ? { encryptedTelemetryApiToken: encryptBetterStackTokenOrUnavailable(telemetryApiToken) }
         : {}),
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await teamByosBindings().updateOne(
@@ -96,11 +101,16 @@ betterStackIntegrationsRoutes.post(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: BetterStackIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/betterstack-integrations/:integrationId',
+  new Hono<{ Variables: BetterStackIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireBetterStackIntegration())
+integrationRouter.use(requireBetterStackIntegration())
 
-registerBetterStackIntegrationRoutes(integrationScoped)
-registerBetterStackMonitoringRoutes(integrationScoped)
+registerBetterStackIntegrationRoutes(integrationRouter)
+registerBetterStackMonitoringRoutes(integrationRouter)
 
-betterStackIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const betterStackIntegrationsRoutes = router.mount()

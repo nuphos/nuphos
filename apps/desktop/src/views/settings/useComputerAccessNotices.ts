@@ -80,7 +80,8 @@ export function useComputerAccessNotices(
 
       void api
         .computerNotifyShared(
-          `${viewerId}:${teamId}:${notice.device.deviceId}:${notice.access}`,
+          // Keyed as before #7535, when a share by name was 'use', so it is not shown twice.
+          `${viewerId}:${teamId}:${notice.device.deviceId}:use`,
           teamId,
           title,
           body,

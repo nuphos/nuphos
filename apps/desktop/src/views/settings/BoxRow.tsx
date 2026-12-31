@@ -11,33 +11,31 @@ import { useThisComputerConnection } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 
 import { useAddToVault } from './AddToVault'
-import { canManage, newAgentAction } from './agentPresentation'
 import { BoxAccessDialog } from './BoxAccessDialog'
-import { useComputerSettings } from './useComputerSettings'
-import { BoxAgentSetup } from './BoxAgentSetup'
-import { askToAdd, canAddAgent } from './boxAgentSlots'
+import { copyUid } from './boxCopyUid'
+import { deleteBox } from './boxDelete'
 import { DeskArt } from './BoxDesk'
 import { DeskAgents, DeskReadings } from './BoxDeskInfo'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
-import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton, ShareButton } from './BoxParts'
-import { copyUid } from './boxCopyUid'
-import { deleteBox } from './boxDelete'
+import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton } from './BoxParts'
 import { openBoxPaywall } from './boxPaywallStore'
-import { BOX_BADGE, boxActions, boxState } from './boxPresentation'
+import { BOX_BADGE, boxActions, boxState, isOwner } from './boxPresentation'
 import { boxRestartLabel, boxRestartOf } from './boxRestartPresentation'
 import { boxRestarts, useBoxRestart } from './boxRestartStore'
 import { openDesktop } from './computerDesktop'
 import { ComputerNotices } from './ComputerNotices'
 import { LocalAgentShareDialog } from './LocalAgentShareDialog'
 import { removal } from './removalPresentation'
-import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { computerBadge } from './thisComputerPresentation'
+import { useAgentSetup } from './useAgentSetup'
+import { useComputerDetail } from './useComputerDetail'
 import { useComputerOwner } from './useComputerOwner'
+import { useComputerSettings } from './useComputerSettings'
+import { useComputerSoftware } from './useComputerSoftware'
 import { useComputerUpdate } from './useComputerUpdate'
 
 import type { AgentDevice } from '../../api'
-import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
 
 /** One machine in the Boxes list: its state, its agents and what can be done to it. */
@@ -57,10 +55,6 @@ export function BoxRow({
   onChanged: () => void
 }) {
   const [busy, setBusy] = useState(false)
-  // An older host's existing agent, signing in.
-  const [signingIn, setSigningIn] = useState<string | null>(null)
-  const [adding, setAdding] = useState<LocalAgentProvider | null>(null)
-  const signingInAgent = agents.find((agent) => agent.id === signingIn)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -69,7 +63,7 @@ export function BoxRow({
   const restart = boxRestartOf(useBoxRestart(device.deviceId), device)
   const cloud = device.box !== undefined
   const AccessDialog = cloud ? BoxAccessDialog : LocalAgentShareDialog
-  const manage = canManage(device)
+  const own = isOwner(device)
   const owner = useComputerOwner(teamId, device)
   // Another of the viewer's own computers, a Box too, whose host opens its screen.
   const screen = thisComputer ? undefined : device.desktopRuntimeId
@@ -87,6 +81,7 @@ export function BoxRow({
     window.dispatchEvent(new Event(RUNTIME_INSTANCES_CHANGED))
   }
   const computerSettings = useComputerSettings(device, teamId, changed)
+  const setup = useAgentSetup(teamId, device, agents, changed, onSelect)
   const addToVault = useAddToVault(device, teamId)
   const run = async (title: string, action: () => Promise<unknown>, fallback?: string) => {
     setBusy(true)
@@ -109,27 +104,53 @@ export function BoxRow({
       boxRestarts.start(deviceId, team, 'resume')
     })
 
-  const addAgent = (provider: LocalAgentProvider) => {
-    const action = newAgentAction(agents, provider)
-
-    if ('signIn' in action) return setSigningIn(action.signIn)
-    setAdding(provider)
-  }
-
   const dim = state === 'paused' || state === 'stopped'
   const settingUp = state === 'creating' || state === 'connecting'
   const metricsStatus = settingUp ? state : device.metricsStatus
   const away = !restart && (state === 'paused' || state === 'hostOffline')
-  const hostAgent = cloud && manage && state === 'running' && !restart ? agents[0]?.id : undefined
+  const hostAgent = cloud && state === 'running' && !restart ? agents[0]?.id : undefined
   const running = state === 'running' && !restart
   const hostUpdate = useComputerUpdate(teamId, device, { cloud, thisComputer, running, hostAgent })
-  const updateVersion = hostUpdate.version
-  const [confirmUpdate, setConfirmUpdate] = useState(false)
+  const software = useComputerSoftware({
+    teamId,
+    label: device.label,
+    runtimeId: hostAgent,
+    software: hostUpdate.software,
+    onUpdated: changed,
+  })
   const update = () =>
     act(t('Could not update computer'), async (deviceId, team) => {
       await hostUpdate.request(deviceId, team)
       boxRestarts.start(deviceId, team, 'update', device.lastSeenAt)
     })
+  const stateLine = (
+    <>
+      {restart ? (
+        <Loader2 aria-hidden className="h-3 w-3 animate-spin" />
+      ) : (
+        badge.tone === 'online' && <LiveDot />
+      )}
+      {restart ? boxRestartLabel(restart.kind) : badge.label}
+    </>
+  )
+  const detail = useComputerDetail({
+    teamId,
+    device,
+    agents,
+    on: !away && !dim,
+    metricsStatus: restart ? 'connecting' : metricsStatus,
+    ...((hostUpdate.version !== undefined || software.outdated) && {
+      update: { version: hostUpdate.version, updating: software.updating, open: software.open },
+    }),
+    status: (
+      <span className="mr-4 flex items-center gap-1.5 text-[12px] text-secondary">{stateLine}</span>
+    ),
+    busy,
+    here: thisComputer,
+    onAdd: setup.add,
+    onSelect,
+    ...(own && { onSignIn: setup.signIn }),
+  })
 
   return (
     <li className="flex w-[300px] shrink-0 flex-col">
@@ -144,16 +165,15 @@ export function BoxRow({
           busy={busy}
           here={thisComputer}
           onSelect={onSelect}
-          onAdd={addAgent}
-          canAdd={canAddAgent(state, manage)}
-          ask={askToAdd(state, manage, owner)}
+          onAdd={setup.add}
+          canAdd={state === 'running'}
         />
       </DeskArt>
       {/* A fixed height keeps the taller rename field from pushing the caption down. */}
       <div className="mt-2 flex h-6 shrink-0 items-center gap-2">
         <InlineRename
           value={device.label}
-          canEdit={manage}
+          canEdit={own}
           editing={renaming}
           onEditingChange={setRenaming}
           ariaLabel={t('Computer name')}
@@ -168,111 +188,82 @@ export function BoxRow({
             changed()
           }}
         />
-        {thisComputer && (
-          <span className="shrink-0 rounded-full bg-state-selected px-1.5 text-[10.5px] leading-4 text-secondary">
-            {t('This computer')}
-          </span>
-        )}
         <span className="flex-1" />
-        {manage && <ShareButton disabled={busy} onClick={() => setSharing(true)} />}
-        {manage && (
-          <Menu>
-            <MenuTrigger
-              aria-label={t('Manage {name}', { name: device.label })}
-              disabled={busy}
-              className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-tertiary hover:bg-state-hover hover:text-main"
-            >
-              <Ellipsis className="h-4 w-4" />
-            </MenuTrigger>
-            <MenuContent align="end">
-              {screen && (
-                <MenuItem onClick={() => openDesktop(device.deviceId, teamId, screen, cloud)}>
-                  {t('Open desktop')}
+        {detail.button}
+        <Menu>
+          <MenuTrigger
+            aria-label={t('Manage {name}', { name: device.label })}
+            disabled={busy}
+            className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-tertiary hover:bg-state-hover hover:text-main"
+          >
+            <Ellipsis className="h-4 w-4" />
+          </MenuTrigger>
+          <MenuContent align="end">
+            {screen && (
+              <MenuItem onClick={() => openDesktop(device.deviceId, teamId, screen, cloud)}>
+                {t('Open desktop')}
+              </MenuItem>
+            )}
+            {hostUpdate.label && (
+              <MenuItem
+                disabled={hostUpdate.version === undefined}
+                onClick={() => software.setConfirmingHost(true)}
+              >
+                {hostUpdate.label}
+              </MenuItem>
+            )}
+            {software.menuItem}
+            {computerSettings.menuItem}
+            {!thisComputer && addToVault.menuItem}
+            {own && <MenuItem onClick={() => setRenaming(true)}>{t('Rename')}</MenuItem>}
+            <MenuItem onClick={() => void copyUid(device)}>{t('Copy UID')}</MenuItem>
+            {own && <MenuItem onClick={() => setSharing(true)}>{t('Manage access…')}</MenuItem>}
+            {actions.resume && (
+              <MenuItem onClick={() => void resume()}>
+                {state === 'error' ? t('Retry') : t('Resume')}
+              </MenuItem>
+            )}
+            {actions.pause && (
+              <MenuItem onClick={() => void act(t('Could not pause computer'), api.boxPause)}>
+                {t('Pause')}
+              </MenuItem>
+            )}
+            {remove.allowed && (
+              <>
+                <MenuSeparator />
+                <MenuItem destructive onClick={() => setConfirmDelete(true)}>
+                  {remove.action}
                 </MenuItem>
-              )}
-              {hostUpdate.label && (
-                <MenuItem
-                  disabled={updateVersion === undefined}
-                  onClick={() => setConfirmUpdate(true)}
-                >
-                  {hostUpdate.label}
-                </MenuItem>
-              )}
-              {computerSettings.menuItem}
-              {!thisComputer && addToVault.menuItem}
-              <MenuItem onClick={() => setRenaming(true)}>{t('Rename')}</MenuItem>
-              <MenuItem onClick={() => void copyUid(device)}>{t('Copy UID')}</MenuItem>
-              <MenuItem onClick={() => setSharing(true)}>{t('Manage access…')}</MenuItem>
-              {actions.resume && (
-                <MenuItem onClick={() => void resume()}>
-                  {state === 'error' ? t('Retry') : t('Resume')}
-                </MenuItem>
-              )}
-              {actions.pause && (
-                <MenuItem onClick={() => void act(t('Could not pause computer'), api.boxPause)}>
-                  {t('Pause')}
-                </MenuItem>
-              )}
-              {remove.allowed && (
-                <>
-                  <MenuSeparator />
-                  <MenuItem destructive onClick={() => setConfirmDelete(true)}>
-                    {remove.action}
-                  </MenuItem>
-                </>
-              )}
-            </MenuContent>
-          </Menu>
-        )}
+              </>
+            )}
+          </MenuContent>
+        </Menu>
       </div>
       <div className="mt-0.5 flex min-w-0 shrink-0 items-center gap-1.5 text-[11.5px] leading-4 text-tertiary">
-        <span role="status" className="flex items-center gap-1.5">
-          {restart ? (
-            <Loader2 aria-hidden className="h-3 w-3 animate-spin" />
-          ) : (
-            badge.tone === 'online' && <LiveDot />
-          )}
-          {restart ? boxRestartLabel(restart.kind) : badge.label}
+        <span role="status" className="flex shrink-0 items-center gap-1.5">
+          {stateLine}
         </span>
+        {thisComputer && (
+          <span className="shrink-0">
+            · <span className="text-secondary">{t('This computer')}</span>
+          </span>
+        )}
         <MachineLine device={device} dim={dim} live={badge !== BOX_BADGE[state]} />
         <AccessHint device={device} />
-        {updateVersion !== undefined && (
-          <BoxHostUpdate
-            confirm={hostUpdate.confirm(updateVersion, device.label)}
-            version={updateVersion}
-            busy={busy}
-            confirming={confirmUpdate}
-            onConfirmingChange={setConfirmUpdate}
-            onUpdate={update}
-          />
-        )}
+        <BoxHostUpdate
+          label={device.label}
+          host={hostUpdate}
+          software={software}
+          busy={busy}
+          onUpdate={update}
+        />
       </div>
       <OwnerLine device={device} owner={owner} />
       <ComputerNotices teamId={teamId} device={device} here={thisComputer} running={running} />
-      {manage && away && <ResumeButton busy={busy} onClick={() => void resume()} />}
-      {adding && (
-        <BoxAgentSetup
-          teamId={teamId}
-          device={device}
-          provider={adding}
-          agents={agents}
-          onDone={(runtimeId) => {
-            setAdding(null)
-            changed()
-            if (runtimeId) onSelect(runtimeId)
-          }}
-        />
-      )}
-      {signingInAgent && (
-        <RuntimeLoginDialog
-          teamId={teamId}
-          instance={signingInAgent}
-          onClose={() => {
-            setSigningIn(null)
-            changed()
-          }}
-        />
-      )}
+      {away && <ResumeButton busy={busy} onClick={() => void resume()} />}
+      {setup.dialog}
+      {detail.dialog}
+      {software.dialog}
       {computerSettings.dialog}
       {addToVault.dialog}
       {sharing && (

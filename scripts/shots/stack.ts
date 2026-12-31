@@ -25,8 +25,7 @@ export async function startShotsStack(): Promise<ShotsStack> {
   await until('MongoDB to become primary', async () => initiateReplicaSet(mongoUri))
   const apiUrl = `http://127.0.0.1:${String(backendPort)}`
 
-  // `backend` is the log signInCode reads. The scene is dated weeks before the run, which
-  // the hourly sweep would read as idle and archive. A public URL lets admins rent a computer from Nuphos.
+  // `backend` is the log signInCode reads. A public URL lets admins rent a computer from Nuphos.
   spawn('backend', ['bun', 'run', '--preload', RELEASE_STUB, 'src/index.ts'], {
     cwd: BACKEND_DIR,
     env: {
@@ -35,7 +34,6 @@ export async function startShotsStack(): Promise<ShotsStack> {
       ...slack,
       NUPHOS_PUBLIC_BACKEND_URL: apiUrl,
       COMPUTER_DEFAULT_VCPU_LIMIT: '8',
-      AGENT_AUTO_ARCHIVE_IDLE_DAYS: '0',
       ...socialSignIn(),
     },
   })

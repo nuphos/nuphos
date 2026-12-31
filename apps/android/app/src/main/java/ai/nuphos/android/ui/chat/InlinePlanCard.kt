@@ -1,5 +1,11 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosTonalButton
+import ai.nuphos.android.ui.components.NuphosFormField
+import ai.nuphos.android.ui.components.NuphosSpinner
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -65,7 +71,7 @@ internal fun InlinePlanCard(planId: String, session: ChatSession) {
             if (p == null) {
                 if (error != null) Text(error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    NuphosSpinner(Modifier.size(16.dp))
                     Text(stringResource(R.string.chat_plan_loading), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 return@Column
@@ -98,9 +104,9 @@ internal fun InlinePlanCard(planId: String, session: ChatSession) {
             if (p.status == "proposed" && !session.readOnly) {
                 val enabled = !busy && !session.isStreaming
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = enabled && p.isReadyForApproval, onClick = { decide(approve = true) }) { Text(stringResource(R.string.approve)) }
-                    OutlinedButton(enabled = enabled, onClick = { revise = true }) { Text(stringResource(R.string.chat_plan_request_changes)) }
-                    OutlinedButton(enabled = enabled, onClick = { decide(approve = false) },
+                    NuphosFilledButton(enabled = enabled && p.isReadyForApproval, onClick = { decide(approve = true) }) { Text(stringResource(R.string.approve)) }
+                    NuphosTonalButton(enabled = enabled, onClick = { revise = true }) { Text(stringResource(R.string.chat_plan_request_changes)) }
+                    NuphosTonalButton(enabled = enabled, onClick = { decide(approve = false) },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.chat_plan_reject)) }
                 }
             }
@@ -111,8 +117,8 @@ internal fun InlinePlanCard(planId: String, session: ChatSession) {
             if (error != null) Text(error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
     }
-    if (revise) AlertDialog(onDismissRequest = { revise = false }, title = { Text(stringResource(R.string.chat_plan_request_changes)) },
-        text = { OutlinedTextField(reason, { reason = it }, label = { Text(stringResource(R.string.chat_plan_change_prompt)) }) },
-        confirmButton = { TextButton(enabled = reason.isNotBlank(), onClick = { session.requestPlanChanges(reason); reason = ""; revise = false }) { Text(stringResource(R.string.send)) } },
-        dismissButton = { TextButton(onClick = { revise = false }) { Text(stringResource(R.string.cancel)) } })
+    if (revise) NuphosAlertDialog(onDismissRequest = { revise = false }, title = { Text(stringResource(R.string.chat_plan_request_changes)) },
+        text = { NuphosFormField(reason, { reason = it }, label = { Text(stringResource(R.string.chat_plan_change_prompt)) }) },
+        confirmButton = { NuphosDialogButton(enabled = reason.isNotBlank(), onClick = { session.requestPlanChanges(reason); reason = ""; revise = false }) { Text(stringResource(R.string.send)) } },
+        dismissButton = { NuphosDialogButton(onClick = { revise = false }) { Text(stringResource(R.string.cancel)) } })
 }

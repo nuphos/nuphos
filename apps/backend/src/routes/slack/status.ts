@@ -1,4 +1,5 @@
 import { logEvent } from '@/lib/observability'
+import { shownText } from '@/lib/secrets/shown-text'
 import { setSlackAssistantStatus, setSlackAssistantTitle } from '@/lib/slack/api'
 
 import type { SlackSuggestedPrompt } from '@/lib/slack/api'
@@ -112,8 +113,9 @@ export async function setAssistantTitleSafe(
   }
 }
 
-export function deriveThreadTitle(text: string): string {
-  const firstLine = (text.split('\n').find((line) => line.trim()) ?? text).trim()
+export async function deriveThreadTitle(text: string): Promise<string> {
+  const shown = await shownText(text)
+  const firstLine = (shown.split('\n').find((line) => line.trim()) ?? shown).trim()
 
   return firstLine.length > 60 ? `${firstLine.slice(0, 59)}…` : firstLine
 }

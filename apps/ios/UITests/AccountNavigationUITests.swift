@@ -32,6 +32,17 @@ final class AccountNavigationUITests: XCTestCase {
         captureFirstUse("No runtime — computers")
     }
 
+    func testNoTeamAccountOffersCreateOrJoinOnly() throws {
+        let app = try launchFirstUse(hasTeam: false)
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 12))
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["team-setup"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["team-current"].exists)
+        XCTAssertFalse(app.buttons["team-switch"].exists)
+        app.buttons["team-setup"].tap()
+        XCTAssertTrue(app.textFields["Team name"].waitForExistence(timeout: 5))
+    }
+
     private func launchFirstUse(hasTeam: Bool) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "tests/fixtures/channel-responses.json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
@@ -53,35 +64,68 @@ final class AccountNavigationUITests: XCTestCase {
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 
-    func testAccountScopesAndProfileEditing() throws {
+    func testAccountScopesProfileEditingAndDangerZone() throws {
         continueAfterFailure = false
         let app = launchPreview()
-        XCTAssertTrue(app.buttons["Switch team"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["Computers & runtimes"].exists)
         XCTAssertFalse(app.navigationBars.buttons["Connectors"].exists)
         shot("home-team-and-computers")
-        app.buttons["Switch team"].tap()
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["team-switch"].waitForExistence(timeout: 5))
+        app.buttons["team-switch"].tap()
         let currentTeam = app.buttons["team-option-64b5f1c2e4b0a1d2c3e4f5a6"]
         XCTAssertTrue(currentTeam.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["team-option-preview-other-team"].isHittable)
         shot("team-switcher")
+        // Picking a team closes the switcher and Account and lands on Home; the switcher then marks it.
+        app.buttons["team-option-preview-other-team"].tap()
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Close account"].exists)
+        app.buttons["Account"].tap()
+        app.buttons["team-switch"].tap()
+        XCTAssertTrue(currentTeam.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["team-option-preview-other-team"].isSelected)
+        XCTAssertFalse(currentTeam.isSelected)
         currentTeam.tap()
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Close account"].exists)
+        app.buttons["Account"].tap()
+        app.buttons["team-switch"].tap()
+        XCTAssertTrue(currentTeam.waitForExistence(timeout: 5))
+        XCTAssertTrue(currentTeam.isSelected)
+        currentTeam.tap()
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 5))
         app.buttons["Computers & runtimes"].tap()
         XCTAssertTrue(app.navigationBars["Computers & runtimes"].waitForExistence(timeout: 5))
         shot("account-external-computers")
         app.buttons["Close"].tap()
         app.buttons["Account"].tap()
         XCTAssertTrue(app.buttons["Close account"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.navigationBars["Account"].exists)
+        let current = app.buttons["account.current"]
+        XCTAssertTrue(current.isHittable)
         XCTAssertFalse(app.buttons["Done"].exists)
         XCTAssertFalse(app.buttons["Edit profile"].exists)
-        XCTAssertTrue(app.staticTexts["Signed-in accounts"].exists)
-        XCTAssertTrue(app.staticTexts["Integrations"].exists)
-        XCTAssertLessThan(app.buttons["Add account"].frame.minY, app.buttons["Connectors"].frame.minY)
+        XCTAssertFalse(app.buttons["Delete account"].exists)
+        XCTAssertTrue(app.buttons["Appearance"].exists)
         shot("account-overview")
-        app.buttons["Connectors"].tap()
+        app.buttons["Appearance"].tap()
+        XCTAssertTrue(app.navigationBars["Appearance"].waitForExistence(timeout: 5))
+        let theme = app.descendants(matching: .any)["account.theme"].firstMatch
+        XCTAssertTrue(theme.waitForExistence(timeout: 5))
+        XCTAssertTrue(theme.isHittable)
+        shot("account-appearance")
+        app.tapAccountBack()
+        let connectors = app.buttons["Connectors"]
+        for _ in 0..<4 where !connectors.isHittable { app.swipeUp() }
+        connectors.tap()
         XCTAssertTrue(app.navigationBars["Connectors"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons["BackButton"].tap()
+        app.tapAccountBack()
+        for _ in 0..<4 where !current.isHittable { app.swipeDown() }
+        current.tap()
+        XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Signed-in accounts"].exists)
+        XCTAssertTrue(app.buttons["Add account"].exists)
         app.buttons["Account options for bruce@example.com"].tap()
         let edit = app.descendants(matching: .any).matching(identifier: "Edit profile").firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
@@ -91,22 +135,18 @@ final class AccountNavigationUITests: XCTestCase {
         shot("account-profile-edit")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Account options for bruce@example.com"].waitForExistence(timeout: 5))
-        app.buttons["Close account"].tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
-    }
-
-    func testDangerZoneKeepsDeletionSeparateFromAccountSignOut() throws {
-        continueAfterFailure = false
-        let app = launchPreview()
-        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 15))
-        app.buttons["Account"].tap()
         let deletion = app.buttons["Delete account"]
         for _ in 0..<8 {
             if deletion.isHittable { break }
             app.swipeUp()
         }
-        XCTAssertTrue(app.staticTexts["Danger zone"].exists || app.staticTexts["DANGER ZONE"].exists)
         XCTAssertFalse(app.buttons["Sign out"].exists, "Sign-out belongs to the signed-in account options")
+        deletion.tap()
+        XCTAssertTrue(app.navigationBars["Delete account"].waitForExistence(timeout: 5))
+        app.tapAccountBack()
+        XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 5))
+        app.tapAccountBack()
+        XCTAssertTrue(current.waitForExistence(timeout: 5))
         let version = app.staticTexts["account.version"]
         for _ in 0..<5 {
             if version.isHittable { break }
@@ -114,11 +154,11 @@ final class AccountNavigationUITests: XCTestCase {
         }
         XCTAssertTrue(version.isHittable)
         shot("account-version-footer")
-        deletion.tap()
-        XCTAssertTrue(app.navigationBars["Delete account"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons["BackButton"].tap()
         app.buttons["Close account"].tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
+        // The cover has a side rail instead of a bottom tab bar.
+        XCTAssertTrue(app.buttons["Close account"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Computers & runtimes"].isHittable)
     }
 
     private func launchPreview() -> XCUIApplication {
@@ -146,5 +186,15 @@ final class AccountNavigationUITests: XCTestCase {
         capture.name = name
         capture.lifetime = .keepAlways
         add(capture)
+    }
+}
+
+extension XCUIApplication {
+    /// The Duo cover exposes Back in the side toolbar, outside the title bar.
+    func tapAccountBack() {
+        let back = descendants(matching: .any).matching(identifier: "BackButton").firstMatch
+        if back.exists { back.tap() }
+        else if buttons["Back"].firstMatch.exists { buttons["Back"].firstMatch.tap() }
+        else { navigationBars.firstMatch.buttons.firstMatch.tap() }
     }
 }

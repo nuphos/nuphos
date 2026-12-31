@@ -3,14 +3,18 @@ import { describe, expect, test } from 'bun:test'
 import { vercelUser } from '@/routes/vercel-app'
 
 import {
-  executeVercelTool,
+  executeVercelBindingTool,
   VERCEL_READ_TOOLS,
   VERCEL_TOOLS,
   VERCEL_WRITE_TOOLS,
-  vercelTokenRevoked,
   sanitizeVercelToolData,
   vercelToolArguments,
 } from './vercel'
+
+import type { VercelIntegrationBinding } from '@/models'
+
+const BINDING = (extra: { writeEnabled?: boolean }) =>
+  ({ installationId: 'icfg_x', ...extra }) as VercelIntegrationBinding
 
 describe('Vercel tool allow-list', () => {
   test('separates curated read tools and write tools with zero overlap', () => {
@@ -133,39 +137,34 @@ describe('Vercel tool allow-list', () => {
     'VERCEL_DELETE_STORAGE_STORES_BLOB_BY_ID',
     'VERCEL_REQUEST_DELETE_USER',
     'VERCEL_DELETE_CONFIGURATION',
-  ])('refuses unapproved tool %s before any Composio request', async (tool) => {
+  ])('refuses unapproved tool %s before any Vercel request', async (tool) => {
     expect(VERCEL_TOOLS.has(tool)).toBe(false)
     await expect(
-      executeVercelTool('ca_x', 'u', tool, {}, { writeEnabled: true }),
+      executeVercelBindingTool(BINDING({ writeEnabled: true }), tool, {}),
     ).rejects.toMatchObject({ status: 400, code: 'vercel_tool_not_allowed' })
   })
 
-  test('refuses write tools on legacy read-only bindings (writeEnabled false/omitted)', async () => {
-    await expect(
-      executeVercelTool('ca_x', 'u', 'VERCEL_CREATE_PROJECT2', { name: 'demo' }),
-    ).rejects.toMatchObject({ status: 403, code: 'vercel_write_not_enabled' })
-    await expect(
-      executeVercelTool(
-        'ca_x',
-        'u',
-        'VERCEL_CREATE_PROJECT2',
-        { name: 'demo' },
-        { writeEnabled: false },
-      ),
-    ).rejects.toMatchObject({ status: 403, code: 'vercel_write_not_enabled' })
+  test('refuses write tools on read-only bindings (writeEnabled false/omitted)', async () => {
+    for (const binding of [BINDING({}), BINDING({ writeEnabled: false })])
+      await expect(
+        executeVercelBindingTool(binding, 'VERCEL_CREATE_PROJECT2', { name: 'demo' }),
+      ).rejects.toMatchObject({
+        status: 403,
+        code: 'vercel_write_not_enabled',
+        message:
+          'This Vercel connection is read-only. Reconnect Vercel from the Desktop app to authorize write access.',
+      })
   })
-})
 
-describe('vercelTokenRevoked', () => {
-  test('recognizes a revoked token', () => {
-    expect(vercelTokenRevoked('{"status":401,"err":"Invalid token"}')).toBe(true)
+  test('asks a binding without an installation to reconnect', async () => {
+    await expect(
+      executeVercelBindingTool(
+        { ...BINDING({}), installationId: undefined },
+        'VERCEL_LIST_PROJECTS',
+        {},
+      ),
+    ).rejects.toMatchObject({ status: 403, code: 'vercel_reconnect_required' })
   })
-  test.each([['{"status":403,"err":"Forbidden"}'], ['{"status":404}'], ['not json'], [undefined]])(
-    'treats %j as an ordinary failed call',
-    (error) => {
-      expect(vercelTokenRevoked(error)).toBe(false)
-    },
-  )
 })
 
 describe('vercelUser', () => {

@@ -305,6 +305,7 @@ data class AgentConversationDetail(
     val avatar: String? = null,
     /** The Bot whose questions the backend asks in this chat, for its owner, named chat or not. */
     val questionsBotId: String? = null,
+    val owner: AgentConversation.Owner? = null,
 ) {
     val isChannel: Boolean get() = kind == "channel"
 
@@ -436,15 +437,19 @@ object PlanLink {
         } else if (uri.scheme != null) {
             return null
         }
-        val parts = uri.path.orEmpty().trim('/').split('/').filter { it.isNotEmpty() }
-        if (parts.size < 4 || parts[0] != "teams" || parts[2] != "plans") return null
-        if (parts[1].isEmpty() || parts[3].isEmpty()) return null
-        return Target(parts[1], parts[3])
+        val parts = uri.rawPath.orEmpty().trim('/').split('/')
+        if (parts.size != 4 || parts[0] != "teams" || parts[2] != "plans") return null
+        val teamId = parts[1]
+        val planId = parts[3]
+        if (!ai.nuphos.android.data.NuphosApi.isValidPathId(teamId) ||
+            !ai.nuphos.android.data.NuphosApi.isValidPathId(planId)
+        ) return null
+        return Target(teamId, planId)
     }
 }
 
 /**
- * What the Bots page lists: every chat, and each Bot that has no 1:1 chat yet, newest first.
+ * What the Bots page lists: every chat and each Bot that has no 1:1 chat yet, newest first.
  * [bots] is the server's Bots listing, so a Bot far back in the history is listed too.
  */
 fun botsList(channels: List<AgentConversation>, bots: List<AgentConversation>): List<AgentConversation> {

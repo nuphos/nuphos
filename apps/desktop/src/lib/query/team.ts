@@ -30,6 +30,13 @@ export const teamRosterQuery = (
     staleTime: 60_000,
   })
 
+/** Every computer in the team, which only its administrators may read. */
+export const teamComputersQuery = (teamId: string) =>
+  queryOptions({
+    queryKey: queryKeys.teamComputers(teamId),
+    queryFn: () => api.teamComputers(teamId),
+  })
+
 /** The people in one chat, e.g. a channel's, which its `@` menu offers alone. */
 export const participantsQuery = (teamId: string, sessionId: string) =>
   queryOptions({
@@ -46,12 +53,23 @@ export const teamDirectoryQuery = (teamId: string) =>
     staleTime: 30_000,
   })
 
+/** The Boards pinned to a Bot's details, for everyone who can open the Bot. */
+export const botPinnedBoardsQuery = (teamId: string, botId: string) =>
+  queryOptions({
+    queryKey: queryKeys.botPinnedBoards(teamId, botId),
+    queryFn: async () => (await api.agentListBotPinnedBoards(botId, teamId)).boards,
+    staleTime: 30_000,
+  })
+
+const GUEST_CHATS_POLL_MS = 5_000
+
 /** The chats teammates brought a Bot into without its owner: only the owner may read them. */
 export const botGuestChatsQuery = (teamId: string, botId: string) =>
   queryOptions({
     queryKey: queryKeys.botGuestChats(teamId, botId),
     queryFn: async () => (await api.agentListBotGuestChats(botId, teamId)).chats,
-    staleTime: 30_000,
+    // Other Bots talk on their own; poll so new chats and replies show without reopening.
+    refetchInterval: GUEST_CHATS_POLL_MS,
   })
 
 /** What a Bot saw of one such chat, read-only. */
@@ -59,5 +77,5 @@ export const botGuestChatQuery = (teamId: string, botId: string, chatId: string)
   queryOptions({
     queryKey: queryKeys.botGuestChat(teamId, botId, chatId),
     queryFn: async () => (await api.agentReadBotGuestChat(botId, chatId, teamId)).messages,
-    staleTime: 30_000,
+    refetchInterval: GUEST_CHATS_POLL_MS,
   })

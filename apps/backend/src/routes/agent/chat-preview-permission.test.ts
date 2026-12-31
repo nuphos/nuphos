@@ -50,7 +50,12 @@ function startTurn(timeoutMs = 60_000) {
   })
 
   registerAgentRun(run)
-  const state = createPreviewRunState({ run, userId: 'u1', sessionId: 'conv-1' })
+  const state = createPreviewRunState({
+    run,
+    userId: 'u1',
+    sessionId: 'conv-1',
+    tools: createPreviewToolLog(),
+  })
   const log = createPreviewToolLog()
   const handleTool = (update: Parameters<typeof handlePreviewToolUpdate>[2]) => {
     handlePreviewToolUpdate(state.emit, log, update)
@@ -66,7 +71,7 @@ function startTurn(timeoutMs = 60_000) {
       onDecision: (decision) => state.onResume(decision),
     },
     {
-      getSessionBypass: async () => false,
+      turnFullAccess: async () => false,
       registerWait: registerPreviewWait,
       awaitDecision: (args) => awaitPreviewDecision({ ...args, timeoutMs, pollMs: 5 }),
       hasPendingMessages: async () => false,
@@ -235,6 +240,51 @@ describe('an OpenAB permission request on a live preview turn', () => {
     await decideFromClient(true, wait.waitId, 'st-reconnected')
     expect(await outcome).toEqual({ outcome: { outcome: 'selected', optionId: 'allow-once' } })
     expect(state.current().streamId).toBe('st-reconnected')
+    state.finish()
+  })
+})
+
+describe('answers that move the turn to another stream', () => {
+  test('a stream the turn already left is not taken back when the watcher reports it', () => {
+    const streamId = `st-${crypto.randomUUID()}`
+    const run = createAgentRun('u1', 'conv-1', streamId, {
+      requestId: `req-${streamId}`,
+      userId: 'u1',
+      sessionId: 'conv-1',
+      streamId,
+      route: '/agent/chat',
+      method: 'POST',
+    })
+
+    registerAgentRun(run)
+    const state = createPreviewRunState({
+      run,
+      userId: 'u1',
+      sessionId: 'conv-1',
+      tools: createPreviewToolLog(),
+    })
+    const answer = (id: string) => ({
+      payload: { decision: 'approved' },
+      streamId: id,
+      resolvedAt: Date.now(),
+    })
+    const [first, second] = [`${streamId}-a`, `${streamId}-b`]
+
+    // Two cards are answered before the watcher looks again: the bridge hands each one over.
+    expect(state.onResume(answer(first))).toBe(true)
+    const left = state.current()
+
+    expect(state.onResume(answer(second))).toBe(true)
+    const next = state.current()
+
+    // The watcher then reports both answers.
+    expect(state.onResume(answer(first))).toBe(false)
+    expect(state.onResume(answer(second))).toBe(false)
+
+    expect(state.current()).toBe(next)
+    expect(next.done).toBe(false)
+    expect(left.done).toBe(true)
+    expect(agentRuns.get(agentRunKey('u1', second))).toBe(next)
     state.finish()
   })
 })

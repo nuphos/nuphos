@@ -16,11 +16,13 @@ const USER = 'user-1'
 const SESSION = 'session-1'
 
 async function enqueue(text: string): Promise<boolean> {
-  return await enqueuePendingUserMessage(
+  const queued = await enqueuePendingUserMessage(
     USER,
     SESSION,
     buildPendingUserMessage({ renderedText: text, source: 'slack' }),
   )
+
+  return queued === true
 }
 
 beforeEach(async () => {
@@ -28,6 +30,17 @@ beforeEach(async () => {
 })
 
 describe('pending user messages', () => {
+  test('keeps sealed text whole, and still cuts other long text', () => {
+    const sealed = `e2e1.1.${'A'.repeat(6000)}`
+
+    expect(buildPendingUserMessage({ renderedText: sealed, source: 'app' }).renderedText).toBe(
+      sealed,
+    )
+    expect(
+      buildPendingUserMessage({ renderedText: 'a'.repeat(6000), source: 'app' }).renderedText,
+    ).toHaveLength(4000)
+  })
+
   test('a drained queue returns the messages in the order they were sent', async () => {
     await enqueue('first')
     await enqueue('second')

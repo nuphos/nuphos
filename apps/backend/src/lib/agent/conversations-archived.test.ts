@@ -105,7 +105,7 @@ describe('archived conversation listing', () => {
       { [shared]: -1, _id: -1 },
     ])
     // Both halves leave a Bot's work out before the page is cut (archive-bot-work.mongo.test.ts).
-    const botWork = ['$graphLookup', '$match', '$unset', '$limit']
+    const botWork = ['$graphLookup', '$match', '$unset', '$limit', '$project']
 
     expect(stages).toEqual([botWork, botWork])
   })
@@ -151,12 +151,11 @@ describe('archived conversation listing', () => {
 })
 
 describe('restoreArchivedConversation', () => {
-  test('only touches a conversation that is archived, and stamps the restore', async () => {
+  test('only touches a conversation that is archived, and unsets the archive', async () => {
     expect(await restoreArchivedConversation('sess-1', { source: 'turn', userId: 'u' })).toBe(true)
     expect(lastUpdate?.filter).toEqual({ sessionId: 'sess-1', archivedAt: { $exists: true } })
     expect(lastUpdate?.update).toMatchObject({
       $unset: { archivedAt: '' },
-      $set: { archiveRestoredAt: expect.any(Date) },
     })
   })
 })

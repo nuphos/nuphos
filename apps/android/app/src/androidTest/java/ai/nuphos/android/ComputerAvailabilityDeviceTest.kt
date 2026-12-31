@@ -36,8 +36,6 @@ class ComputerAvailabilityDeviceTest {
             {"deviceId":"hidden","label":"Fixture hidden unavailable","platform":"linux","available":false}],
             "awsRoles":[{"roleId":"cloud","accountAlias":"Fixture existing cloud"}]}""")!!)
         var selection by mutableStateOf(CredentialSelection(JsonValue.parse("""{"deviceIds":["selected"],"awsRoleIds":["cloud"]}""")!!))
-        @Suppress("UNCHECKED_CAST")
-        val cache = AgentStore::class.java.getDeclaredField("credentials\$delegate").also { it.isAccessible = true }.get(store) as MutableState<ai.nuphos.android.model.CredentialDraft>
         fun shot(step: String) {
             compose.waitForIdle()
             instrumentation.uiAutomation.takeScreenshot().useBitmap {
@@ -45,7 +43,7 @@ class ComputerAvailabilityDeviceTest {
             }
         }
         try {
-            compose.runOnIdle { cache.value = ai.nuphos.android.model.CredentialDraft(catalog = catalog) }
+            compose.runOnIdle { store.seedCredentialCatalog(catalog) }
             compose.setContent {
                 NuphosTheme(darkTheme = dark) {
                     CompositionLocalProvider(LocalAgentStore provides store) {

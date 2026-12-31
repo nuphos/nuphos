@@ -6,6 +6,8 @@ import kotlinx.serialization.json.*
 sealed interface ComputerPresence {
     data object Online : ComputerPresence
     data object Offline : ComputerPresence
+    /** The computer is connected, but the agent is not available on it. */
+    data class Unavailable(val reason: String) : ComputerPresence
     /** A paused Box: sending a message resumes it. */
     data class Paused(val label: String) : ComputerPresence
     /** A Box that is still coming up: it goes online by itself. */
@@ -15,6 +17,7 @@ sealed interface ComputerPresence {
         /** Only the device list says an offline Box is paused or starting. A runtime with no computer is online. */
         fun of(host: RuntimeHost?, devices: List<RuntimeDevice>): ComputerPresence {
             if (host?.online != false) return Online
+            host.unavailableReason?.let { return Unavailable(it) }
             val device = devices.firstOrNull { it.id == host.deviceId }
             return when (device?.box?.state) {
                 "paused" -> Paused(device.label)
@@ -34,15 +37,27 @@ sealed interface ComputerPresence {
     }
 }
 
-data class RuntimeHost(val deviceId: String?, val deviceLabel: String?, val online: Boolean?, val agentLabel: String? = null)
+data class RuntimeHost(
+    val deviceId: String?,
+    val deviceLabel: String?,
+    val online: Boolean?,
+    val agentLabel: String? = null,
+    val instanceId: String? = null,
+    val box: Boolean = false,
+    /** Why its agent cannot run, as the computer or Nuphos says it. */
+    val probeError: String? = null,
+) {
+    /** Set when the computer is connected but the agent is not available on it, so it is not offline. */
+    val unavailableReason: String? get() = probeError?.takeIf { online == false }
+}
 /** `box`: present only for a Box. */
 data class RuntimeDevice(val id: String, val label: String, val online: Boolean, val box: Box?,
-    val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null) {
-    /** Whether the viewer owns or manages this computer, as the backend decides who may sign its agents in, add runtimes or resume it. */
-    val canManage get() = access in setOf("owner", "manage")
+    val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null,
+    /** Whether the viewer may delete it; from its access when the backend is older. */
+    val canDelete: Boolean = access == "owner") {
     /** Connected, and running when it is a Box: what Desktop calls `boxState(device) == "running"`. */
     val running get() = online && (box == null || box.state == "running")
-    val canAddRuntime get() = running && canManage
+    val canAddRuntime get() = running
     /** `state`: what instabox says of its machine, such as `paused`. */
     data class Box(val state: String?)
     data class Capacity(val used: Double, val total: Double) {
@@ -71,6 +86,7 @@ fun decodeRuntimeDevices(value: JsonObject): List<RuntimeDevice> {
         RuntimeDevice(id, text("label") ?: "Computer", online, box, status,
             (metrics?.get("cpuPercent") as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it in 0.0..100.0 },
             capacity("memory"), capacity("disk"), text("access"),
-            text("desktopRuntimeId")?.takeIf { it.isNotBlank() })
+            text("desktopRuntimeId")?.takeIf { it.isNotBlank() },
+            (obj["canDelete"] as? JsonPrimitive)?.booleanOrNull ?: (text("access") == "owner"))
     }.also { if (it.map(RuntimeDevice::id).distinct().size != it.size) throw NuphosApi.Failure.InvalidResponse }
 }

@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { visibleBindings } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { encryptUpstashSecret } from '@/lib/byos/secrets'
 import {
   credentialsFromBinding,
@@ -22,11 +23,15 @@ import {
   requireUpstashMemberAccess,
 } from '@/middleware/auth'
 import { emptyTeamByosBindings, teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { UpstashAccountVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { UpstashAccountBinding } from '@/models'
 
-export const upstashAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/upstash-accounts',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Upstash binds with an account email + a Management API key (Console → Account
 // → Management API → Create API Key). No OAuth. The key is shown once by Upstash
@@ -49,18 +54,20 @@ export function publicView(binding: UpstashAccountBinding) {
   }
 }
 
-upstashAccountsRoutes.get('/', async (c) => {
+router.handle('teams.upstashAccounts.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
     { projection: { upstashAccounts: 1 } },
   )
 
-  return c.json({ accounts: (doc?.upstashAccounts ?? []).map(publicView) })
+  return c.json({
+    accounts: visibleBindings(doc?.upstashAccounts, c.get('userId')).map(publicView),
+  })
 })
 
-upstashAccountsRoutes.post(
-  '/',
+router.handle(
+  'teams.upstashAccounts.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -98,6 +105,9 @@ upstashAccountsRoutes.post(
       access: await newBindingAccess(c, { now }),
     }
 
+    // `$push` owns upstashAccounts here, so the insert defaults must not set it too.
+    const { upstashAccounts: _pushed, ...insertDefaults } = emptyTeamByosBindings()
+
     // Dedup atomically rather than read-then-write: `email` is excluded in the
     // filter, so a concurrent bind of the same account can't slip between a
     // pre-check and the $push. When the account is already bound the filter
@@ -109,7 +119,7 @@ upstashAccountsRoutes.post(
         {
           $push: { upstashAccounts: binding },
           $set: { updatedAt: now },
-          $setOnInsert: emptyTeamByosBindings(),
+          $setOnInsert: insertDefaults,
         },
         { upsert: true },
       )
@@ -128,11 +138,14 @@ upstashAccountsRoutes.post(
   },
 )
 
-const accountScoped = new Hono<{ Variables: UpstashAccountVariables }>()
+const account = createRouter(
+  '/teams/:teamId/upstash-accounts/:accountId',
+  new Hono<{ Variables: UpstashAccountVariables }>(),
+)
 
-accountScoped.use('*', requireUpstashAccount())
+account.use(requireUpstashAccount())
 
-accountScoped.get('/', (c) => {
+account.handle('teams.upstashAccounts.get', (c) => {
   return c.json({
     id: c.get('upstashAccountId'),
     label: c.get('upstashAccountLabel'),
@@ -140,8 +153,8 @@ accountScoped.get('/', (c) => {
   })
 })
 
-accountScoped.delete(
-  '/',
+account.handle(
+  'teams.upstashAccounts.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('upstashAccess'),
   async (c) => {
@@ -157,11 +170,16 @@ accountScoped.delete(
   },
 )
 
-registerBindingAccessRoutes(accountScoped, 'upstashAccounts', (c) => c.get('upstashBinding'))
+handleBindingAccess(
+  account,
+  { get: 'teams.upstashAccounts.access.list', put: 'teams.upstashAccounts.access.put' },
+  'upstashAccounts',
+  (c) => c.get('upstashBinding'),
+)
 
 // Server-side proxy so desktop can list databases without ever holding the API
 // key. The agent uses /credentials below and calls Upstash directly instead.
-accountScoped.get('/databases', requireUpstashMemberAccess(), async (c) => {
+account.handle('teams.upstashAccounts.databases.list', requireUpstashMemberAccess(), async (c) => {
   const databases = await listUpstashRedisDatabases(
     credentialsFromBinding(c.get('upstashBinding')),
   ).catch((err: unknown) => {
@@ -182,8 +200,8 @@ accountScoped.get('/databases', requireUpstashMemberAccess(), async (c) => {
 // sandbox exchanges its NUPHOS_TOKEN for the binding's Upstash key and talks to
 // api.upstash.com directly. Gated by the per-binding member allow-list. Upstash
 // is a full read/write surface the agent drives itself, so it needs the raw key.
-accountScoped.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
-accountScoped.get('/credentials', requireUpstashMemberAccess(), (c) => {
+account.use('/credentials', requireTeamRole('ADMINISTRATOR', 'EDITOR'))
+account.handle('teams.upstashAccounts.credentials.list', requireUpstashMemberAccess(), (c) => {
   const binding = c.get('upstashBinding')
   const creds = credentialsFromBinding(binding)
 
@@ -200,4 +218,6 @@ accountScoped.get('/credentials', requireUpstashMemberAccess(), (c) => {
   })
 })
 
-upstashAccountsRoutes.route('/:accountId', accountScoped)
+router.include(account)
+
+export const upstashAccountsRoutes = router.mount()

@@ -38,6 +38,7 @@ class ChannelMembersFixtureDeviceTest {
         private fun access() = SessionAccess(GeneralAccess.Invited, people)
         override suspend fun read() = access()
         override suspend fun members() = team
+        override suspend fun directory() = emptyList<ai.nuphos.android.model.TeamDirectoryMember>()
         override suspend fun general(value: GeneralAccess) = error("Not in this fixture")
         override suspend fun invite(userId: String, grantComputerUse: Boolean): SessionAccess {
             call("invite $userId $grantComputerUse")
@@ -80,10 +81,10 @@ class ChannelMembersFixtureDeviceTest {
     @Volatile private var dismissed = 0
     private val opened = CopyOnWriteArrayList<String>()
 
-    private fun show(fake: Fake, viewer: String, dark: Boolean = false): ChannelMembers {
+    private fun show(fake: Fake, viewer: String, dark: Boolean = false, ownerId: () -> String? = { null }): ChannelMembers {
         agents.forEach { ai.nuphos.android.model.BotFaces.learn(it.sessionId, it.avatar) }
         yourBots.forEach { ai.nuphos.android.model.BotFaces.learn(it.sessionId, it.avatar) }
-        val members = ChannelMembers(fake, viewer)
+        val members = ChannelMembers(fake, viewer, ownerId)
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 ChannelMembersSheet(members, "Launch review", agents, viewer, yourBots, teamName = "Acme Inc.", onLeft = { left++ },
@@ -110,6 +111,10 @@ class ChannelMembersFixtureDeviceTest {
         File(dir, "members-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
+
+    /** Leave chat sits at the end of the lazy members list: scroll the list to it first, so it is composed on a short screen too. */
+    private fun leaveChat() = compose.onNodeWithTag("members-sheet").performScrollToNode(hasTestTag("members-leave"))
+        .let { compose.onNodeWithText("Leave chat").performScrollTo() }
 
     @Test fun theOwnerAddsABot() {
         val fake = Fake(listOf(jordan, riley, sam))
@@ -140,6 +145,11 @@ class ChannelMembersFixtureDeviceTest {
         waitFor("taylor@acme.example")
         compose.onNodeWithText("Acme Inc.").assertIsDisplayed()
         capture("A5")
+        // The back button leaves Add people; the flow test covers it from Add Bot.
+        compose.onNodeWithTag("members-back").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("person-row").fetchSemanticsNodes().size == 3 }
+        compose.onNodeWithText("Add people").performClick()
+        waitFor("taylor@acme.example")
         compose.onNodeWithContentDescription("Add Taylor Kim").performClick()
         waitFor("Also give use of this computer?")
         compose.onNodeWithText("Continue").performClick()
@@ -157,7 +167,7 @@ class ChannelMembersFixtureDeviceTest {
         compose.onNodeWithTag("bot-swipe:agent:bot-planner").assertExists()
         assertEquals(1, swipeable())
         capture("A3")
-        compose.onNodeWithText("Leave chat").performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("You can come back only if someone adds you.").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
         compose.waitUntil(10_000) { left == 1 }
@@ -167,7 +177,7 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun theOwnerLeavesAndTheNextPersonOwnsIt() {
         val fake = Fake(listOf(jordan, riley, sam))
         show(fake, "jordan")
-        compose.onNodeWithText("Leave chat").performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("Leave “Launch review”?").assertIsDisplayed()
         compose.onNodeWithText("Riley Chen becomes the owner. You can come back only if someone adds you.").assertIsDisplayed()
         capture("A6")
@@ -180,7 +190,7 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun theLastPersonLeavesAndTheChatIsArchived() {
         val fake = Fake(listOf(jordan))
         show(fake, "jordan")
-        compose.onNodeWithText("Leave chat").performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("You’re the last one here, so the chat is archived.").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
         compose.waitUntil(10_000) { left == 1 }
@@ -190,7 +200,7 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun aFailedLeaveSaysSoAndRetries() {
         val fake = Fake(listOf(jordan, riley, sam)).apply { failures = 1 }
         show(fake, "jordan")
-        compose.onNodeWithText("Leave chat").performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("Leave").performClick()
         waitFor("Couldn’t leave the chat")
         assertEquals(0, left)
@@ -237,7 +247,18 @@ class ChannelMembersFixtureDeviceTest {
 
     @Test fun theSheetInDarkMode() {
         show(Fake(listOf(jordan, riley, sam)), "jordan", dark = true)
-        compose.onNodeWithText("Leave chat").assertIsDisplayed()
+        leaveChat().assertIsDisplayed()
         capture("A2-dark")
+    }
+
+    @Test fun aBotDmExcludesTheRecordOwnerFromAddPeople() {
+        val ownerMember = TeamMember("jordan", "Jordan Lee", "jordan@acme.example")
+        val fake = Fake(emptyList(), listOf(ownerMember) + team)
+        show(fake, "jordan") { "jordan" }
+        waitFor("Add people")
+        compose.onNodeWithText("Add people").performClick()
+        waitFor("taylor@acme.example")
+        compose.onNodeWithText("Taylor Kim").assertIsDisplayed()
+        compose.onNodeWithText("Jordan Lee").assertDoesNotExist()
     }
 }

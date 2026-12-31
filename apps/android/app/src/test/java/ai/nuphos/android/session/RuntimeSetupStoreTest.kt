@@ -9,7 +9,7 @@ import java.io.IOException
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class RuntimeSetupStoreTest {
-    private val runtime = AgentRuntime("saved-id", "codex", "Saved", "active", "managed")
+    private val runtime = AgentRuntime("saved-id", "codex", "Saved", "active", "external")
     private val attempt = RuntimeLogin("00000000-0000-4000-8000-000000000001", "starting", 100_000)
     private class Fixture(val runtime: AgentRuntime, val attempt: RuntimeLogin) : RuntimeTransport {
         var starts = 0; var reads = 0; var codes = 0; var cancels = 0

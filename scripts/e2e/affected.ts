@@ -27,6 +27,7 @@ export const standaloneEntries = [
   'run-free-box-delete.ts',
   'run-free-box-reissue.ts',
   'run-bot-push.ts',
+  'run-avatar.ts',
 ]
 
 const fileName = /(["'`])((?:\.{1,2}\/)*[\w.-]+(?:\/[\w.-]+)*\.(?:[cm]?[jt]s|json|sh))\1/gu

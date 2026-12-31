@@ -137,6 +137,24 @@ class BotsTest {
         }
         Unit
     }
+    /** A Bot's photo goes to the route Desktop uses as raw bytes, and the URL the server now serves it from comes back. */
+    @Test fun uploadingABotsPhotoSendsTheImageAndReturnsItsUrl() = runBlocking {
+        val image = byteArrayOf(1, 2, 3)
+        val served = "https://api.example.test/avatars/${"a".repeat(24)}/${"b".repeat(64)}.webp"
+        var sent: ByteArray? = null
+        val url = BotActions.uploadPhoto("synthetic", "team", "bot /", image) { method, path, token, query, bytes ->
+            assertEquals("PUT", method); assertEquals("agent/conversations/bot%20%2F/avatar/image", path)
+            assertEquals("synthetic", token); assertEquals(listOf("teamId" to "team"), query)
+            sent = bytes
+            """{"avatar":"$served"}"""
+        }
+        assertEquals(served, url)
+        assertArrayEquals(image, sent)
+        assertThrows(NuphosApi.Failure.InvalidResponse::class.java) {
+            runBlocking { BotActions.uploadPhoto("synthetic", "team", "bot", image) { _, _, _, _, _ -> "{}" } }
+        }
+        Unit
+    }
     /** A refusal keeps the server's own reason, which Bot details shows under the field. */
     @Test fun aRefusedSaveCarriesTheServersReason() {
         val refused = ai.nuphos.android.data.AgentChatApi.conflict(400,
@@ -186,6 +204,19 @@ class BotsTest {
     }
     @Test fun aFaceThisBuildDoesNotShipIsNotNamed() {
         assertEquals("05-rembrandt.svg", BotAvatars.named("05-rembrandt"))
+        assertEquals("30-christmas-napoleon.svg", BotAvatars.named("30-christmas-napoleon"))
         assertNull(BotAvatars.named("99-unknown"))
+    }
+    @Test fun aTeamIsOfferedOnlyTheFacesItCanPickAndABotKeepsItsOwn() {
+        val names = BotAvatars.files.map { it.removeSuffix(".svg") }
+        assertEquals("An unread list offers every bundled face", names, BotAvatars.offered(null))
+        assertEquals(listOf("05-rembrandt", "07-ada"), BotAvatars.offered(setOf("07-ada", "05-rembrandt", "99-unknown")))
+        assertEquals(listOf("05-rembrandt", "30-christmas-napoleon"), BotAvatars.offered(setOf("05-rembrandt"), keep = "30-christmas-napoleon"))
+    }
+    @Test fun aNewBotsFaceIsOneOfTheFirst28UntilTheListIsReadThenOneTheTeamCanPick() {
+        val first28 = BotAvatars.files.take(BotAvatars.DEFAULT_COUNT).map { it.removeSuffix(".svg") }
+        repeat(200) { assertTrue(BotAvatars.draw(null) in first28) }
+        repeat(50) { assertEquals("30-christmas-napoleon", BotAvatars.draw(setOf("30-christmas-napoleon"))) }
+        assertNull("A team that can pick nothing gets no face", BotAvatars.draw(emptySet()))
     }
 }

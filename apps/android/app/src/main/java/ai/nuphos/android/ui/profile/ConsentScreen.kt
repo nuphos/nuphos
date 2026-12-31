@@ -1,10 +1,14 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosFilledButton
+import ai.nuphos.android.ui.components.NuphosSpinner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
@@ -18,7 +22,7 @@ import ai.nuphos.android.R
 fun ConsentScreen(user: NuphosUser) {
     val auth = LocalAuthSession.current
     val uri = LocalUriHandler.current
-    var account by remember(auth.generation) { mutableStateOf(false) }
+    var account by rememberSaveable(auth.generation) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(stringResource(R.string.profile_consent_title), style = MaterialTheme.typography.headlineMedium)
@@ -27,13 +31,13 @@ fun ConsentScreen(user: NuphosUser) {
         Text(stringResource(R.string.profile_consent_recipients_body))
         Text(stringResource(R.string.profile_consent_choice_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.profile_consent_choice_body))
-        TextButton(onClick = { uri.openUri("https://nuphos.ai/privacy") }) { Text(stringResource(R.string.profile_consent_read_privacy_policy)) }
+        NuphosTextButton(onClick = { uri.openUri("https://nuphos.ai/privacy") }) { Text(stringResource(R.string.profile_consent_read_privacy_policy)) }
         auth.consentError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (auth.consentBusy) CircularProgressIndicator()
-        Button(onClick = { auth.setAIConsent(true) }, enabled = !auth.consentBusy && auth.consentVersion == AccountApi.AI_CONSENT_VERSION,
+        if (auth.consentBusy) NuphosSpinner()
+        NuphosFilledButton(onClick = { auth.setAIConsent(true) }, enabled = !auth.consentBusy && auth.consentVersion == AccountApi.AI_CONSENT_VERSION,
             modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_agree)) }
-        TextButton(onClick = { account = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_not_now)) }
-        TextButton(onClick = { auth.loadAIConsent() }, enabled = !auth.consentBusy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_retry)) }
+        NuphosTextButton(onClick = { account = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_not_now)) }
+        NuphosTextButton(onClick = { auth.loadAIConsent() }, enabled = !auth.consentBusy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_retry)) }
     }
     if (account) ProfileSheet(user) { account = false }
 }
@@ -42,16 +46,16 @@ fun ConsentScreen(user: NuphosUser) {
 @Composable
 fun ConsentRecoveryScreen(user: NuphosUser) {
     val auth = LocalAuthSession.current
-    var account by remember(auth.generation) { mutableStateOf(false) }
+    var account by rememberSaveable(auth.generation) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(stringResource(R.string.profile_consent_recovery_title), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.profile_consent_recovery_body))
         auth.consentError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (auth.consentBusy) CircularProgressIndicator()
-        Button(onClick = { auth.loadAIConsent() }, enabled = !auth.consentBusy,
+        if (auth.consentBusy) NuphosSpinner()
+        NuphosFilledButton(onClick = { auth.loadAIConsent() }, enabled = !auth.consentBusy,
             modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_retry)) }
-        TextButton(onClick = { account = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_manage_account)) }
+        NuphosTextButton(onClick = { account = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.profile_consent_manage_account)) }
     }
     if (account) ProfileSheet(user) { account = false }
 }

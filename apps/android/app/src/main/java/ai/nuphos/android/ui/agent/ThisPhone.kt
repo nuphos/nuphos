@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosTonalButton
 import ai.nuphos.android.R
 import ai.nuphos.android.phone.PhoneCodexState
 import ai.nuphos.android.phone.PhoneRuntime
@@ -12,9 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,8 +43,7 @@ class ThisPhone(
 /** The group for this phone: its own device's group once it is registered, else an empty one placed first. */
 internal fun withThisPhone(groups: List<RuntimeGroup>, deviceId: String?, title: String): List<RuntimeGroup> {
     if (deviceId != null && groups.any { it.key == thisPhoneKey(deviceId) }) return groups
-    val cloud = groups.takeWhile { it.key == "cloud" }
-    return cloud + RuntimeGroup(THIS_PHONE, title, null, emptyList()) + groups.drop(cloud.size)
+    return listOf(RuntimeGroup(THIS_PHONE, title, null, emptyList())) + groups
 }
 
 internal fun isThisPhone(group: RuntimeGroup, deviceId: String?) =
@@ -110,9 +109,9 @@ internal fun ThisPhoneControls(controller: PhoneRuntimeController) {
         else if (!running) Text(stringResource(R.string.phone_runtime_use_body),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            if (running) TextButton(onClick = controller::stop, modifier = Modifier.testTag("this-phone-stop")) { Text(stringResource(R.string.phone_runtime_stop)) }
+            if (running) NuphosTextButton(onClick = controller::stop, modifier = Modifier.testTag("this-phone-stop")) { Text(stringResource(R.string.phone_runtime_stop)) }
             else if (state != PhoneRuntimeState.Stopped(StopReason.Unavailable))
-                OutlinedButton(onClick = controller::start, modifier = Modifier.testTag("this-phone-use")) { Text(stringResource(R.string.phone_runtime_use)) }
+                NuphosTonalButton(onClick = controller::start, modifier = Modifier.testTag("this-phone-use")) { Text(stringResource(R.string.phone_runtime_use)) }
         }
     }
 }

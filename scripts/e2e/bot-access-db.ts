@@ -72,3 +72,66 @@ export function linkResource(stack: Stack, sessionId: string, resource: object |
     JSON.stringify(resource),
   )
 }
+
+/** A conversation record as stored, by its session id; null when there is none. */
+export function conversationOf(stack: Stack, sessionId: string) {
+  return mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const chat = await client.db('nuphos_e2e').collection('agent_conversations').findOne({ sessionId: process.argv[2] })
+    console.log(chat ? JSON.stringify({ userId: chat.userId, teamId: chat.teamId }) : '')
+    await client.close()`,
+    sessionId,
+  ) as { userId: string; teamId: string } | null
+}
+
+/** Stores a conversation, or removes it when `chat` is null; no route opens a chat between two Bots. */
+export function storeConversation(stack: Stack, sessionId: string, chat: object | null) {
+  mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const chats = client.db('nuphos_e2e').collection('agent_conversations')
+    const chat = JSON.parse(process.argv[3])
+    if (chat) await chats.insertOne({ sessionId: process.argv[2], createdAt: new Date(), updatedAt: new Date(), lastActiveAt: new Date(), ...chat })
+    else await chats.deleteOne({ sessionId: process.argv[2] })
+    await client.close()`,
+    sessionId,
+    JSON.stringify(chat),
+  )
+}
+
+/** Stores messages for a conversation, or removes its messages when `messages` is null. */
+export function storeMessages(stack: Stack, sessionId: string, messages: object[] | null) {
+  mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const col = client.db('nuphos_e2e').collection('agent_messages')
+    const items = JSON.parse(process.argv[3])
+    if (items) await col.insertMany(items.map((item: Record<string, unknown>) => ({ sessionId: process.argv[2], createdAt: new Date(), ...item })))
+    else await col.deleteMany({ sessionId: process.argv[2] })
+    await client.close()`,
+    sessionId,
+    JSON.stringify(messages),
+  )
+}
+
+/** Gives the team's custom MCP server a name no route would, as if saved before a rule. */
+export function renameMcpServer(stack: Stack, name: string) {
+  mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const servers = client.db('nuphos_e2e').collection('team_mcp_servers')
+    await servers.updateOne({ teamId: process.argv[2] }, { $set: { name: process.argv[3] } })
+    await client.close()`,
+    stack.teamId,
+    name,
+  )
+}

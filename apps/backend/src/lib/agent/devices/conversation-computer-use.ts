@@ -2,7 +2,7 @@ import { errorMessage, logEvent } from '@/lib/observability'
 
 import { allows, deviceAccess, deviceOwner } from './box-access'
 import { usableConversationComputer } from './conversation-computer'
-import { teamGrant } from './device-grants'
+import { teamGrant, teamUse } from './device-grants'
 
 import type { DeviceAccessDeps } from './box-access'
 import type { ConversationAccessFields } from './conversation-computer'
@@ -12,9 +12,9 @@ export type ComputerStillShared = { deviceId: string; label: string }
 
 /**
  * Whether the person removed from this conversation still uses its computer by name, so the
- * owner or a manager who removed them is told. Removal never changes who uses the computer;
- * that stays with its sharing settings. Not for a computer shared with everyone, nor for its
- * owner or managers, nor when someone leaves on their own.
+ * owner who removed them is told. Removal never changes who uses the computer; that stays with
+ * its sharing settings. Not for a computer shared with everyone, nor for its owner, nor when
+ * someone leaves on their own.
  */
 export async function computerStillShared(
   conversation: ConversationAccessFields,
@@ -27,14 +27,13 @@ export async function computerStillShared(
   if (!teamId || removedId === actorId) return null
   const device = await usableConversationComputer(conversation, actorId, deps)
 
-  if (!device || !allows(deviceAccess(device, actorId, teamId), 'manage')) return null
+  if (!device || !allows(deviceAccess(device, actorId, teamId), 'owner')) return null
   const grant = teamGrant(device, teamId)
 
   if (
     !grant ||
     grant.everyone ||
-    !grant.userIds.includes(removedId) ||
-    grant.managerIds.includes(removedId) ||
+    !teamUse(device, teamId).userIds.includes(removedId) ||
     deviceOwner(device) === removedId
   )
     return null

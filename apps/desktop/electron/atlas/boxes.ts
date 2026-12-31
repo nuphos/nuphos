@@ -16,6 +16,7 @@ import type {
   DeviceAgentInstance,
   InstaboxAccount,
   LocalAgentProvider,
+  TeamComputer,
 } from '../../src/api/device-types.ts'
 
 // Boxes belong to a team: every Box route is scoped to the page's team.
@@ -198,6 +199,27 @@ export function removeDevice(
   teamId: string,
 ): Promise<{ ok: true; machineLeft?: true }> {
   return call('DELETE', deviceRoute(deviceId, teamId), undefined, { retry: false })
+}
+
+const teamComputers = (teamId: string) => `/teams/${encodeURIComponent(teamId)}/computers`
+
+/** Every computer in the team, for its administrators. */
+export async function listTeamComputers(teamId: string): Promise<TeamComputer[]> {
+  return (await call<{ computers: TeamComputer[] }>('GET', teamComputers(teamId))).computers
+}
+
+/** Takes a member's own computer out of the team; it stays with its owner. */
+export function removeTeamComputer(
+  teamId: string,
+  ownerUserId: string,
+  deviceId: string,
+): Promise<void> {
+  return call(
+    'DELETE',
+    `${teamComputers(teamId)}/${encodeURIComponent(ownerUserId)}/${encodeURIComponent(deviceId)}`,
+    undefined,
+    { retry: false },
+  )
 }
 
 export function getBoxUsage(teamId: string): Promise<BoxUsage> {

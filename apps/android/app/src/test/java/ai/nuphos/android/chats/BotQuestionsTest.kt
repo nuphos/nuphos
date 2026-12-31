@@ -164,7 +164,7 @@ class BotQuestionsTest {
         override suspend fun upload(attachments: List<ComposerAttachment>) = "group"
         val posted = mutableListOf<Pair<String, String?>>()
         var failPost = false
-        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) {
+        override suspend fun post(text: String, id: String, upload: String?, replyTo: String?, mentions: List<String>) {
             posted += text to replyTo
             if (failPost) throw NuphosApi.Failure.Http(500, "Synthetic post failure")
         }
@@ -285,6 +285,25 @@ class BotQuestionsTest {
         assertEquals(listOf("sa"), saved.single()["gcpServiceAccountIds"]?.arrayValue?.mapNotNull { it.stringValue })
         assertEquals(listOf("gmail"), saved.single()["personalCredentialIds"]?.arrayValue?.mapNotNull { it.stringValue })
         assertNull(inbox.failures[own.id])
+    }
+
+    /** The server refuses an answer to a question that signs in to a custom MCP server, so the card offers none (#7519). */
+    @Test fun aCustomMcpSignInTakesNoAnswerOnThePhone() {
+        fun ask(rest: String, category: String = "integration") = BotQuestion("agent-docs", "Docs Bot", Http.json.decodeFromString<InputRequest>(
+            """{"id":"q","category":"$category","question":"Sign in to Acme Docs"$rest}"""))
+        val mcp = ""","credentials":[{"provider":"mcp","id":"64b000000000000000007519"}]"""
+        val mixed = ""","credentials":[{"provider":"personal","id":"github"},{"provider":"mcp","id":"64b000000000000000007519"}]"""
+        for (rest in listOf(mcp, mixed, mcp + ""","options":["Signed in","Not now"]""",
+            mcp + ""","options":["A","B"],"multiSelect":true""",
+            mcp + ""","questions":[{"question":"A?","options":["1","2"]}]""")) {
+            val question = ask(rest)
+            assertFalse("a text box shows for $rest", question.typed)
+            assertNull("option buttons show for $rest", cardReplies(question))
+            assertNull("a form shows for $rest", question.form)
+            assertFalse("a credential picker shows for $rest", question.connectable)
+        }
+        // Only an integration question is refused: any other category keeps its words.
+        assertTrue(ask(mcp, category = "preference").typed)
     }
 
     @Test fun anIntegrationNamingNoProviderTakesWordsAndItsPickerOffersOnlyWhatAnswersIt() = runTest {

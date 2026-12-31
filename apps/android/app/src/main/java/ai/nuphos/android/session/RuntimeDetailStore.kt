@@ -32,7 +32,7 @@ class RuntimeDetailStore(
     private var job: Job? = null
     private fun current(ticket: Long) = active && selection.valid && sourceCurrent() && generation == ticket
     val runtime get() = if (active && selection.valid && sourceCurrent()) selection.catalog.firstOrNull { it.id == runtimeId } else null
-    val canManage get() = administrator() && runtime?.let { it.kind in setOf("managed", "external") && !it.deleting } == true && !removed
+    val canManage get() = administrator() && runtime?.let { it.kind == "external" && !it.deleting } == true && !removed
     val editable get() = canManage && !busy && reconciled
     fun close() { active = false; generation++; job?.cancel(); busy = false }
     private fun launch(write: Boolean, action: suspend (Long) -> Unit) {

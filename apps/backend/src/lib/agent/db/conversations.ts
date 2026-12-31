@@ -1,8 +1,10 @@
 // Import the registry-free stamp to avoid a runtime → identity → conversations cycle.
 import { resolveForNewSession } from '@/lib/agent/memory-slots/session-stamp'
 import { AppError } from '@/lib/errors'
-import { isEnvelope } from '@/lib/identity/encryption'
+import { isSealedTitle } from '@/lib/identity/encryption'
+import { shownText, shownTitle } from '@/lib/secrets/shown-text'
 import { teamCapabilities } from '@/lib/team-encryption'
+import { queueWebhookEvents } from '@/lib/webhooks/store'
 
 import { canReplyIn } from '../devices/conversation-computer'
 import { fallbackTitle } from '../title-fallback'
@@ -34,19 +36,18 @@ export async function upsertConversationShell(
   data: ConversationShellInput,
 ): Promise<{ isNew: boolean }> {
   const now = new Date()
-  // An end-to-end encrypted team's first message is not the server's to keep or name it after,
-  // and a title it is given is kept only as ciphertext.
+  // An E2EE team's first message is not kept or named after, and a title given must be sealed.
   const { serverTitles: titles } = await teamCapabilities(data.teamId)
-  const title = titles || isEnvelope(data.title) ? data.title : undefined
-  // MongoDB rejects one field in both $setOnInsert and $set (error code 40): a
-  // truthy title is $set, so only an empty one is defaulted in $setOnInsert.
+  const title =
+    titles || isSealedTitle(data.title) ? data.title && (await shownTitle(data.title)) : undefined
+  const firstMessage = titles ? await shownText(data.firstMessage) : ''
+  // MongoDB rejects a field in both $setOnInsert and $set (code 40): default only an empty title.
   const setOnInsert: Record<string, unknown> = {
     sessionId: data.sessionId,
     userId: data.userId,
-    // Immutable memory-backend stamp (SPI decision 4 / A3): lives ONLY in
-    // $setOnInsert so later upserts can never re-route a running session.
+    // Memory-backend stamp (SPI decision 4 / A3): insert-only, so no upsert re-routes a session.
     memoryProvider: resolveForNewSession({ teamId: data.teamId ?? null }).providerId,
-    firstMessage: titles ? data.firstMessage.slice(0, 500) : '',
+    firstMessage: firstMessage.slice(0, 500),
     messageCount: 0,
     createdAt: now,
     watcherIds: initialWatcherIds(data.userId, data),
@@ -70,6 +71,7 @@ export async function upsertConversationShell(
     ...(data.instructions ? { instructions: data.instructions } : {}),
     ...(data.botOnboarding ? { botOnboarding: data.botOnboarding } : {}),
     ...(data.workspace ? { workspace: data.workspace } : {}),
+    ...(data.initialCredentialAccess ? { credentialAccess: data.initialCredentialAccess } : {}),
     metadata: {
       locale: data.locale,
       provider: data.provider,
@@ -79,14 +81,14 @@ export async function upsertConversationShell(
     },
   }
 
-  if (!title) setOnInsert.title = titles ? fallbackTitle(data.firstMessage) : ''
+  if (!title) setOnInsert.title = titles ? fallbackTitle(firstMessage) : ''
   const set = {
     lastActiveAt: now,
     ...(data.teamId ? { teamId: data.teamId } : {}),
     ...(title ? { title } : {}),
     ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),
   }
-  const result = await agentConversations().updateOne(
+  const { matchedCount, upsertedCount } = await agentConversations().updateOne(
     withTeamScope({ sessionId: data.sessionId, userId: data.userId }, data.teamId),
     data.delegation
       ? { $setOnInsert: { ...setOnInsert, ...set } }
@@ -95,10 +97,12 @@ export async function upsertConversationShell(
     { upsert: Boolean(data.agentRuntime) || data.kind === 'channel' },
   )
 
-  if (result.matchedCount === 0 && result.upsertedCount === 0)
+  if (matchedCount === 0 && upsertedCount === 0)
     throw new AppError(409, 'runtime_required', 'Choose an agent before starting a conversation.')
 
-  return { isNew: result.upsertedCount > 0 }
+  if (upsertedCount > 0 && data.webhookId) queueWebhookEvents(data.sessionId, 'session.started')
+
+  return { isNew: upsertedCount > 0 }
 }
 
 // Per-turn memory resolution read (Phase 2 chat-path swap): the stamp is a
@@ -240,7 +244,7 @@ export async function setMessageFeedback(args: {
             'feedback.rating': args.rating,
             'feedback.userId': args.voterUserId,
             'feedback.updatedAt': new Date(),
-            ...(args.comment ? { 'feedback.comment': args.comment } : {}),
+            ...(args.comment ? { 'feedback.comment': await shownText(args.comment) } : {}),
           },
         },
   )

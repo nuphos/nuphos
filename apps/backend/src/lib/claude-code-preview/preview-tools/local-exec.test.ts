@@ -4,15 +4,18 @@ import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useLocalRuntimePresence } from '@/lib/test/doubles/local-runtime-presence'
 import type { TeamMembership } from '@/lib/identity/types'
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 
 import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared'
 import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { emptyConnectorCredentialOptions } from '@/routes/agent/credential-options-connectors'
 
 import type { AgentCredentialAccess } from '@/lib/agent/db'
 import type { AgentCredentialOptions } from '@/routes/agent/types'
+import type { PreviewToolModule } from '../preview-tool-context'
 
 const options: AgentCredentialOptions = {
   awsRoles: [],
@@ -40,7 +43,8 @@ const options: AgentCredentialOptions = {
   devices: [
     { deviceId: 'mac', label: 'MacBook', platform: 'darwin', available: true },
     { deviceId: 'pc', label: 'Desktop PC', platform: 'win32', available: true },
-    { deviceId: 'locked', label: 'Locked', platform: 'darwin', available: true },
+    // Listed as unavailable, as a computer with local exec off always is.
+    { deviceId: 'locked', label: 'Locked', platform: 'darwin', available: false },
     { deviceId: 'asleep', label: 'Asleep', platform: 'darwin', available: false },
     {
       deviceId: 'box',
@@ -107,10 +111,17 @@ const credentialAccess = useAgentSessionsShared({
 const presence = createMemoryPresenceStore()
 
 useLocalRuntimePresence({ runtimePresenceStore: () => presence })
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
+let bypass = false
+
+useAutoModeStore({ turnFullAccess: () => Promise.resolve(bypass) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
-const { localExecToolModule, resolveAvailableLocalExecDevices } = await import('./local-exec')
+const { localExecToolModule, resolveAvailableLocalExecDevices, resolveLocalExecDevices } =
+  await import('./local-exec')
+const { localBrowserToolModule } = await import('./local-browser')
+const { localCuaToolModule } = await import('./local-cua')
+const { approvedFirst } = await import('./local-cua-approval')
+const { TOOL_APPROVAL } = await import('../tool-approval')
 
 const ctx = { userId: 'u1', teamId: 't1', sessionId: 'conv-1', locale: 'en' }
 
@@ -132,7 +143,22 @@ describe('localExecToolModule', () => {
     expect(Object.keys(module.handlers(ctx))).toEqual(tools)
   })
 
+  test("an end-to-end encrypted team's agent is not offered the tools that move files", async () => {
+    const state = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities('on'))
+    const handlers = (await localExecToolModule(ctx)).handlers(ctx)
+
+    state.mockRestore()
+    expect(Object.keys(handlers)).toEqual([
+      'local_terminal',
+      'local_exec',
+      'vault_list',
+      'vault_get',
+    ])
+  })
+
   test('opens no Vault item on a selected computer that allows no commands', async () => {
+    // Full Access, so the call reaches the device check without an approval card.
+    bypass = true
     const module = await localExecToolModule(ctx)
     const result = await module.handlers(ctx).vault_get!({
       label: 'get',
@@ -140,6 +166,8 @@ describe('localExecToolModule', () => {
       item: 'note',
       device: 'locked',
     })
+
+    bypass = false
 
     expect(result.structuredContent).toEqual({
       error: 'Select an available computer: mac (MacBook), box (Box). Pass device=<deviceId>.',
@@ -198,40 +226,48 @@ test('offers a terminal only on a computer whose runtime reports it can open one
   expect(devices.map((device) => device.deviceId)).toEqual(['mac', 'box'])
 })
 
-describe('approval on a runtime that does not ask', () => {
-  const computerTools = {
-    local_upload: { label: 'upload', device: 'locked', path: 'notes.txt' },
-    local_download: { label: 'download', device: 'locked', groupId: 'g1', path: 'notes.txt' },
-    local_terminal: { label: 'open', device: 'locked', action: 'open' },
-    local_exec: { label: 'list', device: 'locked', command: 'ls' },
-    vault_get: { label: 'get', device: 'locked', owner: 'alice', item: 'note' },
-  }
-  const automatic = { ...ctx, turnOrigin: 'trigger' as const }
+test('says why each other selected computer is not offered', async () => {
+  const { unavailable } = await resolveLocalExecDevices(ctx)
 
-  test.each(Object.entries(computerTools))(
-    'an automatic OpenCode turn in Auto mode does not run %s',
-    async (name, args) => {
-      const run = { ...automatic, agentRuntime: 'opencode' }
-      const result = await (await localExecToolModule(run)).handlers(run)[name]!(args)
+  expect(unavailable).toEqual([
+    { deviceId: 'locked', label: 'Locked', reason: 'local_exec_off' },
+    { deviceId: 'asleep', label: 'Asleep', reason: 'offline' },
+    { deviceId: 'broken', label: 'Broken box', reason: 'offline' },
+    // Selected, then unshared: no longer listed to the owner.
+    { deviceId: 'gone', reason: 'not_shared' },
+  ])
+})
 
-      expect((result.content[0] as { text: string }).text).toStartWith(
-        `Not run: nuphos-tools: ${name} needs approval`,
-      )
-      expect(result.isError).toBe(true)
-    },
-  )
+describe('every host tool waits for approval', () => {
+  const asked = Object.keys(TOOL_APPROVAL).filter((name) => TOOL_APPROVAL[name] === 'ask')
+  const automatic = { ...ctx, turnOrigin: 'trigger' as const, agentRuntime: 'codex' }
+  const modules = async () => [
+    await localExecToolModule(automatic),
+    localCuaToolModule,
+    localBrowserToolModule,
+  ]
 
-  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
-    'runs vault_get as before on %p, whose own request already reaches the permission bridge',
-    async (agentRuntime) => {
-      const run = { ...automatic, agentRuntime }
-      const result = await (await localExecToolModule(run)).handlers(run).vault_get!(
-        computerTools.vault_get,
-      )
+  test('the host tools are exactly the computer and Vault tools these modules define', async () => {
+    const names = (await modules()).flatMap((module) =>
+      module.definitions.map((definition) => (definition as { name: string }).name),
+    )
 
-      expect(result.structuredContent).toEqual({
-        error: 'Select an available computer: mac (MacBook), box (Box). Pass device=<deviceId>.',
-      })
-    },
-  )
+    const sorted = (list: readonly string[]) => [...list].sort((a, b) => a.localeCompare(b))
+
+    // vault_list names the items only; reading one is vault_get.
+    expect(sorted(names.filter((name) => name !== 'vault_list'))).toEqual(sorted(asked))
+  })
+
+  test.each(asked.map((name) => [name]))('%s is approved before it runs', async (name) => {
+    const handlers: ReturnType<PreviewToolModule['handlers']> = Object.assign(
+      {},
+      ...(await modules()).map((module) => approvedFirst(module).handlers(automatic)),
+    )
+    const result = await handlers[name]!({})
+
+    expect((result.content[0] as { text: string }).text).toStartWith(
+      `Not run: nuphos-tools: ${name} needs approval`,
+    )
+    expect(result.isError).toBe(true)
+  })
 })

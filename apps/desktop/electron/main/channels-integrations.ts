@@ -1,11 +1,11 @@
 import * as atlas from '../atlas'
 
 import { bindingAccessChannels } from './channels-binding-access'
+import { canvaChannels } from './channels-canva'
 import { figmaChannels } from './channels-figma'
+import { plaudChannels } from './channels-plaud'
 import { supabaseChannels } from './channels-supabase'
 import { vercelChannels } from './channels-vercel'
-import { canvaChannels } from './channels-canva'
-import { plaudChannels } from './channels-plaud'
 import { vpsChannels } from './channels-vps'
 
 export const integrationsChannels = {
@@ -24,8 +24,7 @@ export const integrationsChannels = {
     label: string,
     clientId: string,
     clientSecret: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindVantaIntegration(teamId, label, clientId, clientSecret, share),
+  ) => atlas.bindVantaIntegration(teamId, label, clientId, clientSecret),
   'atlas:unbindVantaIntegration': (_e: unknown, teamId: string, integrationId: string) =>
     atlas.unbindVantaIntegration(teamId, integrationId),
   'atlas:listSecureframeIntegrations': (_e: unknown, teamId: string) =>
@@ -37,8 +36,7 @@ export const integrationsChannels = {
     region: 'us' | 'uk',
     apiKey: string,
     apiSecret: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindSecureframeIntegration(teamId, label, region, apiKey, apiSecret, share),
+  ) => atlas.bindSecureframeIntegration(teamId, label, region, apiKey, apiSecret),
   'atlas:unbindSecureframeIntegration': (_e: unknown, teamId: string, integrationId: string) =>
     atlas.unbindSecureframeIntegration(teamId, integrationId),
   'atlas:listSonarqubeIntegrations': (_e: unknown, teamId: string) =>
@@ -67,13 +65,8 @@ export const integrationsChannels = {
   ) => atlas.listSecureframeTests(teamId, integrationId, failingOnly),
   'atlas:listNotionIntegrations': (_e: unknown, teamId: string) =>
     atlas.listNotionIntegrations(teamId),
-  'atlas:bindNotionIntegration': (
-    _e: unknown,
-    teamId: string,
-    label: string,
-    token: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindNotionIntegration(teamId, label, token, share),
+  'atlas:bindNotionIntegration': (_e: unknown, teamId: string, label: string, token: string) =>
+    atlas.bindNotionIntegration(teamId, label, token),
   'atlas:unbindNotionIntegration': (_e: unknown, teamId: string, integrationId: string) =>
     atlas.unbindNotionIntegration(teamId, integrationId),
   'atlas:listUpstashAccounts': (_e: unknown, teamId: string) => atlas.listUpstashAccounts(teamId),
@@ -83,8 +76,7 @@ export const integrationsChannels = {
     label: string,
     email: string,
     apiKey: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindUpstashAccount(teamId, label, email, apiKey, share),
+  ) => atlas.bindUpstashAccount(teamId, label, email, apiKey),
   'atlas:unbindUpstashAccount': (_e: unknown, teamId: string, accountId: string) =>
     atlas.unbindUpstashAccount(teamId, accountId),
   'atlas:getUpstashAccountAccess': (_e: unknown, teamId: string, accountId: string) =>
@@ -147,13 +139,8 @@ export const integrationsChannels = {
     atlas.listResendIntegrations(teamId),
   'atlas:listTrelloIntegrations': (_e: unknown, teamId: string) =>
     atlas.listTrelloIntegrations(teamId),
-  'atlas:bindResendIntegration': (
-    _e: unknown,
-    teamId: string,
-    label: string,
-    apiKey: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindResendIntegration(teamId, label, apiKey, share),
+  'atlas:bindResendIntegration': (_e: unknown, teamId: string, label: string, apiKey: string) =>
+    atlas.bindResendIntegration(teamId, label, apiKey),
   'atlas:unbindResendIntegration': (_e: unknown, teamId: string, integrationId: string) =>
     atlas.unbindResendIntegration(teamId, integrationId),
   'atlas:unbindTrelloIntegration': (_e: unknown, teamId: string, integrationId: string) =>
@@ -173,8 +160,7 @@ export const integrationsChannels = {
     site: atlas.TencentSite,
     roleArn: string,
     providerId: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindTencentAccount(teamId, label, site, roleArn, providerId, share),
+  ) => atlas.bindTencentAccount(teamId, label, site, roleArn, providerId),
   'atlas:unbindTencentAccount': (_e: unknown, teamId: string, accountId: string) =>
     atlas.unbindTencentAccount(teamId, accountId),
   'atlas:listTencentClusters': (_e: unknown, teamId: string, accountId: string) =>
@@ -215,8 +201,7 @@ export const integrationsChannels = {
     site: atlas.AliyunSite,
     roleArn: string,
     oidcProviderArn: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindAliyunAccount(teamId, label, site, roleArn, oidcProviderArn, share),
+  ) => atlas.bindAliyunAccount(teamId, label, site, roleArn, oidcProviderArn),
   'atlas:unbindAliyunAccount': (_e: unknown, teamId: string, accountId: string) =>
     atlas.unbindAliyunAccount(teamId, accountId),
   'atlas:listAliyunClusters': (_e: unknown, teamId: string, accountId: string) =>
@@ -229,13 +214,8 @@ export const integrationsChannels = {
     atlas.listVolcengineAccounts(teamId),
   'atlas:getVolcengineOidcInfo': (_e: unknown, teamId: string) =>
     atlas.getVolcengineOidcInfo(teamId),
-  'atlas:bindVolcengineAccount': (
-    _e: unknown,
-    teamId: string,
-    label: string,
-    roleTrn: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindVolcengineAccount(teamId, label, roleTrn, share),
+  'atlas:bindVolcengineAccount': (_e: unknown, teamId: string, label: string, roleTrn: string) =>
+    atlas.bindVolcengineAccount(teamId, label, roleTrn),
   'atlas:unbindVolcengineAccount': (_e: unknown, teamId: string, accountId: string) =>
     atlas.unbindVolcengineAccount(teamId, accountId),
   'atlas:listHuaweiAccounts': (_e: unknown, teamId: string) => atlas.listHuaweiAccounts(teamId),
@@ -247,8 +227,7 @@ export const integrationsChannels = {
     domainId: string,
     idpId: string,
     agencyName: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindHuaweiAccount(teamId, label, domainId, idpId, agencyName, share),
+  ) => atlas.bindHuaweiAccount(teamId, label, domainId, idpId, agencyName),
   'atlas:unbindHuaweiAccount': (_e: unknown, teamId: string, accountId: string) =>
     atlas.unbindHuaweiAccount(teamId, accountId),
   'atlas:listVolcengineClusters': (_e: unknown, teamId: string, accountId: string) =>
@@ -263,8 +242,7 @@ export const integrationsChannels = {
     clientId: string,
     clientSecret: string | null,
     federated?: boolean,
-    share?: atlas.BindingShare,
-  ) => atlas.bindTailscaleClient(teamId, label, clientId, clientSecret, federated, share),
+  ) => atlas.bindTailscaleClient(teamId, label, clientId, clientSecret, federated),
   'atlas:unbindTailscaleClient': (_e: unknown, teamId: string, clientId: string) =>
     atlas.unbindTailscaleClient(teamId, clientId),
   'atlas:listTailscaleDevices': (_e: unknown, teamId: string, clientId: string) =>

@@ -19,6 +19,7 @@ import type { CustomProviderAgent, CustomProviderCheck } from '../../api'
 const SIGN_IN: Partial<Record<CustomProviderAgent, string>> = {
   codex: 'OpenAI',
   'claude-code': 'Anthropic',
+  antigravity: t('Google account'),
 }
 
 /**
@@ -128,11 +129,7 @@ export function CustomProviderFields({
             className={inputClass()}
           />
         </Row>
-        <Row
-          modal={modal}
-          label={t('Location')}
-          hint={t('global, or a region such as us-central1.')}
-        >
+        <Row modal={modal} label={t('Location')} hint={t('global, us, or eu.')}>
           <input
             spellCheck={false}
             value={draft.location}

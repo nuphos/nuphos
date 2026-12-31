@@ -173,19 +173,13 @@ export function PointStageCard({ q, ask }: { q: PointQuestion; ask: PointAsk }) 
           <ConfirmCard
             team={q.team?.name ?? ''}
             thumbnail={ask.picture.thumbnail}
-            pointed={[
-              ask.window && windowName(ask.window),
-              `${String(ask.picture.width)} × ${String(ask.picture.height)}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
             question={q.question}
             onChange={q.setQuestion}
             task={q.task}
+            bots={q.bots}
             target={q.target}
             onTarget={q.setTarget}
             onSend={() => void q.send()}
-            onCancel={q.close}
           />
         )
       )

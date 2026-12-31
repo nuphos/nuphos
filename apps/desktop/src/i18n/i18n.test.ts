@@ -72,6 +72,12 @@ test('t falls back to English and fills placeholders', () => {
   assert.equal(t('Open|state'), 'Open')
 })
 
+test('every used key renders in English without an unstripped | context suffix', () => {
+  const unstripped = [...used].filter((key) => t(key).includes('|'))
+
+  assert.deepEqual(unstripped, [])
+})
+
 test('matchLocale maps system languages to supported locales', () => {
   assert.equal(matchLocale('zh-TW'), 'zh-TW')
   assert.equal(matchLocale('zh-Hant-HK'), 'zh-TW')

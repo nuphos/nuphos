@@ -1,14 +1,15 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosTextButton
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
 import ai.nuphos.android.session.AgentStore
@@ -23,14 +24,14 @@ fun ArchiveBotDialog(store: AgentStore, botId: String, onDismiss: () -> Unit) {
     // Done, or reported by the dialog below.
     LaunchedEffect(started, busy) { if (started && !busy) onDismiss() }
     if (bot == null || (!started && !store.canArchiveBot(botId))) { LaunchedEffect(Unit) { onDismiss() }; return }
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.agent_archive_bot_title)) },
         text = { Text(stringResource(R.string.agent_archive_bot_body, bot.displayTitle)) },
-        confirmButton = { TextButton(enabled = !busy, onClick = { started = true; store.archiveBot(botId) }) {
+        confirmButton = { NuphosDialogButton(enabled = !busy, onClick = { started = true; store.archiveBot(botId) }) {
             Text(stringResource(if (busy) R.string.agent_archiving else R.string.agent_archive))
         } },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { NuphosDialogButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -55,7 +56,7 @@ fun BotArchiveIssueDialog(store: AgentStore) {
     val leftArchived = partial?.chats?.values?.count { it == BotArchive.State.Archived } ?: 0
     val leftUnknown = partial?.chats?.values?.count { it == BotArchive.State.Unknown } ?: 0
     val restored = reason == BotArchive.RESTORED
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(if (partial != null) R.string.agent_archive_bot_unfinished else if (restored) R.string.agent_chats_restored else R.string.agent_bot_not_archived)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -71,12 +72,12 @@ fun BotArchiveIssueDialog(store: AgentStore) {
         } },
         confirmButton = {
             Row {
-                if (leftArchived + leftUnknown > 0) TextButton(enabled = !busy, onClick = { store.restoreBotChats() }) { Text(stringResource(R.string.agent_restore_chats)) }
-                if (!restored && store.canArchiveBot(issue.botId)) TextButton(enabled = !busy, onClick = { store.archiveBot(issue.botId) }) {
+                if (leftArchived + leftUnknown > 0) NuphosTextButton(enabled = !busy, onClick = { store.restoreBotChats() }) { Text(stringResource(R.string.agent_restore_chats)) }
+                if (!restored && store.canArchiveBot(issue.botId)) NuphosTextButton(enabled = !busy, onClick = { store.archiveBot(issue.botId) }) {
                     Text(stringResource(if (busy) R.string.agent_working else R.string.try_again))
                 }
             }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = { store.dismissBotArchiveIssue() }) { Text(stringResource(R.string.agent_ok)) } },
+        dismissButton = { NuphosDialogButton(enabled = !busy, onClick = { store.dismissBotArchiveIssue() }) { Text(stringResource(R.string.agent_ok)) } },
     )
 }

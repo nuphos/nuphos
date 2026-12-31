@@ -73,6 +73,13 @@ test(
         path.join(dir, '.local'),
         '@minimax-ai/code',
       ])
+      assert.deepEqual(installCommand('copilot', { PATH: dir, HOME: dir })?.args, [
+        'install',
+        '-g',
+        '--prefix',
+        path.join(dir, '.local'),
+        '@github/copilot',
+      ])
       // Without Node.js there is nothing to install Pi with.
       assert.equal(installCommand('pi', { PATH: path.join(dir, 'none') }), null)
     } finally {
@@ -111,7 +118,7 @@ test(
   },
 )
 
-for (const provider of ['claude-code', 'grok', 'antigravity', 'hermes', 'cursor'] as const)
+for (const provider of ['claude-code', 'grok', 'antigravity', 'hermes', 'cursor', 'omp'] as const)
   test(
     `${provider}'s installer inherits curl timeouts, so a dead download fails instead of hanging`,
     { skip: process.platform === 'win32' },

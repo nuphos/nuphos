@@ -1,3 +1,4 @@
+import MarkdownView
 import SwiftUI
 
 /// A chat: people and agents talking, as the desktop's `ChannelPane` shows it.
@@ -15,7 +16,12 @@ struct ChannelView: View {
     var openTask: (String, String) -> Void = { _, _ in }
     /// After the viewer leaves the chat from its members.
     var onLeft: () -> Void = {}
-    @State private var canOpenTask = false
+    /// Whether the viewer can open this 1:1 Bot's own Task: only once its
+    /// `botSession` read succeeded.
+    private var canOpenTask: Bool {
+        guard let bot = channel.botId else { return false }
+        return botSession?.sessionId == bot && botSession?.loaded == true && botSession?.loadError == nil
+    }
     /// The Bot whose details show, opened from its name (#2983): this chat's own,
     /// or one of yours tapped in a group chat, on its post or among the members.
     @State private var shownBot: ChatSession?
@@ -24,6 +30,8 @@ struct ChannelView: View {
     @State private var memberBot: String?
     @State private var botSession: ChatSession?
     @State private var draft = ""
+    /// Who else is in the chat, for an `@`; nil until read once.
+    @State private var mentionable: [TeamMember]?
     /// The agents typing: those in a turn, as of the last read of this chat. See `inTurn`.
     @State private var typing: [ChannelAgent] = []
     /// Raises the keyboard when a reply is chosen.
@@ -38,6 +46,9 @@ struct ChannelView: View {
     @State private var openCard: ToolCard?
     /// A to-do, Inbox card or Trigger a post named, open over the chat (#6602).
     @State private var shownEntity: ResolvedEntity?
+    /// The question whose sheet is open, by `BotQuestion.id`, and the page a link in it opens once it closes.
+    @State private var round: InboxRound?
+    @State private var linkAfterAnswering: URL?
     @State private var switchError: String?
     /// Live voice availability and active 1:1 Bot voice call (#7392).
     @State private var voiceUsage: LiveVoiceUsage?
@@ -54,7 +65,7 @@ struct ChannelView: View {
               let runtimeId = botSession?.runtimeId,
               let deviceId = store.runtimes.first(where: { $0.id == runtimeId })?.local?.deviceId else { return nil }
         return store.agentDevices.first {
-            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "", access: $0.access)
+            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "")
         }
     }
 
@@ -125,14 +136,16 @@ struct ChannelView: View {
                 }
             }
         }
-        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: AnyView(BotAccessCard(bot: bot))) { task in
+        let access = bot.loadDenied ? nil : AnyView(BotAccessCard(bot: bot))
+        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: access) { task in
             open(task.sessionId, title: task.displayTitle)
         }
         .environment(store)
         .sheet(isPresented: Binding(get: { editingBot != nil }, set: { if !$0 { editingBot = nil } })) {
             let row = store.bots.first { $0.sessionId == bot.sessionId }
             EditBotSheet(title: title, avatar: row?.avatar ?? agent?.avatar ?? "", background: row?.avatarBackground ?? agent?.avatarBackground,
-                         instructions: row?.instructions) { name, face, text in
+                         instructions: row?.instructions, pickableFaces: { await store.pickableFaces() },
+                         uploadPhoto: { try await store.uploadBotPhoto(bot.sessionId, image: $0) }) { name, face, text in
                 try await store.saveBot(bot.sessionId, title: name, face: face, instructions: text)
             }
         }
@@ -144,10 +157,35 @@ struct ChannelView: View {
         openTask(task, title)
     }
 
+    private var liveVoicePartition: (visible: [ChannelPost], deferredCount: Int) {
+        LiveVoiceSession.partitionPosts(
+            channel.posts,
+            baselineIds: liveCall?.baselinePostIds ?? [],
+            callActive: liveCall?.isActive == true
+        )
+    }
+
     private var rows: [ChatRow] {
-        ChannelPost.items(posts: channel.posts, events: channel.events, typing: typing,
-                          questions: channel.questions.list, cards: cards, fallback: fallbackBot)
-            .map { ChatRow.channel(id: $0.id, item: $0.item) }
+        let activeCall = liveCall?.isActive == true
+        let partition = liveVoicePartition
+        var items = ChannelPost.items(
+            posts: partition.visible,
+            events: channel.events,
+            typing: activeCall ? [] : typing,
+            questions: channel.questions.list + Array(channel.questions.answeredCards.values),
+            cards: cards,
+            submitted: channel.questions.submitted,
+            fallback: activeCall ? nil : fallbackBot
+        )
+        if partition.deferredCount > 0 {
+            items.append((id: "live-voice.transcript-held", item: .voiceTranscriptHeld))
+        }
+        return items.map { row in
+            if case .question(let q) = row.item, channel.questions.answeredCards[q.request.id] != nil {
+                return ChatRow.channel(id: "resolved." + q.id, item: row.item)
+            }
+            return ChatRow.channel(id: row.id, item: row.item)
+        }
     }
 
     /// Compact fallback indicator when this 1:1 Bot's main Task or a sub-Task runs
@@ -191,18 +229,18 @@ struct ChannelView: View {
     }
 
     /// The chat's agents in a turn that answers this chat, as far as this device
-    /// has seen their runtimes. A turn about anything else, such as a direct
+    /// has seen their runtimes, or as the chat's listing says for an agent whose
+    /// runtime it cannot read. A turn about anything else, such as a direct
     /// message in the agent's own conversation, shows no line here.
-    /// Seen from the conversation list's poll, not this chat's, so it only
+    /// Mostly seen from the conversation list's poll, not this chat's, so it only
     /// takes effect (`typing`) after a read of the chat that started later. An
     /// agent posts before its turn ends, so its reply and the end of its dots
     /// arrive in the same update, never the dots' end first. A post during the
     /// turn shows above the line: the agent is still working. A turn held on a
     /// question or a tool approval shows none: its card answers it.
     private var inTurn: [ChannelAgent] {
-        channel.agents.filter { agent in
-            guard let observation = store.observations.value(team: channel.teamId, session: agent.sessionId) else { return false }
-            return observation.typing(in: channel.channelId) && !observation.holdsRequest
+        channel.agents.filter {
+            $0.working(in: channel.channelId, own: store.observations.value(team: channel.teamId, session: $0.sessionId))
         }
     }
 
@@ -220,7 +258,7 @@ struct ChannelView: View {
         }
             .sheet(isPresented: Binding(get: { sizeClass != .regular && shownBot != nil }, set: { if !$0 { shownBot = nil } })) {
                 if let shownBot {
-                    details(of: shownBot).presentationDetents([.large]).presentationDragIndicator(.visible)
+                    details(of: shownBot).presentationDetents([.large])
                 }
             }
             .navigationTitle(channel.title)
@@ -235,22 +273,12 @@ struct ChannelView: View {
                     ToolbarItem(placement: .topBarTrailing) { more }
                 }
             }
-            .task(id: channel.botId) {
-                canOpenTask = false
+            .onChange(of: channel.botId, initial: true) { _, bot in
                 // Made before the details open: a sheet shown in the same update that
-                // sets what its content reads comes up empty.
-                botSession = channel.botId.map { session(of: $0, title: channel.title) }
-                guard let bot = channel.botId else { return }
-                await botSession?.load()
-                guard !Task.isCancelled, channel.botId == bot else { return }
-                if channel.agents.contains(where: { $0.sessionId == bot && $0.ownerId == channel.viewerId }) {
-                    canOpenTask = true
-                } else {
-                    // Channel membership alone does not grant session access.
-                    let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: channel.teamId, sessionId: bot, tail: 1, displayed: false)
-                    guard !Task.isCancelled, channel.botId == bot else { return }
-                    canOpenTask = detail != nil
-                }
+                // sets what its content reads comes up empty. `AgentStore.session`
+                // owns the load in an unstructured task so view cancellation cannot
+                // abort it.
+                botSession = bot.map { session(of: $0, title: channel.title) }
             }
             .task(id: botPresenceState) {
                 guard channel.botId != nil, botPresenceState != nil else { return }
@@ -277,13 +305,20 @@ struct ChannelView: View {
                 }
             }
             .fullScreenCover(item: $openCard) { ToolCardPanel(card: $0) }
+            .sheet(item: $round, onDismiss: {
+                guard let url = linkAfterAnswering else { return }
+                linkAfterAnswering = nil
+                open(link: url)
+            }) { lap in
+                InboxRoundSheet(inbox: channel.questions, round: lap, inInbox: false,
+                                botId: channel.questionsBotId) { linkAfterAnswering = $0 }
+            }
             .sheet(isPresented: Binding(get: { shownEntity != nil }, set: { if !$0 { shownEntity = nil } })) {
                 if let entity = shownEntity {
                     if entity.kind == .trigger, let bot = entity.target?.sessionId {
                         ConversationTriggers(teamId: channel.teamId, sessionId: bot, token: store.token, opening: entity.id)
                     } else {
                         EntitySheet(entity: entity, token: store.token, teamId: channel.teamId) { open($0, title: "") }
-                            .presentationDetents([.medium, .large])
                     }
                 }
             }
@@ -326,6 +361,21 @@ struct ChannelView: View {
                 channel.reactions.failure = nil
             }
             .overlay(alignment: .top) {
+                if ReadAloud.shared.state != .idle, ReadAloud.shared.sessionId == channel.channelId {
+                    ReadAloudBar(reader: ReadAloud.shared)
+                } else if let notice = ReadAloud.shared.notice(in: channel.channelId) {
+                    Text(notice)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.heading)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .glass(in: Capsule())
+                        .padding(.horizontal, 16).padding(.top, 8)
+                        .accessibilityIdentifier("read-aloud.notice")
+                        .task(id: notice) { try? await Task.sleep(for: .seconds(6)); ReadAloud.shared.clearNotice(notice, in: channel.channelId) }
+                }
+            }
+            .overlay(alignment: .top) {
                 if let notice = channel.notice {
                     Text(notice)
                         .font(.subheadline)
@@ -356,31 +406,52 @@ struct ChannelView: View {
     /// The chat's face and name on a floating capsule: a Bot's opens its
     /// details, a group chat's lists its Bots.
     private var header: some View {
-        Button(action: openDetails) {
-            HStack(spacing: 8) {
-                ChatIcon(faces: headerFaces, title: channel.title, size: 32, groupPhoto: channel.groupPhoto)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(channel.title)
-                        .font(Theme.Text.label.weight(.semibold))
-                        .foregroundStyle(Theme.heading)
-                        .lineLimit(1)
-                    if let state {
-                        Text(state)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.attention)
+        let waiting = channel.questions.list
+        return HStack(spacing: 0) {
+            Button(action: openDetails) {
+                HStack(spacing: 8) {
+                    ChatIcon(faces: headerFaces, title: channel.title, size: 32, groupPhoto: channel.groupPhoto)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(channel.title)
+                            .font(Theme.Text.label.weight(.semibold))
+                            .foregroundStyle(Theme.heading)
                             .lineLimit(1)
+                        if let state {
+                            Text(state)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.attention)
+                                .lineLimit(1)
+                        }
                     }
                 }
+                .padding(.leading, 6)
+                .padding(.trailing, waiting.isEmpty ? 16 : 10)
+                .frame(height: 44)
+                .contentShape(Capsule())
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 16)
-            .frame(height: 44)
-            .background { Color.clear.glass(interactive: true, in: Capsule()) }
-            .contentShape(Capsule())
+            .buttonStyle(.plain)
+            .disabled(channel.botId == nil && !channel.loaded)
+            .accessibilityIdentifier("bot-details-entry")
+            if !waiting.isEmpty {
+                Divider().frame(height: 22)
+                Button {
+                    round = InboxRound(group: waiting)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image("home-tab-inbox").renderingMode(.template).resizable().frame(width: 18, height: 18)
+                        Text("\(waiting.count)").font(Theme.Text.label.weight(.semibold))
+                    }
+                    .foregroundStyle(Theme.attention)
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Pending cards: \(waiting.count)")
+                .accessibilityIdentifier("chat.pending")
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(channel.botId == nil && !channel.loaded)
-        .accessibilityIdentifier("bot-details-entry")
+        .background { Color.clear.glass(interactive: true, in: Capsule()) }
     }
 
     /// The Bot's Task, where its runtime and model are switched, and its desktop.
@@ -472,6 +543,8 @@ struct ChannelView: View {
             botId: botId
         )
         liveCall = session
+        // The call takes the audio session; a reply read aloud stops first.
+        ReadAloud.shared.stop()
         session.start(precheckedSubscribed: voiceUsage?.subscribed)
     }
 
@@ -486,7 +559,10 @@ struct ChannelView: View {
             voiceUsage: $voiceUsage,
             liveCall: $liveCall,
             liveCallNotice: $liveCallNotice,
-            liveCallNeedsSubscription: $liveCallNeedsSubscription
+            liveCallNeedsSubscription: $liveCallNeedsSubscription,
+            onCallEnded: {
+                Task { await channel.refresh(force: true) }
+            }
         )
     }
 
@@ -523,14 +599,23 @@ struct ChannelView: View {
             text: $draft,
             canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
             editRequest: $channel.unsent,
-            // `@` offers the chat's own agents, by name, then the viewer's other Bots and tasks, as their links.
+            // `@` offers the chat's other people, then its own agents, both by name, then the viewer's other Bots and tasks, as their links.
             mentions: MentionSource(
                 teamId: channel.teamId,
+                people: mentionable,
                 sessions: SessionMention.offered(channel.agents,
                                                  then: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
                                                  excluding: channel.botId),
                 chatAgentIds: Set(channel.agents.map(\.sessionId)),
-                refresh: { await store.loadMentionableSessions(teamId: channel.teamId) }
+                refresh: {
+                    async let sessions: Void = store.loadMentionableSessions(teamId: channel.teamId)
+                    let people = try? await listMentionable()
+                    // Focusing the composer cancels the read before it and starts another, which lists them.
+                    guard !Task.isCancelled else { return }
+                    // A failed read keeps who was listed, and never holds back the Bots.
+                    mentionable = people ?? mentionable ?? []
+                    await sessions
+                }
             ),
             voiceTeamId: channel.teamId,
             recipient: channel.title,
@@ -545,6 +630,13 @@ struct ChannelView: View {
         )
     }
 
+    /// The chat's other people, for an `@`.
+    private func listMentionable() async throws -> [TeamMember] {
+        async let access = channel.access("GET")
+        async let members = channel.teamMembers()
+        return try await SessionMention.people(members, in: access.participants, excluding: channel.viewerId)
+    }
+
     private func reply(to post: ChannelPost) {
         channel.replying = post.asReply
         replyFocus += 1
@@ -552,7 +644,10 @@ struct ChannelView: View {
 
     /// Scrolls to a quoted post, if it is loaded, and flashes it.
     private func show(_ reply: ChannelReply) {
-        if let id = reply.id { show(post: id) }
+        guard let id = reply.id else { return }
+        if let original = channel.questions.answeredCards[id] {
+            jump = TranscriptJump(rowID: "resolved.\(original.id)")
+        } else { show(post: id) }
     }
 
     /// Opened from a wake-up's line: once the chat has loaded, it goes to the post that
@@ -578,7 +673,8 @@ struct ChannelView: View {
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
                        composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
+                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction,
+                       topInset: ReadAloud.shared.capsuleInset(in: channel.channelId)) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
                 .padding(.bottom, channel.botId == nil ? 12 : 16)
@@ -670,17 +766,43 @@ struct ChannelView: View {
                 TypingRow(agents: agents, teamId: channel.teamId, fallback: fallback)
             case .card(let card):
                 ToolCardView(card: card) { openCard = card }
+            case .voiceTranscriptHeld:
+                VoiceTranscriptHeldLine()
             case .question(let question):
-                BotQuestionCard(
-                    question: question,
-                    // The Bot's own questions are this chat's; only an agent under it is named.
-                    showsFrom: question.sessionId != channel.questionsBotId,
-                    onOpen: { open(link: question.link(team: channel.teamId)) },
-                    teamId: channel.teamId,
-                    questions: channel.questions,
-                    onAnswer: { channel.answer(question, with: $0) },
-                    onDismiss: { channel.dismiss(question) },
-                    onLink: open(link:))
+                if channel.questions.answeredCards[question.request.id] != nil {
+                    Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
+                        .font(.system(size: 17))
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("chat.answeredQuestion")
+                } else {
+                    Button {
+                        round = InboxRound(only: question)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
+                                .font(.system(size: 17))
+                                .foregroundStyle(Theme.heading)
+                                .multilineTextAlignment(.leading)
+                            Image("home-tab-inbox").renderingMode(.template).resizable().frame(width: 16, height: 16).accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Theme.attention)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Open decision")
+                    .accessibilityIdentifier("chat.decision")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let failure = channel.questions.failures[question.id] {
+                        Text(verbatim: failure).font(.footnote).foregroundStyle(.red)
+                    }
+                }
+            case .submitted(let answer):
+                SubmittedLine(answer: answer)
             }
         }
     }
@@ -815,6 +937,9 @@ private struct ChannelPostRow: View {
 
     @State private var selectionRequest = 0
     @State private var pickingReaction = false
+    @State private var thumbnails: [AttachmentRefs.Ref: AttachmentImage] = [:]
+    /// The tapped chip's file, until the card above the text opens it.
+    @State private var openingRef: AttachmentRefs.Ref?
 
     private static let avatar: CGFloat = 20
 
@@ -840,8 +965,11 @@ private struct ChannelPostRow: View {
     }
 
     var body: some View {
+        // Read here, not in the menu, so the row redraws and its menu offers
+        // Stop reading while this post is read.
+        let reading = reader.isReading(post.id)
         HStack(spacing: 0) {
-            if mine { Spacer(minLength: 48) }
+            if mine, !hasTable { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
                 VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
                     if first, !mine { header }
@@ -849,9 +977,13 @@ private struct ChannelPostRow: View {
                         TransferCard(groupIds: post.uploads.map(\.groupId), fromUser: mine,
                                      names: post.uploads.flatMap { $0.files.map(\.fileName) },
                                      files: read(post.uploads.map(\.groupId)), resolve: channel.transferGroup)
+                            .referencing(AttachmentReferences(refs: attachments, groups: 0..<post.uploads.count,
+                                                              referenced: attachments.referenced(in: post.text),
+                                                              opening: $openingRef) { thumbnails[$0] = $1 },
+                                         sizes: post.uploads.reduce(into: [:]) { $0.merge($1.sizes) { first, _ in first } })
                     }
                     if let upload { localAttachments(upload.attachments) }
-                    if !post.text.isEmpty || post.replyTo != nil { bubble }
+                    if !post.text.isEmpty || post.replyTo != nil { message }
                     if let upload { UploadProgressBar(progress: upload.progress) }
                     if !downloads.isEmpty {
                         TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
@@ -869,6 +1001,13 @@ private struct ChannelPostRow: View {
                     if canReact {
                         DesignButton("Add reaction", image: "lucide-smile-plus") { pickingReaction = true }
                     }
+                    if canReadAloud {
+                        if reading {
+                            DesignButton("Stop reading", image: "lucide-square") { reader.stop() }
+                        } else {
+                            DesignButton("Read aloud", image: "lucide-volume-2") { readAloud() }
+                        }
+                    }
                     #if canImport(UIKit)
                     if !post.text.isEmpty {
                         DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
@@ -879,7 +1018,7 @@ private struct ChannelPostRow: View {
                 MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
                                      onAdd: canReact ? { pickingReaction = true } : nil)
             }
-            if !mine { Spacer(minLength: 48) }
+            if !mine, !hasTable { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         .sheet(isPresented: $pickingReaction) {
@@ -889,16 +1028,31 @@ private struct ChannelPostRow: View {
         .accessibilityActions {
             if let onReply { Button("Reply", action: onReply) }
             if canReact { Button("Add reaction") { pickingReaction = true } }
+            if canReadAloud { Button(reading ? "Stop reading" : "Read aloud") { toggleReadAloud() } }
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
         }
+    }
+
+    private var reader: ReadAloud { ReadAloud.shared }
+
+    /// A Bot's stored post can be read aloud with the device's voice, from its
+    /// long-press menu (#6007).
+    private var canReadAloud: Bool { post.isAgent && !post.sending && !post.text.isEmpty }
+
+    private func readAloud() {
+        reader.read(SessionMention.named(post.text) { store.title(ofSession: $0) }, messageId: post.id, sessionId: channel.channelId)
+    }
+
+    private func toggleReadAloud() {
+        reader.isReading(post.id) ? reader.stop() : readAloud()
     }
 
     /// The post this one answers, at the top of its bubble; tapping it goes there.
     private func quote(_ reply: ChannelReply) -> some View {
         Button { onQuote(reply) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(reply.authorName).fontWeight(.medium).foregroundStyle(Theme.body)
-                Text(reply.text).foregroundStyle(Theme.muted)
+                Text(reply.authorName).fontWeight(.medium).foregroundStyle(mine && !flashed ? Theme.onSentBubble : Theme.body)
+                Text(reply.text).foregroundStyle(mine && !flashed ? Theme.onSentBubble.opacity(0.85) : Theme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
@@ -906,7 +1060,7 @@ private struct ChannelPostRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .frame(maxWidth: 240, alignment: .leading)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(mine && !flashed ? Theme.onSentBubble.opacity(0.14) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .padding(.horizontal, -4)
@@ -944,16 +1098,68 @@ private struct ChannelPostRow: View {
         .padding(.horizontal, 4)
     }
 
-    private var bubble: some View {
+    private var attachments: AttachmentRefs {
+        AttachmentRefs(groups: post.uploads.map { $0.files.map(\.fileName) })
+    }
+
+    /// The words as shown, split around tables.
+    private var blocks: [MarkdownTables.Block] {
+        MarkdownTables.blocks(of: SessionMention.named(post.text) { store.title(ofSession: $0) })
+    }
+
+    private var hasTable: Bool {
+        post.text.contains("|") && blocks.contains { if case .table = $0 { return true }; return false }
+    }
+
+    /// The message's bubble. A table leaves it and takes the whole reading
+    /// width, with the words before and after it in bubbles of their own.
+    @ViewBuilder
+    private var message: some View {
+        if hasTable {
+            let blocks = blocks
+            let firstText = blocks.firstIndex { if case .text = $0 { return true }; return false }
+            VStack(alignment: mine ? .trailing : .leading, spacing: 6) {
+                if let reply = post.replyTo, firstText != 0 { inset(bubble(reply: reply, text: nil)) }
+                ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                    switch block {
+                    case .text(let text):
+                        inset(bubble(reply: index == 0 ? post.replyTo : nil, text: text,
+                                     selectionRequest: index == firstText ? selectionRequest : 0))
+                    case .table(let text):
+                        markdown(text, theme: AssistantMarkdown.theme)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        } else {
+            bubble(reply: post.replyTo,
+                   text: post.text.isEmpty ? nil : SessionMention.named(post.text) { store.title(ofSession: $0) },
+                   selectionRequest: selectionRequest)
+        }
+    }
+
+    /// Keeps a bubble off the far edge where the row gives up its margin to a table.
+    private func inset(_ bubble: some View) -> some View {
+        bubble.padding(mine ? .leading : .trailing, 48)
+    }
+
+    private func markdown(_ text: String, theme: MarkdownTheme, selectionRequest: Int = 0) -> some View {
+        AssistantMarkdown(text: text, theme: theme, keepsLineBreaks: true, selectionRequest: selectionRequest, onLink: { url in
+            if AttachmentRefs.Ref(url: url) != nil { openingRef = AttachmentRefs.Ref(url: url) } else { onLink(url) }
+        }, resolveTransfer: channel.transferGroup, chips: chips, attachments: post.uploads.isEmpty ? nil : attachments, thumbnails: thumbnails)
+    }
+
+    private func bubble(reply: ChannelReply?, text: String?, selectionRequest: Int = 0) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let reply = post.replyTo { quote(reply) }
-            if !post.text.isEmpty {
-                AssistantMarkdown(text: SessionMention.named(post.text) { store.title(ofSession: $0) }, theme: AssistantMarkdown.bubbleTheme, keepsLineBreaks: true, selectionRequest: selectionRequest, onLink: onLink, resolveTransfer: channel.transferGroup, chips: chips)
+            if let reply { quote(reply) }
+            if let text {
+                markdown(text, theme: mine && !flashed ? AssistantMarkdown.sentBubbleTheme : AssistantMarkdown.bubbleTheme,
+                         selectionRequest: selectionRequest)
             }
         }
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(flashed ? Theme.brand.opacity(0.3) : mine ? Theme.brand.opacity(0.14) : Theme.sunken,
+            .background(flashed ? Theme.brand.opacity(0.3) : mine ? Theme.sentBubble : Theme.sunken,
                         in: UnevenRoundedRectangle(cornerRadii: .init(
                             topLeading: !mine && first ? 6 : 18, bottomLeading: 18,
                             bottomTrailing: 18, topTrailing: mine && first ? 6 : 18), style: .continuous))
@@ -986,6 +1192,27 @@ private struct PausedLine: View {
         .padding(.vertical, 6)
         .overlay(Capsule().strokeBorder(Theme.hairline))
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Quiet single-line notice shown while live voice call messages wait until the call ends.
+private struct VoiceTranscriptHeldLine: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "waveform")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
+            Text("Voice call transcript will appear when the call ends")
+                .font(Theme.Text.caption)
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .overlay(Capsule().strokeBorder(Theme.hairline))
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("live-voice.transcript-held")
     }
 }
 
@@ -1119,6 +1346,7 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
     @Binding var liveCall: LiveVoiceSession?
     @Binding var liveCallNotice: LiveVoiceSession.EndReason?
     @Binding var liveCallNeedsSubscription: Bool
+    let onCallEnded: () -> Void
 
     func body(content: Content) -> some View {
         content
@@ -1138,13 +1366,16 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { liveCall?.end(reason: .user) }
             }
-            .onChange(of: channelId) { _, _ in
+            .onChange(of: channelId) { old, _ in
+                ReadAloud.shared.stop(inSession: old)
                 liveCall?.end(reason: .user)
                 liveCall = nil
                 liveCallNotice = nil
             }
             .onDisappear {
                 liveCall?.end(reason: .user)
+                // Read aloud plays only while its chat is on screen.
+                ReadAloud.shared.stop(inSession: channelId)
             }
             .onChange(of: questionsCount) { _, _ in
                 liveCall?.notifyChannelChanged()
@@ -1152,6 +1383,7 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
             .onChange(of: liveCall?.phase) { _, phase in
                 guard case .ended(let reason) = phase else { return }
                 liveCall = nil
+                onCallEnded()
                 switch reason {
                 case .user:
                     break

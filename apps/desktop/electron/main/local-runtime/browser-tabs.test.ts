@@ -23,11 +23,28 @@ let appWindow: Window | null = null
 let runBrowserCall: typeof RunBrowserCall
 let opensHiddenPopups: typeof OpensHiddenPopups
 
+// Bridge the main process to a real pane for the delayed show race.
+type TestPane = {
+  select: (id: string) => void
+  show: (id: string, tabId: string) => string | null | undefined
+  state: () => {
+    sessionId: string | null
+    buckets: Record<string, { dockOpen: boolean; activeTabId: string | null }>
+  }
+  dispose: () => void
+}
+let pane: TestPane | undefined
+let currentChat = ''
+
 let nextId = 1
 
 /** A tab's page, which loads whatever it is asked to and finishes when a test says so. */
 class Page extends EventEmitter {
   readonly id = nextId++
+  readonly sent: unknown[][] = []
+  send(...args: unknown[]) {
+    this.sent.push(args)
+  }
   url = ''
   loading = false
   throttled = true
@@ -132,6 +149,14 @@ const opens: { window: Window; args: unknown[] }[] = []
 
 /** The app window's renderer: opens an agent's page in a dock tab, as `nuphosOpenAgentTab` does. */
 function ask(window: Window, fn: string, args: unknown[]) {
+  if (fn === 'nuphosShowAgentTab') {
+    focused.push(args)
+    if (pane) return Promise.resolve(pane.show(String(args[0]), String(args[1])))
+
+    return Promise.resolve(
+      args[0] === 'background-chat' || args[0] === 'no-window-1' ? 'background' : 'visible',
+    )
+  }
   if (fn !== 'nuphosOpenAgentTab') return Promise.resolve(null)
   opens.push({ window, args })
   const page = new Page(browserSession, window.webContents)
@@ -181,7 +206,10 @@ before(async () => {
       dockTabUrls: () => Promise.resolve([]),
       dockMirrorOf: () => ({ content: [] }),
       openDockTab: () => ({ content: [] }),
-      focusDockTab: (call: { dockTab: string }) => {
+      focusDockTab: (call: { dockTab: string; session: string }) => {
+        // Explicit focus navigates the renderer, as agent:focus-session does.
+        currentChat = call.session
+        pane?.select(call.session)
         focused.push(call)
         appWindow?.show()
 
@@ -270,18 +298,23 @@ test('open loads the page in a dock tab of the window last focused, and opens no
   assert.equal((JSON.parse(textOf(await result)) as { tab: number }).tab, page.id)
 })
 
-test('with no app window open, open makes a hidden one to hold the dock tab', async () => {
+test('with no app window open, show raises the hidden window and replaces its restored conversation', async () => {
   const last = appWindow
 
   appWindow = null
   try {
-    await opened('no-window-1')
+    const { page, dockTab } = await opened('no-window-1')
     // The mocked createWindow sets it; TypeScript cannot see that through the await.
     const made = appWindow as Window | null
 
     assert.ok(made)
     assert.equal(opens.at(-1)?.window, made)
     assert.equal(made.visible, false)
+    await runBrowserCall({ action: 'show', team: 't1', session: 'no-window-1', tab: page.id })
+    assert.equal(made.visible, true)
+    assert.deepEqual(made.webContents.sent, [
+      ['agent:focus-session', { sessionId: 'no-window-1', teamId: 't1', dockTab }],
+    ])
   } finally {
     appWindow = last
   }
@@ -317,8 +350,60 @@ test('show brings the dock tab on screen and opens no new window', async () => {
 
   await runBrowserCall({ action: 'show', team: 't1', session: 'show-1', tab: page.id })
   assert.equal(windows.length, windowCount)
-  assert.deepEqual(focused.at(-1), { action: 'focus', session: 'show-1', team: 't1', dockTab })
+  assert.deepEqual(focused.at(-1), ['show-1', dockTab])
 })
+
+test('a delayed show leaves the current conversation in front', async () => {
+  const { page, dockTab } = await opened('background-chat')
+  const popup = new Window({ show: false })
+
+  page.emit('did-create-window', popup)
+  currentChat = 'other'
+
+  const result = await runBrowserCall({
+    action: 'show',
+    team: 't1',
+    session: 'background-chat',
+    tab: page.id,
+  })
+
+  assert.equal(currentChat, 'other')
+  assert.equal(popup.visible, false)
+  assert.deepEqual(focused.at(-1), ['background-chat', dockTab])
+  assert.match(JSON.stringify(result.content), /viewing another conversation/)
+})
+
+for (const path of [[], ['B'], ['B', 'C']]) {
+  test(`a delayed agent show stays in A after ${['A', ...path].join(' → ')}`, async () => {
+    const fixture = new URL('../../../src/app/workspace/agentDock.fixture.ts', import.meta.url)
+    const { agentDockFixture } = (await import(fixture.href)) as {
+      agentDockFixture: (session: string, team: string, tab: string) => TestPane
+    }
+    const { page, dockTab } = await opened('A')
+
+    pane = agentDockFixture('A', 't1', dockTab)
+    try {
+      const pending = Promise.resolve().then(() =>
+        runBrowserCall({ action: 'show', team: 't1', session: 'A', tab: page.id }),
+      )
+
+      for (const id of path) pane.select(id)
+      const original = pane.state()
+
+      await pending
+      const after = pane.state()
+
+      assert.equal(after.sessionId, path.at(-1) ?? 'A')
+      assert.equal(after.buckets.A?.dockOpen, true)
+      assert.equal(after.buckets.A?.activeTabId, dockTab)
+      for (const id of path) assert.equal(after.buckets[id], original.buckets[id])
+      assert.equal(pane.show('B', dockTab), null)
+    } finally {
+      pane.dispose()
+      pane = undefined
+    }
+  })
+}
 
 test("a Bot answering a chat opens, shows and closes its tab in that chat's dock, and hands back to itself", async () => {
   const result = runBrowserCall({
@@ -342,7 +427,7 @@ test("a Bot answering a chat opens, shows and closes its tab in that chat's dock
   assert.deepEqual(await listed('bot-1'), [page.id])
   assert.deepEqual(await listed('bot-chat-1'), [])
   await runBrowserCall({ action: 'show', team: 't1', session: 'bot-1', tab: page.id })
-  assert.deepEqual(focused.at(-1), { action: 'focus', session: 'bot-chat-1', team: 't1', dockTab })
+  assert.deepEqual(focused.at(-1), ['bot-chat-1', dockTab])
   handBacks.length = 0
   onScreen(page, true)
   onScreen(page, false)

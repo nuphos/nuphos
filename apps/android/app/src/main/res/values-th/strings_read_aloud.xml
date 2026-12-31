@@ -1,0 +1,10 @@
+<resources>
+    <string name="read_aloud">อ่านออกเสียง</string>
+    <string name="read_aloud_stop">หยุดอ่าน</string>
+    <string name="read_aloud_status">กำลังอ่านออกเสียง</string>
+    <string name="read_aloud_nothing">การตอบกลับนี้ไม่มีข้อความให้อ่านออกเสียง</string>
+    <string name="read_aloud_no_voice">ยังไม่ได้ติดตั้งเสียง%1$sในอุปกรณ์นี้</string>
+    <string name="read_aloud_get_voices">รับเสียง</string>
+    <string name="read_aloud_no_engine">อุปกรณ์นี้ไม่มีเครื่องมือแปลงข้อความเป็นเสียง</string>
+    <string name="read_aloud_failed">อ่านออกเสียงการตอบกลับนี้ไม่ได้</string>
+</resources>

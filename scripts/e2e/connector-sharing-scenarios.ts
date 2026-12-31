@@ -65,7 +65,15 @@ export async function connectorSharingFlow(stack: Flow) {
       !(await inventory(viewer.member)).sharing[key],
       'another member inventory excludes private binding',
     )
-    must((await admin('GET', path)).status === 403, 'admin cannot use private binding')
+    const adminList = (await admin('GET', `/teams/${stack.teamId}/sonarqube-integrations`))
+      .body as { integrations: { id: string }[] }
+
+    must(
+      !adminList.integrations.some((row) => row.id === id),
+      'admin list excludes another member personal binding',
+    )
+    must((await admin('GET', path)).status === 404, 'admin cannot open personal binding')
+    must((await admin('GET', `${path}/access`)).status === 404, 'admin cannot read its type')
     must(
       (await editor.member('PUT', `${path}/access`, { memberAllowList: ['*'] })).status === 200,
       'owner explicitly shares',
@@ -76,14 +84,14 @@ export async function connectorSharingFlow(stack: Flow) {
     )
     must((await inventory(admin)).sharing[key]?.shared, 'admin inventory identifies shared binding')
     must(
-      (await editor.member('PUT', `${path}/access`, { memberAllowList: [editor.memberId] }))
-        .status === 403,
-      'shared owner cannot manage access',
+      (await admin('PUT', `${path}/access`, { memberAllowList: [editor.memberId] })).status === 403,
+      'admin cannot make another member shared binding personal',
     )
     must(
-      (await admin('PUT', `${path}/access`, { memberAllowList: ['*'] })).status === 200,
-      'admin manages shared binding',
+      (await admin('PUT', `${path}/access`, { memberAllowList: ['*'] })).status === 403,
+      'only the member who connected it switches its type',
     )
+    must((await admin('GET', `${path}/access`)).status === 200, 'admin sees the shared binding')
     must((await viewer.member('GET', path)).status === 403, 'viewer cannot use team share')
     must(
       !(await inventory(viewer.member)).sharing[key],
@@ -91,16 +99,22 @@ export async function connectorSharingFlow(stack: Flow) {
     )
     must(
       (
-        await admin('PUT', `${path}/access`, {
+        await editor.member('PUT', `${path}/access`, {
           memberAllowList: [editor.memberId, viewer.memberId],
         })
-      ).status === 200,
-      'admin creates explicit member-list share',
+      ).status === 400,
+      'owner cannot share with chosen members',
     )
     must(
       (await viewer.member('GET', path)).status === 403,
-      'viewer cannot use explicit member-list share',
+      'viewer still cannot use the team share',
     )
+    must(
+      (await editor.member('PUT', `${path}/access`, { memberAllowList: [editor.memberId] }))
+        .status === 200,
+      'owner switches it back to personal',
+    )
+    must((await admin('GET', path)).status === 404, 'admin cannot see it once personal again')
     must(
       (
         await admin('POST', `/teams/${stack.teamId}/sonarqube-integrations`, {
@@ -112,7 +126,7 @@ export async function connectorSharingFlow(stack: Flow) {
       'admin private connection for real app preview',
     )
     console.log(
-      'PASS private default, inventory isolation, shared admin management, owner denial, viewer team/list denial',
+      'PASS private default, personal bindings hidden from admins, owner-only type switch, member lists refused, viewer denial',
     )
   } finally {
     server.close()

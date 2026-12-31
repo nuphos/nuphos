@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import ai.nuphos.android.ui.theme.avatarBackground
+import ai.nuphos.android.ui.theme.avatarScene
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import ai.nuphos.android.NuphosApplication
@@ -57,7 +59,7 @@ fun AgentAvatar(sessionId: String, runtime: String?, size: Dp = 36.dp, showBadge
         // A face this build doesn't ship falls back to the one the ID derives, as on iOS and Desktop.
         if (face != null) {
             // Keep the disc at the requested size and inset only the built-in artwork.
-            Box(Modifier.size(size).background(avatarBackground(ai.nuphos.android.model.BotFaces.background(sessionId)), CircleShape))
+            AvatarBackground(ai.nuphos.android.model.BotFaces.background(sessionId), Modifier.size(size))
             // A photo the owner uploaded shows as-is, in a circle; until it loads, or if it fails, the derived face.
             val photo = SenderAvatar.trusted(face)
             var photoShown by remember(photo) { mutableStateOf(false) }
@@ -78,11 +80,34 @@ fun AgentAvatar(sessionId: String, runtime: String?, size: Dp = 36.dp, showBadge
     }
 }
 
+/** The disc behind a Bot's character: its scene when it picked one, else its tint. */
+@Composable
+fun AvatarBackground(name: String?, modifier: Modifier = Modifier) {
+    val scene = avatarScene(name)
+    if (scene == null) Box(modifier.background(avatarBackground(name), CircleShape))
+    else AsyncImage(model = "file:///android_asset/$scene", imageLoader = agentImageLoader(), contentDescription = null,
+        contentScale = ContentScale.Crop, modifier = modifier.clip(CircleShape))
+}
+
 /** One of the faces a Bot can wear, by its catalog file name. */
 @Composable
 fun BotFace(file: String, size: Dp, modifier: Modifier = Modifier) {
     AsyncImage(model = "file:///android_asset/bot-avatars/$file", imageLoader = agentImageLoader(), contentDescription = null,
         contentScale = ContentScale.Fit, modifier = modifier.size(size))
+}
+
+/** A Bot's current picture at a fixed size: its uploaded photo when it has one, otherwise its face on its background. */
+@Composable
+fun BotPhotoPreview(face: String, photoUrl: String?, background: String?, size: Dp, modifier: Modifier = Modifier) {
+    Box(modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center) {
+        AvatarBackground(background, Modifier.fillMaxSize())
+        if (photoUrl != null) {
+            AsyncImage(model = photoUrl, imageLoader = agentImageLoader(), contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            BotFace("$face.svg", size * 0.82f)
+        }
+    }
 }
 
 /**

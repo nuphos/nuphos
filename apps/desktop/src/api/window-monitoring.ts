@@ -1,4 +1,3 @@
-import type { BindingShare } from '../lib/bindingShare.ts'
 import type { FileTransferGroup, MonitoringOverview } from '../types/app-misc.ts'
 import type { UptimeKumaInstance, UptimeKumaMonitor } from '../types/infra-integrations.ts'
 
@@ -12,7 +11,6 @@ export type WindowMonitoringApi = {
       password?: string | null
       authToken?: string | null
     },
-    share?: BindingShare,
   ): Promise<UptimeKumaInstance>
   atlasUpdateUptimeKumaInstance(
     teamId: string,
@@ -78,6 +76,7 @@ export type WindowMonitoringApi = {
     maxBytes: number
   }): Promise<Uint8Array<ArrayBuffer> | null>
   fileTransferRevealInFolder(path: string): Promise<void>
+  readVideoAttachment(path: string): Promise<{ url?: string; duration?: number }>
   readImageAttachment(
     path: string,
   ): Promise<{ mediaType: string; url: string; fileName: string } | null>

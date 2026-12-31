@@ -37,4 +37,10 @@ export type ConversationProps = {
   }
   /** Opens Settings directly on the workspace Agent setup section. */
   onOpenAgentSettings?: () => void
+  /** Full unfiltered messages when a live voice call defers call-period rows. */
+  allMessages?: readonly Message[]
+  /** True while this conversation has an active live voice call. */
+  callActive?: boolean
+  /** True while call-period messages are held until the live voice call ends. */
+  voiceTranscriptHeld?: boolean
 }

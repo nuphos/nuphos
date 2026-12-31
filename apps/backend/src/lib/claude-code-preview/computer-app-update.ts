@@ -18,7 +18,7 @@ export type ComputerAutoInstallDeps = {
 }
 
 const autoInstallDeps: ComputerAutoInstallDeps = {
-  manage: (actorId, teamId, deviceId) => requireDeviceAccess(actorId, teamId, deviceId, 'manage'),
+  manage: (actorId, teamId, deviceId) => requireDeviceAccess(actorId, teamId, deviceId, 'use'),
   online: async (userId, deviceId) =>
     Boolean((await runtimePresenceStore().get(userId, deviceId))?.status),
   set: setLocalAutoInstall,

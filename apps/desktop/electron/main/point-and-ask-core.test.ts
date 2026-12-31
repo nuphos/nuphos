@@ -7,6 +7,7 @@ import {
   POINT_SHORTCUTS,
   pointMessage,
   pointPreference,
+  pointTo,
 } from './point-and-ask-core.ts'
 
 import type { PointCapture, PointShortcuts } from './point-and-ask-core.ts'
@@ -142,8 +143,8 @@ test('sending delivers the question with its picture and lets go of Escape', asy
   const { keys, delivered, pointAndAsk } = setup()
 
   await pointAndAsk.ask()
-  assert.equal(pointAndAsk.send('   ', null), false)
-  assert.equal(pointAndAsk.send('Why?', 'session-1'), true)
+  assert.equal(pointAndAsk.send('   '), false)
+  assert.equal(pointAndAsk.send('Why?', { sessionId: 'session-1' }), true)
   assert.deepEqual(delivered, [
     {
       prompt: 'Why?\n\nPointed at: Safari — "Pricing"',
@@ -153,7 +154,7 @@ test('sending delivers the question with its picture and lets go of Escape', asy
   ])
   assert.equal(keys.held.has('Escape'), false)
   // Sent once: a second send has nothing left to send.
-  assert.equal(pointAndAsk.send('Why?', null), false)
+  assert.equal(pointAndAsk.send('Why?'), false)
 })
 
 test('cancelling drops the picture and lets go of Escape', async () => {
@@ -186,7 +187,7 @@ test('a failed capture opens the HUD to say so, and can be tried again', async (
   const { opened, points, pointAndAsk } = setup(() => Promise.resolve(results.shift()!))
 
   await pointAndAsk.ask()
-  assert.equal(pointAndAsk.send('Why?', null), false)
+  assert.equal(pointAndAsk.send('Why?'), false)
   await pointAndAsk.retry()
   assert.deepEqual(points, [
     { x: 640, y: 412 },
@@ -196,7 +197,7 @@ test('a failed capture opens the HUD to say so, and can be tried again', async (
     opened.map((capture) => capture.picture.ok),
     [false, true],
   )
-  assert.equal(pointAndAsk.send('Why?', null), true)
+  assert.equal(pointAndAsk.send('Why?'), true)
 })
 
 test('a snapshot that throws is a failed capture', async () => {
@@ -208,23 +209,45 @@ test('a snapshot that throws is a failed capture', async () => {
 
 test('a saved preference reads back, and anything else is off with the default shortcut', () => {
   const read = (text: string) => pointPreference(() => text)
+  const unset = { enabled: false, shortcut: POINT_SHORTCUT, target: 'new' }
 
-  assert.deepEqual(read('{"enabled":true,"shortcut":"Shift+Command+Space"}'), {
+  assert.deepEqual(read('{"enabled":true,"shortcut":"Shift+Command+Space","target":"bot-1"}'), {
     enabled: true,
     shortcut: 'Shift+Command+Space',
+    target: 'bot-1',
   })
-  assert.deepEqual(read('{"enabled":true}'), { enabled: true, shortcut: POINT_SHORTCUT })
-  assert.deepEqual(read('{"enabled":"yes","shortcut":"F1"}'), {
-    enabled: false,
-    shortcut: POINT_SHORTCUT,
-  })
+  assert.deepEqual(read('{"enabled":true}'), { ...unset, enabled: true })
+  assert.deepEqual(read('{"enabled":"yes","shortcut":"F1","target":5}'), unset)
+  assert.deepEqual(read('{"target":""}'), unset)
   for (const text of ['null', '5', '"on"', '[]', 'not json', '']) {
-    assert.deepEqual(read(text), { enabled: false, shortcut: POINT_SHORTCUT }, text)
+    assert.deepEqual(read(text), unset, text)
   }
   assert.deepEqual(
     pointPreference(() => {
       throw new Error('ENOENT')
     }),
-    { enabled: false, shortcut: POINT_SHORTCUT },
+    unset,
   )
+})
+
+test('a question for a Bot goes to it', async () => {
+  const { delivered, pointAndAsk } = setup()
+
+  await pointAndAsk.ask()
+  assert.equal(pointAndAsk.send('Why?', { botId: 'bot-1' }), true)
+  assert.deepEqual(delivered, [
+    {
+      prompt: 'Why?\n\nPointed at: Safari — "Pricing"',
+      files: ['/pictures/point-1.jpg'],
+      botId: 'bot-1',
+    },
+  ])
+})
+
+test('a target names a new task, the task open, or a Bot', () => {
+  assert.deepEqual(pointTo('new', 'session-1'), {})
+  assert.deepEqual(pointTo('current', 'session-1'), { sessionId: 'session-1' })
+  // No task open any more: a new one.
+  assert.deepEqual(pointTo('current', null), {})
+  assert.deepEqual(pointTo('bot-1', 'session-1'), { botId: 'bot-1' })
 })

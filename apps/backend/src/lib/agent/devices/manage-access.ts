@@ -1,39 +1,15 @@
-import { AppError } from '@/lib/errors'
-
-import { allows, deviceAccess, deviceAccessDeps, requireDeviceAccess } from './box-access'
+import { requireDeviceAccess, deviceAccessDeps } from './box-access'
 
 import type { DeviceAccessDeps } from './box-access'
 import type { AgentDevice } from './store'
 
-/**
- * A shell on a computer reads its files, its agents' sign-in among them, and acts as the
- * account signed in there. So running commands or opening a terminal on it takes managing it.
- */
+/** What a shell on a computer is opened for. */
 export type ShellPurpose = 'exec' | 'terminal'
 
-/** The computer, when the actor may open this shell on it; 403 for one who only uses it. */
-export async function requireShellAccess(
-  actorId: string,
-  teamId: string | undefined,
-  deviceId: string,
-  purpose: ShellPurpose,
-  deps: DeviceAccessDeps = deviceAccessDeps,
-): Promise<AgentDevice> {
-  const device = await requireDeviceAccess(actorId, teamId, deviceId, 'use', deps)
-
-  if (!allows(deviceAccess(device, actorId, teamId), 'manage'))
-    throw new AppError(
-      403,
-      'device_manage_required',
-      purpose === 'terminal'
-        ? 'Only people who manage this computer can open a terminal on it.'
-        : 'Only people who manage this computer can run commands on it.',
-    )
-
-  return device
-}
-
-/** The computer, when the actor may use it. */
+/**
+ * The computer, when the actor may use it. Using a computer includes opening a shell on it and
+ * signing its agents in and out: whoever it is shared with gets all of that (#7535).
+ */
 export function requireDeviceUse(
   actorId: string,
   teamId: string | undefined,
@@ -41,26 +17,4 @@ export function requireDeviceUse(
   deps: DeviceAccessDeps = deviceAccessDeps,
 ): Promise<AgentDevice> {
   return requireDeviceAccess(actorId, teamId, deviceId, 'use', deps)
-}
-
-/**
- * The computer, when the actor may sign its agents in or out. An agent acts as whoever signed it
- * in, for everyone who uses it, so that takes managing the computer; 403 for one who only uses it.
- */
-export async function requireAgentSignInAccess(
-  actorId: string,
-  teamId: string | undefined,
-  deviceId: string,
-  deps: DeviceAccessDeps = deviceAccessDeps,
-): Promise<AgentDevice> {
-  const device = await requireDeviceAccess(actorId, teamId, deviceId, 'use', deps)
-
-  if (!allows(deviceAccess(device, actorId, teamId), 'manage'))
-    throw new AppError(
-      403,
-      'device_manage_required',
-      'Only people who manage this computer can sign its agents in or out.',
-    )
-
-  return device
 }

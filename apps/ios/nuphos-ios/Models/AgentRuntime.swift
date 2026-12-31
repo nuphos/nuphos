@@ -24,10 +24,16 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let cursor = Self(rawValue: "cursor")
         static let codebuddy = Self(rawValue: "codebuddy")
         static let minimax = Self(rawValue: "minimax")
+        static let copilot = Self(rawValue: "copilot")
+        static let omp = Self(rawValue: "omp")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
     struct Local: Codable, Equatable, Hashable, Sendable {
+        struct Box: Codable, Equatable, Hashable, Sendable {
+            let provider: String
+        }
+
         let ownerUserId: String
         let deviceId: String
         let deviceLabel: String
@@ -35,10 +41,18 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         var agentLabel: String? = nil
         /// Whether its computer is connected now; nil from older backends.
         var online: Bool? = nil
+        /// Why its agent cannot run, as the computer or Nuphos says it.
+        var probeError: String? = nil
+        /// Set when the computer is connected but the agent is not available on it, so it is not offline.
+        var unavailableReason: String? { online == false && probeError?.allSatisfy(\.isWhitespace) == false ? probeError : nil }
         /// The owner's own CLI sign-in; nil when their computer cannot tell.
         let signedIn: Bool?
         /// Present when it is a teammate's own computer shared with this person.
         var shared: Shared? = nil
+        /// Set for an added runtime beyond the computer's default one of its provider.
+        var instanceId: String? = nil
+        /// Set when this computer is a hosted computer (`instabox` / `k8s`).
+        var box: Box? = nil
     }
 
     /// How a teammate shares their computer: `approve` asks them before each conversation runs.
@@ -138,6 +152,8 @@ extension RuntimeInstance.Provider {
         case "cursor": "Cursor"
         case "codebuddy": "CodeBuddy"
         case "minimax": "MiniMax Code"
+        case "copilot": "GitHub Copilot"
+        case "omp": "Oh My Pi"
         case "custom": "Custom ACP"
         case "nuphos": "Nuphos"
         default: raw?.isEmpty == false ? String(localized: "Unknown runtime") : String(localized: "Runtime")
@@ -159,6 +175,15 @@ struct RuntimeQuota: Decodable, Sendable {
         /// Used up, at the threshold Desktop uses: under 100% used still has some left,
         /// even when `leftPercent` floors it to 0.
         var isExhausted: Bool { usedPercent >= 100 }
+
+        /// What it is metered for, as Desktop's `windowScope` reads it: "Gemini" in
+        /// "Gemini · 5-hour"; nil for the whole account.
+        var scope: String? {
+            guard label != "Rolling window" else { return nil }
+            return label.components(separatedBy: " · ").first {
+                $0 != "Weekly" && $0.range(of: "^[0-9]+-hour$", options: .regularExpression) == nil
+            }
+        }
     }
 
     /// "resets in 2d 5h", "resets in 3h 20m" or "resets in 12m"; nil when the reset is
@@ -198,6 +223,8 @@ struct RuntimeQuota: Decodable, Sendable {
     /// Why there are no figures, in the agent's own words.
     let reason: String?
     private(set) var windows: [Window]
+    /// The agent it is read from; nil from a backend that does not say.
+    var provider: String?
 
     /// A new account's first Box comes with free credit for one model, which its OpenCode uses
     /// until the person picks a model of their own (Desktop's `creditNotice`).
@@ -221,6 +248,23 @@ struct RuntimeQuota: Decodable, Sendable {
 
     /// The window closest to running out decides what the row says.
     var tightest: Window? { available ? windows.max { $0.usedPercent < $1.usedPercent } : nil }
+
+    /// Whose limit `tightest` is, on a runtime that meters each model family on its own:
+    /// Antigravity's "Claude & GPT" can run out while its Gemini has plenty left. Nil on every
+    /// other runtime.
+    var tightestFamily: String? {
+        provider == RuntimeInstance.Provider.antigravity.rawValue ? tightest?.scope : nil
+    }
+
+    /// `resetsIn` or `resetsDuration` with its time, "2h 12m", kept on one line: no-break spaces, and
+    /// word joiners for the languages that wrap between any two characters. The words around it wrap as usual.
+    static func keepingTimeWhole(_ reset: String) -> String {
+        // From the first number through the last one's unit, which Chinese, Japanese and Korean run into the next word.
+        let time = #"\d(.*\d)?\s*(小時|小时|時間|시간|分鐘|分钟|[\p{Han}\p{Hangul}]|\S+)"#
+        guard let range = reset.range(of: time, options: .regularExpression) else { return reset }
+        let whole = reset[range].map { $0 == " " ? "\u{A0}" : String($0) }.joined(separator: "\u{2060}")
+        return reset.replacingCharacters(in: range, with: whole)
+    }
 }
 
 /// Model / effort / fast controls the runtime exposes for one conversation
@@ -243,6 +287,11 @@ struct SessionConfigState: Codable, Equatable, Sendable {
         let description: String?
         let currentValue: String
         let options: [Choice]
+
+        /// What a person can pick: the runtime's own "default" entries are not choices, except for fast.
+        var choices: [Choice] {
+            options.filter { kind == .fast || ($0.value.lowercased() != "default" && !["default", "default model", "agent default", "runtime default"].contains($0.name.lowercased())) }
+        }
 
         var currentLabel: String {
             let choice = options.first { $0.value == currentValue }

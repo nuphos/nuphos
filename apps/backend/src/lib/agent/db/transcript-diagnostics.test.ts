@@ -96,3 +96,35 @@ test('optional fields the driver stored as null still read as a valid record', a
   expect(result[0]?.diagnostics).toMatchObject({ source: 'runtime', errorCode: -32603 })
   expect(result[0]?.diagnostics).not.toHaveProperty('lastTool')
 })
+
+test('transcript diagnostics strip OpenRouter workspace and key management URLs', async () => {
+  const raw =
+    "Internal error: Prompt tokens limit exceeded: 42000 > 12000. To increase, visit https://openrouter.ai/workspaces/team-a/keys/aaaa1111 and adjust the key's total limit"
+  const result = await transcriptTurnDiagnostics({
+    index: 4,
+    role: 'assistant' as const,
+    parts: [
+      {
+        type: 'turn-interrupted',
+        reason: 'error',
+        message: raw,
+        diagnostics: {
+          streamId: 'run',
+          startedAt: '2026-10-15T01:58:07.840Z',
+          endedAt: '2026-10-15T01:58:10.273Z',
+          elapsedMs: 2433,
+          source: 'runtime',
+          error: raw,
+        },
+      },
+    ],
+  })
+
+  expect(result[0]?.message).toContain('https://openrouter.ai')
+  expect(result[0]?.message).not.toContain('team-a')
+  expect(result[0]?.message).not.toContain('aaaa1111')
+  expect(result[0]?.diagnostics?.error).toContain('https://openrouter.ai')
+  expect(result[0]?.diagnostics?.error).not.toContain('team-a')
+  expect(result[0]?.diagnostics?.error).not.toContain('aaaa1111')
+  expect(result[0]?.diagnostics?.error).toContain('Prompt tokens limit exceeded')
+})

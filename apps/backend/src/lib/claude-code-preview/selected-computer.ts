@@ -1,6 +1,6 @@
 // Another computer a `computer` card may hand over: one selected for the conversation.
 // Its own module, apart from conversation-computer.ts, which the conversation store imports.
-import { requireShellAccess } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
 import type { ConversationAccessFields } from '@/lib/agent/devices/conversation-computer'
@@ -18,7 +18,7 @@ export async function selectedComputer(
   const { deviceIds } = await getAgentCredentialAccess({ userId, sessionId }, teamId ?? '')
 
   if (!deviceIds.includes(deviceId)) return undefined
-  const device = await requireShellAccess(userId, teamId, deviceId, 'exec').catch(() => null)
+  const device = await requireDeviceUse(userId, teamId, deviceId).catch(() => null)
 
   return device ? { userId: device.userId, deviceId } : undefined
 }

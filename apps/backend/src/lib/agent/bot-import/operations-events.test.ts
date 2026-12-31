@@ -92,17 +92,19 @@ const newMail = {
   },
 }
 
-function importTemplate(schedules: unknown[]) {
+const template = { application: 'nuphos-template', templateId: 'assistant', version: '1.0.0' }
+
+function importTemplate(schedules: unknown[], source: object = template) {
   const manifest = botBundleSchema.parse({
     format: 'nuphos-bot-bundle',
     version: 1,
-    source: { application: 'nuphos-template', templateId: 'assistant', version: '1.0.0' },
+    source,
     bots: [{ key: 'assistant', name: 'Assistant', schedules }],
   })
   const batch = newImportBatch(owner, 'digest', manifest)
   const archive = { digest: 'digest', manifest, files: new Map(), expandedBytes: 0 }
 
-  return importOperations(batch, archive, async () => {}, true).bot(
+  return importOperations(batch, archive, async () => {}, 'ask').bot(
     manifest.bots[0]!,
     batch.items[0]!,
     true,
@@ -122,6 +124,18 @@ test('an event schedule becomes a turned-off email Trigger on the connected acco
     enabled: false,
   })
   expect(created[0]!.composio).not.toHaveProperty('credentialId')
+})
+
+test.each([
+  ['nuphos-bot', false],
+  ['grok-bot', true],
+])('a schedule from %s that asks to be on is stored with enabled %p', async (application, on) => {
+  const cron = { ...newMail, schedule: { kind: 'cron', expression: '0 8 * * *' } }
+
+  await importTemplate([cron], { application, exportedAt: '2026-12-27T00:00:00Z' })
+
+  expect(created).toHaveLength(1)
+  expect(created[0]!.enabled).toBe(on)
 })
 
 test('without the account connected, the import goes on, says why and keeps the routine', async () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react'
 
 import { api } from '../../api'
+import { parseAtlasError } from '../../api/errors'
 import {
   clusterScopeClusterId,
   withStoredClusterNamespace,
@@ -134,7 +135,7 @@ export function useWorkspaceClusterEntry(a: Args) {
           }
         })
       } catch (e) {
-        const message = String(e instanceof Error ? e.message : e)
+        const { message } = parseAtlasError(e)
 
         setError(message)
         updateTab(tabId, (tab) => ({
@@ -208,7 +209,7 @@ export function useWorkspaceClusterEntry(a: Args) {
             return { ...t, switching: false }
           })
         } catch (e) {
-          const message = e instanceof Error ? e.message : String(e)
+          const { message } = parseAtlasError(e)
 
           console.warn('[atlas] cluster context rehydrate failed:', e)
           // Mirror the success-path scope check: if the user has since

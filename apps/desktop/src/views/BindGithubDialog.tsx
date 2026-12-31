@@ -2,13 +2,11 @@ import { ExternalLink, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../api'
+import { parseAtlasError } from '../api/errors'
 import { GithubMark } from '../components/GithubMark'
 import { Modal } from '../components/Modal'
 import { Button } from '../components/ui/button'
 import { t } from '../i18n'
-import { shareFromAllowList } from '../lib/bindingShare'
-
-import { BindShareField } from './bind-account/share-field'
 
 import { Fill } from './bind-account/shared'
 import { useOAuthAttempt } from './useOAuthAttempt'
@@ -24,12 +22,10 @@ type Props = {
 type Phase = { kind: 'idle' } | { kind: 'waiting' } | { kind: 'error'; message: string }
 
 export function BindGithubDialog({ open, teamId, onClose, onBound }: Props) {
-  const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const begin = useOAuthAttempt(open, teamId)
 
   useResetOnKey(open ? teamId : '', () => {
-    if (open) setShareList(null)
     if (!open) setPhase({ kind: 'idle' })
   })
 
@@ -42,10 +38,7 @@ export function BindGithubDialog({ open, teamId, onClose, onBound }: Props) {
 
     setPhase({ kind: 'waiting' })
     try {
-      await api.atlasStartGithubInstall(
-        teamId,
-        shareList ? shareFromAllowList(shareList) : undefined,
-      )
+      await api.atlasStartGithubInstall(teamId)
       if (!finish()) return
       onBound()
       onClose()
@@ -53,7 +46,7 @@ export function BindGithubDialog({ open, teamId, onClose, onBound }: Props) {
       if (!finish()) return
       setPhase({
         kind: 'error',
-        message: e instanceof Error ? e.message : String(e),
+        message: parseAtlasError(e).message,
       })
     }
   }
@@ -80,15 +73,6 @@ export function BindGithubDialog({ open, teamId, onClose, onBound }: Props) {
               )}
             </div>
           </div>
-        )}
-
-        {phase.kind !== 'waiting' && (
-          <BindShareField
-            teamId={teamId}
-            provider="github"
-            value={shareList}
-            onChange={setShareList}
-          />
         )}
 
         {phase.kind === 'waiting' && (

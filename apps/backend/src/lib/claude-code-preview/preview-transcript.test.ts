@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
 import { BACKGROUND_WORK_LOST_NOTICE, BACKGROUND_WORK_UNCERTAIN_NOTICE } from './background-work'
+import { CUSTOM_AGENT_HOME_HINT } from './custom-agent-interruption'
 import { attachmentFailure } from './local-attachments'
 import { OpenAbConnectionLostError, OpenAbRpcError } from './openab-acp-errors'
 import {
@@ -300,6 +301,26 @@ describe('previewHistoryPreamble', () => {
     expect(kept.endsWith(envelopes[4] ?? '')).toBe(true)
   })
 
+  test('never cuts the chat a sealed post names off the post', () => {
+    const posts = ['a', 'b'].map((fill) => `sealed-for:chat-1:e2e1.1.${fill.repeat(15_900)}`)
+    const history = (pad: number) =>
+      previewHistoryPreamble([
+        {
+          id: 'u1',
+          role: 'user',
+          parts: [{ type: 'text', text: posts.join(' ') + ' '.repeat(pad) }],
+        },
+        { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'next' }] },
+      ] as unknown as UIMessage[]) ?? ''
+
+    // The cut falls at each place across the first post's name and into its envelope.
+    for (let pad = 0; pad < 300; pad++) {
+      const kept = history(pad)
+
+      expect(kept.match(/e2e1\./g)?.length).toBe(kept.match(/sealed-for:chat-1:e2e1\./g)?.length)
+    }
+  })
+
   test('previewCompactionSummary reads the stored summary text', async () => {
     expect(await previewCompactionSummary('s', 'u')).toBe('Earlier: set up the cluster.')
   })
@@ -320,10 +341,29 @@ describe('interrupted preview turns', () => {
       expect(classifyPreviewInterruption(new Error(error), false)).toEqual({
         reason: 'error',
         message:
-          'The computer this Bot or Task runs on is out of disk space, so this turn could not run. Ask someone who manages that computer to free space, or switch to another runtime, then resend your message.',
+          'The computer this Bot or Task runs on is out of disk space, so this turn could not run. Ask someone who can use that computer to free space, or switch to another runtime, then resend your message.',
       })
       expect(classifyPreviewInterruption(new Error(error), true).reason).toBe('cancelled')
     }
+  })
+  test("shows a custom agent's own error, with where its sign-in goes", () => {
+    const error = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nturn failed: Provider is not configured: acme-cloud',
+      -32603,
+    )
+
+    expect(classifyPreviewInterruption(error, false, 'custom')).toEqual({
+      reason: 'error',
+      message: `turn failed: Provider is not configured: acme-cloud\n${CUSTOM_AGENT_HOME_HINT}`,
+    })
+    expect(classifyPreviewInterruption(error, false, 'claude-code').message).toBe(
+      'The agent failed before it could answer.',
+    )
+    // A failure that did not come from the program, or a stop, keeps its own words.
+    expect(classifyPreviewInterruption(new Error('socket closed'), false, 'custom').message).toBe(
+      'The agent failed before it could answer.',
+    )
+    expect(classifyPreviewInterruption(error, true, 'custom').reason).toBe('cancelled')
   })
   test('classifies the cause from the abort flag and error text', () => {
     const cancelled = classifyPreviewInterruption(
@@ -488,4 +528,16 @@ test('a signed-out runtime keeps the sign-in action in the transcript', () => {
     reason: 'cancelled',
     message: 'The turn was stopped before the agent finished.',
   })
+})
+
+test.each([
+  'turn failed: write failed: ENOSPC: no space left on device',
+  '**Internal Error** (code: -32603)\nInternal error',
+  'The Nuphos tools could not start: the bridge exited.',
+])('keeps the explanation Nuphos already has on a custom agent: %s', (message) => {
+  const error = new OpenAbRpcError(message, -32603)
+
+  expect(classifyPreviewInterruption(error, false, 'custom')).toEqual(
+    classifyPreviewInterruption(error, false),
+  )
 })

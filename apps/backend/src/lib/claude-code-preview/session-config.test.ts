@@ -166,6 +166,29 @@ describe('OpenAB session model configuration', () => {
     expect(() => parseSessionConfigOptions(undefined)).toThrow('did not return')
   })
 
+  test('an agent that turns down a listed model answers a conflict, not a server fault', async () => {
+    const refusal = new OpenAbRpcError('Agent could not confirm the configuration change', -32603)
+    const client = {
+      getSessionConfigOptions: async () => ({ configOptions: [model()] }),
+      setSessionConfigOption: async () => {
+        throw refusal
+      },
+    }
+    const error = await controlSessionConfig(client, 'session-one', {
+      configId: 'model',
+      value: 'b',
+    }).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({
+      status: 409,
+      code: 'runtime_config_rejected',
+      message:
+        'The runtime did not accept this model setting. Check its model provider or start a new chat.',
+      cause: refusal,
+    })
+  })
+
   test('distinguishes busy, dormant and unsupported runtimes and refuses writes', async () => {
     for (const [code, status] of [
       [-32004, 'dormant'],
@@ -430,20 +453,22 @@ test('a confirmed change is read back by kind, so the chip and a recreated sessi
 })
 
 test('a confirmed pick that differs from the start settings wins on the chip and on recreation', () => {
-  // Started on model a with fast on; later changed to b and high effort.
+  // Started on model a with fast on; later changed to b, which has effort but no fast.
   const confirmed = parseSessionConfigOptions([model('b'), effort])
 
   expect(
     storedPick({ runtimeDefaults: { model: 'a', fast: 'on' }, sessionConfig: confirmed }),
-  ).toEqual({ model: 'b', effort: 'high', fast: 'on' })
+  ).toEqual({ model: 'b', effort: 'high' })
   expect(
     storedPick({
       runtimeDefaults: { model: 'a', fast: 'on' },
       sessionConfig: confirmed,
       pendingSessionConfig: { model: 'c', effort: 'maximum' },
     }),
-  ).toEqual({ model: 'c', effort: 'maximum', fast: 'on' })
-  expect(storedPick({ runtimeDefaults: { model: 'a' } })).toEqual({ model: 'a' })
+  ).toEqual({ model: 'c', effort: 'maximum' })
+  expect(storedPick({ runtimeDefaults: { model: 'a' }, sessionConfig: [] })).toEqual({
+    model: 'a',
+  })
   expect(storedPick()).toEqual({})
 })
 

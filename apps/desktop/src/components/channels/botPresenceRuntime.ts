@@ -1,71 +1,11 @@
 import { t } from '../../i18n'
+import { usable } from '../../lib/agentName'
 import { chatRowIndicator } from '../../lib/runtimeExecution'
-import { joinNames } from '../agent/joinNames'
-import { presenceLook, presenceMessage } from '../agent/presenceReason'
 
 import { failedReplyCause, failedReplyReason } from './failedReplyReason'
 
-import type { ChannelAgent } from '../../api/agent-types'
 import type { RuntimeExecution } from '../../lib/runtimeExecution'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
-import type { OfflinePresence } from '../agent/presenceReason'
-
-type OfflineMember = ChannelAgent & { presence: OfflinePresence }
-
-/** A group chat's member Bots that cannot reply now, for any reason (#3308, #6838). */
-export function offlineMembers(agents: ChannelAgent[]): OfflineMember[] {
-  return agents.filter((agent): agent is OfflineMember => agent.presence?.state === 'offline')
-}
-
-/**
- * What a group chat's composer says about its member Bots that cannot reply: one is named with
- * the backend's sentence and, for its owner, the one fix; several are named with their state.
- */
-export function offlineNotice(
-  agents: ChannelAgent[],
-  openBot?: (bot: string) => void,
-): RuntimeControl['offlineAgent'] {
-  const out = offlineMembers(agents)
-
-  if (out.length === 0) return undefined
-  const first = out[0]
-  const kind = noticeKind(first.presence)
-
-  if (out.length > 1) {
-    const names = out.map((agent) =>
-      t('{name} ({state})', { name: agent.title, state: presenceLook(agent.presence).label }),
-    )
-
-    return {
-      kind,
-      text: t('{names} can’t reply right now.', { names: joinNames(names) }),
-      action: null,
-    }
-  }
-  const text = t('{name}: {note}', { name: first.title, note: presenceMessage(first.presence) })
-  const label = actionLabel(first.presence)
-
-  return {
-    kind,
-    text,
-    action: label && openBot ? { label, run: () => openBot(first.sessionId) } : null,
-  }
-}
-
-function noticeKind({ reason }: OfflinePresence) {
-  if (reason === 'computer_offline') return 'offline'
-  if (reason === 'sign_in_required') return 'signIn'
-
-  return 'gone'
-}
-
-/** The owner's fix, which the Bot's details hold: its Runtime row signs in or switches. */
-function actionLabel({ action }: OfflinePresence): string | undefined {
-  if (action === 'sign_in') return t('Sign in again')
-  if (action === 'switch_runtime') return t('Switch runtime')
-
-  return undefined
-}
 
 /** The runtime's error for the failed turn, empty when it gave none. */
 function failureMessage(state: RuntimeExecution): string {
@@ -76,26 +16,41 @@ function failureMessage(state: RuntimeExecution): string {
 
 /**
  * Why a Bot's own chat got no reply (#7045): its last turn failed, which the sidebar's alert mark
- * says only in its tooltip. Only the cause is named, never the provider's text. A lost or
- * outdated connection is the reachability banner's to say. The owner moves the Bot to another
- * runtime in its details.
+ * says only in its tooltip. Only the cause is named, never the provider's text, except to the owner
+ * of a custom agent: it is their own program, and only its words say what to fix. A lost or
+ * outdated connection is the reachability banner's to say. The owner picks another runtime right
+ * from the banner; with none to move to, it opens the runtime settings instead.
  */
 export function failedReplyNotice(
   state: RuntimeExecution | undefined,
   owned: boolean,
-  openDetails?: () => void,
+  runtime?: RuntimeControl,
 ): RuntimeControl['offlineAgent'] {
   if (!state || state.state === 'disconnected' || state.state === 'unsupported') return undefined
   if (chatRowIndicator(state, false) !== 'error') return undefined
   const cause = failedReplyCause(failureMessage(state))
-
-  return {
-    kind: 'failed',
-    text: t('Couldn’t reply: {reason}', { reason: failedReplyReason(cause) }),
-    // Too long a conversation is not the runtime's fault: another one would fail it too.
-    action:
-      owned && openDetails && cause !== 'context_too_long'
-        ? { label: t('Switch runtime'), run: openDetails }
-        : null,
+  // The backend's `said`: the words of a failure only the owner's own program can explain.
+  const outcome = state.lastOutcome as { error?: { said?: string } | null } | null | undefined
+  const ownWords = owned && runtime?.value?.provider === 'custom' ? outcome?.error?.said : undefined
+  const said = t('Couldn’t reply: {reason}', {
+    reason: ownWords ?? failedReplyReason(cause),
+  })
+  const hint = t(
+    'Each conversation gives a Custom ACP program its own HOME. To reuse its sign-in or settings, point it to its config folder in the runtime’s Environment.',
+  )
+  const notice = {
+    kind: 'failed' as const,
+    text: ownWords ? `${said}\n${hint}` : said,
+    action: null,
   }
+
+  if (!owned || !runtime?.onSelect) return notice
+  const elsewhere = runtime.options?.some(
+    (instance) => instance.id !== runtime.value?.id && !instance.deletion && usable(instance),
+  )
+
+  if (elsewhere) return { ...notice, pickRuntime: true }
+  const run = runtime.onSettings
+
+  return run ? { ...notice, action: { label: t('Manage computers and runtimes'), run } } : notice
 }

@@ -13,7 +13,7 @@ All data lives in local volumes and **never touches production Mongo, Redis or S
 
 Mongo sits only on the internal `data` network, reachable by services on that network. The `runtime`, which executes agent code, is not on that network.
 
-The runtime joins your team as a computer with a one-time token, like any server (see [Connect the runtime](#connect-the-runtime)). It signs in to Claude itself, once; the login lives on its `runtime-home` volume. It publishes no port.
+The runtime joins your team as a computer with a one-time token, like any server (see [Connect the runtime](#connect-the-runtime)). You sign it in to Claude once, from Settings → Computers; the login lives on its `runtime-home` volume. It publishes no port.
 
 This page covers the full stack with no dev server. `bun run dev` at the repository root reuses the same service definitions through `docker-compose.dev.yml`: it starts only `mongo`, `rustfs` and `runtime` (compose project `nuphos-dev`, with volumes separate from this stack), publishes Mongo on `127.0.0.1`, runs the backend on the host with hot reload, and starts the runtime unjoined: create a token in Settings → Computers and run `bun run dev:join <token>` to join it to the team. Stop one stack before starting the other, since both bind RustFS to port 9000 (`bun run dev:stop` stops the dev one). See the root README.
 
@@ -36,7 +36,7 @@ Without `init-env.sh`, copy `.env.example` to `.env` and fill each value with th
 
 The runtime stays unjoined until you give it a token (see [Connect the runtime](#connect-the-runtime)).
 
-To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.107-claude-code`), then run `docker compose up -d runtime`.
+To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.134-claude-code`), then run `docker compose up -d runtime`.
 
 ## First sign-in
 
@@ -87,6 +87,8 @@ The runtime no longer serves a console on `RUNTIME_PORT` or takes a pairing code
 
 Desktop accepts plain http on localhost, so no TLS or self-signed CA is needed.
 
+Desktop expects backend v0.145.5 or later, the first release that pushes conversation changes. With an older backend, Desktop keeps asking it for changes (at most every 30 seconds) and a Bot chat falls back to polling.
+
 The simplest way is on the sign-in screen: click **Self-hosted? Set API endpoint**, enter `http://localhost:3000` and save; the app switches to the stack immediately and remembers it until you choose **Use Nuphos Cloud**. Alternatively, set the variable at launch:
 
 Installed app (macOS):
@@ -119,13 +121,9 @@ The `runtime` service starts `nuphos agent --join`, so it appears under Settings
 
    Leave the token in `.env`. The runtime saves its own credential on the `runtime-home` volume the first time and uses that on later starts; the token itself is single use. With no token set, the runtime discards that credential and starts unjoined (serving its setup console on port 8080, which is not published). `NUPHOS_API_URL` defaults to `http://backend:3000`, the address the runtime reaches inside the compose network (the URL `join-token` prints is for hosts outside it).
 
-3. Sign the runtime in to Claude once, with:
+3. Add Claude Code and sign in. In Settings → Computers, choose **+** on the new computer's card, then **Claude Code**, and follow the sign-in.
 
-   ```sh
-   docker compose exec runtime claude auth login
-   ```
-
-   The login is stored in `/home/node/.claude/.credentials.json` on the `runtime-home` volume, so it survives restarts. An operator may instead set `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) on the `runtime` service.
+   The login is stored on the `runtime-home` volume, so it survives restarts. Running `claude auth login` inside the container does not sign the runtime in: that login goes to a folder the runtime does not read.
 
 Cloud and database CLIs are not baked into the image: the runtime installs each one the first time the agent needs it, into the `runtime-home` volume, so later uses and restarts skip the download.
 
@@ -161,7 +159,7 @@ TEAM=$(curl -s -X POST localhost:3000/teams -H "authorization: Bearer $TOKEN" \
 curl -s localhost:3000/teams/$TEAM/agent-runtimes -H "authorization: Bearer $TOKEN" | jq
 ```
 
-After joining the runtime, the last request lists it with `kind: "local"`.
+After you join the runtime and add Claude Code, the last request lists it with `kind: "local"`.
 
 ## File transfers (optional)
 
@@ -182,10 +180,11 @@ docker compose exec runtime curl -s -o /dev/null -w '%{http_code}\n' http://nuph
 
 ## Live voice calls (optional)
 
-Desktop can hold a live voice call with a conversation's agent. The call's audio
-goes from Desktop straight to the [Gemini Live API](https://ai.google.dev/gemini-api/docs/live),
-on a short-lived token your backend issues with your Gemini API key. The key
-itself never leaves the backend. Calls are off until a key is set:
+Desktop, the iOS app and the Android app can hold a live voice call with a
+conversation's agent. The call's audio goes from the app straight to the
+[Gemini Live API](https://ai.google.dev/gemini-api/docs/live), on a short-lived
+token your backend issues with your Gemini API key. The key itself never leaves
+the backend. Calls are off until a key is set:
 
 ```sh
 echo 'GEMINI_API_KEY=<key>' >> .env
@@ -194,7 +193,7 @@ docker compose up -d backend
 ```
 
 Google bills the key's project for every call. The backend also limits one call
-to 30 minutes (`VOICE_CALL_MAX_MINUTES`) and uses the model `gemini-4-live`
+to 30 minutes (`VOICE_CALL_MAX_MINUTES`) and uses the model `gemini-3.8-live`
 (`GEMINI_LIVE_MODEL`). To change either, add it to the `backend` service's
 `environment` in `docker-compose.yml`.
 
@@ -206,6 +205,62 @@ bills the key's account. Voice input is off until a key is set:
 
 ```sh
 echo 'OPENAI_API_KEY=<key>' >> .env
+docker compose up -d backend
+```
+
+## Remote desktops over WebRTC (optional)
+
+A computer's desktop reaches its viewers over the backend's WebSocket stream. With
+STUN or TURN servers set, a viewer and a computer that both support it connect
+peer to peer instead: STUN finds a direct path, and a TURN relay carries the
+stream when a firewall blocks one. Media stays encrypted end to end (DTLS-SRTP),
+also through the relay. If WebRTC cannot connect, the viewer stays on the
+WebSocket stream on its own.
+
+To run the bundled relay ([coturn](https://github.com/coturn/coturn)) on this
+host, copy the example, set its public address and host name (`REPLACE_PUBLIC_IP`,
+`REPLACE_TURN_HOSTNAME`), and give it and the backend one shared secret:
+
+```sh
+cp turnserver.conf.example turnserver.conf
+secret=$(openssl rand -hex 32)
+sed -i "s/REPLACE_WEBRTC_TURN_SECRET/$secret/" turnserver.conf
+cat >> .env <<EOF
+WEBRTC_STUN_URLS=stun:turn.example.com:3478
+WEBRTC_TURN_URLS=turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp
+WEBRTC_TURN_SECRET=$secret
+EOF
+docker compose --profile turn up -d turn
+docker compose up -d backend
+```
+
+Open 3478 (UDP and TCP) and the relay ports 49160-49209 (UDP) to the internet.
+The backend mints each stream a TURN credential that expires after 10 minutes
+(`WEBRTC_TURN_TTL_SECONDS`), so the secret itself never leaves the backend. The
+example relays only to public addresses, never to this host or its private
+networks. Without any of these variables desktops use the WebSocket stream only.
+
+The example also caps each allocation at 20 Mbit/s and the whole relay at
+1 Gbit/s (`max-bps`, `bps-capacity`), so nobody can use it as a free bulk relay.
+Set `bps-capacity` to this host's uplink, and scale `total-quota` and the relay
+ports with it.
+
+Networks that allow only HTTPS can still reach the relay over TLS on 443. Put a
+certificate and key for the relay's host name in `turn-tls/fullchain.pem` and
+`turn-tls/privkey.pem`, readable by the container (it runs as `nobody`), and
+uncomment the three TLS lines in `turnserver.conf`. Mount the directory with a
+`docker-compose.override.yml` (or add the volume to the one you have), add the
+`turns:` URL, and open 443 (TCP):
+
+```sh
+cat > docker-compose.override.yml <<'EOF'
+services:
+  turn:
+    volumes:
+      - ./turn-tls:/etc/coturn/tls:ro
+EOF
+sed -i 's|^WEBRTC_TURN_URLS=.*|&,turns:turn.example.com:443?transport=tcp|' .env
+docker compose --profile turn up -d turn
 docker compose up -d backend
 ```
 

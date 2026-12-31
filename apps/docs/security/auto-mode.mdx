@@ -3,7 +3,7 @@ title: "Auto Mode and Full Access"
 description: "How the agent asks before risky actions, and the per-conversation switch that lets it run without asking."
 ---
 
-[Approvals](/use/approvals) let you review destructive or high-risk cloud
+Outside Full Access, [approvals](/use/approvals) let you review destructive or high-risk cloud
 changes. They are separate from the permission mode, which governs individual
 actions such as running a shell command, editing a file or calling a tool. Not
 every write asks for approval; use provider permissions to enforce a read-only
@@ -26,19 +26,17 @@ asks, Nuphos does not decide for you: there is no model judging the action and
 no list of standing rules. The question is shown to you as an approval card on
 that step, and the turn waits for your answer.
 
-- The card offers the choices the runtime gives for that action, for example
-  allowing it once or rejecting it.
+- The card has two choices: **Approve once** and **Deny**. When it is
+  posted in Slack or Discord, the buttons are **Allow once** and **Reject**.
 - If nobody answers within **2 minutes**, the request is denied.
 - Sending a new message while a request is waiting cancels that request, so your
   message is never stuck behind an approval.
 - When the agent wants to control an app on a computer through Computer Use, it
   asks the same way before it takes control of that app.
-- Some runtimes run Nuphos's own tools without asking. For those, Nuphos asks
-  you itself before the agent runs a command or opens a terminal on a computer,
-  moves a file to or from one, drives its browser, uses Computer Use on it, or
-  reads a Vault item. A
-  runtime that already asks, such as Claude Code or Codex, shows only its own
-  card. Like the Computer Use card, this card is not cancelled by a new message;
+- On every runtime, Nuphos asks you itself before the agent runs a command or
+  opens a terminal on a computer, moves a file to or from one, drives its
+  browser, uses Computer Use on it, or reads a Vault item. The runtime does not
+  ask about these again, so you see one card. Like the Computer Use card, this card is not cancelled by a new message;
   it waits up to 2 minutes for an answer.
 
 ## Full Access
@@ -47,13 +45,19 @@ that step, and the turn waits for your answer.
 request the runtime raises is approved automatically. If the runtime offers no
 way to allow an action, it is denied instead.
 
-- **One conversation at a time.** The switch never carries into another
-  conversation, except that the tasks under a Bot follow it: switching a Bot
+- **One conversation at a time.** The switch does not change your other
+  conversations, except that the tasks under a Bot follow it: switching a Bot
   switches every task under it at once.
-- **It is kept per person.** It applies only to the turns of the person who has
-  it. In the app, only the conversation's owner can switch it, so a teammate you
-  invite there is still asked. In a Discord thread, any linked team member can
-  switch it for their own turns with `/nuphos full-access` or `/nuphos auto`.
+- **New tasks start in the mode you picked last.** Until you pick one, that is
+  Full Access. On Desktop, switching a standalone task counts as a pick;
+  switching a Bot does not. A fork of your own task keeps that task's mode.
+- **It is kept per person.** A conversation runs in its owner's mode, whoever
+  sends the message. In a Discord thread, any other linked team member can switch
+  on Full Access for their own turns with `/nuphos full-access`, and their turns
+  then run without approval, using the accounts and computers selected for the
+  conversation. `/nuphos auto` takes their own switch back; it does not lower
+  the owner's mode.
+- **No approval cards.** The agent also skips the [approvals](/use/approvals) it would ask before risky changes, and the cards to [change team connectors](/connectors/from-a-task). A turn that runs as a team Admin changes connectors at once.
 - **It stays on until you turn it off.** It does not expire.
 - **It leaves a trail.** Turning it on or off is recorded on the conversation,
   and every action it allows is marked as allowed because Full Access is on.
@@ -61,7 +65,7 @@ way to allow an action, it is denied instead.
 Full Access is the starting point in places where nobody is watching live to
 approve each step:
 
-- messages sent to the agent from Slack or Discord, for the person who sent them
+- messages sent to the agent from Slack or Discord, for the person who started the conversation
 - conversations started by a trigger or another automation
 
 This is only a starting point for someone who has no setting in that

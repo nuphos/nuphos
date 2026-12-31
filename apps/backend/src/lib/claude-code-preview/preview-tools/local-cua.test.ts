@@ -21,7 +21,7 @@ useAgentDb({
     } as AgentConversation),
 })
 useIdentity({ getTeamMembership: () => Promise.resolve({ role: 'EDITOR' } as TeamMembership) })
-useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
+useAutoModeStore({ turnFullAccess: () => Promise.resolve(false) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
 type Listener = (event: { data?: unknown }) => void
@@ -133,6 +133,35 @@ describe('local_cua', () => {
       ],
     })
     expect(device.sockets[0]?.closed).toBe(true)
+  })
+
+  test.each([
+    ['what the driver reports', {}, { delivery: { mode: 'background' } }, 'background'],
+    [
+      'a step that fell back',
+      {},
+      { steps: [{}, { delivery_fallback: 'foreground' }] },
+      'foreground',
+    ],
+    ['the request, for a batch', { delivery_mode: 'foreground' }, { steps: [{}] }, 'foreground'],
+  ])('records the delivery mode from %s', async (_from, args, structuredContent, mode) => {
+    const device = fakeDevice((message, socket) => {
+      if (message.t === 'call')
+        socket.emit('message', { t: 'result', result: { content: [], structuredContent } })
+    })
+    const frames: Record<string, unknown>[] = []
+    const result = await createLocalCuaHandler(
+      ctx,
+      deps({
+        connect: device.connect,
+        publish: async (_ctx, frame) => {
+          frames.push(frame)
+        },
+      }),
+    )({ tool: 'run_steps', arguments: args })
+
+    expect(result.content).toEqual([])
+    expect(frames.at(-1)).toMatchObject({ output: [{ type: 'delivery', mode }] })
   })
 
   test('relays a Cua Driver tool call as the tool and its arguments', async () => {
@@ -292,26 +321,14 @@ describe('local_cua', () => {
   })
 })
 
-describe('approval on a runtime that does not ask', () => {
-  const automatic = { ...ctx, turnOrigin: 'trigger' as const }
-
-  test('an automatic OpenCode turn in Auto mode does not use Computer Use', async () => {
-    const run = { ...automatic, agentRuntime: 'opencode' }
-    const result = await localCuaToolModule.handlers(run).local_cua!({ tool: 'list_apps' })
-
-    expect((result.content[0] as { text: string }).text).toStartWith(
-      'Not run: nuphos-tools: local_cua needs approval',
+describe('local_cua description', () => {
+  test('sends a sign-in, QR code or human check to a computer card with this device, not a blocked report', () => {
+    const description = String(
+      (localCuaToolModule.definitions[0] as { description?: string }).description,
     )
-    expect(result.isError).toBe(true)
+
+    expect(description).toContain(
+      "request_user_decision with category computer and this call's device, not report_task",
+    )
   })
-
-  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
-    'runs local_cua as before on %p, whose own request already reaches the permission bridge',
-    async (agentRuntime) => {
-      const run = { ...automatic, agentRuntime }
-      const result = await localCuaToolModule.handlers(run).local_cua!({})
-
-      expect(result.content[0]).toMatchObject({ text: 'Pass either tool or code.' })
-    },
-  )
 })

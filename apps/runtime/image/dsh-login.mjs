@@ -9,7 +9,7 @@
 // OAuth callback, and dsh-sign-in.mjs, which asks DSH's own services to sign in. DSH
 // writes the credential to `$DSH_HOME/.credentials.yaml`; no frame carries it.
 import { spawn } from 'node:child_process'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -17,6 +17,8 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { cmdShell } from './cmd-shell.mjs'
+import { setDefaultProvider } from './dsh-auth.mjs'
+import { FRAME } from './dsh-sign-in.mjs'
 import { pastedAddress } from './opencode-login.mjs'
 import { networkEnv } from './network-env.mjs'
 
@@ -31,28 +33,6 @@ const METHODS = [
   { value: 'api-key', label: 'DeepSeek API key' },
   { value: 'opencode-go', label: 'OpenCode Go API key' },
 ]
-// The `acp` profile starts every session on the DeepSeek API-key route; the other
-// sign-ins need their own. pi-ai's OpenCode Go route is dormant until a patch declares it.
-const PROFILE_PATCHES = {
-  'api-key': '[]\n',
-  account: `# Written by Nuphos after a DeepSeek account sign-in.
-- id: acp
-  config:
-    provider: deepseek-account
-    model: deepseek-v4-pro
-`,
-  'opencode-go': `# Written by Nuphos after an OpenCode Go sign-in.
-- id: llm-pi-ai
-  config:
-    providers:
-      opencode-go:
-        apiKeyEnv: OPENCODE_API_KEY
-- id: acp
-  config:
-    provider: opencode-go
-    model: kimi-k3
-`,
-}
 const KEY_PROMPTS = {
   'api-key': { message: 'DeepSeek API key', placeholder: 'sk-…' },
   'opencode-go': { message: 'OpenCode Go API key' },
@@ -76,13 +56,6 @@ export function signInPatch({ plugin, port }) {
 ${server}    - id: nuphos-sign-in
       name: ${JSON.stringify(plugin)}
 `
-}
-
-/** Points the `acp` profile at the route of the sign-in `method`. */
-export async function setDefaultProvider(dshHome, method) {
-  const file = join(dshHome, 'profiles', 'acp', 'cordis.patch.yml')
-  await mkdir(dirname(file), { recursive: true, mode: 0o700 })
-  await writeFile(file, PROFILE_PATCHES[method], { mode: 0o600 })
 }
 
 function freePort() {
@@ -134,20 +107,22 @@ export async function startSignIn({ method }) {
     },
     cwd: HOME,
     // In this helper's process group, so stopping the sign-in stops DSH too.
-    stdio: ['pipe', 'ignore', 'ignore', 'pipe'],
+    stdio: ['pipe', 'pipe', 'ignore'],
   })
   const exited = new Promise((resolve) => child.once('close', resolve))
   child.once('error', () => {})
   // Whatever ends this process, DSH goes with it.
   process.once('exit', () => child.kill('SIGKILL'))
-  const frames = createInterface({ input: child.stdio[3] })[Symbol.asyncIterator]()
+  const output = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   return {
     port,
     frames: {
       async next() {
-        const line = await Promise.race([frames.next(), exited.then(() => ({ done: true }))])
-        if (line.done) throw new LoginError('DSH exited')
-        return JSON.parse(line.value)
+        for (;;) {
+          const line = await Promise.race([output.next(), exited.then(() => ({ done: true }))])
+          if (line.done) throw new LoginError('DSH exited')
+          if (line.value.startsWith(FRAME)) return JSON.parse(line.value.slice(FRAME.length))
+        }
       },
     },
     write: (text) => child.stdin.write(`${text}\n`),
@@ -202,7 +177,7 @@ export async function runDshLogin({
   } finally {
     dsh.stop()
   }
-  await setDefaultProvider(dshHome, method)
+  setDefaultProvider(dshHome, method)
   emit({ type: 'authenticated' })
 }
 

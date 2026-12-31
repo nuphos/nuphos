@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { selectedProviders } from '@/lib/agent/credential-asks'
 import { partitionCredentials } from '@/lib/claude-code-preview/credential-listing'
-import { managedConnectorStatus } from '@/lib/managed-connector-types'
+import { managedConnectorStatus, meetingConnectorStatus } from '@/lib/managed-connector-types'
 import { options as baseOptions } from '@/lib/test/credential-options-fixture'
 import { allCredentialAccessFromOptions } from '@/routes/agent/credential-access'
 import { renderAgentCredentialPrompt } from '@/routes/agent/credential-prompt'
@@ -56,6 +56,20 @@ describe('managedConnectorStatus', () => {
     expect(managedConnectorStatus(true, { ...usage, spentUsd: 4.5, heldUsd: 0.5 })).toBe(
       'exhausted',
     )
+  })
+
+  test('derives Google Meet managed connector states for uncapped and capped monthly usage', () => {
+    const base = {
+      period: '2026-12',
+      usedMinutes: 42,
+      resetsAt: '2027-01-01T00:00:00.000Z',
+    }
+
+    expect(meetingConnectorStatus(false, base)).toBe('not_configured')
+    expect(meetingConnectorStatus(true)).toBe('not_configured')
+    expect(meetingConnectorStatus(true, base)).toBe('included')
+    expect(meetingConnectorStatus(true, { ...base, includedMinutes: 300 })).toBe('included')
+    expect(meetingConnectorStatus(true, { ...base, includedMinutes: 42 })).toBe('exhausted')
   })
 })
 

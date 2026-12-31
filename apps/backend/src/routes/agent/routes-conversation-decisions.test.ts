@@ -21,12 +21,15 @@ const OWNER = '111111111111111111111111'
 const TEAMMATE = '222222222222222222222222'
 let viewer = OWNER
 let member = true
-let agentRun = false
+let agentToken = false
 let memory = portabilityDb()
 let conversation: AgentConversation
 
 useIdentity({
-  authenticateToken: async () => ({ user: { id: viewer }, ...(agentRun ? { agentRun } : {}) }),
+  authenticateToken: async () => ({
+    user: { id: viewer },
+    ...(agentToken ? { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } } : {}),
+  }),
   getTeamMembership: async () => (member ? ({ role: 'MEMBER' } as never) : null),
 })
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
@@ -63,7 +66,7 @@ beforeEach(() => {
   events.length = 0
   viewer = OWNER
   member = true
-  agentRun = false
+  agentToken = false
   memory = portabilityDb()
   conversation = {
     sessionId: 'session',
@@ -172,6 +175,22 @@ test('a dismissal reason that is not short text is refused, and the question sta
   expect(told).toEqual([])
 })
 
+test('sealed words may be as long as the plain ones they hold, and no longer', async () => {
+  // What a device sends for `characters` of 3 bytes each.
+  const sealed = (characters: number) =>
+    `e2e1.1.${'A'.repeat(Math.ceil(((characters * 3 + 44) * 4) / 3))}`
+  const dismissed = (reason: string) => resolve('question-1', 'dismissed', TEAM, { reason })
+  const answered = (text: string) => post('question-2/answer', { text })
+
+  expect((await dismissed(sealed(1_100))).status).toBe(400)
+  expect((await answered(sealed(8_100))).status).toBe(400)
+  expect((await answered('x'.repeat(8_001))).status).toBe(400)
+  expect(told).toEqual([])
+  expect((await dismissed(sealed(1_000))).status).toBe(200)
+  expect((await answered(sealed(8_000))).status).toBe(200)
+  expect(told[1]).toContain(sealed(8_000))
+})
+
 test('the owner snoozes a question until a time, and clears it, without telling the agent', async () => {
   const until = inHours(1)
   const response = await snooze(until.toISOString())
@@ -218,8 +237,8 @@ test('viewers and former team members cannot resolve a question', async () => {
   expect(statusOf('question-1')).toBe('open')
 })
 
-test('a task acting for the person can neither answer nor resolve their question', async () => {
-  agentRun = true
+test('an agent token can neither answer nor resolve its person’s question', async () => {
+  agentToken = true
   expect((await resolve()).status).toBe(403)
   expect((await post('question-1/answer', { choices: ['Left'] })).status).toBe(403)
   expect(statusOf('question-1')).toBe('open')
@@ -258,7 +277,7 @@ test('an answer from a browser is the web platform', async () => {
   expect(events[0]?.properties).toMatchObject({ surface: 'decision', platform: 'web' })
 })
 
-test('refused answers are not captured: not a reader, not a member, a bad body, an agent run', async () => {
+test('refused answers are not captured: not a reader, not a member, a bad body, an agent token', async () => {
   const answer = { choices: ['Left'] }
 
   viewer = TEAMMATE
@@ -269,7 +288,7 @@ test('refused answers are not captured: not a reader, not a member, a bad body, 
   member = true
   viewer = OWNER
   expect((await post('question-1/answer', {})).status).toBe(400)
-  agentRun = true
+  agentToken = true
   expect((await post('question-1/answer', answer)).status).toBe(403)
   expect(events).toEqual([])
 })

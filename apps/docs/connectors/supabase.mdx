@@ -12,12 +12,14 @@ approve access. You never copy or paste a key. Nuphos never sees your Supabase p
 the OAuth token is kept by Composio, the service Nuphos uses to talk to
 Supabase.
 
-New connections can **read and update** projects through a curated allow-list (SQL and
+Connections are **read-only** unless write access is granted when connecting from the
+Desktop app, which then lets them **read and update** projects through a curated allow-list (SQL and
 migrations, Edge Functions, Storage buckets and objects, and non-secret project settings).
 Write-enabled connections execute SQL and Edge Functions with project-level privileges, so
 treat them as able to read project keys, Vault secrets, and database data.
-Existing connections added before write support remain **read-only** until an Admin reconnects
-Supabase.
+Connections added from a client that does not grant write access, and connections added
+before write support, remain **read-only** until an Admin reconnects Supabase from the
+Desktop app.
 
 ## Before you start
 
@@ -34,11 +36,6 @@ Supabase.
     In the sidebar, choose **Connectors**. Find **Supabase** under **Databases**
     and choose **Add**.
   </Step>
-  <Step title="Choose who can use it">
-    The **Connect Supabase** window opens. Under **Who can use it**, keep only
-    yourself, or add the Admins or Editors who need it (Viewers can't use
-    shared team connectors). New connections are private.
-  </Step>
   <Step title="Authorize Supabase">
     Choose **Authorize Supabase**. Your browser opens the sign-in page. Sign in
     to Supabase, pick the organization, and approve the request. The app shows
@@ -51,7 +48,7 @@ Supabase.
 </Steps>
 
 You have 10 minutes to finish in the browser. After that, start again. If the same Admin connects the
-same organization again, Nuphos updates the existing connection, keeps its member list, and enables
+same organization again, Nuphos updates the existing connection, keeps it personal or shared as it was, and enables
 write access; another Admin connecting adds a second connection.
 
 ## What your Bot can do
@@ -72,16 +69,20 @@ For example:
 
 Tables can hold personal data, and write-enabled connections can execute SQL or deploy Edge
 Functions with access to project data and runtime secrets. Ask for totals or counts when you
-don't need individual rows, and review destructive SQL or deletions before approving them.
+don't need individual rows. In [Full Access](/security/auto-mode), destructive SQL and
+deletions run without asking; outside it, review them before approving.
 
 ## Who can use it
 
 - Only Admins can add or remove a Supabase connection.
-- A new connection is private: only the Admin who added it can use it. To share
-  it, edit **Who can use it**. Once it is shared, only Admins can manage it.
+- A new connection is a personal connector: only the Admin who added it can
+  use it. To share it, open it in **Connectors** and choose **Switch to shared
+  connector**.
+  Only the Admin who added it can switch it between personal and shared.
+  Once it is shared, any Admin can remove it.
   See [Access control](/security/access-control).
-- **Viewers can't use shared team connectors**, even if they are on the
-  **Who can use it** list. See [Members and roles](/team/members-and-roles).
+- **Viewers can't use shared team connectors.** See
+  [Members and roles](/team/members-and-roles).
 - Each person who uses it must also select the connection in the chat where
   they want the Bot to use it. In a Bot or shared chat, both the sender and
   the chat owner must be allowed to use the connection.
@@ -89,11 +90,13 @@ don't need individual rows, and review destructive SQL or deletions before appro
 ## Fix common problems
 
 - **The Bot says it can't use Supabase.** Check that your team role is Admin
-  or Editor, that you (and the chat owner in a shared chat) are on the
-  **Who can use it** list, and that the connection is selected in this chat.
+  or Editor, that you (and the chat owner in a shared chat) can use the
+  connection (it is shared, or you connected it), and that it is selected in
+  this chat.
 - **The Bot says this Supabase connection is read-only (`supabase_write_not_enabled`).**
-  Connections created before write support stay read-only so permissions never
-  widen automatically. Have an Admin reconnect Supabase to enable writes.
+  Connections added from another client, or created before write support, stay
+  read-only so permissions never widen automatically. Have an Admin reconnect
+  Supabase from the Desktop app to enable writes.
 - **The Bot says Supabase needs to reconnect.** Supabase no longer accepts the
   connection. An Admin connects Supabase again.
 - **A query or project lookup fails.** Check the project address and the SQL.
@@ -134,6 +137,6 @@ access there too.
     How connectors work and how Nuphos keeps credentials.
   </Card>
   <Card title="Access control" icon="lock" href="/security/access-control">
-    Choose who can use each connection.
+    Keep a connection personal or share it with the team.
   </Card>
 </CardGroup>

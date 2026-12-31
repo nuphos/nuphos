@@ -1,5 +1,3 @@
-import type { BindingShare } from '../../src/lib/bindingShare'
-import { withShare } from './binding-access'
 import { call } from './client'
 
 export type CloudflareZone = {
@@ -122,12 +120,11 @@ export type CloudflareOAuthStart = {
 export async function startCloudflareOAuth(
   teamId: string,
   scopes?: string[],
-  share?: BindingShare,
 ): Promise<CloudflareOAuthStart> {
   return call<CloudflareOAuthStart>(
     'POST',
     `/teams/${teamId}/cloudflare-accounts/start-oauth`,
-    withShare(scopes && scopes.length > 0 ? { scopes } : {}, share),
+    scopes && scopes.length > 0 ? { scopes } : {},
     { retry: false },
   )
 }

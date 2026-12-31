@@ -29,9 +29,13 @@ import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
+import { assertMessageFits, MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
 import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
+import { isSealedTitle } from '@/lib/identity/encryption'
+import { createRouter } from '@/routes/registry/router'
 
+import { assertSealedPost } from './channel-post-sealed'
 import { buildConversationOwnerMap } from './conversation-view'
 import { postAsBot, readAsBot } from './routes-channels-bot'
 import {
@@ -47,11 +51,9 @@ import type { Context } from 'hono'
 // A channel is a conversation that runs no agent: a channel where people and
 // agents talk. Its people are the conversation's participants, managed by the
 // participants routes; this router adds the agents and the messages.
-export const channelRoutes = new Hono<{ Variables: AuthVariables }>()
+export const channelRoutes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
 const MAX_TITLE_LENGTH = 200
-// A chat message, not a document.
-const MAX_MESSAGE_LENGTH = 20_000
 
 type Body = Record<string, unknown>
 
@@ -67,11 +69,12 @@ async function requireTeam(c: Context<{ Variables: AuthVariables }>, body: Body 
   return teamId
 }
 
-function requireText(value: unknown, name: string, max: number): string {
-  const text = typeof value === 'string' ? value.trim() : ''
+/** A post's words. A file may go without them, as in any chat. */
+function postWords(body: Body, withFile = false): string {
+  const text = typeof body.text === 'string' ? body.text.trim() : ''
 
-  if (!text || text.length > max)
-    throw new AppError(400, 'invalid_request', `${name} must be 1 to ${String(max)} characters`)
+  if (!text && !withFile) throw new AppError(400, 'invalid_request', 'A message needs some text')
+  assertMessageFits(text)
 
   return text
 }
@@ -90,16 +93,16 @@ async function agentsResponse(
   const found = channelOrNotFound(channel)
   const viewer = { id: c.get('userId'), acceptLanguage: c.req.header('accept-language') }
 
-  return { agents: await withPresence(found.teamId, await listChannelAgents(found), viewer) }
+  return { agents: await withPresence(found, await listChannelAgents(found), viewer) }
 }
 
-channelRoutes.post('/channels', async (c) => {
+channelRoutes.handle('agent.channels.create', async (c) => {
   const body = await readBody(c)
   const teamId = await requireTeam(c, body)
   // A chat may go unnamed: each member then sees it called by the others in it.
   const title = typeof body.title === 'string' ? body.title.trim() : ''
 
-  if (title.length > MAX_TITLE_LENGTH)
+  if (title.length > MAX_TITLE_LENGTH && !isSealedTitle(title))
     throw new AppError(
       400,
       'invalid_request',
@@ -123,14 +126,14 @@ channelRoutes.post('/channels', async (c) => {
 })
 
 // Teammates and the Bots a chat can bring in: their public ones and all of the viewer's (#5683).
-channelRoutes.get('/team-directory', async (c) => {
+channelRoutes.handle('agent.teamDirectory.list', async (c) => {
   const teamId = await requireTeam(c)
 
   return c.json({ members: await teamDirectory(teamId, c.get('userId'), c.req.query('q') ?? '') })
 })
 
 // The Inbox's channel entries: posts that @mention the viewer, until they reply there.
-channelRoutes.get('/channels/mentions', async (c) => {
+channelRoutes.handle('agent.channels.mentions.list', async (c) => {
   const teamId = await requireTeam(c)
   const viewerId = c.get('userId')
   const mentions = await listChannelMentions(teamId, viewerId)
@@ -158,7 +161,7 @@ channelRoutes.get('/channels/mentions', async (c) => {
   })
 })
 
-channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
+channelRoutes.handle('agent.conversations.agents.list', async (c) => {
   const teamId = await requireTeam(c)
   const channel = await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId)
 
@@ -167,7 +170,7 @@ channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
 
 // Adding an agent is its owner's word that everyone here may talk to it, so only its
 // owner can, or anyone when its owner made it public. Approvals stay with the owner.
-channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
+channelRoutes.handle('agent.conversations.agents.create', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
   const teamId = await requireTeam(c, body)
@@ -194,9 +197,8 @@ channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   return c.json(await agentsResponse(c, channel))
 })
 
-// Either side may end it: the channel's owner, or the agent's owner, even when
-// they cannot read the channel it was brought into.
-channelRoutes.delete('/conversations/:sessionId/agents/:agentSessionId', async (c) => {
+// Either the channel's owner or the agent's may end it, even if they cannot read the channel.
+channelRoutes.handle('agent.conversations.agents.delete', async (c) => {
   const userId = c.get('userId')
   const teamId = await requireTeam(c)
   const channelId = c.req.param('sessionId')
@@ -221,7 +223,7 @@ channelRoutes.delete('/conversations/:sessionId/agents/:agentSessionId', async (
 })
 
 // A file posted here, for anyone who can read the chat.
-channelRoutes.get('/conversations/:sessionId/attachments/:groupId', async (c) => {
+channelRoutes.handle('agent.conversations.attachments.get', async (c) => {
   const teamId = await requireTeam(c)
   const channel = channelOrNotFound(
     await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId),
@@ -231,7 +233,7 @@ channelRoutes.get('/conversations/:sessionId/attachments/:groupId', async (c) =>
 })
 
 // A Bot token's read of a channel its Bot is in (`routes-channels-bot`).
-channelRoutes.get('/conversations/:sessionId/channel-messages', async (c) => {
+channelRoutes.handle('agent.conversations.channelMessages.list', async (c) => {
   const botSessionId = c.get('cliToken')?.botSessionId
 
   if (!botSessionId) throw new AppError(403, 'forbidden', 'Only a Bot token reads a channel here')
@@ -240,31 +242,30 @@ channelRoutes.get('/conversations/:sessionId/channel-messages', async (c) => {
 })
 
 // Records the message and wakes the channel's agents; each decides whether to answer.
-channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
+channelRoutes.handle('agent.conversations.channelMessages.create', async (c) => {
   const userId = c.get('userId')
   const body = await readBody(c)
   const token = c.get('cliToken')
 
   // A Bot token posts as its Bot, the way the Bot's own channel_post does.
   if (token?.botSessionId) {
-    const text = requireText(body.text, 'text', MAX_MESSAGE_LENGTH)
+    const text = postWords(body)
+
+    if (text.length > MAX_BOT_POST_CHARS)
+      throw new AppError(400, 'invalid_request', 'A Bot can post up to 20,000 characters at a time')
     const replyTo = typeof body.replyTo === 'number' ? body.replyTo : undefined
 
     return c.json(await postAsBot(c, token.botSessionId, text, replyTo), 201)
   }
-  const teamId = await requireTeam(c, body)
+  const teamId = await assertSealedPost(await requireTeam(c, body), body)
   const channel = channelOrNotFound(
     await assertConversationSendable(c.req.param('sessionId'), userId, teamId),
   )
-  // A file may go without words, as in any chat.
   const upload =
     typeof body.upload === 'string' && body.upload
       ? await channelUploadPart(teamId, userId, body.upload)
       : undefined
-  const text =
-    upload && !(typeof body.text === 'string' && body.text.trim())
-      ? ''
-      : requireText(body.text, 'text', MAX_MESSAGE_LENGTH)
+  const text = postWords(body, Boolean(upload))
   // A client id makes a resend the same message; the transcript skips ids it has.
   const id = typeof body.id === 'string' && body.id.length <= 100 ? body.id : randomUUID()
   const [metadata, mentions] = await Promise.all([

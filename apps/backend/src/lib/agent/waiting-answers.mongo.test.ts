@@ -37,7 +37,7 @@ const answer = (id: string) => ({
     renderedText: `Answered ${id}`,
     source: 'agent.resource',
     actorUserId: 'owner',
-    metadata: systemSender('nuphos:decision', 'Nuphos'),
+    metadata: systemSender({ kind: 'nuphos', subkind: 'decision' }, 'Nuphos'),
   }),
   answers: { id, category: 'preference', question: 'Which?', status: 'open' } as InputRequest,
 })
@@ -112,7 +112,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('waiting answers on a real databa
       { $set: { 'waitingAnswers.0.deliveringAt': new Date() } },
     )
     // A release by a delivery whose claim was taken over leaves the newer claim alone.
-    await keepWaitingAnswer(sessionId, answer('q1'), 'auth', undefined, new Date(0))
+    await keepWaitingAnswer(sessionId, answer('q1'), 'auth', { claim: new Date(0) })
     expect((await waitingOf(sessionId))[0]).toMatchObject({ cause: 'offline' })
     expect((await waitingOf(sessionId))[0]!.deliveringAt).toBeInstanceOf(Date)
   })

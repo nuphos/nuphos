@@ -3,6 +3,7 @@ import { Fragment, useMemo } from 'react'
 
 import { t } from '../../../i18n'
 import { runtimeAllows, runtimeIsExecuting } from '../../../lib/runtimeExecution'
+import { VoiceTranscriptNotice } from '../../live-voice/VoiceTranscriptNotice'
 import { useReactionTarget } from '../../reactions/useReactionTarget'
 import { useReportVisibleError } from '../../VisibleErrorReporter'
 import {
@@ -29,7 +30,7 @@ import { useSessionDesktops } from './useSessionDesktops'
 import { useTransferDownloads } from './useTransferDownloads'
 
 import type { ConversationProps } from './conversationProps'
-import type { Message, Tab } from './model'
+import type { Message } from './model'
 
 function MessageList({
   tab,
@@ -49,18 +50,11 @@ function MessageList({
   isTeamAdmin,
   onMessageFeedback,
   onRequestFeedbackComment,
-}: Pick<
+  voiceTranscriptHeld = false,
+}: Omit<
   ConversationProps,
-  | 'teamId'
-  | 'currentUrl'
-  | 'onLoadEarlier'
-  | 'activePlanCanAct'
-  | 'onOpenNuphosLink'
-  | 'onOpenAgentSettings'
-  | 'onEditMessage'
-  | 'onMessageFeedback'
+  'sidebar' | 'composer' | 'visible' | 'onDockToSidebar' | 'callActive'
 > & {
-  tab: Tab
   lastMsg: Message | undefined
   now: number
   sendingFeedback?: boolean
@@ -166,7 +160,7 @@ function MessageList({
           )}
         </div>
       )}
-      {messages.length === 0 ? (
+      {messages.length === 0 && !voiceTranscriptHeld ? (
         <div className="flex min-h-[30vh] items-end">
           <AgentHomeAnimation />
         </div>
@@ -246,6 +240,7 @@ function MessageList({
           onOpenNuphosLink={onOpenNuphosLink}
         />
       ))}
+      {voiceTranscriptHeld && <VoiceTranscriptNotice />}
       <OpenQuestionCards tab={tab} now={now} />
       {tab.movingTo && <MovingSessionLine label={tab.movingTo} />}
       {statusLabel && !tab.agentSetupRequired && (
@@ -288,7 +283,10 @@ export function ConversationMessageList(props: Parameters<typeof MessageList>[0]
   )
 
   return (
-    <DecisionCardsProvider messages={props.tab.messages} waiting={props.tab.waitingAnswers}>
+    <DecisionCardsProvider
+      messages={props.allMessages ?? props.tab.messages}
+      waiting={props.tab.waitingAnswers}
+    >
       <CardConversationContext.Provider value={conversation}>
         <MessageList {...props} />
       </CardConversationContext.Provider>

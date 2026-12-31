@@ -6,14 +6,14 @@ import { errorHandler } from '@/lib/errors'
 import { loginRole } from './runtime-login'
 
 import type { NuphosTeamRole } from '@/lib/identity/types'
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 function app(userId: string, teamRole: NuphosTeamRole) {
   const teamScoped = new Hono<{ Variables: TeamAuthVariables }>()
 
   teamScoped.use('*', async (c, next) => {
     c.set('userId', userId)
-    c.set('teamId', 't1')
+    c.set('teamId', 't1' as VerifiedTeamId)
     c.set('teamRole', teamRole)
     await next()
   })

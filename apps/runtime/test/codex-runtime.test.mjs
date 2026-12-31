@@ -96,6 +96,16 @@ test('Codex keeps an existing plugin default and still disables the Browser plug
   })
 })
 
+test('a Nuphos session has no sleep tool, and keeps the other Codex features', () => {
+  const { features } = nuphosCodexSessionConfig(
+    { features: { sample: true, sleep_tool: true } },
+    { 'ai.nuphos/codex': {} },
+    runtimeEnv,
+  )
+
+  assert.deepEqual(features, { sample: true, sleep_tool: false })
+})
+
 test('a Nuphos session gives the skills catalog the whole budget Codex allows', () => {
   const result = nuphosCodexSessionConfig(
     { skills: { include_instructions: false } },
@@ -142,6 +152,8 @@ test('Codex shell keeps the Windows system variables', () => {
     SystemDrive: 'C:',
     ComSpec: 'C:\\Windows\\system32\\cmd.exe',
     PATHEXT: '.COM;.EXE;.BAT;.CMD',
+    TEMP: 'C:\\Users\\me\\AppData\\Local\\Temp',
+    TMP: 'C:\\Users\\me\\AppData\\Local\\Temp',
   }
   const env = nuphosCodexSessionConfig(
     {},

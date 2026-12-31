@@ -46,13 +46,13 @@ struct ChatComposerBar<Controls: View>: View {
     /// Counts sends; each one taps the phone once.
     @State private var sends = 0
     @State private var photoItems: [PhotosPickerItem] = []
-    @State private var dictation: VoiceDictation?
-    @State private var transcription: Task<Void, Never>?
-    @State private var dictationError: String?
-    /// The team has no subscription for voice input.
-    @State private var needsSubscription = false
+    @State private var voice = VoiceInput()
     /// The `@Title`s picked into the draft, and the links they are sent as.
     @State private var mentionLinks: [String: URL] = [:]
+    /// The people picked into the draft, in order; one deleted from the text is not sent.
+    @State private var mentionPeople: [ComposerMention] = []
+    /// A mention row's height, at the reader's text size.
+    @ScaledMetric(relativeTo: .subheadline) private var mentionRowHeight: CGFloat = 36
     /// The field's height, animated toward the hidden text's.
     @State private var fieldHeight: CGFloat?
     #if canImport(UIKit)
@@ -78,9 +78,13 @@ struct ChatComposerBar<Controls: View>: View {
     private var expanded: Bool { focused || hasPayload }
     private var hasControls: Bool { Controls.self != EmptyView.self }
     private var mentionQuery: String? { mentions == nil ? nil : SessionMention.query(in: text) }
-    /// Nothing until the sessions are listed, so the list never opens part-filled.
+    private var mentionMembers: [TeamMember] {
+        guard let query = mentionQuery, mentions?.sessions != nil, let people = mentions?.people else { return [] }
+        return SessionMention.people(people, matching: query)
+    }
+    /// Nothing until the people and sessions are listed, so the list never opens part-filled.
     private var mentionResults: [any MentionTarget] {
-        guard let query = mentionQuery, let sessions = mentions?.sessions else { return [] }
+        guard let query = mentionQuery, mentions?.people != nil, let sessions = mentions?.sessions else { return [] }
         return SessionMention.sessions(sessions, matching: query)
     }
     private var mentionDevices: [CredentialCatalog.Item] {
@@ -101,18 +105,33 @@ struct ChatComposerBar<Controls: View>: View {
             // would close the sheet the user is typing in.
             if hasControls {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) { controls() }
+                    HStack(spacing: 6) { controls() }
                         .padding(.horizontal, 12)
                 }
+                // A soft edge on the right marks that the row scrolls instead
+                // of cutting the last chip off hard.
+                .mask(
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 12)
+                    }
+                )
                 .frame(height: expanded ? nil : 0)
                 .opacity(expanded ? 1 : 0)
                 .allowsHitTesting(expanded)
                 .accessibilityHidden(!expanded)
             }
 
-            if expanded, !mentionResults.isEmpty || !mentionDevices.isEmpty {
-                mentionList
-                    .transition(.opacity)
+            if expanded, mentionCount > 0 {
+                // Scrolls when it is taller than the room under the header, as at a large text size.
+                ViewThatFits(in: .vertical) {
+                    mentionList
+                    ScrollView { mentionList }
+                }
+                // With a chat's people in it the list can be longer than a Task's, so past six rows it always scrolls.
+                .frame(maxHeight: !mentionMembers.isEmpty && mentionCount > 6 ? mentionRowHeight * 5.5 : nil)
+                .transition(.opacity)
             }
 
             HStack(spacing: 8) {
@@ -165,18 +184,21 @@ struct ChatComposerBar<Controls: View>: View {
         .onTapGesture { if dictation == nil { focused = true } }
         .gesture(pullDown)
         .accessibilityAction(.escape) { focused = false }
+        // Keep high-contrast media from bleeding through the draft as it scrolls
+        // under the glass. Leave a faint tint from the transcript.
+        .background(Theme.chatCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .glass(interactive: true, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .animation(.snappy(duration: 0.28), value: expanded)
         .animation(.snappy(duration: 0.25), value: attachments)
         .animation(.easeOut(duration: 0.15), value: isStreaming)
         .animation(.snappy(duration: 0.25), value: dictation == nil)
-        .animation(.snappy(duration: 0.25), value: mentionResults.map(\.sessionId))
+        .animation(.snappy(duration: 0.25), value: mentionMembers.map(\.id) + mentionResults.map(\.sessionId))
         // Listed as the composer appears and again on each focus, so a failed listing is retried
         // and new Bots and Tasks show up before the next `@`.
         .task(id: "\(mentions?.teamId ?? "")|\(focused)") {
-            if focused || mentions?.sessions == nil { await mentions?.refresh() }
+            if focused || mentions?.sessions == nil || mentions?.people == nil { await mentions?.refresh() }
         }
-        .onDisappear(perform: cancelDictation)
+        .onDisappear(perform: voice.cancel)
         .sensoryFeedback(.impact(weight: .light), trigger: sends)
         .onChange(of: focused) { _, focused in if focused { ownsKeyboard = true } }
         #if canImport(UIKit)
@@ -332,21 +354,30 @@ struct ChatComposerBar<Controls: View>: View {
             guard requested, let submission = editRequest.wrappedValue else { return }
             text = [submission.text, text].filter { !$0.isEmpty }.joined(separator: "\n\n")
             attachments.insert(contentsOf: submission.attachments, at: 0)
+            mentionPeople.insert(contentsOf: submission.mentions, at: 0)
             editRequest.wrappedValue = nil
             focused = true
         }
-        .alert("Voice input failed", isPresented: Binding(get: { dictationError != nil }, set: { if !$0 { dictationError = nil } })) {
-            Button("OK", role: .cancel) { dictationError = nil }
-        } message: {
-            Text(dictationError ?? "")
-        }
-        .subscriptionPaywall(isPresented: $needsSubscription, teamId: voiceTeamId ?? "")
+        .voiceInputFailures(voice, teamId: voiceTeamId)
     }
 
     // MARK: Mentions
 
+    private var mentionCount: Int { mentionMembers.count + mentionDevices.count + mentionResults.count }
+
     private var mentionList: some View {
         VStack(alignment: .leading, spacing: 0) {
+            ForEach(mentionMembers) { person in
+                let name = person.name.isEmpty ? person.email : person.name
+                mentionRow(title: name, detail: name == person.email ? nil : person.email) {
+                    mentionPeople = mentionedPeople + [ComposerMention(id: person.id, name: name)]
+                    // Sent as the name, dropping a link an earlier pick gave it.
+                    mentionLinks["@" + name] = nil
+                    text = SessionMention.insert("@" + name, into: text)
+                } icon: {
+                    AvatarView(user: person.asUser, size: 20)
+                }
+            }
             ForEach(mentionDevices) { device in
                 mentionRow(title: device.label) {
                     text = SessionMention.insert("@" + device.label, into: text)
@@ -359,14 +390,14 @@ struct ChatComposerBar<Controls: View>: View {
             }
             ForEach(mentionResults, id: \.sessionId) { conversation in
                 // A Bot wears its face, a Task its runtime mark, as everywhere else.
-                mentionRow(title: conversation.displayTitle) { pickMention(conversation) } icon: {
+                mentionRow(title: conversation.displayTitle, detail: conversation.agentRuntime.map { RuntimeInstance.Provider.name($0) }) { pickMention(conversation) } icon: {
                     AgentAvatar(agentId: conversation.sessionId, runtime: conversation.agentRuntime, size: 20)
                 }
             }
         }
     }
 
-    private func mentionRow<Icon: View>(title: String, action: @escaping () -> Void,
+    private func mentionRow<Icon: View>(title: String, detail: String? = nil, action: @escaping () -> Void,
                                         @ViewBuilder icon: () -> Icon) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
@@ -376,12 +407,26 @@ struct ChatComposerBar<Controls: View>: View {
                     .foregroundStyle(Theme.heading)
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                if let detail {
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(detail ?? "")
+    }
+
+    /// The people the draft mentions as it stands.
+    private var mentionedPeople: [ComposerMention] {
+        let bots = (mentions?.sessions ?? []).filter { mentions?.chatAgentIds.contains($0.sessionId) == true }.map(\.title)
+        return SessionMention.mentioned(in: text, picked: mentionPeople, others: mentionLinks.keys.map { String($0.dropFirst()) } + bots)
     }
 
     private func pickMention(_ conversation: any MentionTarget) {
@@ -390,137 +435,38 @@ struct ChatComposerBar<Controls: View>: View {
         guard link != nil || source.chatAgentIds.contains(conversation.sessionId) else { return }
         let name = "@" + (conversation.title.isEmpty ? conversation.sessionId : conversation.title)
         // The chat's own agent goes as the name, dropping a link an earlier pick gave it.
+        mentionPeople = mentionedPeople
         mentionLinks[name] = link
         text = SessionMention.insert(name, into: text)
     }
 
     // MARK: Voice input
 
-    /// iOS only: the macOS build has no microphone entitlement.
+    private var dictation: VoiceDictation? { voice.dictation }
+
     @ViewBuilder private var micButton: some View {
-        #if os(iOS)
         if voiceTeamId != nil {
-            Button(action: startDictation) {
-                LucideIcon("mic")
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Theme.body)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .hoverEffect()
-            .disabled(preparingSubmission)
-            .accessibilityLabel("Voice input")
+            VoiceInputButton(action: startDictation).disabled(preparingSubmission)
         }
-        #endif
     }
 
-    /// ✕ discards the take; ■ transcribes it into the input; ↑ transcribes
-    /// it and sends.
     private func dictationBar(_ dictation: VoiceDictation) -> some View {
-        HStack(spacing: 10) {
-            Button(action: cancelDictation) {
-                LucideIcon("x")
-                    .font(Theme.Text.secondary.weight(.bold))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Theme.heading)
-                    .background(Theme.muted.opacity(0.25), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Cancel voice input")
-
-            if dictation.phase == .recording {
-                DictationWaveform(levels: dictation.levels)
-                Text(dictation.startedAt, style: .timer)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize()
-            } else {
-                // Starting (the access check and the microphone prompt) or transcribing.
-                ProgressView().controlSize(.small)
-                if dictation.phase == .transcribing {
-                    Text("Transcribing…")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.muted)
-                }
-                Spacer(minLength: 0)
-            }
-
-            Button { finishDictation(thenSend: false) } label: {
-                LucideIcon("square")
-                    .font(Theme.Text.secondary.weight(.bold))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Theme.heading)
-                    .background(Theme.muted.opacity(0.25), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(dictation.phase != .recording)
-            .accessibilityLabel("Finish voice input")
-
-            Button { finishDictation(thenSend: true) } label: {
-                LucideIcon("arrow-up")
-                    .font(Theme.Text.secondary.weight(.bold))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(Theme.chatCanvas)
-                    .background(Theme.heading, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(dictation.phase != .recording || !canSend)
-            .accessibilityLabel("Send voice input")
-        }
-        .padding(.vertical, expanded ? 0 : 4)
+        DictationBar(dictation: dictation, canSend: canSend, onCancel: voice.cancel,
+                     onFinish: { finishDictation(thenSend: false) }, onSend: { finishDictation(thenSend: true) })
+            .padding(.vertical, expanded ? 0 : 4)
     }
 
     private func startDictation() {
-        guard dictation == nil, let token = auth.token, let teamId = voiceTeamId else { return }
+        guard dictation == nil, auth.token != nil else { return }
         focused = false
-        let take = VoiceDictation()
-        dictation = take
-        Task {
-            do {
-                // Before the microphone: a team that can't send a take never records one.
-                try await Whisper.checkAccess(token: token, teamId: teamId)
-                guard dictation === take else { return }
-                try await take.start()
-                // Cancelled while the permission prompt was up.
-                if dictation !== take { take.cancel() }
-            } catch {
-                take.cancel()
-                if dictation === take { dictation = nil }
-                show(error)
-            }
-        }
-    }
-
-    private func show(_ error: Error) {
-        if (error as? Whisper.Failure)?.needsSubscription == true {
-            needsSubscription = true
-        } else {
-            dictationError = error.localizedDescription
-        }
+        voice.start(token: auth.token, teamId: voiceTeamId)
     }
 
     private func finishDictation(thenSend: Bool) {
-        guard let take = dictation, let token = auth.token, let teamId = voiceTeamId else { return }
-        transcription = Task {
-            do {
-                let words = try await take.finish(token: token, teamId: teamId)
-                if !Task.isCancelled, !words.isEmpty {
-                    text = text.isEmpty || text.last?.isWhitespace == true ? text + words : text + " " + words
-                    if thenSend { send() }
-                }
-            } catch {
-                if !Task.isCancelled { show(error) }
-            }
-            if dictation === take { dictation = nil }
+        voice.finish(token: auth.token, teamId: voiceTeamId) { words in
+            text = VoiceInput.append(words, to: text)
+            if thenSend { send() }
         }
-    }
-
-    private func cancelDictation() {
-        transcription?.cancel()
-        transcription = nil
-        dictation?.cancel()
-        dictation = nil
     }
 
     private var attachmentStrip: some View {
@@ -668,7 +614,8 @@ struct ChatComposerBar<Controls: View>: View {
 
     private func send(keepingFocus: Bool = false) {
         guard !preparingSubmission, canSend, hasPayload, allowsAttachments || attachments.isEmpty else { return }
-        let draft = ComposerSubmission(text: SessionMention.expand(text, links: mentionLinks).trimmingCharacters(in: .whitespacesAndNewlines), attachments: attachments)
+        let draft = ComposerSubmission(text: SessionMention.expand(text, links: mentionLinks, picked: mentionPeople).trimmingCharacters(in: .whitespacesAndNewlines),
+                                       attachments: attachments, mentions: mentionedPeople)
         preparingSubmission = true
         Task {
             defer { preparingSubmission = false }
@@ -696,6 +643,7 @@ struct ChatComposerBar<Controls: View>: View {
                 guard canSend, allowsAttachments || submission.attachments.isEmpty else { return }
                 text = ""
                 mentionLinks = [:]
+                mentionPeople = []
                 attachments.removeAll { attachment in draft.attachments.contains { $0.id == attachment.id } }
                 focused = keepingFocus
                 sends += 1
@@ -720,31 +668,6 @@ extension ChatComposerBar where Controls == EmptyView {
     }
 }
 
-/// The live microphone level, newest at the trailing edge; the part not yet
-/// recorded is a dotted baseline.
-private struct DictationWaveform: View {
-    let levels: [CGFloat]
-
-    var body: some View {
-        Canvas { context, size in
-            let step: CGFloat = 4, bar: CGFloat = 2
-            let count = Int(size.width / step)
-            let recorded = levels.suffix(count)
-            let blank = count - recorded.count
-            for index in 0..<count {
-                let level = index < blank ? 0 : recorded[recorded.startIndex + index - blank]
-                let height = max(bar, level * size.height)
-                let rect = CGRect(x: CGFloat(index) * step, y: (size.height - height) / 2, width: bar, height: height)
-                context.fill(Path(roundedRect: rect, cornerRadius: bar / 2),
-                             with: .color(index < blank ? Theme.muted.opacity(0.5) : Theme.heading))
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 24)
-        .accessibilityHidden(true)
-    }
-}
-
 /// A small pill control for the composer's top row.
 struct ComposerChip: View {
     var systemImage: String? = nil
@@ -766,10 +689,12 @@ struct ComposerChip: View {
                 LucideIcon("chevron-down").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
             }
         }
-        .foregroundStyle(isActive ? Theme.heading : Theme.body)
-        .padding(.horizontal, 10)
+        .foregroundStyle(Theme.heading)
+        .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(Theme.bubble.opacity(isActive ? 1 : 0.7), in: Capsule())
+        // Tinted from the text colour, so it stands out from the glass in light and dark alike.
+        .background(Theme.heading.opacity(isActive ? 0.14 : 0.10), in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.heading.opacity(0.12), lineWidth: 0.5))
     }
 }
 

@@ -2,6 +2,12 @@ import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch } from '@/lib/net/safe-outbound'
 
 import {
+  attemptOutcome,
+  discoveryFailure,
+  markUnusable,
+  urlForLog,
+} from './oauth21-discovery-attempts'
+import {
   assertSafeAuthorizeUrl,
   assertSafeOAuthUrl,
   fetchOAuthJson,
@@ -9,6 +15,7 @@ import {
   OAuth21UpstreamError,
 } from './oauth21-http'
 
+import type { DiscoveryAttempt } from './oauth21-discovery-attempts'
 import type { OAuth21Fetch } from './oauth21-http'
 
 export {
@@ -24,6 +31,7 @@ export type OAuth21DiscoveredMetadata = {
   authorizationEndpoint: string
   tokenEndpoint: string
   registrationEndpoint?: string
+  clientIdMetadataDocumentSupported?: boolean
   revocationEndpoint?: string
   tokenEndpointAuthMethods?: string[]
   scopesSupported?: string[]
@@ -38,15 +46,23 @@ function trimTrailingSlash(value: string): string {
   return value.slice(0, end)
 }
 
-async function tryFetchJson<T>(url: string, fetchFn: OAuth21Fetch): Promise<T | null> {
+async function tryFetchJson<T>(
+  url: string,
+  fetchFn: OAuth21Fetch,
+  attempts: DiscoveryAttempt[],
+): Promise<T | null> {
   try {
     assertSafeOAuthUrl(url, 'OAuth metadata URL')
 
-    return await fetchOAuthJson<T>(
+    const json = await fetchOAuthJson<T>(
       url,
       { method: 'GET', headers: { Accept: 'application/json' } },
       fetchFn,
     )
+
+    attempts.push({ url: urlForLog(url), outcome: 'ok' })
+
+    return json
   } catch (error) {
     if (
       error instanceof AppError &&
@@ -54,6 +70,7 @@ async function tryFetchJson<T>(url: string, fetchFn: OAuth21Fetch): Promise<T | 
     ) {
       throw error
     }
+    attempts.push({ url: urlForLog(url), outcome: attemptOutcome(error, url) })
 
     return null
   }
@@ -116,6 +133,7 @@ function parseProtectedResourceMeta(
 async function discoverProtectedResource(
   mcpUrl: URL,
   fetchFn: OAuth21Fetch,
+  attempts: DiscoveryAttempt[],
 ): Promise<{ issuer?: string; resource?: string; scopesSupported?: string[] }> {
   const candidates: string[] = []
   const cleanPath = trimTrailingSlash(mcpUrl.pathname)
@@ -126,11 +144,12 @@ async function discoverProtectedResource(
   candidates.push(`${mcpUrl.origin}/.well-known/oauth-protected-resource`)
   for (const candidate of candidates) {
     const parsed = parseProtectedResourceMeta(
-      await tryFetchJson<ProtectedResourceMetadata>(candidate, fetchFn),
+      await tryFetchJson<ProtectedResourceMetadata>(candidate, fetchFn, attempts),
       mcpUrl,
     )
 
     if (parsed) return parsed
+    markUnusable(attempts, 'no authorization_servers')
   }
   try {
     const probe = await fetchFn(mcpUrl.toString(), {
@@ -146,11 +165,12 @@ async function discoverProtectedResource(
 
     if (headerUrl) {
       const parsed = parseProtectedResourceMeta(
-        await tryFetchJson<ProtectedResourceMetadata>(headerUrl, fetchFn),
+        await tryFetchJson<ProtectedResourceMetadata>(headerUrl, fetchFn, attempts),
         mcpUrl,
       )
 
       if (parsed) return parsed
+      markUnusable(attempts, 'no authorization_servers')
     }
   } catch (error) {
     if (error instanceof OutboundBlockedError) {
@@ -166,6 +186,7 @@ type AuthServerMetadata = {
   authorization_endpoint?: unknown
   token_endpoint?: unknown
   registration_endpoint?: unknown
+  client_id_metadata_document_supported?: unknown
   revocation_endpoint?: unknown
   code_challenge_methods_supported?: unknown
   token_endpoint_auth_methods_supported?: unknown
@@ -194,17 +215,15 @@ function validateAuthServerMeta(
   raw: AuthServerMetadata | null,
   issuerUrl: URL,
   protectedResource: { resource?: string; scopesSupported?: string[] },
+  mcpUrl: URL,
+  attempts: DiscoveryAttempt[],
 ): OAuth21DiscoveredMetadata {
   if (
     !raw ||
     typeof raw.authorization_endpoint !== 'string' ||
     typeof raw.token_endpoint !== 'string'
   ) {
-    throw new AppError(
-      502,
-      'oauth_discovery_failed',
-      'Could not discover OAuth 2.1 authorization metadata for this MCP server.',
-    )
+    throw discoveryFailure(mcpUrl, attempts)
   }
   assertSafeAuthorizeUrl(raw.authorization_endpoint)
   assertSafeOAuthUrl(raw.token_endpoint, 'Token endpoint')
@@ -237,6 +256,8 @@ function validateAuthServerMeta(
     tokenEndpoint: raw.token_endpoint,
     registrationEndpoint:
       typeof raw.registration_endpoint === 'string' ? raw.registration_endpoint : undefined,
+    clientIdMetadataDocumentSupported:
+      raw.client_id_metadata_document_supported === true || undefined,
     revocationEndpoint:
       typeof raw.revocation_endpoint === 'string' ? raw.revocation_endpoint : undefined,
     tokenEndpointAuthMethods: Array.isArray(raw.token_endpoint_auth_methods_supported)
@@ -257,14 +278,16 @@ export async function discoverOAuth21Metadata(
   fetchFn: OAuth21Fetch = pinnedFetch,
 ): Promise<OAuth21DiscoveredMetadata> {
   const mcpUrl = assertSafeOAuthUrl(mcpUrlRaw, 'MCP server URL')
-  const protectedResource = await discoverProtectedResource(mcpUrl, fetchFn)
+  const attempts: DiscoveryAttempt[] = []
+  const protectedResource = await discoverProtectedResource(mcpUrl, fetchFn, attempts)
   const issuerUrl = new URL(protectedResource.issuer ?? mcpUrl.origin)
   let raw: AuthServerMetadata | null = null
 
   for (const url of authServerMetadataUrls(issuerUrl)) {
-    raw = await tryFetchJson<AuthServerMetadata>(url, fetchFn)
+    raw = await tryFetchJson<AuthServerMetadata>(url, fetchFn, attempts)
     if (raw?.authorization_endpoint && raw.token_endpoint) break
+    markUnusable(attempts, 'missing authorization_endpoint or token_endpoint')
   }
 
-  return validateAuthServerMeta(raw, issuerUrl, protectedResource)
+  return validateAuthServerMeta(raw, issuerUrl, protectedResource, mcpUrl, attempts)
 }

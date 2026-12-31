@@ -1,6 +1,6 @@
 ---
-title: "A Bot is not responding"
-description: "Find out why a Bot stays quiet from its status tag, then work through nine checks to get it answering again."
+title: 'A Bot is not responding'
+description: 'Find out why a Bot stays quiet from its status tag, then work through nine checks to get it answering again.'
 ---
 
 This page helps you find out why a Bot does not answer, and what you or its
@@ -34,26 +34,26 @@ Bots read the posts they missed once their computer is back.
 Each Bot in a Group Chat's member list shows a colored dot and a status tag.
 The tag tells you where to look.
 
-| Tag | Color | What it means | Who can fix it |
-|---|---|---|---|
-| **Online** | Green | The Bot can answer now. | — |
-| **Busy** | Green | The Bot is working. It reads your message during or right after its current work. | — |
-| **Needs sign-in** | Orange | The runtime on the owner's computer is signed out. | The owner signs in again. |
-| **Out of usage** | Orange | The runtime used up its plan's usage. Messages wait until the usage resets. | The owner waits for the reset or sets a fallback. |
-| **Offline** | Red | Nuphos can't reach the computer. It is off, asleep, offline, or restarting for an update. | The owner wakes or reconnects the computer. |
-| **Unavailable** | Red | The owner left the team, or the runtime the Bot uses was removed. | The owner, or a new Bot. |
+| Tag               | Color  | What it means                                                                                                                 | Who can fix it                                    |
+| ----------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Online**        | Green  | The Bot can answer now.                                                                                                       | —                                                 |
+| **Busy**          | Green  | The Bot is working. It reads your message during or right after its current work.                                             | —                                                 |
+| **Needs sign-in** | Orange | The runtime on the owner's computer is signed out.                                                                            | The owner signs in again.                         |
+| **Out of usage**  | Red    | The runtime used up its plan's usage. Messages wait until the usage resets. A limit that never resets fails the turn instead. | The owner waits for the reset or sets a fallback. |
+| **Offline**       | Red    | Nuphos can't reach the computer. It is off, asleep, offline, or restarting for an update.                                     | The owner wakes or reconnects the computer.       |
+| **Unavailable**   | Red    | The owner left the team, or the runtime the Bot uses was removed.                                                             | The owner, or a new Bot.                          |
 
 {/* shot: bot-presence-online — A Bot in a member list tagged Online with a green dot */}
 
 {/* shot: bot-presence-needs-sign-in — A Bot in a member list tagged Needs sign-in with an orange dot */}
 
-{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with a red dot */}
 
 {/* shot: bot-presence-unavailable — A Bot in a member list tagged Unavailable with a red dot */}
 
 <Note>
-  If the Bot belongs to a teammate, you can't fix its computer or runtime from
-  your side. Send the owner a message with the tag you see.
+  If the Bot belongs to a teammate, you can't fix its computer or runtime from your side. Send the
+  owner a message with the tag you see.
 </Note>
 
 ## Nine checks, in order
@@ -80,6 +80,7 @@ Work through these from the top. Stop at the first one that matches.
       <img className="block dark:hidden" src="/images/shots/bot-offline-light.avif" alt="The direct chat composer for Laptop helper with a red banner reading Ada's MacBook is offline. and a Retry button" />
       <img className="hidden dark:block" src="/images/shots/bot-offline-dark.avif" alt="The direct chat composer for Laptop helper with a red banner reading Ada's MacBook is offline. and a Retry button" />
     </Frame>
+
   </Step>
   <Step title="A computer from Nuphos is paused or over the vCPU limit">
     If the Bot runs on a computer from Nuphos, a paused one is fine: it resumes
@@ -91,6 +92,7 @@ Work through these from the top. Stop at the first one that matches.
 
     1. Pause or delete another running computer, or
     2. Move to a larger plan. See [Plans & billing](/billing).
+
   </Step>
   <Step title="Needs sign-in: sign the runtime in again">
     The tag says **Needs sign-in**. The runtime's sign-in ran out or was
@@ -100,15 +102,21 @@ Work through these from the top. Stop at the first one that matches.
     1. The owner opens **Settings** → **Computers**.
     2. They find the runtime on its computer's card.
     3. They choose **Sign in** and finish the sign-in in the browser.
+
   </Step>
   <Step title="Out of usage: wait or set a fallback">
     The tag says **Out of usage**. The runtime used up its plan's usage, and
     no other runtime takes over. Messages wait, and they run when the usage
     resets. Nuphos shows how long that takes.
 
+    Some limits never reset, such as a used-up free credit or an API key over its
+    total limit. Messages do not wait then. Add credits or raise the limit, then
+    send the message again.
+
     To keep working now, the owner sets a **Fallback** runtime on the
     runtime's card in **Settings** → **Computers**. See
     [When a runtime runs out](/runtimes/overview#when-a-runtime-runs-out).
+
   </Step>
   <Step title="Unavailable: the owner left, or the runtime is gone">
     The tag says **Unavailable**. One of these happened:
@@ -117,6 +125,7 @@ Work through these from the top. Stop at the first one that matches.
       the team to add their own Bot to the chat.
     - The runtime the Bot uses was removed. The owner picks another runtime
       for the Bot.
+
   </Step>
   <Step title="The Bot was made private again">
     A Bot is private by default, and only its owner can make it public. When
@@ -127,6 +136,7 @@ Work through these from the top. Stop at the first one that matches.
 
     If the Bot vanished from your chat, ask the owner to make it public
     again. See [Sharing and visibility](/team/sharing-and-visibility).
+
   </Step>
   <Step title="Several Bots in one Group Chat">
     With several Bots in a Group Chat, each Bot decides whether a post is for
@@ -137,14 +147,16 @@ Work through these from the top. Stop at the first one that matches.
     2. If the chat was created in Nuphos (which has no Lead setting), say in
        the chat which Bot should handle general questions, or @mention it.
        See [Group chats](/team/group-chats).
+
   </Step>
   <Step title="The Bot is waiting for its owner">
     Some actions need the owner's OK first. The Bot then shows
     **Needs your input** and waits. The question sits in its owner's
     [Inbox](/use/inbox) as a card.
 
-    Ask the owner to answer the card. Risky actions always wait for an
+    Ask the owner to answer the card. Outside Full Access, risky actions always wait for an
     answer — see [Approvals](/use/approvals).
+
   </Step>
 </Steps>
 
@@ -157,18 +169,23 @@ When a Bot's last reply failed, a yellow banner above the message box in the
 Bot's own chat says why, in a few words. The provider's full error stays in the
 logs, so no keys or addresses show in the chat.
 
-| The banner says | What to do |
-|---|---|
-| **The conversation is too long for the model** | Start a new conversation, or switch to a model with a larger context. |
-| **The model isn't available** | The owner picks another model, or checks the endpoint's model list. |
-| **The runtime couldn't start** | The owner reinstalls the runtime on its computer, or switches the Bot to another runtime. |
-| **Couldn't reach the model provider** | The owner checks the computer's network, proxy or VPN. |
-| **Usage limit reached** | The owner waits for the usage to reset, adds credits, or switches runtime. |
-| **The API key or sign-in was rejected** | The owner signs the runtime in again, or fixes its API key. |
-| **Something went wrong** | Send the message again. If it keeps failing, the owner switches runtime. |
+| The banner says                                         | What to do                                                                                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The conversation is too long for the model**          | The owner switches the Bot to another runtime, which starts a new session with only the recent messages, or picks a model with a larger context.                    |
+| **The model isn't available**                           | The owner picks another model, or checks the endpoint's model list.                                                                                                 |
+| **The runtime couldn't start**                          | The owner reinstalls the runtime on its computer, or switches the Bot to another runtime.                                                                           |
+| **Couldn't reach the model provider**                   | The owner checks the computer's network, proxy, VPN or API base URL, or switches computers.                                                                                                              |
+| **Codex couldn't check the ChatGPT account**            | Nuphos already tries once more if the turn had not run anything. Resend your message. If it keeps failing, the owner checks the computer's network, proxy or VPN, and whether Codex works there on its own.                          |
+| **Usage limit reached**                                 | The owner waits for the usage to reset, adds credits, or switches runtime.                                                                                          |
+| **The API key or sign-in was rejected**                 | The owner signs the runtime in again, or fixes its API key.                                                                                                         |
+| **The Claude plan has ended or has a payment past due** | The owner renews the plan at the link in the message, signs in with another account, or switches runtime. Signing in again with the same account does not renew it. |
+| **Something went wrong**                                | Send the message again. If it keeps failing, the owner switches runtime.                                                                                            |
 
-If you own the Bot, the banner's **Switch runtime** button opens its details,
-where you pick another runtime. The banner goes away once the Bot replies again.
+If you own the Bot, the banner's **Switch runtime** button lists your
+runtimes, so you can pick another one right there. With no other runtime it can move to
+(for example, the others are offline or signed out), the button reads
+**Manage computers and runtimes** and opens those settings. The banner goes
+away once the Bot replies again.
 
 The banner doesn't say which runtime failed. A Bot can run on a computer that a
 teammate shared, where the runtime uses that computer's sign-ins. See
@@ -176,12 +193,11 @@ teammate shared, where the runtime uses that computer's sign-ins. See
 So before you debug the sign-in, proxy or API key on your own computer, check
 which runtime the Bot uses:
 
-1. Select **Switch runtime** on the banner, or select the Bot's name at the top
-   of its chat to open **Bot details**.
+1. Select the Bot's name at the top of its chat to open **Bot details**.
 2. Look under **Runtime** to see which runtime the Bot uses.
-3. Switch the Bot to another runtime there, or ask the people who manage that
-   runtime to sign it in again: the computer's owner or anyone with **Manage**
-   access, or an Admin for a hosted or external team runtime.
+3. Switch the Bot to another runtime there, or ask someone who can sign that
+   runtime in again: the computer's owner or anyone it is shared with, or an
+   Admin for a hosted or external team runtime.
 
 ## Still stuck?
 

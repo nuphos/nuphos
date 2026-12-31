@@ -2,10 +2,13 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as channelChat from '@/lib/agent/channel-chat'
+import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import * as entityRefs from '@/lib/agent/entity-refs'
 import * as externalChat from '@/lib/agent/channel-external-post'
 import * as transfers from '@/lib/file-transfer/service'
+import * as observability from '@/lib/observability'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
+import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -518,8 +521,39 @@ test('a teammate’s public Bot can be brought into a chat, a private one cannot
   })
 })
 
-async function openChat(input: Record<string, unknown>) {
-  const result = await tools('agent-a').channel_create?.({ label: 'x', name: 'Chat', ...input })
+test('asking the same teammate’s Bot again returns the one Bot DM (#7440)', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  const open = async () =>
+    (
+      content(
+        await tools('agent-a').channel_create?.({
+          label: 'x',
+          name: 'Hi',
+          agents: ['alice-public'],
+        }),
+      ) as { channelId: string }
+    ).channelId
+  const first = await open()
+
+  expect(await open()).toBe(first)
+  expect(
+    (await agentConversations().find({ kind: 'channel', botToBot: true }).toArray()).map(
+      (chat) => chat.sessionId,
+    ),
+  ).toEqual([first])
+  // A chat from before the marker, which no person spoke in, is the pair's one too.
+  await agentConversations().updateOne({ sessionId: first }, { $unset: { botToBot: '' } })
+  expect(await open()).toBe(first)
+  expect((await agentConversations().findOne({ sessionId: first }))?.botToBot).toBe(true)
+  // Two calls at once reach the same chat.
+  await agentConversations().deleteOne({ sessionId: first })
+  const both = await Promise.all([open(), open()])
+
+  expect(both[0]).toBe(both[1])
+})
+
+async function openChat(input: Record<string, unknown>, asking = 'agent-a') {
+  const result = await tools(asking).channel_create?.({ label: 'x', name: 'Chat', ...input })
 
   if ((result as { isError?: boolean }).isError) throw new Error(JSON.stringify(result))
 
@@ -542,8 +576,22 @@ test('a chat with a teammate’s Bot and a person is a group', async () => {
   })
 })
 
-test('a chat with only the owner’s own Bot stays a group', async () => {
-  expect(await openChat({ agents: ['agent-b'] })).toMatchObject({ group: true })
+test('the owner’s own two Bots have one Bot DM too, whichever asks (#7440)', async () => {
+  const open = async (asking: string, asked: string) =>
+    (await openChat({ agents: [asked] }, asking)) as { sessionId: string }
+
+  const first = await open('agent-a', 'agent-b')
+
+  expect(first).toMatchObject({ botToBot: true })
+  expect(first).not.toHaveProperty('group')
+  expect((await open('agent-b', 'agent-a')).sessionId).toBe(first.sessionId)
+  expect((await open('agent-a', 'agent-b')).sessionId).toBe(first.sessionId)
+})
+
+test('an own Bot with another Bot and a teammate stays a group', async () => {
+  await seed('agent-c', { avatar: '03-ada' })
+
+  expect(await openChat({ agents: ['agent-b', 'agent-c'] })).toMatchObject({ group: true })
 })
 
 test('channel_invite adds teammates and public Bots to a chat the agent is in', async () => {
@@ -587,7 +635,7 @@ async function steered(act: () => unknown) {
     async (conversation, { text }) => {
       steers.push({ sessionId: conversation.sessionId, text })
 
-      return text
+      return { text }
     },
   )
 
@@ -597,6 +645,48 @@ async function steered(act: () => unknown) {
     steer.mockRestore()
   }
 }
+
+test('a turn that cannot take a membership notice is not logged as an error', async () => {
+  await seed('alice-public', { userId: 'alice' })
+  let failure: Error = new AppError(409, 'runtime_steering_unavailable', 'No running turn')
+  const steer = spyOn(executionState, 'steerConversationRuntime').mockImplementation(async () => {
+    throw failure
+  })
+  const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+  const tell = () =>
+    steerMembershipNotice('alice-public', 'team', { sessionId: CHANNEL, external: undefined }, true)
+
+  try {
+    await tell()
+    expect(steer).toHaveBeenCalledTimes(1)
+    expect(logged).not.toHaveBeenCalled()
+
+    failure = new Error('Conversation runtime changed')
+    await tell()
+    expect(logged).toHaveBeenCalledTimes(1)
+  } finally {
+    steer.mockRestore()
+    logged.mockRestore()
+  }
+})
+
+test('a Bot with no runtime session yet is not logged as an error', async () => {
+  // Its turn is running, but has not attached a runtime to the conversation.
+  await seed('alice-public', { userId: 'alice' })
+  const logged = spyOn(observability, 'logError').mockImplementation(() => {})
+
+  try {
+    await steerMembershipNotice(
+      'alice-public',
+      'team',
+      { sessionId: CHANNEL, external: undefined },
+      true,
+    )
+    expect(logged).not.toHaveBeenCalled()
+  } finally {
+    logged.mockRestore()
+  }
+})
 
 test('channel_invite tells a running Bot it joined, and no one already there', async () => {
   await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
@@ -715,6 +805,20 @@ test('an agent invites no one to a chat its owner is not in', async () => {
   expect((await agentConversations().findOne({ sessionId: ALICE_DM }))?.agentSessionIds).toEqual([
     'agent-a',
   ])
+})
+
+test('channel_invite refuses a Slack or Telegram chat', async () => {
+  await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
+  expect(
+    await tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: CHANNEL_SLACK,
+      people: ['bob'],
+    }),
+  ).toMatchObject({ isError: true })
+  expect(
+    (await agentConversations().findOne({ sessionId: CHANNEL_SLACK }))?.participantIds,
+  ).toBeUndefined()
 })
 
 test('channel_invite refuses a 1-on-1 Bot chat and points to channel_create (#7239)', async () => {
@@ -1151,5 +1255,56 @@ test('a post the Bot can no longer make fails and withdraws its card', async () 
     expect(self?.inputRequests ?? []).toHaveLength(0)
   } finally {
     postAs.mockRestore()
+  }
+})
+
+// A Bot woken in a chat replies with channel_post; looking it up first is a silent round trip.
+// A conversation in no chat keeps it deferred, out of its context.
+test('only channel_post is loaded up front in Claude Code, and only in a chat', () => {
+  const alwaysLoaded = (inChat: boolean) =>
+    channelToolModule(inChat)
+      .definitions.map(
+        (definition) => definition as { name: string; _meta?: Record<string, unknown> },
+      )
+      .filter((definition) => definition._meta?.['anthropic/alwaysLoad'] === true)
+      .map((definition) => definition.name)
+
+  expect(alwaysLoaded(true)).toEqual(['channel_post'])
+  expect(alwaysLoaded(false)).toEqual([])
+})
+
+test('a refusal logs who called, for which channel, and which check failed', async () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => null)
+  const unknown = '00000000-0000-4000-8000-000000000003'
+  const logged = () =>
+    warn.mock.calls
+      .map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)
+      .filter(({ event }) => event === 'agent.channel.refused')
+  const expected = (reason: string, channel: string, session = 'agent-a', member = session) => ({
+    reason,
+    session_id: session,
+    member_session_id: member,
+    team_id: 'team',
+    channel_id: channel,
+  })
+
+  try {
+    await seed('task-b', { parentSessionId: 'agent-b' })
+    await seed('agent-c', { avatar: '07-ada' })
+    await tools('agent-a').channel_read?.({ label: 'x', channelId: unknown })
+    await tools('agent-c').channel_read?.({ label: 'x', channelId: CHANNEL })
+    await tools('task-b').channel_post?.({ label: 'x', channelId: unknown, text: 'Secret words' })
+    await agentConversations().updateOne({ sessionId: CHANNEL }, { $set: { teamId: 'other' } })
+    await tools('agent-a').channel_read?.({ label: 'x', channelId: CHANNEL })
+
+    expect(logged()).toMatchObject([
+      expected('unknown_channel', unknown),
+      expected('non_member', CHANNEL, 'agent-c'),
+      expected('unknown_channel', unknown, 'task-b', 'agent-b'),
+      expected('team_mismatch', CHANNEL),
+    ])
+    expect(JSON.stringify(logged())).not.toContain('Secret words')
+  } finally {
+    warn.mockRestore()
   }
 })

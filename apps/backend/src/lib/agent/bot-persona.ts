@@ -1,3 +1,5 @@
+import { BOT_INSTRUCTIONS_LIMIT } from './bot-instructions'
+
 /** The voices a Bot's owner can pick, when creating it or later in its settings (#7038). */
 export const BOT_PERSONAS = ['gentle', 'professional', 'concise', 'coach', 'cheeky'] as const
 export type BotPersona = (typeof BOT_PERSONAS)[number]
@@ -179,6 +181,14 @@ export function rewriteBotPersona(instructions: string, persona: BotPersona) {
   const base = instructions.trimEnd()
 
   return base ? `${base}\n\n${section}` : section
+}
+
+/** What switching to `persona` leaves: the new instructions, their length and how far past the limit that is (0 fits). */
+export function botPersonaFit(instructions: string, persona: BotPersona) {
+  const rewritten = rewriteBotPersona(instructions, persona)
+  const length = rewritten.trim().length
+
+  return { rewritten, length, overBy: Math.max(0, length - BOT_INSTRUCTIONS_LIMIT) }
 }
 
 /**

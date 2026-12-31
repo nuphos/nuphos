@@ -2,6 +2,7 @@ import { Ellipsis } from 'lucide-react'
 
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../../components/ui/menu'
 import { t } from '../../i18n'
+import { awayWord } from '../../lib/agentName'
 
 import type { RuntimeInstance } from '../../types/runtime'
 
@@ -31,8 +32,7 @@ export function RuntimeActionsMenu({
   if (!canEdit) return null
   const enabled = instance.status === 'active'
   // Unknown authentication is not evidence that the agent cannot sign in.
-  const canSignIn =
-    enabled && (instance.kind === 'managed' || instance.kind === 'external' || localSignIn === true)
+  const canSignIn = enabled && (instance.kind === 'external' || localSignIn === true)
 
   return (
     <Menu>
@@ -60,7 +60,7 @@ export function RuntimeActionsMenu({
         {/* An offline computer deletes its agent when it is back. */}
         <MenuItem
           destructive
-          hint={instance.local?.online === false ? t('Offline') : undefined}
+          hint={instance.local?.online === false ? awayWord(instance.local) : undefined}
           onClick={onRemove}
         >
           {t('Remove runtime')}

@@ -107,7 +107,7 @@ function StatementRow({ statement }: { statement: AwsIamStatement }) {
         >
           {statement.effect}
         </span>
-        <span className="text-tertiary">{t('on|policy resource')}</span>
+        <span className="text-tertiary">{t('on|policyResource')}</span>
         <span className="font-mono text-secondary truncate" title={resourceList.join(', ')}>
           {resourceText}
         </span>

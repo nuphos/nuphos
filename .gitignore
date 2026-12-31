@@ -5,6 +5,9 @@
 # a real one was committed this way once. Anything starting '.env ' is one.
 .env *
 !.env.example
+# The Compose TURN relay's config holds its shared secret.
+deploy/compose/turnserver.conf
+deploy/compose/turn-tls/
 
 # Dependencies
 node_modules

@@ -26,17 +26,21 @@ test('a computer shared since the last look is announced once', () => {
   const first = freshAccess({}, [device('box', 'use')], 'leo')
 
   assert.deepEqual(
-    first.notices.map((notice) => [notice.device.deviceId, notice.access]),
-    [['box', 'use']],
+    first.notices.map((notice) => notice.device.deviceId),
+    ['box'],
   )
   assert.deepEqual(freshAccess(first.next, [device('box', 'use')], 'leo').notices, [])
 })
 
-test('being made a manager is news; being stepped down to Use is not', () => {
-  assert.deepEqual(
-    freshAccess({ box: 'use' }, [device('box', 'manage')], 'leo').notices.map((n) => n.access),
-    ['manage'],
+test('one level since #7535: a computer reported as managed instead of used is no news', () => {
+  const upgraded = freshAccess(
+    { box: 'use', pc: 'manage' },
+    [device('box', 'manage'), device('pc', 'manage')],
+    'leo',
   )
+
+  assert.deepEqual(upgraded.notices, [])
+  assert.deepEqual(upgraded.next, { box: 'use', pc: 'use' })
   assert.deepEqual(freshAccess({ box: 'manage' }, [device('box', 'use')], 'leo').notices, [])
 })
 
@@ -106,9 +110,10 @@ test('a notice that could not be shown is forgotten, so the next look announces 
   assert.equal(forgetSeen(null, 'mac'), null)
 })
 
-test('the notice names no one: a manager, not the owner, may have made the change', () => {
-  const pc = { ...device('pc', 'use', 'maya'), label: 'Maya’s PC' }
+test('the notice says the computer is shared, however the list reports it', () => {
+  for (const access of ['use', 'manage'] as const) {
+    const pc = { ...device('pc', access, 'maya'), label: 'Maya’s PC' }
 
-  assert.equal(noticeWords({ device: pc, access: 'use' }).title, 'Maya’s PC is now shared with you')
-  assert.equal(noticeWords({ device: pc, access: 'manage' }).title, 'You can now manage Maya’s PC')
+    assert.equal(noticeWords({ device: pc }).title, 'Maya’s PC is now shared with you')
+  }
 })

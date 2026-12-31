@@ -35,6 +35,7 @@ export const BIND_DIALOG_KEYS = [
   'posthog',
   'plaud',
   'monid',
+  'google-meet',
   'asana',
   'trello',
   'figma',
@@ -76,6 +77,7 @@ export type IntegrationPlatformRow = {
     | 'posthog'
     | 'plaud'
     | 'monid'
+    | 'google-meet'
     | 'grafana'
     | 'sonarqube'
     | 'discord'
@@ -91,6 +93,8 @@ export type IntegrationPlatformRow = {
   onAction?: () => void
   /** Set when the connection is bound but cannot work until someone acts, e.g. "Reconnect required". */
   attention?: string
+  /** The attention is a used-up allowance, which nobody can act on: it waits for the reset. */
+  limitReached?: boolean
   onDelete?: () => Promise<void>
 }
 

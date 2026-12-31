@@ -115,5 +115,8 @@ describe('conditional cloud, Kubernetes, and Zeabur guidance predicates', () => 
     expect(guidance.includes('## Kubernetes access')).toBe(row.k8s)
     expect(guidance.includes('## Nuphos ≠ Zeabur')).toBe(row.zeabur)
     expect(guidance).not.toContain('Missing cloud permissions')
+    // Cluster skills stay unlisted until a cluster credential is selected, so a
+    // mid-conversation selection needs their paths (#7515).
+    expect(guidance.includes('`skills/<name>/SKILL.md`')).toBe(row.k8s)
   })
 })

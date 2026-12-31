@@ -1,6 +1,8 @@
 import { useState } from 'react'
 
 import { t } from '../../../i18n'
+import { isImeEnter } from '../../../lib/imeEnter'
+import { isImeEscape } from '../../../lib/imeEscape'
 import { Button } from '../../ui/button'
 import { InputGroup, InputGroupInput } from '../../ui/input-group'
 
@@ -33,8 +35,12 @@ export function EditMessageForm({
         aria-label={t('Edit message')}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return
-          if (event.key === 'Escape') onCancel()
+          if (event.key === 'Escape') {
+            // Esc also stops a running turn; here it only cancels the edit.
+            event.stopPropagation()
+            if (!isImeEscape(event.nativeEvent)) onCancel()
+          }
+          if (isImeEnter(event.nativeEvent)) return
           if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault()
             if (trimmed) onSend(trimmed)

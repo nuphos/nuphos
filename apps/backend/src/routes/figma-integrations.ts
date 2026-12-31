@@ -3,7 +3,8 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { visibleBindings } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { figmaConnectLink } from '@/lib/byos/figma'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
@@ -23,11 +24,15 @@ import {
   figmaPendingOAuth,
   teamByosBindings,
 } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { FigmaIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { BindingAccess, FigmaIntegrationBinding } from '@/models'
 
-export const figmaIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/figma-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Figma connects through a Composio-managed OAuth app, like Trello: Composio
 // holds the grant and the agent reaches Figma only through the allow-listed
@@ -44,47 +49,53 @@ export function publicView(binding: FigmaIntegrationBinding) {
   }
 }
 
-figmaIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.figmaIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
     { projection: { figmaIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.figmaIntegrations ?? []).map(publicView) })
-})
-
-figmaIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
-  const teamId = parseObjectId(c.get('teamId'), 'teamId')
-  const requesterUserId = c.get('userId')
-  const state = randomBytes(24).toString('hex')
-  const expiresAt = new Date(Date.now() + 10 * 60_000)
-  const base = publicBackendUrl()
-
-  if (!base?.startsWith('https://'))
-    throw new AppError(503, 'figma_not_configured', 'A public HTTPS backend URL is required')
-  const callback = new URL('/figma-app/setup', base)
-
-  callback.searchParams.set('state', state)
-  const link = await figmaConnectLink(
-    composioUserId(teamId.toHexString(), requesterUserId),
-    callback.href,
-  )
-
-  await figmaPendingOAuth().insertOne({
-    ...(await requestedBindingShare(c)),
-    _id: state,
-    teamId,
-    requesterUserId,
-    composioAccountId: link.accountId,
-    expiresAt,
+  return c.json({
+    integrations: visibleBindings(doc?.figmaIntegrations, c.get('userId')).map(publicView),
   })
-
-  return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
 })
 
-figmaIntegrationsRoutes.delete(
-  '/start-oauth/:state',
+router.handle(
+  'teams.figmaIntegrations.startOauth.create',
+  requireTeamRole('ADMINISTRATOR'),
+  async (c) => {
+    const teamId = parseObjectId(c.get('teamId'), 'teamId')
+    const requesterUserId = c.get('userId')
+    const state = randomBytes(24).toString('hex')
+    const expiresAt = new Date(Date.now() + 10 * 60_000)
+    const base = publicBackendUrl()
+
+    if (!base?.startsWith('https://'))
+      throw new AppError(503, 'figma_not_configured', 'A public HTTPS backend URL is required')
+    const callback = new URL('/figma-app/setup', base)
+
+    callback.searchParams.set('state', state)
+    const link = await figmaConnectLink(
+      composioUserId(teamId.toHexString(), requesterUserId),
+      callback.href,
+    )
+
+    await figmaPendingOAuth().insertOne({
+      ...(await requestedBindingShare(c)),
+      _id: state,
+      teamId,
+      requesterUserId,
+      composioAccountId: link.accountId,
+      expiresAt,
+    })
+
+    return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
+  },
+)
+
+router.handle(
+  'teams.figmaIntegrations.startOauth.delete',
   requireTeamRole('ADMINISTRATOR'),
   async (c) => {
     const owner = {
@@ -107,13 +118,23 @@ figmaIntegrationsRoutes.delete(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: FigmaIntegrationVariables }>()
+const integrationRouter = createRouter(
+  '/teams/:teamId/figma-integrations/:integrationId',
+  new Hono<{ Variables: FigmaIntegrationVariables }>(),
+)
 
-integrationScoped.use('*', requireFigmaIntegration())
-registerBindingAccessRoutes(integrationScoped, 'figmaIntegrations', (c) => c.get('figmaBinding'))
-integrationScoped.get('/', (c) => c.json(publicView(c.get('figmaBinding'))))
-integrationScoped.delete(
-  '/',
+integrationRouter.use(requireFigmaIntegration())
+handleBindingAccess(
+  integrationRouter,
+  { get: 'teams.figmaIntegrations.access.list', put: 'teams.figmaIntegrations.access.put' },
+  'figmaIntegrations',
+  (c) => c.get('figmaBinding'),
+)
+integrationRouter.handle('teams.figmaIntegrations.get', (c) =>
+  c.json(publicView(c.get('figmaBinding'))),
+)
+integrationRouter.handle(
+  'teams.figmaIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('figmaAccess'),
   async (c) => {
@@ -128,7 +149,9 @@ integrationScoped.delete(
     return c.body(null, 204)
   },
 )
-figmaIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const figmaIntegrationsRoutes = router.mount()
 
 type Draft = Pick<
   FigmaIntegrationBinding,

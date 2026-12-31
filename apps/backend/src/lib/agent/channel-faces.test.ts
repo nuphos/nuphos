@@ -199,4 +199,28 @@ describe('a single Bot keeps its chat identity when people reply', () => {
       { id: 'ann', name: 'Ann', avatarURL: 'https://a/ann.png' },
     ])
   })
+
+  test('a Bot DM omits the record owner even for another viewer', async () => {
+    await agentConversations().insertOne({
+      sessionId: 'a2',
+      teamId: 'team',
+      userId: 'me',
+      title: 'Reviewer',
+      avatar: 'a2-pick',
+      agentRuntime: 'codex',
+    } as never)
+    const dm = {
+      ...channel,
+      title: '',
+      botToBot: true as const,
+      participantIds: [],
+      agentSessionIds: ['a1', 'a2'],
+    }
+
+    expect((await channelFacesField(dm, 'ann', people)).faces).toEqual([
+      { id: 'a1', name: 'Writer', agent: { avatar: 'a1-pick', provider: 'codex' } },
+      { id: 'a2', name: 'Reviewer', agent: { avatar: 'a2-pick', provider: 'codex' } },
+    ])
+    expect((await channelFacesField(dm, 'ann', people)).title).toBe('Reviewer, Writer')
+  })
 })

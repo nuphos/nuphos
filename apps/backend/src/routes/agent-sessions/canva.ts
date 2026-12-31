@@ -6,6 +6,7 @@ import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireCanvaIntegration, requireCanvaMemberAccess } from '@/middleware/auth'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
+import { createRouter } from '@/routes/registry/router'
 
 import type { CanvaIntegrationVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -15,11 +16,14 @@ type AgentCanvaVars = AgentVars & CanvaIntegrationVariables
 // The only way an agent reaches Canva: any Canva tool, executed in a Composio session
 // after the binding ACL and the session's selection
 // (canvaIntegrationIds defaults to []). No token leaves the backend.
-export const canvaScoped = new Hono<{ Variables: AgentCanvaVars }>()
+export const canvaScoped = createRouter(
+  '/agent-sessions/:sessionId/teams/:teamId/canva-integrations/:integrationId',
+  new Hono<{ Variables: AgentCanvaVars }>(),
+)
 
-canvaScoped.use('*', requireCanvaIntegration())
-canvaScoped.use('*', requireCanvaMemberAccess())
-canvaScoped.use('*', async (c, next) => {
+canvaScoped.use(requireCanvaIntegration())
+canvaScoped.use(requireCanvaMemberAccess())
+canvaScoped.use(async (c, next) => {
   const access = await getAgentCredentialAccess(c.get('agent'), c.get('teamId'))
 
   if (!access.canvaIntegrationIds?.includes(c.get('canvaIntegrationId'))) {
@@ -31,8 +35,8 @@ canvaScoped.use('*', async (c, next) => {
   }
   await next()
 })
-canvaScoped.post(
-  '/execute',
+canvaScoped.handle(
+  'agentSessions.teams.canvaIntegrations.execute.create',
   zv(
     'json',
     z

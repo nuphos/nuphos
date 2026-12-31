@@ -157,14 +157,9 @@ final class EntryPointReachabilityUITests: XCTestCase {
         shot("bot-details")
     }
 
-    /// A Task's chat → switch runtime, and → model settings. Both are chips in
-    /// the composer's controls row, which opens when the composer is tapped, so
+    /// A Task's chat → switch runtime, and → model settings. Both are rows of the
+    /// composer's settings popover, which the button in the composer opens, so
     /// this is the path a person takes to either of them.
-    ///
-    /// Where they sit in that row is #4194's subject, not this test's: on a
-    /// phone they start past its right edge today, and #4193 leads the row with
-    /// them. This only says both are there and that the runtime chip opens the
-    /// picker.
     func testATasksChatReachesSwitchRuntimeAndModelSettings() throws {
         launch(page: "agent")
         let row = app.staticTexts["Release ops"].firstMatch
@@ -174,15 +169,17 @@ final class EntryPointReachabilityUITests: XCTestCase {
         let composer = try XCTUnwrap([app.textViews.firstMatch, app.textFields.firstMatch].first { $0.waitForExistence(timeout: 10) },
                                      "The Task's chat has no composer")
         composer.tap()
-        let runtime = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Switch runtime'")).firstMatch
+        let settings = app.buttons["Composer settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "The Task's chat has no composer settings")
+        settings.tap()
+        let runtime = app.buttons["composer.setting.Runtime"]
         XCTAssertTrue(runtime.waitForExistence(timeout: 10), "The Task's chat has no way to switch its runtime")
-        XCTAssertTrue(app.buttons["Model settings"].firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(app.buttons["composer.setting.Model"].waitForExistence(timeout: 10),
                       "The Task's chat has no way into its model settings")
         shot("chat-controls")
-        scrollControls(to: runtime)
-        // An idle Task's chip takes the tap; a running one's is disabled on
+        // An idle Task's row takes the tap; a running one's is disabled on
         // purpose, which is why the fixture's Task is idle.
-        XCTAssertTrue(runtime.isEnabled, "The runtime chip is there but cannot be used")
+        XCTAssertTrue(runtime.isEnabled, "The runtime row is there but cannot be used")
         runtime.tap()
         XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 10),
                       "The runtime chip is there but opens no picker")
@@ -202,14 +199,6 @@ final class EntryPointReachabilityUITests: XCTestCase {
         more.tap()
         XCTAssertTrue(control.waitForExistence(timeout: 5), "The home toolbar has no \(name), in its overflow menu or outside it")
         return control
-    }
-
-    /// Brings a chip of the composer's controls row into reach. The row scrolls
-    /// sideways, and a chip past its edge cannot be tapped where it is.
-    private func scrollControls(to chip: XCUIElement) {
-        let row = app.scrollViews.containing(NSPredicate(format: "label BEGINSWITH 'Switch runtime'")).firstMatch
-        guard row.exists else { return }
-        for _ in 0..<4 where !chip.isHittable { row.swipeLeft() }
     }
 
     private func launch(page: String) {

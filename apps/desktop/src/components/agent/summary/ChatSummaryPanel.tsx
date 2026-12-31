@@ -5,6 +5,7 @@ import { usePaneId } from '../../../app/workspace/WorkspacePaneContext'
 import { t } from '../../../i18n'
 import { useAgentRuntimeStates } from '../../../lib/agentRuntimeStates'
 import { setChatSummaryOpen, useChatSummaryDocked } from '../../../lib/chatSummaryPanel'
+import { useLiveToolOutputs } from '../../../lib/liveToolOutput'
 import { shellsFromRuntimeState } from '../panel/shells'
 
 import { BackgroundTasksSection } from './ChatSummaryBackgroundTasks'
@@ -50,8 +51,12 @@ type Props = {
   requestsFailed: boolean
   /** Drawn first, above everything the chat did: a Bot chat's card of the Bot. With it, no Changes. */
   lead?: ReactNode
+  /** Drawn after "Needs your input", still above the task actions. A Bot's instructions live here. */
+  afterRequests?: ReactNode
   /** Drawn after the Task actions: what the Bot may use. */
   access?: ReactNode
+  /** A Bot's teammates' chats, below the sub-tasks. */
+  teammates?: ReactNode
   /** The panel's accessible name; by default "Task summary". */
   label?: string
   /** Closes the panel; by default this pane's Task summary. */
@@ -117,7 +122,9 @@ function SummaryBody({
   requestsLoaded,
   requestsFailed,
   lead,
+  afterRequests,
   access,
+  teammates,
   label,
   onClose: close,
   onDismiss: dismiss,
@@ -142,10 +149,14 @@ function SummaryBody({
   const { loaded, conversation, threads, outputs } = useChatSummary(sessionId, teamId)
   // The lists that listed these threads published their states to the shared store.
   const runtimeStates = useAgentRuntimeStates()
+  const liveToolOutputs = useLiveToolOutputs()
   const subAgents = subAgentsOf(threads, runtimeStates)
   const triggerHome = summaryTriggerHome(sessionId, conversation)
   const changes = changesOf(conversation?.linkedResources ?? [])
-  const background = shellsFromRuntimeState(runtimeStates.get(sessionId))
+  const background = shellsFromRuntimeState(
+    runtimeStates.get(sessionId),
+    liveToolOutputs.get(sessionId),
+  )
   const { floating, style } = useSummaryPlacement(frameRef, selected !== null, docked)
 
   useDismissOutside(rootRef, dismiss, floating && !closing, popover)
@@ -179,6 +190,7 @@ function SummaryBody({
             failed={requestsFailed}
             onSelect={select}
           />
+          {afterRequests}
           {conversation && <ChatSummaryTaskActions conversation={conversation} teamId={teamId} />}
           {!loaded && <Skeleton />}
           <SummaryLayout
@@ -191,7 +203,7 @@ function SummaryBody({
                 title: t('Background tasks'),
                 content: <BackgroundTasksSection shells={background} />,
               },
-              // A Bot's instructions and Triggers are edited in Edit Bot, by its owner only.
+              // A Bot's instructions and Triggers sit in its settings, edited by its owner only.
               !lead && {
                 id: 'triggers',
                 title: t('Triggers'),
@@ -215,6 +227,11 @@ function SummaryBody({
                 id: 'sub-agents',
                 title: t('Sub-tasks'),
                 content: <SubAgentsSection subAgents={subAgents} onOpen={onOpenSession} />,
+              },
+              Boolean(teammates) && {
+                id: 'teammates',
+                title: t('Teammates’ chats'),
+                content: teammates,
               },
               outputs.length > 0 && {
                 id: 'outputs',

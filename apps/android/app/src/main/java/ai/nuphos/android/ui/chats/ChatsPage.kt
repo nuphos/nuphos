@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosSpinner
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.model.AgentConversation
 import ai.nuphos.android.model.ChatFace
@@ -22,13 +25,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +57,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import ai.nuphos.android.ui.components.NuphosMenuItem
 
 /** Whether a chat row has posts the viewer has not read, from the same read state as agents. */
 internal object Unread {
@@ -98,11 +102,11 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         pinRetry = row to pinned
         scope.launch { store.setPinned(row, pinned) }
     }
-    if (store.pinActionFailed) AlertDialog(
+    if (store.pinActionFailed) NuphosAlertDialog(
         onDismissRequest = store::clearPinActionError,
         text = { Text(stringResource(R.string.shell_action_failed)) },
-        dismissButton = { TextButton(onClick = store::clearPinActionError) { Text(stringResource(R.string.chats_ok)) } },
-        confirmButton = { TextButton(onClick = {
+        dismissButton = { NuphosDialogButton(onClick = store::clearPinActionError) { Text(stringResource(R.string.chats_ok)) } },
+        confirmButton = { NuphosDialogButton(onClick = {
             store.clearPinActionError()
             pinRetry?.let { (row, pinned) -> pin(row, pinned) }
         }) { Text(stringResource(R.string.try_again)) } },
@@ -124,10 +128,10 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         scope.launch { store.unlinkParent(bot); if (store.unlinkError != null) unlinkFailed = bot }
     }
     unlinkFailed?.let { target ->
-        AlertDialog(onDismissRequest = { unlinkFailed = null; store.clearUnlinkError() },
+        NuphosAlertDialog(onDismissRequest = { unlinkFailed = null; store.clearUnlinkError() },
             title = { Text(stringResource(R.string.agent_action_failed)) }, text = { Text(store.unlinkError.orEmpty()) },
-            dismissButton = { TextButton(onClick = { unlinkFailed = null; store.clearUnlinkError() }) { Text(stringResource(R.string.chats_ok)) } },
-            confirmButton = { TextButton(onClick = { unlinkFailed = null; unlink(target) }) { Text(stringResource(R.string.try_again)) } })
+            dismissButton = { NuphosDialogButton(onClick = { unlinkFailed = null; store.clearUnlinkError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = { unlinkFailed = null; unlink(target) }) { Text(stringResource(R.string.try_again)) } })
     }
     val labels = BotActionLabels(
         archive = stringResource(R.string.agent_archive), turnIntoTask = stringResource(R.string.agent_turn_into_task),
@@ -155,11 +159,11 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
         }
     }
     store.botChatError?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { store.clearBotChatError() },
             text = { Text(message) },
-            dismissButton = { TextButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
-            confirmButton = { TextButton(onClick = {
+            dismissButton = { NuphosDialogButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = {
                 val botId = store.botChatFailedId
                 store.clearBotChatError()
                 botId?.let(::openBot)
@@ -170,17 +174,14 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     LaunchedEffect(store.notice) { store.notice?.let { notices.showSnackbar(it); store.notice = null } }
     val showInitialLoading = store.hasRuntimes != false && !store.channelsLoaded && store.botsList.isEmpty()
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(
-            isRefreshing = store.isRefreshing && !showInitialLoading,
-            onRefresh = store::refresh,
-            modifier = Modifier.fillMaxSize().testTag("chats-refresh"),
-        ) {
+        // No pull to refresh, as iOS's Bots list: the store reloads quietly on entry, without a spinner.
+        Box(Modifier.fillMaxSize().testTag("chats-page")) {
             when {
                 // Like iOS, no "+" either: a Bot would have nothing to run on.
                 store.hasRuntimes == false -> RefreshableChatsState { ai.nuphos.android.ui.agent.FirstRuntimePrompt() }
                 showInitialLoading -> RefreshableChatsState {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = LocalMuted.current)
+                        NuphosSpinner(Modifier.size(24.dp), color = LocalMuted.current)
                         Text(
                             stringResource(R.string.chats_loading),
                             style = IosText.subheadline,
@@ -205,6 +206,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                         .testTag("chats-list")
                         .dismissRowActionsOnOutsidePress(swipes),
                     state = listState,
+                    contentPadding = LocalNuphosChromeInsets.current,
                 ) {
                     if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
                         PinShelf(
@@ -244,7 +246,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                 }
             }
         }
-        SnackbarHost(notices, Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(notices, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalNuphosChromeInsets.current.calculateBottomPadding()))
     }
 }
 
@@ -253,9 +255,9 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
 private fun RefreshableChatsState(content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val minHeight = maxHeight
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = LocalNuphosChromeInsets.current) {
             item {
-                Box(Modifier.fillParentMaxWidth().heightIn(min = minHeight), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillParentMaxWidth().heightIn(min = minHeight - LocalNuphosChromeInsets.current.calculateTopPadding() - LocalNuphosChromeInsets.current.calculateBottomPadding()), contentAlignment = Alignment.Center) {
                     content()
                 }
             }
@@ -285,7 +287,7 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
         BotConversationPreview(chat)
         PinAction(chat, pinned, pinEnabled) { menu = false; onPin() }
         actions.forEach { action ->
-            DropdownMenuItem(text = { Text(action.label) }, leadingIcon = { Icon(action.icon, null) }, enabled = action.enabled,
+            NuphosMenuItem(text = action.label, leadingIcon = { Icon(action.icon, null, tint = it) }, enabled = action.enabled,
                 modifier = Modifier.testTag("bot-menu-${action.id}:${chat.sessionId}"),
                 onClick = { menu = false; action.invoke() })
         }
@@ -300,8 +302,8 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
             .testTag("chat-row:${chat.sessionId}").semantics {
                 contentDescription = listOfNotNull(title, if (typing) typingLabel else preview, unreadLabel.takeIf { unread }, openingLabel.takeIf { opening }).joinToString(", ")
             }
-            // The chevron's glyph ends 16dp from the edge, as on iOS: its icon box carries 7dp of its own.
-            .padding(top = 12.dp, bottom = 14.5.dp, end = 9.dp),
+            // No trailing chevron (as the iOS rows): the time and text end 16dp from the edge.
+            .padding(top = 12.dp, bottom = 14.5.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Held open when empty, so a state never moves the row.
@@ -325,17 +327,16 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
                 Text(title, Modifier.weight(1f).testTag("chat-title"), style = IosText.headline, color = heading,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
+                if (opening) {
+                    ai.nuphos.android.ui.components.NuphosSpinner(Modifier.size(14.dp).testTag("chat-opening"))
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(HistoryTime.stamp(chat.lastActiveAt), Modifier.testTag("chat-stamp:${chat.sessionId}"),
                     style = IosText.footnote.copy(fontFeatureSettings = "tnum"), color = stamp, maxLines = 1)
-                // The time and the chevron share the name's line, 11.2dp apart as on iOS: the icon box adds 7dp.
-                Box(Modifier.padding(start = 4.dp).size(20.dp), contentAlignment = Alignment.Center) {
-                    if (opening) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = stamp)
-                    else Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp).testTag("chat-chevron"), tint = stamp)
-                }
             }
             // Two lines always held (even when empty or short), matching iOS `lineLimit(2, reservesSpace: true)`
             // so every row keeps one uniform pitch. As iMessage does, typing dots stand in for the post (#4508).
-            Box(Modifier.fillMaxWidth().padding(end = 7.dp).testTag("chat-preview:${chat.sessionId}")) {
+            Box(Modifier.fillMaxWidth().testTag("chat-preview:${chat.sessionId}")) {
                 Text(if (typing) "" else preview.orEmpty(), style = IosText.subheadline.copy(lineHeight = 22.sp),
                     color = heading.copy(alpha = 0.52f), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (typing) {

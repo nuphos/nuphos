@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { visibleBindings } from '@/lib/byos/access'
+import { handleBindingAccess } from '@/lib/byos/access-routes'
 import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
-import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { encryptSecureframeSecret } from '@/lib/byos/secrets'
 import {
   credentialsFromBinding,
@@ -22,11 +23,15 @@ import {
   requireTeamRole,
 } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
+import { createRouter } from '@/routes/registry/router'
 
 import type { SecureframeIntegrationVariables, TeamAuthVariables } from '@/middleware/auth'
 import type { SecureframeIntegrationBinding } from '@/models'
 
-export const secureframeIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+const router = createRouter(
+  '/teams/:teamId/secureframe-integrations',
+  new Hono<{ Variables: TeamAuthVariables }>(),
+)
 
 // Secureframe binds with a static API key + secret pair (Settings → Company
 // Settings → API keys → Create API Key). No OAuth.
@@ -49,18 +54,20 @@ export function publicView(binding: SecureframeIntegrationBinding) {
   }
 }
 
-secureframeIntegrationsRoutes.get('/', async (c) => {
+router.handle('teams.secureframeIntegrations.list', async (c) => {
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
     { projection: { secureframeIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.secureframeIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.secureframeIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
-secureframeIntegrationsRoutes.post(
-  '/',
+router.handle(
+  'teams.secureframeIntegrations.create',
   requireTeamRole('ADMINISTRATOR'),
   zv('json', bindSchema),
   async (c) => {
@@ -90,7 +97,7 @@ secureframeIntegrationsRoutes.post(
       apiKey,
       encryptedApiSecret: encryptSecureframeSecret(apiSecret),
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await teamByosBindings().updateOne(
@@ -115,14 +122,23 @@ secureframeIntegrationsRoutes.post(
   },
 )
 
-const integrationScoped = new Hono<{ Variables: SecureframeIntegrationVariables }>()
-
-integrationScoped.use('*', requireSecureframeIntegration())
-registerBindingAccessRoutes(integrationScoped, 'secureframeIntegrations', (c) =>
-  c.get('secureframeBinding'),
+const integrationRouter = createRouter(
+  '/teams/:teamId/secureframe-integrations/:integrationId',
+  new Hono<{ Variables: SecureframeIntegrationVariables }>(),
 )
 
-integrationScoped.get('/', (c) => {
+integrationRouter.use(requireSecureframeIntegration())
+handleBindingAccess(
+  integrationRouter,
+  {
+    get: 'teams.secureframeIntegrations.access.list',
+    put: 'teams.secureframeIntegrations.access.put',
+  },
+  'secureframeIntegrations',
+  (c) => c.get('secureframeBinding'),
+)
+
+integrationRouter.handle('teams.secureframeIntegrations.get', (c) => {
   return c.json({
     id: c.get('secureframeIntegrationId'),
     label: c.get('secureframeIntegrationLabel'),
@@ -130,8 +146,8 @@ integrationScoped.get('/', (c) => {
   })
 })
 
-integrationScoped.delete(
-  '/',
+integrationRouter.handle(
+  'teams.secureframeIntegrations.delete',
   requireTeamRole('ADMINISTRATOR'),
   requireCanDisconnect('secureframeAccess'),
   async (c) => {
@@ -164,8 +180,8 @@ const testsQuerySchema = z
 
 // Server-side proxy: the agent (and desktop) read tests via this route so the
 // API secret never leaves the backend.
-integrationScoped.get(
-  '/tests',
+integrationRouter.handle(
+  'teams.secureframeIntegrations.tests.list',
   requireSecureframeMemberAccess(),
   zv('query', testsQuerySchema),
   async (c) => {
@@ -192,4 +208,6 @@ integrationScoped.get(
 // No raw-credential endpoint: Secureframe is read-only and fully served by the
 // server-side /tests proxy above, so the API secret never leaves the backend.
 
-secureframeIntegrationsRoutes.route('/:integrationId', integrationScoped)
+router.include(integrationRouter)
+
+export const secureframeIntegrationsRoutes = router.mount()

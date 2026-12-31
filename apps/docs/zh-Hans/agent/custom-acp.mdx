@@ -26,7 +26,7 @@ Nuphos 会在你设置它的那台电脑上，以你的身份运行这个程序�
 如果程序是以 `/usr/local/bin/my-agent --acp` 启动的，请在命令中填入 `/usr/local/bin/my-agent`，并把 `--acp` 填为唯一的参数。
 
 <Note>
-  程序启动时会使用一个空的主目录，所以看不到你自己的配置文件。程序需要的任何密钥，请以环境变量传入。
+  程序启动时会使用一个空的主目录，所以看不到你自己的配置文件。程序需要的任何密钥，请以环境变量传入；如果程序有指定配置文件夹的变量，也可以把它设为该文件夹的完整路径。回合失败时，你会看到程序自己的错误消息。
 </Note>
 
 ## 安全性
@@ -37,4 +37,4 @@ Nuphos 会在你设置它的那台电脑上，以你的身份运行这个程序�
 
 ## 使用
 
-保存后，这个程序会像其他运行环境一样出现在电脑的卡片上。你可以在启动任务时选择它，或将它设为代理的运行环境。运行环境、电脑和代理之间的关系，请见[电脑与运行环境](/zh-Hans/runtimes/overview)。
+保存后，这个程序会像其他运行环境一样出现在电脑的卡片上。你可以在启动任务时选择它，或将它设为代理的运行环境。如果想使用 Nuphos 内置的 13 个运行环境（Claude Code、Codex、Grok Build、Antigravity、OpenCode、Hermes Agent、DeepSeek Harness、Pi、Cursor、CodeBuddy、MiniMax Code、GitHub Copilot 和 Oh My Pi），请见[支持的运行环境](/zh-Hans/runtimes/overview#支持的运行环境)。

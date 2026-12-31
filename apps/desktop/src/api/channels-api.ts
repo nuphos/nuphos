@@ -20,6 +20,10 @@ export const channelsApi = {
     window.api.agentResolveEntityRefs(...args),
   agentSetBotPublic: (sessionId: string, teamId: string, isPublic: boolean) =>
     window.api.agentSetBotPublic(sessionId, teamId, isPublic),
+  agentListBotPinnedBoards: (botId: string, teamId: string) =>
+    window.api.agentListBotPinnedBoards(botId, teamId),
+  agentSetBotPinnedBoard: (botId: string, teamId: string, boardId: string, pinned: boolean) =>
+    window.api.agentSetBotPinnedBoard(botId, teamId, boardId, pinned),
   agentListBotGuestChats: (botId: string, teamId: string) =>
     window.api.agentListBotGuestChats(botId, teamId),
   agentReadBotGuestChat: (botId: string, chatId: string, teamId: string) =>
@@ -30,6 +34,8 @@ export const channelsApi = {
   agentListChannelMentions: (teamId: string) => window.api.agentListChannelMentions(teamId),
   agentNotifyMention: (args: Parameters<typeof window.api.agentNotifyMention>[0]) =>
     window.api.agentNotifyMention(args),
+  agentNotifyBotPost: (args: Parameters<typeof window.api.agentNotifyBotPost>[0]) =>
+    window.api.agentNotifyBotPost(args),
   // A chat's agents carry their faces for every member, so a teammate's Bot posts with its own.
   agentListChannelAgents: async (channelId: string, teamId: string) => {
     const requestedAt = Date.now()

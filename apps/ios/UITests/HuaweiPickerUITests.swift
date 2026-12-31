@@ -7,9 +7,7 @@ final class HuaweiPickerUITests: XCTestCase {
         let composer = app.textViews.firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap()
-        let chip = app.buttons["Choose Credentials"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 10))
-        chip.tap()
+        app.openComposerSetting("Credentials")
         XCTAssertTrue(app.staticTexts["preview-org"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Huawei Cloud"].exists, "The picker needs a Huawei Cloud section")
         XCTAssertTrue(app.staticTexts["Acme Huawei"].exists, "The picker needs the Huawei account")

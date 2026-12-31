@@ -1,7 +1,5 @@
-import { withShare } from './binding-access'
 import { call } from './client'
 
-import type { BindingShare } from './binding-access'
 import type { BindingAccess } from './teams'
 
 export type LinodeAccount = {
@@ -43,12 +41,11 @@ export async function bindLinodeAccount(
   teamId: string,
   label: string,
   token: string,
-  share?: BindingShare,
 ): Promise<LinodeAccount> {
   return call<LinodeAccount>(
     'POST',
     `/teams/${teamId}/linode-accounts`,
-    withShare({ label, token }, share),
+    { label, token },
     { retry: false },
   )
 }
@@ -72,12 +69,11 @@ export async function bindHetznerAccount(
   teamId: string,
   label: string,
   token: string,
-  share?: BindingShare,
 ): Promise<HetznerAccount> {
   return call<HetznerAccount>(
     'POST',
     `/teams/${teamId}/hetzner-accounts`,
-    withShare({ label, token }, share),
+    { label, token },
     { retry: false },
   )
 }
@@ -102,12 +98,11 @@ export async function bindUpstashAccount(
   label: string,
   email: string,
   apiKey: string,
-  share?: BindingShare,
 ): Promise<UpstashAccount> {
   return call<UpstashAccount>(
     'POST',
     `/teams/${teamId}/upstash-accounts`,
-    withShare({ label, email, apiKey }, share),
+    { label, email, apiKey },
     { retry: false },
   )
 }
@@ -125,12 +120,11 @@ export async function bindResendIntegration(
   teamId: string,
   label: string,
   apiKey: string,
-  share?: BindingShare,
 ): Promise<ResendIntegration> {
   return call<ResendIntegration>(
     'POST',
     `/teams/${teamId}/resend-integrations`,
-    withShare({ label, apiKey }, share),
+    { label, apiKey },
     { retry: false },
   )
 }
@@ -250,6 +244,42 @@ export async function unbindResendIntegration(
   integrationId: string,
 ): Promise<void> {
   await call<void>('DELETE', `/teams/${teamId}/resend-integrations/${integrationId}`, undefined, {
+    retry: false,
+  })
+}
+
+export type MonidIntegration = {
+  id: string
+  label: string
+  vaultOwnerUserId: string
+  vaultItemName: string
+  createdAt: string
+}
+
+export async function listMonidIntegrations(teamId: string): Promise<MonidIntegration[]> {
+  const data = await call<{ integrations: MonidIntegration[] }>(
+    'GET',
+    `/teams/${teamId}/monid-integrations`,
+  )
+
+  return data.integrations ?? []
+}
+
+export async function bindMonidIntegration(
+  teamId: string,
+  label: string,
+  vaultItemName: string,
+): Promise<MonidIntegration> {
+  return call<MonidIntegration>(
+    'POST',
+    `/teams/${teamId}/monid-integrations`,
+    { label, vaultItemName },
+    { retry: false },
+  )
+}
+
+export async function unbindMonidIntegration(teamId: string, integrationId: string): Promise<void> {
+  await call<void>('DELETE', `/teams/${teamId}/monid-integrations/${integrationId}`, undefined, {
     retry: false,
   })
 }

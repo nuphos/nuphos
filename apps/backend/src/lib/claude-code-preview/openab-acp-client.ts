@@ -1,5 +1,4 @@
-import { redactSignedTokens } from './mcp-token'
-import { connectOpenAbAcpSocket } from './openab-acp-connect.ts'
+import { OpenAbConnectError, connectOpenAbAcpSocket } from './openab-acp-connect.ts'
 import { OpenAbConnectionLostError, cancelSession, settlePendingCall } from './openab-acp-errors.ts'
 import { OpenAbAcpLifecycle, attachmentPrompt } from './openab-acp-lifecycle.ts'
 import { answerPermissionRequest } from './openab-acp-permission.ts'
@@ -13,6 +12,7 @@ import {
 import { createCallTimer, refreshSessionTimers } from './openab-acp-timers.ts'
 import { observeOpenAbSessionUpdates, routeOpenAbSessionUpdate } from './openab-acp-updates.ts'
 import { createdSession } from './openab-session-created'
+import { readRuntimeFrame } from './runtime-frame'
 import { rememberPushedRuntimeState } from './runtime-state-store'
 
 import type { OpenAbAcpConnection } from './openab-acp-connect.ts'
@@ -151,9 +151,9 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
       ...this.promptWindows,
     )
   }
-  cancel(sessionId: string, requireDelivery = false): void {
+  cancel(sessionId: string, requireDelivery = false, stopBackground = false): void {
     if (this.sessionUpdateHandlers.has(sessionId)) this.cancelledSessions.add(sessionId)
-    const delivered = cancelSession(this.socket, sessionId)
+    const delivered = cancelSession(this.socket, sessionId, stopBackground)
 
     this.closeRetiredTransportIfDrained()
     if (requireDelivery && !delivered) throw new Error('Failed to send runtime cancellation')
@@ -172,6 +172,8 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
     progressWindowMs = 0,
     firstOutputMs = 0,
   ): Promise<JsonRpcResult> {
+    // Unsent, so it is the host not taking it: safe to send again.
+    if (this.disconnected) return Promise.reject(new OpenAbConnectError('connection closed'))
     const id = this.nextId++
 
     return new Promise<JsonRpcResult>((resolve, reject) => {
@@ -196,14 +198,8 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
   private readonly onMessage = (event: SocketEvent) => {
     if (typeof event.data !== 'string') return
 
-    let frame: unknown
+    const frame = readRuntimeFrame(event.data)
 
-    try {
-      // The runtime relays agent and terminal output; keep backend tokens out of it.
-      frame = JSON.parse(redactSignedTokens(event.data))
-    } catch {
-      return
-    }
     if (!frame || typeof frame !== 'object') return
 
     const message = frame as Record<string, unknown>

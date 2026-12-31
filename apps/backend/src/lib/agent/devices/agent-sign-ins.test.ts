@@ -188,16 +188,16 @@ test('a sign-in recorded while access changed is neither ended nor reset', async
   expect(resets).toEqual([])
 })
 
-test('a signer who stops managing the computer ends only their own sign-ins', async () => {
+test('a former manager folded into those who use the computer keeps their sign-ins (#7535)', async () => {
   fresh()
   await endSignInsAfter(
     device({ signIns: [lead, { agent: 'codex', userId: 'mate', teamId: 'team', at }] }),
-    entry(grant(['lead', 'mate'], ['lead', 'mate']), grant(['lead', 'mate'], ['mate'])),
+    entry(grant(['mate'], ['lead']), grant(['mate', 'lead'], [])),
     reset(),
   )
 
-  expect(ended()).toEqual(endedOnly('claude-code'))
-  expect(resets).toEqual([onBox({ provider: 'claude-code' }, 'owner')])
+  expect(calls).toEqual([])
+  expect(resets).toEqual([])
 })
 
 test('a change that takes no access away, or a computer with no current sign-in, ends nothing', async () => {
@@ -249,7 +249,7 @@ test('one who left the team ends the sign-ins of computers granted to everyone i
   expect(resets).toEqual([onBox({ provider: 'claude-code' }, 'mate')])
 })
 
-test('a signer who lost managing it while signing in ends it, reset as its owner', async () => {
+test('a signer who lost use of it while signing in ends it, reset as its owner', async () => {
   fresh()
   found = [device({ box: { provider: 'k8s', teamId: 'team', createdBy: 'new-owner' } })]
   // Someone else's sign-in recorded since is theirs to keep.

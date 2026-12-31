@@ -9,6 +9,7 @@ struct TeamBoardDetailView: View {
     let store: TeamBoardsStore
     let boardId: String
     let wide: Bool
+    let canEdit: Bool
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var board: TeamBoard?
@@ -18,6 +19,12 @@ struct TeamBoardDetailView: View {
     @State private var failed = false
     @State private var webFailed = false
     @State private var reloadToken = 0
+    @State private var starting = false
+    /// Runs are being waited for. Reload stays usable meanwhile, as on Desktop.
+    @State private var following = false
+    /// Goes up with each refresh that has runs to wait for, to start following them over.
+    @State private var follows = 0
+    @State private var refreshFailed = false
 
     private var titleText: String {
         board?.title
@@ -68,17 +75,28 @@ struct TeamBoardDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    Task { await reload(forceWebReload: true) }
+                    Task { await refreshData() }
                 } label: {
-                    LucideIcon("rotate-cw", size: 16)
+                    if starting || following {
+                        ProgressView()
+                    } else {
+                        LucideIcon("rotate-cw", size: 16)
+                    }
                 }
-                .disabled(loading)
+                .disabled(loading || starting)
                 .accessibilityLabel("Reload")
                 .accessibilityIdentifier("boards.reload")
             }
         }
+        .alert("Refresh failed", isPresented: $refreshFailed) {}
+        .task(id: follows) { await followRunners() }
         .task(id: "\(store.teamId):\(boardId)") {
             await reload(forceWebReload: false)
+            // Read again when an agent, a person or a runner writes it. Without the stream, Reload still does.
+            for await _ in TeamChanges.wakes(token: store.token, teamId: store.teamId, matching: TeamChanges.names(board: boardId)) {
+                if deleted { return }
+                await reload(forceWebReload: false)
+            }
         }
     }
 
@@ -107,6 +125,44 @@ struct TeamBoardDetailView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var runners: TeamBoardRunners {
+        TeamBoardRunners(token: store.token, teamId: store.teamId, boardId: boardId)
+    }
+
+    /// As Desktop's "Refresh data": an editor's refresh first runs the Board's runners, which write its numbers.
+    private func refreshData() async {
+        starting = true
+        defer { starting = false }
+        if canEdit {
+            do { try await runners.startAll() }
+            catch { refreshFailed = true }
+        }
+        await reload(forceWebReload: true)
+        if canEdit {
+            following = true
+            follows += 1
+        }
+    }
+
+    /// The change stream may be down, so reads what the runners write until none is running.
+    /// A run's lease expires, so this ends. Gives up after five failed reads in a row.
+    private func followRunners() async {
+        var failures = 0
+        while following {
+            let running = try? await runners.anyRunning()
+            let loaded = try? await TeamBoardsAPI.items(token: store.token, teamId: store.teamId, boardId: boardId)
+            if Task.isCancelled { return }
+            if let loaded { items = loaded }
+            failures = running == nil ? failures + 1 : 0
+            if running == false || failures == 5 {
+                following = false
+            } else {
+                try? await Task.sleep(for: .seconds(2))
+                if Task.isCancelled { return }
+            }
+        }
     }
 
     private func reload(forceWebReload: Bool) async {
@@ -173,6 +229,7 @@ private struct TeamBoardWebView: UIViewRepresentable {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
         configuration.dataDetectorTypes = []
+        SandboxFrames.install(on: configuration)
         configuration.userContentController.add(WeakHandler(context.coordinator), name: TeamBoardSandbox.messageHandlerName)
 
         let view = WKWebView(frame: .zero, configuration: configuration)

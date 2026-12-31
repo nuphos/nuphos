@@ -102,8 +102,8 @@ function buildApp() {
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
-  app.route('/teams/:teamId/figma-integrations/:integrationId', figmaScoped)
-  app.route('/figma-integrations/:integrationId', figmaScoped)
+  app.route('/teams/:teamId/figma-integrations/:integrationId', figmaScoped.mount())
+  app.route('/figma-integrations/:integrationId', figmaScoped.mount())
 
   return app
 }
@@ -138,9 +138,9 @@ describe('session-scoped Figma execution', () => {
       expect(calls).toHaveLength(0)
     },
   )
-  test('denies member access removed after selection', async () => {
-    allowList = []
-    expect((await execute()).status).toBe(403)
+  test('hides a binding its owner made private after selection', async () => {
+    allowList = ['someone-else']
+    expect((await execute()).status).toBe(404)
     expect(calls).toHaveLength(0)
   })
   test('a missing allow-list fails closed', async () => {

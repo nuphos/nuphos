@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 test.each([
   '/agent-runtimes/external',
@@ -20,7 +20,7 @@ test.each([
 
     app.use('*', async (c, next) => {
       c.set('teamRole', role)
-      c.set('teamId', 'team')
+      c.set('teamId', 'team' as VerifiedTeamId)
       c.set('userId', 'user')
       await next()
     })
@@ -55,7 +55,7 @@ test.each(['claude-code', 'codex', 'grok', 'antigravity', 'opencode'])(
 
     app.use('*', async (c, next) => {
       c.set('teamRole', 'ADMINISTRATOR')
-      c.set('teamId', 'team')
+      c.set('teamId', 'team' as VerifiedTeamId)
       c.set('userId', 'admin')
       await next()
     })

@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { useThisComputer } from '../../../hooks/useThisComputer'
 import { t } from '../../../i18n'
 import { isThisComputer } from '../../../lib/agentName'
-import { canManage } from '../../../views/settings/agentPresentation'
 import { boxState } from '../../../views/settings/boxPresentation'
 import { boxRestartLabel } from '../../../views/settings/boxRestartPresentation'
 import { boxRestarts } from '../../../views/settings/boxRestartStore'
@@ -25,7 +24,7 @@ function updateHost(device: AgentDevice | undefined, here: boolean, runtimeId: s
     cloud,
     thisComputer: here,
     running,
-    hostAgent: cloud && running && canManage(device) ? runtimeId : undefined,
+    hostAgent: cloud && running ? runtimeId : undefined,
   }
 }
 

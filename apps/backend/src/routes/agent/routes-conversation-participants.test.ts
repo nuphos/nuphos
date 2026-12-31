@@ -67,7 +67,7 @@ app.use('*', async (c, next) => {
   c.set('userId', viewer)
   await next()
 })
-app.route('/', conversationParticipantsRoutes)
+app.route('/', conversationParticipantsRoutes.mount())
 app.onError(errorHandler)
 
 type ParticipantsBody = {
@@ -134,6 +134,28 @@ describe('conversation participants API', () => {
     expect(body.participants.map((participant) => participant.id)).toEqual([OWNER, TEAMMATE])
     expect(body.participants[0]).toMatchObject({ isOwner: true, name: `${OWNER} name` })
     expect(body.participants[1]).toMatchObject({ isOwner: false })
+  })
+
+  test('a Bot DM omits the record owner from participants until a teammate joins', async () => {
+    Object.assign(conversation!, {
+      kind: 'channel',
+      botToBot: true,
+      agentSessionIds: ['bot-a', 'bot-b'],
+      participantIds: [],
+    })
+    const { status, body } = await listParticipants()
+
+    expect(status).toBe(200)
+    expect(body.participants).toEqual([])
+
+    // Inviting a teammate turns the chat into a group chat and lists human members again.
+    const invited = await invite([TEAMMATE])
+
+    expect(invited.status).toBe(200)
+    expect(((await invited.json()) as ParticipantsBody).participants.map((p) => p.id)).toEqual([
+      OWNER,
+      TEAMMATE,
+    ])
   })
 
   test('a teammate sees the list; an outsider is refused and a missing session 404s', async () => {

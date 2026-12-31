@@ -8,7 +8,7 @@ import { useByosAccount } from '@/lib/test/doubles/byos-account'
 import { posthogIntegrationsRoutes } from './posthog-integrations'
 import { tailscaleClientsRoutes } from './tailscale-clients'
 
-import type { TeamAuthVariables } from '@/middleware/auth'
+import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
 
 const id = new ObjectId()
 const access = {
@@ -19,15 +19,15 @@ const access = {
 }
 
 useByosAccount({
-  findPosthogIntegration: async () => ({ id, label: 'p', projects: [], access }) as never,
-  findTailscaleClient: async () => ({ id, label: 't', clientId: 'c', access }) as never,
+  findPosthogIntegration: async () => ({ id, label: 'p', projects: [], access }),
+  findTailscaleClient: async () => ({ id, label: 't', clientId: 'c', access }),
 })
 
 function app(routes: Hono<{ Variables: TeamAuthVariables }>) {
   const root = new Hono<{ Variables: TeamAuthVariables }>()
 
   root.use('*', async (c, next) => {
-    c.set('teamId', new ObjectId().toHexString())
+    c.set('teamId', new ObjectId().toHexString() as VerifiedTeamId)
     c.set('userId', 'admin')
     c.set('teamRole', 'ADMINISTRATOR')
     await next()
@@ -46,11 +46,11 @@ const json = (method: string, body: unknown) => ({
 test("an admin cannot use another member's private PostHog binding to list or pick projects", async () => {
   const posthog = app(posthogIntegrationsRoutes)
 
-  expect((await posthog.request(`/${id.toHexString()}/available-projects`)).status).toBe(403)
+  expect((await posthog.request(`/${id.toHexString()}/available-projects`)).status).toBe(404)
   expect(
     (await posthog.request(`/${id.toHexString()}/projects`, json('PUT', { projectIds: [1] })))
       .status,
-  ).toBe(403)
+  ).toBe(404)
 })
 
 test("an admin cannot change another member's private Tailscale binding's sandbox access", async () => {
@@ -59,5 +59,5 @@ test("an admin cannot change another member's private Tailscale binding's sandbo
     json('PUT', { enabled: true }),
   )
 
-  expect(response.status).toBe(403)
+  expect(response.status).toBe(404)
 })

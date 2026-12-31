@@ -1,0 +1,10 @@
+<resources>
+    <string name="read_aloud">Bacakan</string>
+    <string name="read_aloud_stop">Berhenti membacakan</string>
+    <string name="read_aloud_status">Sedang membacakan</string>
+    <string name="read_aloud_nothing">Balasan ini tidak berisi teks untuk dibacakan.</string>
+    <string name="read_aloud_no_voice">Suara %1$s belum terpasang di perangkat ini.</string>
+    <string name="read_aloud_get_voices">Dapatkan suara</string>
+    <string name="read_aloud_no_engine">Tidak ada mesin teks ke ucapan di perangkat ini.</string>
+    <string name="read_aloud_failed">Tidak dapat membacakan balasan ini.</string>
+</resources>

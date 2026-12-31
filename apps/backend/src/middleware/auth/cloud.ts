@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { listAwsBindingsForAccount, listGcpBindingsForProject } from '@/lib/byos/account'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -35,11 +36,14 @@ export function requireAwsAccount(): MiddlewareHandler<{ Variables: AwsAccountVa
 
     if (roleId) {
       binding = findAwsBindingByQueryId(bindings, roleId)
-      if (!binding) {
+      if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
         throw new AppError(404, 'role_not_bound', `AWS role ${roleId} is not bound to this account`)
       }
     } else {
-      binding = bindings.find((b) => b.purpose !== 'permission-admin') ?? null
+      binding =
+        bindings.find(
+          (b) => b.purpose !== 'permission-admin' && canSeeBinding(b.access, c.get('userId')),
+        ) ?? null
       if (!binding) {
         throw new AppError(
           404,
@@ -98,7 +102,7 @@ export function requireGcpProject(): MiddlewareHandler<{ Variables: GcpProjectVa
 
     if (serviceAccountId) {
       binding = findGcpBindingByQueryId(bindings, serviceAccountId)
-      if (!binding) {
+      if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
         throw new AppError(
           404,
           'service_account_not_bound',
@@ -106,7 +110,10 @@ export function requireGcpProject(): MiddlewareHandler<{ Variables: GcpProjectVa
         )
       }
     } else {
-      binding = bindings.find((b) => b.purpose !== 'permission-admin') ?? null
+      binding =
+        bindings.find(
+          (b) => b.purpose !== 'permission-admin' && canSeeBinding(b.access, c.get('userId')),
+        ) ?? null
       if (!binding) {
         throw new AppError(
           404,

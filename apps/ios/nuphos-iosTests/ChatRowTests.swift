@@ -6,6 +6,11 @@ enum ChatRowTests {
     @MainActor @Test static func run() {
         rendersUploadedFilesWithoutTransportInstructions()
         preservesHistoricalImages()
+        showsAPhotoSentBothWaysOnce()
+        keepsFilesTheMessageDoesNotShow()
+        leavesOutOneUploadPerPhoto()
+        numbersAttachmentsInTheOrderSent()
+        cardsDrawOnlyWhatTheMessageDoesNot()
         readsSentAndPersistedTransferUploads()
         preservesVerifiedSender()
         foldsDeliveredMessagesIntoEventLines()
@@ -30,6 +35,7 @@ enum ChatRowTests {
         repeatsNoFailureTheTranscriptShows()
         offersRetryOnlyForTheViewersLatestFailure()
         showsTheReasonOnlyOnTheFailedBubble()
+        saysWhyAnAgentIsUnavailable()
         keepsAnIntegrationQuestionAsItsOwnRow()
         print("Chat row grouping, reasoning text, run following and tool timing passed")
     }
@@ -73,6 +79,102 @@ enum ChatRowTests {
                 #expect(part["type"] as? String == "file" && part["filename"] as? String == "photo.jpg")
             }
         }
+    }
+
+    /// What the user's bubble draws for a message with these stored parts: its own photos, the names
+    /// on its cards (all a card has once the upload is gone), the number each of those takes, the
+    /// numbers of the photos, and the names Image #1, #2 and so on stand for.
+    private static func shownAttachments(_ parts: [[String: Any]])
+        -> (photos: [String], uploads: [[String]], refs: [AttachmentRefs.Ref], photoNumbers: [Int], order: [String]) {
+        let raw: [String: Any] = ["id": "m", "role": "user", "parts": parts]
+        let message = try! JSONDecoder().decode(ChatMessage.self, from: JSONSerialization.data(withJSONObject: raw))
+        guard case .user(_, _, _, let images, _, let transfers)? = ChatRow.userRow(message, id: "m", messageId: "m") else { return ([], [], [], [], []) }
+        let names = transfers.map { $0.cardFiles.map(\.fileName) }.filter { !$0.isEmpty }
+        let refs = AttachmentRefs(photos: images.count, transfers: transfers)
+        let photoNames = images.map { url in parts.first { $0["url"] as? String == url }?["fileName"] as? String ?? "" }
+        let numbered = zip(refs.inlineRefs, photoNames).map { ($0, $1) } + refs.uploads.map { ($0.ref, $0.name) }
+        let order = numbered.filter { $0.0.kind == .image }.sorted { $0.0.number < $1.0.number }.map(\.1)
+        return (images, names, refs.uploads.map(\.ref), refs.inlineRefs.map(\.number), order)
+    }
+
+    private static func photo(_ name: String?, _ url: String = "data:image/jpeg;base64,eA==", type: String = "image") -> [String: Any] {
+        var part = ["type": type, "mediaType": "image/jpeg", "url": url]
+        part[type == "file" ? "filename" : "fileName"] = name
+        return part
+    }
+
+    private static func uploaded(_ names: String...) -> [String: Any] {
+        ["type": "transfer-upload", "groupId": "g1", "status": "ready", "files": names.map { ["fileName": $0] }]
+    }
+
+    private static func legacyUpload(_ names: String) -> [String: Any] {
+        ["type": "text", "text": "[The user uploaded 1 file(s) to the Nuphos file-transfer store (transfer group g1): \(names). To work with them, load the file-transfer skill and pull them into the sandbox: bash skills/file-transfer/scripts/transfer-pull.sh \"$TEAM\" g1 ./uploads]"]
+    }
+
+    /// Android sends a photo inside the message and as an upload, which expires (#8846).
+    private static func showsAPhotoSentBothWaysOnce() {
+        let url = "data:image/jpeg;base64,eA=="
+        for type in ["file", "image"] {
+            for upload in [uploaded("garden.jpg"), legacyUpload("garden.jpg")] {
+                let shown = shownAttachments([photo("garden.jpg", type: type), upload])
+                #expect(shown.photos == [url], "The message's own copy stays: it is Image #1 and needs no upload")
+                #expect(shown.uploads.isEmpty, "No card is left to show the photo again, or to say it expired")
+                #expect(shown.refs.isEmpty, "One photo takes one number")
+            }
+        }
+        #expect(shownAttachments([photo("garden, north.jpg"), legacyUpload("garden, north.jpg")]).uploads.isEmpty,
+                "A legacy name with a comma is read as two files")
+        #expect(shownAttachments([photo("garden.jpg"), uploaded(" garden.jpg ")]).uploads.isEmpty)
+    }
+
+    private static func keepsFilesTheMessageDoesNotShow() {
+        let url = "data:image/jpeg;base64,eA=="
+        let mixed = shownAttachments([photo("garden.jpg"), uploaded("garden.jpg", "notes.txt", "roof.jpg", "walk.mp4")])
+        #expect(mixed.photos == [url])
+        #expect(mixed.uploads == [["notes.txt", "roof.jpg", "walk.mp4"]], "The other files stay on the card")
+        #expect(mixed.refs == [.init(.image, 2), .init(.video, 1)], "The photo is Image #1, so the next one is #2")
+        #expect(shownAttachments([photo("garden.jpg")]).photos == [url])
+        #expect(shownAttachments([uploaded("garden.jpg")]).uploads == [["garden.jpg"]], "The Desktop sends only the upload")
+        for name in [nil, "Image", "garden.jpg"] {
+            let shown = shownAttachments([photo(name), uploaded("roof.jpg")])
+            #expect(shown.photos == [url] && shown.uploads == [["roof.jpg"]], "Nothing says the upload is this photo")
+            #expect(shown.refs == [.init(.image, 2)])
+        }
+    }
+
+    private static func leavesOutOneUploadPerPhoto() {
+        let first = "data:image/jpeg;base64,eA==", second = "data:image/jpeg;base64,eQ=="
+        let twoPhotos = shownAttachments([photo("Photo.jpg", first), photo("Photo.jpg", second), uploaded("Photo.jpg")])
+        #expect(twoPhotos.photos == [first, second] && twoPhotos.uploads.isEmpty)
+        #expect(shownAttachments([photo("Photo.jpg"), uploaded("Photo.jpg", "Photo.jpg")]).uploads == [["Photo.jpg"]])
+        let unnamed = shownAttachments([photo(nil, first), photo("roof.jpg", second), uploaded("roof.jpg", "garden.jpg")])
+        #expect(unnamed.photos == [first, second] && unnamed.uploads == [["garden.jpg"]])
+        #expect(unnamed.refs == [.init(.image, 3)])
+    }
+
+    /// An image file whose type Android can't read is only uploaded, so it can come before a photo
+    /// the message holds. `[Image #N]` counts the files as they were sent.
+    private static func numbersAttachmentsInTheOrderSent() {
+        let first = "data:image/jpeg;base64,eA==", second = "data:image/jpeg;base64,eQ=="
+        for parts in [[uploaded("plan.png", "garden.jpg")], [uploaded("plan.png"), uploaded("garden.jpg")]] {
+            let shown = shownAttachments([photo("garden.jpg")] + parts)
+            #expect(shown.order == ["plan.png", "garden.jpg"], "Image numbers follow the order the files were sent")
+            #expect(shown.photoNumbers == [2], "The message's own photo is the second image")
+        }
+        let twins = shownAttachments([photo("Photo.jpg", first), photo("Photo.jpg", second), uploaded("Photo.jpg", "plan.png", "Photo.jpg")])
+        #expect(twins.photos == [first, second] && twins.photoNumbers == [1, 3], "Two photos of one name each keep their place")
+        let alone = shownAttachments([photo("garden.jpg"), uploaded("plan.png")])
+        #expect(alone.photoNumbers == [1] && alone.order == ["garden.jpg", "plan.png"], "A photo with no upload comes first")
+    }
+
+    /// The server answers with the whole group, the photo included.
+    private static func cardsDrawOnlyWhatTheMessageDoesNot() {
+        let files = [("1", "Photo.jpg", "ready"), ("2", "Photo.jpg", "ready"), ("3", "notes.txt", "ready"), ("4", "late.txt", "pending")]
+        let raw: [String: Any] = ["groupId": "g1", "createdAt": "2026-12-29T00:00:00.000Z", "expiresAt": "2026-12-30T00:00:00.000Z",
+                                  "files": files.map { ["id": $0.0, "fileName": $0.1, "status": $0.2] }]
+        let group = try! JSONDecoder().decode(TransferDownloadGroup.self, from: JSONSerialization.data(withJSONObject: raw))
+        #expect(TransferCard.files(of: [group], besides: ["Photo.jpg"]).map(\.id) == ["2", "3"])
+        #expect(TransferCard.files(of: [group], besides: []).map(\.id) == ["1", "2", "3"])
     }
 
     private static func readsSentAndPersistedTransferUploads() {
@@ -341,16 +443,28 @@ enum ChatRowTests {
     @MainActor private static func showsTheReasonOnlyOnTheFailedBubble() {
         let session = ChatSession(token: "token", teamId: "team", sessionId: "unsent")
         session.seedErrorForTesting("The network connection was lost.")
-        session.failedSubmission = ComposerSubmission(text: "Deploy the API", attachments: [])
+        session.unsent = [ComposerSubmission(text: "Deploy the API", attachments: [])]
         // The bubble carries the reason, so no second error line repeats it.
         let unsent = ChatRow.rows(for: session)
-        #expect(unsent.contains(.failed))
+        #expect(unsent.contains(.failed(error: "The network connection was lost.")))
         #expect(!unsent.contains { if case .hint(id: "error", _, _) = $0 { true } else { false } })
         // Without an unsent message the error still shows as its own line.
-        session.failedSubmission = nil
+        session.unsent = []
         let shown = ChatRow.rows(for: session)
-        #expect(!shown.contains(.failed))
+        #expect(!shown.contains { if case .failed = $0 { true } else { false } })
         #expect(shown.contains(.hint(id: "error", text: "The network connection was lost.", isError: true)))
+    }
+
+    /// #8830: a connected computer without the agent says why, before a send and instead of a refusal's "offline".
+    @MainActor private static func saysWhyAnAgentIsUnavailable() {
+        let reason = "Codex is not installed on this computer."
+        let local = try! JSONDecoder().decode(RuntimeInstance.Local.self, from: Data(#"{"ownerUserId":"u1","deviceId":"studio","deviceLabel":"Studio Mac","signedIn":true,"online":false,"probeError":"Codex is not installed on this computer."}"#.utf8))
+        let presence = ComputerPresence.of(local, devices: [])
+        let session = ChatSession(token: "token", teamId: "team", sessionId: "gone")
+        let why = ChatRow.hint(id: "runtime-offline", text: reason, isError: true)
+        #expect(ChatRow.rows(for: session, presence: presence).contains(why))
+        session.seedErrorForTesting(AgentChatAPI.Conflict.runtimeOffline.localizedDescription)
+        #expect(ChatRow.rows(for: session, presence: presence).contains(why))
     }
 
     @MainActor private static func keepsAnIntegrationQuestionAsItsOwnRow() {

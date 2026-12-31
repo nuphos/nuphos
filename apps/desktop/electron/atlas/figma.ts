@@ -1,7 +1,4 @@
-import { withShare } from './binding-access'
 import { call } from './client'
-
-import type { BindingShare } from './binding-access'
 
 // A Figma account connected through Composio-managed OAuth. No token ever
 // comes back from the backend; the view carries the Figma account it reached.
@@ -25,14 +22,11 @@ export async function listFigmaIntegrations(teamId: string): Promise<FigmaIntegr
   return data.integrations ?? []
 }
 
-export async function startFigmaOAuth(
-  teamId: string,
-  share?: BindingShare,
-): Promise<FigmaOAuthStart> {
+export async function startFigmaOAuth(teamId: string): Promise<FigmaOAuthStart> {
   return call<FigmaOAuthStart>(
     'POST',
     `/teams/${teamId}/figma-integrations/start-oauth`,
-    withShare({}, share),
+    {},
     { retry: false },
   )
 }

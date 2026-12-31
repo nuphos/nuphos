@@ -16,11 +16,10 @@
     <string name="software_restarting_cli_body">Las tareas de %1$s en %2$s esperan hasta que vuelva. Las demás tareas no se interrumpen.</string>
     <string name="software_failed">No se pudo actualizar %1$s</string>
     <string name="software_failed_body">%1$s sigue en %2$s. Las demás CLI, Nuphos y las tareas de otras CLI no se vieron afectadas. Vuelve a intentarlo.</string>
+    <string name="software_failed_reason_body">Las demás CLI, Nuphos y las tareas de otras CLI no se vieron afectadas.</string>
     <string name="software_cli_updated">%1$s actualizado</string>
     <string name="software_cli_updated_body">Envía un mensaje para continuar una tarea de %1$s que se detuvo. Las tareas nuevas usan %2$s.</string>
     <string name="software_up_to_date_body">Nuphos y sus CLI tienen la última versión.</string>
-    <string name="software_available">Actualizaciones disponibles</string>
-    <string name="software_ask_manager">Pide a quien administra esta computadora que la actualice.</string>
     <string name="software_restarts_only">Solo reinicia %1$s.</string>
     <string name="software_restarts_only_others">Solo reinicia %1$s. %2$s y sus tareas siguen en ejecución.</string>
     <string name="software_footnote">Actualizar una CLI solo reinicia esa CLI: solo se detienen sus tareas en ejecución. Entorno de ejecución de Nuphos reinicia Nuphos y detiene todas las tareas en ejecución en %1$s.</string>

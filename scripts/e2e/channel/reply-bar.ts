@@ -4,6 +4,7 @@ import { agentLog } from '../agent-log.ts'
 import { artifacts, until } from '../processes.ts'
 import { transcriptPost } from '../ui.ts'
 
+import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
 import type { Page } from 'playwright-core'
 
@@ -21,7 +22,7 @@ const layout = (page: Page, post: string) =>
     )
     const bar = [...document.querySelectorAll('[aria-label="Cancel reply"]')]
       .find(front)
-      ?.closest('.rounded-xl')
+      ?.closest('[data-composer-overlay]')
     const composer = [...document.querySelectorAll('.composer-surface')].find(front)!
     const box = (el: Element | null | undefined) => {
       const rect = el?.getBoundingClientRect()
@@ -39,6 +40,35 @@ const layout = (page: Page, post: string) =>
       composer: box(composer)!,
     }
   }, post)
+
+/** Whether the chat draws every question the server holds open for its Bot. */
+async function questionsDrawn(page: Page, stack: Stack, channelId: string) {
+  const read = async <T>(path: string) => {
+    const response = await fetch(`${stack.apiUrl}${path}`, {
+      headers: { authorization: `Bearer ${stack.token}` },
+    })
+
+    if (!response.ok) throw new Error(`Reading ${path} failed: ${String(response.status)}`)
+
+    return (await response.json()) as T
+  }
+  const chat = await read<{ questionsBotId?: string; agentSessionIds?: string[] }>(
+    `/agent/conversations/${channelId}?teamId=${stack.teamId}`,
+  )
+  // As the app picks it: the Bot the chat names, else its only agent.
+  const bot = chat.questionsBotId ?? chat.agentSessionIds?.[0]
+
+  if (!bot) throw new Error('The chat has no Bot whose questions it shows')
+  const listing = await read<{
+    conversations: { sessionId: string; inputRequests?: { status: string }[] }[]
+  }>(`/agent/conversations?teamId=${stack.teamId}&pendingDecision=true`)
+  const open = listing.conversations
+    .filter((conversation) => conversation.sessionId === bot)
+    .flatMap((conversation) => conversation.inputRequests ?? [])
+    .filter((request) => request.status === 'open')
+
+  return (await page.locator('[data-open-question]').count()) >= open.length
+}
 
 async function reply(page: Page, post: string) {
   const row = page.locator('.group\\/post:visible', { hasText: post }).last()
@@ -76,6 +106,11 @@ const scenario: Scenario = {
     // lands after its last read starts another. Once it has answered the newest, nothing is left
     // to wake it, so wait for that answer rather than the first wake (#4576).
     await transcriptPost(page, 'POSTED E2E_DELIVERY:reply-bar').waitFor()
+    // The app reads open questions on a poll, so one asked turns ago can still be on its way.
+    // Landing while Reply is clicked, it covers the button and the retry scrolls the chat up.
+    await until('every open question to be drawn', () =>
+      questionsDrawn(page, stack, String(channelId)),
+    )
     // Settled at the bottom: the Bot done, the newest post stays put between two looks.
     let last = -1
 
@@ -97,11 +132,11 @@ const scenario: Scenario = {
     if (!bar) throw new Error('No reply bar')
     if (bottom.fromBottom > 1 || bottom.post.bottom > bar.top)
       throw new Error(`Replying at the bottom hid the newest post: ${JSON.stringify(bottom)}`)
-    // The bar keeps its place: just above the composer, a face (38px) in from each side.
+    // The reply sits just above the composer, inset 16px on each side like the status banner.
     if (
       !near(bar.bottom, bottom.composer.top) ||
-      !near(bar.left - bottom.composer.left, 38) ||
-      !near(bottom.composer.right - bar.right, 38)
+      !near(bar.left - bottom.composer.left, 16) ||
+      !near(bottom.composer.right - bar.right, 16)
     )
       throw new Error(`The reply bar moved: ${JSON.stringify(bottom)}`)
     await page.keyboard.press('Escape')

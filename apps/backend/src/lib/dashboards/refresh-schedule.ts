@@ -1,4 +1,5 @@
 import { config } from '@/config'
+import { runDueBoardRunners } from '@/lib/agent/board-runners'
 import { logError, logEvent } from '@/lib/observability'
 import { nuphosDashboards } from '@/models'
 
@@ -60,7 +61,8 @@ let sweeping = false
 function sweep(): void {
   if (sweeping) return
   sweeping = true
-  void runDueDashboardRefreshes()
+  // Board runners share the Dashboard cadence slots and sweep.
+  void Promise.all([runDueDashboardRefreshes(), runDueBoardRunners()])
     .catch((err: unknown) => {
       logError('dashboard.scheduled_refresh.sweep_failed', err)
     })

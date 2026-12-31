@@ -163,6 +163,21 @@ struct PersonalConnectorsTests {
         #expect(PersonalConnector.disconnectCopy("microsoft-teams") == .neutral)
     }
 
+    /// One Google grant covers every Google service of an account in a team, so the message names
+    /// no single service, in any language.
+    @MainActor @Test(arguments: PersonalConnector.google.sorted())
+    static func saysWhenGoogleRevokesTheGrant(_ provider: String) throws {
+        let account = PersonalCredential(id: "c1", provider: provider, login: "ada@example.com", teamId: "team-a")
+        let message = PersonalConnectorPage.disconnectMessage(account)
+        #expect(message.contains("the last Google service for this account in this team"), "\(message)")
+        for language in Bundle.main.localizations where !["en", "Base"].contains(language) {
+            let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"), "No \(language).lproj")
+            let text = try #require(Bundle(path: path)).localizedString(forKey: message, value: nil, table: "Localizable")
+            #expect(text != message, "\(language) is untranslated")
+            #expect(!text.contains("Gmail"), "\(language): \(text)")
+        }
+    }
+
     @Test static func namesTheTeamOnlyForATeamScopedDisconnect() {
         let gmail = PersonalCredential(id: "c1", provider: "gmail", login: "ada@example.com", teamId: "team-a")
         let github = PersonalCredential(id: "c2", provider: "github", login: "ada")

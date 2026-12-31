@@ -4,7 +4,8 @@ import XCTest
 final class BotDetailsRuntimeUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
-    private func launch(owner: Bool, textSize: String? = nil, language: String? = nil, requests: URL? = nil, botRead adjust: (inout [String: Any]) -> Void = { _ in },
+    private func launch(owner: Bool, textSize: String? = nil, language: String? = nil, requests: URL? = nil,
+                        fixtureFile: URL? = nil, previewPhoto: Bool = false, botRead adjust: (inout [String: Any]) -> Void = { _ in },
                         responses extra: (inout [String: Any]) throws -> Void = { _ in }) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
@@ -49,15 +50,16 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         // Only an owner's page asks for schedules; a non-owner without the route proves it never does.
         if owner { responses["GET /agent/triggers"] = ["status": 200, "body": [] as [Any]] }
         try extra(&responses)
-        let live = URL.temporaryDirectory.appending(path: "bot-details-runtime-\(UUID()).json")
+        let live = fixtureFile ?? URL.temporaryDirectory.appending(path: "bot-details-runtime-\(UUID()).json")
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
-        addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+        if fixtureFile == nil { addTeardownBlock { try? FileManager.default.removeItem(at: live) } }
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
             + (textSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
             + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         if let requests { app.launchEnvironment["NUPHOS_PREVIEW_REQUESTS"] = requests.path }
+        if previewPhoto { app.launchEnvironment["NUPHOS_PREVIEW_PHOTO"] = "1" }
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15)); row.tap()
@@ -69,44 +71,6 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         let entry = app.buttons["bot-details-entry"]
         XCTAssertTrue(entry.waitForExistence(timeout: 15)); entry.tap()
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-runtime"].waitForExistence(timeout: 15))
-    }
-
-    func testOwnerPicksModelInBotDetails() throws {
-        let app = try launch(owner: true)
-        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
-        shot("bot-details-ios-chat")
-        openDetails(app)
-        let runtime = app.buttons["bot-details-runtime"]
-        let model = app.buttons["bot-details-model"]
-        XCTAssertTrue(runtime.exists)
-        XCTAssertTrue(model.waitForExistence(timeout: 10))
-        XCTAssertLessThan(runtime.frame.minY, model.frame.minY)
-        shot("bot-details-ios-owner")
-        model.tap()
-        XCTAssertTrue(app.buttons["Opus"].waitForExistence(timeout: 10), "The Bot's model choices did not load")
-        XCTAssertTrue(app.buttons["Opus"].isEnabled)
-        shot("bot-details-ios-model")
-    }
-
-    func testNonOwnerSeesRuntimeAndModelReadOnly() throws {
-        let app = try launch(owner: false)
-        openDetails(app)
-        XCTAssertFalse(app.buttons["bot-details-runtime"].exists, "Only the owner can move the Bot")
-        let model = app.descendants(matching: .any)["bot-details-model"].firstMatch
-        XCTAssertTrue(model.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 10), "The Bot's model is missing")
-        shot("bot-details-ios-member")
-        XCTAssertFalse(app.buttons["bot-details-model"].exists, "The model row of a Bot you can't manage looks tappable")
-        model.tap()
-        XCTAssertFalse(app.buttons["Opus"].waitForExistence(timeout: 2), "The model row of a Bot you can't manage should not open")
-        shot("bot-details-ios-member-model")
-    }
-
-    /// Only the owner can edit the Bot, as on Desktop's Edit Bot.
-    func testOnlyTheOwnerCanEditTheBot() throws {
-        let member = try launch(owner: false)
-        openDetails(member)
-        XCTAssertFalse(member.buttons["bot-edit-entry"].exists, "A member can edit the Bot")
     }
 
     /// Edit Bot changes name, background and instructions, and saves only those.
@@ -139,6 +103,72 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/instructions") && log.contains("Be brief."), log)
     }
 
+    /// A picked photo uploads at once and becomes the Bot's face. `NUPHOS_PREVIEW_PHOTO` stands in for
+    /// the system photo library.
+    func testOwnerPicksABotPhoto() throws {
+        let path = "/avatars/507f1f77bcf86cd799439011/" + String(repeating: "a", count: 64) + ".webp"
+        // The square the app crops out of its drawn picture, as the backend would serve it.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let hosted = UIGraphicsImageRenderer(size: CGSize(width: 384, height: 384), format: format).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 384, height: 384))
+            UIColor.systemYellow.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 112, y: 70, width: 160, height: 160))
+            UIColor.systemGreen.setFill()
+            context.fill(CGRect(x: 0, y: 260, width: 384, height: 124))
+        }
+        let app = try launch(owner: true, previewPhoto: true, responses: { responses in
+            responses["PUT /agent/conversations/bot-plain/avatar/image"] = [
+                "status": 200, "body": ["avatar": "https://api.preview.invalid" + path], "delayMs": 8000,
+            ]
+            responses["GET \(path)"] = [
+                "status": 200, "headers": ["Content-Type": "image/png"], "bodyBase64": hosted.base64EncodedString(),
+            ]
+        })
+        openDetails(app)
+        app.buttons["bot-edit-entry"].tap()
+        let pick = app.buttons["edit-bot-photo"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        XCTAssertEqual(pick.label, "Choose photo")
+        XCTAssertGreaterThanOrEqual(pick.frame.height, 44)
+        shot("edit-bot-ios-no-photo")
+        pick.tap()
+        // A character picked now would be replaced by the photo, so none can be picked, nor the sheet saved.
+        let characters = [app.buttons["02-leonardo"], app.buttons["03-mona-lisa"]]
+        for character in characters { XCTAssertFalse(character.isEnabled) }
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        shot("edit-bot-ios-uploading")
+        let preview = app.descendants(matching: .any)["edit-bot-photo-preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 15), "The uploaded photo never showed")
+        XCTAssertEqual(pick.label, "Change photo")
+        XCTAssertGreaterThanOrEqual(pick.frame.height, 44)
+        for character in characters { XCTAssertTrue(character.isEnabled) }
+        shot("edit-bot-ios-photo-picked")
+    }
+
+    /// A failed upload gives the characters back.
+    func testCharactersReturnAfterAFailedPhotoUpload() throws {
+        let app = try launch(owner: true, previewPhoto: true, responses: { responses in
+            responses["PUT /agent/conversations/bot-plain/avatar/image"] = [
+                "status": 500, "body": ["error": "Upload refused"], "delayMs": 8000,
+            ]
+        })
+        openDetails(app)
+        app.buttons["bot-edit-entry"].tap()
+        let pick = app.buttons["edit-bot-photo"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 10))
+        pick.tap()
+        let character = app.buttons["03-mona-lisa"]
+        XCTAssertFalse(character.isEnabled)
+        let alert = app.alerts["Could not update photo"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 15))
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(character.isEnabled)
+        character.tap()
+        XCTAssertTrue(character.isSelected)
+    }
+
     /// Nothing changed, nothing sent.
     func testSavingUntouchedSendsNothing() throws {
         let sent = URL.temporaryDirectory.appending(path: "edit-bot-\(UUID()).jsonl")
@@ -153,21 +183,63 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertFalse(log.contains("PATCH"), log)
     }
 
-    private func quota(used: Int) -> (inout [String: Any]) -> Void {
+    /// The Bot changed elsewhere while the sheet was open: renaming it must not write the old
+    /// instructions back (#8438).
+    func testRenamingKeepsInstructionsChangedElsewhere() throws {
+        let sent = URL.temporaryDirectory.appending(path: "edit-bot-\(UUID()).jsonl")
+        let fixture = URL.temporaryDirectory.appending(path: "edit-bot-live-\(UUID()).json")
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: sent)
+            try? FileManager.default.removeItem(at: fixture)
+        }
+        func setInstructions(_ text: String, in responses: inout [String: Any]) throws {
+            var listing = try XCTUnwrap(responses["GET /agent/conversations"] as? [String: Any])
+            var body = try XCTUnwrap(listing["body"] as? [String: Any])
+            var rows = try XCTUnwrap(body["conversations"] as? [[String: Any]])
+            rows[1]["instructions"] = text
+            body["conversations"] = rows
+            listing["body"] = body
+            responses["GET /agent/conversations"] = listing
+        }
+        let app = try launch(owner: true, requests: sent, fixtureFile: fixture, responses: { responses in
+            try setInstructions("Old text.", in: &responses)
+            responses["PATCH /agent/conversations/bot-plain/title"] = ["status": 200, "body": [:]]
+            responses["PATCH /agent/conversations/bot-plain/instructions"] = ["status": 200, "body": ["instructions": "Old text."]]
+        })
+        openDetails(app)
+        app.buttons["bot-edit-entry"].tap()
+        let name = app.textFields["edit-bot-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textViews["edit-bot-instructions"].value as? String, "Old text.")
+        var changed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        try setInstructions("Newer text written elsewhere.", in: &changed)
+        try JSONSerialization.data(withJSONObject: changed).write(to: fixture, options: .atomic)
+        // Nothing on screen shows the next read of the Bots; the app makes one every few seconds.
+        sleep(10)
+        name.tap()
+        name.typeText(" v2")
+        app.buttons["Save"].tap()
+        XCTAssertFalse(name.waitForExistence(timeout: 5), "The sheet stayed open after saving")
+        let log = try String(contentsOf: sent, encoding: .utf8).replacingOccurrences(of: "\\/", with: "/")
+        XCTAssertTrue(log.contains("PATCH /agent/conversations/bot-plain/title"), log)
+        XCTAssertFalse(log.contains("PATCH /agent/conversations/bot-plain/instructions"), log)
+    }
+
+    private func quota(used: Int, provider: String = "claude-code", label: String = "5-hour") -> (inout [String: Any]) -> Void {
         { responses in
             let team = "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes"
             responses["\(team)/quota"] = ["status": 200, "body": ["quotas": [[
-                "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "claude-code",
+                "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": provider,
                 "fetchedAt": ISO8601DateFormatter().string(from: Date()), "available": true,
-                "windows": [["id": "five_hour", "label": "5-hour", "usedPercent": used,
+                "windows": [["id": "five_hour", "label": label, "usedPercent": used,
                              "resetsAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(3 * 3600))]],
             ]]]]
         }
     }
 
-    /// One usage bar reads the same as the picker's: amber from 80% used, spent at 100%.
-    func testUsageBarShowsAmberAndSpentStates() throws {
-        for (used, text, name) in [(85, "15% left", "amber"), (100, "Limit reached", "spent")] {
+    /// One usage bar reads the same as the picker's: amber from 80% used, red from 95%, spent at 100%.
+    func testUsageBarShowsAmberRedAndSpentStates() throws {
+        for (used, text, name) in [(85, "15% left", "amber"), (96, "4% left", "red"), (100, "Limit reached", "spent")] {
             let app = try launch(owner: true, responses: quota(used: used))
             openDetails(app)
             let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -175,6 +247,17 @@ final class BotDetailsRuntimeUITests: XCTestCase {
             shot("bot-details-ios-usage-\(name)")
             app.terminate()
         }
+    }
+
+    /// #8195: Antigravity's bar says whose limit it is.
+    func testAntigravityUsageNamesTheModelFamily() throws {
+        let app = try launch(owner: true, responses: quota(used: 100, provider: "antigravity", label: "Claude & GPT · 5-hour"))
+        openDetails(app)
+        let usage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Limit reached · resets in ")).firstMatch
+        XCTAssertTrue(usage.waitForExistence(timeout: 10), "No usage bar")
+        XCTAssertTrue(usage.label.hasPrefix("Claude & GPT · "), usage.label)
+        XCTAssertFalse(usage.label.contains("\u{A0}") || usage.label.contains("\u{2060}"), "VoiceOver reads what only shapes the line")
+        shot("bot-details-ios-usage-antigravity")
     }
 
     /// Task and Desktop sit side by side, and wrap rather than clip at a large text size.
@@ -204,8 +287,11 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         }
     }
 
-    func testOwnerSeesDesktopUsageAndAccess() throws {
+    /// The owner sees usage and access, then picks the Bot's model.
+    func testOwnerSeesDesktopUsageAndAccessAndPicksModel() throws {
         let app = try launch(owner: true, responses: quota(used: 38))
+        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
+        shot("bot-details-ios-chat")
         openDetails(app)
         XCTAssertTrue(app.buttons["bot-task-entry"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["bot-desktop-entry"].exists, "A Bot without a desktop shows the desktop button")
@@ -219,6 +305,16 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertLessThan(app.descendants(matching: .any)["bot-details-runtime"].frame.minY, credentials.frame.minY)
         assertDesktopSections(app)
         shot("bot-details-ios-owner-aligned")
+        let runtime = app.buttons["bot-details-runtime"]
+        let model = app.buttons["bot-details-model"]
+        XCTAssertTrue(runtime.exists)
+        XCTAssertTrue(model.waitForExistence(timeout: 10))
+        XCTAssertLessThan(runtime.frame.minY, model.frame.minY)
+        shot("bot-details-ios-owner")
+        model.tap()
+        XCTAssertTrue(app.buttons["Opus"].waitForExistence(timeout: 10), "The Bot's model choices did not load")
+        XCTAssertTrue(app.buttons["Opus"].isEnabled)
+        shot("bot-details-ios-model")
     }
 
     /// The mode name is translated, as on Desktop.
@@ -309,9 +405,11 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Close desktop"].waitForExistence(timeout: 10), "The desktop viewer did not open")
     }
 
-    func testMemberSeesReadOnlyAccessAndNoTriggers() throws {
+    /// Only the owner can edit the Bot, as on Desktop's Edit Bot.
+    func testMemberSeesEverythingReadOnlyAndNoTriggers() throws {
         let app = try launch(owner: false)
         openDetails(app)
+        XCTAssertFalse(app.buttons["bot-edit-entry"].exists, "A member can edit the Bot")
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-credentials"].waitForExistence(timeout: 10), "No Access section")
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-computers"].exists)
         XCTAssertFalse(app.buttons["bot-details-access-credentials"].exists, "Access should be read-only")
@@ -324,6 +422,15 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Triggers"].exists, "Triggers are for people who manage the Bot")
         XCTAssertFalse(app.buttons["Couldn't load schedules. Retry"].waitForExistence(timeout: 4), "Schedules load for a card that is hidden")
         shot("bot-details-ios-member-aligned")
+        XCTAssertFalse(app.buttons["bot-details-runtime"].exists, "Only the owner can move the Bot")
+        let model = app.descendants(matching: .any)["bot-details-model"].firstMatch
+        XCTAssertTrue(model.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 10), "The Bot's model is missing")
+        shot("bot-details-ios-member")
+        XCTAssertFalse(app.buttons["bot-details-model"].exists, "The model row of a Bot you can't manage looks tappable")
+        model.tap()
+        XCTAssertFalse(app.buttons["Opus"].waitForExistence(timeout: 2), "The model row of a Bot you can't manage should not open")
+        shot("bot-details-ios-member-model")
     }
 
     /// A Bot whose own read is slow still shows what it runs and its model while that read is on its way.
@@ -337,20 +444,70 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 6), "The Bot's model did not show while it loads")
         XCTAssertFalse(app.buttons["bot-details-runtime"].exists, "The Bot's read landed before the check")
         shot("bot-details-ios-loading")
+        XCTAssertFalse(app.images["Read-only"].exists, "A loading Bot showed read-only locks in Access")
+        XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-loading"].exists, "A loading Bot did not show a loading indicator in Access")
         XCTAssertTrue(app.buttons["bot-details-runtime"].waitForExistence(timeout: 30), "The owner cannot move the Bot once it has loaded")
+        XCTAssertTrue(app.buttons["bot-details-access-credentials"].waitForExistence(timeout: 10), "Owner Credentials stayed read-only after load")
+        XCTAssertTrue(app.buttons["bot-details-access-computers"].exists, "Owner Computers stayed read-only after load")
+        XCTAssertTrue(app.buttons["bot-details-mode"].exists, "Owner permission mode stayed read-only after load")
+        XCTAssertFalse(app.images["Read-only"].exists, "Owner Access still showed read-only locks after load")
         shot("bot-details-ios-loaded")
     }
 
-    /// A Bot whose own read fails still shows what it runs and its model.
+    /// A Bot whose own read fails still shows what it runs and its model, never fakes read-only
+    /// access locks, and recovers editable owner controls once Retry succeeds.
     func testRuntimeAndModelShowWhenBotReadFails() throws {
-        let app = try launch(owner: true, botRead: { $0 = ["status": 500, "body": ["error": "internal"]] })
+        let live = URL.temporaryDirectory.appending(path: "bot-details-runtime-\(UUID()).json")
+        addTeardownBlock { try? FileManager.default.removeItem(at: live) }
+        var recoveredRead: [String: Any] = [:]
+        let app = try launch(owner: true, fixtureFile: live, botRead: {
+            recoveredRead = $0
+            if var body = recoveredRead["body"] as? [String: Any] {
+                body["credentialAccess"] = ["allCredentials": true, "allDevices": true]
+                recoveredRead["body"] = body
+            }
+            $0 = ["status": 500, "body": ["error": "internal"]]
+        })
         openDetails(app)
         shot("bot-details-ios-failed")
         let labels = app.descendants(matching: .any).matching(identifier: "bot-details-runtime")
             .allElementsBoundByIndex.map(\.label).joined(separator: " ")
         XCTAssertTrue(labels.contains("Preview Box"), "The Bot's runtime is missing: \(labels)")
         XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 15), "The Bot's model never showed")
+        XCTAssertFalse(app.images["Read-only"].exists, "A failed Bot load showed read-only locks in Access")
+        let retry = app.buttons["bot-details-access-retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 10), "A failed Bot load offered no Retry button in Access")
         shot("bot-details-ios-failed-model")
+
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
+        responses["GET /agent/conversations/bot-plain"] = recoveredRead
+        try JSONSerialization.data(withJSONObject: responses).write(to: live)
+        retry.tap()
+        XCTAssertTrue(app.buttons["bot-details-access-credentials"].waitForExistence(timeout: 10), "Owner Credentials did not recover after Retry")
+        XCTAssertTrue(app.buttons["bot-details-access-computers"].exists, "Owner Computers did not recover after Retry")
+        XCTAssertTrue(app.buttons["bot-details-mode"].exists, "Owner permission mode did not recover after Retry")
+        XCTAssertTrue(app.buttons["bot-details-runtime"].exists, "Owner Runtime stayed read-only after Retry")
+        XCTAssertFalse(app.images["Read-only"].exists, "Owner Access still showed read-only locks after Retry")
+        shot("bot-details-ios-recovered")
+    }
+
+    /// A viewer who cannot read a Bot's session (404 "Conversation not found") sees no Access card
+    /// and no dead-end Retry button, while Runtime and Model still show.
+    func testMemberWithUnsharedBotHidesAccessInsteadOfRetry() throws {
+        let app = try launch(owner: false, botRead: {
+            $0 = ["status": 404, "body": ["error": ["message": "Conversation not found"]]]
+        })
+        openDetails(app)
+        let labels = app.descendants(matching: .any).matching(identifier: "bot-details-runtime")
+            .allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        XCTAssertTrue(labels.contains("Preview Box"), "The Bot's runtime is missing: \(labels)")
+        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 15), "The Bot's model never showed")
+        XCTAssertFalse(app.staticTexts["Access"].exists, "Access card should be hidden when the Bot session is not readable")
+        XCTAssertFalse(app.buttons["bot-details-access-retry"].exists, "Unreadable Bot session offered a dead-end Retry")
+        XCTAssertFalse(app.staticTexts["Conversation not found"].exists, "Unreadable Bot session showed a 404 error")
+        XCTAssertFalse(app.images["Read-only"].exists, "Unreadable Bot session showed read-only locks")
+        XCTAssertFalse(app.staticTexts["Triggers"].exists, "Unreadable Bot session showed Triggers")
+        shot("bot-details-ios-member-404")
     }
 
     private func shot(_ name: String) {

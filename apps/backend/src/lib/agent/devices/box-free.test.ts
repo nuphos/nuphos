@@ -107,21 +107,25 @@ function deps(over: Partial<FreeSweepDeps> = {}) {
           { teamId: 'free', userId: 'u1', deviceId: 'unjoined' },
           { teamId: 'paid', userId: 'u2', deviceId: 'paid-idle' },
         ]),
+      lastReadRunning: () => Promise.resolve([]),
       subscribed: () => Promise.resolve(new Set(['paid'])),
       monthVcpuHours: () => Promise.resolve(10),
-      usedAt: (_userId: string, deviceId: string) =>
-        Promise.resolve(
-          (
-            {
-              idle: now - IDLE_PAUSE_MS,
-              recent: now - 60_000,
-              'silent-turn': now - 2 * IDLE_PAUSE_MS,
-              'paid-idle': 0,
-            } as Record<string, number | undefined>
-          )[deviceId],
-        ),
+      presence: (_userId: string, deviceId: string) => {
+        const usedAt = (
+          {
+            idle: now - IDLE_PAUSE_MS,
+            recent: now - 60_000,
+            'silent-turn': now - 2 * IDLE_PAUSE_MS,
+            'paid-idle': 0,
+          } as Record<string, number | undefined>
+        )[deviceId]
+
+        return Promise.resolve(
+          usedAt === undefined ? null : { conn: 'c1', seenAt: now, usedAt, status: { agents: {} } },
+        )
+      },
       // An agent mid-turn whose tool has printed nothing for longer than the idle time.
-      busy: (_teamId: string, _userId: string, deviceId: string) =>
+      busy: (_teamId: string, { deviceId }: { deviceId: string }) =>
         Promise.resolve(deviceId === 'silent-turn'),
       pause: (_userId: string, deviceId: string) => {
         paused.push(deviceId)
@@ -199,6 +203,11 @@ function deleteDeps(over: Partial<FreeDeleteDeps> = {}) {
       teamRunning: () => Promise.resolve(false),
       lease: (_teamId, fn) => fn(),
       kill: () => Promise.resolve(),
+      retireVaultKeys: async (_userId: string, _deviceId: string, kill: () => Promise<void>) => {
+        await kill()
+
+        return true
+      },
       delete: (_userId: string, deviceId: string) => {
         deleted.push(deviceId)
 
@@ -266,6 +275,34 @@ describe('free Box deletion', () => {
 
     await deleteUnstartedFreeBoxes(now, d)
     expect(deleted).toEqual(boxes.slice(0, 10).map((box) => box.deviceId))
+  })
+
+  test('keeps a Box holding the only key to a Vault item, unkilled and uncounted', async () => {
+    const boxes = Array.from({ length: 11 }, (_, i) => ({
+      teamId: `t${String(i)}`,
+      userId: 'u',
+      deviceId: `box-${String(i)}`,
+    }))
+    const killed: string[] = []
+    const { deps: d, deleted } = deleteDeps({
+      created: () => Promise.resolve(boxes),
+      ranVcpuHours: () => Promise.resolve(0),
+      kill: (_userId: string, deviceId: string) => {
+        killed.push(deviceId)
+
+        return Promise.resolve()
+      },
+      retireVaultKeys: async (_userId: string, deviceId: string, kill: () => Promise<void>) => {
+        if (deviceId === 'box-0') return false
+        await kill()
+
+        return true
+      },
+    })
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(killed).not.toContain('box-0')
+    expect(deleted).toEqual(boxes.slice(1).map((box) => box.deviceId))
   })
 
   test('two replicas at once delete a Box once', async () => {

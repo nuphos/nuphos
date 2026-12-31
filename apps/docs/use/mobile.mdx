@@ -12,6 +12,8 @@ phone.
 - **iPhone:** [Nuphos on the App Store](https://apps.apple.com/app/nuphos/id6812533633)
 - **Android:** [Nuphos on Google Play](https://play.google.com/store/apps/details?id=ai.nuphos.android)
 
+On iPhone, the app may offer an update when it opens to your Bots or Tasks list. Select **Update** to open the App Store page, or **Not now** to keep your version. It doesn’t ask again for that release.
+
 ## Sign in
 
 <Note>
@@ -47,34 +49,92 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
 - **Talk to your Bots.** Open a Bot's chat and send a message, just like on
   your computer.
 - **Speak instead of typing.** Tap the microphone in a chat and your words
-  become text. Voice input comes with a Nuphos subscription. If your team doesn't
+  become text. On iPhone, iPad and Android, the Inbox has the same microphone
+  when you answer a question with **Other…**. Tap stop to read and edit the words
+  first, or the arrow to send them as soon as they are ready.
+  Voice input comes with a Nuphos subscription. If your team doesn't
   have one, the app tells you before it records anything. On iPhone and iPad it
   also shows the plans, and an Admin can
   [subscribe there](/billing#subscribe-from-iphone-or-ipad).
   On a [self-hosted server](/developers/self-host#operate-and-upgrade) it works
   once the server's admin turns it on.
-- **Call a Bot by voice (iOS).** In a 1:1 Bot chat, tap the waveform button in
+- **Listen to a reply.** Touch and hold a finished reply, then tap
+  **Read aloud** to hear it in your phone's own voice. To stop, tap the stop
+  button above the chat, or touch and hold the reply and tap **Stop reading**.
+  Nothing is sent to a server, and it stops when you leave the chat or unplug
+  your headphones.
+- **Call a Bot by voice (iOS and Android).** In a 1:1 Bot chat, tap the waveform button in
   the empty composer to start a live voice call. Spoken requests and the Bot's
-  full replies stay in the chat transcript. Live voice comes with a Nuphos
+  full replies expand in the chat transcript once the call ends, while open
+  questions stay answerable during the call. Live voice comes with a Nuphos
   subscription and shares your team's monthly voice minutes (an Admin can
   [subscribe from iPhone or iPad](/billing#subscribe-from-iphone-or-ipad)). On a
   [self-hosted server](/developers/self-host#operate-and-upgrade), the call
-  button appears once the server's admin configures live voice.
+  button appears once the server's admin configures live voice. On iPhone and iPad,
+  the call keeps going when you connect or remove a headset, and after you remove
+  one the Bot speaks through the loudspeaker. On Android, the
+  call ends when you leave the chat or the app goes to the background, and a
+  team without a subscription is told so instead of being offered one in the app.
 - **Start new work.** Create a new Bot, Task or
   [Group Chat](/concepts#group-chat).
+- **Give a Bot a photo.** Open a Bot, select **Edit Bot**, then next to
+  **Photo** select **Choose photo** to pick an image from your photo library.
+  It takes effect right away. See
+  [Give your Bot a photo](/use/bots#give-your-bot-a-photo).
 - **Follow a Task.** Watch its progress and send a correction while it works.
-- **Browse your team's Boards (iPhone and iPad).** Open the **Boards** tab to view pinned Boards and folders in your team's shared order, open a Board inside a sandboxed viewer, and reload it. Editors and Administrators can pin or unpin Boards for the team. See [Boards](/use/boards#boards-on-iphone-and-ipad).
+- **Browse your team's Boards.** Open the **Boards** tab to view pinned Boards and folders in your team's shared order, open a Board inside a sandboxed viewer, and reload it. Editors and Administrators can pin or unpin Boards for the team. See [Boards](/use/boards#boards-in-the-mobile-app).
 - **Watch a desktop.** Watch and control the desktop of a
   [computer](/concepts#computer) from Nuphos, or your Mac's
   own screen while Nuphos is open on it. Only you can open your Mac's screen,
   from a phone or another computer signed in to the same account. It needs no
   Mac password. macOS
   asks once for Screen Recording and Accessibility access, and your Mac shows a
-  notice while your phone has control.
+  notice while your phone has control. Choosing **Stop Sharing** in the Mac's
+  menu bar closes the screen for everyone watching; to open it again, wait two
+  minutes first. If the computer shows no picture within 8 seconds, for example
+  because it is off or offline, the viewer says so and offers **Try again**
+  instead of spinning.
 - **Manage your connectors.** Open **Connectors** to connect your own accounts,
   such as GitHub, Gmail or Outlook, and to see what your team has connected.
   Only an Admin can connect a team connector. See
   [Connectors](/connectors/overview).
+- **Sign in a runtime.** Open **Computers & runtimes** to sign in a runtime on
+  any online computer you own or that is shared with you (or a team runtime if
+  you are an Admin). For Antigravity, you can choose a Google account, a Gemini
+  API key, or a Google Cloud project right from your phone.
+
+## Set Nuphos as your default assistant (Android)
+
+On Android you can make Nuphos the phone's default digital assistant, so the
+system's assistant gesture (for example, touching and holding the power button)
+opens Nuphos with voice input already running.
+
+<Steps>
+  <Step title="Open the assistant setting">
+    On your phone, open **Settings**, then **Apps**, **Default apps** and
+    **Digital assistant app**. Some phones label this differently or place it
+    under a gesture or side-key setting.
+  </Step>
+  <Step title="Choose Nuphos">
+    Tap **Nuphos** in the list.
+  </Step>
+  <Step title="Call the assistant">
+    Use your phone's assistant gesture. Nuphos opens a new task and starts
+    listening. Allow the microphone the first time Android asks.
+  </Step>
+</Steps>
+
+You'll know it worked when a new task opens with the microphone recording. What
+you say becomes text in the message box. Nothing is sent until you tap **Send**,
+so you can fix any misheard words first. If you don't allow the microphone, the
+message box opens empty and you can type instead.
+
+You must be signed in to Nuphos, with a team selected and the AI notice accepted.
+If you aren't, or the screen is locked, Nuphos waits for you to sign in or
+unlock. It waits up to 30 seconds, then drops the request, so voice input never
+starts on its own later. Call the assistant again after that. Calling it again
+while a task is already opening doesn't create a second one. Nuphos doesn't read
+what is on your screen.
 
 ## Answer your Inbox
 
@@ -126,6 +186,79 @@ To learn what the Desktop app shows, and what teammates see when they chat with
 your public Bot, see
 [Check on Tasks your Bot delegates](/use/bots#check-on-tasks-your-bot-delegates).
 
+## Sign in a runtime
+
+On Android, the first-run tour for Nuphos Cloud adds a step after you claim your
+free computer: **Connect an AI subscription**. Pick a provider, such as
+Claude Code, Codex (ChatGPT), Grok, Antigravity, or CodeBuddy (Preview), and sign in on your
+computer. Your first Bot then uses that runtime. Other providers need the
+desktop app for now. If you don't have a subscription yet, tap **I don’t have a
+subscription yet**, then **Start with free OpenCode**. Your first Bot uses the
+OpenCode that is ready on your free computer, which includes limited free AI
+usage. You can sign in to your own subscription later from **Computers &
+runtimes**. Self-hosted servers have no free computer to claim, so they don't
+see this step.
+
+When a runtime on an online computer asks you to sign in, you can complete the
+sign-in from iPhone, iPad, or Android.
+
+<Steps>
+  <Step title="Open Computers & runtimes">
+    Go to **Computers & runtimes**.
+  </Step>
+  <Step title="Select the runtime">
+    Tap the runtime that needs sign-in on an online computer, then tap
+    **Sign In** (on Android, **Sign in**).
+  </Step>
+  <Step title="Choose how to sign in">
+    Follow the steps shown for that runtime. For **Antigravity**, the runtime
+    asks you to choose one of three options:
+
+    - **Google account** — open Google's sign-in page in your browser and
+      approve access.
+    - **Gemini API key** — choose **Google Gemini API** or **A gateway that
+      serves it** (with your own **Base URL**), then enter your key in a hidden
+      field.
+    - **Google Cloud** — enter your **Google Cloud project ID** and
+      **Location** (`global`, `us`, or `eu`), then choose that
+      computer's `gcloud` Application Default Credentials (when already set up
+      there) or paste a **Service account key (JSON on one line)** in a hidden
+      field.
+  </Step>
+</Steps>
+
+You'll know it worked when the app says the runtime is ready to use. If a key or
+project is rejected, the sign-in stops and lets you try again. The choice is
+saved privately on that computer, and signing in with a Google account later
+removes a saved key or Google Cloud choice.
+
+See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline) for
+more on Antigravity sign-in options.
+
+## Connect an AI subscription
+
+After you claim your free cloud computer in the app, it asks you to connect an AI
+subscription so your first Bot can think. You sign in on the computer you just
+claimed, from your phone. These providers are available on mobile:
+
+- Claude Code
+- Codex (ChatGPT). ChatGPT asks you to switch on device code login in its
+  security settings first. The app walks you through it.
+- Grok
+- Antigravity
+- CodeBuddy
+
+A provider that is already signed in on that computer shows **Connected**. Other
+runtimes, such as Hermes Agent, Pi, Cursor, DeepSeek Harness and MiniMax Code,
+need the desktop app for now. Sign them in from **Computers & runtimes** on your
+computer.
+
+On iPhone and iPad, if you don't have a subscription yet, tap
+**I don’t have a subscription yet**, then **Start with free OpenCode**. Your
+first Bot uses the OpenCode that is ready on your free computer, which includes
+limited free AI usage. You can sign in to your own subscription later from
+**Computers & runtimes**.
+
 ## Chat on Apple Watch
 
 You can read and send messages from a paired Apple Watch running watchOS 11 or
@@ -151,6 +284,22 @@ Turn sync on again after you switch teams, sign back in or restart the phone
 app. If you host Nuphos yourself, use an HTTPS server address. After changing
 the address, sign in to that server again before you enable sync.
 
+## See what's new
+
+On your phone, tap your profile picture to open **Account**, then choose
+**What's New** to read the latest news about Nuphos. A dot on your profile
+picture and on the row means there is something you haven't seen yet; it goes
+away once you open the list. Articles are written in English.
+
+If your account is on a server you host yourself, this row isn't shown.
+
+## Switch teams
+
+On your phone, tap your profile picture to open **Account**. Under **Team**,
+choose **Switch team** and pick the team you want, or choose **Create or join
+team**. If you aren't in a team yet, **Create or join team** is the only row
+there. Tap the current team to see its details and members.
+
 ## See where you're signed in
 
 You can see every phone and computer signed in to your account, and sign out
@@ -171,7 +320,17 @@ any you no longer use.
 </Steps>
 
 You'll know it worked when that phone or computer leaves the list. It has to
-sign in again before it can use Nuphos.
+sign in again.
+
+Command-line and agent tokens are separate: they aren't on this list, and
+signing out a device doesn't revoke them. That includes a CLI signed in with
+`nuphos login --device`. Revoke them with `nuphos token revoke <id>`, or on
+Nuphos Cloud at [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens).
+See [Review and revoke](/developers/cli#review-and-revoke).
+
+Apps you connected through [MCP](/connectors/mcp) sign-in, such as Claude Code
+or Codex, aren't on this list either. Signing out a device, or all other
+devices, doesn't disconnect them. See [Sign an app out](/connectors/mcp#sign-an-app-out).
 
 A sign-in also ends on its own after 30 days without use; using the device
 resets that 30-day window.

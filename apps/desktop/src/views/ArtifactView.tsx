@@ -27,12 +27,14 @@ import {
   isFilePreviewId,
   readDocxPreview,
   readFilePreview,
+  readPdfPreview,
   readSpreadsheetPreview,
   subscribeFilePreviews,
 } from '../lib/filePreviews'
 import { ARTIFACT_PAGE, pickArtifactVersion } from '../lib/sessionArtifacts'
 
 import { DocxView } from './DocxView'
+import { PdfView } from './PdfView'
 import { SpreadsheetView } from './SpreadsheetView'
 
 import type { ArtifactKind, ArtifactVersion } from '../components/agent/artifacts/artifactPayload'
@@ -73,6 +75,7 @@ export function ArtifactView({
     readSpreadsheetPreview(artifactId),
   )
   const docx = useSyncExternalStore(subscribeFilePreviews, () => readDocxPreview(artifactId))
+  const pdf = useSyncExternalStore(subscribeFilePreviews, () => readPdfPreview(artifactId))
   const line = useMemo(() => (file ? [file] : sessionLine), [file, sessionLine])
   const picked = usePickedArtifactVersion(conversationId, artifactId)
   const current = line.find((entry) => entry.version === picked) ?? line.at(-1)
@@ -119,6 +122,8 @@ export function ArtifactView({
       </PageMeta>
     )
 
+  if (pdf && !file) return <PdfView key={artifactId} source={pdf.source} name={pdf.title} />
+
   return (
     <PageMeta
       pageKey={ARTIFACT_PAGE}
@@ -149,7 +154,9 @@ export function ArtifactView({
             // A design runs its screens' scripts; a file's preview never does.
             onAddToDesign={onOpenDesign && !file ? () => setAddingToDesign(true) : undefined}
             onSaveToBoards={
-              file ? undefined : () => void saveToBoards(api.boardsCreate, teamId, current)
+              file
+                ? undefined
+                : () => void saveToBoards(api.boardsCreate, teamId, current, conversationId)
             }
           />
           {onOpenDesign && addingToDesign && !file && (

@@ -7,6 +7,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -63,6 +64,24 @@ const fs = {
   return RECLAIM_SESSION_HOME_PROGRAM.replace(point, fake)
 }
 
+// What a directory left by `sudo` does, without root: its mode cannot be changed.
+const notOurs = () => {
+  const point = "const fs = await import('node:fs/promises')"
+
+  expect(RECLAIM_SESSION_HOME_PROGRAM.includes(point)).toBe(true)
+
+  return RECLAIM_SESSION_HOME_PROGRAM.replace(
+    point,
+    `const real = await import('node:fs/promises')
+const fs = {
+  ...real,
+  chmod: async () => {
+    throw Object.assign(new Error('EPERM'), { code: 'EPERM' })
+  },
+}`,
+  )
+}
+
 // The program reads /proc, which only Linux runtimes have.
 describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () => {
   let root = ''
@@ -79,7 +98,7 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
       env: { HOME: join(root, 'home') },
     })
 
-    expect(run.exitCode).toBe(0)
+    if (run.exitCode !== 0) throw new Error(run.stderr.toString())
 
     const outcome = JSON.parse(run.stdout.toString()) as { result: string; unreadable?: string }
 
@@ -431,7 +450,8 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
   test('keeps a set-aside home a running job may still hold', () => {
     const left = leftover('archived', Date.now())
 
-    expect(reclaim('archived')).toBe('removed')
+    expect(reclaim('archived')).toBe('in_use')
+    expect(existsSync(home('archived'))).toBe(false)
     expect(existsSync(left)).toBe(true)
   })
 
@@ -444,7 +464,7 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     rmSync(home('archived'), { recursive: true })
 
     try {
-      expect(reclaim('archived')).toBe('absent')
+      expect(reclaim('archived')).toBe('in_use')
       expect(existsSync(left)).toBe(true)
     } finally {
       shell.kill()
@@ -456,23 +476,90 @@ describe.skipIf(!existsSync('/proc/self'))('RECLAIM_SESSION_HOME_PROGRAM', () =>
     const shell = Bun.spawn(['sleep', '30'], { cwd: join(left, '.local') })
 
     try {
-      expect(reclaim('archived')).toBe('removed')
+      expect(reclaim('archived')).toBe('in_use')
       expect(existsSync(left)).toBe(true)
     } finally {
       shell.kill()
     }
   })
 
-  test('still reclaims the home when a leftover cannot be removed', () => {
+  test('removes read-only directories the user owns, without following links', () => {
+    const module = join(home('archived'), 'go', 'pkg', 'mod', 'x@v1')
+    const outside = join(root, 'outside')
+
+    mkdirSync(module, { recursive: true })
+    mkdirSync(outside, { mode: 0o555 })
+    writeFileSync(join(module, 'f.go'), '')
+    symlinkSync(outside, join(home('archived'), 'link'))
+    chmodSync(module, 0o555)
+
+    expect(reclaim('archived')).toBe('removed')
+    expect(readdirSync(dirname(home('archived')))).toEqual([hash('other')])
+    expect(statSync(outside).mode & 0o777).toBe(0o555)
+  })
+
+  test('reports in_use, without failing, while a leftover needs another user to remove', () => {
     const left = leftover('archived')
 
     chmodSync(left, 0o555)
 
     try {
-      expect(reclaim('archived')).toBe('removed')
+      // The second run is the retry, with the home already gone.
+      for (const _run of [1, 2]) {
+        expect(reclaim('archived', notOurs())).toBe('in_use')
+        expect(existsSync(home('archived'))).toBe(false)
+        expect(existsSync(left)).toBe(true)
+      }
     } finally {
       chmodSync(left, 0o755)
     }
+
+    expect(reclaim('archived')).toBe('removed')
+    expect(existsSync(left)).toBe(false)
+  })
+
+  test('removes the other leftovers when one cannot be removed', () => {
+    // Matches come in listing order, so every one but one must go whichever is first.
+    const stuck = leftover('archived')
+    const others = [12, 13].map((age) => leftover('archived', Date.now() - age * 60_000))
+
+    chmodSync(stuck, 0o555)
+
+    try {
+      expect(reclaim('archived', notOurs())).toBe('in_use')
+      for (const other of others) expect(existsSync(other)).toBe(false)
+    } finally {
+      chmodSync(stuck, 0o755)
+    }
+  })
+
+  test('fails when the session homes cannot be listed', () => {
+    const homes = dirname(home('archived'))
+
+    chmodSync(homes, 0o333)
+
+    try {
+      expect(() => reclaim('archived')).toThrow('EACCES')
+    } finally {
+      chmodSync(homes, 0o755)
+    }
+  })
+
+  test('waits when another job sets the home aside first', () => {
+    const point = "const fs = await import('node:fs/promises')"
+    const raced = RECLAIM_SESSION_HOME_PROGRAM.replace(
+      point,
+      `const real = await import('node:fs/promises')
+const fs = {
+  ...real,
+  rename: async (from, to) => {
+    await real.rename(from, from + '.reclaim-' + Date.now() + '-other')
+    return real.rename(from, to)
+  },
+}`,
+    )
+
+    expect(reclaim('archived', raced)).toBe('in_use')
   })
 })
 
@@ -497,9 +584,12 @@ describe('reclaimSessionHomes', () => {
   // Why each queued home was left for the next sweep.
   let waits: unknown[] = []
 
+  let blocked: unknown[] = []
+
   useObservability({
     logEvent: (level, event, fields) => {
       if (event === 'agent.session_home_reclaim.waiting') waits.push(fields)
+      else if (event === 'agent.session_home_reclaim.blocked') blocked.push({ level, ...fields })
       else real.logEvent(level, event, fields)
     },
   })
@@ -590,8 +680,7 @@ describe('reclaimSessionHomes', () => {
     expect(row.archiveHomePendingEpochs).toEqual([])
   })
 
-  // Two reclaims of one home at once: the second finds it set aside and reports
-  // it absent while the first is still removing it (#4629). The sweep alone owns it.
+  // Two reclaims of one home at once race over one removal (#4629). The sweep alone owns it.
   test('archiving leaves the home to the sweep, which keeps a timed-out one queued', async () => {
     const row = conversation({
       archiveHomePendingEpochs: [{ epoch: 0, runtimeId: LOCAL, provider: 'claude-code' }],
@@ -647,6 +736,26 @@ describe('reclaimSessionHomes', () => {
     expect(jobs.map((job) => [job.runtimeId, JSON.parse(job.stdin).epoch])).toEqual([[LOCAL, 1]])
     expect(row.archiveHomePendingEpochs).toEqual([
       { epoch: 0, runtimeId: off, provider: 'claude-code' },
+    ])
+  })
+
+  test('a generation whose job fails does not hold back the next one', async () => {
+    const other = 'local_owner_other'
+    const row = conversation({
+      archiveHomePendingEpochs: [
+        { epoch: 0, runtimeId: LOCAL, provider: 'claude-code' },
+        { epoch: 1, runtimeId: other, provider: 'claude-code' },
+      ],
+    })
+
+    offered = ['session-homes', 'session-homes-v2']
+    controlRegistry.acquire = (async (_teamId: string, endpoint: { runtimeId: string }) => ({
+      runJob: async () => ({ exitCode: endpoint.runtimeId === LOCAL ? 1 : 0, stdout: report }),
+    })) as never
+
+    expect(await reclaimPendingArchiveHome('conversation', now)).toBe(false)
+    expect(row.archiveHomePendingEpochs).toEqual([
+      { epoch: 0, runtimeId: LOCAL, provider: 'claude-code' },
     ])
   })
 
@@ -836,6 +945,18 @@ describe('reclaimSessionHomes', () => {
     expect(await reclaimSessionHomes(now)).toBe(0)
     expect(row.sessionHomeReclaimedAt).toBeUndefined()
     expect(jobs).toEqual([])
+  })
+
+  test('keeps a home blocked by permissions queued, and says so without a failure', async () => {
+    report = '{"result":"in_use","blocked":"/homes/x/__pycache__/m.pyc"}'
+    blocked = []
+    const row = conversation({})
+
+    expect(await reclaimSessionHomes(now)).toBe(0)
+    expect(row.sessionHomeReclaimedAt).toBeUndefined()
+    expect(blocked).toEqual([
+      { level: 'info', session_id: 'conversation', path: '/homes/x/__pycache__/m.pyc' },
+    ])
   })
 
   test('retries while a process still uses the home', async () => {
