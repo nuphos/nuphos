@@ -35,14 +35,16 @@ final class OpenQuestions {
     }
 
     /// Reads the files a question attaches, once: its card counts them and its sheet lists them.
-    func loadAttachments(_ question: BotQuestion) async {
-        guard attachments[question.id] == nil, let groups = question.request.files, !groups.isEmpty else { return }
+    /// Returns why they could not be read.
+    @discardableResult
+    func loadAttachments(_ question: BotQuestion) async -> Error? {
+        guard attachments[question.id] == nil, let groups = question.request.files, !groups.isEmpty else { return nil }
         var files: [TransferDownloadGroup.File] = []
         for group in groups {
-            guard let read = try? await transferGroup(group) else { return }
-            files += read.readyFiles
+            do { files += try await transferGroup(group).readyFiles } catch { return error }
         }
         attachments[question.id] = files
+        return nil
     }
 
     /// "11 attachments", or "Attachments · 11" with a `separator`; without the count until they are
