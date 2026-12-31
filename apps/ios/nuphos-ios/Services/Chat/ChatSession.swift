@@ -66,7 +66,12 @@ final class ChatSession {
     var runtime: RuntimeInstance?
     /// Existing conversation: `nuphos` | `claude-code` | `codex` | `grok` | `antigravity` | `opencode` | `dsh`.
     private(set) var agentRuntime: String?
-    private(set) var runtimeId: String?
+    private(set) var runtimeId: String? {
+        didSet {
+            // The runtime it left is no longer why anything failed, whoever moved it.
+            if oldValue != runtimeId, AgentChatAPI.switchRuntimeErrors.contains(error ?? "") { error = nil }
+        }
+    }
     private(set) var runtimeLabel: String?
     /// Counts sends the server queued.
     private(set) var queuedSends = 0
@@ -118,6 +123,9 @@ final class ChatSession {
 
     private let observations: RuntimeObservations
     var runtimeObservation: RuntimeObservation? { observations.value(team: teamId, session: sessionId) }
+    private(set) var liveToolOutput = LiveToolOutput()
+    /// The run `liveToolOutput` was last read from.
+    private var liveOutputStreamId: String?
     var isStreaming: Bool { isNativeRuntime ? runtimeObservation?.executing == true : transportStreaming }
     /// The owner can open this conversation's desktop: its runtime is a Box or a
     /// Mac, and says it can show one or already does.
@@ -206,6 +214,12 @@ final class ChatSession {
     private func allows(_ action: String) -> Bool { runtimeObservation?.allows(action) == true }
     private func receiveRuntime(_ snapshot: JSONValue?, observedAt: TimeInterval) {
         observations.receive(snapshot, team: teamId, session: sessionId, observedAt: observedAt)
+        // The reading kept, which may be newer than this one.
+        guard let kept = runtimeObservation?.snapshot else { return }
+        var pruned = liveToolOutput
+        pruned.prune(kept)
+        // Polls arrive every few seconds; only a change redraws what shows it.
+        if pruned != liveToolOutput { liveToolOutput = pruned }
     }
 
     /// Changes the mode; for a conversation the server knows, that is a
@@ -404,6 +418,61 @@ final class ChatSession {
 
     // MARK: - Loading
 
+    /// How many of the newest messages a read asks for: more once a jump went further back, so later
+    /// reads keep what it found.
+    private var tail = 100
+
+    private func readTranscript() async throws -> AgentConversationDetail {
+        try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId, tail: tail)
+    }
+
+    /// The read a conversation opens on: far enough back for the message it is opened at, if it is still there.
+    private func openingDetail() async throws -> AgentConversationDetail {
+        let detail = try await readTranscript()
+        guard let wanted = ChannelPostJump.shared.pending[sessionId], !Self.has(wanted, in: detail.messages) else { return detail }
+        return await reachingBack(to: wanted, before: detail.messagesFirstIndex ?? 0) ?? detail
+    }
+
+    /// A longer read that has the message, or nil when it is gone or cannot be read. The server
+    /// gives no more than the last size in one read.
+    private func reachingBack(to messageId: String, before index: Int) async -> AgentConversationDetail? {
+        var first = index
+        for size in [300, 1_000] where first > 0 && size > tail {
+            guard let older = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId, tail: size) else { return nil }
+            if Self.has(messageId, in: older.messages) {
+                tail = size
+                return older
+            }
+            first = older.messagesFirstIndex ?? 0
+        }
+        return nil
+    }
+
+    /// Whether the transcript as read has this message, sent on its own or into a running turn.
+    func has(_ messageId: String) -> Bool { Self.has(messageId, in: messages) }
+
+    private static func has(_ messageId: String, in messages: [ChatMessage]) -> Bool {
+        messages.contains { message in
+            message.id == messageId || message.parts.contains {
+                if case .data(let part) = $0 { return part.name == "steering" && part.data["id"]?.stringValue == messageId }
+                return false
+            }
+        }
+    }
+
+    /// Reads again, then further back, for a message not in the transcript as read. Only between
+    /// turns: a running turn holds its place in the list. One that is gone or cannot be read leaves
+    /// the transcript as it was.
+    func loadBack(to messageId: String) async {
+        guard !has(messageId), !streaming, !transportStreaming, var detail = try? await readTranscript() else { return }
+        if !Self.has(messageId, in: detail.messages) {
+            guard let older = await reachingBack(to: messageId, before: detail.messagesFirstIndex ?? 0) else { return }
+            detail = older
+        }
+        guard !streaming, !transportStreaming else { return }
+        adoptTranscript(from: detail)
+    }
+
     /// Loads the tail of an existing conversation; if a reply is still
     /// running on the server, attaches to it.
     func load() async {
@@ -414,8 +483,9 @@ final class ChatSession {
         let shown = loaded && loadError == nil ? signature() : nil
         do {
             let observedAt = ProcessInfo.processInfo.systemUptime
-            let detail = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId)
+            let detail = try await openingDetail()
             if let shown, streaming || signature() != shown { return }
+            setAsideUnsent(from: detail)
             fromDevice = false
             loadError = nil
             loadDenied = false
@@ -494,6 +564,9 @@ final class ChatSession {
     /// A turn this device started is still streaming into this session.
     var streaming: Bool { streamTask != nil || submitting }
 
+    /// A message waiting here, or left by a failed turn the server is not known to have stored: letting the chat go loses it.
+    var holdsUnsent: Bool { !queued.isEmpty || failedSubmission != nil || (error != nil && signature() != lastSyncedSignature) }
+
     /// A reopened chat keeps showing what it has while this reads it again,
     /// unless its own turn is still streaming into it.
     func revalidate() async {
@@ -566,7 +639,6 @@ final class ChatSession {
                 }
             }
         }
-        failedSubmission = nil
         error = nil
         sending = Sending(submission: submission)
         let progress = sending!.progress
@@ -584,22 +656,26 @@ final class ChatSession {
             } catch {
                 sending = nil
                 if !Task.isCancelled { self.error = error.localizedDescription }
-                failedSubmission = submission
+                unsent.append(submission)
             }
         }
     }
 
-    var failedSubmission: ComposerSubmission?
+    /// Messages the server does not have, offered one at a time.
+    var unsent: [ComposerSubmission] = []
+    var failedSubmission: ComposerSubmission? { unsent.first }
     /// The unsent message the composer takes back for editing.
     var editingSubmission: ComposerSubmission?
 
     /// Sends the unsent message again as it was.
     func retryFailed() {
-        guard let submission = failedSubmission else { return }
-        failedSubmission = nil
-        guard canSubmit else { failedSubmission = submission; return }
+        // The others wait aside: one still shown would refuse this send.
+        let all = unsent
+        unsent = []
+        guard let submission = all.first, canSubmit else { unsent = all; return }
         error = nil
         send(submission)
+        unsent += all.dropFirst()
     }
 
     /// The signed-in person's id: whose prompts a failed turn's Retry may resend.
@@ -626,8 +702,8 @@ final class ChatSession {
 
     /// Moves the unsent message back into the composer.
     func editFailed() {
-        guard let submission = failedSubmission else { return }
-        failedSubmission = nil
+        guard !unsent.isEmpty else { return }
+        let submission = unsent.removeFirst()
         error = nil
         editingSubmission = submission
     }
@@ -637,8 +713,21 @@ final class ChatSession {
     /// along with the next send, which the server refuses as a batch.
     private func rejectUnadmittedSubmission(_ pending: (id: String, submission: ComposerSubmission)?) {
         guard let pending else { return }
-        failedSubmission = pending.submission
+        unsent.append(pending.submission)
         messages.removeAll { $0.id == pending.id }
+    }
+
+    /// The message of the latest turn, if that turn failed.
+    @ObservationIgnored private var failedSend: (id: String, submission: ComposerSubmission)?
+
+    /// A failed turn can leave a message the server never stored. Before the server's history
+    /// replaces this one, that message moves out of it, to be retried or edited.
+    private func setAsideUnsent(from detail: AgentConversationDetail) {
+        // One older than the messages read is not known to be missing.
+        guard let failedSend, let index = messages.lastIndex(where: { $0.id == failedSend.id }),
+              baseIndex + index >= detail.messagesFirstIndex ?? 0,
+              !detail.messages.contains(where: { $0.id == failedSend.id }) else { return }
+        rejectUnadmittedSubmission(failedSend)
     }
 
     private func showQueued(_ item: AgentChatAPI.QueuedMessage) {
@@ -735,7 +824,7 @@ final class ChatSession {
             await dispatch(text)
         } catch {
             self.error = error.localizedDescription
-            failedSubmission = submission
+            unsent.append(submission)
         }
     }
 
@@ -804,6 +893,14 @@ final class ChatSession {
     /// Moves this conversation to another agent, carrying its history.
     func move(to target: RuntimeInstance) async throws {
         guard canManage else { throw NuphosAPI.Failure.http(403, message: "Only the task owner can move it.") }
+        // The server has no conversation yet (its first message was refused): the next send binds it.
+        if isNew && !isBot && runtimeId == nil {
+            runtime = target
+            initialSessionConfig = nil
+            initialModelTitle = nil
+            if AgentChatAPI.switchRuntimeErrors.contains(error ?? "") { error = nil }
+            return
+        }
         let moved = try await AgentChatAPI.moveRuntime(token: token, teamId: teamId, sessionId: sessionId, runtimeId: target.id)
         runtimeId = moved.runtimeId
         runtimeLabel = moved.runtimeLabel
@@ -1019,6 +1116,7 @@ final class ChatSession {
         streamTask?.cancel()
         streamTask = nil
         cancelBacklogFlush()
+        liveToolOutput = LiveToolOutput()
         if let i = messages.lastIndex(where: { $0.role == .assistant }) {
             messages[i].finalizeIncompleteTools(errorText: "Stopped by user.")
             messages[i].stoppedByUser = true
@@ -1078,6 +1176,7 @@ final class ChatSession {
 
     private func startTurn(_ options: TurnOptions) {
         streamTask?.cancel()
+        failedSend = nil
         following = options.explicitResume
         cancelBacklogFlush()
         transportStreaming = true
@@ -1111,6 +1210,7 @@ final class ChatSession {
                     finishTurn(error: nil)
                     return
                 case .failed(let message):
+                    failedSend = options.submission
                     finishTurn(error: message)
                     return
                 case .follow(let streamId):
@@ -1147,6 +1247,8 @@ final class ChatSession {
             if stoppedByUser { messages[i].stoppedByUser = true }
         }
         let wasStopped = stoppedByUser
+        // Over: a reopen reads this chat again, and a store may let it go.
+        streamTask = nil
         transportStreaming = false
         isStopping = false
         phaseLabel = nil
@@ -1181,7 +1283,7 @@ final class ChatSession {
         guard !transportStreaming, !submitting else { return }
         let previousSignature = signature()
         let observedAt = ProcessInfo.processInfo.systemUptime
-        guard let detail = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) else { return }
+        guard let detail = try? await readTranscript() else { return }
         guard !transportStreaming, !submitting, signature() == previousSignature else { return }
         receiveRuntime(detail.runtimeState, observedAt: observedAt)
         adoptTranscript(from: detail)
@@ -1190,7 +1292,7 @@ final class ChatSession {
     /// Replaces the transcript with the server's, even when it holds fewer
     /// messages than this one.
     private func adoptServerTranscript() async {
-        guard let detail = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) else { return }
+        guard let detail = try? await readTranscript() else { return }
         messages = detail.messages
         baseIndex = detail.messagesFirstIndex ?? 0
     }
@@ -1198,6 +1300,7 @@ final class ChatSession {
     private func adoptTranscript(from detail: AgentConversationDetail) {
         serverTail = ServerTail(detail)
         fromDevice = false
+        setAsideUnsent(from: detail)
         let serverTotal = (detail.messagesFirstIndex ?? 0) + detail.messages.count
         let localTotal = baseIndex + messages.count
         guard serverTotal >= localTotal, !detail.messages.isEmpty else { return }
@@ -1260,7 +1363,7 @@ final class ChatSession {
             // when the conversation moved or a run is live.
             guard let head = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId, tail: 1, displayed: false) else { continue }
             let moved = (head.activeRun.map { $0.streamId != endedStreamId } ?? false) || ServerTail(head) != serverTail
-            guard let detail = moved ? try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) : head else { continue }
+            guard let detail = moved ? try? await readTranscript() : head else { continue }
             guard !Task.isCancelled else { return }
             receiveRuntime(detail.runtimeState, observedAt: observedAt)
             adoptRuntime(from: detail)
@@ -1272,6 +1375,7 @@ final class ChatSession {
             let follow = RuntimeTranscript.runToFollow(active: detail.activeRun?.streamId, attached: attached, stopped: endedStreamId)
             let mayMove = attached == nil ? signature() == previousSignature : isNativeRuntime && !awaitingAdmission
             if let follow, mayMove {
+                setAsideUnsent(from: detail)
                 RuntimeTranscript.adopt(
                     snapshot: detail.messages,
                     firstIndex: detail.messagesFirstIndex,
@@ -1324,6 +1428,9 @@ final class ChatSession {
 
             let window = ChatMessage.transcriptWindow(messages, base: rebaseTo ?? baseIndex, full: sendFullTranscript)
             let firstPost = resumeFrom == 0 && !accepted
+            // Reading a run again from its start repeats what its commands printed.
+            if resumeFrom == 0, liveOutputStreamId == options.streamId { liveToolOutput = LiveToolOutput() }
+            liveOutputStreamId = options.streamId
             let body = AgentChatAPI.ChatRequest(
                 id: sessionId,
                 teamId: teamId,
@@ -1418,7 +1525,7 @@ final class ChatSession {
                     // The stream is gone, not the turn: the run may have ended or
                     // moved on. Asking again would make the agent answer twice.
                     if case .streamNotResumable = AgentChatAPI.conflict(status: status, body: bodyText) {
-                        guard let detail = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) else {
+                        guard let detail = try? await readTranscript() else {
                             return .failed(AgentChatAPI.Conflict.streamNotResumable.localizedDescription)
                         }
                         let sent = messages.last { $0.role == .user }?.id
@@ -1536,6 +1643,11 @@ final class ChatSession {
                 if let i = streamAssistantIndex, messages.indices.contains(i) { streamReducer?.message.parts = messages[i].parts }
             }
             return
+        case "tool-output-delta":
+            liveToolOutput.receive(frame)
+            return
+        case "tool-output-available", "tool-output-error":
+            if let id = frame["toolCallId"]?.stringValue { liveToolOutput.finish(id) }
         case "phase":
             if !isStopping { phaseLabel = Self.phaseLabel(frame["phase"]?.stringValue) }
             return
@@ -1718,13 +1830,12 @@ final class ChatSession {
         // The first PUT of a new conversation binds it to its runtime.
         let binding = messages.count == 1 && baseIndex == 0 ? runtime : nil
         do {
-            let skipped = try await AgentChatAPI.putTranscript(
+            let stored = try await AgentChatAPI.putTranscript(
                 token: token, teamId: teamId, sessionId: sessionId, title: title,
                 messages: wire, baseIndex: transcriptFullResend ? nil : (transcriptRebasedTo ?? baseIndex),
                 agentRuntime: binding?.provider.rawValue, runtimeId: binding?.id
             )
-            lastSyncedSignature = sig
-            if skipped != nil { transcriptOwnedByServer = true }
+            synced(stored: stored, signature: sig)
         } catch AgentChatAPI.Conflict.transcriptOutOfSync(let stored) {
             if let stored, transcriptRebasedTo == nil, !transcriptFullResend {
                 transcriptRebasedTo = stored
@@ -1732,16 +1843,21 @@ final class ChatSession {
                 transcriptFullResend = true
             }
             // One retry with the adjusted base; give up quietly otherwise.
-            if (try? await AgentChatAPI.putTranscript(
+            if let stored = try? await AgentChatAPI.putTranscript(
                 token: token, teamId: teamId, sessionId: sessionId, title: title,
                 messages: wire, baseIndex: transcriptFullResend ? nil : transcriptRebasedTo
-            )) != nil {
-                lastSyncedSignature = sig
+            ) {
+                synced(stored: stored, signature: sig)
             }
         } catch {
             // Best effort; the backend syncs its own copy at turn end.
             debugLog("transcript sync failed: \(error)")
         }
+    }
+
+    /// A skipped transcript means the server keeps its own: stop writing over it.
+    private func synced(stored: Bool, signature: Int) {
+        if stored { lastSyncedSignature = signature } else { transcriptOwnedByServer = true }
     }
 
     // MARK: - Helpers
@@ -1840,5 +1956,36 @@ private struct ServerTail: Equatable {
         index = (detail.messagesFirstIndex ?? 0) + detail.messages.count - 1
         message = last
         updatedAt = detail.transcriptUpdatedAt
+    }
+}
+
+/// The message a chat, Bot or Task opens at, by conversation: set just before a wake-up's line or an
+/// Inbox mention opens it. Observed, so one that is already open goes there too.
+@MainActor
+@Observable
+final class ChannelPostJump {
+    static let shared = ChannelPostJump()
+    var pending: [String: String] = [:]
+    /// Chats opened at an older message whose reader has not been down to the newest one yet.
+    private var behind: Set<String> = []
+
+    /// What is below the message a chat was opened at has not been on screen, so it stays unread.
+    func isBehind(_ chat: String) -> Bool { pending[chat] != nil || behind.contains(chat) }
+
+    /// The chat goes to its message now.
+    func arrive(in chat: String) {
+        pending[chat] = nil
+        behind.insert(chat)
+    }
+
+    /// At its message, or on the way back down from it.
+    func hasArrived(in chat: String) -> Bool { pending[chat] == nil && behind.contains(chat) }
+
+    func reachEnd(of chat: String) { behind.remove(chat) }
+
+    /// The conversation was left: opened again without a message to go to, it opens as usual.
+    func leave(_ conversation: String) {
+        pending[conversation] = nil
+        behind.remove(conversation)
     }
 }

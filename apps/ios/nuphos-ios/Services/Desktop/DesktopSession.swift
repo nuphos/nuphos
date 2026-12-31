@@ -279,6 +279,7 @@ final class DesktopSession {
             } catch {
                 // A refused handshake says why in a header: URLSession drops its body.
                 let answer = socket.response as? HTTPURLResponse
+                await TeamTextTransport.checkNotice(answer?.statusCode)
                 if answer?.statusCode == 409, let reason = answer?.value(forHTTPHeaderField: "x-nuphos-refusal")?.removingPercentEncoding {
                     input.finish(throwing: RFBClient.Failure.refused(reason))
                 } else {
@@ -624,7 +625,7 @@ final class DesktopSession {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = 40
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TeamTextTransport.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let json = try? JSONDecoder().decode(JSONValue.self, from: data)
         if (200..<300).contains(status), let display = json?["display"]?.numberValue { return Int(display) }

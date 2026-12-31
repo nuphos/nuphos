@@ -176,5 +176,6 @@
     <string name="shell_two_factor_recovery_body">輸入你在開啟兩步驟驗證時儲存的任一組復原碼。</string>
     <string name="shell_step_up_title">確認是你本人</string>
     <string name="shell_step_up_body">請輸入驗證器 App 中的驗證碼以繼續。</string>
+    <string name="shell_step_up_email_body">此操作需要最近登入過。請輸入傳送到 %1$s 的 6 位數驗證碼。</string>
     <string name="shell_step_up_continue">繼續</string>
 </resources>

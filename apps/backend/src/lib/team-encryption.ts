@@ -78,6 +78,10 @@ export async function encryptedTurn({
   return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
 }
 
+/** What an agent is told of a computer whose Nuphos cannot open a sealed call yet. */
+export const updateNuphos = (deviceId: string) =>
+  `Device ${deviceId} cannot run this for an end-to-end encrypted team: update Nuphos on it.`
+
 /**
  * In an end-to-end encrypted team an agent's messaging tools take only what its computer sealed
  * (nuphos/nuphos#7259), so a computer that cannot seal fails closed instead of leaking it. A
@@ -100,8 +104,8 @@ const TOOL = /^(dynamic-tool|tool(-.+)?)$/
 /** The words a tool's answer is read by before it is opened, which computers leave as they are. */
 const SHAPE = /^(type:(text|content|diff)|ai\.nuphos\/toolPresentation:runtime)$/
 
-/** Every text in what a tool answered, but for its shape. */
-const answerTexts = (value: unknown, key = ''): unknown[] => {
+/** Every text in what a tool was given or answered, but for its shape. */
+export const answerTexts = (value: unknown, key = ''): unknown[] => {
   if (typeof value === 'string') return !value || SHAPE.test(`${key}:${value}`) ? [] : [value]
   if (Array.isArray(value)) return value.flatMap((item) => answerTexts(item))
 

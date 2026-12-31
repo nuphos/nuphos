@@ -1,15 +1,26 @@
-import { SEALED_TEXT } from '@/lib/identity/encryption'
+// Like scan-sync.ts, this needs no package: the desktop app redacts with it what it seals.
 
-import { redactTokenShapesSync } from './scan'
+import { SEALED_TEXT } from '../identity/encryption.ts'
+
+import { AWS_SECRET_NAMES } from './aws-secret-names.ts'
+import { redactTokenShapesSync } from './scan-sync.ts'
 
 // An AWS secret has no shape of its own, so its field is read together with its name.
-const AWS_SECRET_FIELD =
-  /^(?:aws_secret_access_key|secretaccesskey|aws_session_token|sessiontoken)$/i
-const nameBefore = (field = '') => (AWS_SECRET_FIELD.test(field) ? `${field}=` : '')
+const AWS_SECRET_FIELD = new RegExp(`(?:^|_)(?:${AWS_SECRET_NAMES.join('|')})$`, 'i')
+const nameBefore = (field?: string) => (field ? `${field}=` : '')
+
+// A field may be named by its key, or by the `name` or `key` beside its `value`.
+const secretField = (object: Record<string, unknown>, key: string) => {
+  const names = /^value$/i.test(key) ? [object.name, object.Name, object.key, object.Key] : [key]
+
+  return names.find(
+    (name): name is string => typeof name === 'string' && AWS_SECRET_FIELD.test(name),
+  )
+}
 
 /**
  * `value` with every string in it, property names included, replaced by `change` of it and of the
- * field that holds it.
+ * secret field that holds it, however far above.
  */
 export function mapStrings(
   value: unknown,
@@ -17,22 +28,17 @@ export function mapStrings(
   field?: string,
 ): unknown {
   if (typeof value === 'string') return change(value, field)
-  // The items of a list are read with the name of the field that holds it.
   if (Array.isArray(value)) return value.map((inner) => mapStrings(inner, change, field))
   if (!value || typeof value !== 'object') return value
 
+  const object = value as Record<string, unknown>
+
   return Object.fromEntries(
-    Object.entries(value).map(([key, inner]) => [change(key), mapStrings(inner, change, key)]),
+    Object.entries(object).map(([key, inner]) => [
+      change(key),
+      mapStrings(inner, change, secretField(object, key) ?? field),
+    ]),
   )
-}
-
-const stringsIn = (value: unknown, field?: string): string[] => {
-  if (typeof value === 'string') return [nameBefore(field) + value]
-  if (Array.isArray(value)) return value.flatMap((item) => stringsIn(item, field))
-
-  return value && typeof value === 'object'
-    ? Object.entries(value).flatMap(([key, inner]) => [key, ...stringsIn(inner, key)])
-    : []
 }
 
 /**
@@ -43,7 +49,14 @@ const stringsIn = (value: unknown, field?: string): string[] => {
  */
 export function redactTokenShapesIn<T extends object>(value: T, sealed = false): T {
   // One scan over the strings as they read, not as JSON encodes them: scanning each alone is slow.
-  const text = stringsIn(value).join('\n')
+  const strings: string[] = []
+
+  mapStrings(value, (inner, field) => {
+    strings.push(nameBefore(field) + inner)
+
+    return inner
+  })
+  const text = strings.join('\n')
 
   if (redactTokenShapesSync(text) === text) return value
 

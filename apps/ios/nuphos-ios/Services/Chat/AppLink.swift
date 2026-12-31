@@ -6,7 +6,20 @@ import Foundation
 enum AppLink: Equatable {
     case session(teamId: String, sessionId: String)
     case plan(PlanLink.Target)
+    case board(BoardTarget)
     case conversations
+    case computers(ComputersTarget)
+
+    /// Computers & runtimes of one team, or one computer's screen there.
+    struct ComputersTarget: Equatable {
+        let teamId: String
+        var deviceId: String? = nil
+    }
+
+    struct BoardTarget: Equatable {
+        let teamId: String
+        let boardId: String
+    }
 
     /// The page `url` points at: a nuphos.ai URL, a bare path, or the
     /// `nuphos://open?url=<page>` hand-off nuphos.ai uses to open the app.
@@ -17,11 +30,32 @@ enum AppLink: Equatable {
             self = .session(teamId: link.teamId, sessionId: link.sessionId)
         } else if let plan = PlanLink.target(in: page) {
             self = .plan(plan)
+        } else if let board = Self.board(in: page) {
+            self = .board(board)
+        } else if let computers = Self.computers(in: page) {
+            self = .computers(computers)
         } else if page == SessionLink.conversations {
             self = .conversations
         } else {
             return nil
         }
+    }
+
+    /// `/teams/<teamId>/boards/<boardId>`, one Board of one team.
+    private static func board(in url: URL) -> BoardTarget? {
+        guard let parts = SessionLink.appPath(of: url), parts.count == 4, parts[0] == "teams", parts[2] == "boards",
+              parts[1].wholeMatch(of: #/[0-9a-fA-F]{24}/#) != nil,
+              parts[3].wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil else { return nil }
+        return BoardTarget(teamId: parts[1], boardId: parts[3])
+    }
+
+    /// `/teams/<teamId>/agents` and `/teams/<teamId>/desktop/<deviceId>`.
+    private static func computers(in url: URL) -> ComputersTarget? {
+        guard let parts = SessionLink.appPath(of: url), parts.count > 2, parts[0] == "teams",
+              parts[1].wholeMatch(of: #/[0-9a-fA-F]{24}/#) != nil else { return nil }
+        if parts.count == 3, parts[2] == "agents" { return ComputersTarget(teamId: parts[1]) }
+        guard parts.count == 4, parts[2] == "desktop", parts[3].wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil else { return nil }
+        return ComputersTarget(teamId: parts[1], deviceId: parts[3])
     }
 
     /// Whether `url` is a Nuphos Cloud team page the app has no screen for, such

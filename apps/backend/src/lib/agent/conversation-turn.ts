@@ -9,6 +9,7 @@ import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 import { channelIdOf, remindUnanswered, withChannelPosts } from './channel-wake'
 import { agentMessages, getConversationBySessionId } from './db'
 import { systemSender } from './message-metadata'
+import { usageTriesSpent, waitsForUsage } from './pending-message-types'
 import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pending-messages'
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
@@ -25,6 +26,7 @@ import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
 import type { AgentConversation } from './db'
+import type { LostPrompt } from './lost-turn'
 import type { PendingUserMessage } from './pending-messages'
 import type { UIMessage } from 'ai'
 
@@ -100,6 +102,7 @@ export async function runTurn(
 ): Promise<string | undefined> {
   let taken = pending
   let started = false
+  const lost: LostPrompt[] = []
   let unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined
 
   try {
@@ -158,15 +161,15 @@ export async function runTurn(
         ...(fresh.every((message) => triggerIdOf(message)) ? { triggerWoken: true } : {}),
         ...(!fresh.some(isHumanWake) ? { internalWoken: true } : {}),
         clientResendsRefusal: true,
-        // An answer keeps its own wait, with its question (#3055).
-        ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
+        onPromptLost: (prompt) => lost.push(prompt),
+        ...(waitsForUsage(fresh) ? { waitsOutUsage: true } : {}),
         ...(data.trigger ? { trigger: data.trigger } : {}),
       })
       .catch(async (error: unknown) => {
         // Requeue transient refusals after a delay. Another replica handles draining.
         const offline = reconnecting(error, head)
         const draining = error instanceof AppError && error.code === 'server_draining'
-        const limited = outOfUsageUntilReset(error) && !fresh.some((message) => message.answers)
+        const limited = waitsForUsage(fresh) && outOfUsageUntilReset(error)
         // Only an unbroken run of offline tries counts; out of usage waits for its reset.
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
@@ -192,7 +195,7 @@ export async function runTurn(
     await recordFiresRan(fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
     if (outcome.finishReason?.startsWith('connection-lost'))
-      void reportIfRestarted(target, data, fresh, unmarkRead, outcome.finishReason)
+      void reportIfRestarted(target, data, fresh, unmarkRead, outcome.finishReason, lost[0])
 
     return outcome.finishReason
   } catch (error) {
@@ -213,13 +216,14 @@ async function reportIfRestarted(
   messages: PendingUserMessage[],
   unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined,
   finishReason: string,
+  lost?: LostPrompt,
 ): Promise<void> {
   try {
-    const reason = await lostTurn(data)
+    const reason = await lostTurn({ ...data, lost })
 
     if (!reason) return
     const ranTools = finishReason !== 'connection-lost'
-    const told = await settleLostTurn(data, messages, { reason, ranTools, unmarkRead })
+    const told = await settleLostTurn(data, messages, { reason, ranTools, unmarkRead, lost })
 
     await reportUndelivered(data, told, reason)
     await remindAfterLoss(reason, target, messages, startConversationTurn)
@@ -245,7 +249,7 @@ export async function reportUndelivered(
   for (const message of messages) {
     const senderId = message.metadata?.sourceSessionId
 
-    await keepUndelivered(data, message, reason, error)
+    await keepUndelivered(data, message, reason, error, messages.some(usageTriesSpent))
     // Only an agent's message is answered. The answer is Nuphos's own notice,
     // never an agent's, so it is never reported back: threads cannot ping-pong.
     if (message.source !== 'agent.thread' || !senderId) continue

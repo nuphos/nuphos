@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { logError, logEvent } from '@/lib/observability'
 
 import { channelIdOf } from './channel-wake'
-import { FAILED_UNSEEN, FINISHED_UNSEEN, LOST_TURN, lostTurn } from './lost-turn'
+import { FAILED_UNSEEN, FINISHED_UNSEEN, LOST_TURN, NEVER_DELIVERED, lostTurn } from './lost-turn'
 import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages, getConversationBySessionId } from './db'
 import { reopenInputRequest } from './db/pending-decision'
@@ -14,6 +14,7 @@ import { requeueTurnQueue } from './session-released'
 import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
 
 import type { InputRequest } from './db/pending-decision'
+import type { LostPrompt } from './lost-turn'
 import type { PendingUserMessage } from './pending-messages'
 
 /** Stores a person's send that will not run, and why, where everyone in the conversation sees it. */
@@ -72,16 +73,22 @@ export async function reopenUndeliveredAnswer(
   })
 }
 
-/** A person's turn in the app that its runtime's restart cut off: the conversation says so. */
+/**
+ * A person's turn in the app that its runtime's restart cut off: the message is sent again when
+ * the agent never received it, and otherwise the conversation says what became of it.
+ */
 export async function noteLostTurn(data: {
   userId: string
   teamId: string
   targetSessionId: string
+  lost?: LostPrompt
 }): Promise<void> {
   try {
     const reason = await lostTurn(data)
 
-    if (reason) await sayTurnCutOff(data, `This message ${reason}`)
+    if (!reason) return
+    if (reason === NEVER_DELIVERED && (await data.lost?.putBack())) return
+    await sayTurnCutOff(data, `This message ${reason}`)
   } catch (error) {
     logError('agent.chat.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }
@@ -158,6 +165,8 @@ export async function keepUndelivered(
   reason: string,
   /** The failure, which decides whether a signed-out Bot's owner is told; none uses reason. */
   error?: unknown,
+  /** The queue stopped waiting for the turn's usage limit. */
+  gaveUp = false,
 ): Promise<void> {
   const channelId = channelIdOf(message)
 
@@ -168,7 +177,13 @@ export async function keepUndelivered(
       message_id: message.id,
       reason,
     })
-    await noteReplyFailed(channelId, data.targetSessionId, error ?? new Error(reason))
+    await noteReplyFailed(
+      channelId,
+      data.targetSessionId,
+      error ?? new Error(reason),
+      undefined,
+      gaveUp,
+    )
   }
   if (message.chat) await keepUndeliveredSend(data, message, `This message ${reason}`)
   // An answer whose turn was cut off was read: it stays answered (#5109), see noteUnsentTurn.
@@ -229,9 +244,20 @@ export async function settleLostTurn(
   turn: {
     reason: string
     ranTools: boolean
+    lost?: LostPrompt
     unmarkRead?: (cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>
   },
 ): Promise<PendingUserMessage[]> {
+  if (turn.reason === NEVER_DELIVERED) {
+    // Nothing ran and no answer was read, so all of it waits again.
+    const [first, ...others] = (await turn.unmarkRead?.(messages)) ?? messages
+
+    // What the turn drained from the queue into the same prompt waits again too.
+    await turn.lost?.putBack()
+    await requeueTurnQueue(data.userId, data.targetSessionId, others, first)
+
+    return []
+  }
   if (turn.reason !== LOST_TURN) {
     await noteUnsentTurn(data, messages, turn.reason)
 

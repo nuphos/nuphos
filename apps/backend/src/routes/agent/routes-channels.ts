@@ -29,6 +29,7 @@ import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { replyQuote } from '@/lib/agent/channel-reply'
 import { resolveMentions } from '@/lib/agent/mentions'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
+import { assertMessageFits, MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
 import { teamDirectory } from '@/lib/agent/team-directory'
 import { AppError } from '@/lib/errors'
 import { isSealedTitle } from '@/lib/identity/encryption'
@@ -53,8 +54,6 @@ import type { Context } from 'hono'
 export const channelRoutes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
 
 const MAX_TITLE_LENGTH = 200
-// A chat message, not a document.
-const MAX_MESSAGE_LENGTH = 20_000
 
 type Body = Record<string, unknown>
 
@@ -70,11 +69,12 @@ async function requireTeam(c: Context<{ Variables: AuthVariables }>, body: Body 
   return teamId
 }
 
-function requireText(value: unknown, name: string, max: number): string {
-  const text = typeof value === 'string' ? value.trim() : ''
+/** A post's words. A file may go without them, as in any chat. */
+function postWords(body: Body, withFile = false): string {
+  const text = typeof body.text === 'string' ? body.text.trim() : ''
 
-  if (!text || text.length > max)
-    throw new AppError(400, 'invalid_request', `${name} must be 1 to ${String(max)} characters`)
+  if (!text && !withFile) throw new AppError(400, 'invalid_request', 'A message needs some text')
+  assertMessageFits(text)
 
   return text
 }
@@ -249,7 +249,10 @@ channelRoutes.handle('agent.conversations.channelMessages.create', async (c) => 
 
   // A Bot token posts as its Bot, the way the Bot's own channel_post does.
   if (token?.botSessionId) {
-    const text = requireText(body.text, 'text', MAX_MESSAGE_LENGTH)
+    const text = postWords(body)
+
+    if (text.length > MAX_BOT_POST_CHARS)
+      throw new AppError(400, 'invalid_request', 'A Bot can post up to 20,000 characters at a time')
     const replyTo = typeof body.replyTo === 'number' ? body.replyTo : undefined
 
     return c.json(await postAsBot(c, token.botSessionId, text, replyTo), 201)
@@ -258,15 +261,11 @@ channelRoutes.handle('agent.conversations.channelMessages.create', async (c) => 
   const channel = channelOrNotFound(
     await assertConversationSendable(c.req.param('sessionId'), userId, teamId),
   )
-  // A file may go without words, as in any chat.
   const upload =
     typeof body.upload === 'string' && body.upload
       ? await channelUploadPart(teamId, userId, body.upload)
       : undefined
-  const text =
-    upload && !(typeof body.text === 'string' && body.text.trim())
-      ? ''
-      : requireText(body.text, 'text', MAX_MESSAGE_LENGTH)
+  const text = postWords(body, Boolean(upload))
   // A client id makes a resend the same message; the transcript skips ids it has.
   const id = typeof body.id === 'string' && body.id.length <= 100 ? body.id : randomUUID()
   const [metadata, mentions] = await Promise.all([

@@ -3,7 +3,12 @@ import Foundation
 /// Account operations deliberately do not use the agent transport.
 enum AccountAPI {
     static let aiConsentVersion = SharedShareSession.aiConsentVersion
-    struct Consent: Codable { let version: String; let accepted: Bool }
+    struct Consent: Codable {
+        let version: String
+        let accepted: Bool
+        /// Data sharing was turned off, rather than a notice not agreed to yet; nil from an older backend.
+        var declined: Bool?
+    }
     struct SignIn: Decodable { let token: String; let user: NuphosUser }
     struct OK: Decodable { let ok: Bool }
     /// For a 204 reply.
@@ -30,14 +35,12 @@ enum AccountAPI {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw NuphosAPI.Failure.invalidResponse }
         guard (200..<300).contains(response.statusCode) else {
+            if let failure = NuphosAPI.reauthFailure(data) { throw failure }
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let error = json?["error"] as? [String: Any]
             switch error?["code"] as? String {
             // A sign-in from before sessions. Unlike `unauthorized`, it never signs out.
             case "session_required": throw NuphosAPI.Failure.sessionRequired
-            case "reauth_required":
-                let method = (error?["details"] as? [String: Any])?["method"] as? String
-                throw method == "mfa" ? NuphosAPI.Failure.reauthRequired : NuphosAPI.Failure.signInRequired
             case "mfa_required":
                 if let token = (error?["details"] as? [String: Any])?["mfaToken"] as? String {
                     throw NuphosAPI.Failure.mfaRequired(token: token)
@@ -142,5 +145,10 @@ enum AccountAPI {
         request.timeoutInterval = 10
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         _ = try? await URLSession.shared.data(for: request)
+    }
+
+    /// Best effort: the backend's own usage analytics follows this installation's choice.
+    static func setUsageData(_ send: Bool, deviceID: String, token: String) async {
+        let _: [String: Bool]? = try? await request("usage-data", method: "PUT", token: token, body: ["deviceId": deviceID, "send": send])
     }
 }

@@ -18,6 +18,8 @@ final class PushNotifications: NSObject, UNUserNotificationCenterDelegate {
         routingEnabled = false
         pendingTarget = nil
         pendingPlan = nil
+        pendingBoard = nil
+        pendingComputers = nil
         pendingConversations = false
     }
 
@@ -29,6 +31,8 @@ final class PushNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     var pendingTarget: PushTarget?
     var pendingPlan: PlanLink.Target?
+    var pendingBoard: AppLink.BoardTarget?
+    var pendingComputers: AppLink.ComputersTarget?
     /// The Live Activity was tapped outside its rows: show the conversation list.
     var pendingConversations = false
 
@@ -40,6 +44,8 @@ final class PushNotifications: NSObject, UNUserNotificationCenterDelegate {
         switch AppLink(url) {
         case .session(let teamId, let sessionId): pendingTarget = PushTarget(teamId: teamId, sessionId: sessionId)
         case .plan(let plan): pendingPlan = plan
+        case .board(let board): pendingBoard = board
+        case .computers(let computers): pendingComputers = computers
         case .conversations: pendingConversations = true
         case nil: return false
         }
@@ -138,6 +144,8 @@ final class PushNotifications: NSObject, UNUserNotificationCenterDelegate {
         invalidateRouting()
         pendingTarget = nil
         pendingPlan = nil
+        pendingBoard = nil
+        pendingComputers = nil
         pendingConversations = false
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         #if os(iOS)

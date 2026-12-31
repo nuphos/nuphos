@@ -1,20 +1,24 @@
-// A device tool sends one call frame down the owner's device tunnel and waits
-// for its result frame, answering any approval prompt the device raises on the
-// way. `local_cua` and `local_browser` are the two; each only names its stream
-// and frame.
+// A device tool sends one call frame down the owner's device tunnel and waits for its result
+// frame, answering any approval prompt the device raises on the way. `local_cua` and
+// `local_browser` are the two; each only names its stream and frame.
 import { randomUUID } from 'node:crypto'
 
 import { recordDeviceExecAudit } from '@/lib/agent/devices/audit'
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
+import {
+  DeviceRuntimeSocket,
+  UNSUPPORTED_CLOSE_CODE,
+} from '@/lib/agent/devices/local-runtime/socket'
 import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { describeDevices, pickDevice } from '@/lib/agent/tools-skilled/local-tools'
 import { toolError } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
+import { answerTexts, encryptedTurn, plaintextRefused, updateNuphos } from '@/lib/team-encryption'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
 
+import { TOOL_PRESENTATION_FRAME } from '../preview-tool-presentation'
 import { publishPreviewFrame } from '../run-frame-bridge'
 
 import { approveAppForComputerUse } from './local-cua-approval'
@@ -23,6 +27,7 @@ import { resolveAvailableLocalExecDevices } from './local-exec'
 import type { PreviewToolContext } from '../preview-tool-context'
 import type { DeviceExecOutcome as DeviceOutcome } from '@/lib/agent/devices/audit'
 import type { ToolResult } from '@/lib/mcp/protocol'
+import type { EncryptedTurn } from '@/lib/team-encryption'
 
 /** Covers a human approval (two minutes) plus the call itself. */
 export const DEVICE_TOOL_TIMEOUT_MS = 4 * 60_000
@@ -43,6 +48,7 @@ export type DeviceToolDeps = {
     deviceId: string,
     ownerUserId: string,
     purpose: DeviceTool['purpose'],
+    e2e?: EncryptedTurn,
   ) => Pick<DeviceRuntimeSocket, 'addEventListener' | 'send' | 'close' | 'connect'>
   approve: (
     ctx: PreviewToolContext,
@@ -84,9 +90,9 @@ export const defaultDeviceToolDeps: DeviceToolDeps = {
       (device) => device.userId,
       () => null,
     ),
-  connect: (ctx, deviceId, ownerUserId, purpose) =>
+  connect: (ctx, deviceId, ownerUserId, purpose, e2e) =>
     new DeviceRuntimeSocket(
-      { userId: ownerUserId, actorId: ctx.userId, deviceId, teamId: ctx.teamId, purpose },
+      { userId: ownerUserId, actorId: ctx.userId, deviceId, teamId: ctx.teamId, purpose, e2e },
       { bus: tunnelBus(), presence: runtimePresenceStore() },
     ),
   approve: approveAppForComputerUse,
@@ -110,15 +116,15 @@ function dispatch(
   socket: ReturnType<DeviceToolDeps['connect']>,
   call: Record<string, unknown>,
   deps: DeviceToolDeps,
-): Promise<{ status: DeviceOutcome; result?: ToolResult }> {
+): Promise<{ status: DeviceOutcome; result?: ToolResult; code?: number }> {
   return new Promise((resolve) => {
     let settled = false
-    const finish = (status: DeviceOutcome, result?: ToolResult) => {
+    const finish = (status: DeviceOutcome, result?: ToolResult, code?: number) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       socket.close()
-      resolve({ status, ...(result ? { result } : {}) })
+      resolve({ status, code, ...(result ? { result } : {}) })
     }
     const timer = setTimeout(() => {
       finish('timeout')
@@ -135,8 +141,8 @@ function dispatch(
         }),
       )
     })
-    socket.addEventListener('close', () => {
-      finish('device_offline')
+    socket.addEventListener('close', ({ code }) => {
+      finish('device_offline', undefined, code)
     })
     socket.addEventListener('message', (event) => {
       let message: DeviceMessage
@@ -204,18 +210,19 @@ export function createDeviceToolHandler(
   deps: DeviceToolDeps = defaultDeviceToolDeps,
 ) {
   return async (args: Record<string, unknown>): Promise<ToolResult> => {
-    const invalid = tool.invalid(args)
+    // What names the call and its computer stays readable; everything it says must be sealed.
+    const { action: _action, tool: _tool, device: _device, label: _label, ...said } = args
+    const refused = tool.invalid(args) ?? (await plaintextRefused(ctx.teamId, ...answerTexts(said)))
 
-    if (invalid) return toolError(invalid)
-    const target = await resolveDevice(
+    if (refused) return toolError(refused)
+    const deviceId = await resolveDevice(
       ctx,
       tool,
       typeof args.device === 'string' ? args.device : undefined,
       deps,
     )
 
-    if (typeof target !== 'string') return target
-    const deviceId = target
+    if (typeof deviceId !== 'string') return deviceId
     // Rechecked on every call: a revoked person loses the next action.
     const ownerUserId = await deps.owner(ctx, deviceId)
 
@@ -223,14 +230,16 @@ export function createDeviceToolHandler(
 
     const toolCallId = `nuphos-${randomUUID()}`
     const requestedAt = new Date()
+    const e2e = await encryptedTurn({ teamId: ctx.teamId, conversationId: ctx.sessionId })
 
+    // An end-to-end encrypted team shows the runtime's own call instead, which its computer sealed.
     await deps
-      .publish(ctx, {
-        type: 'tool-input-available',
-        toolCallId,
-        toolName: tool.name,
-        input: args,
-      })
+      .publish(
+        ctx,
+        e2e
+          ? { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: tool.name }
+          : { type: 'tool-input-available', toolCallId, toolName: tool.name, input: args },
+      )
       .catch(() => {})
     const intent = {
       operationId: toolCallId,
@@ -246,8 +255,8 @@ export function createDeviceToolHandler(
     }
 
     await deps.audit({ ...intent, outcome: 'unknown', finishedAt: null })
-    const socket = deps.connect(ctx, deviceId, ownerUserId, tool.purpose)
-    const { status, result } = await dispatch(ctx, socket, await tool.frame(args, ctx), deps)
+    const socket = deps.connect(ctx, deviceId, ownerUserId, tool.purpose, e2e)
+    const { status, result, code } = await dispatch(ctx, socket, await tool.frame(args, ctx), deps)
 
     await deps.audit({
       ...intent,
@@ -261,9 +270,12 @@ export function createDeviceToolHandler(
       toolError(
         status === 'timeout'
           ? `Timed out waiting for ${tool.label} on the device.`
-          : tool.unsupported,
+          : e2e && code === UNSUPPORTED_CLOSE_CODE
+            ? updateNuphos(deviceId)
+            : tool.unsupported,
       )
 
+    if (e2e) return final
     await deps
       .publish(
         ctx,

@@ -189,6 +189,7 @@ export const appChannels = {
       teamId: string
       runtimeId: string
       agentRuntime: AgentProvider
+      permissionMode: 'auto' | 'bypass'
       withChildren?: boolean
     },
   ) => importLocalSession(args),

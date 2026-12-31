@@ -146,8 +146,8 @@ internal fun TaskSummarySheet(
             triggersFailed = true
         }
     }
-    // Needs your input, as the Inbox: a snoozed question waits on nobody till its time (#6542).
-    val questions = inbox.waiting.filter { it.sessionId == session.sessionId || it.sessionId in childIds }
+    // Needs your input: a snoozed question waits on nobody till its time (#6542).
+    val questions = inbox.waitingIn(childIds + session.sessionId)
     val selected = questions.firstOrNull { it.id == selectedId }
     val snapshot = session.runtimeObservation?.snapshot
     val liveOutput = session.liveToolOutput

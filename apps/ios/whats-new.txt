@@ -1,27 +1,29 @@
-New: Questions from your Bots now open in their own sheet, with the choices written in full. In the Inbox, requests from one conversation are grouped, so you can go through them one by one, skip any, and check your answers before sending.
+New: Sign Claude Code or Codex in with an API key, right from your iPhone or iPad.
 
-New: Typing @ in a group chat now lists the people in the chat, not only Bots and Tasks.
+New: Give Claude Code, Codex or OpenCode on your computer a custom endpoint, and test the connection before you save it.
 
-New: You can use a photo as your Bot's avatar.
+New: Add a Custom ACP runtime to a computer you own, after you allow it on that computer.
 
-New: You can start your first Bot on free OpenCode, without an AI subscription.
+New: Rename a runtime on a computer.
 
-New: Dictate your answer to a question in the Inbox when none of the choices fits.
+New: The Inbox now lists messages that mention you, and a tap opens the chat at that message.
 
-New: Account now has a What's New page.
+New: Links to Computers & runtimes and to a cloud computer's screen now open in the app.
 
-New: You can set up Oh My Pi (preview) from the list of new runtimes.
+Improved: When several tasks ask you to take over the same computer screen, the Inbox now shows one card instead of one for each task.
 
-Improved: Something waiting for your answer and a usage limit getting close now have different colors, so one no longer looks like the other.
+Improved: A running command under Background tasks now shows what it prints while it runs.
 
-Fix: VoiceOver can now read, sort and open links in an expanded table.
+Improved: Turning off "Send usage data" now also applies to usage analytics on Nuphos servers for your account.
 
-Fix: Emphasized words in a reply are now italic instead of underlined, so they no longer look like links.
+Improved: A paused Trigger now says why it was paused.
 
-Fix: Send in the Inbox now waits until a dictated answer is in the box, so your spoken words are not left out.
+Fix: The call button in a chat with a Bot no longer stays hidden when the server answers slowly or the first try fails.
 
-Fix: Creating a runtime now scrolls to the reason when it is refused, so it is not hidden behind the keyboard.
+Fix: A link to a Board now opens that Board.
 
-Fix: When a computer refuses to show its screen, the app now says why.
+Fix: Links in the text of a question now open.
 
-Fix: The Antigravity sign-in page now scrolls to an error every time, and its title is no longer cut off.
+Fix: A sent file that has expired now says so. If a file could not be read for another reason, you can try again.
+
+Fix: The app now shows the AI data notice in more places when your account has to review it, instead of only an error.

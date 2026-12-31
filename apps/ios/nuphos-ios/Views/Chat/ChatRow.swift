@@ -43,8 +43,9 @@ enum ChatRow: Identifiable, Equatable {
     case activity(text: String, live: Bool)
     /// The message being uploaded, before the server has it.
     case sending
-    /// A message the server never took, kept in place to retry or edit.
-    case failed
+    /// A message the server never took, kept in place to retry or edit. It
+    /// carries why, so the bubble redraws when that changes.
+    case failed(error: String?)
     case hint(id: String, text: String, isError: Bool)
     case event(id: String, event: ChatMessage.Event)
     /// A question someone answered, in place of the notice that told the agent.
@@ -67,6 +68,15 @@ enum ChatRow: Identifiable, Equatable {
 }
 
 extension ChatRow {
+    /// The row that shows a message: a person's, sent on its own or into a running turn, or an answer's first text.
+    static func rowID(for messageId: String, in rows: [ChatRow]) -> String? {
+        let sent = ["user.\(messageId)", "steering.\(messageId)", "event.\(messageId)"]
+        return rows.first { sent.contains($0.id) }?.id ?? rows.first {
+            if case .assistantText(_, messageId, _, _) = $0 { return true }
+            return false
+        }?.id
+    }
+
     /// A user-role message's row, a steering receipt's too: an agent's or a
     /// system's is an event line, a person's a bubble.
     static func userRow(_ message: ChatMessage, id: String, messageId: String, fallback: ChatMessage.Sender? = nil) -> ChatRow? {

@@ -7,6 +7,7 @@ import { act, createElement } from 'react'
 import type { SlackChannelBot, SlackChannelMapping } from '../../types'
 
 const { ChannelBots } = await import('./ChannelBots')
+const { capCenterClass } = await import('../../components/ui/input-group')
 
 const myBots = [
   { sessionId: 'mine', title: 'Deploy Bot', avatar: '07-ada' },
@@ -81,5 +82,22 @@ test('the viewer’s own Bot is the channel’s one Bot: chosen in the same pick
   assert.match(picker(container)!.textContent, /Deploy Bot/)
   // One choice, not a set: no per-Bot remove control beside it.
   assert.equal(container.querySelectorAll('button[title]').length, 0)
+  unmount()
+})
+
+// A picture inside the box trimmed to its letters moves the baseline and lifts the name.
+test('the chosen Bot’s face stays outside the text trimmed to its letters', async () => {
+  const { container, unmount } = await render([
+    { sessionId: 'mine', title: 'Deploy Bot', avatar: '07-ada', mine: true, ownerName: 'Ada' },
+  ])
+  const trimmed = [...container.querySelectorAll('*')].filter((element) =>
+    element.classList.contains(capCenterClass),
+  )
+
+  assert.deepEqual(
+    trimmed.map((element) => [element.textContent, element.querySelectorAll('img').length]),
+    [['Deploy Bot', 0]],
+  )
+  assert.equal(picker(container)?.querySelectorAll('img').length, 1)
   unmount()
 })

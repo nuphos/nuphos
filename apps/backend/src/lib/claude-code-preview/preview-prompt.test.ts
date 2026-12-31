@@ -23,11 +23,12 @@ const devices: Record<string, Partial<AgentDevice>> = {
 }
 
 useAgentDeviceStore({
-  getAgentDevice: async (_userId, deviceId) => (devices[deviceId] ?? null) as AgentDevice | null,
+  getAgentDevice: async (_userId, deviceId) =>
+    (devices[deviceId] ? { ...devices[deviceId], deviceId } : null) as AgentDevice | null,
 })
 
 describe('buildPreviewSystemPrompt', () => {
-  test('routes architecture and Dashboards through native skills and risky changes through approval decisions', async () => {
+  test('routes architecture and Dashboards through native skills', async () => {
     const prompt = await buildPreviewSystemPrompt({
       userId: 'user-1',
       teamId: 'team-1',
@@ -36,7 +37,8 @@ describe('buildPreviewSystemPrompt', () => {
     })
 
     expect(prompt).toContain('installed in `.claude/skills`')
-    expect(prompt).toContain('call `request_user_decision` with category `approval`')
+    // The mode's approval rules lead each turn instead: this text is read once.
+    expect(prompt).not.toContain('category `approval`')
     expect(prompt).not.toContain('nuphos-plan')
     expect(prompt).toContain('native `nuphos-dashboards` skill FIRST')
     expect(prompt).toContain('canonical Nuphos REST APIs')
@@ -123,7 +125,7 @@ test('Codex receives native skill paths and its runtime identity', async () => {
   expect(prompt).toContain('running as Codex')
   expect(prompt).toContain('installed in `.agents/skills`')
   expect(prompt).toContain('nuphos-credentials')
-  expect(prompt).toContain('## Approval before risky changes')
+  expect(prompt).toContain('## Response language')
   expect(prompt).not.toContain('Claude Code')
   expect(prompt).toContain('## Workspace')
   expect(prompt).toContain('This is the Codex runtime')
@@ -190,31 +192,40 @@ for (const provider of ['claude-code', 'codex'] as const) {
 }
 
 test('a computer’s own agent is told it runs there, not in the team sandbox', async () => {
-  const on = (deviceId: string) =>
+  const on = (deviceId: string, provider: 'codex' | 'grok' = 'codex') =>
     buildPreviewSystemPrompt({
       userId: 'user-1',
       teamId: 'team-1',
       sessionId: 'conv-1',
       locale: 'en',
-      provider: 'codex',
-      runtimeId: localRuntimeId({ userId: 'user-1', deviceId, provider: 'codex' }),
+      provider,
+      runtimeId: localRuntimeId({ userId: 'user-1', deviceId, provider }),
     })
   const box = await on('box')
 
-  expect(box).toContain('running as Codex on Box 1, the computer this conversation runs on')
-  expect(box).toContain('the `nuphos-desktop` tools for this computer’s desktop')
   expect(box).toContain(
-    'a page or website the user asks to open, or "a browser", goes to local_browser, the Nuphos browser, shown to them with its show action',
+    'running as Codex on Box 1, your cloud computer, which this conversation runs on',
   )
   expect(box).toContain(
-    'use this desktop’s Web Browser launcher, with get_app_state and click and not the shell, only when they ask for this desktop',
+    'the `nuphos-desktop` tools operate this computer (deviceId box) and its desktop',
   )
+  expect(box).toContain('goes in this desktop’s Web Browser, opened with get_app_state and click')
+  // A Box's browser tabs are headless, where `show` is refused.
+  expect(box).not.toContain('local_browser show')
+  expect(box).toContain('when they ask to see or operate this computer’s screen')
   expect(box).toContain("local_exec is for the user's other devices, only when they ask for one")
   expect(box).not.toContain('inside the team sandbox')
   // A sign-in only the user can do is handed to them on this desktop.
-  expect(box).toContain('handed to them with a request_user_decision `computer` card')
+  expect(box).toContain('hand it to them with a request_user_decision `computer` card')
   expect(box).toContain('ignore MACHINE.md’s notes')
   expect(box).not.toContain('no screen to hand over')
+  // A runtime that is not given the desktop tools is not told it has them.
+  const grok = await on('box', 'grok')
+
+  expect(grok).not.toContain('nuphos-desktop')
+  expect(grok).not.toContain('get_app_state')
+  expect(grok).toContain('desktop (deviceId box, which the user can watch in Nuphos')
+  expect(grok).toContain('request_user_decision `computer` card')
   // A computer with no screen to hand over says so, and points the agent at another selected
   // computer, which a `computer` card can name in `device` (#5593, #5610).
   const noScreen = 'this computer has no screen to hand over'
@@ -247,8 +258,10 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   // A Linux computer with a desktop pool hands its session's desktop over, as a Box does.
   const pool = await on('linux-desktops')
 
-  expect(pool).toContain('the `nuphos-desktop` tools for this computer’s desktop')
-  expect(pool).toContain('handed to them with a request_user_decision `computer` card')
+  expect(pool).toContain(
+    'the `nuphos-desktop` tools operate this computer (deviceId linux-desktops) and its desktop',
+  )
+  expect(pool).toContain('hand it to them with a request_user_decision `computer` card')
   expect(pool).not.toContain('MACHINE.md')
   expect(mac).not.toContain(noScreen)
   expect(pool).not.toContain(noScreen)

@@ -443,15 +443,15 @@ enum ChatRowTests {
     @MainActor private static func showsTheReasonOnlyOnTheFailedBubble() {
         let session = ChatSession(token: "token", teamId: "team", sessionId: "unsent")
         session.seedErrorForTesting("The network connection was lost.")
-        session.failedSubmission = ComposerSubmission(text: "Deploy the API", attachments: [])
+        session.unsent = [ComposerSubmission(text: "Deploy the API", attachments: [])]
         // The bubble carries the reason, so no second error line repeats it.
         let unsent = ChatRow.rows(for: session)
-        #expect(unsent.contains(.failed))
+        #expect(unsent.contains(.failed(error: "The network connection was lost.")))
         #expect(!unsent.contains { if case .hint(id: "error", _, _) = $0 { true } else { false } })
         // Without an unsent message the error still shows as its own line.
-        session.failedSubmission = nil
+        session.unsent = []
         let shown = ChatRow.rows(for: session)
-        #expect(!shown.contains(.failed))
+        #expect(!shown.contains { if case .failed = $0 { true } else { false } })
         #expect(shown.contains(.hint(id: "error", text: "The network connection was lost.", isError: true)))
     }
 

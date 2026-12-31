@@ -7,6 +7,10 @@ nonisolated struct TeamText {
     /// Starts a text that stands for one that did not open. Invisible, and never sent anywhere.
     static let unreadable = "\u{2063}\u{2063}"
     static let mark = "e2e1."
+    /// Starts a title or a Bot's name. They are sealed for one place, not for their conversation, so one opens
+    /// wherever it is quoted: a list, a card, a mention.
+    static let named = "sealed-for:\(name):"
+    private static let name = "name"
 
     let teamId: String
     let keys: [Int: Data]
@@ -22,8 +26,12 @@ nonisolated struct TeamText {
     ]
     /// What a tool's answer says about its shape rather than in words.
     private static let shape: Set = ["type:text", "type:content", "type:diff", "ai.nuphos/toolPresentation:runtime"]
+    /// The chat or Task a call is about, which the server checks the call against.
+    private static let targets: Set = ["channelId", "threadId"]
+    /// How Codex and Antigravity name the MCP tool a call runs, around its arguments.
+    private static let wrapped = [["arguments", "server", "tool"], ["Arguments", "ServerName", "ToolName"]]
     /// Lists whose rows are conversations.
-    private static let rows: Set = ["conversations", "parents", "children", "agents"]
+    private static let rows: Set = ["conversations", "parents", "children", "agents", "chats"]
 
     private func place(_ sessionId: String, _ key: String?) -> TeamEnvelope.Place {
         key == "title"
@@ -35,6 +43,8 @@ nonisolated struct TeamText {
         guard let newest = keys.max(by: { $0.key < $1.key }) else { throw NoKey() }
         return try TeamEnvelope.seal(text, version: newest.key, at: place(sessionId, key), with: newest.value)
     }
+
+    func sealName(_ name: String) throws -> String { try Self.named + seal(name, in: Self.name) }
 
     /// A message as a turn or a transcript sends it, with the words of its parts sealed.
     func sealMessage(_ message: Any, in sessionId: String) throws -> Any {
@@ -55,6 +65,7 @@ nonisolated struct TeamText {
             data["text"] = try seal(words, in: sessionId)
             part["data"] = data
         } else {
+            part["input"] = try part["input"].map { try sealInput($0, in: sessionId) }
             for key in ["output", "errorText"] { part[key] = try part[key].map { try sealAnswer($0, in: sessionId) } }
         }
         return part
@@ -67,13 +78,39 @@ nonisolated struct TeamText {
         }
         if let list = value as? [Any] { return try list.map { try sealAnswer($0, in: sessionId) } }
         guard var object = value as? [String: Any] else { return value }
+        guard object.keys.allSatisfy(Self.isFieldName) else {
+            let json = try JSONSerialization.data(withJSONObject: object, options: .withoutEscapingSlashes)
+            return try seal(String(decoding: json, as: UTF8.self), in: sessionId, key: key)
+        }
         for (key, one) in object { object[key] = try sealAnswer(one, in: sessionId, key: key) }
         return object
     }
 
-    /// Every sealed string in `value` opened; a list's rows open as the conversation each one names.
-    func open(_ value: Any, in sessionId: String) -> Any {
-        guard var object = value as? [String: Any] else { return openAll(value, in: sessionId) }
+    /// What a tool was given, sealed as its answer is; the ids and names the server needs stay.
+    private func sealInput(_ value: Any, in sessionId: String) throws -> Any {
+        let sealed = try sealAnswer(value, in: sessionId)
+        guard let fields = value as? [String: Any], var input = sealed as? [String: Any] else { return sealed }
+        let call = Self.wrapped.first { fields[$0[0]] != nil } ?? []
+        for (key, one) in fields {
+            if key == call.first {
+                input[key] = try sealInput(one, in: sessionId)
+            } else if Self.targets.contains(key) || call.contains(key), let id = one as? String, Self.isFieldName(id) {
+                input[key] = id
+            }
+        }
+        return input
+    }
+
+    /// Anything else as a key is text, such as a question an answer is kept under.
+    private static func isFieldName(_ key: String) -> Bool {
+        let name = key.utf8.dropFirst(key.hasPrefix("ai.nuphos/") ? 10 : 0)
+        return (1...64).contains(name.count) && name.allSatisfy { isWord($0) || $0 == UInt8(ascii: "$") }
+    }
+
+    /// Every sealed string in `value` opened; a list's rows open as the conversation each one names. Without a
+    /// conversation only titles and names open, and the rest stays as it is.
+    func open(_ value: Any, in sessionId: String?) -> Any {
+        guard sessionId != nil, var object = value as? [String: Any] else { return openAll(value, in: sessionId) }
         for (key, one) in object {
             if Self.rows.contains(key), let rows = one as? [Any] {
                 object[key] = rows.map { openAll($0, in: ($0 as? [String: Any])?["sessionId"] as? String ?? sessionId) }
@@ -84,7 +121,7 @@ nonisolated struct TeamText {
         return object
     }
 
-    private func openAll(_ value: Any, in sessionId: String, key: String? = nil) -> Any {
+    private func openAll(_ value: Any, in sessionId: String?, key: String? = nil) -> Any {
         if let text = value as? String { return text.contains(Self.mark) ? openRuns(text, in: sessionId, key: key) : text }
         if let list = value as? [Any] { return list.map { openAll($0, in: sessionId) } }
         guard var object = value as? [String: Any] else { return value }
@@ -93,7 +130,7 @@ nonisolated struct TeamText {
     }
 
     /// Envelopes come back to back, as a computer streams a reply, and anywhere in a string.
-    private func openRuns(_ text: String, in sessionId: String, key: String?) -> String {
+    private func openRuns(_ text: String, in sessionId: String?, key: String?) -> String {
         let bytes = Array(text.utf8)
         var out: [UInt8] = []
         var copied = 0
@@ -109,9 +146,10 @@ nonisolated struct TeamText {
                 }
             }
             guard !run.isEmpty else { from = mark + Self.mark.utf8.count; continue }
+            guard let id = chat?.id ?? sessionId, sessionId != nil || id == Self.name else { from = end; continue }
             let start = chat?.start ?? mark
             out += bytes[copied..<start]
-            let opened = openRun(run, at: chat.map { place($0.id, nil) } ?? place(sessionId, key))
+            let opened = openRun(run, at: place(id, chat == nil ? key : nil))
             // A chat's post inside other text is fenced there, in a JSON string, so its words can leave neither.
             let fenced = chat != nil && !(start == 0 && end == bytes.count)
             out += (fenced ? Self.escaped(opened) : opened).utf8

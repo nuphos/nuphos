@@ -40,6 +40,8 @@ import type { AgentDevice, AgentDeviceBox } from './store'
 const JOIN_TOKEN_TTL_SEC = 60 * 60
 /** How long a fresh machine may take to join after its host was started. */
 const JOIN_TIMEOUT_MS = 3 * 60_000
+/** Out of JOIN_TIMEOUT_MS: a machine not here by then gets the host's start command once more. */
+const HOST_RETRY_AFTER_MS = 60_000
 /** The longest a create waits for instabox to accept or refuse the order; well under every client's and proxy's timeout. */
 const ANSWER_WAIT_MS = 10_000
 
@@ -51,7 +53,8 @@ type Registration = { deviceId: string; label: string; box: AgentDeviceBox }
  * reason, or accepted. Only that answer is awaited, and at most ANSWER_WAIT_MS, so every
  * client and proxy gets a reply before its timeout and never retries into a second Box.
  * Booting, installing and joining run in the background; the row shows `creating` until
- * the host joins. If any step fails, the machine, the row and its token are removed again.
+ * the host joins. If any step fails, the machine, the row and its token are removed again;
+ * the row stays only when its machine may still exist and could not be killed.
  * `shared` is whom it is shared with besides its creator, already limited to the team's members.
  * `openRouterGift` gives the creator's OpenCode on the Box an OpenRouter key; see box-openrouter.
  */
@@ -101,14 +104,22 @@ export async function createBox(
     accept = resolve
   })
   const orderedAt = Date.now()
+  const order = { mayExist: false }
   const ordering = Sandbox.create(BOX_TEMPLATE, {
     ...connection,
     // The order's only POST: a 2xx means instabox accepted it.
     fetch: Object.assign(
       async (...[input, init]: Parameters<typeof fetch>) => {
-        const response = await fetch(input, init)
+        if (init?.method !== 'POST') return fetch(input, init)
+        // An order whose answer is lost, or hidden by a gateway error, may have made a machine.
+        // The SDK retries it, and a later refusal does not undo that: this is never cleared.
+        const response = await fetch(input, init).catch((error: unknown) => {
+          order.mayExist = true
+          throw error
+        })
 
-        if (init?.method === 'POST' && response.ok) accept()
+        if (response.ok || response.status >= 500) order.mayExist = true
+        if (response.ok) accept()
 
         return response
       },
@@ -119,7 +130,7 @@ export async function createBox(
     vault: false,
     ...size,
   })
-  const settingUp = setUp(userId, url, registration, ordering, orderedAt, openRouterGift)
+  const settingUp = setUp(userId, url, registration, ordering, order, orderedAt, openRouterGift)
   const refused = await Promise.race([
     accepted,
     ordering,
@@ -130,7 +141,7 @@ export async function createBox(
   )
 
   if (refused) {
-    await settingUp // its cleanup: no row stays behind the error
+    await settingUp // its cleanup: a refused order leaves no row behind the error
     throw orderRefused(refused.error, Boolean(accountId))
   }
 
@@ -142,6 +153,7 @@ async function setUp(
   url: string,
   registration: Registration,
   ordering: Promise<Sandbox>,
+  order: { mayExist: boolean },
   orderedAt: number,
   openRouterGift?: boolean,
 ): Promise<void> {
@@ -201,27 +213,36 @@ async function setUp(
     // Setup is done when the machine is actually here, not when its commands returned:
     // instabox can answer a started command after the request cap, when the host has
     // already joined (#4620). A host that never started fails the wait below instead.
-    const unanswered = (error: unknown) =>
+    const unanswered = (command: 'host' | 'mounts') => (error: unknown) =>
       logEvent('warn', 'agent.box.start_unanswered', {
         user_id: userId,
         device_id: deviceId,
+        command,
         error_message: error instanceof Error ? error.message : String(error),
       })
+    // A start can be lost on its way to the machine, so it is sent again below. That is safe:
+    // where the host is its systemd service, another start does not run a second one.
+    const startHost = () =>
+      void machine.commands
+        .run(AGENT_COMMAND, {
+          envs: { ...downloadEnv(), NUPHOS_JOIN_TOKEN: token, NUPHOS_API_URL: url },
+          background: true,
+        })
+        .catch(unanswered('host'))
 
-    void sandbox.commands
-      .run(AGENT_COMMAND, {
-        envs: { ...downloadEnv(), NUPHOS_JOIN_TOKEN: token, NUPHOS_API_URL: url },
-        background: true,
-      })
-      .catch(unanswered)
-    void sandbox.commands.run(BOX_MOUNTS_COMMAND, { background: true }).catch(unanswered)
-    if (!(await waitForPresence(userId, deviceId, JOIN_TIMEOUT_MS)))
-      throw new Error('The machine did not join within the time allowed')
+    startHost()
+    void machine.commands.run(BOX_MOUNTS_COMMAND, { background: true }).catch(unanswered('mounts'))
+    if (!(await waitForPresence(userId, deviceId, HOST_RETRY_AFTER_MS))) {
+      logEvent('warn', 'agent.box.start_retried', { user_id: userId, device_id: deviceId })
+      startHost()
+      if (!(await waitForPresence(userId, deviceId, JOIN_TIMEOUT_MS - HOST_RETRY_AFTER_MS)))
+        throw new Error('The machine did not join within the time allowed')
+    }
     logEvent('info', 'agent.box.provisioned', { user_id: userId, device_id: deviceId })
   } catch (error) {
     if (issued) await deleteDeviceJoinTokens(deviceId).catch(() => {})
     if (keyHash) await revokeOpenRouterKey(keyHash)
-    await discard(userId, registration, sandbox?.sandboxId, error)
+    await discard(userId, registration, sandbox?.sandboxId, order.mayExist, error)
   }
 }
 
@@ -236,19 +257,35 @@ async function keepOn(userId: string, deviceId: string, sandbox: Sandbox): Promi
   })
 }
 
-/** Nothing half-made stays: no machine to bill and no row to confuse. */
+/**
+ * Nothing half-made stays: no machine to bill and no row to confuse. A machine that cannot be
+ * killed keeps its row, which is what lets a later delete find it.
+ */
 async function discard(
   userId: string,
   { deviceId, box }: Registration,
   sandboxId: string | undefined,
+  mayExist: boolean,
   error: unknown,
 ): Promise<void> {
   logError('agent.box.provision_failed', error, { user_id: userId, device_id: deviceId })
-  // A create that timed out on our side may still have produced a machine: it is
-  // found by the device id in its metadata.
-  await boxConnection(box, QUICK_TIMEOUT_MS)
-    .then((conn) => killBoxMachine(conn, sandboxId, deviceId))
-    .catch(() => {})
+  try {
+    // A create that timed out on our side may still have produced a machine: it is
+    // found by the device id in its metadata.
+    await killBoxMachine(await boxConnection(box, QUICK_TIMEOUT_MS), sandboxId, deviceId)
+  } catch (killError) {
+    if (sandboxId || mayExist) {
+      logError('agent.box.kill_failed', killError, {
+        user_id: userId,
+        device_id: deviceId,
+        team_id: box.teamId,
+        sandbox_id: sandboxId ?? null,
+        instabox_account_id: box.accountId ?? null,
+      })
+
+      return
+    }
+  }
   await deleteAgentDevice(userId, deviceId).catch(() => {})
   noteBoxUsage(box.teamId)
 }

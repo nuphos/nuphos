@@ -46,14 +46,14 @@ OpenCode 支持免登录直接使用内置免费模型、登录任意支持的�
 
 ### 使用自定义提供商或 Azure OpenAI
 
-在桌面版 App 的**这台电脑**上，你可以通过**自定义提供商**连接兼容 OpenAI 的 gateway 或 Azure OpenAI：
+在桌面版 App 中，你可以通过**自定义提供商**连接兼容 OpenAI 的 gateway 或 Azure OpenAI，适用于**这台电脑**上的 OpenCode，也适用于其他电脑、Box 或运行 `nuphos agent` 的服务器（需在线、Nuphos 为最新版本，且你有管理权限）。密钥保存在 OpenCode 所在的电脑上，每个请求也由该处发出：
 
 <Steps>
   <Step title="打开自定义提供商">
-    在**设置** → **电脑**中选择**这台电脑**上的 OpenCode，并在**自定义提供商**下选择**设置**（添加 OpenCode 运行环境时也可直接在**提供商**中选择）。
+    在**设置** → **电脑**中选择该电脑上的 OpenCode，并在**自定义提供商**下选择**设置**（添加 OpenCode 运行环境时也可直接在**提供商**中选择）。
   </Step>
   <Step title="填写字段">
-    - **自定义端点：** 输入**基础 URL**、可选的 **API 密钥**（本地 gateway 可留空），以及至少一个模型 ID（每行一个，第一个为默认模型）。
+    - **自定义端点：** 输入**基础 URL**、可选的 **API 密钥**（本地 gateway 可留空），以及至少一个模型 ID（每行一个，第一个为默认模型）。如果贴入的是端点网址，结尾的 `/responses` 或 `/chat/completions` 会自动去掉。如果之后把地址改为另一台服务器，需要重新输入它的 API 密钥：已保存的密钥只在主机和端口不变时保留。
     - **Azure OpenAI：** 输入 Azure 资源名称（来自 `https://<resource>.openai.azure.com`）、**API 密钥**和至少一个部署名称。
   </Step>
   <Step title="测试并保存">

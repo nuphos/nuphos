@@ -88,8 +88,8 @@ try {
   await setBotDetails(page, true)
   await page
     .getByRole('complementary', { name: 'Bot details' })
-    .getByRole('button', { name: 'Change avatar' })
     .locator('img[src*="/avatars/"]')
+    .first()
     .waitFor()
   console.log('PASS the photo is still there after a reload')
 } catch (error) {

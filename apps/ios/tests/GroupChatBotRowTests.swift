@@ -48,6 +48,11 @@ enum GroupChatBotRowTests {
         let widgetIds = Set(store.widgetBots.map(\.botId))
         let expectedWidget: Set<String> = ["b-dm", "b-group", "b-b2b"]
         check(widgetIds == expectedWidget, "widgetBots had \(widgetIds.sorted()), expected \(expectedWidget.sorted())")
+
+        // The widget has no key, so an end-to-end encrypted team's Bots have no name there.
+        check(Set(store.widgetBots.map(\.name)) == ["DM Bot", "Group Bot", "B2B Bot"], "widgetBots were named \(store.widgetBots.map(\.name))")
+        TeamKeys.shared.markEncrypted("team-1")
+        check(store.widgetBots.map(\.name) == ["Bot", "Bot", "Bot"], "An encrypted team's widgetBots were named \(store.widgetBots.map(\.name))")
         print("GroupChatBotRowTests passed")
     }
 }

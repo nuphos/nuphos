@@ -126,7 +126,9 @@ final class ReplyFilesUITests: XCTestCase {
         ]
         responses["GET /teams/\(Self.team)/file-transfers/\(Self.sent)/download"] = ["status": 200, "body": group]
         responses["GET /teams/\(Self.team)/file-transfers/\(Self.listed)/download"] = ["status": 200, "body": listed]
-        responses["GET /teams/\(Self.team)/file-transfers/\(Self.gone)/download"] = ["status": 404, "body": ["error": "Not found"]]
+        responses["GET /teams/\(Self.team)/file-transfers/\(Self.gone)/download"] = [
+            "status": 404, "body": ["error": ["code": "transfer_not_found", "message": "File transfer not found"]],
+        ]
         responses["GET /agent-sessions/dock-a/teams/\(Self.team)/file-transfers/downloads"] = ["status": 200, "body": ["groups": [group, listed]]]
         var detail = try XCTUnwrap(responses["GET /agent/conversations/dock-a"] as? [String: Any])
         var detailBody = try XCTUnwrap(detail["body"] as? [String: Any])

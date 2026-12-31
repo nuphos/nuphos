@@ -101,10 +101,8 @@ def wait_rollouts():
 
 def wait_for_computer(what):
     for _ in range(60):
-        # One computer lists an agent per provider, and which providers show depends
-        # on its latest report, so compare computers by device.
-        found = {r['local']['deviceId'] for r in api(f'/teams/{team_id}/agent-runtimes')['runtimes']
-                 if r.get('local', {}).get('online')}
+        # Look at the computer, not its agents: a new one lists none until someone adds one.
+        found = {d['deviceId'] for d in api('/agent/devices')['devices'] if d['online']}
         if found:
             return found
         time.sleep(5)

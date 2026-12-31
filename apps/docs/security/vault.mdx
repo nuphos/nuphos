@@ -102,13 +102,14 @@ device from any of your devices, including one you no longer have.
   remove it, rotate the secrets at the services that issued them, and then
   save the new values in your vault.
 - **Removing a device does not sign it out of your account.** If the device
-  was lost, also sign it out under **Signed-in devices**. See
-  [See where you're signed in](/use/mobile#see-where-you’re-signed-in).
-  Command-line and agent tokens are revoked separately. See
-  [Review and revoke](/developers/cli#review-and-revoke). Signing out the
-  device doesn't disconnect apps connected through MCP sign-in either; you sign
-  those out on the computer itself. See
-  [Sign an app out](/connectors/mcp#sign-an-app-out).
+  was lost, also sign it out under **Signed-in devices**. **Sign out all other
+  devices** there disconnects apps connected through MCP sign-in too. Signing
+  out only the lost device doesn't; then sign those apps out on the computer
+  itself. See
+  [See where you're signed in](/use/mobile#see-where-you’re-signed-in) and
+  [Sign an app out](/connectors/mcp#sign-an-app-out). Command-line and agent
+  tokens are revoked separately. See
+  [Review and revoke](/developers/cli#review-and-revoke).
 - **A device stays if any item is shared only with it.** Share those items
   with another enrolled device, or delete them, before removing the device.
   This applies even when other devices are enrolled in your vault.
@@ -204,14 +205,15 @@ there. Compare the fingerprint on both screens and confirm that they match; only
 then can you choose **Approve**. After approval, a device can read all end-to-end
 encrypted content in the team. Removing it later stops future access only.
 
-In an end-to-end encrypted team, a phone that holds the team key shows messages
-and titles as usual, and encrypts the messages, chat posts, titles and written
-answers you send. The app asks for your fingerprint, face or screen lock before
-it uses the key, and forgets the key when the phone locks or soon after you leave
-the app: about 20 seconds on iOS, a minute on Android. Without the key, the phone
-says it can't decrypt a message, and it doesn't send yours. Files can't be sent
-in an end-to-end encrypted team yet. A paired Apple Watch reads and sends
-through the iPhone, so it works only while the iPhone has the key.
+In an end-to-end encrypted team, a phone that holds the team key shows messages,
+titles and Bot names as usual, and encrypts the messages, chat posts, titles, Bot
+names and written answers you send. The app asks for your fingerprint, face or
+screen lock before it uses the key, and forgets the key when the phone locks or
+soon after you leave the app: about 20 seconds on iOS, a minute on Android.
+Without the key, the phone says it can't decrypt a message, and it doesn't send
+yours. Files can't be sent in an end-to-end encrypted team yet. A paired Apple
+Watch reads and sends through the iPhone, so it works only while the iPhone has
+the key.
 
 ## Use the vault from the CLI
 

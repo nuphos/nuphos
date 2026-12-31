@@ -8,6 +8,9 @@ import { pausedBoxLabel } from './runtimeControlSignOut.ts'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
 import type { TeamMember } from '../../../types/team'
 
+/** A picker row's chip shrinks before the runtime's name does, down to about its icon. */
+export const CHIP_GIVES_WAY = 'min-w-7 shrink-[9999]'
+
 /** The one thing the picker offers to get an agent working again. */
 export type AgentFix =
   /** The runtime sign-in for exactly this agent. */

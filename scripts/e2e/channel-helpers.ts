@@ -21,7 +21,7 @@ const someUsage = () => ({
 export async function computerWithUsage(
   stack: Stack,
   label: string,
-  deviceId = randomUUID(),
+  deviceId: string = randomUUID(),
   diskPercent?: number,
   usage: Record<string, { utilization: number; resets_at: string }> = someUsage(),
   /** More agents the computer reports, by provider, as their own usage readings. */

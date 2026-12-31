@@ -93,6 +93,7 @@ final class TerminalSession {
             if case .live = phase {
                 phase = .ended
             } else {
+                TeamTextTransport.checkNotice((socket?.response as? HTTPURLResponse)?.statusCode)
                 phase = .failed((error as? Failure)?.message ?? Self.refusal(socket?.response))
             }
         }

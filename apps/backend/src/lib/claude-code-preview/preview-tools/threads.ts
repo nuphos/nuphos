@@ -139,8 +139,8 @@ export function threadToolModule(
       {
         name: 'send_message_to_thread',
         description:
-          'Send work to a Task, or a report to its parent. To message another Bot use channel_create ' +
-          'and channel_post. The target keeps its own runtime. status is "started" when an ' +
+          'Send work to a Task; a Task returns results to its parent with report_task. To message another ' +
+          'Bot use channel_create and channel_post. The target keeps its own runtime. status is "started" when an ' +
           'idle thread started a turn now, "queued" when a busy thread will run it as its own turn ' +
           'after the turns ahead of it; neither means the task is done. ' +
           'An archived target is restored when the message runs. ' +
@@ -235,7 +235,7 @@ export function threadToolModule(
           if (!parsed.success) return toolError(parsed.error.message)
           if (refused) return toolError(refused)
 
-          return presentedByRuntime(publish, ctx, 'create_thread', parsed.data, () =>
+          return presentedByRuntime(publish, ctx, 'create_thread', () =>
             createAgentThread(ctx, parsed.data.prompt, parsed.data.title, parsed.data),
           )
         },
@@ -246,7 +246,7 @@ export function threadToolModule(
           if (!parsed.success) return toolError(parsed.error.message)
           if (refused) return toolError(refused)
 
-          return presentedByRuntime(publish, ctx, 'send_message_to_thread', parsed.data, () =>
+          return presentedByRuntime(publish, ctx, 'send_message_to_thread', () =>
             sendAgentThreadMessage(ctx, parsed.data.threadId, parsed.data.prompt),
           )
         },

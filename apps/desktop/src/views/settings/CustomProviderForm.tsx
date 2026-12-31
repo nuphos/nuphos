@@ -7,6 +7,7 @@ import { t } from '../../i18n'
 import { providerDraft, draftValue } from './customProviderDraft'
 import { CustomProviderFields } from './CustomProviderFields'
 
+import type { ProviderCalls } from './customProviderCalls'
 import type { CustomProviderAgent, CustomProviderInput, CustomProviderSaved } from '../../api'
 
 /**
@@ -15,13 +16,13 @@ import type { CustomProviderAgent, CustomProviderInput, CustomProviderSaved } fr
  */
 export function CustomProviderForm({
   provider,
-  instanceId,
+  test,
   saved,
   onSave,
   onCancel,
 }: {
   provider: CustomProviderAgent
-  instanceId?: string
+  test: ProviderCalls['test']
   saved: CustomProviderSaved | undefined
   onSave: (value: CustomProviderInput) => Promise<void>
   onCancel: () => void
@@ -55,7 +56,7 @@ export function CustomProviderForm({
       <CustomProviderFields
         provider={provider}
         draft={draft}
-        instanceId={instanceId}
+        test={test}
         error={error}
         onChange={setDraft}
         onCheck={(check) => setUnreachable(check?.reached === false)}

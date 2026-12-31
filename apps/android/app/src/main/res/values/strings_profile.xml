@@ -125,7 +125,7 @@
     </plurals>
     <string name="account_delete_account">Delete account</string>
     <string name="profile_usage_data">Send usage data</string>
-    <string name="profile_usage_data_help">This setting is saved on this device. Nuphos for Android does not send usage data yet.</string>
+    <string name="profile_usage_data_help">This setting is saved on this device. Nuphos for Android does not send usage data yet. Turning it off also stops usage analytics on Nuphos servers for your account.</string>
     <string name="profile_two_factor_status">Status</string>
     <string name="profile_two_factor_recovery_codes_label">Recovery codes left</string>
     <string name="profile_edit_photo_footer">Without a photo, your initials are shown.</string>

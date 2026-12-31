@@ -150,7 +150,7 @@ export function appendAzureAccountLines(
     const label = safePromptField(account.label)
 
     lines.push(
-      `- accountId=${account.accountId}; label=${label}; subscriptionId=${account.subscriptionId}; setupCommand="bash skills/azure/scripts/setup-credentials.sh ${teamId} ${account.accountId}"`,
+      `- accountId=${account.accountId}; label=${label}; subscriptionId=${account.subscriptionId}; setupCommand="bash skills/azure/scripts/setup-credentials.sh ${teamId} ${account.accountId} && source ~/.azure/nuphos.env"`,
     )
   }
 }

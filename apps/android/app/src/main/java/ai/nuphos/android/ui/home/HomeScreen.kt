@@ -448,7 +448,7 @@ fun HomeRoute(
                         composable(BOARD_ROUTE) { entry ->
                             val id = entry.arguments?.getString("boardId").orEmpty()
                             if (boards == null) SplashScreen()
-                            else key(id) { TeamBoardScreen(boards, id, wide, onBack = { nav.popBackStack() }) }
+                            else key(id) { TeamBoardScreen(boards, id, wide, canEdit = agentStore.selectedTeam?.canEdit == true, onBack = { nav.popBackStack() }) }
                         }
                     }
                 },
@@ -479,7 +479,7 @@ internal fun HomeScreen(
 ) {
     val store = LocalAgentStore.current
     val toolbarFocus = androidx.compose.ui.platform.LocalFocusManager.current
-    var page by rememberSaveable(user.id) { mutableStateOf(if (startOnChats) HomePage.launch.route else HomePage.Agent.route) }
+    var page by rememberSaveable { mutableStateOf(if (startOnChats) HomePage.launch.route else HomePage.Agent.route) }
     val shares = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).incomingShares
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)
@@ -499,6 +499,8 @@ internal fun HomeScreen(
     // Create team, as iOS's sheet of that name.
     val auth = LocalAuthSession.current
     var showRuntimes by rememberSaveable(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
+    /** The computer whose screen a link asked for, until Computers & runtimes opens it. */
+    var linkedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNewBot by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewTask by rememberSaveable(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showCreateMenu by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -700,7 +702,7 @@ internal fun HomeScreen(
                             }
                         }
                         HomeActionItem(
-                            onClick = { toolbarFocus.clearFocus(); showRuntimes = true },
+                            onClick = { toolbarFocus.clearFocus(); linkedDeviceId = null; showRuntimes = true },
                             contentDescription = stringResource(R.string.home_toolbar_runtimes),
                             tag = "home-runtimes",
                         ) {
@@ -826,6 +828,22 @@ internal fun HomeScreen(
         nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav, voiceRequest = sheetVoice) { showNewTask = false; sheetVoice = 0 }
+    // Waits for the memberships, switches to the link's workspace, then opens its computers.
+    val linkContext = LocalContext.current
+    val computersLinks = (linkContext.applicationContext as ai.nuphos.android.NuphosApplication).computersLink
+    val computersLink by computersLinks.collectAsState()
+    LaunchedEffect(computersLink, store.teamsPhase, store.selectedTeam?.id) {
+        val link = computersLink ?: return@LaunchedEffect
+        if (store.teamsPhase != AgentStore.Phase.Loaded || !auth.aiAllowed) return@LaunchedEffect
+        val team = store.teams.firstOrNull { it.id == link.teamId }
+        if (team != null && store.selectedTeam?.id != team.id) return@LaunchedEffect store.select(team)
+        computersLinks.value = null
+        if (team == null) return@LaunchedEffect android.widget.Toast.makeText(linkContext, ai.nuphos.android.model.Words(ai.nuphos.android.R.string.chat_link_unopenable), android.widget.Toast.LENGTH_SHORT).show()
+        // Computers & runtimes opens from Home, so the link leaves whatever is over Home.
+        nav.popBackStack("home", false)
+        linkedDeviceId = link.deviceId
+        showRuntimes = true
+    }
     if (showRuntimes) {
         var addingComputer by remember { mutableStateOf(false) }
         // iOS's plain `.sheet` on the canvas: no grabber, starting right under the status bar.
@@ -847,7 +865,8 @@ internal fun HomeScreen(
                     }
                 },
             )
-            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false)
+            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false,
+                linkedDeviceId = linkedDeviceId, onLinkedDeviceOpened = { linkedDeviceId = null })
         }
     }
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }

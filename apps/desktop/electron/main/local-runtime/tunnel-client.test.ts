@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { test } from 'node:test'
 
+import { openField, sealField } from '../../vault/envelope.ts'
 import { AUTO_INSTALL_IDLE_SECONDS, shouldAutoInstall } from '../auto-update.ts'
 
 import { askInTurn } from './runtime-turn.ts'
@@ -169,6 +171,50 @@ test('a runtime socket that errors while connecting closes once and frees its st
   client.stop()
 })
 
+test('a call sealed for a conversation reaches its tool only where the team key is held', async () => {
+  const key = randomBytes(32)
+  const e2e = { teamId: 'team-1', conversationId: 'chat-1' }
+  const bound = { teamId: 'team-1', kind: 'message', recordId: 'chat-1', field: 'text' } as const
+
+  for (const teamKeys of [undefined, async () => new Map([[1, key]])]) {
+    const backend = new FakeSocket()
+    const tool = new FakeSocket()
+    const client = new RuntimeTunnelClient({
+      activity: new RuntimeTaskActivity(() => {}),
+      connectBackend: () => backend,
+      connectRuntime: () => null,
+      connectExec: () => tool,
+      teamKeys,
+      status: () => ({ agents: {} }),
+      onChange: () => {},
+    })
+    const frames = () => backend.sent.map((raw) => JSON.parse(raw))
+    const tell = (frame: object) => backend.emit('message', { data: JSON.stringify(frame) })
+
+    client.start()
+    backend.emit('open')
+    assert.equal(frames()[0].status.sealedTools, Boolean(teamKeys))
+    tell({ t: 'open', s: 's1', purpose: 'exec', e2e })
+    if (!teamKeys) {
+      assert.equal(frames().at(-1).t, 'close', 'it is refused, not run as it came')
+      client.stop()
+      continue
+    }
+    tool.emit('open')
+    tell({ t: 'data', s: 's1', d: sealField(key, 1, bound, 'ls') })
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(tool.sent, ['ls'])
+    tool.emit('message', { data: JSON.stringify({ stdout: 'notes', stderr: '', exitCode: 0 }) })
+    const { stdout } = JSON.parse(frames().at(-1).d)
+
+    assert.equal(
+      openField(() => key, bound, stdout),
+      'notes',
+    )
+    client.stop()
+  }
+})
+
 test('refuses streams while the runtime is not up', () => {
   const { backend, frames, client } = setup(false)
 
@@ -200,6 +246,24 @@ test('a backend restart or dropped network reconnects with backoff', (t) => {
   assert.equal(backends.length, 1)
   t.mock.timers.tick(500)
   assert.equal(backends.length, 2)
+  client.stop()
+})
+
+test('a failed dial that fires no close event still ends, without the silence wait', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { backend, backends, runtimes, frames, client } = setup()
+
+  // Node 22 before 22.24 fires only `error`, with the socket still CONNECTING.
+  backend().emit('error')
+  t.mock.timers.tick(500)
+  assert.equal(backends.length, 2)
+
+  backend().emit('open')
+  backend().emit('message', {
+    data: JSON.stringify({ t: 'open', s: 's1', purpose: 'transport', provider: 'claude-code' }),
+  })
+  runtimes[0]?.socket.emit('error')
+  assert.deepEqual(frames().at(-1), { t: 'close', s: 's1' })
   client.stop()
 })
 

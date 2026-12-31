@@ -7,8 +7,8 @@ import { test } from 'node:test'
 import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { LocalRuntimeController } from './controller.ts'
-import { OWN_SIGN_IN_PROVIDERS, ownerLoginFiles } from './owner-login.ts'
 import { homeLogin } from './providers.ts'
+import { OWN_SIGN_IN_PROVIDERS, ownerLoginFiles } from './owner-login.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -16,6 +16,7 @@ import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 /** A made-up login, in the shape the CLIs whose file is read, not just found, write it. */
 const LOGIN: Partial<Record<LocalAgentProvider, string>> = {
   dsh: 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: made-up\n',
+  hermes: '{"credential_pool":{"openrouter":[{"made":"up"}]}}',
   minimax: '{"status":"authenticated"}',
 }
 
@@ -68,7 +69,7 @@ async function adoptable(
           ? existsSync(path.join(agentHome, name === 'codex' ? 'auth.json' : '.credentials.json'))
           : ((await homeLogin(name, agentHome)) ?? true),
     }),
-    readUsage: async () => undefined,
+    readUsage: async () => {},
     readCliCache: () => ({}),
     writeCliCache() {},
     prepareAgentHome,

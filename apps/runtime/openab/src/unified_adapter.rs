@@ -263,6 +263,15 @@ impl ChatAdapter for UnifiedGatewayAdapter {
         Ok(())
     }
 
+    fn before_agent_prompt(&self, channel: &ChannelRef) -> Result<()> {
+        if let Some(prompts) = &self.gw_state.acp_undelivered_prompts {
+            prompts
+                .deliver(&channel.channel_id)
+                .map_err(|e| anyhow::anyhow!("the client took this prompt back: {e}"))?;
+        }
+        Ok(())
+    }
+
     fn agent_permission_relay_required(&self, channel: &ChannelRef) -> Result<bool> {
         if channel.platform != "acp" {
             return Ok(false);
@@ -363,6 +372,7 @@ impl ChatAdapter for UnifiedGatewayAdapter {
 mod tests {
     use super::*;
     use openab_core::adapter::{AdapterRouter, MessageContext};
+    use openab_gateway::adapters::undelivered_prompts::UndeliveredPrompts;
 
     /// Speaks just enough ACP to take one prompt, and writes that prompt to `$1`.
     const AGENT: &str = r#"
@@ -415,6 +425,11 @@ done
         let (event_tx, _events) = tokio::sync::broadcast::channel(1);
         let mut state = AppState::test_default(event_tx);
         state.acp_reply_registry = Some(Default::default());
+        let open = || UndeliveredPrompts::open(dir.path().join("undelivered"));
+        let prompt_id = "173201f5-7973-4186-ae78-e63c2988d1b9";
+        let prompts = open();
+        prompts.hold("acp_detached", prompt_id);
+        state.acp_undelivered_prompts = Some(Arc::new(prompts));
         let state = Arc::new(state);
         state
             .acp_session_operations
@@ -448,6 +463,10 @@ done
 
         let prompts = std::fs::read_to_string(received).unwrap_or_default();
         assert_eq!(prompts.matches("hello agent").count(), 1, "{prompts}");
+        assert!(
+            !open().reclaim("acp_detached", prompt_id),
+            "a delivered prompt is not sent again after a restart"
+        );
         assert_eq!(
             state.acp_session_operations.snapshot("acp_detached")["lastOutcome"]["result"]
                 ["stopReason"],

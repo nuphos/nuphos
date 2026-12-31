@@ -63,8 +63,8 @@ export function BotRuntimeSection({
   )
 }
 
-/** #3252: what is left of each usage window, as the Task composer's runtime menu shows it, under
- *  the Runtime row so it is lit and opened with it. */
+/** #3252: what is left of each usage window, one line each, under the Runtime row so it is lit
+ *  and opened with it. */
 function usage(runtime: RuntimeControl | undefined) {
   const id = runtime?.value?.id
   const quota = id ? runtime?.quotas?.get(id) : undefined
@@ -72,7 +72,7 @@ function usage(runtime: RuntimeControl | undefined) {
   return (
     quota && (
       <span className="block min-w-0 pb-2">
-        <RuntimeUsageRows quota={quota} fluid />
+        <RuntimeUsageRows quota={quota} />
       </span>
     )
   )

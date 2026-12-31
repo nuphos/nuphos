@@ -14,6 +14,7 @@ import {
 } from '../../components/SidebarNavItem'
 import { InputGroup, InputGroupInput } from '../../components/ui/input-group'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 
 import { filterSettingsNavGroups } from './settingsNav'
 
@@ -58,7 +59,8 @@ export function SettingsNav({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && firstMatch) onSelect(firstMatch.key)
+            if (e.key === 'Enter' && !isImeEnter(e.nativeEvent) && firstMatch)
+              onSelect(firstMatch.key)
             if (e.key === 'Escape' && query) {
               e.stopPropagation()
               setQuery('')

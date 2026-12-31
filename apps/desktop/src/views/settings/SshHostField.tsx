@@ -9,6 +9,7 @@ import {
   ComboboxList,
 } from '../../components/ui/combobox'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 
 import type { SshHost } from '../../api/device-types'
 
@@ -82,7 +83,7 @@ export function SshHostField({
         spellCheck={false}
         autoCapitalize="off"
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !showing) onSubmit()
+          if (event.key === 'Enter' && !isImeEnter(event.nativeEvent) && !showing) onSubmit()
         }}
         className="h-9 flex-1"
         inputClassName="font-mono text-[12.5px]"

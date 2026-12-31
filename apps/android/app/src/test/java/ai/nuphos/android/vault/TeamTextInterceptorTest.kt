@@ -55,8 +55,8 @@ class TeamTextInterceptorTest {
     private fun hold(held: TeamKeys.Held) { TeamKeys.host = { opens++; TeamKeys.Held(held.keys, held.missing) } }
     private fun sealed(words: String, id: String = "s-1", version: Int = 2, kind: String = "message") =
         TeamEnvelope.seal(key, version, Place(team, kind, id, if (kind == "title") "title" else "text"), words)
-    private fun call(method: String, path: String, body: String? = null, query: String = "?teamId=$team"): Pair<Int, String> =
-        client.newCall(Request.Builder().url("https://nuphos.test/api/agent/$path$query").method(method, body?.toRequestBody(Http.jsonMedia)).build())
+    private fun call(method: String, path: String, body: String? = null, query: String = "?teamId=$team", root: String = "agent"): Pair<Int, String> =
+        client.newCall(Request.Builder().url("https://nuphos.test/api/$root/$path$query").method(method, body?.toRequestBody(Http.jsonMedia)).build())
             .execute().use { it.code to it.body.string() }
     private fun open(json: String, id: String = "s-1") =
         TeamText(team, mapOf(2 to key)) { it.name }.open(Http.json.parseToJsonElement(json), id)
@@ -70,6 +70,8 @@ class TeamTextInterceptorTest {
             Triple("POST", "conversations/s-1/decisions/d-1/answer", """{"text":"SECRET","questions":[{"id":"q","text":"SECRET"}]}"""),
             Triple("POST", "conversations/s-1/decisions/d-1/resolve", """{"dismissed":true,"reason":"SECRET"}"""),
             Triple("PATCH", "conversations/s-1/title", """{"title":"SECRET"}"""),
+            Triple("POST", "bots", """{"title":"SECRET","avatar":"05-rembrandt"}"""),
+            Triple("POST", "channels", """{"group":true,"title":"SECRET"}"""),
         )) {
             assertEquals(path, 200, call(method, path, body, if (path == "chat") "" else "?teamId=$team").first)
             val (request, wire) = sent.last()
@@ -82,9 +84,27 @@ class TeamTextInterceptorTest {
         assertEquals("the team is asked about once", 1, sent.count { it.first.url.encodedPath == "/api/teams/$team" })
     }
 
-    @Test fun `a title made from the history is not sent`() {
-        call("PUT", "conversations/s-1/transcript", """{"title":"SECRET","messages":[]}""")
-        assertEquals("""{"title":"","messages":[]}""", sent.last().second)
+    @Test fun `a title is sealed as a name, and one made from the history is cut`() {
+        for ((method, path, kept) in listOf(Triple("PATCH", "conversations/s-1/title", 300), Triple("PUT", "conversations/s-1/transcript", 120))) {
+            call(method, path, """{"title":"${"é".repeat(300)}"}""")
+            assertTrue(path, sent.last().second.startsWith("""{"title":"sealed-for:name:e2e1.2."""))
+            assertEquals(path, """{"title":"${"é".repeat(kept)}"}""", open(sent.last().second).toString())
+        }
+    }
+
+    @Test fun `a name opens in any answer, and the rest of it stays`() {
+        val name = TeamText(team, mapOf(2 to key)) { it.name }.sealName("Ada")
+        val words = sealed("words")
+        reply = """{"agents":[{"sessionId":"b-1","title":"$name","text":"$words"}]}"""
+        val read = """{"agents":[{"sessionId":"b-1","title":"Ada","text":"$words"}]}"""
+        assertEquals(read, call("GET", "team-directory").second)
+        // The team is named in the path alone, and is still to be asked about.
+        TeamKeys.identityReset()
+        assertEquals(read, call("GET", "$team/triggers", query = "", root = "teams").second)
+        val before = opens
+        for (path in listOf("$team/vault", "$team/attachments/f"))
+            assertEquals(path, reply, call("GET", path, query = "", root = "teams").second)
+        assertEquals(before, opens)
     }
 
     @Test fun `a team that does not encrypt gets the words as they are, and no key is opened`() {
