@@ -35,14 +35,16 @@ final class OpenQuestions {
     }
 
     /// Reads the files a question attaches, once: its card counts them and its sheet lists them.
-    func loadAttachments(_ question: BotQuestion) async {
-        guard attachments[question.id] == nil, let groups = question.request.files, !groups.isEmpty else { return }
+    /// Returns why they could not be read.
+    @discardableResult
+    func loadAttachments(_ question: BotQuestion) async -> Error? {
+        guard attachments[question.id] == nil, let groups = question.request.files, !groups.isEmpty else { return nil }
         var files: [TransferDownloadGroup.File] = []
         for group in groups {
-            guard let read = try? await transferGroup(group) else { return }
-            files += read.readyFiles
+            do { files += try await transferGroup(group).readyFiles } catch { return error }
         }
         attachments[question.id] = files
+        return nil
     }
 
     /// "11 attachments", or "Attachments · 11" with a `separator`; without the count until they are
@@ -59,11 +61,11 @@ final class OpenQuestions {
 
     /// Every open question: the listing, less what was answered here. A chat shows them all.
     var list: [BotQuestion] { listed.filter { !answered.contains($0.id) } }
-    /// What the Inbox lists and its badge counts: those not snoozed. One whose time passes is back
-    /// with the next listing.
-    var waiting: [BotQuestion] { BotQuestions.inbox(list, now: .now) }
+    /// What the Inbox lists and its badge counts: those not snoozed, one per computer screen. One whose
+    /// time passes is back with the next listing.
+    var waiting: [BotQuestion] { BotQuestions.inbox(listed, answered: answered, now: .now) }
     /// The Inbox's Snoozed section, soonest back first.
-    var snoozed: [BotQuestion] { BotQuestions.inbox(list, now: .now, snoozed: true) }
+    var snoozed: [BotQuestion] { BotQuestions.inbox(listed, answered: answered, now: .now, snoozed: true) }
 
     /// The question open beside the list, or pushed over it on iPhone.
     var selected: String?

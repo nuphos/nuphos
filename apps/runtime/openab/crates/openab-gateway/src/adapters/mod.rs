@@ -27,3 +27,4 @@ pub mod session_snapshot;
 pub mod session_owners;
 pub mod session_requests;
 pub mod session_operations;
+pub mod undelivered_prompts;

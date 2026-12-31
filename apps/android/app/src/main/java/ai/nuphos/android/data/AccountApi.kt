@@ -47,6 +47,10 @@ class AccountApi internal constructor(private val token: String, private val cli
             ?.takeIf { it.isNotBlank() } ?: throw NuphosApi.Failure.InvalidResponse
     }
 
+    suspend fun setUsageData(deviceId: String, send: Boolean) {
+        execute<JsonObject>("usage-data", "PUT", buildJsonObject { put("deviceId", deviceId); put("send", send) })
+    }
+
     suspend fun consent(): AIConsent = execute("ai-consent", "GET")
 
     suspend fun setConsent(accepted: Boolean): AIConsent = execute("ai-consent", "PUT", buildJsonObject {

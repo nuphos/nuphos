@@ -505,9 +505,10 @@ export async function openCodeRefusal(endpoint, sessionId, directory) {
  * Takes a refused prompt back out of OpenCode's history. OpenCode stores a prompt before it asks
  * the model and keeps it when the model refuses, so a message sent again until the allowance
  * resets would add a copy each time, until the history no longer fits the model nor its own
- * compaction. A turn that wrote anything or ran a tool stays. Says whether the prompt is gone.
+ * compaction. A turn that wrote anything or ran a tool stays. So does one that failed for
+ * anything but a 402 or 429, unless `cancelled` for its refusal. Says whether the prompt is gone.
  */
-export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since) {
+export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since, cancelled) {
   const query = new URLSearchParams(directory ? { directory } : {})
   const call = async (path, method, params = query) => {
     const response = await fetch(
@@ -531,7 +532,9 @@ export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since
         info.role === 'assistant' &&
         parts.some(({ type }) => ['text', 'reasoning', 'tool'].includes(type)),
     )
-    if (!turn.length || answered) return false
+    const refused =
+      cancelled || turn.some(({ info }) => [402, 429].includes(info.error?.data?.statusCode))
+    if (!turn.length || answered || !refused) return false
     for (const { info } of turn.reverse()) await call(`/${info.id}`, 'DELETE')
     return true
   } catch {
@@ -539,8 +542,8 @@ export async function forgetOpenCodePrompt(endpoint, sessionId, directory, since
   }
 }
 
-const clip = (text, length = 300) =>
-  typeof text === 'string' && text.trim() ? text.trim().slice(0, length) : undefined
+// Uncut: the backend masks a turn timing's text before it cuts it.
+const trimmed = (text) => (typeof text === 'string' && text.trim()) || undefined
 
 /**
  * What one OpenCode bus event says about a session's model requests: a retry it is waiting
@@ -555,7 +558,9 @@ export function openCodeTurnEvent(event, sessionId) {
     return {
       retry: {
         attempt: Number.isInteger(properties.status.attempt) ? properties.status.attempt : 1,
-        ...(clip(properties.status.message) ? { message: clip(properties.status.message) } : {}),
+        ...(trimmed(properties.status.message)
+          ? { message: trimmed(properties.status.message) }
+          : {}),
       },
     }
   if (event.type === 'session.error' && properties.error) {
@@ -563,7 +568,7 @@ export function openCodeTurnEvent(event, sessionId) {
     return {
       error: {
         ...(typeof name === 'string' ? { name } : {}),
-        ...(clip(data?.message) ? { message: clip(data.message) } : {}),
+        ...(trimmed(data?.message) ? { message: trimmed(data.message) } : {}),
         ...(Number.isInteger(data?.statusCode) ? { statusCode: data.statusCode } : {}),
       },
     }

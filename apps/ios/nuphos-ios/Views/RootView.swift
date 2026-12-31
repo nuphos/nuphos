@@ -93,6 +93,8 @@ struct RootView: View {
         #endif
         .onChange(of: scenePhase, initial: true) { _, phase in
             Analytics.shared.setActive(phase == .active)
+            // A usage data choice made offline is sent once the app is back.
+            if phase == .active { session.reportUsageData() }
             if phase == .background { leftApp = true }
             // A Home painted offline checks its token again once the app is back.
             if phase == .active, leftApp {

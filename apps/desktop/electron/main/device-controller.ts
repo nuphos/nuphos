@@ -2,6 +2,7 @@ import { callJson } from '../agent/http.ts'
 import { logLocalTool, normalizeToolError } from '../agent/local-exec.ts'
 import { deviceRegistrationAllowed } from '../api-endpoint.ts'
 import { dialBackend } from '../backend-socket.ts'
+import { openNames } from '../vault/conversation.ts'
 
 import { machineModel } from './device-identity-core.ts'
 import { readDeviceIdentity, setDeviceLabel } from './device-identity.ts'
@@ -66,14 +67,20 @@ export async function updateDeviceLabel(label: string): Promise<DeviceIdentity> 
 
 const DEVICE_AUDIT_PAGE_SIZE = 20
 
-export function listDeviceAudit(before?: string): Promise<unknown> {
+export async function listDeviceAudit(before?: string): Promise<unknown> {
   const { deviceId } = readDeviceIdentity()
   const query = new URLSearchParams({ limit: String(DEVICE_AUDIT_PAGE_SIZE) })
 
   if (before) query.set('before', before)
 
-  return callJson(
+  const page = await callJson<{ entries: { teamId: string }[] }>(
     'GET',
     `/agent/devices/${encodeURIComponent(deviceId)}/audit?includeUnfinished=true&${query.toString()}`,
   )
+
+  // One computer's activity spans teams, so each conversation's title opens with its own team's key.
+  return {
+    ...page,
+    entries: await Promise.all(page.entries.map((entry) => openNames(entry.teamId, entry))),
+  }
 }

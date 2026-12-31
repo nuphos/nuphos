@@ -342,6 +342,7 @@ private struct DataSharingSettingsView: View {
                     .accessibilityIdentifier("privacy.usageData")
                     .onChange(of: sendUsageData) { _, on in
                         Analytics.shared.setSendUsageData(on, user: session.user)
+                        session.reportUsageData()
                     }
                 Link("Privacy policy", destination: URL(string: "https://nuphos.ai/privacy")!)
                 if session.aiConsentAccepted {
@@ -356,7 +357,7 @@ private struct DataSharingSettingsView: View {
                 }
                 if let privacyError { Text(privacyError).foregroundStyle(.red) }
             } footer: {
-                Text("Usage data shows Nuphos which features are used, never what you write. It is sent only while you use Nuphos Cloud. This setting is saved on this device.")
+                Text("Usage data shows Nuphos which features are used, never what you write. It is sent only while you use Nuphos Cloud. This setting is saved on this device. Turning it off also stops usage analytics on Nuphos servers for your account.")
             }
             .listRowBackground(Theme.surface)
         }

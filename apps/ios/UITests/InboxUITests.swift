@@ -251,6 +251,34 @@ final class InboxUITests: XCTestCase {
         shot("inbox-cited-file")
     }
 
+    func testAQuestionWhoseFilesFailToReadDoesNotSayTheyExpired() throws {
+        let group = "0123456789abcdef89abcdef"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 500, "body": ["error": ["code": "internal_error", "message": "The files could not be read"]]]
+        var attached = deploy
+        var request = (attached["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["files"] = [group]
+        attached["inputRequests"] = [request]
+        try listQuestions([attached])
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+        // The wide Inbox shows a question's files on a `TransferCard`.
+        try XCTSkipIf(wideInbox)
+        expandAttachments()
+        XCTAssertTrue(app.staticTexts["Unavailable"].waitForExistence(timeout: 10), "A failed read does not say the file is unavailable")
+        XCTAssertFalse(app.staticTexts["File expired — no longer available."].exists, "A failed read says the file expired")
+        shot("inbox-question-files-failed")
+
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"]],
+        ]]
+        try listQuestions([attached])
+        app.buttons["Retry"].firstMatch.tap()
+        XCTAssertTrue(attachment("wide.png").waitForExistence(timeout: 10), "Retry did not bring the file back")
+        shot("inbox-question-files-retried")
+    }
+
     /// Files the agent attaches to a question (`files`) show under its body, in light and dark,
     /// and a video among them plays in the viewer, as in a chat.
     func testAQuestionShowsTheFilesAttachedToIt() throws {
@@ -1706,6 +1734,32 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["desktop.handOffStatus"].waitForExistence(timeout: 10), "Take over did not hand the desktop over")
         XCTAssertTrue(app.buttons["Close desktop"].isHittable, "The desktop is not on screen")
         shot("computer-in-control-wide")
+    }
+
+    /// Tasks that ask for the same screen list one card, the oldest, and answering it brings up no other.
+    func testTasksAskingForOneScreenListOneCard() throws {
+        func ask(_ site: String, _ minute: Int, display: Int) -> [String: Any] {
+            signIn.merging(["id": "q-\(site)", "question": "Sign in to \(site).northwind.example", "askedAt": "2026-11-03T09:\(minute):00Z",
+                            "desktop": ["deviceId": "box-demo", "display": display, "title": "Northwind Box"]]) { $1 }
+        }
+        try listQuestions([InboxUITests.row("agent-calendar", "Book the review", ask("calendar", 42, display: 2)),
+                           InboxUITests.row("agent-files", "Collect the invoices", ask("files", 41, display: 3)),
+                           InboxUITests.row("agent-avery", "Avery", signIn)])
+        app = launch(page: "inbox")
+        let oldest = listed("Sign in to analytics.northwind.example"), newer = listed("Sign in to calendar.northwind.example")
+        let otherScreen = listed("Sign in to files.northwind.example")
+        XCTAssertTrue(oldest.waitForExistence(timeout: 10), "The screen's oldest card is not listed")
+        XCTAssertTrue(otherScreen.exists, "Another screen's card is not listed")
+        XCTAssertFalse(newer.exists, "The screen has a second card")
+        shot("one-card-per-screen")
+
+        openQuestion("Sign in to analytics.northwind.example")
+        XCTAssertTrue(app.buttons["I'm done"].waitForExistence(timeout: 5), "The question did not open")
+        app.buttons["I'm done"].tap()
+        XCTAssertEqual(try answerBody(session: "agent-avery", request: "q-sign-in")["choices"] as? [String], ["I'm done"])
+        XCTAssertTrue(oldest.waitForNonExistence(timeout: 5), "The answered card stayed")
+        XCTAssertTrue(otherScreen.waitForExistence(timeout: 5))
+        XCTAssertFalse(newer.exists, "The newer card took its place")
     }
 
     private let signIn: [String: Any] = [
