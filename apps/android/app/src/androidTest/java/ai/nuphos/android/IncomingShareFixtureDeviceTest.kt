@@ -123,6 +123,7 @@ class IncomingShareFixtureDeviceTest {
                 path.endsWith("/favorites") -> """{"entries":[],"revision":0}"""
                 path.endsWith("/members") -> """{"members":[]}"""
                 path.endsWith("/connectors") -> "{}"
+                path == "/agent/channels/mentions" -> """{"mentions":[]}"""
                 path == "/agent/plans" -> """{"plans":[],"hasMore":false}"""
                 path == "/agent/auto-mode/bypass" -> """{"bypass":false}"""
                 else -> {

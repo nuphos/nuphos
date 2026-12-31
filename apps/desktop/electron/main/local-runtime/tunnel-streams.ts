@@ -1,7 +1,11 @@
+import { sealedTool } from '../../vault/tool-streams.ts'
+
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { RuntimeTaskActivity } from './sleep-prevention.ts'
 import type { LocalRuntimeTunnelStatus, StreamPurpose, TunnelPurpose } from './tunnel-protocol.ts'
 import type { DeviceMetrics } from '../../../src/api/device-types.ts'
+import type { SealedFor } from '../../vault/tool-streams.ts'
+import type { Keys } from '../../vault/turns.ts'
 
 export type SocketEvent = { data?: unknown; code?: number }
 export type SocketLike = {
@@ -9,6 +13,8 @@ export type SocketLike = {
   send(data: string | Uint8Array): void
   close(code?: number, reason?: string): void
   terminate?(): void
+  /** Counts bytes as they arrive, where the socket can tell; a message raises no event until complete. */
+  bytesReceived?(): number | undefined
   addEventListener(type: string, listener: (event: SocketEvent) => void): void
 }
 export type TunnelClientDeps = {
@@ -20,6 +26,8 @@ export type TunnelClientDeps = {
     provider: LocalAgentProvider,
     instanceId?: string,
   ) => SocketLike | null
+  /** The keys an encrypted team's tool calls open with. */
+  teamKeys?: Keys
   instances?: (request: unknown) => Promise<unknown>
   connectFile?: (instanceId?: string) => SocketLike | null
   connectAttachments?: (instanceId?: string) => SocketLike | null
@@ -50,7 +58,9 @@ export function connectLocalStream(
   deps: TunnelClientDeps,
   purpose: Exclude<StreamPurpose, 'transport' | 'control' | 'instances'>,
   instanceId?: string,
+  e2e?: SealedFor,
 ) {
+  if (e2e && !deps.teamKeys) return undefined
   const connectors = {
     terminal: deps.connectTerminal,
     file: deps.connectFile,
@@ -64,7 +74,9 @@ export function connectLocalStream(
     vnc: deps.connectVnc,
   }
 
-  return connectors[purpose]?.(instanceId)
+  const stream = connectors[purpose]?.(instanceId)
+
+  return stream && e2e && deps.teamKeys ? sealedTool(stream, purpose, e2e, deps.teamKeys) : stream
 }
 
 /**

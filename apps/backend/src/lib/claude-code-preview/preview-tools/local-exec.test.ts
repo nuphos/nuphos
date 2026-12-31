@@ -4,9 +4,11 @@ import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useLocalRuntimePresence } from '@/lib/test/doubles/local-runtime-presence'
 import type { TeamMembership } from '@/lib/identity/types'
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 
 import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared'
 import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { emptyConnectorCredentialOptions } from '@/routes/agent/credential-options-connectors'
@@ -139,6 +141,19 @@ describe('localExecToolModule', () => {
 
     expect(names).toEqual(tools)
     expect(Object.keys(module.handlers(ctx))).toEqual(tools)
+  })
+
+  test("an end-to-end encrypted team's agent is not offered the tools that move files", async () => {
+    const state = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities('on'))
+    const handlers = (await localExecToolModule(ctx)).handlers(ctx)
+
+    state.mockRestore()
+    expect(Object.keys(handlers)).toEqual([
+      'local_terminal',
+      'local_exec',
+      'vault_list',
+      'vault_get',
+    ])
   })
 
   test('opens no Vault item on a selected computer that allows no commands', async () => {

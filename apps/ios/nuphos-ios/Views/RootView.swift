@@ -46,9 +46,21 @@ struct RootView: View {
             if !valid { NuphosWatchBridge.shared.clear() }
         }
         #endif
-        .task { await session.restore() }
+        .task {
+            #if os(iOS) && canImport(CarPlay) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+            if CarVoiceBootstrap.enabled, session === CarVoiceBootstrap.shared.auth {
+                await CarVoiceBootstrap.shared.restoreIfNeeded()
+                return
+            }
+            #endif
+            await session.restore()
+        }
         // The notice was turned off on another device: its answer closes Home, and a call with it.
         .onReceive(NotificationCenter.default.publisher(for: TeamTextTransport.noticeRequired)) { _ in
+            #if os(iOS) && canImport(CarPlay) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+            // The car also handles this notice when there is no phone window.
+            if CarVoiceBootstrap.enabled, CarVoiceConnection.shared.connection != nil { return }
+            #endif
             if session.aiConsentAccepted { Task { await session.loadAIConsent() } }
         }
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
@@ -116,7 +128,7 @@ struct RootView: View {
         #endif
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
         // A request that needs a recent code waits on this sheet (StepUp.swift).
-        .onAppear { stepUp.present = presentStepUp }
+        .onAppear { stepUp.present = { presentStepUp($0, email: session.user?.email ?? "") } }
         #endif
     }
 
@@ -167,8 +179,8 @@ struct SplashView: View {
     top.present(alert, animated: true)
 }
 
-@MainActor private func presentStepUp(_ prompt: StepUpPrompt) {
+@MainActor private func presentStepUp(_ prompt: StepUpPrompt, email: String) {
     guard let top = topViewController() else { return prompt.cancel() }
-    top.present(UIHostingController(rootView: StepUpSheet(prompt: prompt)), animated: true)
+    top.present(UIHostingController(rootView: StepUpSheet(prompt: prompt, email: email)), animated: true)
 }
 #endif

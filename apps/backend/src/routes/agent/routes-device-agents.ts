@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
+import { requireDeviceAccess, requireDeviceOwner } from '@/lib/agent/devices/box-access'
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import {
   createLocalAgentInstance,
@@ -28,10 +28,14 @@ import { zv } from '@/lib/validate'
 import { createRouter } from '@/routes/registry/router'
 
 import { existingAgent } from './device-agent-host'
+import { customAgentDeps, customAgentRoute } from './routes-device-custom-agent'
+import { customProviderDeps, customProviderRoutes } from './routes-device-custom-provider'
 import { vaultTokenDeps, vaultTokenRoutes } from './routes-device-vault-tokens'
 import { readTeamIdCandidate } from './team-scope'
 
 import type { HostDevice } from './device-agent-host'
+import type { CustomAgentDeps } from './routes-device-custom-agent'
+import type { CustomProviderDeps } from './routes-device-custom-provider'
 import type { VaultTokenDeps } from './routes-device-vault-tokens'
 import type { DeviceAccessLevel } from '@/lib/agent/devices/box-access'
 import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
@@ -40,12 +44,18 @@ import type { Context } from 'hono'
 
 const createSchema = z.object({
   teamId: z.string().trim().min(1).max(64).optional(),
-  // The custom agent is the owner's to set on the computer; it has no instances.
+  // The custom agent is the owner's to set, by its own route; it has no instances.
   provider: z.enum(LOCAL_AGENT_PROVIDERS).exclude(['custom']),
   label: z.string().trim().min(1).max(100).optional(),
   // A retry keeps the same id, so a lost response never creates a duplicate.
   instanceId: z.string().uuid().optional(),
 })
+
+const CUSTOM_IS_OWNERS = 'Only the owner of this computer can add or remove its Custom ACP.'
+
+/** The custom agent is a program its owner chose, so it is only theirs to remove too. */
+const removalLevel = (agent: RemovableAgent): DeviceAccessLevel =>
+  'provider' in agent && agent.provider === 'custom' ? 'owner' : 'use'
 
 // An empty label gives the agent back its default name.
 const renameSchema = z.object({
@@ -55,6 +65,7 @@ const renameSchema = z.object({
 
 export type DeviceAgentRouteDeps = {
   requireAccess: typeof requireDeviceAccess
+  requireOwner: typeof requireDeviceOwner
   isMember: typeof isActiveTeamMember
   getPresence: ReturnType<typeof runtimePresenceStore>['get']
   createInstance: typeof createLocalAgentInstance
@@ -65,16 +76,21 @@ export type DeviceAgentRouteDeps = {
   forgetAddition: typeof forgetAgentAddition
   recordRemoval: typeof recordAgentRemoval
   settle: typeof settleIfConnected
-} & VaultTokenDeps
+} & VaultTokenDeps &
+  CustomAgentDeps &
+  CustomProviderDeps
 
 export function createDeviceAgentRoutes(
   deps: DeviceAgentRouteDeps = {
     requireAccess: requireDeviceAccess,
+    requireOwner: requireDeviceOwner,
     isMember: isActiveTeamMember,
     getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
     createInstance: createLocalAgentInstance,
     removeInstance: removeLocalAgentInstance,
     ...vaultTokenDeps,
+    ...customAgentDeps,
+    ...customProviderDeps,
     forgetAgent: removeDeviceAgent,
     renameAgent: renameDeviceAgent,
     recordAddition: recordAgentAddition,
@@ -97,12 +113,12 @@ export function createDeviceAgentRoutes(
     if (!teamId || !isTeamIdShape(teamId) || !(await deps.isMember(userId, teamId)))
       throw new AppError(404, 'device_not_found', 'Device is not available in this team')
 
-    return {
-      userId,
-      deviceId,
-      teamId,
-      device: await deps.requireAccess(userId, teamId, deviceId, level),
-    }
+    const device =
+      level === 'owner'
+        ? await deps.requireOwner(userId, teamId, deviceId, CUSTOM_IS_OWNERS)
+        : await deps.requireAccess(userId, teamId, deviceId, level)
+
+    return { userId, deviceId, teamId, device }
   }
 
   /** Adding or removing an agent configures the computer, which whoever uses it may do;
@@ -197,7 +213,7 @@ export function createDeviceAgentRoutes(
     const force = c.req.query('force') === 'true'
 
     if (!force && 'instanceId' in agent) return undefined
-    const { userId, deviceId, teamId, device } = await authorized(c, 'use')
+    const { userId, deviceId, teamId, device } = await authorized(c, removalLevel(agent))
     const presence = await deps.getPresence(device.userId, deviceId)
     const removesOwn = 'instanceId' in agent || device.box || presence?.status?.agentInventory
 
@@ -231,7 +247,7 @@ export function createDeviceAgentRoutes(
     const queued = await queuedRemoval(c, agent)
 
     if (queued) return queued
-    const { target } = await hostDevice(c, 'use')
+    const { target } = await hostDevice(c, removalLevel(agent))
 
     await deps.removeInstance(target, agent)
     // Removing is the only way an agent leaves the list once it has been signed in.
@@ -241,6 +257,8 @@ export function createDeviceAgentRoutes(
   })
 
   vaultTokenRoutes(routes, { hostDevice, ...deps })
+  customAgentRoute(routes, { hostDevice, ...deps })
+  customProviderRoutes(routes, { hostDevice, ...deps })
 
   return routes
 }

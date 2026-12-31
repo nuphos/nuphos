@@ -579,6 +579,7 @@ export const teamsPolicies = {
   'teams.sentryAccounts.credentials.list': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow', conversation: 'session', panel: 'session' } },
   'teams.sentryAccounts.startOauth.create': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.sentryAccounts.startOauth.delete': { access: 'admin', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
+  'teams.signInRegions.list': { access: 'admin', scope: 'team', agents: { personal: 'allow', panel: 'canonical' } },
   'teams.skills.github.install.create': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.skills.github.preview.create': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },
   'teams.skills.github.update.create': { access: 'member', scope: 'team', agents: { personal: 'allow', agent: 'allow', run: 'allow' } },

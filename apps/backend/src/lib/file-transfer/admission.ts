@@ -1,6 +1,7 @@
 import { MongoServerError } from 'mongodb'
 
 import { AppError } from '@/lib/errors'
+import { teamCapabilities } from '@/lib/team-encryption'
 import { fileTransferAdmissions } from '@/models'
 
 // Operational protection for the shared temporary store. Identical for every
@@ -13,11 +14,22 @@ const HOUR_MS = 60 * 60 * 1000
 /** What one admitted transfer took, so a transfer that fails can give it back. */
 export type AdmittedTransfer = { key: string; bytes: number }
 
+/** Nothing seals a file yet, so an end-to-end encrypted team stores and delivers none. */
+export async function assertTakesFiles(teamId: string): Promise<void> {
+  if (!(await teamCapabilities(teamId)).plaintextTurns)
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      'This team is end-to-end encrypted, so it takes no files yet.',
+    )
+}
+
 export async function admitFileTransfer(
   teamId: string,
   bytes: number,
   now = Date.now(),
 ): Promise<AdmittedTransfer> {
+  await assertTakesFiles(teamId)
   const hour = Math.floor(now / HOUR_MS)
   const key = `${teamId}:${String(hour)}`
   const counters = fileTransferAdmissions()

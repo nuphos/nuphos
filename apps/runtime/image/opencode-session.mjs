@@ -1,7 +1,7 @@
 // OpenCode can retry a free-tier refusal inside an open prompt without another ACP update.
 // Its loopback status endpoint gives the session-specific retry reason without parsing logs.
 import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import {
   accessSync,
   constants,
@@ -67,6 +67,7 @@ const RULES = {
   webfetch: 'ask',
   'nuphos-tools_*': 'ask',
   'nuphos-credentials_*': 'ask',
+  'nuphos-desktop_*': 'ask',
   'nuphos-tools_memory_get': 'allow',
   'nuphos-tools_channel_read': 'allow',
   'nuphos-tools_channel_post': 'allow',
@@ -77,6 +78,38 @@ const RULES = {
   'nuphos-tools_local_download': 'allow',
   'nuphos-tools_local_browser': 'allow',
   'nuphos-tools_vault_get': 'allow',
+}
+
+// Where 2.x finds the session's MCP servers to start them together (opencode-mcp-ask).
+const SERVERS_FILE = `nuphos-mcp-${randomUUID()}.json`
+
+/**
+ * Leaves an opening session's MCP servers where that plugin reads them, exactly as OpenCode 2.x
+ * writes the ones ACP gives it: one that differs is connected again. Only the owner can read the
+ * file. The plugin removes it once read; the returned function, which also runs when this process
+ * exits, removes one that was not. Without the file, ACP connects the servers one at a time.
+ */
+export function offerOpenCodeServers(env, servers) {
+  if (!servers.length || !env?.OPENCODE_CONFIG_CONTENT?.includes(SERVERS_FILE)) return undefined
+  const pairs = (list = []) => Object.fromEntries(list.map(({ name, value }) => [name, value]))
+  const file = join(tmpdir(), SERVERS_FILE)
+  const written = servers.map(({ name, url, headers, command, args = [], env: environment }) => [
+    name,
+    url
+      ? { type: 'remote', url, headers: pairs(headers), oauth: false }
+      : { type: 'local', command: [command, ...args], environment: pairs(environment) },
+  ])
+  try {
+    writeFileSync(file, JSON.stringify(Object.fromEntries(written)), { mode: 0o600, flag: 'wx' })
+  } catch {
+    return undefined
+  }
+  const withdraw = () => {
+    process.off('exit', withdraw)
+    rmSync(file, { force: true })
+  }
+  process.once('exit', withdraw)
+  return withdraw
 }
 
 /**
@@ -98,8 +131,8 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     .filter((prefix) => !(`${prefix}*` in RULES))
   const byPlugin = theirs?.asksByPlugin
   const prefixes = theirs && !byPlugin ? external : []
-  const servers = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
-  for (const [key, action] of [...servers, ...Object.entries(RULES)]) {
+  const serverAsks = prefixes.map((prefix) => [`${prefix}**`, 'ask'])
+  for (const [key, action] of [...serverAsks, ...Object.entries(RULES)]) {
     delete permission[key]
     permission[key] = byPlugin && BUILT_IN.includes(key) ? { [PLUGIN_ASK]: action } : action
   }
@@ -118,7 +151,10 @@ export function openCodePermissions(env, hiddenSkills = '', mcpServers = [], the
     ? {
         plugin: [
           ...(config.plugin ?? []),
-          [MCP_ASK_PLUGIN, { prefixes: external, ask: PLUGIN_ASK }],
+          [
+            MCP_ASK_PLUGIN,
+            { prefixes: external, ask: PLUGIN_ASK, servers: join(tmpdir(), SERVERS_FILE) },
+          ],
         ],
       }
     : {}

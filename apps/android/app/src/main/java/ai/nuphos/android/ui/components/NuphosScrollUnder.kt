@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -235,6 +236,22 @@ fun NuphosComposerFadeBand(canvas: Color) {
  * rows are not covered at rest (iOS's scroll edge insets). Zero where nothing floats over the content.
  */
 val LocalNuphosChromeInsets = compositionLocalOf { PaddingValues(0.dp) }
+
+/**
+ * For a control pinned to the bottom of the content: it is left out while its top would be under the bars over the
+ * content, and is back once there is room, as iOS's `latestButton` (TranscriptList.swift). Goes after the padding
+ * that lifts the control off the bottom edge.
+ */
+@Composable
+internal fun Modifier.nuphosClearOfTopBar(): Modifier {
+    val bar = LocalNuphosChromeInsets.current.calculateTopPadding()
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            if (constraints.maxHeight - placeable.height >= bar.roundToPx()) placeable.place(0, 0)
+        }
+    }
+}
 
 /**
  * A Scaffold's content that runs under its top bar: it takes the scaffold's [padding] everywhere except the top,

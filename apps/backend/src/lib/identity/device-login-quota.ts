@@ -1,20 +1,11 @@
+import { consumeQuota } from '@/lib/download-handoff-rate-limit'
 import { AppError } from '@/lib/errors'
-import { redisEnabled, withRedis } from '@/lib/redis'
 
 export type Quota = (key: string, limit: number, windowSec: number) => Promise<boolean>
 
-/** Fixed-window counter in Redis. Without Redis configured (local dev) it never limits. */
-export const redisQuota: Quota = async (key, limit, windowSec) => {
-  const count = await withRedis(async (client) => {
-    const n = await client.incr(key)
-
-    if (n === 1) await client.expire(key, windowSec)
-
-    return n
-  })
-
-  return count === null ? !redisEnabled() : count <= limit
-}
+/** Fixed window in Redis, or in this process without it. A Redis that cannot answer refuses. */
+export const redisQuota: Quota = async (key, limit, windowSeconds) =>
+  (await consumeQuota({ key, limit, windowSeconds })) === 'allowed'
 
 /**
  * Codes are guessable only by trying: cap tries per approving user. Every page that looks up or

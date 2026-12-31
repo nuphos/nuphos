@@ -6,6 +6,7 @@ import { install } from '../agent-provider-scenarios.ts'
 import { appDeviceId } from '../backend-log.ts'
 import { computerWithUsage } from '../channel-helpers.ts'
 import { artifacts, until } from '../processes.ts'
+import { checkFit } from '../runtime-menu-fit.ts'
 import { newTask, pickInRow } from '../ui.ts'
 import { agents, claude } from '../usage-fixtures.ts'
 
@@ -126,9 +127,9 @@ const scenario: Scenario = {
 
       console.log(`#7289 names: ${JSON.stringify(names)}`)
       check(
-        'Codex, used up and selected, comes first with its update badge, as Claude Code has one',
-        names[0]?.name === 'Codex' &&
-          names[0].badge &&
+        'Codex, used up and selected, comes last with its update badge, as Claude Code has one',
+        names.at(-1)?.name === 'Codex' &&
+          names.at(-1)?.badge === true &&
           names.some((row) => row.name === 'Claude Code' && row.badge),
         names,
       )
@@ -142,6 +143,7 @@ const scenario: Scenario = {
         names.every((row) => row.title?.startsWith(row.name)),
         names,
       )
+      await checkFit(submenu, 'with update badges')
       await closeMenus(page)
     } finally {
       for (const undo of uninstall) undo()

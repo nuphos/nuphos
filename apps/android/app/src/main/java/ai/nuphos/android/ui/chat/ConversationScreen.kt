@@ -235,14 +235,24 @@ fun ConversationScreen(
     var toolDetail by remember { mutableStateOf<ChatPart.Tool?>(null) }
     var editing by remember(session) { mutableStateOf<ComposerSubmission?>(null) }
 
+    // Opened from an Inbox mention: the message to go to, until it is in view or known to be gone.
+    var jumpTo by remember(session) { mutableStateOf(ai.nuphos.android.model.ChannelPostJump.pending[sessionId]) }
     LaunchedEffect(session) {
+        ai.nuphos.android.model.ChannelPostJump.pending.remove(sessionId)
         val prompt = store.pendingPrompt
         store.pendingPrompt = null
         if (fresh && prompt != null) {
             session.send(prompt)
         } else if (session.needsLoad) {
-            session.load()
+            session.load(reaching = jumpTo)
         }
+    }
+    // An older message in a chat already read: read back to it, once no turn is running.
+    LaunchedEffect(session, jumpTo, session.needsLoad, session.idle) {
+        val target = jumpTo ?: return@LaunchedEffect
+        if (session.needsLoad || !session.idle) return@LaunchedEffect
+        session.loadBack(target)
+        if (!session.has(target)) jumpTo = null
     }
     // Picks up turns started elsewhere, only while on screen and in the foreground.
     LaunchedEffect(session, lifecycle) {
@@ -397,6 +407,8 @@ fun ConversationScreen(
                             latestRequest = session.scrollToLatestRevision,
                             modifier = Modifier.fillMaxSize(),
                             bottomInset = bottomInset,
+                            jumpTo = jumpTo?.let { ChatRow.rowId(rows, it) },
+                            onJumped = { jumpTo = null },
                         ) { row ->
                             ChatRowView(
                                 row = row,
@@ -711,7 +723,7 @@ private fun ChatRowView(
             val allowed = { session.canReadDownloads && auth.aiAllowed && agents.selectedTeam?.id == session.teamId }
             if (allowed()) TransferCard(
                 ai.nuphos.android.model.TransferUpload(row.group.groupId, row.group.files.map { it.fileName }),
-                { session.transferGroup(row.group.groupId) }, allowed(), allowed, compact = true)
+                { session.transferGroup(row.group.groupId) }, allowed(), allowed, compact = true, onLink = onLink)
         }
         is ChatRow.Reasoning -> ReasoningTile(row.part)
         is ChatRow.Tool -> {

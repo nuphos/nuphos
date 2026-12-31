@@ -307,6 +307,23 @@ test('an answer whose computer is offline records nothing, so it waits and is no
   expect(run.frames.join('')).not.toContain('turn-interrupted')
 })
 
+test.each([
+  ['before anything ran is left for the queue', true, 0],
+  ['after a tool ran is recorded', false, 1],
+])('a wake whose account lookup failed %s', async (_name, nothingRan, recorded) => {
+  cause = new OpenAbRpcError('Internal error: workspace routing discovery timed out', -32603)
+  beforeAnyTool = nothingRan
+  const before = persisted.length
+  const run = createAgentRun('user-failure', 'session-failure', `run-unchecked-${recorded}`)
+
+  // Unwrapped, so the conversation turn that queues it again still recognizes it.
+  await expect(
+    runClaudeCodePreviewChatTurn({ ...turnArgs(run), clientResendsRefusal: true }),
+  ).rejects.toBe(cause)
+  beforeAnyTool = false
+  expect(persisted).toHaveLength(before + recorded)
+})
+
 test('a queued turn whose agent is out of usage records nothing, so it waits in the queue', async () => {
   cause = new OpenAbRpcError(
     "**Internal Error** (code: -32603)\nInternal error: You've hit your weekly limit · resets 4pm (UTC)",

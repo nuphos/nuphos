@@ -1004,6 +1004,42 @@ test('a status report records the signed-in agents once, not on every repeat', a
   ])
 })
 
+test('status reports are recorded one at a time, in order', async () => {
+  const records: string[] = []
+  let release = () => {}
+  const slow = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const tunnel = await attachRuntimeTunnel(
+    'u1',
+    'd1',
+    { send() {}, close() {} },
+    {
+      bus: createLocalTunnelBus(),
+      presence: createMemoryPresenceStore(),
+      isMember: async () => true,
+      recordAgents: async (_userId, _deviceId, status) => {
+        const listed = String(status.agentInventory)
+
+        records.push(`${listed} started`)
+        if (listed === 'custom') await slow
+        records.push(`${listed} saved`)
+      },
+    },
+  )
+
+  tunnels.push(tunnel)
+  // Two reports that differ only in what the computer lists, as while an agent starts.
+  for (const agentInventory of [['custom'], ['codex']])
+    tunnel.receive(JSON.stringify({ t: 'status', status: { agents: {}, agentInventory } }))
+  await eventually(() => records.length > 0)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(records).toEqual(['custom started'])
+  release()
+  await eventually(() => records.length === 4)
+  expect(records).toEqual(['custom started', 'custom saved', 'codex started', 'codex saved'])
+})
+
 test('every usage report is handed to the recorder with its device', async () => {
   const records: [string, string, number][] = []
   const tunnel = await attachRuntimeTunnel(

@@ -51,6 +51,10 @@ const KEYS: [string, string][] = [
   ['tailscale', join('tskey', '-auth-', mixed(12), '-', mixed(32))],
   ['github-token', join('github', '_pat_', mixed(82))],
   ['github-token', join('ghs', '_', digits(6), '_eyJ', mixed(20), '.', mixed(30), '.', mixed(30))],
+  ['xai', join('xai', '-', mixed(80))],
+  ['xai', join('xai', '-token-', mixed(80))],
+  ['google-api-key', join('AIza', 'Sy', mixed(33))],
+  ['google-api-key', join('AQ', '.Ab', mixed(50))],
 ]
 
 /** What comes out of `text` streamed in two pieces, the first `at` characters long. */
@@ -111,6 +115,8 @@ test.each([
   'const _authToken=this.sessionTokenFromStore2;',
   '//registry.npmjs.org/:_authToken=your-npm-token-v2-goes-here',
   'commit 0123456789abcdef0123456789abcdef01234567: x-oauth-basic',
+  'xai-grok-4-fast-reasoning-with-a-very-long-model-name',
+  'set it to xai-... or AIza..., see FAQ.Abstract',
 ])('leaves text that holds no key as it is (%#)', async (text) => {
   expect(redactTokenShapesSync(text)).toBe(text)
   expect(await findEmbeddedSecret(text)).toBeNull()

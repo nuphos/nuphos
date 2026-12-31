@@ -72,8 +72,9 @@ export function DashboardListPage({
               },
               agentAction: {
                 label: t('Build it for me'),
-                prompt:
+                prompt: t(
                   'Build me a Nuphos dashboard from my connected accounts — add a useful set of panels automatically.',
+                ),
               },
             }
           : {})}

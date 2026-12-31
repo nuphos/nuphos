@@ -168,7 +168,7 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
     params: Record<string, unknown>,
     context: PendingCallContext = {},
     timeoutMs = this.callTimeoutMs,
-    closeOnTimeout = false,
+    retireOnTimeout = false,
     progressWindowMs = 0,
     firstOutputMs = 0,
   ): Promise<JsonRpcResult> {
@@ -186,7 +186,7 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
           this.cancel(context.sessionId)
           // A stall still had live frames; only silence implicates the shared socket.
           if (!timer.stalled()) this.retireTransport()
-        } else if (closeOnTimeout) this.closeSocket()
+        } else if (retireOnTimeout) this.retireTransport()
       }
       const timer = createCallTimer(onTimeout, timeoutMs, progressWindowMs, firstOutputMs)
 
@@ -281,6 +281,8 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
     this.disconnected = true
     if (this.retireTimer) clearTimeout(this.retireTimer)
     this.retireTimer = undefined
+    // A runtime that drops on a prompt never admitted would be woken for it again, forever.
+    if ([...this.pending.values()].some((call) => call.accepted === false)) this.retire()
     for (const pending of this.pending.values()) {
       clearTimeout(pending.timer)
       pending.reject(new OpenAbConnectionLostError(event?.reason, pending.accepted === true))

@@ -12,6 +12,7 @@ import type {
   CustomProviderCheck,
   CustomAgentInput,
   CustomProviderInput,
+  RemoteCustomProvider,
   DeviceAgentInstance,
   InstaboxAccount,
   VaultRef,
@@ -48,7 +49,8 @@ export type WindowDeviceApi = {
     value: CustomProviderInput | null,
     instanceId?: string,
   ): Promise<LocalRuntimeState>
-  localRuntimeSetCustomAgent(value: CustomAgentInput | null): Promise<LocalRuntimeState>
+  localRuntimeSetCustomAgent(value: CustomAgentInput | null): Promise<void>
+  localRuntimeAllowRemoteCustomAgent(allowed: boolean): Promise<void>
   localRuntimeCheckCustomProvider(
     provider: CustomProviderAgent,
     value: CustomProviderInput,
@@ -111,6 +113,7 @@ export type WindowDeviceApi = {
     provider: LocalAgentProvider,
     label?: string,
   ): Promise<DeviceAgentInstance>
+  boxSetCustomAgent(deviceId: string, teamId: string, agent: CustomAgentInput): Promise<void>
   /** `offline`: the computer is unreachable, so it deletes the agent when it is back. */
   boxRemoveAgent(
     deviceId: string,
@@ -118,6 +121,24 @@ export type WindowDeviceApi = {
     instanceId: string,
     offline?: boolean,
   ): Promise<void>
+  /** Another computer's agent: its instance id, or the provider for the computer's own. */
+  boxCustomProvider(
+    deviceId: string,
+    teamId: string,
+    agent: string,
+  ): Promise<RemoteCustomProvider | null>
+  boxSetCustomProvider(
+    deviceId: string,
+    teamId: string,
+    agent: string,
+    value: CustomProviderInput | null,
+  ): Promise<void>
+  boxCheckCustomProvider(
+    deviceId: string,
+    teamId: string,
+    agent: string,
+    value: CustomProviderInput,
+  ): Promise<CustomProviderCheck>
   boxVaultTokens(deviceId: string, teamId: string, instanceId?: string): Promise<VaultTokens>
   boxUseVaultToken(
     deviceId: string,

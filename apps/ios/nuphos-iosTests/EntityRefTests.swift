@@ -11,6 +11,7 @@ enum EntityRefTests {
         decodesWhatResolveSays()
         linesSayKindAndState()
         onlyWhatCanOpenOpens()
+        aLinkReportedTwiceOpensOnce()
         print("Entity refs passed")
     }
 
@@ -88,5 +89,19 @@ enum EntityRefTests {
         #expect(trigger.opens)
         #expect(ResolvedEntity(kind: .todo, id: "t", accessible: true).opens)
         #expect(!ResolvedEntity.unavailable(EntityRef(kind: .thread, id: "s")).opens)
+    }
+
+    private static func aLinkReportedTwiceOpensOnce() {
+        let ref = EntityRef(kind: .trigger, id: "tr1")
+        var opening: OpeningEntity?
+        opening.follow(ref)
+        #expect(opening == .link(ref))
+        opening = .read(.unavailable(ref))
+        opening.follow(ref)
+        #expect(opening == .read(.unavailable(ref)))
+        // Closed: the same link opens again.
+        opening = nil
+        opening.follow(ref)
+        #expect(opening == .link(ref))
     }
 }
