@@ -7,9 +7,16 @@ import { logError } from '@/lib/observability'
 import { channelIdOf } from './channel-wake'
 import { appendConversationMessages } from './db'
 import { systemSender } from './message-metadata'
-import { transcriptLine } from './undelivered-send'
 
 import type { PendingUserMessage } from './pending-message-types'
+
+/** A queued message as its conversation keeps it, when no turn will. */
+export const transcriptLine = (message: PendingUserMessage) => ({
+  id: message.id,
+  role: 'user' as const,
+  parts: [{ type: 'text' as const, text: message.renderedText }],
+  metadata: message.metadata,
+})
 
 /**
  * For a message that could not be put back on the queue: reportUndelivered writes nothing here

@@ -26,8 +26,10 @@ export function previewHandOff(args: PreviewChatTurnArgs, state: PreviewRunState
       args.onPromptLost({
         id: promptId,
         sentAt,
+        // A queued send that cannot go back is reported there, so nothing is left to tell either.
         putBack: async () =>
-          (await requeueUnsent(turn, carried, [], false, undefined, true)) || theirs,
+          (await requeueUnsent(turn, carried, [], false, undefined, true)) ||
+          (!args.direct && Boolean(args.queued)),
       })
     },
   }

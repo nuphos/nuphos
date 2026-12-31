@@ -3,20 +3,27 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
+import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
 import { useDb } from '@/lib/test/doubles/db'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
+import { previewHandOff } from '@/routes/agent/chat-preview-lost'
 import { requeueUnsent } from '@/routes/agent/chat-preview-run'
 import { awaitQueuedTurn } from '@/routes/agent/run-registry'
 
+import { NEVER_DELIVERED } from './lost-turn'
 import { buildPendingUserMessage } from './pending-messages'
 import { takeTurnQueue } from './pending-queue'
 import { startQueuedTurn } from './queued-turn'
 import { requeueTurnQueue } from './session-released'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
+import { noteLostTurn, settleLostTurn } from './undelivered-send'
+
+import type { LostPrompt } from './lost-turn'
+import type { TeamSession } from '@/lib/claude-code-preview/team-openab-runtime'
 
 const message = (text: string) => ({
   ...buildPendingUserMessage({ renderedText: text, source: 'app' }),
@@ -53,6 +60,7 @@ useAgentDb({
     claudeCodePreview: {} as never,
   }),
   getConversationWithMessages: async () => ({ conversation: {}, messages: [] }) as never,
+  conversationStoppedSince: async () => false,
   appendConversationMessages: (async (args: { messages: { parts: { text: string }[] }[] }) => {
     kept.push(...args.messages.map((entry) => entry.parts[0]!.text))
   }) as never,
@@ -172,5 +180,48 @@ describe('a failed write while putting messages back', () => {
     await expect(startQueuedTurn('owner', 'lost-write')).rejects.toThrow('could not be kept')
     // The prompt, then the failed turn nuphos_check reads.
     expect(kept).toEqual(['a', undefined as never])
+  })
+
+  test('a thread turn the agent never received is said when it cannot wait again', async () => {
+    const messages = [buildPendingUserMessage({ renderedText: 'a', source: 'agent.thread' })]
+    const told = await settleLostTurn(
+      { userId: 'owner', teamId: 'team', targetSessionId: 'lost-write' },
+      messages,
+      { reason: NEVER_DELIVERED, ranTools: false },
+    )
+
+    expect(told.map((entry) => entry.renderedText)).toEqual(['a'])
+    expect(kept).toEqual(['a', notKept])
+  })
+
+  test('a send the agent never received that cannot wait again is said once', async () => {
+    const send = message('a')
+    let lost: LostPrompt | undefined
+
+    queue.push(JSON.stringify(send))
+    const handOff = previewHandOff(
+      {
+        ...turn,
+        queued: send,
+        onPromptLost: (prompt: LostPrompt) => {
+          lost = prompt
+        },
+      } as never,
+      { current: () => ({ abortController: new AbortController() }) } as never,
+    )
+
+    await handOff.lost([], async () => {})
+    sessionsByConversation.set('team:lost-write', {
+      openabSessionId: 'sess-1',
+      reattached: Promise.resolve(true),
+      client: { reclaimPrompt: async () => true },
+    } as unknown as TeamSession)
+    try {
+      await noteLostTurn({ userId: 'owner', teamId: 'team', targetSessionId: 'lost-write', lost })
+    } finally {
+      sessionsByConversation.delete('team:lost-write')
+    }
+
+    expect(kept).toEqual(['a', 'This message was not sent: it could not be kept waiting.'])
   })
 })

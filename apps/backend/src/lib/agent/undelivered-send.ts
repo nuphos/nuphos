@@ -5,13 +5,14 @@ import { randomUUID } from 'node:crypto'
 import { logError, logEvent } from '@/lib/observability'
 
 import { channelIdOf } from './channel-wake'
-import { FAILED_UNSEEN, FINISHED_UNSEEN, LOST_TURN, NEVER_DELIVERED, lostTurn } from './lost-turn'
-import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages, getConversationBySessionId } from './db'
 import { reopenInputRequest } from './db/pending-decision'
+import { FAILED_UNSEEN, FINISHED_UNSEEN, LOST_TURN, NEVER_DELIVERED, lostTurn } from './lost-turn'
 import { systemSender } from './message-metadata'
+import { noteReplyFailed } from './reply-failed'
 import { requeueTurnQueue } from './session-released'
 import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
+import { keepUnsaid, transcriptLine } from './unsaid-messages'
 
 import type { InputRequest } from './db/pending-decision'
 import type { LostPrompt } from './lost-turn'
@@ -95,7 +96,7 @@ export async function noteLostTurn(data: {
 }
 
 /** The line a conversation shows when its turn's reply was lost; failing to write it stops nothing else. */
-async function sayTurnCutOff(
+export async function sayTurnCutOff(
   data: { userId: string; teamId?: string; targetSessionId: string },
   text: string,
 ): Promise<void> {
@@ -143,12 +144,7 @@ export async function keptForArchived(
     sessionId: data.targetSessionId,
     userId: data.userId,
     teamId: data.teamId,
-    messages: messages.map((message) => ({
-      id: message.id,
-      role: 'user',
-      parts: [{ type: 'text', text: message.renderedText }],
-      metadata: message.metadata,
-    })),
+    messages: messages.map(transcriptLine),
   })
 
   return true
@@ -242,13 +238,21 @@ export async function settleLostTurn(
 ): Promise<PendingUserMessage[]> {
   if (turn.reason === NEVER_DELIVERED) {
     // Nothing ran and no answer was read, so all of it waits again.
-    const [first, ...others] = (await turn.unmarkRead?.(messages)) ?? messages
+    const waiting = (await turn.unmarkRead?.(messages)) ?? messages
+    const [first, ...others] = waiting
 
     // What the turn drained from the queue into the same prompt waits again too.
     await turn.lost?.putBack()
-    await requeueTurnQueue(data.userId, data.targetSessionId, others, first)
 
-    return []
+    // What cannot go back is reported like the rest.
+    return requeueTurnQueue(data.userId, data.targetSessionId, others, first).then(
+      () => [],
+      async () => {
+        await keepUnsaid(data, waiting)
+
+        return waiting
+      },
+    )
   }
   if (turn.reason !== LOST_TURN) {
     await noteUnsentTurn(data, messages, turn.reason)
@@ -260,8 +264,12 @@ export async function settleLostTurn(
   const again = await requeuedAfter(data, messages, turn.ranTools)
   const [head, ...rest] = ((await turn.unmarkRead?.(messages)) ?? messages).filter(again)
 
-  await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
+  // What could not go back is reported like the rest.
+  const kept = await requeueTurnQueue(data.userId, data.targetSessionId, rest, head).then(
+    () => true,
+    () => false,
+  )
 
   // An answer in it was read: requeuedAfter said the cut, and it stays answered (#5109).
-  return messages.filter((m) => !again(m))
+  return messages.filter((m) => !kept || !again(m))
 }
