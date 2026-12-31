@@ -77,7 +77,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a failure that forgets the sessi
       openabSessionId: attachment.openabSessionId,
     })
 
-    expect((await agentConversations().findOne({ sessionId: BOT }))?.claudeCodePreview).toBeUndefined()
+    expect(
+      (await agentConversations().findOne({ sessionId: BOT }))?.claudeCodePreview,
+    ).toBeUndefined()
     expect(await listed()).toMatchObject({
       phase: 'failed',
       lastOutcome: { error: { message: expect.stringContaining('Session not found') } },
@@ -89,6 +91,21 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a failure that forgets the sessi
       ...attachment,
       openabSessionId: `openab-next-${TEAM}`,
     })
+
+    expect((await listed()).phase).not.toBe('failed')
+  })
+
+  test('is not shown over a session an older backend attached', async () => {
+    // It does not know the field, so its attach leaves it behind.
+    await agentConversations().updateOne(
+      { sessionId: BOT },
+      {
+        $set: {
+          forgottenFailure: lost.message,
+          claudeCodePreview: { ...attachment, openabSessionId: `openab-old-${TEAM}` },
+        },
+      },
+    )
 
     expect((await listed()).phase).not.toBe('failed')
   })
