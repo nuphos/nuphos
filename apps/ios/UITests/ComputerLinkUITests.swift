@@ -44,10 +44,10 @@ final class ComputerLinkUITests: XCTestCase {
 
     func testAHandedOverScreenLinkOpensOverProfile() throws {
         try launch(link: "https://nuphos.ai/teams/\(team)/agents", conversation: false)
-        let profile = app.buttons["Profile"].firstMatch
-        XCTAssertTrue(profile.waitForExistence(timeout: 30), "No Profile button")
+        let profile = app.buttons["Account"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 30), "No Account button")
         profile.tap()
-        XCTAssertTrue(app.staticTexts["Preview workspace"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["team-current"].waitForExistence(timeout: 15), "Profile did not open")
         app.open(handOver("https://nuphos.ai/teams/\(team)/desktop/mac-mini"))
         expectScreen()
     }

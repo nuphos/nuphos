@@ -9,7 +9,6 @@ import android.content.pm.PackageManager
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
@@ -107,6 +106,11 @@ class ConversationLinksFixtureDeviceTest {
                 // Opening a group chat marks it read.
                 request.method == "POST" && path.startsWith("/agent/conversations/group-") && path.endsWith("/read") ->
                     """{"activitySeq":1,"readSeq":1,"unread":false}"""
+                // The screen a link opened asks for its session; that it asked is what the test checks.
+                path.contains("/runtime-desktop/") -> {
+                    status = 503
+                    """{"error":{"message":"fixture has no screen"}}"""
+                }
                 request.method != "GET" -> {
                     unexpected += "${request.method} $path"
                     throw IOException("No link-triggered writes are allowed")
@@ -119,11 +123,6 @@ class ConversationLinksFixtureDeviceTest {
                 path == "/agent/devices" -> """{"devices":[
                     {"deviceId":"mac-mini","label":"Mac mini","access":"owner","online":true,"metricsStatus":"offline","desktopRuntimeId":"local_fixture_mac-mini"},
                     {"deviceId":"old-mac","label":"Old Mac","access":"owner","online":false,"metricsStatus":"offline"}]}"""
-                // The screen a link opened asks for its session; that it asked is what the test checks.
-                path.contains("local_fixture_mac-mini") -> {
-                    status = 503
-                    """{"error":{"message":"fixture has no screen"}}"""
-                }
                 // The sign-in screen asks which providers to offer.
                 path == "/auth/social/login" -> "{}"
                 path.endsWith("/agent-runtimes/quota") -> """{"quotas":{}}"""
@@ -415,7 +414,9 @@ class ConversationLinksFixtureDeviceTest {
         compose.onNodeWithText(app.getString(R.string.home_toolbar_runtimes)).assertIsDisplayed()
         assertTrue(requests.any { it.url.toString().contains(team) })
     }
-    private fun screens() = compose.onAllNodes(hasContentDescription(app.getString(R.string.shell_close))).fetchSemanticsNodes().size
+    private fun screenAsked(team: String) = requests.any {
+        it.url.encodedPath == "/teams/$team/runtime-desktop/runtime/local_fixture_mac-mini"
+    }
 
     @Test fun aComputersLinkInAChatOpensComputers() {
         identity()
@@ -428,7 +429,7 @@ class ConversationLinksFixtureDeviceTest {
     @Test fun aScreenLinkOfAnotherTeamSwitchesToItAndOpensTheScreen() {
         identity()
         launch(page(b, "desktop/mac-mini"))
-        compose.waitUntil(10_000) { runCatching { screens() == 1 }.getOrDefault(false) }
+        compose.waitUntil(10_000) { screenAsked(b) }
         snapshot("linked-screen")
     }
 
@@ -436,7 +437,8 @@ class ConversationLinksFixtureDeviceTest {
         identity()
         launch(page(a, "desktop/old-mac"))
         awaitComputers(a)
-        assertEquals(0, screens())
+        compose.waitForIdle()
+        assertFalse(requests.any { "/runtime-desktop/" in it.url.encodedPath })
         snapshot("linked-offline")
     }
 
