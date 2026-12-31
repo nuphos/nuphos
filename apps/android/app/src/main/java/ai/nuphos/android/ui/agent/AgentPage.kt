@@ -220,11 +220,14 @@ fun AgentPage(
         )
     }
     LaunchedEffect(tree.rows.map { Triple(it.conversation.sessionId, it.depth, it.section) }) { rowInteractions.dismiss() }
-    LaunchedEffect(listState, store.hasMore, listedConversations) {
+    // The collector outlives the composition that started it until the next one is applied, and the list can
+    // be measured in between. Judge the flag and the list from the same composition (#9076).
+    val hasMore = store.hasMore
+    LaunchedEffect(listState, hasMore, listedConversations) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.key } }
             .collect { keys ->
                 // Source tail IDs may be folded or move in tree order; the explicit footer remains available.
-                if (store.hasMore && shouldLoadMore(keys, listedConversations.map { it.sessionId })) {
+                if (hasMore && shouldLoadMore(keys, listedConversations.map { it.sessionId })) {
                     store.loadMore()
                 }
             }
