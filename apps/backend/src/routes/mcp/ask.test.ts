@@ -36,6 +36,7 @@ let answered: { requestId: string; answer: unknown; actor: string }[]
 let answeredByAgent: unknown[] = []
 // The kind of sender each answer was given as.
 let answeredAs: (string | undefined)[]
+let answeredVia: (string | undefined)[]
 let refuse: AppError | undefined
 let runs: Record<string, unknown>[]
 let finishRun: () => void
@@ -104,7 +105,8 @@ useDecisionAnswer({
     if (refuse) throw refuse
     answeredByAgent.push(byAgent)
     answered.push({ requestId, answer, actor: actor.id })
-    answeredAs.push(actor.sentBy?.type)
+    answeredAs.push(actor.sent?.sender?.type)
+    answeredVia.push(actor.sent?.via)
   },
 })
 let running = false
@@ -199,6 +201,7 @@ beforeEach(() => {
   participant = false
   answered = []
   answeredAs = []
+  answeredVia = []
   refuse = undefined
   runs = []
   events = []
@@ -223,6 +226,7 @@ describe('nuphos_ask request_id', () => {
 
     expect(result).toMatchObject({ status: 'running', session_id: 's1' })
     expect(answered).toEqual([{ requestId: 'q1', answer: { text: 'eu' }, actor: ME }])
+    expect(answeredVia).toEqual(['mcp'])
     expect(runs).toEqual([])
     expect(events).toEqual([{ event: 'decision.answered', data: { requestId: 'q1', via: 'mcp' } }])
   })
