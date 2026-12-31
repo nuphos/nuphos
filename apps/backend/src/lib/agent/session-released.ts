@@ -7,7 +7,6 @@ import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
 
 import { getConversationBySessionId } from './db'
-import { enqueuePendingUserMessage } from './pending-messages'
 import {
   hasQueuedTranscriptMessage,
   requeuePendingAtHead,
@@ -131,15 +130,7 @@ export async function requeueTurnQueue(
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
 
   if (!queued) {
-    for (const entry of behind) {
-      // The one already waiting under this id stays. The log carries no content.
-      if ((await enqueuePendingUserMessage(userId, sessionId, entry)) === 'conflict')
-        logEvent('warn', 'agent.pending_messages.requeue_conflict', {
-          user_id: userId,
-          session_id: sessionId,
-          message_id: entry.id,
-        })
-    }
+    await requeuePendingAtHead(userId, sessionId, behind, { unlessWaiting: true })
 
     return
   }
@@ -185,7 +176,7 @@ export async function requeueTurnQueue(
       },
       ...behind.map((entry) => ({ ...entry, attempts: (entry.attempts ?? 0) + 1 })),
     ],
-    waiting,
+    { waiting },
   )
 }
 
