@@ -661,3 +661,67 @@ class Agent {
     ])
   })
 })
+
+test('storage that does not answer holds a turn briefly, and never keeps another member’s skills', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'nuphos-workspace-'))
+  const claude = join(workspace, '.claude')
+  const hash = createHash('sha256').update(
+    `deploy/SKILL.md\0${Buffer.from('# Deploy').toString('base64')}\0`,
+  )
+
+  await mkdir(join(claude, 'skills/deploy'), { recursive: true })
+  await writeFile(join(claude, 'skills/deploy/SKILL.md'), '# Deploy')
+  await writeFile(join(claude, '.skills-revision'), hash.digest('hex'))
+  // Answers after as many seconds as the file says.
+  const body = [
+    'sleep "$(cat "$NUPHOS_TEST_DELAY")"',
+    'if [ -n "$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR" ]; then',
+    '  mkdir -p "$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR/.claude/skills/mine"',
+    'fi',
+  ].join('\n')
+
+  try {
+    await withFakeScript(body, async ({ script, directory }) => {
+      const delay = join(directory, 'delay')
+      const credential = (member) =>
+        writeFile(join(directory, 'NUPHOS_RUNTIME_SKILLS_TOKEN'), `v1.${member}.sig`)
+      const personal = join(directory, 'personal-skills/.claude/skills')
+      const open = () =>
+        nuphosSyncRuntimeSkills(structuredClone(bundleSession), {
+          script,
+          sessionHome: directory,
+          credentialsDir: directory,
+          env: { NUPHOS_RUNTIME_WORKSPACE: workspace, NUPHOS_TEST_DELAY: delay },
+        })
+      const timed = async (run) => {
+        const started = Date.now()
+
+        await run()
+
+        return Math.round((Date.now() - started) / 1_000)
+      }
+      const prompt = () => globalThis.nuphosRefreshSkills()
+
+      await credential('alice')
+      await writeFile(delay, '0')
+      await open()
+      await writeFile(delay, '60')
+      // A complete tree is on disk, so opening waits no longer than a prompt.
+      assert.equal(await timed(open), 5)
+      assert.equal(await timed(prompt), 2)
+      assert.deepEqual(await readdir(personal), ['mine'])
+      await credential('bob')
+      assert.equal(await timed(prompt), 2)
+      assert.deepEqual(await readdir(personal), [])
+
+      // An answer later than the short wait still lands, and brings the full wait back.
+      await writeFile(delay, '3')
+      assert.equal(await timed(prompt), 2)
+      await waitFor(async () => (await readdir(personal)).length === 1)
+      assert.equal(await timed(prompt), 3)
+      delete globalThis.nuphosRefreshSkills
+    })
+  } finally {
+    await rm(workspace, { recursive: true, force: true })
+  }
+})

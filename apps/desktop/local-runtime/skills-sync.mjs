@@ -31,7 +31,12 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
     : (options.sessionHome ??
       (typeof nuphosSessionHomeEnv === 'function' ? nuphosSessionHomeEnv(env).HOME : undefined))
   const personal = sessionHome && path.join(sessionHome, 'personal-skills')
-  const install = async (claudeDir, bundleUrl, shared, bearer = token, timeoutMs) => {
+  const exists = (target) =>
+    fs.lstat(target).then(
+      () => true,
+      () => false,
+    )
+  const install = async (claudeDir, bundleUrl, shared, bearer, timeoutMs, signal) => {
     const skillsDir = path.join(claudeDir, 'skills')
     const revisionFile = path.join(claudeDir, '.skills-revision')
     const lockDir = path.join(claudeDir, '.skills-sync.lock')
@@ -39,11 +44,6 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
       fs.readFile(revisionFile, 'utf8').then(
         (value) => value.trim(),
         () => '',
-      )
-    const exists = (target) =>
-      fs.lstat(target).then(
-        () => true,
-        () => false,
       )
     const safeRevision = /^[A-Za-z0-9._-]{1,128}$/u
 
@@ -54,9 +54,10 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
 
       if ((await exists(skillsDir)) && safeRevision.test(installed))
         headers['if-none-match'] = `"${installed}"`
+      const limit = AbortSignal.timeout(timeoutMs ?? options.timeoutMs ?? 20_000)
       const response = await fetch(bundleUrl, {
         headers,
-        signal: AbortSignal.timeout(timeoutMs ?? options.timeoutMs ?? 20_000),
+        signal: AbortSignal.any([limit, signal]),
       })
 
       if (response.status === 304) return true
@@ -103,7 +104,7 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
             )
 
             if (stale) await fs.rm(lockDir, { recursive: true, force: true })
-            else if (Date.now() > deadline) return false
+            else if (signal.aborted || Date.now() > deadline) return false
             else await new Promise((resolve) => setTimeout(resolve, 200))
           }
         }
@@ -177,16 +178,62 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
     }
   }
 
+  // Storage that does not answer must not hold every turn (#8716). A caller waits `cap`
+  // for a sync, and the sync goes on behind it. Once one is late, later waits are short
+  // until a sync succeeds. A newer sync stops the one before and waits for it to end, so
+  // an older answer never lands on top of a newer one.
+  let wait = 5_000
+  let running = Promise.resolve()
+  let stop
+  const bounded = (clear, sync, after, cap = wait) => {
+    stop?.abort()
+    const { signal } = (stop = new AbortController())
+    const previous = running
+
+    return new Promise((release) => {
+      running = previous
+        .then(async () => {
+          const cleared = await clear()
+
+          if (signal.aborted) return
+          const timer =
+            cap &&
+            setTimeout(() => {
+              wait = 2_000
+              release()
+            }, cap)
+          const ok = await sync(cleared, signal)
+
+          clearTimeout(timer)
+          if (ok) wait = 5_000
+          await after?.()
+        })
+        .catch(() => {})
+        .finally(release)
+    })
+  }
   const teamClaude = path.join(workspace, '.claude')
+  const teamRevision = path.join(teamClaude, '.skills-revision')
 
   // A live session reads skill files as they change on disk, so a prompt re-syncs the
   // team bundle too (#3365): one round trip, answered 304 when nothing changed.
-  const syncTeam = (timeoutMs) => install(teamClaude, url, true, token, timeoutMs)
+  const syncTeam = (timeoutMs, signal) => install(teamClaude, url, true, token, timeoutMs, signal)
 
   if (!personal) {
-    globalThis.nuphosRefreshSkills = () => syncTeam(5_000).catch(() => {})
+    let synced = false
+    const refresh = (timeoutMs, cap) =>
+      bounded(
+        () => {},
+        async (_, signal) => (synced = await syncTeam(timeoutMs, signal)),
+        undefined,
+        cap,
+      )
 
-    return { synced: Promise.resolve(await syncTeam()) }
+    globalThis.nuphosRefreshSkills = () => refresh(5_000)
+    // Opening waits as long as it takes only when no complete tree is on disk yet.
+    await refresh(undefined, (await exists(teamRevision)) && 5_000)
+
+    return { synced: Promise.resolve(synced) }
   }
   const personalClaude = path.join(personal, '.claude')
   const personalSkills = path.join(personalClaude, 'skills')
@@ -225,15 +272,42 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
     // OpenAB sets it for every session it runs.)
     return usable ? refreshed : atPrompt && credentials ? '' : token
   }
-  const syncPersonal = async (timeoutMs, atPrompt) => {
+  // Local, and done before anyone waits: another member's skills never outlast this.
+  const clearOthers = async (atPrompt) => {
     const credential = await credentialFor(atPrompt)
 
-    if (!credential) await empty()
-    else if (await install(personalClaude, `${url}?scope=personal`, false, credential, timeoutMs))
-      await fs.writeFile(holderFile, holder(credential))
-    // A failed sync must not leave another member's skills in place. For the same
-    // member it changes nothing: what is installed stays.
-    else if (holder(credential) !== (await owner())) await empty()
+    if (!credential || !holder(credential) || holder(credential) !== (await owner())) await empty()
+
+    return credential
+  }
+  const syncPersonal = async (credential, timeoutMs, signal) => {
+    if (!credential) return true
+    const bundle = `${url}?scope=personal`
+    const ok = await install(personalClaude, bundle, false, credential, timeoutMs, signal)
+
+    if (ok) await fs.writeFile(holderFile, holder(credential))
+
+    return ok
+  }
+  // Resolves to whether the team tree was confirmed by the time the wait ended.
+  const refresh = async ({ atPrompt, timeoutMs, cap, reload }) => {
+    let team = false
+
+    await bounded(
+      () => clearOthers(atPrompt),
+      async (credential, signal) => {
+        const [shared, own] = await Promise.all([
+          syncTeam(timeoutMs, signal).then((ok) => (team = ok)),
+          syncPersonal(credential, timeoutMs, signal).catch(() => false),
+        ])
+
+        return shared && own
+      },
+      () => team && reload?.(),
+      cap,
+    )
+
+    return team
   }
 
   // A prompt only syncs the skills on disk. The running session picks a change up
@@ -244,26 +318,26 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
   // runtime image dropped the same rebuild in #2618.
   // A team skill that changed reaches the session too (nuphosReloadSkillPlugins).
   let plugin
-  globalThis.nuphosRefreshSkills = (agent, params, afterTurn) =>
-    Promise.all([syncTeam(5_000), syncPersonal(5_000, true)])
-      .then(([team]) =>
-        team
-          ? nuphosReloadSkillPlugins(agent, params?.sessionId, plugin, {
-              attempts: afterTurn ? 5 : 1,
-            })
-          : false,
-      )
-      .catch(() => {})
-  // A session reads its skills when it starts, and the fetch runs behind it. So skills
-  // left here for anyone but the member opening it are cleared first; that is local.
-  const opener = holder(await credentialFor(false))
+  globalThis.nuphosRefreshSkills = async (agent, params, afterTurn) => {
+    let reloaded = false
 
-  if (!opener || opener !== (await owner())) await empty()
+    await refresh({
+      atPrompt: true,
+      timeoutMs: 5_000,
+      reload: async () =>
+        (reloaded = await nuphosReloadSkillPlugins(agent, params?.sessionId, plugin, {
+          attempts: afterTurn ? 5 : 1,
+        })),
+    })
+
+    return reloaded
+  }
   const checked = await nuphosSkillsTreeIntact(teamClaude)
 
   // A tree that fails the check is fetched in full, not confirmed by its revision.
-  if (!checked) await fs.rm(path.join(teamClaude, '.skills-revision'), { force: true })
-  const [synced] = await Promise.all([syncTeam(), syncPersonal().catch(() => false)])
+  if (!checked) await fs.rm(teamRevision, { force: true })
+  // Its fetch runs behind the wait; a complete tree on disk needs no long one.
+  const synced = await refresh({ cap: (await exists(teamRevision)) && 5_000 })
 
   // Present even when empty, so a skill synced for a later turn is picked up.
   await fs.mkdir(personalSkills, { recursive: true })
