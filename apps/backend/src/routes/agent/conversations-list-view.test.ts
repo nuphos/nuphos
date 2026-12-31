@@ -245,3 +245,49 @@ test("a group chat says so, so a client never takes it for a Bot's 1:1 chat", as
   expect(group?.group).toBe(true)
   expect(chat?.group).toBeUndefined()
 })
+
+const failedReply = (sessionId: string) =>
+  rememberRuntimeState(
+    'team-a',
+    `openab-${sessionId}`,
+    {
+      state: 'idle',
+      schemaVersion: 2,
+      phase: 'failed',
+      label: 'Failed',
+      actions: { send: true, cancel: false, steer: false },
+      lastOutcome: { error: { message: 'workspace routing discovery failed' } },
+      epoch: 'runtime-1',
+      revision: 1,
+    } as never,
+    sessionId,
+  )
+
+const waiting = (sessionId: string, fields: object) =>
+  enqueuePendingUserMessage('user-a', sessionId, {
+    ...buildPendingUserMessage({ source: 'agent.thread', renderedText: 'Check it' }),
+    ...fields,
+  })
+
+const shown = async (sessionId: string) =>
+  (await list(sessionId))[0]!.runtimeState as { phase?: string; lastOutcome?: unknown }
+
+test('a failure whose message the queue will send again is not listed', async () => {
+  failedReply('retried')
+  await waiting('retried', { attempts: 1 })
+  const state = await shown('retried')
+
+  expect(state.phase).toBe('idle')
+  expect(state.lastOutcome).toBeUndefined()
+})
+
+test.each([
+  ['given up', undefined],
+  ['followed by a message no turn has taken', {}],
+  ['held by the usage limit', { attempts: 1, usageHold: {} }],
+])('a failure %s stays listed', async (name, fields) => {
+  failedReply(name)
+  if (fields) await waiting(name, fields)
+
+  expect((await shown(name)).phase).toBe('failed')
+})
