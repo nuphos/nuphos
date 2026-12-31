@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
+import { accountUnavailable, blockedRun } from '@/lib/monid/alert'
 import { isReadOnlyMonidEndpoint } from '@/lib/monid/catalog'
 import {
   MICRO_USD,
@@ -157,7 +158,7 @@ async function run(url: string, headers: Headers, teamId: string, body: unknown)
   // workspace's members, which the team is not.
   if (created?.status === 'BLOCKED') {
     await releaseMonidHold(hold)
-    throw accountUnavailable('run_blocked', created.runId)
+    throw await blockedRun(created, teamId)
   }
   if (typeof created?.runId === 'string') {
     await track(created.runId, hold, teamId, created)
@@ -198,23 +199,6 @@ async function upstream(url: string, init: RequestInit): Promise<Response> {
   return res
 }
 
-/** Alerts the operator, and returns what the team is told instead. */
-function accountUnavailable(
-  reason: 'key_rejected' | 'wallet_exhausted' | 'run_blocked',
-  runId?: unknown,
-) {
-  logEvent('error', 'monid.account_unavailable', {
-    reason,
-    ...(typeof runId === 'string' && { runId }),
-  })
-
-  return new AppError(
-    503,
-    'monid_unavailable',
-    'The managed Monid quota is temporarily limited. Try again later, or select your own Monid API key from Nuphos Vault for this conversation.',
-  )
-}
-
 const TEAM_ID = /^[a-f\d]{24}$/u
 
 /**
@@ -252,9 +236,11 @@ webhookRouter.handle('monid.webhook.create', async (c) => {
   logEvent('info', 'monid.webhook_received', { type, runId: data?.runId, status: data?.status })
   if (type === 'wallet.balance_exhausted') accountUnavailable('wallet_exhausted')
   const finished = finishedMonidRun(data)
-  const teamId = data?.tenantId
+  const tenant = data?.tenantId
+  const teamId = typeof tenant === 'string' && TEAM_ID.test(tenant) ? tenant : undefined
 
-  if (finished && typeof teamId === 'string' && TEAM_ID.test(teamId)) {
+  if (type === 'run.blocked') await blockedRun(data, teamId)
+  if (finished && teamId) {
     await chargeMonidRun(teamId, finished.runId, finished.costMicroUsd)
   }
 

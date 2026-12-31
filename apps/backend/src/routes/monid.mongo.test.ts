@@ -31,6 +31,7 @@ type Handler = () => Response | Promise<Response>
 let seen: Seen[] = []
 let onRun: Handler = () => Response.json({})
 let onRunGet: Handler = () => Response.json({})
+let onControls: Handler = () => Response.json({})
 let catalogFails = false
 let catalogAsked: (string | null)[] = []
 let server: ReturnType<typeof Bun.serve>
@@ -153,6 +154,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
           return Response.json({ error: 'Invalid API key' }, { status: 401 })
         }
         if (url.pathname === '/v1/run') return onRun()
+        if (url.pathname.endsWith('/controls')) return onControls()
         if (url.pathname.startsWith('/v1/runs/')) return onRunGet()
 
         return Response.json({ ok: true, path: url.pathname, search: url.search })
@@ -194,6 +196,16 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
     catalogFails = false
     onRun = () => Response.json(finished(RUN_A, 0))
     onRunGet = () => Response.json({})
+    onControls = () =>
+      Response.json({
+        controls: [
+          {
+            controlType: 'WORKSPACE_WALLET_BALANCE',
+            requiredAmount: 0.5,
+            snapshot: { availableAmount: 0.25 },
+          },
+        ],
+      })
     const teamIds = [TEAM, UNPLANNED].map((id) => id.toHexString())
 
     await monidSpend().deleteMany({ teamId: { $in: teamIds } })
@@ -469,7 +481,36 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
     const alerts = logged.slice(before).filter((line) => line.includes('monid.account_unavailable'))
 
     expect(alerts).toHaveLength(1)
-    expect(alerts[0]).toContain('run_blocked')
+    expect(JSON.parse(alerts[0] ?? '')).toMatchObject({
+      level: 'error',
+      event: 'monid.account_unavailable',
+      reason: 'run_blocked',
+      runId: runIds(40),
+      teamId: TEAM.toHexString(),
+      controlType: 'WORKSPACE_WALLET_BALANCE',
+      availableUsd: 0.25,
+      holdUsd: 0.5,
+    })
+    const lookup = seen.find((s) => s.path === `/v1/runs/${runIds(40)}/controls`)
+
+    expect(lookup?.headers.get('x-monid-tenant')).toBeNull()
+  })
+
+  test('alerts on a run.blocked webhook, even when its controls cannot be read', async () => {
+    const before = logged.length
+
+    onControls = () => new Response('down', { status: 500 })
+    const data = { runId: runIds(42), tenantId: TEAM.toHexString(), status: 'BLOCKED' }
+
+    expect((await webhook({ type: 'run.blocked', data })).status).toBe(200)
+    const alerts = logged.slice(before).filter((line) => line.includes('monid.account_unavailable'))
+
+    expect(alerts).toHaveLength(1)
+    expect(JSON.parse(alerts[0] ?? '')).toMatchObject({
+      reason: 'run_blocked',
+      runId: runIds(42),
+      teamId: TEAM.toHexString(),
+    })
   })
 
   test("logs a webhook event's type, run and status, and nothing else from it", async () => {

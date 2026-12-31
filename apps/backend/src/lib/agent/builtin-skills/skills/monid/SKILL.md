@@ -82,7 +82,8 @@ Other routes also exist: `POST /v1/discover` and its `/categories` and
   Tell the user (they can connect their own Monid API key via Nuphos Vault); do
   not retry.
 - `503 monid_not_configured`: managed Monid is not available on this server.
-- `503 monid_unavailable`: the managed quota is temporarily limited, including
+- `503 monid_unavailable`: managed Monid is temporarily unavailable on the
+  server's side (the team's budget is not the cause), including
   runs blocked (`BLOCKED`) by a control on the server's Monid workspace. Do not
   retry. Tell the user, and that they can select their own Monid API key from
   Nuphos Vault for this conversation. The user cannot change that workspace: do

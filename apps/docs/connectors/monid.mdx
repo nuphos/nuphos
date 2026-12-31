@@ -64,7 +64,7 @@ over the included budget and calls Monid directly from the selected computer.
   refused on the managed proxy. Connect your own Monid API key via Nuphos Vault
   to run them on your own Monid account. Generation endpoints that only return
   their result, such as an image or audio, count as read-only.
-- **The included quota can be temporarily limited** by the server's Monid
+- **Managed Monid can be temporarily unavailable** because of the server's Monid
   account or workspace controls. Runs are then refused; try again later or use
   your own Monid API key.
 
@@ -84,7 +84,7 @@ request and the team's budget.
 All teams share your Monid wallet. Set a budget or a run cap on the Monid
 workspace as well, so the wallet cannot be spent faster than you expect. When
 the key is rejected, the wallet is empty or a workspace control blocks a run,
-teams see that the quota is temporarily limited and the backend logs
+teams see that managed Monid is temporarily unavailable and the backend logs
 `monid.account_unavailable`.
 
 ## Next steps
