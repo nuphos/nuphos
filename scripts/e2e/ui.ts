@@ -73,9 +73,14 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
   // Keys only: the menu opens upward, so a computer that joins while it is open slides another
   // row under the pointer (#5902), and hovering a row the pointer already rests on does not
   // open its submenu again.
+  let pressed = false
+
   await until(`${row}'s runtime to take the key`, async () => {
+    // A menu that closed after the wait below gave up has no row left to press.
+    if (pressed && !(await page.getByRole('menu').first().isVisible())) return true
     await trigger.press('ArrowRight', { timeout: 2_000 })
     await (await runtime()).press('Enter', { timeout: 2_000 })
+    pressed = true
     await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
 
     return true
