@@ -1,10 +1,10 @@
 import { t } from '../../../i18n/index.ts'
 import { listedAgents } from '../../../lib/agentName.ts'
 import {
+  pickerQuotaRow,
   quotaLeftPercent,
   quotaSignedOut,
   quotaWindowTone,
-  tightestQuotaRow,
 } from '../../../lib/runtimeQuota.ts'
 import { agentDisplayName } from '../../../views/settings/agentPresentation.ts'
 import { diskWarning } from '../../../views/settings/boxMetricsPresentation.ts'
@@ -94,17 +94,17 @@ export function quotaChoices(
   agents: readonly RuntimeInstance[],
   quotas?: ReadonlyMap<string, RuntimeQuota>,
 ) {
-  const window = (agent: RuntimeInstance) => tightestQuotaRow(quotas?.get(agent.id))?.window
+  const window = (agent: RuntimeInstance) => pickerQuotaRow(quotas?.get(agent.id))?.window
   const usedUp = (agent: RuntimeInstance) => {
-    const tightest = window(agent)
+    const shown = window(agent)
 
-    return tightest !== undefined && quotaWindowTone(tightest) === 'exhausted'
+    return shown !== undefined && quotaWindowTone(shown) === 'exhausted'
   }
   // No usage goes below every share left (0–100).
   const rank = (agent: RuntimeInstance) => {
-    const tightest = window(agent)
+    const shown = window(agent)
 
-    return tightest ? quotaLeftPercent(tightest) : -1
+    return shown ? quotaLeftPercent(shown) : -1
   }
   // Array.prototype.sort is stable, so equal ranks keep the connection order.
   const ranked = agents.filter((agent) => !usedUp(agent)).sort((a, b) => rank(b) - rank(a))

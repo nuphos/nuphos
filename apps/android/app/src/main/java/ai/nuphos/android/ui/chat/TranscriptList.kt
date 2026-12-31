@@ -1,6 +1,7 @@
 package ai.nuphos.android.ui.chat
 
 import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
+import ai.nuphos.android.ui.components.nuphosClearOfTopBar
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
@@ -186,7 +187,7 @@ internal fun TranscriptList(
         // iOS `latestButton` (TranscriptList.swift:189-203): a filled, neutral capsule with the Lucide arrow, 16 from the side and 12 up.
         if (!following) Surface(
             onClick = { following = true; jumpRequest++ },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + bottomInset).size(40.dp)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + bottomInset).nuphosClearOfTopBar().size(40.dp)
                 .semantics { contentDescription = scrollToLatest },
             shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface,
         ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.chat_lucide_arrow_down), null, Modifier.size(18.dp)) } }

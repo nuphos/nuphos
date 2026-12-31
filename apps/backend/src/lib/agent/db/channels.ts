@@ -7,10 +7,9 @@ import { fenceUntrusted } from '../untrusted-content'
 
 import { canReply, readableConversationScope } from './access'
 import { chatName } from './archive'
-import { artifactNotes } from './artifact-notes'
 import { guestOf } from './bot-guests'
-import { markChannelRead } from './channel-cursor'
 import { fromOwner, fromRequesterBot, readNote, requesterBots } from './channel-notes'
+import { markChannelRead } from './channel-cursor'
 import { agentConversations, agentMessages } from './shared'
 
 import type { AgentConversation } from './shared'
@@ -220,7 +219,7 @@ export async function readChannelMessages(
             }
           : null,
         sentAt: metadata?.sentAt ?? null,
-        text: fenced([postText(doc.parts), ...artifactNotes(doc.parts)].join('\n')),
+        text: fenced(postText(doc.parts)),
         // The earlier post it answers.
         ...(metadata?.replyTo
           ? { replyTo: fenced(`${metadata.replyTo.authorName}: ${metadata.replyTo.text}`) }

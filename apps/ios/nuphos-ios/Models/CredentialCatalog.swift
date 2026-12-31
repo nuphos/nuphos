@@ -40,6 +40,8 @@ struct CredentialCatalog: Equatable, Sendable {
         let detail: String?
         /// A device that is offline or has local exec off. Shown only while selected, so it can be unticked.
         var offline = false
+        /// The member's own account its provider now refuses, until they sign in to it again.
+        var refused = false
         /// One of `explicitOptInPersonalProviders`: it can be ticked, but only by hand.
         var explicitOptIn: Bool {
             provider.selectionKey == "personalCredentialIds" && CredentialCatalog.explicitOptInPersonalProviders.contains(id)
@@ -102,6 +104,11 @@ struct CredentialCatalog: Equatable, Sendable {
     var isEmpty: Bool { sections.isEmpty }
     var allItems: [Item] { sections.flatMap(\.items) }
 
+    /// The member's own providers with an account that still works.
+    var connectedPersonal: Set<String> {
+        Set(allItems.filter { $0.provider.selectionKey == "personalCredentialIds" && !$0.refused }.map(\.id))
+    }
+
     init(json: JSONValue) {
         sections = Self.providers.compactMap { provider in
             let rows = json[provider.optionsKey]?.arrayValue ?? []
@@ -113,7 +120,7 @@ struct CredentialCatalog: Equatable, Sendable {
                 case "devices": break
                 case "managedConnectors": return Item(provider: provider, id: id, label: label, detail: Self.includedUsage(row))
                 case "monidIntegrations": return Item(provider: provider, id: id, label: label, detail: detail.map { String(localized: "Vault · \($0)") })
-                default: return Item(provider: provider, id: id, label: label, detail: detail)
+                default: return Item(provider: provider, id: id, label: label, detail: detail, refused: row["status"]?.stringValue == "reconnect_required")
                 }
                 let platform = detail.map(Self.platformName)
                 let offline = row["available"]?.boolValue == false
