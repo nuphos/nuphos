@@ -1351,8 +1351,9 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Not `.task(id:)`: NavigationSplitView can cancel a view's task when switching chats (#1440).
-            .onChange(of: "\(teamId)|\(channelId)|\(botId ?? "")", initial: true) { _, _ in
-                guard botId != nil else { return }
+            // Asked again when the app comes back: the last answer may have failed or be out of date.
+            .onChange(of: "\(teamId)|\(channelId)|\(botId ?? "")|\(scenePhase == .background)", initial: true) { _, _ in
+                guard botId != nil, scenePhase != .background else { return }
                 let currentTeam = teamId
                 Task {
                     if let usage = try? await LiveVoiceAPI.usage(token: token, teamId: currentTeam) {
