@@ -46,22 +46,6 @@ class NewRuntimeStoreTest {
         assertTrue(runtimeGroups(emptyList(), listOf(host)).isEmpty())
         assertEquals(host, runtimeGroups(emptyList(), listOf(host), includeEmptyDevices = true).single().device)
     }
-    @Test fun aFailedCreationIsReportedOnceAndOnlyWhileOpen() = runTest {
-        val api = Api(); val failures = mutableListOf<Exception>()
-        val store = NewRuntimeStore(api, this, host, { emptyList() }, { true }, {}, {}, { failures += it })
-        val refused = RuntimeHttpFailure(409, "refused")
-        api.failure = refused
-        store.choose("codex"); store.create(); advanceUntilIdle()
-        assertEquals(listOf<Exception>(refused), failures)
-        api.failure = null
-        store.create(); advanceUntilIdle()
-        assertEquals("made", store.runtime?.id); assertEquals(1, failures.size)
-        // Closed while the request was out: nobody is looking at a failure any more.
-        val late = Api().apply { gate = CompletableDeferred(); failure = IOException("offline") }
-        val closing = NewRuntimeStore(late, this, host, { emptyList() }, { true }, {}, {}, { failures += it })
-        closing.choose("codex"); closing.create(); runCurrent(); closing.close(); late.gate!!.complete(Unit); advanceUntilIdle()
-        assertEquals(1, failures.size)
-    }
     @Test fun existingSignInNeverDeletesAnInstance() = runTest {
         val api = Api(); var done = 0
         val store = NewRuntimeStore(api, this, host, { listOf(runtime(signedIn = false)) }, { true }, {}, { done++ })

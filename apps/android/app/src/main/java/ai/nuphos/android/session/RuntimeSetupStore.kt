@@ -30,11 +30,6 @@ class RuntimeSetupStore(
     private val now: () -> Long = System::currentTimeMillis,
     private val loginAllowed: (AgentRuntime) -> Boolean = { administrator() && it.kind == "external" },
     private val useSelectedRuntime: Boolean = true,
-    /**
-     * Sign-in failed: at most once for each start or answer the person sends. Has the request's error, or null when
-     * the attempt itself failed or expired. Background reads and a cancelled sign-in are not failures.
-     */
-    private val signInFailed: (Exception?) -> Unit = {},
 ) {
     var state by mutableStateOf(RuntimeSetupState())
         private set
@@ -46,9 +41,6 @@ class RuntimeSetupStore(
     private var generation = 0L
     private var job: Job? = null
     private var poll: Job? = null
-    /** The person sent a start or an answer, and how it went is not known yet. */
-    private var awaitingOutcome = false
-    private fun reportFailure(e: Exception?) { if (awaitingOutcome) { awaitingOutcome = false; signInFailed(e) } }
     private fun current(ticket: Long) = active && selection.valid && generation == ticket && sourceCurrent()
     private fun loginTargetCurrent() = signInRuntime?.let {
         loginAllowed(it) && it.id == selection.loginRuntimeId && it.provider == selection.loginProvider
@@ -70,7 +62,7 @@ class RuntimeSetupStore(
         foreground = resumed; poll?.cancel(); poll = null
         if (resumed && active && canSignIn && selection.loginReview && loginTargetCurrent()) refreshLogin()
     }
-    private fun launch(login: Boolean = false, failed: (Exception) -> Unit = {}, action: suspend (Long) -> Unit) {
+    private fun launch(login: Boolean = false, action: suspend (Long) -> Unit) {
         if (state.busy || !active || !isSourceCurrent() || (login && !canSignIn)) return
         poll?.cancel(); poll = null
         val ticket = ++generation
@@ -81,7 +73,7 @@ class RuntimeSetupStore(
                 action(ticket)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (current(ticket)) { failed(e); fail(e) }
+                if (current(ticket)) fail(e)
             } finally {
                 if (current(ticket)) { state = state.copy(busy = false); schedulePoll() }
             }
@@ -126,10 +118,7 @@ class RuntimeSetupStore(
         // A sign-in under review on this runtime continues through Try again. One on another runtime does not hold this
         // one back: the server keeps an attempt per runtime, and iOS has no such lock either.
         if (selection.loginReview && selection.loginRuntimeId == runtime.id) return
-        // An unclear start is read back; when that fails too, the start is what went wrong.
-        var unclear: Exception? = null
-        launch(login = true, failed = { reportFailure(unclear ?: it) }) { ticket ->
-            awaitingOutcome = true
+        launch(login = true) { ticket ->
             if (!awaitRuntime(runtime.id, ticket)) return@launch
             selection.loginReview = true; selection.loginRuntimeId = runtime.id; selection.loginProvider = runtime.provider; selection.loginAttemptId = null
             state = state.copy(attempt = null, loginReconciled = false, attemptMismatch = false)
@@ -137,7 +126,6 @@ class RuntimeSetupStore(
                 if (e is CancellationException) throw e
                 if (!current(ticket) || !canSignIn) return@launch
                 if (definite(e)) { selection.loginReview = false; throw e }
-                unclear = e
                 state = state.copy(message = Words(R.string.storetext_runtime_signin_maybe_started))
                 readLogin(ticket); return@launch
             }
@@ -210,9 +198,7 @@ class RuntimeSetupStore(
         val observed = if (result.pending && !result.valid(now())) result.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null) else result
         state = state.copy(attempt = observed, loginReconciled = true, attemptMismatch = false,
             message = null)
-        if (observed.state == "failed") reportFailure(null)
         if (observed.state == "connected") {
-            awaitingOutcome = false
             state = state.copy(catalogLoaded = false)
             val saved = api.catalog()
             if (!current(ticket) || !canSignIn) return
@@ -233,8 +219,7 @@ class RuntimeSetupStore(
             state = state.copy(error = Words(R.string.storetext_runtime_signin_invalid_answer)); return
         }
         val id = selection.loginRuntimeId ?: return
-        launch(login = true, failed = ::reportFailure) { ticket ->
-            awaitingOutcome = true
+        launch(login = true) { ticket ->
             state = state.copy(loginReconciled = false)
             val result = api.code(id, attempt.attemptId, code.trim())
             if (!current(ticket) || !canSignIn) return@launch
@@ -245,7 +230,6 @@ class RuntimeSetupStore(
     fun cancelLogin() {
         val attempt = currentAttempt() ?: return
         val id = selection.loginRuntimeId ?: return
-        awaitingOutcome = false
         // Remove authorization fields immediately. A DELETE receipt is still required for server cancellation.
         state = state.copy(attempt = attempt.copy(verificationUri = null, userCode = null, authorizationUrl = null, step = null), loginReconciled = false)
         launch(login = true) { ticket ->
@@ -271,7 +255,6 @@ class RuntimeSetupStore(
             if (!attempt.valid(now())) {
                 state = state.copy(attempt = attempt.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null),
                     message = Words(R.string.storetext_runtime_signin_expired))
-                reportFailure(null)
             } else pollLogin(attempt)
         }
     }
