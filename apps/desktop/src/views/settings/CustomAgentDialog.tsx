@@ -65,7 +65,7 @@ function AllowThere({ device }: { device: AgentDevice }) {
  * A computer's custom ACP agent: any program that speaks ACP, run there as its owner. It is signed
  * in with its own tools, so Nuphos asks for no account and shows no usage. This computer's is set,
  * changed and removed here; `other`, another of the viewer's, only gets one once it allows that.
- * What it was set to never leaves its computer.
+ * No computer ever sends back what it was set to.
  */
 export function CustomAgentDialog({
   other,

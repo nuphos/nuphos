@@ -8,6 +8,7 @@ import { buildAtlasError } from '../../atlas/error.ts'
 import { executable } from './agent-cli-apps.ts'
 import { userDir } from './controller-types.ts'
 import { parseCustomAgent, readCustomAgent, saveCustomAgent } from './custom-agent.ts'
+import { allowsRemoteAgent } from './custom-agent-request.ts'
 import { customProviderTunnel } from './custom-provider-request.ts'
 import { checkCustomProvider, notSaved, saveCustomProvider } from './custom-provider-save.ts'
 import {
@@ -78,6 +79,7 @@ export function localProviders(
       return {
         customProviders: readCustomProviders(ownDir(userId)),
         customAgent: readCustomAgent(ownDir(userId)) ?? undefined,
+        customAgentRemote: allowsRemoteAgent(ownDir(userId)),
         instanceProviders,
       }
     },
@@ -89,13 +91,15 @@ export function localProviders(
       const { userId } = controller().state()
 
       if (!userId) return notSaved(new Error('Sign in to Nuphos first.'))
-      const command = value === null ? null : parseCustomAgent(value).command
+      if (value !== null) {
+        const { command } = parseCustomAgent(value)
 
-      if (command && !executable(command))
-        return notSaved(new Error(`This computer can’t run ${command}.`))
-      saveCustomAgent(ownDir(userId), value)
+        if (!executable(command)) return notSaved(new Error(`This computer can’t run ${command}.`))
+        saveCustomAgent(ownDir(userId), value)
+      }
+      // Removing the agent deletes the saved program too (own-agents.ts).
       await controller().instanceRequest({
-        method: command ? 'adopt' : 'remove',
+        method: value === null ? 'remove' : 'adopt',
         provider: 'custom',
       })
     },

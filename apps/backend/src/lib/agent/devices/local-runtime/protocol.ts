@@ -121,8 +121,7 @@ export const localRuntimeStatusSchema = z.object({
   /** Its own agents it lists, each removable for good; only these are reported. Without it, every CLI's default (#6501). */
   agentInventory: z.array(z.string()).optional(),
   agentReset: z.boolean().optional(),
-  /** The agents it takes a custom provider for from another device (`method: 'setCustomProvider'`). */
-  customProviders: z.array(z.string().max(50)).max(20).optional().catch(undefined),
+  customProviders: z.array(z.string().max(50)).max(20).optional().catch(undefined), // Takes `setCustomProvider`.
   instances: z
     .array(localAgentInstanceStatusSchema)
     .max(100)
@@ -171,8 +170,7 @@ export const localRuntimeStatusSchema = z.object({
     .object({ enabled: z.boolean(), stopDocker: z.boolean() })
     .optional()
     .catch(undefined),
-  /** Its owner lets it take a Custom ACP from their other devices (`method: 'setCustomAgent'`). */
-  customAgentRemote: z.boolean().optional().catch(undefined),
+  customAgentRemote: z.boolean().optional().catch(undefined), // Its owner allows `setCustomAgent`.
   /** Desktops this computer runs for conversations (a Box: its one X display; a Mac: its screen, :0), once per session using it. */
   desktops: z
     .array(

@@ -28,6 +28,7 @@ type RequestBody = {
     | 'useVaultToken'
     | 'vaultList'
     | 'vaultGet'
+    | 'setCustomAgent'
     | 'customProvider'
     | 'setCustomProvider'
     | 'checkCustomProvider'

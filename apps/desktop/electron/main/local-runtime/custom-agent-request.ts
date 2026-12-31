@@ -7,7 +7,7 @@ import path from 'node:path'
 import { executable } from './agent-cli-apps.ts'
 import { userDir } from './controller-types.ts'
 import { parseCustomAgent, saveCustomAgent } from './custom-agent.ts'
-import { notSaved } from './custom-provider.ts'
+import { notSaved } from './custom-provider-save.ts'
 
 import type { LocalRuntimeController } from './controller.ts'
 import type { CustomAgent } from './custom-agent.ts'
