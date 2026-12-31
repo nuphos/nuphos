@@ -162,8 +162,7 @@ export async function listOwnLocalRuntimes(
             instanceId,
           })
           const reported = presence ? reportedLocalAgent(presence.status, agent) : undefined
-          const added =
-            instanceId && device.addedAgents?.find((entry) => entry.instanceId === instanceId)
+          const added = device.addedAgents?.find((entry) => entry.instanceId === registryKey(agent))
 
           return {
             id,

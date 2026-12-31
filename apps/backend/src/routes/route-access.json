@@ -1048,6 +1048,7 @@
   "PUT /agent/devices": "user",
   "PUT /agent/devices/:deviceId/agents/:agent/custom-provider": "user",
   "PUT /agent/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token": "user",
+  "PUT /agent/devices/:deviceId/agents/custom": "user",
   "PUT /agent/devices/:deviceId/agents/vault-token": "user",
   "PUT /agent/devices/:deviceId/box/access": "user",
   "PUT /agent/devices/:deviceId/share": "user",

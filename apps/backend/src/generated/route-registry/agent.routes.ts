@@ -96,6 +96,7 @@ export const agentRoutes = {
   'agent.devices.agents.customProvider.put': { method: 'put', path: "/agent/devices/:deviceId/agents/:agent/custom-provider" },
   'agent.devices.agents.customProvider.check': { method: 'post', path: "/agent/devices/:deviceId/agents/:agent/custom-provider/check" },
   'agent.devices.agents.signIn.delete': { method: 'delete', path: "/agent/devices/:deviceId/agents/:provider/sign-in" },
+  'agent.devices.agents.custom.put': { method: 'put', path: "/agent/devices/:deviceId/agents/custom" },
   'agent.devices.byDeviceId.agents.vaultToken.put': { method: 'put', path: "/agent/devices/:deviceId/agents/vault-token" },
   'agent.devices.agents.vaultTokens.list': { method: 'get', path: "/agent/devices/:deviceId/agents/vault-tokens" },
   'agent.devices.audit.list': { method: 'get', path: "/agent/devices/:deviceId/audit" },

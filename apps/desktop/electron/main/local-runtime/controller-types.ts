@@ -47,8 +47,9 @@ export type LocalRuntimeViewState = LocalRuntimeState & {
   sleepPrevention: SleepState
   /** This account's own model providers; the keys stay in the credential store. */
   customProviders?: Partial<Record<CustomProviderAgent, CustomProvider>>
-  /** This computer's custom ACP agent, as its owner set it. */
+  /** This computer's custom ACP agent, and whether its owner may set it from another device. */
   customAgent?: CustomAgent
+  customAgentRemote?: boolean
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProvider>
   claudeLogin: ReturnType<LocalAgentLogin['state']>
