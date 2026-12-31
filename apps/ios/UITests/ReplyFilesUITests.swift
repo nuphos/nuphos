@@ -50,13 +50,20 @@ final class ReplyFilesUITests: XCTestCase {
         }
     }
 
-    func testLargeMarkdownKeepsShare() throws {
-        let app = try launch(document: "large.md")
-        let file = app.buttons["Open large.md"]
+    func testLargeMarkdownOffersQuickLookAndShare() throws {
+        let app = try launch(document: "report-32769.md")
+        let file = app.buttons["Open report-32769.md"]
         XCTAssertTrue(file.waitForExistence(timeout: 20))
         file.tap()
         XCTAssertTrue(app.staticTexts["Preview unavailable"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Share"].firstMatch.exists)
+        app.buttons["Open"].firstMatch.tap()
+        let report = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Weekly report", "Weekly report")
+        ).firstMatch
+        XCTAssertTrue(report.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Share"].firstMatch.waitForExistence(timeout: 10))
+        shot("markdown-quicklook")
     }
 
     func testInvalidMarkdownKeepsShare() throws {
@@ -84,8 +91,9 @@ final class ReplyFilesUITests: XCTestCase {
             ["id": "f-\(name)", "fileName": name, "contentType": type, "status": "ready", "downloadUrl": link]
         }
         let sample = fixtures.appending(path: "reader-fixture.md")
-        if document == "large.md" {
-            try Data(repeating: 65, count: (1 << 20) - 1).write(to: sample)
+        if document == "report-32769.md" {
+            let line = "## Weekly report\n\nProject notes for the team.\n\n"
+            try Data(String(repeating: line, count: 800).utf8.prefix(32 * 1024 + 1)).write(to: sample)
             addTeardownBlock { try? FileManager.default.removeItem(at: sample) }
         } else if document != nil {
             try """

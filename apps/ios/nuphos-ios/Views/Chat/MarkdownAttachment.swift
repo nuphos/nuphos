@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 
 enum MarkdownAttachment {
@@ -36,6 +37,7 @@ struct MarkdownAttachmentSheet: View {
     @Environment(\.openURL) private var openURL
     @State private var attempt = 0
     @State private var local: URL?
+    @State private var preview: URL?
     @State private var text: String?
     @State private var failed = false
 
@@ -51,8 +53,12 @@ struct MarkdownAttachmentSheet: View {
                     }
                 } else if let local {
                     VStack(spacing: 16) {
-                        if text == nil { Text("Preview unavailable") }
-                        else { Text("This file is empty.") }
+                        if text == nil {
+                            Text("Preview unavailable")
+                            Button("Open") { preview = local }
+                        } else {
+                            Text("This file is empty.")
+                        }
                         ShareLink(item: local) { Label("Share", systemImage: "square.and.arrow.up") }
                     }
                 } else if failed {
@@ -77,6 +83,7 @@ struct MarkdownAttachmentSheet: View {
                 }
             }
         }
+        .quickLookPreview($preview)
         .task(id: attempt) {
             do {
                 let url = try await load()
