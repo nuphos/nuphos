@@ -38,7 +38,9 @@ const { enabled } = config.redis
 let queue: string[] = []
 let kept: string[] = []
 let failures: string[] = []
-const stored = new Set<string>()
+const stored: { messageId: string; role: string; index: number }[] = []
+const store = (messageId: string, role: string) =>
+  stored.push({ messageId, role, index: stored.length })
 let detached = false
 let overLimit = false
 let withdrawn: string[] = []
@@ -63,7 +65,12 @@ useSessionExecutionState({
 })
 useAgentDb({
   agentMessages: () => ({
-    findOne: async ({ messageId }: { messageId: string }) => (stored.has(messageId) ? {} : null),
+    findOne: async (query: { messageId?: string; role?: string; index?: { $gt: number } }) =>
+      stored.find((entry) =>
+        query.messageId
+          ? entry.messageId === query.messageId
+          : entry.role === query.role && entry.index > query.index!.$gt,
+      ) ?? null,
     find: () => ({ toArray: async () => [] }),
   }),
   getConversationBySessionId: async () => ({
@@ -75,11 +82,13 @@ useAgentDb({
   getConversationWithMessages: async () => ({ conversation: {}, messages: [] }) as never,
   conversationStoppedSince: async () => false,
   appendConversationMessages: (async (args: {
-    messages: { id: string; parts: { text: string; message?: string }[] }[]
+    messages: { id: string; role: string; parts: { text: string; message?: string }[] }[]
   }) => {
-    for (const entry of args.messages) stored.add(entry.id)
-    kept.push(...args.messages.map((entry) => entry.parts[0]!.text))
-    failures.push(...args.messages.flatMap((entry) => entry.parts[0]!.message ?? []))
+    const added = args.messages.filter((entry) => !stored.some((s) => s.messageId === entry.id))
+
+    for (const entry of added) store(entry.id, entry.role)
+    kept.push(...added.map((entry) => entry.parts[0]!.text))
+    failures.push(...added.flatMap((entry) => entry.parts[0]!.message ?? []))
   }) as never,
 })
 // Scripts get no reply; reads and removals do.
@@ -126,7 +135,7 @@ beforeEach(() => {
   queue = []
   kept = []
   failures = []
-  stored.clear()
+  stored.length = 0
   withdrawn = []
   unanswered = ''
   detached = false
@@ -251,6 +260,26 @@ describe('a failed write while putting messages back', () => {
     expect(failures).toEqual([
       'This request was not sent: This runtime was removed. Send it again.',
     ])
+  })
+
+  test.each([
+    ['only the failed turn', false, ['This request was not sent: Cannot connect. Send it again.']],
+    ['nothing', true, []],
+  ])('a stored MCP prompt whose host stays away gets %s', async (_what, recorded, said) => {
+    installTurnRunner({
+      hasActiveAgentRunForSession: async () => false,
+      claimAgentRunForSession: async () => () => {},
+      runAgentForTrigger: async ({ messages }) => {
+        store(messages.at(-1)!.id, 'user')
+        if (recorded) store('interrupted-reply', 'assistant')
+        throw new AppError(409, 'runtime_offline', 'Cannot connect.')
+      },
+    })
+    wait('a')
+    queue = [JSON.stringify({ ...JSON.parse(queue[0]!), offlineSince: new Date(0).toISOString() })]
+
+    await expect(startQueuedTurn('owner', 'lost-write')).rejects.toThrow('Cannot connect')
+    expect(failures).toEqual(said)
   })
 
   test('a thread turn the agent never received is said when it cannot wait again', async () => {

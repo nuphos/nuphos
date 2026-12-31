@@ -69,25 +69,32 @@ export async function keepUnsaid(
 
 /**
  * keepUnsaid for a message that stopped waiting: only an MCP prompt has no other record then.
- * One its conversation already stores, from the turn that failed or an earlier call, stays as is.
+ * One a reply already follows stays as is. One stored without a reply gets the failed turn only,
+ * since an append skips the messages already stored.
  */
 export async function keepUnrunAsks(
   data: Parameters<typeof keepUnsaid>[0],
   messages: readonly PendingUserMessage[],
   why: string,
 ): Promise<void> {
-  const unstored: PendingUserMessage[] = []
+  const at = { sessionId: data.targetSessionId, userId: data.userId }
+  const unanswered: PendingUserMessage[] = []
 
   for (const message of messages.filter((m) => m.source === 'mcp')) {
-    const stored = await agentMessages()
-      .findOne(
-        { sessionId: data.targetSessionId, userId: data.userId, messageId: message.id },
-        { projection: { _id: 1 } },
+    const replied = await agentMessages()
+      .findOne({ ...at, messageId: message.id }, { projection: { index: 1 } })
+      .then(
+        (stored) =>
+          stored &&
+          agentMessages().findOne(
+            { ...at, role: 'assistant', index: { $gt: stored.index } },
+            { projection: { _id: 1 } },
+          ),
       )
       // Better said twice than not at all.
       .catch(() => null)
 
-    if (!stored) unstored.push(message)
+    if (!replied) unanswered.push(message)
   }
-  await keepUnsaid(data, unstored, /[.!?]$/.test(why) ? why : `${why}.`)
+  await keepUnsaid(data, unanswered, /[.!?]$/.test(why) ? why : `${why}.`)
 }
