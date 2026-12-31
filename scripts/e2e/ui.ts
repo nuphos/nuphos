@@ -76,11 +76,15 @@ export async function pickInRow(page: Page, row: string, item: RegExp) {
   let pressed = false
 
   await until(`${row}'s runtime to take the key`, async () => {
-    // A menu that closed after the wait below gave up has no row left to press.
+    // A menu the pick already closed has no row left to press.
     if (pressed && !(await page.getByRole('menu').first().isVisible())) return true
     await trigger.press('ArrowRight', { timeout: 2_000 })
-    await (await runtime()).press('Enter', { timeout: 2_000 })
+    const choice = await runtime()
+
+    await choice.waitFor({ timeout: 2_000 })
+    // Set first: Enter can take the pick and its step still time out.
     pressed = true
+    await choice.press('Enter', { timeout: 2_000 })
     await page.getByRole('menu').first().waitFor({ state: 'hidden', timeout: 2_000 })
 
     return true
