@@ -119,6 +119,17 @@ async function renderHelpMenu() {
   }
 }
 
+async function openReader() {
+  const menu = await renderHelpMenu()
+
+  await act(async () => menu.item.click())
+  const reader = dom.document.querySelector('[role="dialog"]')
+
+  assert.ok(reader, 'the reader is open')
+
+  return { ...menu, text: reader.textContent }
+}
+
 test("the What's new list dates entries in the app's language", async () => {
   const menu = await renderHelpMenu()
 
@@ -130,15 +141,49 @@ test("the What's new list dates entries in the app's language", async () => {
 })
 
 test("the What's new reader dates its entry in the app's language", async () => {
-  const menu = await renderHelpMenu()
+  const menu = await openReader()
 
   try {
-    await act(async () => menu.item.click())
-    const reader = dom.document.querySelector('[role="dialog"]')
-
-    assert.ok(reader, 'the reader is open')
-    assert.match(reader.textContent, /8月12日/)
+    assert.match(menu.text, /8月12日/)
   } finally {
     await menu.unmount()
+  }
+})
+
+// Set here, so the result does not depend on the time zone of the machine running the tests.
+for (const timeZone of ['America/Los_Angeles', 'UTC', 'Asia/Taipei'])
+  test(`the What's new list and reader show the entry's own day in ${timeZone}`, async () => {
+    const original = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+    process.env.TZ = timeZone
+    try {
+      assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, timeZone)
+      const menu = await openReader()
+
+      try {
+        assert.equal(menu.item.querySelector('[data-hint]')?.textContent, '8月12日')
+        assert.match(menu.text, /8月12日/)
+      } finally {
+        await menu.unmount()
+      }
+    } finally {
+      process.env.TZ = original
+    }
+  })
+
+test("the What's new reader still dates an entry whose date has a time", async () => {
+  const { date } = entry
+
+  entry.date = '2026-08-12T12:00:00Z'
+  try {
+    const menu = await openReader()
+
+    try {
+      assert.match(menu.text, /8月12日/)
+    } finally {
+      await menu.unmount()
+    }
+  } finally {
+    entry.date = date
   }
 })

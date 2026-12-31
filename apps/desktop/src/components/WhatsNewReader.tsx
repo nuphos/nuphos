@@ -13,11 +13,12 @@ import type { ChangelogEntry } from '../types/team'
 const LOAD_TIMEOUT_MS = 12_000
 
 function formatDate(iso: string): string {
-  const ms = Date.parse(iso)
+  // A date alone parses as midnight UTC, which is the day before in the Americas.
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso)
 
-  return Number.isNaN(ms)
+  return Number.isNaN(date.getTime())
     ? iso
-    : new Date(ms).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+    : date.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
 }
 
 /**
