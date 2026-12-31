@@ -26,11 +26,7 @@ import {
   resumeBox,
 } from '../atlas/boxes.ts'
 import { deviceVaultTokens, setDeviceVaultToken } from '../atlas/device-vault-tokens.ts'
-import {
-  setDeviceAutoInstall,
-  setDeviceCustomAgent,
-  setDeviceMemoryProtection,
-} from '../atlas/computer-settings.ts'
+import { setDeviceAutoInstall, setDeviceMemoryProtection } from '../atlas/computer-settings.ts'
 import {
   askRuntimeSignIn,
   dropShareTrust,
@@ -47,7 +43,6 @@ import type { IpcMainInvokeEvent } from 'electron'
 import type {
   AgentDeviceListOptions,
   BoxAccess,
-  CustomAgentInput,
   LocalAgentProvider,
   LocalShareInput,
 } from '../../src/api/device-types.ts'
@@ -155,9 +150,6 @@ export const boxChannels = {
       agentProvider(provider),
       optionalString(label),
     ),
-  // That computer checks the program: only it knows what a path is there.
-  'box:setCustomAgent': (_e: unknown, deviceId: unknown, teamId: unknown, agent: unknown) =>
-    setDeviceCustomAgent(string(deviceId), string(teamId), agent as CustomAgentInput),
   'box:removeAgent': (
     _e: unknown,
     deviceId: unknown,

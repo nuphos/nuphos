@@ -29,7 +29,6 @@ import { cliAutoUpdate } from './cli-auto-update.ts'
 import { cliBrowser } from './cli-browser.ts'
 import { readCliCache, writeCliCache } from './cli-cache.ts'
 import { findBrowser } from './cli-chromium.ts'
-import { cliCustomAgent } from './cli-custom-agent.ts'
 import {
   cliSessionToken,
   formatRuntimeSummary,
@@ -42,7 +41,6 @@ import { cliTeamKeys } from './cli-team-keys.ts'
 import { readBundle } from './config.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
-import { withCustomAgentLaunch, withCustomAgentStatus } from './custom-agent.ts'
 import { enableDesktopPool, watchDesktops } from './desktop-pool.ts'
 import { deviceCredentialFor, exitRevoked, ownsMachine, tunnelUrlFor } from './device-credential.ts'
 import { envProxy } from './env-proxy.ts'
@@ -114,9 +112,9 @@ const currentToken = () => cliSessionToken(readCliConfig(), launch)
 
 setTokenSource(() => Promise.resolve(currentToken())) // API calls go out with the session.
 // e2e stands a fake Mac screen host in here (scripts/e2e/fake-mac-screen-host.mjs), on any computer.
-const screenPlatform = process.env.NUPHOS_E2E_MAC_SCREEN_HOST ? 'darwin' : process.platform
+const e2eMacScreenHost = process.env.NUPHOS_E2E_MAC_SCREEN_HOST
 // A Linux computer with Xvnc, XFCE and open-computer-use gives its sessions one desktop (see desktop-session.mjs).
-const desktopPool = screenPlatform === 'darwin' ? null : enableDesktopPool(bundleRoot, dataDir)
+const desktopPool = e2eMacScreenHost ? null : enableDesktopPool(bundleRoot, dataDir)
 const desktopWrapper = path.join(bundleRoot, 'desktop-session.mjs')
 
 if (desktopPool) console.log('Sessions share this computer’s desktop.')
@@ -156,7 +154,7 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   nodeExecPath: process.execPath,
   backendUrl: apiUrl(),
   ...agentHostDeps(deviceCredential),
-  probeCli: withCustomAgentStatus(probeAgentCli),
+  probeCli: probeAgentCli,
   readUsage: readAgentUsage,
   readCliCache: (userId) => readCliCache(dataDir, userId),
   writeCliCache: (userId, cli) => writeCliCache(dataDir, userId, cli),
@@ -172,11 +170,10 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
       allowLocalExec: true,
     })
   },
-  createProcess: () => withCustomAgentLaunch(new OpenabProcess()),
+  createProcess: () => new OpenabProcess(),
   probeModels: bundledModelProbe(bundle),
   createTunnel: withE2eStagedUpdate(stop, (runtime, runtimeStatus, onChange, runtimeInstances) => {
-    const custom = customAgent.wrap(runtimeStatus, runtimeInstances)
-    const [agentStatus, agentInstances] = agentUpdates.wrap(...custom)
+    const [agentStatus, agentInstances] = agentUpdates.wrap(runtimeStatus, runtimeInstances)
     const [autoStatus, autoInstances] = autoUpdate.wrap(agentStatus, agentInstances)
     const [status, instances] = memoryGuard.wrap(runtime, runtimeStatus, autoStatus, autoInstances)
 
@@ -234,7 +231,11 @@ const sendStatus = () => tunnel?.sendStatus()
 // A desktop appearing or going changes the status; the pool directory says when.
 if (desktopPool) watchDesktops(desktopPool, sendStatus)
 // A Mac, or Linux on X11 with no desktop pool, shows its own screen (mac-screen.ts).
-const macScreen = enableMacScreen(dataDir, sendStatus, screenPlatform)
+const macScreen = enableMacScreen(
+  dataDir,
+  sendStatus,
+  e2eMacScreenHost ? 'darwin' : process.platform,
+)
 const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
 // A desktop pool's screens go over WebRTC once rtc-host has OpenH264 (rtc-host.ts).
 const poolPeers = desktopPool
@@ -242,7 +243,6 @@ const poolPeers = desktopPool
   : () => undefined
 // Keeps this computer's Nuphos and agent CLIs current when idle, and updates a CLI on request.
 const agentUpdates = npmAgentUpdate(deps.userEnv, () => controller, sendStatus)
-const customAgent = cliCustomAgent(dataDir, () => controller, sendStatus)
 const autoUpdate = cliAutoUpdate(apiUrl, sendStatus, agentUpdates.updateOutdated)
 const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, { log })
 
