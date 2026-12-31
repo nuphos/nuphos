@@ -43,9 +43,10 @@ const NETWORK: [&str; 11] = [
 /// The agents' own model provider, set where `nuphos agent` is run: the variables Claude Code,
 /// Codex and Antigravity read, which the host passes on to them. The same list as
 /// host-provider.ts in the desktop app; the service's files are 0600, as they may hold these keys.
-const PROVIDER: [&str; 30] = [
+const PROVIDER: [&str; 31] = [
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
     "ANTHROPIC_BASE_URL",
     "ANTHROPIC_MODEL",
     "ANTHROPIC_DEFAULT_OPUS_MODEL",

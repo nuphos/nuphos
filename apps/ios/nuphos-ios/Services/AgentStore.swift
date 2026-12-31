@@ -656,6 +656,8 @@ final class AgentStore {
     private(set) var boxAvailable = false
     /// The team's devices have loaded at least once.
     private(set) var agentDevicesLoaded = false
+    /// Successful device reads, so a page can tell one made since it opened from the list kept before.
+    private(set) var agentDevicesReads = 0
 
     /// `metrics`: asks every online host to sample, which only a meters view needs.
     func loadAgentDevices(metrics: Bool = true) async {
@@ -671,6 +673,7 @@ final class AgentStore {
             canCreateBox = NewBox.offered(boxAvailable: result.boxAvailable, canCreateBox: result.canCreateBox)
             boxAvailable = result.boxAvailable == true
             agentDevicesLoaded = true
+            agentDevicesReads += 1
         } catch {
             guard !Task.isCancelled, selectedTeam?.id == team.id else { return }
             agentDevicesError = true

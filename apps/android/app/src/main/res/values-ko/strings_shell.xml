@@ -172,5 +172,6 @@
     <string name="shell_two_factor_recovery_body">2단계 인증을 켤 때 저장한 복구 코드 중 하나를 입력하세요.</string>
     <string name="shell_step_up_title">본인 확인</string>
     <string name="shell_step_up_body">계속하려면 인증 앱의 코드를 입력하세요.</string>
+    <string name="shell_step_up_email_body">이 작업에는 최근 로그인이 필요합니다. %1$s(으)로 전송된 6자리 코드를 입력하세요.</string>
     <string name="shell_step_up_continue">계속</string>
 </resources>

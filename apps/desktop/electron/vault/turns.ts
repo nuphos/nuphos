@@ -20,7 +20,7 @@ import type { Rpc } from './turn-frames.ts'
 
 export type Keys = (teamId: string, version?: number) => Promise<Map<number, Buffer>>
 /** A turn's conversation and key, with the conversation above it when the session is a Task's. */
-type Bound = {
+export type Bound = {
   teamId: string
   conversationId: string
   version: number
@@ -105,7 +105,7 @@ export function sealingTurns<A extends unknown[]>(
   keys: Keys,
   connect: (...args: A) => SocketLike | null,
 ) {
-  const turns: Turns = { bound: new Map(), steers: new Map(), tools: toolsEndpoint() }
+  const turns: Turns = { bound: new Map(), steers: new Map(), tools: toolsEndpoint(keys) }
 
   return (...args: A) => {
     const runtime = connect(...args)

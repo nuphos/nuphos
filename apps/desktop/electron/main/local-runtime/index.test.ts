@@ -26,6 +26,7 @@ const boundaries: Record<string, Record<string, unknown>> = {
       isPackaged: false,
     },
     BrowserWindow: {},
+    Notification: {},
     powerMonitor: {},
     shell: {},
   },
@@ -93,6 +94,9 @@ const boundaries: Record<string, Record<string, unknown>> = {
     LocalRuntimeController: class {
       constructor(value: LocalRuntimeControllerDeps) {
         deps = value
+      }
+      state() {
+        return { userId: 'u1' }
       }
     },
   },

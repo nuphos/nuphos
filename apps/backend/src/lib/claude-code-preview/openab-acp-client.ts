@@ -281,6 +281,8 @@ export class OpenAbAcpClient extends OpenAbAcpLifecycle {
     this.disconnected = true
     if (this.retireTimer) clearTimeout(this.retireTimer)
     this.retireTimer = undefined
+    // A runtime that drops on a prompt never admitted would be woken for it again, forever.
+    if ([...this.pending.values()].some((call) => call.accepted === false)) this.retire()
     for (const pending of this.pending.values()) {
       clearTimeout(pending.timer)
       pending.reject(new OpenAbConnectionLostError(event?.reason, pending.accepted === true))

@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+import { isEnvelope } from '@/lib/identity/encryption'
+import { plaintextRefused } from '@/lib/team-encryption'
+
 import { withLabel } from './labeling'
 import { createLocalExecTool } from './local-tools'
 
@@ -45,7 +48,9 @@ export function createLocalTerminalTool(devices: LocalExecDevice[], turn: LocalE
         device?: string
       }) => {
         const { device, ...request } = input
+        const unsealed = await plaintextRefused(turn.teamId, request.data || undefined, request.cwd)
 
+        if (unsealed) return { error: unsealed }
         if (request.data !== undefined) request.data = submitted(request.data)
         const result = await exec.execute({
           label: 'Desktop terminal',
@@ -56,14 +61,17 @@ export function createLocalTerminalTool(devices: LocalExecDevice[], turn: LocalE
         if ('error' in result) return result
         if (result.exitCode !== 0) return { error: result.stderr }
 
-        return JSON.parse(result.stdout) as unknown
+        return isEnvelope(result.stdout)
+          ? { result: result.stdout }
+          : (JSON.parse(result.stdout) as unknown)
       },
     },
     {
       action: z.enum(['list', 'open', 'read', 'write', 'interrupt']),
       terminalId: z.string().min(1).max(200).optional(),
-      data: z.string().max(65536).optional(),
-      cwd: z.string().min(1).max(4096).optional(),
+      // 65536 and 4096 characters of any script, sealed.
+      data: z.string().max(265_000).optional(),
+      cwd: z.string().min(1).max(17_000).optional(),
       device: z.string().optional(),
     },
   )
