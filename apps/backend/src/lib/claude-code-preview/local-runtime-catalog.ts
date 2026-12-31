@@ -157,12 +157,7 @@ export async function listOwnLocalRuntimes(
           agent.signedIn === true,
       )
       const idOf = ({ provider, instanceId }: RegisteredAgent) =>
-        localRuntimeId({
-          userId: device.userId,
-          deviceId: device.deviceId,
-          provider,
-          instanceId,
-        })
+        localRuntimeId({ userId: device.userId, deviceId: device.deviceId, provider, instanceId })
       const refused = await deps.signInRefused(running.map(idOf))
 
       return Promise.all(
