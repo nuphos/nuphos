@@ -1,10 +1,11 @@
-import { reportRefusedSignIn } from '@/lib/agent/devices/agent-registry-store'
-import { db } from '@/lib/db'
-import { logError } from '@/lib/observability'
-
 import { isRuntimeAuthRequired, isSignInRefused } from './openab-acp-errors'
 
 import type { Collection } from 'mongodb'
+
+import { db } from '@/lib/db'
+import { logError } from '@/lib/observability'
+
+
 
 /**
  * An agent whose provider refused its sign-in on its last turn. Its computer may still
@@ -40,14 +41,21 @@ async function quietly<T>(runtimeId: string, work: () => Promise<T>, fallback: T
 export const forgetAuthRefusal = (runtimeId: string) =>
   quietly(runtimeId, () => refusals().deleteMany({ runtimeId }), undefined)
 
-async function noteRefusal(teamId: string, runtimeId: string, signedOut: boolean) {
+type ReportSignedOut = (runtimeId: string) => Promise<void>
+
+async function noteRefusal(
+  teamId: string,
+  runtimeId: string,
+  signedOut: boolean,
+  report: ReportSignedOut | undefined,
+) {
   const before = await refusals().findOneAndUpdate(
     { teamId, runtimeId },
     { $set: { at: new Date(), signedOut } },
     { upsert: true, returnDocument: 'before' },
   )
 
-  if (signedOut && !before?.signedOut) await reportRefusedSignIn(runtimeId)
+  if (signedOut && !before?.signedOut) await report?.(runtimeId)
 }
 
 /**
@@ -59,12 +67,13 @@ export async function noteTurnSignIn<T extends { stopReason: string; unsent?: tr
   teamId: string,
   runtimeId: string | undefined,
   turn: Promise<T>,
+  report?: ReportSignedOut,
 ): Promise<T> {
   const result = await turn.catch(async (error: unknown) => {
     if (runtimeId && isRuntimeAuthRequired(error))
       await quietly(
         runtimeId,
-        () => noteRefusal(teamId, runtimeId, isSignInRefused(error)),
+        () => noteRefusal(teamId, runtimeId, isSignInRefused(error), report),
         undefined,
       )
     throw error
