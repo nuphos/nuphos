@@ -156,6 +156,15 @@ describe('redactSecrets', () => {
     expect(redacted).toContain('[REDACTED:pem-private-key]')
   })
 
+  test.each([17_000, 60_000])('redacts a private key block of %i characters', async (length) => {
+    const lines = `${'Zx9Qa7Lm'.repeat(8)}\n`.repeat(Math.ceil(length / 65))
+    const label = 'PGP PRIVATE KEY BLOCK'
+    const text = `key: -----BEGIN ${label}-----\n\n${lines}=njUN\n-----END ${label}----- end`
+
+    expect(await redactTokenShapes(text)).toBe('key: [REDACTED:pem-private-key] end')
+    expect(redactTokenShapesSync(text)).toBe('key: [REDACTED:pem-private-key] end')
+  })
+
   test('Authorization: Bearer headers', async () => {
     const { redacted } = await redactSecrets(
       'curl -H "Authorization: Bearer sk_live_a1B2c3D4e5F6g7H8"',
