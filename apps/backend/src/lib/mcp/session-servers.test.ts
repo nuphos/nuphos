@@ -185,6 +185,19 @@ describe('assembleConversationMcpServers', () => {
     expect(built.notices.join('\n')).toContain('not added')
     expect(built.notices.join('\n')).not.toContain(SECRET)
   })
+
+  test('matches uppercase selectedIds', async () => {
+    const chosen = stored({ _id: new ObjectId(), name: 'Edge' })
+    const built = await assembleConversationMcpServers({
+      staticHeadersAllowed: true,
+      selectedIds: [chosen._id.toHexString().toUpperCase()],
+      servers: [chosen],
+      checkEgress: open,
+    })
+
+    expect(built.servers.map((server) => server.name)).toEqual(['Edge'])
+    expect(built.notices).toEqual([])
+  })
 })
 
 describe('selectedConversationMcpServers', () => {
