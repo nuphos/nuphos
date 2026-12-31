@@ -120,6 +120,7 @@ test('Escape that ends an IME composition keeps the design name open, and the ne
   const nothing = () => undefined
   const { container, escape, type, unmount } = await mount(
     createElement(Toolbar, {
+      canEdit: true,
       name: 'Onboarding',
       onRename: (name: string) => saved.push(name),
       pages: [],
