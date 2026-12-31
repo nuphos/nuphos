@@ -1,6 +1,7 @@
 // #9467: a turn that makes the backend forget the session still says why after a reload.
 import { rmSync, writeFileSync } from 'node:fs'
 
+import { agentEvents } from './agent-log.ts'
 import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { send } from './ui.ts'
@@ -26,16 +27,19 @@ export const forgottenSessionScenarios: Scenario[] = [
       const forgetting = `${stack.acpLog}.session-forgotten`
       const banner = page.getByText(BANNER)
 
+      const finished = (marker: string) =>
+        agentEvents(stack).filter((event) => event === `finish ${marker}`).length
+      const introductions = finished('E2E_DELIVERY:missing')
+
       await page.getByRole('tab', { name: /^Bots/ }).click()
       await page.getByRole('button', { name: 'New', exact: true }).click()
       await page.getByRole('menuitem', { name: 'New Bot', exact: true }).click()
       await page.getByRole('textbox', { name: 'Bot name' }).fill(BOT)
       await page.getByRole('button', { name: 'Create', exact: true }).click()
-      await page
-        .getByText(/ACK E2E_DELIVERY:missing/)
-        .filter({ visible: true })
-        .first()
-        .waitFor()
+      await until(
+        'the new Bot to introduce itself',
+        async () => finished('E2E_DELIVERY:missing') > introductions,
+      )
 
       writeFileSync(forgetting, '')
       try {
@@ -61,11 +65,10 @@ export const forgottenSessionScenarios: Scenario[] = [
         rmSync(forgetting, { force: true })
       }
       await send(page, 'Once more E2E_DELIVERY:session-found')
-      await page
-        .getByText(/ACK E2E_DELIVERY:session-found/)
-        .filter({ visible: true })
-        .first()
-        .waitFor()
+      await until(
+        'the next message to be answered',
+        async () => finished('E2E_DELIVERY:session-found') > 0,
+      )
       await banner.waitFor({ state: 'hidden' })
       await page.screenshot({ path: `${artifacts}/forgotten-session-recovered.png` })
     },
