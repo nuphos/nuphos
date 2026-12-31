@@ -33,7 +33,7 @@ const proxy = createServer((client) => {
   client.on('data', (data) => {
     if (cutting) return
     cutting = cutAfter !== null
-    server.write(cutAfter === null ? data : data.subarray(0, cutAfter))
+    server.write(cutAfter === null ? data : Buffer.from(data).subarray(0, cutAfter))
     cutAfter = null
   })
   server.on('data', (data) => {
