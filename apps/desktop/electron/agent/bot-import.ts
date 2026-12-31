@@ -14,6 +14,7 @@ import { starterInstructions } from './starter-instructions.ts'
 import type {
   BotImportPreview,
   BotImportSelection,
+  BotImportSource,
   BotImportStart,
   BotImportTarget,
   StarterBotOptions,
@@ -147,9 +148,11 @@ export function getBotImportStatus(target: BotImportTarget, id: string) {
   )
 }
 
-export async function saveGrokExportSkill() {
+export async function saveBotExportSkill(source: BotImportSource) {
+  const [app, path] =
+    source === 'orca' ? ['Orca', 'orca-export-skill'] : ['Grok Bot', 'export-skill']
   const account = await agentAccount()
-  const response = await fetch(`${account.api}/agent/bot-imports/export-skill`, {
+  const response = await fetch(`${account.api}/agent/bot-imports/${path}`, {
     headers: { authorization: `Bearer ${account.token}` },
     signal: accountSignal(account, 30_000),
   })
@@ -158,7 +161,7 @@ export async function saveGrokExportSkill() {
   if (!response.ok) throw new Error('Could not load export instructions')
   const text = await response.text()
   const selected = await dialog.showSaveDialog({
-    title: 'Save Grok Bot export skill',
+    title: `Save ${app} export skill`,
     defaultPath: 'SKILL.md',
     filters: [{ name: 'Markdown', extensions: ['md'] }],
   })

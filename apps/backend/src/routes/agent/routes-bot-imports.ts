@@ -93,14 +93,20 @@ async function ownerOf(
   return { userId, teamId, runtimeId, agentRuntime }
 }
 
-botImportRoutes.handle('agent.botImports.exportSkill.list', async (c) => {
-  const content = await readFile(
-    join(getBuiltinSkillsDirectory(), 'grok-bot-export', 'SKILL.md'),
-    'utf8',
-  )
+async function exportSkill(c: Context<{ Variables: AuthVariables }>, skill: string) {
+  const content = await readFile(join(getBuiltinSkillsDirectory(), skill, 'SKILL.md'), 'utf8')
 
   return c.text(content, 200, { 'content-disposition': 'attachment; filename="SKILL.md"' })
-})
+}
+
+botImportRoutes.handle('agent.botImports.exportSkill.list', (c) =>
+  exportSkill(c, 'grok-bot-export'),
+)
+
+// Its own path: an older server answers 404 here, where a query it ignores would hand out Grok's.
+botImportRoutes.handle('agent.botImports.orcaExportSkill.list', (c) =>
+  exportSkill(c, 'orca-bot-export'),
+)
 
 botImportRoutes.handle('agent.botImports.preview.create', (c) =>
   withBotImportAdmission(async () => {
