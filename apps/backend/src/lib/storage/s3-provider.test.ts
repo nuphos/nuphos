@@ -61,3 +61,40 @@ test('presigned URLs use the public endpoint when one is set', async () => {
     config.fileTransfer.s3 = original
   }
 })
+
+test.each([502, 503])(
+  'a head request rides out a short run of %d responses',
+  async (status) => {
+    const original = config.fileTransfer.s3
+    let failures = 4
+    const server = Bun.serve({
+      port: 0,
+      fetch: () =>
+        failures-- > 0
+          ? new Response(null, { status })
+          : new Response(null, { headers: { 'content-length': '0' } }),
+    })
+
+    config.fileTransfer.s3 = {
+      bucket: 'test-transfers',
+      region: 'us-east-1',
+      accessKeyId: 'test',
+      secretAccessKey: 'test-secret',
+      endpoint: `http://127.0.0.1:${String(server.port)}`,
+      publicEndpoint: undefined,
+    }
+    try {
+      const head = await S3StorageProvider.fromConfig().headObject({
+        bucket: 'test-transfers',
+        region: 'us-east-1',
+        key: 'object',
+      })
+
+      expect(head?.size).toBe(0)
+    } finally {
+      config.fileTransfer.s3 = original
+      await server.stop(true)
+    }
+  },
+  20_000,
+)
