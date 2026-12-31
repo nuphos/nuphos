@@ -38,6 +38,8 @@ export type NuphosUserDoc = {
   mfaFailures?: { count: number; since: Date }
   /** A passkey ceremony's challenge for this account (mfa-passkeys.ts). */
   passkeyChallenge?: { value: string; createdAt: Date }
+  /** When every connected app was last signed out; approvals up to then stay refused. */
+  mcpDisconnectedAt?: Date
   createdAt: Date
   updatedAt: Date
   deletedAt?: Date
