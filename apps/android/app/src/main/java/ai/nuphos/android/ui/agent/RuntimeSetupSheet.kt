@@ -484,6 +484,11 @@ private fun ApiKeySignIn(store: RuntimeSetupStore, provider: String, attempt: Ru
     var key by remember(provider) { mutableStateOf("") }
     val claude = provider == "claude-code"
     val sent = attempt?.pending == true && attempt.codeSubmitted
+    // Reading it failed, so nothing follows on its own and it cannot be cancelled: only another read goes on.
+    if (sent && !store.state.busy && !store.state.loginReconciled) {
+        NuphosFilledButton(onClick = store::retryLogin, modifier = Modifier.fillMaxWidth().testTag("runtime-key-retry")) { Text(stringResource(R.string.try_again)) }
+        return
+    }
     if (sent || store.answerQueued) {
         var slow by remember { mutableStateOf(false) }
         LaunchedEffect(sent) { if (sent) { kotlinx.coroutines.delay(60_000); slow = true } }

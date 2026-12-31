@@ -33,7 +33,7 @@ class AddRuntimeFixtureDeviceTest {
     private var saved: CustomProvider? = null
     private var check = CustomProviderCheck("gateway.example.com", true, 212, null, 2, 2)
     private var refuse: String? = null
-    private var held = false
+    private var held = false; @Volatile private var offline = false
     private val saving = kotlinx.coroutines.CompletableDeferred<Unit>()
     private var finished = false; private var cancels = 0
     private var runtime = AgentRuntime("local", "claude-code", "Claude Code on Studio", "active", "local", signedIn = false,
@@ -44,7 +44,7 @@ class AddRuntimeFixtureDeviceTest {
     private val transport = object : RuntimeTransport {
         override suspend fun catalog() = listOf(runtime)
         override suspend fun start(runtimeId: String) = login
-        override suspend fun login(runtimeId: String) = login
+        override suspend fun login(runtimeId: String) = if (offline) throw java.io.IOException() else login
         override suspend fun cancel(runtimeId: String, attemptId: String) { cancels++ }
         override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin {
             answers += code
@@ -113,6 +113,15 @@ class AddRuntimeFixtureDeviceTest {
         open(runtime); wait("runtime-use-key"); tap("runtime-use-key"); compose.onNodeWithTag("runtime-key").performTextInput(key); tap("runtime-key-sign-in")
         wait("runtime-key-cancel"); compose.waitUntil(5_000) { login.codeSubmitted }; compose.waitForIdle(); tap("runtime-key-cancel")
         wait("runtime-key"); assertEquals(1, cancels)
+    }
+    @Test fun aSentKeyCanBeReadAgainAfterTheConnectionDrops() {
+        held = true
+        open(runtime); wait("runtime-use-key"); tap("runtime-use-key"); compose.onNodeWithTag("runtime-key").performTextInput(key); tap("runtime-key-sign-in")
+        wait("runtime-key-cancel"); offline = true
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-key-retry").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("runtime-key-cancel").assertDoesNotExist()
+        offline = false; login = login.copy(state = "connected"); tap("runtime-key-retry")
+        waitText(text(R.string.agent_signin_connected)); assertEquals(listOf(key), answers)
     }
     /** Drags the sheet by its header, then taps outside it, then presses back. */
     private fun tryToLeave() {

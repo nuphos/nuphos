@@ -86,6 +86,16 @@ class RuntimeSetupStoreTest {
         assertEquals(2, api.starts); assertEquals("sk-" + "b".repeat(24), api.answers.last()); assertEquals("connected", store.state.attempt?.state)
         store.close()
     }
+    @Test fun aSentKeyIsReadAgainAfterTwoFailedReads() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api); store.setForeground(true)
+        api.login = waiting; api.answered += waiting.copy(codeSubmitted = true)
+        store.signInWithKey(openAiKey); runCurrent(); assertTrue(store.state.attempt!!.codeSubmitted)
+        api.login = waiting.copy(state = "connected"); api.readError = IOException(); val reads = api.logins; advanceUntilIdle()
+        assertEquals("The poll and one more read", reads + 2, api.logins); assertFalse(store.state.loginReconciled); assertTrue(store.state.attempt!!.pending)
+        api.readError = null; store.retryLogin(); advanceUntilIdle()
+        assertEquals("connected", store.state.attempt?.state); assertEquals(1, api.starts); assertEquals(1, api.answers.size)
+        store.close()
+    }
     @Test fun aKeyStillQueuedWhenItsSignInExpiresIsForgotten() = runTest {
         val api = fixture(); val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
         val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { testScheduler.currentTime })
