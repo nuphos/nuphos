@@ -435,8 +435,8 @@ test('OpenCode asks before the tools of the MCP servers a session opens with', a
 })
 
 // Records what reached the agent, and in which process.
-const recordingAgent = (log) =>
-  FAKE_AGENT.replace(
+const recordingAgent = (log, agent = FAKE_AGENT) =>
+  agent.replace(
     'if (m.id === undefined) return',
     `require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([process.pid, m.method]) + String.fromCharCode(10))
   if (m.id === undefined) return`,
@@ -4022,20 +4022,43 @@ test('an empty model list does not count as the chosen model being gone', async 
   })
 })
 
-test('a chosen model listed again is put back, and until then stays the reported one', async () => {
+test('a chosen model listed again still needs a pick before the prompt runs on it', async () => {
   // Resumed while the list is still loading, so prompts reach the agent and can change it.
   await resumedWith('late/model', goneModelAgent({ offered: [] }), async (at) => {
-    const current = () =>
-      at.notifications.findLast((n) => n.params?.update?.configOptions).params.update
-        .configOptions[0].currentValue
-    await at.say('list ds/flash')
-    assert.equal(current(), 'late/model')
+    await at.say('list ds/flash,late/model')
     assert.match((await at.say('hi')).error.message, /late\/model is not available/)
+    await at.pick('model', 'late/model')
+    assert.equal((await at.say('hi')).result.ranOn, 'late/model')
   })
+})
+
+test('every prompt queued behind a refused one is answered', async () => {
   await resumedWith('late/model', goneModelAgent({ offered: [] }), async ({ say }) => {
-    await say('list ds/flash,late/model')
-    assert.equal((await say('hi')).result.ranOn, 'late/model')
+    const [first, ...queued] = await Promise.all(['list ds/flash', 'two', 'three'].map(say))
+    assert.equal(first.result.stopReason, 'end_turn')
+    for (const reply of queued) assert.match(reply.error.message, /late\/model is not available/)
   })
+})
+
+test('OpenCode keeps refusing a gone model after the folder’s settings are allowed', async () => {
+  await openProject(
+    async ({ call, folder, prompt, card, answer, calls }) => {
+      await call('session/load', {
+        ...session('Be Nuphos.'),
+        sessionId: 's1',
+        cwd: folder,
+        _meta: {
+          ...session('Be Nuphos.')._meta,
+          'ai.nuphos/runtimeDefaults': { model: 'gone/model' },
+        },
+      })
+      const running = prompt()
+      answer(await card(1), 'once')
+      assert.match((await running).error.message, /gone\/model is not available/)
+      assert.equal(calls().filter(([, method]) => method === 'session/prompt').length, 0)
+    },
+    (log) => recordingAgent(log, goneModelAgent()),
+  )
 })
 
 test('a refused pick of the gone model releases it, as the backend drops that pick', async () => {

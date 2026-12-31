@@ -938,33 +938,28 @@ export function runShim({
   const sessionDirectories = new Map()
   // Each session's model, as its settings last reported it.
   const models = new Map()
-  // The chosen model of each session resumed on another one because it was not offered, with
-  // the models last offered. Until it returns or the person picks again, it stays the reported
-  // choice, so the agent's default is never recorded over it.
+  // The chosen model of each session resumed on another one because it was not offered. Until
+  // the person picks again, it stays the reported choice, so the agent's default is never
+  // recorded over it.
   const heldModels = new Map()
-  const offers = (held) => held.offered.some((choice) => choice.value === held.value)
   // An empty list says nothing: the agent may still be loading it.
-  const modelGone = (held) => !!held?.offered.length && !offers(held)
-  // What the session reports for what the agent says, putting the chosen model back once listed.
+  const modelGone = (held) => !!held?.listed
+  // What the session reports for what the agent says. Give it only the agent's own options.
   const heldView = (sessionId, configOptions) => {
     const held = heldModels.get(sessionId)
     const model = configOptions?.find(isModel)
     if (!held || !model) return configOptions
-    if (model.options?.length) held.offered = model.options
-    const back = offers(held)
-    if (back) {
+    if (model.currentValue === held.value) {
       heldModels.delete(sessionId)
-      if (model.currentValue !== held.value)
-        void request('session/set_config_option', {
-          sessionId,
-          configId: model.id,
-          value: held.value,
-        }).catch(() => heldModels.set(sessionId, { ...held, offered: [] }))
+      return configOptions
     }
-    const listed = back ? [] : [{ value: held.value, name: held.value }]
+    held.listed ||= !!model.options?.length
+    const missing = model.options?.some((choice) => choice.value === held.value)
+      ? []
+      : [{ value: held.value, name: held.value }]
     return configOptions.map((option) =>
       option === model
-        ? { ...option, currentValue: held.value, options: [...(option.options ?? []), ...listed] }
+        ? { ...option, currentValue: held.value, options: [...(option.options ?? []), ...missing] }
         : option,
     )
   }
@@ -1792,7 +1787,7 @@ export function runShim({
         model.currentValue !== picked &&
         !model.options?.some((choice) => choice.value === picked)
       )
-        heldModels.set(sessionId, { value: picked, offered: model.options ?? [] })
+        heldModels.set(sessionId, { value: picked })
       if (opened && !picked)
         spec.unchosenModel(agentHome(runtimeEnv), sessionId, currentModel(result?.configOptions))
       if (opened)
@@ -1880,8 +1875,8 @@ export function runShim({
         value,
       }))
       releaseModel(sessionId, { configId, value }, { result: { configOptions } })
+      configOptions = heldView(sessionId, configOptions)
     }
-    configOptions = heldView(sessionId, configOptions)
     rememberModel(sessionId, configOptions)
     // The folder's settings can change what there is to choose from.
     if (configOptions)
@@ -1892,8 +1887,6 @@ export function runShim({
       })
   }
   const runWaiting = (sessionId, session) => {
-    // Each is refused: queued behind a refusal, the others would never be answered.
-    if (modelGone(heldModels.get(sessionId))) return session.prompts.splice(0).forEach(sendPrompt)
     const [first, ...rest] = session.prompts.splice(0)
     if (rest.length) queued.set(sessionId, rest)
     sendPrompt(first)
@@ -2104,7 +2097,7 @@ export function runShim({
     if (modelGone(held)) {
       // A folder approval may have left the session active.
       write(sessionState(sessionId, 'idle'))
-      return write({
+      write({
         jsonrpc: '2.0',
         id: message.id,
         error: {
@@ -2112,6 +2105,9 @@ export function runShim({
           message: `The model ${held.value} is not available on this computer, so the message was not sent. Choose another model, or make this one available again and restart the runtime.`,
         },
       })
+      // A refused prompt never finishes, so it sends the one queued behind it itself.
+      const next = queued.get(sessionId)?.shift()
+      return next && sendPrompt(next)
     }
     failedPrompts.delete(sessionId)
     prompts.set(message.id, sessionId)
