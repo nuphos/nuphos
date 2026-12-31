@@ -32690,6 +32690,58 @@
         }
       }
     },
+    "Incorrect or expired code. Request a new code if needed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código incorrecto o caducado. Solicita uno nuevo si es necesario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code incorrect ou expiré. Demandez un nouveau code si nécessaire."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kode salah atau kedaluwarsa. Minta kode baru jika perlu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードが正しくないか、有効期限が切れています。必要に応じて新しいコードをリクエストしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드가 올바르지 않거나 만료되었습니다. 필요하면 새 코드를 요청하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รหัสไม่ถูกต้องหรือหมดอายุ ขอรหัสใหม่หากจำเป็น"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "验证码不正确或已过期。如有需要，请重新获取验证码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "驗證碼不正確或已過期。如有需要，請重新取得驗證碼。"
+          }
+        }
+      }
+    },
     "InstaBox" : {
       "shouldTranslate" : false
     },
