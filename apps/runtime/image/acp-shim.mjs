@@ -1150,9 +1150,13 @@ export function runShim({
   // The last error OpenCode logged. OpenCode 1.x answers a failed session call with only
   // "OpenCode service failure", and the cause is in its log.
   let logged
-  const readAgentLog = (stream) =>
-    createInterface({ input: stream }).on('line', (line) => {
-      if (!/^timestamp=\S+ level=/u.test(line)) return void process.stderr.write(`${line}\n`)
+  const readAgentLog = (child) =>
+    createInterface({ input: child.stderr }).on('line', (line) => {
+      if (!/^timestamp=\S+ level=/u.test(line)) {
+        // Only known causes are reported when it exits while starting.
+        if (line.includes('database is locked')) child.cause = 'database is locked'
+        return void process.stderr.write(`${line}\n`)
+      }
       // It prints its whole log for this; only the extracted cause is passed on.
       const cause = openCodeLoggedCause(line)
       if (!cause) return
@@ -1200,7 +1204,7 @@ export function runShim({
       warm,
       folder,
     )
-    if (child.stderr) readAgentLog(child.stderr)
+    if (child.stderr) readAgentLog(child)
     handoff = warm ? child.stdio[3] : undefined
     agent = child
     agentEnvironment = env
@@ -1221,8 +1225,23 @@ export function runShim({
         return
       }
       spec.unsent?.().forEach(fromAgent)
-      // Exiting drops what the output pipe has not taken yet.
-      if (!signal) return void output.write('', () => onExit(code ?? 1))
+      // After the lines its stderr still holds. Exiting drops what the output pipe has not taken
+      // yet, and a request that waited on the initialize is answered once its promise settles.
+      if (!signal)
+        return void setImmediate(() => {
+          // Nothing else answers the initialize of an agent that never started. A client that
+          // closed its input is stopping the agent and waits for nothing.
+          if (pendingInitialize && !input.readableEnded)
+            forward({
+              jsonrpc: '2.0',
+              id: pendingInitialize.id,
+              error: {
+                code: -32603,
+                message: `Internal error: ${spec.name} exited while starting${child.cause ? `: ${child.cause}` : ''}`,
+              },
+            })
+          setImmediate(() => output.write('', () => onExit(code ?? 1)))
+        })
       // Killed (the memory limit, most often): the turns in flight fail with the reason,
       // as Claude Code's and Codex's do, before the output closes.
       const reason = nuphosProcessDeathMessage(spec.name, `process terminated by signal ${signal}`)
