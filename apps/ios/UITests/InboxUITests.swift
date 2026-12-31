@@ -998,10 +998,12 @@ final class InboxUITests: XCTestCase {
         choose.tap()
         XCTAssertTrue(account.waitForExistence(timeout: 10))
         account.tap()
+        app.buttons["Done"].firstMatch.tap()
+        // Answered after the tap, so a poll can't take the picker first. The save may read the list
+        // before this write, and the next poll is 15 s away.
         ops["inputRequests"] = [play, signIn, repo]
         try listQuestions([ops])
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(listed("Select a Google Cloud account so I can read the release bucket.").waitForNonExistence(timeout: 10),
+        XCTAssertTrue(listed("Select a Google Cloud account so I can read the release bucket.").waitForNonExistence(timeout: 30),
                       "The answered question is still listed")
         shot("4-answered-leaves")
 
