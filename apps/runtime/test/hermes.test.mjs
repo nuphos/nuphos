@@ -104,11 +104,22 @@ test("a computer's profile keeps installs off when its owner turned them off", (
     for (const off of [
       'security:\n  allow_lazy_installs: false\n',
       "security:\r\n# why\r\n\r\n  redact_secrets: true\r\n  allow_lazy_installs: 'Off'\r\n",
+      'security: {allow_lazy_installs: false}\n',
+      '{"security": {"allow_lazy_installs": false}}\n',
+      'security:\n  "allow_lazy_installs": false\n',
+      'security:\n  allow_lazy_installs: 0\n',
+      'security:\n  allow_lazy_installs: n\n',
+      'security:\n  allow_lazy_installs: null\n',
+      'security:\n  allow_lazy_installs: ~\n',
+      'security:\n  allow_lazy_installs: !!bool false\n',
+      "security:\n  allow_lazy_installs: 'true'\n",
     ])
       assert.match(profile(off), /^security:\n {2}allow_lazy_installs: false$/mu)
     for (const on of [
       'security:\n  allow_lazy_installs: true\n',
-      'security:\n  redact_secrets: true\nother:\n  allow_lazy_installs: false\n',
+      'security: {allow_lazy_installs: Yes, redact_secrets: true}\n',
+      'security:\r\n  allow_lazy_installs: on # default\r\n',
+      'security:\n  # allow_lazy_installs: false\n  redact_secrets: true\n',
     ])
       assert.doesNotMatch(profile(on), /allow_lazy_installs/u)
   } finally {
@@ -127,6 +138,11 @@ test("installs stay off when the user's own Hermes, outside Nuphos's home, turne
       'security:\n  allow_lazy_installs: false\n',
     )
     const profile = hermesProfile(home, join(dir, 'session'), dir, true, owner)
+    assert.match(readFileSync(join(profile, 'config.yaml'), 'utf8'), /allow_lazy_installs: false/u)
+    // A config that cannot be read, here a directory, keeps them off instead of stopping anything.
+    rmSync(join(owner, '.hermes', 'config.yaml'))
+    mkdirSync(join(owner, '.hermes', 'config.yaml'))
+    hermesProfile(home, join(dir, 'session'), dir, true, owner)
     assert.match(readFileSync(join(profile, 'config.yaml'), 'utf8'), /allow_lazy_installs: false/u)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -265,12 +281,15 @@ test('the image, whose Hermes is prepared already, asks at once and prepares not
   assert.ok(hermes.calls.every((call) => call.args[1] !== 'list'))
 })
 
-test("a computer installs Anthropic's package at sign-in, before the key is added", async () => {
-  const hermes = fakeHermes()
-  await signIn(['anthropic', 'api-key', 'sk-secret'], hermes)
-  const ran = hermes.calls.map((call) => call.args.slice(0, 2).join(' '))
-  assert.ok(ran.indexOf('pm install') > ran.indexOf('auth list'))
-  assert.ok(ran.indexOf('pm install') < ran.indexOf('auth add'))
+test("a computer installs Anthropic's package at sign-in, before a key or account is added", async () => {
+  const page = 'Open this link:\n  https://claude.ai/oauth/authorize?x=1\n\nAuthorization code: '
+  for (const method of ['api-key', 'oauth']) {
+    const hermes = fakeHermes({ paste: true, anthropic: page })
+    await signIn(['anthropic', method, 'secret'], hermes)
+    const ran = hermes.calls.map((call) => call.args.slice(0, 2).join(' '))
+    assert.ok(ran.indexOf('pm install') > ran.indexOf('auth list'))
+    assert.ok(ran.indexOf('pm install') < ran.indexOf('auth add'))
+  }
 })
 
 test('a sign-in fails when that package cannot be installed', async () => {
