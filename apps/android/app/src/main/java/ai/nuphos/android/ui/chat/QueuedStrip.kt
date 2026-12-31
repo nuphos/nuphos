@@ -59,15 +59,21 @@ internal data class QueuedStripItem(
     companion object { const val LOCAL = "local." }
 }
 
-/** The strip's rows in run order, as iOS builds them (ConversationView.swift:419-420): local first, then the server's. */
+/**
+ * The strip's rows in run order, as iOS builds them (ConversationView.swift:419-420): local first, then the server's.
+ * The server keeps a message queued until its run says something, when the chat already shows it: as on Desktop
+ * (`waitingMessages`), a message [inChat] has no row, unless a usage limit has [held] the queue.
+ */
 internal fun queuedStripItems(
     local: List<String>,
     server: List<AgentChatApi.QueuedMessage>,
     steering: Set<String> = emptySet(),
+    held: Boolean = false,
+    inChat: (String) -> Boolean = { false },
     lockedLocal: (Int) -> Boolean = { false },
 ): List<QueuedStripItem> =
     local.mapIndexed { index, text -> QueuedStripItem("${QueuedStripItem.LOCAL}$index", text, locked = lockedLocal(index)) } +
-        server.map { QueuedStripItem(it.id, it.text, steering = it.id in steering) }
+        server.filter { held || !inChat(it.id) }.map { QueuedStripItem(it.id, it.text, steering = it.id in steering) }
 
 /** iOS `QueuedStrip` (ConversationView.swift:1208-1287), in the same numbers. */
 internal object QueuedStripMetrics {

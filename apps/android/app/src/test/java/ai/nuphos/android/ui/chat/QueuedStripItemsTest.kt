@@ -33,6 +33,25 @@ class QueuedStripItemsTest {
         assertEquals(listOf(true, false, false, false), items.map { it.locked })
     }
 
+    @Test fun aMessageTheChatShowsHasNoRow() {
+        assertEquals(listOf("local.0", "m2"), queuedStripItems(listOf("held here"), server, inChat = { it == "m1" }).map { it.id })
+        assertTrue(queuedStripItems(emptyList(), server, inChat = { true }).isEmpty())
+    }
+
+    /** Whichever of them the chat shows, first or not, every other one still waiting keeps its row and its place. */
+    @Test fun messagesStillWaitingKeepTheirRows() {
+        val waiting = (1..4).map { AgentChatApi.QueuedMessage("m$it", true, "message $it") }
+        for (chosen in 0 until 16) {
+            val chat = waiting.filterIndexed { i, _ -> chosen shr i and 1 == 1 }.map { it.id } + "an earlier message"
+            val rows = queuedStripItems(emptyList(), waiting, inChat = { it in chat }).map { it.id }
+            assertEquals("the chat shows $chat", waiting.map { it.id } - chat.toSet(), rows)
+        }
+    }
+
+    @Test fun aUsageLimitKeepsTheRowOfAMessageInTheChat() {
+        assertEquals(listOf("m1", "m2"), queuedStripItems(emptyList(), server, held = true, inChat = { it == "m1" }).map { it.id })
+    }
+
     @Test fun aServerIdThatLooksLocalStillHasNoIndex() {
         assertNull(QueuedStripItem("local.x", "odd").localIndex)
     }

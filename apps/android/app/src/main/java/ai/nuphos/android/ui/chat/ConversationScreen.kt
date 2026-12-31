@@ -583,7 +583,8 @@ ai.nuphos.android.ui.agent.RuntimesPage()
                     QueuedStrip(
                         // The composer keeps its height on a short screen with the keyboard up; the queue scrolls in what is left.
                         modifier = Modifier.weight(1f, fill = false).background(chatCanvas),
-                        items = queuedStripItems(session.queued, serverQueue.items, serverQueue.steering) { !session.canTakeQueued(it) },
+                        items = queuedStripItems(session.queued, serverQueue.items, serverQueue.steering, held = serverQueue.held != null,
+                            inChat = { id -> session.messages.any { it.id == id } }) { !session.canTakeQueued(it) },
                         hold = usageHoldNotice(serverQueue.held),
                         canSteer = session.canSteer && !session.readOnly && !session.isArchived,
                         enabled = queueReady,

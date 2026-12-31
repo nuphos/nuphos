@@ -1,5 +1,6 @@
 package ai.nuphos.android.session
 
+import ai.nuphos.android.data.AgentChatApi
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.OwnedAttachmentFile
 import ai.nuphos.android.data.SseClient
@@ -15,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import okhttp3.Request
 import okio.Buffer
@@ -62,7 +64,7 @@ class ResentMessageIdTest {
             if ((answer === answered || answer === queued || answer === dropped) && stored.none { it.id == id }) stored += ChatMessage.user(TEXT).copy(id = id)
             return answer
         }
-        fun detail() = AgentConversationDetail(agentRuntime = "codex", isOwner = true, messages = stored.toList(),
+        fun detail() = AgentConversationDetail(agentRuntime = "codex", isOwner = true, messages = stored.toList(), messagesFirstIndex = 0,
             runtimeState = JsonValue.parse("""{"schemaVersion":2,"phase":"idle","actions":{"send":true}}"""))
     }
 
@@ -70,7 +72,17 @@ class ResentMessageIdTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         return ChatSession("fixture-resend", "team", "chat", readBypass = { _, _ -> false }, aiAllowed = { true },
             readDetail = { _, _, _ -> server.detail() }, readEvents = server::answer,
-            writeTranscript = { _, _, _, _, _, _ -> null }).also { it.load(); settle() }
+            writeTranscript = { _, _, _, _, _, _ -> null }).also {
+                val queue: suspend () -> AgentChatApi.Queue = { AgentChatApi.Queue(emptyList()) }
+                ServerQueueStore::class.java.getDeclaredField("read").apply { isAccessible = true }.set(it.serverQueue, queue)
+                it.load(); settle()
+            }
+    }
+    /** The chat is on screen until no request can store the message any more. */
+    private fun TestScope.onScreen(chat: ChatSession) {
+        val reads = backgroundScope.launch(Dispatchers.Main) { chat.pollWhileIdle() }
+        advanceTimeBy(40_000); runCurrent()
+        reads.cancel(); runCurrent()
     }
     private fun TestScope.settle() { advanceTimeBy(20_000); runCurrent() }
     private fun TestScope.send(chat: ChatSession) { assertTrue("the message could not be sent", chat.send(TEXT)); settle() }
@@ -122,13 +134,16 @@ class ResentMessageIdTest {
     }
 
     @Test fun aResendWithAnUnclearResultKeepsItsId() = runTest {
-        // Refused, then no clear answer, then the run turns out to be gone: nothing says the server took it.
+        // Refused, then no clear answer, then the run turns out to be gone, and the server does not have the message.
         val server = Server(refused, unclear, gone, answered, answered)
         val chat = chat(server)
         send(chat); retry(chat)
         assertTrue(chat.runtimeRecoveryRequired)
         assertTrue(chat.recoverRuntime()); settle()
-        send(chat)
+        assertTrue("the first request may still store it", chat.runtimeRecoveryRequired)
+        onScreen(chat)
+        assertFalse(chat.runtimeRecoveryRequired)
+        retry(chat)
         assertEquals("one message, one id", 1, server.sent.toSet().size)
         assertEquals(3, server.sent.size)
         assertEquals(1, server.stored.size)
@@ -144,7 +159,8 @@ class ResentMessageIdTest {
         send(chat); retry(chat)
         val other = ChatSession::class.java.getDeclaredMethod("startTurn", ChatSession.TurnOptions::class.java).apply { isAccessible = true }
         other.invoke(chat, ChatSession.TurnOptions("another-run", explicitResume = true)); settle()
-        send(chat)
+        onScreen(chat)
+        retry(chat)
         assertEquals("one message, one id", 1, server.sent.toSet().size)
         chat.disposeForConsent()
     }
