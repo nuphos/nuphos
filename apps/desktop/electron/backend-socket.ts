@@ -7,6 +7,7 @@ import { ProxyAgent, Socks5ProxyAgent } from 'undici'
 
 import { captureMain } from './analytics.ts'
 
+import type { Socket } from 'node:net'
 import type { Dispatcher } from 'undici'
 
 type DialFailure = {
@@ -48,6 +49,22 @@ subscribe('undici:request:headers', (message) => {
     status: response.statusCode,
     ...(named >= 0 && { reason: unescape(headers[named + 1] ?? '') }),
   })
+})
+
+// Nor the bytes of a message still arriving, which only the connection under it counts.
+const connections = new Map<string, { socket?: Socket }>()
+
+subscribe('undici:client:sendHeaders', (message) => {
+  const { request, socket } = message as {
+    request: { origin: string; path: string }
+    socket: Socket
+  }
+  const dialed = new URL(request.origin).host + request.path
+  const connection = connections.get(dialed)
+
+  if (!connection) return
+  connections.delete(dialed)
+  connection.socket = socket
 })
 
 /**
@@ -179,17 +196,21 @@ export function routeBackendSocketsThroughSystemProxy(
 /**
  * The one way this app opens a WebSocket to its backend. `url` may be http(s) or ws(s).
  * `onRefused` gets the status the server answered with instead of upgrading, and the reason if it gave one.
+ * `bytesReceived` counts what has arrived on the connection, parts of an unfinished message included.
  */
 export function dialBackend(
   url: URL | string,
   headers: Record<string, string>,
   onRefused?: (status: number, reason?: string) => void,
-): WebSocket {
+): WebSocket & { bytesReceived: () => number | undefined } {
   const target = new URL(String(url).replace(/^http/u, 'ws'))
   const dialed = target.host + target.pathname + target.search
 
   connectErrors.delete(target.hostname)
   refusals.set(dialed, undefined)
+  const connection: { socket?: Socket } = {}
+
+  connections.set(dialed, connection)
   const entries = proxyEntries(proxyRules.get(target.host) ?? 'DIRECT')
   const tried = (proxyTries.get(target.host) ?? 0) % entries.length
   const entry = entries[tried] ?? 'DIRECT'
@@ -229,5 +250,5 @@ export function dialBackend(
     captureMain('backend_socket_dial_failed', { ...failure, $process_person_profile: false })
   })
 
-  return socket
+  return Object.assign(socket, { bytesReceived: () => connection.socket?.bytesRead })
 }

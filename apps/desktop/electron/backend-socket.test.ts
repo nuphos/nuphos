@@ -17,6 +17,7 @@ mock.module('./analytics.ts', {
 })
 const { backendProxyEnv, dialBackend, keepBackendProxyIn, routeBackendSocketsThroughSystemProxy } =
   await import('./backend-socket.ts')
+const { RuntimeTunnelClient } = await import('./main/local-runtime/tunnel-client.ts')
 
 /** Dials and waits for the failure, which dialBackend has already handled. */
 function dial(url: string): Promise<void> {
@@ -88,7 +89,9 @@ function systemProxy(rule: string) {
 }
 
 /** A WebSocket server that only accepts the upgrade, enough for a dial to open. */
-async function upgradeServer(): Promise<{ port: number; close: () => void }> {
+async function upgradeServer(
+  onOpen?: (socket: Duplex) => void,
+): Promise<{ port: number; close: () => void }> {
   const server = createServer()
   const upgraded: Duplex[] = []
 
@@ -103,6 +106,7 @@ async function upgradeServer(): Promise<{ port: number; close: () => void }> {
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
     )
+    onOpen?.(socket)
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)))
 
@@ -351,4 +355,52 @@ test('proxies that fail differently in turn report each failure once', async () 
     { host: 'api.example.test', code: 'ECONNREFUSED', $process_person_profile: false },
     { host: 'api.example.test', code: 'ECONNRESET', $process_person_profile: false },
   ])
+})
+
+/** One unmasked text frame, as a server sends it. */
+function textFrame(payload: string): Buffer {
+  const length = Buffer.byteLength(payload)
+  const header = Buffer.alloc(length < 126 ? 2 : 4)
+
+  header[0] = 0x81
+  header[1] = length < 126 ? length : 126
+  if (length >= 126) header.writeUInt16BE(length, 2)
+
+  return Buffer.concat([header, Buffer.from(payload)])
+}
+
+test('a message that takes longer than the idle timeout to arrive does not drop the tunnel', async (t) => {
+  const large = textFrame(JSON.stringify({ t: 'data', s: 's1', d: 'x'.repeat(60_000) }))
+  let sending: ReturnType<typeof setInterval> | undefined
+  let sent = 0
+  let dials = 0
+  const backend = await upgradeServer((socket) => {
+    socket.on('error', () => {})
+    // Pinging this often leaves the computer 600ms of silence; the message takes twice that.
+    socket.write(textFrame(JSON.stringify({ t: 'ping', every: 250 })))
+    sending = setInterval(() => {
+      socket.write(large.subarray(sent, sent + 5_000))
+      sent += 5_000
+      if (sent >= large.length) clearInterval(sending)
+    }, 100)
+  })
+  const client = new RuntimeTunnelClient({
+    connectBackend: () => {
+      dials += 1
+
+      return dialBackend(`http://127.0.0.1:${String(backend.port)}/slow`, {})
+    },
+    connectRuntime: () => null,
+    status: () => ({ agents: {} }),
+  })
+
+  t.after(() => {
+    clearInterval(sending)
+    client.stop()
+    backend.close()
+  })
+  client.start()
+  await new Promise((resolve) => setTimeout(resolve, 1_500))
+
+  assert.equal(dials, 1)
 })
