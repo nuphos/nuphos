@@ -371,18 +371,21 @@ function textFrame(payload: string): Buffer {
 
 test('a message that takes longer than the idle timeout to arrive does not drop the tunnel', async (t) => {
   const large = textFrame(JSON.stringify({ t: 'data', s: 's1', d: 'x'.repeat(60_000) }))
-  let sending: ReturnType<typeof setInterval> | undefined
-  let sent = 0
+  // One per connection: a redial must not take over the timer of the one before it.
+  const sending: ReturnType<typeof setInterval>[] = []
   let dials = 0
   const backend = await upgradeServer((socket) => {
     socket.on('error', () => {})
     // Pinging this often leaves the computer 600ms of silence; the message takes twice that.
     socket.write(textFrame(JSON.stringify({ t: 'ping', every: 250 })))
-    sending = setInterval(() => {
+    let sent = 0
+    const sends = setInterval(() => {
       socket.write(large.subarray(sent, sent + 5_000))
       sent += 5_000
-      if (sent >= large.length) clearInterval(sending)
+      if (sent >= large.length) clearInterval(sends)
     }, 100)
+
+    sending.push(sends)
   })
   const client = new RuntimeTunnelClient({
     connectBackend: () => {
@@ -395,7 +398,7 @@ test('a message that takes longer than the idle timeout to arrive does not drop 
   })
 
   t.after(() => {
-    clearInterval(sending)
+    sending.forEach((timer) => clearInterval(timer))
     client.stop()
     backend.close()
   })

@@ -233,6 +233,8 @@ export function dialBackend(
     const refusal = refusals.get(dialed)
 
     refusals.delete(dialed)
+    // A dial that failed before sending its headers still holds its entry.
+    if (connections.get(dialed) === connection) connections.delete(dialed)
     if (refusal) onRefused?.(refusal.status, refusal.reason)
     // No answer from the backend: this proxy may be the one that is down, so the next dial
     // uses the next entry. A backend that answered was reached, and the proxy stays.
