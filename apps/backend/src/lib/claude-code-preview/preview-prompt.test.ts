@@ -23,7 +23,8 @@ const devices: Record<string, Partial<AgentDevice>> = {
 }
 
 useAgentDeviceStore({
-  getAgentDevice: async (_userId, deviceId) => (devices[deviceId] ?? null) as AgentDevice | null,
+  getAgentDevice: async (_userId, deviceId) =>
+    (devices[deviceId] ? { ...devices[deviceId], deviceId } : null) as AgentDevice | null,
 })
 
 describe('buildPreviewSystemPrompt', () => {
@@ -204,7 +205,9 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   expect(box).toContain(
     'running as Codex on Box 1, your cloud computer, which this conversation runs on',
   )
-  expect(box).toContain('the `nuphos-desktop` tools operate this computer and its desktop')
+  expect(box).toContain(
+    'the `nuphos-desktop` tools operate this computer (deviceId box) and its desktop',
+  )
   expect(box).toContain('goes in this desktop’s Web Browser, opened with get_app_state and click')
   // A Box's browser tabs are headless, where `show` is refused.
   expect(box).not.toContain('local_browser show')
@@ -247,7 +250,9 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   // A Linux computer with a desktop pool hands its session's desktop over, as a Box does.
   const pool = await on('linux-desktops')
 
-  expect(pool).toContain('the `nuphos-desktop` tools operate this computer and its desktop')
+  expect(pool).toContain(
+    'the `nuphos-desktop` tools operate this computer (deviceId linux-desktops) and its desktop',
+  )
   expect(pool).toContain('hand it to them with a request_user_decision `computer` card')
   expect(pool).not.toContain('MACHINE.md')
   expect(mac).not.toContain(noScreen)
