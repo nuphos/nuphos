@@ -25,6 +25,7 @@ useDb({
   db: (() => ({
     collection: () => ({
       findOne: async () => ({ email: USER.email }),
+      updateOne: async () => ({}),
       updateMany: async () => ({}),
       deleteMany: async () => ({}),
     }),

@@ -90,14 +90,13 @@ class SignInAgainFixtureDeviceTest {
         assertEquals(1, requests.count { "agents/custom" in it }); assertFalse(requests.any { "verify-code" in it })
     }
 
-    @Test fun askingAgainRightAwayUsesTheCodeAlreadySent() {
+    @Test fun aRefusedFirstSendSaysSoAndTheLastCodeStillWorks() {
         cooldown = true
-        val tooMany = text(R.string.shell_email_too_many_codes)
+        val noNewCode = text(R.string.shell_step_up_no_new_code)
         assertEquals(201, send {
-            compose.waitForIdle(); compose.onNodeWithText(tooMany).assertDoesNotExist()
-            compose.onNodeWithText(text(R.string.shell_resend_code)).performClick()
-            compose.waitUntil(5_000) { compose.onAllNodesWithText(tooMany).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(noNewCode).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("mfa.code").performTextInput("123456")
         })
+        assertEquals(1, requests.count { "request-code" in it })
     }
 }

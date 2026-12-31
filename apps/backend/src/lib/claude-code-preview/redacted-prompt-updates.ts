@@ -35,13 +35,6 @@ function timingFields(timing: TurnTiming | undefined) {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
 }
 
-/** Updates that report on the runtime, not something the turn said or ran. */
-const BOOKKEEPING = new Set<PreviewAgentUpdate['kind']>([
-  'runtime-state',
-  'turn-timing',
-  'turn-usage',
-])
-
 /** Keep the prompt's text metadata attached after streaming token redaction. */
 export function redactedPromptUpdates(
   onText: (text: string, metadata?: PreviewTextMetadata) => void,
@@ -90,22 +83,14 @@ export function redactedPromptUpdates(
     session ? sessionTerminalRedactor(session) : undefined,
   )
 
-  let acted = false
-
   return {
     last: text.last,
-    /** Whether the turn has said or run anything yet. */
-    acted: () => acted,
     flush: live.flush,
     onTextDelta: (delta: string, metadata?: PreviewTextMetadata) => {
-      if (!isAdapterWarning(delta, metadata?.messageId)) {
-        acted = true
-        firstOutput()
-      }
+      if (!isAdapterWarning(delta, metadata?.messageId)) firstOutput()
       live.deliver({ kind: 'text', text: delta, ...metadata })
     },
     onAgentUpdate: (update: PreviewAgentUpdate) => {
-      if (!BOOKKEEPING.has(update.kind)) acted = true
       if (update.kind === 'turn-timing') return turnTiming(update.timing)
       if (update.kind === 'thought' || update.kind === 'tool') firstOutput()
       live.deliver({ kind: 'agent', update })

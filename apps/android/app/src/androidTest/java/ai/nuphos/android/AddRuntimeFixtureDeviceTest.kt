@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -91,7 +92,9 @@ class AddRuntimeFixtureDeviceTest {
     }
     private fun wait(tag: String) = compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun waitText(value: String) = compose.waitUntil(5_000) { compose.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
-    private fun tap(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
+    // Not a touch: typing raises the keyboard, and a tap aimed while the sheet is still moving for it misses the button
+    // (#9442). The click action skips the enabled check a touch makes, so assert it.
+    private fun tap(tag: String) = compose.onNodeWithTag(tag).performScrollTo().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
 
     @Test fun aKeySignsInAfterARefusedOne() {
         open(runtime); wait("runtime-use-key"); tap("runtime-use-key"); shot("add-runtime-key.png")

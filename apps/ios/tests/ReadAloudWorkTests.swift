@@ -52,6 +52,7 @@ extension ReadAloudWork where Voice == String {
 @main struct ReadAloudWorkTests {
     @MainActor static func main() async {
         await aStopDuringTheLookupTurnsTheSessionOffAfterItWasTurnedOn()
+        await aCallCancelsAPendingLookupWithoutTouchingAudio()
         await noVoiceLeavesTheSessionOff()
         await lookupsRunOneAtATimeInOrder()
         await answersComeBackOnTheMainThread()
@@ -63,6 +64,16 @@ extension ReadAloudWork where Voice == String {
         await aStuckWarmUpLeavesTheMainThreadFree()
         if failures > 0 { print("\(failures) read aloud work test(s) failed"); exit(1) }
         print("Read aloud work tests passed")
+    }
+
+    @MainActor static func aCallCancelsAPendingLookupWithoutTouchingAudio() async {
+        let log = Log(), gate = DispatchSemaphore(value: 0)
+        let work = work(log, gate: gate)
+        let cancel = work.prepare("en") { _ in check(false, "a cancelled voice reached the reader") }
+        check(cancel(), "the call did not win against a pending voice")
+        gate.signal()
+        await withCheckedContinuation { done in work.run { done.resume() } }
+        check(log.all == ["find en"], "a late voice changed the call's audio")
     }
 
     /// The race behind a stop: the session's turn-off, asked for while the

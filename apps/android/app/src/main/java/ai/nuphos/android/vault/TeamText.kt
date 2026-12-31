@@ -33,33 +33,45 @@ class TeamText(
 
     fun sealName(name: String): String = NAMED + seal(name, NAME)
 
-    /** A message as a turn or a transcript sends it, with the words of its parts sealed. */
+    /** A message as a turn or a transcript sends it: what the server reads of it, with the words of its parts sealed. */
     fun sealMessage(message: JsonElement, sessionId: String): JsonElement {
         val parts = (message as? JsonObject)?.get("parts") as? JsonArray ?: return message
-        return JsonObject(message + ("parts" to JsonArray(parts.map { if (it is JsonObject) sealPart(it, sessionId) else it })))
+        val sealed = only(MESSAGE, message).toMutableMap()
+        (message["metadata"] as? JsonObject)?.let { metadata ->
+            val mentions = (metadata["mentions"] as? JsonArray)?.map { only(setOf("id"), it) }
+            sealed["metadata"] = JsonObject(
+                only(setOf("turnOrigin", "turnKind"), metadata) + (mentions?.let { mapOf("mentions" to JsonArray(it)) }.orEmpty()),
+            )
+        }
+        sealed["parts"] = JsonArray(parts.mapNotNull { part ->
+            val type = (part as? JsonObject)?.string("type")
+            // Which sources and memories a reply drew on is the server's to say.
+            if (type == null) part
+            else if (type.startsWith("source-") || type == "memory-provenance") null
+            else sealPart(part, type, sessionId)
+        })
+        return JsonObject(sealed)
     }
 
-    // What a memory says is left out: the server keeps that itself.
-    private fun sealPart(sent: JsonObject, sessionId: String): JsonObject {
-        val part = JsonObject(sent - "memories" - "labels")
-        val type = part.string("type")
-        val field = WORDS[type]
-        val words = field?.let(part::string)
-        val data = part["data"] as? JsonObject
-        val steer = data?.string("text")
-        return JsonObject(when {
-            words != null -> part + (field to JsonPrimitive(seal(words, sessionId)))
-            type == "data-steering" && steer != null ->
-                part + ("data" to JsonObject(data + ("text" to JsonPrimitive(seal(steer, sessionId)))))
-            else -> part.mapValues { (key, value) ->
-                when (key) {
-                    "input" -> sealInput(value, sessionId)
-                    "output", "errorText" -> sealAnswer(value, sessionId)
-                    else -> value
-                }
+    private fun only(fields: Set<String>, value: JsonElement) = JsonObject((value as? JsonObject).orEmpty().filterKeys { it in fields })
+
+    private fun sealPart(sent: JsonObject, type: String, sessionId: String): JsonObject {
+        val isTool = type.startsWith("tool-") || type == "dynamic-tool"
+        val fields = PARTS[if (isTool) "tool" else type] ?: setOf("type")
+        return JsonObject(only(fields, sent).mapValues { (key, value) ->
+            when (key) {
+                "input" -> sealInput(value, sessionId)
+                "text", "message", "path" -> sealWords(value, sessionId)
+                "output", "errorText" -> sealAnswer(value, sessionId)
+                "approval" -> only(APPROVAL, value)
+                "data" -> JsonObject(only(STEER, value).mapValues { (k, one) -> if (k == "text") sealWords(one, sessionId) else one })
+                else -> value
             }
         })
     }
+
+    private fun sealWords(value: JsonElement, sessionId: String) =
+        if (value is JsonPrimitive && value.isString) JsonPrimitive(seal(value.content, sessionId)) else value
 
     /** What a tool answered with every text in it sealed; its shape, numbers and flags stay. */
     private fun sealAnswer(value: JsonElement, sessionId: String, key: String? = null): JsonElement = when (value) {
@@ -131,11 +143,25 @@ class TeamText(
         /** Starts a text that stands for one that did not open. Invisible, and never sent anywhere. */
         const val UNREADABLE = "\u2063\u2063"
 
-        /** The field that holds a part's own words, by its type. */
-        private val WORDS = mapOf(
-            "text" to "text", "reasoning" to "text", "memory-ingest" to "text",
-            "turn-interrupted" to "message", "local-file" to "path",
+        /** What of a message leaves, besides its parts: the server keeps the rest itself. */
+        private val MESSAGE = setOf("id", "role", "turnOrigin", "turnKind")
+
+        /** What of a part leaves, by its type. Of one that is not here only the type leaves, which the server refuses. */
+        private val PARTS = mapOf(
+            "text" to setOf("type", "text", "messageId", "phase"),
+            "reasoning" to setOf("type", "text", "startedAt", "completedAt"),
+            "step-start" to setOf("type"),
+            "turn-interrupted" to setOf("type", "id", "reason", "cause", "createdAt", "message"),
+            "local-file" to setOf("type", "path"),
+            "memory-ingest" to setOf("type", "id", "sessionId", "kind", "createdAt", "text"),
+            "data-steering" to setOf("type", "data"),
+            "tool" to setOf(
+                "type", "toolCallId", "toolName", "state", "startedAt", "completedAt", "parentToolUseId", "subagent",
+                "input", "output", "errorText", "approval",
+            ),
         )
+        private val APPROVAL = setOf("id", "signature", "approved", "source")
+        private val STEER = setOf("id", "text", "upload")
 
         /** What a tool's answer says about its shape rather than in words. */
         private val SHAPE = setOf("type:text", "type:content", "type:diff", "ai.nuphos/toolPresentation:runtime")

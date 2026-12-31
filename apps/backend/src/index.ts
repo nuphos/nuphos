@@ -7,6 +7,7 @@ import '@/otel/bootstrap'
 
 import { config } from '@/config'
 import { app, websocket } from '@/index-app'
+import { startSignInRegionSweep } from '@/lib/admin/sign-in-regions'
 import { seedBotFaces } from '@/lib/agent/bot-faces'
 import { startBotImportCleanup } from '@/lib/agent/bot-import/cleanup'
 import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
@@ -126,6 +127,7 @@ logEvent('info', 'backend.stuck_turn_probe.ready')
 startAgentRunStallSweeper()
 const stopBotImportCleanup = startBotImportCleanup()
 const stopCrashReportCleanup = startCrashReportCleanup()
+const stopSignInRegionSweep = startSignInRegionSweep()
 const stopDecisionExpirySweep = startDecisionExpirySweep()
 const stopLiveActivityIdleSweep = startLiveActivityIdleSweep()
 const stopFreeBoxSweep = startFreeBoxSweep()
@@ -224,6 +226,7 @@ async function shutdown(sig: string) {
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
   stopCrashReportCleanup()
+  stopSignInRegionSweep()
   stopDecisionExpirySweep()
   stopLiveActivityIdleSweep()
   stopFreeBoxSweep()

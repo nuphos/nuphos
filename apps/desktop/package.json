@@ -197,6 +197,10 @@
     },
     "extraResources": [
       {
+        "from": "../../LICENSE",
+        "to": "LICENSE"
+      },
+      {
         "from": "../../NOTICE",
         "to": "NOTICE"
       },

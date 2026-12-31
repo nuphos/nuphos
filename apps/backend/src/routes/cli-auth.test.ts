@@ -16,19 +16,19 @@ import type { real as realRedis } from '@/lib/test/doubles/redis'
 // per-IP limit on `POST /auth/device`. Two requests from the same connection
 // that rotate forwarding headers must still spend one bucket.
 
-// The route's default quota is the real `redisQuota`, so these two commands are
-// all it needs from Redis: a fixed-window counter over a map. Nothing about the
-// quota is stubbed; only the datastore behind it is.
+// The route's default quota is the real `redisQuota`, so one `eval` is all it
+// needs from Redis: a fixed-window counter over a map, as its script keeps it.
+// Nothing about the quota is stubbed; only the datastore behind it is.
 const counts = new Map<string, number>()
 const fakeRedis = {
-  incr: (key: string) => {
-    const next = (counts.get(key) ?? 0) + 1
+  eval: (_script: string, _keys: number, key: string, limit: number) => {
+    const count = counts.get(key) ?? 0
 
-    counts.set(key, next)
+    if (count >= limit) return Promise.resolve(0)
+    counts.set(key, count + 1)
 
-    return Promise.resolve(next)
+    return Promise.resolve(1)
   },
-  expire: () => Promise.resolve(1),
 }
 
 useRedis({

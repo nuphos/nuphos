@@ -78,6 +78,7 @@ const applied = (running: boolean): BotImportPreview => ({
 let choose = () => Promise.resolve(preview)
 let listed: Partial<AgentConversation>[] = []
 let apply = () => Promise.resolve(applied(false))
+let provider = 'claude-code'
 
 mock.module('../../api', () => ({
   api: {
@@ -88,9 +89,7 @@ mock.module('../../api', () => ({
 }))
 mock.module('../agent/panel/useNewConversationRuntime', () => ({
   useNewConversationRuntime: () => ({
-    runtimeInstances: [
-      { id: 'box', label: 'Box', provider: 'claude-code', status: 'active', local: {} },
-    ],
+    runtimeInstances: [{ id: 'box', label: 'Box', provider, status: 'active', local: {} }],
     runtimeInstancesLoading: false,
     runtimeInstancesError: null,
   }),
@@ -131,6 +130,7 @@ beforeEach(() => {
   listed = []
   choose = () => Promise.resolve(preview)
   apply = () => Promise.resolve(applied(false))
+  provider = 'claude-code'
 })
 
 test('the review keeps warnings outside the fold and toggles a Bot by its name', async () => {
@@ -214,6 +214,35 @@ test('a failed import is reported beside the pinned action', async () => {
   await act(() => root.unmount())
 })
 
+test('a runtime other than Claude Code says it will not load the skills being imported', async () => {
+  const warning = /doesn’t load imported skills\. Switch the Bot to Claude Code to use them\./
+  const [scout, writer] = preview.manifest.bots
+  const skilled = { ...scout!, skills: [{ key: 'notes', directory: 'notes' }] }
+
+  choose = () =>
+    Promise.resolve({
+      ...preview,
+      manifest: { ...preview.manifest, bots: [skilled, writer!] },
+    })
+  let root = await openReview()
+
+  assert.doesNotMatch(text(), warning)
+  await act(() => root.unmount())
+
+  provider = 'codex'
+  root = await openReview()
+  assert.match(text(), /Codex doesn’t load imported skills/)
+  assert.match(text(), warning)
+  await click([...dom.document.querySelectorAll('label')][0])
+  assert.doesNotMatch(text(), warning)
+  await act(() => root.unmount())
+
+  choose = () => Promise.resolve(preview)
+  root = await openReview()
+  assert.doesNotMatch(text(), warning)
+  await act(() => root.unmount())
+})
+
 test('a Bot that brings schedules warns when one of the same name exists', async () => {
   const warned = () =>
     [...dom.document.querySelectorAll('section')]
@@ -226,8 +255,19 @@ test('a Bot that brings schedules warns when one of the same name exists', async
     lastActiveAt: '2030-01-01T00:00:00Z',
     ...rest,
   })
-  const review = async (rows: Partial<AgentConversation>[]) => {
+  // What the import makes a Trigger from; an interval or an unknown event is left to set up.
+  const cron = { kind: 'cron' as const, expression: '0 9 * * *' }
+
+  type Schedule = BotImportPreview['manifest']['bots'][number]['schedules'][number]['schedule']
+  const review = async (rows: Partial<AgentConversation>[], schedule: Schedule = cron) => {
     listed = rows
+    const [scout, ...others] = preview.manifest.bots
+    const bots = [
+      { ...scout!, schedules: scout!.schedules.map((entry) => ({ ...entry, schedule })) },
+      ...others,
+    ]
+
+    choose = () => Promise.resolve({ ...preview, manifest: { ...preview.manifest, bots } })
     const root = await openReview()
 
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -241,6 +281,11 @@ test('a Bot that brings schedules warns when one of the same name exists', async
   // Writer exists too, but brings no schedule.
   assert.deepEqual(await review([row('Scout'), row('Writer')]), ['Scout'])
   assert.deepEqual(await review([row('Other')]), [])
+  assert.deepEqual(await review([row('Scout')], { kind: 'event', event: 'gmail.new_message' }), [
+    'Scout',
+  ])
+  assert.deepEqual(await review([row('Scout')], { kind: 'interval', seconds: 900 }), [])
+  assert.deepEqual(await review([row('Scout')], { kind: 'event', event: 'slack.new_message' }), [])
   // Not a Bot, an archived one, and the one this very batch creates.
   assert.deepEqual(
     await review([
