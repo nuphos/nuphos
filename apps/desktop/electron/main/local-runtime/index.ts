@@ -114,7 +114,9 @@ const controllerDeps: LocalRuntimeControllerDeps = {
   probeModels: bundledModelProbe(findBundle, providerKeys),
   providerKeys,
   createTunnel: (runtime, runtimeStatus, onChange, agentInstances) => {
-    const [agentStatus, agentRequests] = agentUpdates.wrap(runtimeStatus, agentInstances)
+    const [agentStatus, agentRequests] = agentUpdates.wrap(
+      ...providers.tunnel(runtimeStatus, agentInstances),
+    )
     // Whoever manages it updates this Nuphos from another computer (app-update-request.ts).
     const upd = appUpdateTunnel(agentStatus, agentRequests, {
       version: () => app.getVersion(),
