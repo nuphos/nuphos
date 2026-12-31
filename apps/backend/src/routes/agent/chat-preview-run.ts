@@ -146,11 +146,9 @@ export async function requeueUnsent(
 
   // A send that never left the queue is counted where it waits, unless taken back.
   const waiting = Boolean(queued) && !turn.direct && !handedOff
-
   const held = { usage, waiting, offlineSince: lostSendSince(error, queued) }
-  const at = [userId, turn.sessionId] as const
 
-  if (!(await requeueOrReport(...at, carried, queued, held, turn.direct))) {
+  if (!(await requeueOrReport(userId, turn.sessionId, carried, queued, held, turn.direct))) {
     // A head that never left still waits. What was reported keeps its stored copy.
     if (!waiting) return false
     carried = []

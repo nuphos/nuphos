@@ -221,6 +221,14 @@ async function noteUnsentTurn(
   if (started) await sayTurnCutOff(data, `The turn ${started} started ${reason}`)
 }
 
+/** A catch for a put-back: keeps what could not go back, then raises the failure. */
+export const keepingUnsaid =
+  (data: Parameters<typeof keepUnsaid>[0], messages: readonly PendingUserMessage[]) =>
+  async (lost: unknown): Promise<never> => {
+    await keepUnsaid(data, messages)
+    throw lost
+  }
+
 /**
  * Settles the messages of a turn whose reply never arrived, and returns those to report as
  * undelivered. A turn the runtime lost sends some again (see requeuedAfter). One with an

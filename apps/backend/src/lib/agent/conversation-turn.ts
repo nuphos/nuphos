@@ -20,8 +20,7 @@ import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
 import { lostTurn, remindAfterLoss } from './lost-turn'
-import { keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
-import { keepUnsaid } from './unsaid-messages'
+import { keepingUnsaid, keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
@@ -180,10 +179,7 @@ export async function runTurn(
         await requeueTurnQueue(data.userId, data.targetSessionId, rest, first, {
           usage,
           offlineSince,
-        }).catch(async (lost: unknown) => {
-          await keepUnsaid(data, fresh)
-          throw lost
-        })
+        }).catch(keepingUnsaid(data, fresh))
         taken = []
         // A channel it is asked again in says why, once per post, however often it retries.
         if (limited)
