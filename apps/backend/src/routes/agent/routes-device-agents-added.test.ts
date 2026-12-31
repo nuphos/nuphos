@@ -43,6 +43,9 @@ function app(
       }),
     vaultTokens: () => Promise.resolve({ vaults: [], tokens: [] }),
     useVaultToken: () => Promise.resolve(),
+    readCustomProvider: () => Promise.resolve(null),
+    setCustomProvider: () => Promise.resolve(),
+    checkCustomProvider: () => Promise.resolve({ host: 'gw.example.com', reached: false }),
     createInstance: (_target, instance) => {
       log.push(['created', instance.instanceId])
 

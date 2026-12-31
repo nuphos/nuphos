@@ -123,6 +123,52 @@ test('the host provider stands in for the sign-in, named without its secrets', a
   assert.doesNotMatch(printed[0] ?? '', secrets)
 })
 
+test("a Claude account's token is passed on and named after an API key or a gateway", async () => {
+  const token = { CLAUDE_CODE_OAUTH_TOKEN: 'oauth-secret' }
+
+  assert.deepEqual(hostProviderEnv('claude-code', token), token)
+  for (const [env, customProvider] of [
+    [token, 'Claude account'],
+    [{ ...token, ANTHROPIC_API_KEY: 'k' }, 'Anthropic API'],
+    [{ ...token, CLAUDE_CODE_USE_BEDROCK: '1' }, 'Amazon Bedrock'],
+  ] as const) {
+    const { deps, printed } = hostDeps(env)
+
+    assert.deepEqual(await deps.probeCli('claude-code', {}, '/h'), {
+      ...signedOut,
+      loggedIn: true,
+      customProvider,
+    })
+    assert.doesNotMatch(printed[0] ?? '', /oauth-secret/u)
+    // Only the account gives way to what the agent has itself, and the line says so.
+    assert.equal(
+      /unless it has its own key or gateway/u.test(printed[0] ?? ''),
+      customProvider === 'Claude account',
+    )
+  }
+})
+
+test('a key saved for the agent is used alone, without any of the host variables', async (context) => {
+  const home = mkdtempSync(path.join(tmpdir(), 'own-key-'))
+
+  context.after(() => rmSync(home, { recursive: true, force: true }))
+  writeFileSync(path.join(home, 'settings.json'), '{"env":{"ANTHROPIC_API_KEY":"own-key"}}')
+  const address = { ANTHROPIC_BASE_URL: 'https://gateway.example', ANTHROPIC_MODEL: 'host-model' }
+
+  for (const env of [
+    { ...address, ANTHROPIC_API_KEY: 'host-key' },
+    { ...address, ANTHROPIC_AUTH_TOKEN: 'host-token' },
+    bedrock,
+  ]) {
+    const { deps, started, printed } = hostDeps(env)
+
+    await deps.createProcess().start({ provider: 'claude-code', env: {}, agentHome: home } as never)
+    assert.deepEqual(started, [undefined])
+    assert.deepEqual(await deps.probeCli('claude-code', {}, home), signedOut)
+    assert.match(printed[0] ?? '', /unless it has its own key/u)
+  }
+})
+
 test('an agent signed in with a token shared through the Vault gets none of it', async () => {
   const { deps, started } = hostDeps(bedrock)
   const shared: NodeJS.ProcessEnv = { NUPHOS_VAULT_SOCKET: '/s', NUPHOS_VAULT_KEY: 'k' }

@@ -704,8 +704,9 @@ test('adding a custom ACP does not wait for its program to start', async (t) => 
 for (const [provider, variables] of [
   ['codex', { OPENAI_API_KEY: 'k' }],
   ['claude-code', { ANTHROPIC_API_KEY: 'k' }],
+  ['claude-code', { CLAUDE_CODE_OAUTH_TOKEN: 'k' }],
 ] as const) {
-  test(`a provider set after the first start lists ${provider}, until it is removed`, async (t) => {
+  test(`${Object.keys(variables)[0]} set after the first start lists ${provider}, until it is removed`, async (t) => {
     const env: NodeJS.ProcessEnv = {}
     const { start, listed, root, owner, claudeLogin } = box(t, false, (deps) =>
       withHostProvider(env, deps, () => {}),

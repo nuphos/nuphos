@@ -53,6 +53,8 @@ export type LocalRuntimeSummary = LocalAgentSignIn & {
   online: boolean
   /** Why the CLI is unusable, as reported by its existing probe. */
   probeError?: string
+  /** The custom provider the agent runs on now, by host. */
+  customProvider?: string
   /** Provider usage the computer reported, raw; normalized in runtime-quota. */
   usage?: unknown
   /** When that computer read the usage above. */
@@ -183,6 +185,9 @@ export async function listOwnLocalRuntimes(
               online: reported !== undefined,
               ...localAgentSignIn(device, agent, reported ? reported.cli.loggedIn : agent.signedIn),
               ...(reported?.cli.probeError ? { probeError: reported.cli.probeError } : {}),
+              ...(reported?.cli.customProvider
+                ? { customProvider: reported.cli.customProvider }
+                : {}),
               // Offline with a reason: the computer is connected, the agent is not on it.
               ...(presence?.status && !reported
                 ? { probeError: absentReason(presence.status, agent) }

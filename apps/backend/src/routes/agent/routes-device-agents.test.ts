@@ -45,6 +45,9 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     useVaultToken: async (target, instanceId, token) => {
       calls.push({ target, instanceId, token })
     },
+    readCustomProvider: () => Promise.resolve(null),
+    setCustomProvider: () => Promise.resolve(),
+    checkCustomProvider: () => Promise.resolve({ host: 'gw.example.com', reached: false }),
     forgetAgent: async (userId, deviceId, agent) => {
       calls.push({ forgot: [userId, deviceId, agent] })
     },
