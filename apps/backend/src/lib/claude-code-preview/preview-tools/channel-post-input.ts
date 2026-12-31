@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { artifactsField } from '@/lib/agent/channel-artifacts'
 import { entityRef } from '@/lib/agent/entity-refs'
+import { MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
 import { filesField } from '@/lib/agent/tools-skilled/decision-fields'
 
 import { channelId, label } from './channel-members'
@@ -16,7 +17,7 @@ export const post = z
       .string()
       .trim()
       .min(1)
-      .max(20_000)
+      .max(MAX_BOT_POST_CHARS)
       .describe('One short message: one idea, no headings or long tables.'),
     files: filesField.optional(),
     artifacts: artifactsField.optional(),
