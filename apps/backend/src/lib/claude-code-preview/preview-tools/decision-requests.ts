@@ -8,6 +8,7 @@ import {
   updateInputRequest,
   withdrawInputRequest,
 } from '@/lib/agent/db/pending-decision'
+import { unsealedCard } from '@/lib/agent/decision-answer-sealed'
 import { ownerBotChat } from '@/lib/agent/decision-channel-reply'
 import { botFace } from '@/lib/agent/mentions'
 import { queuedAnswers } from '@/lib/agent/pending-queue'
@@ -69,6 +70,9 @@ const requestFollowUps = {
 
     if (Object.keys(patch).length === 0)
       return toolError('Pass question, body, options, multiSelect or questions to change.')
+    const unsealed = await unsealedCard(ctx.teamId, patch)
+
+    if (unsealed) return toolError(unsealed)
 
     return (
       (await closedNotice(ctx, requestId)) ??

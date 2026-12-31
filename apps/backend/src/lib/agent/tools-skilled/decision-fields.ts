@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { isSealedName, isSealedTitle } from '@/lib/identity/encryption'
+
 // The fields of request_user_decision and its follow-ups.
 
 /**
@@ -21,6 +23,20 @@ function questionWidth(text: string): number {
   return width
 }
 
+/**
+ * A card's words: up to `max` characters, or as many sealed on the agent's computer, 3 bytes each at
+ * most, in base64url. A sealed text says nothing of its own length.
+ */
+export const cardWords = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      (text) => text.length <= (isSealedName(text) ? 4 * max + 100 : max),
+      `Use at most ${max.toLocaleString('en-US')} characters.`,
+    )
+
 /** The cards that explain themselves: the Connect card and the secure input card. */
 const SELF_EXPLAINING = new Set(['credential', 'integration'])
 
@@ -30,7 +46,7 @@ const question = z
   .trim()
   .min(1)
   .refine(
-    (text) => questionWidth(text) <= QUESTION_MAX_WIDTH,
+    (text) => isSealedTitle(text) || questionWidth(text) <= QUESTION_MAX_WIDTH,
     `Keep the question short (at most ${String(QUESTION_MAX_WIDTH)} wide, where a CJK character counts as 2: about 64 Latin or 32 CJK characters) and put the details in \`body\`.`,
   )
 
@@ -38,18 +54,13 @@ export const questionField = question.describe(
   `One short question in the user's language, shown as the card's title; at most ${String(QUESTION_MAX_WIDTH)} wide, where a CJK character counts as 2 (about 64 Latin or 32 CJK characters). Details go in \`body\`.`,
 )
 
-export const bodyField = z
-  .string()
-  .trim()
-  .min(1)
-  .max(8_000)
-  .describe(
-    'Markdown the user decides from: the relevant findings, what each choice does, and its risk. Break lines with real line breaks, never the two characters backslash and n.',
-  )
-const options = z.array(z.string().trim().min(1).max(300)).min(2).max(5)
+export const bodyField = cardWords(8_000).describe(
+  'Markdown the user decides from, at most 8,000 characters: the relevant findings, what each choice does, and its risk. Break lines with real line breaks, never the two characters backslash and n.',
+)
+const options = z.array(cardWords(300)).min(2).max(5)
 
 export const optionsField = options.describe(
-  'Two to five concrete choices when the decision has a finite menu.',
+  'Two to five concrete choices when the decision has a finite menu, each at most 300 characters.',
 )
 export const multiSelectField = z
   .boolean()

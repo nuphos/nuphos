@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 
 import { ownCredentialsUsable } from '@/lib/agent/credential-asks'
 import { addInputRequest } from '@/lib/agent/db/pending-decision'
+import { unsealedCard } from '@/lib/agent/decision-answer-sealed'
 import { entityLink } from '@/lib/agent/entity-link'
 import { secretFieldsOf, withoutSecretCard } from '@/lib/agent/tools-skilled/decision-secrets'
 import {
@@ -146,13 +147,12 @@ function requestHandler(
     // Written out in the body too, for clients that draw only question and body.
     const written = withQuestionsInBody(raw)
     const args = written === undefined ? raw : { ...raw, body: written }
-    // What the agent is told it asked: the Desktop app draws the Connect and secure input
-    // cards and a phone the secure input card; elsewhere (Slack, Discord, Lark) the question
-    // goes out as plain text.
+    // What the agent is told it asked: the Desktop app draws the Connect and secure input cards,
+    // a phone the secure input card; elsewhere (Slack, Discord, Lark) the question is plain text.
     const { providers: _providers, credentials: _credentials, ...phone } = args
     const shown =
       ctx.localTools === true ? args : ctx.secretCard === true ? phone : withoutSecretCard(phone)
-    const target = cardProblem(args)
+    const target = (await unsealedCard(ctx.teamId, raw)) ?? cardProblem(args)
 
     if (target) return toolError(target)
     if (args.category === 'approval' && (await inFullAccess(ctx)))
