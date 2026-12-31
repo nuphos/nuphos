@@ -1134,7 +1134,7 @@ final class InboxUITests: XCTestCase {
         }
         shot("16-inbox-multi-select-other")
         words.typeText("Every region but ap-south")
-        XCTAssertTrue(send.isEnabled)
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         send.tap()
         let body = try answerBody(session: "agent-rollout", request: "q-today")
         XCTAssertEqual(body["text"] as? String, "Every region but ap-south")
@@ -1361,15 +1361,17 @@ final class InboxUITests: XCTestCase {
         expectWords("Wait", "A silent take changed what was typed")
         XCTAssertEqual(answersSent(), 0, "A silent take was sent")
 
-        voice(says: said("for QA", after: 3000))
+        voice(says: said("for QA", after: takeDelay))
         try listQuestions([deploy])
         startRecording(app, mic: mics.firstMatch, stop: finish)
         sendTake.tap()
         app.buttons["Cancel voice input"].tap()
-        Thread.sleep(forTimeInterval: 4)
+        waitPastTheTake()
         expectWords("Wait", "A take cancelled after ↑ changed what was typed")
         XCTAssertEqual(answersSent(), 0, "A take cancelled after ↑ was sent")
 
+        voice(says: said("for QA"))
+        try listQuestions([deploy])
         startRecording(app, mic: mics.firstMatch, stop: finish)
         sendTake.tap()
         XCTAssertEqual(try answerBody(session: "agent-ops", request: "q-deploy")["text"] as? String, "Wait for QA")
@@ -1498,11 +1500,15 @@ final class InboxUITests: XCTestCase {
             XCTAssertTrue(app.buttons["question.review.0"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["question.review.0"].label.contains("ap-south"))
             app.buttons["question.review.0"].tap()
+            voice(says: said("next Monday", after: takeDelay))
+            try listQuestions([rollout])
             startRecording(app, mic: mics.firstMatch, stop: finish)
             finish.tap()
+            XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before its box closed")
             app.buttons["eu-west"].tap()
             XCTAssertTrue(finish.waitForNonExistence(timeout: 5))
             app.buttons["question.next"].tap()
+            waitPastTheTake()
             XCTAssertEqual(answersSent(), 0)
         } else {
             other.element(boundBy: 1).tap()
@@ -1520,11 +1526,14 @@ final class InboxUITests: XCTestCase {
             shot("voice-form-transcribed")
 
             // Picking an option closes the first box while its words are on the way.
+            voice(says: said("next Monday", after: takeDelay))
+            try listQuestions([rollout])
             startRecording(app, mic: mics.element(boundBy: 0), stop: finish)
             finish.tap()
+            XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before its box closed")
             app.buttons["eu-west"].firstMatch.tap()
             XCTAssertTrue(finish.waitForNonExistence(timeout: 5), "The take goes on without its box")
-            Thread.sleep(forTimeInterval: 2.5)
+            waitPastTheTake()
             XCTAssertEqual(words.value as? String, "next Monday", "What was said went to another question")
             XCTAssertEqual(answersSent(), 0, "A take was sent by itself")
 
@@ -1661,9 +1670,12 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(answersSent(), 1, "The form was sent more than once")
     }
 
-    /// Long enough that the take is still being transcribed after the tap on the footer's button or
-    /// Return and the check that follows it, which a slow simulator can stretch past 10 s.
+    /// Long enough that the take is still being transcribed after whatever a test does to it next and
+    /// the check that goes with it, which a slow simulator can stretch past 10 s.
     private let takeDelay = 20_000
+
+    /// Until the words of a dropped take would have arrived, so that it shows that they did not.
+    private func waitPastTheTake() { Thread.sleep(forTimeInterval: Double(takeDelay) / 1000 + 1) }
 
     /// On an open question: types under the first "Other…", records, and taps the footer's button while
     /// it records and while it is transcribed. Then the take is cancelled, the next one kept, and the
@@ -1705,17 +1717,18 @@ final class InboxUITests: XCTestCase {
 
     /// Words still on the way when another question opens reach neither question.
     func testLeavingAQuestionEndsItsDictation() throws {
-        voice(says: said("for the wrong question", after: 3000))
+        voice(says: said("for the wrong question", after: takeDelay))
         try openForVoice([deploy, staging], "Roll out 1.4 to production?")
         app.buttons["Other…"].firstMatch.tap()
         XCTAssertTrue(mics.firstMatch.waitForExistence(timeout: 5), "No microphone in the Inbox's text box")
         startRecording(app, mic: mics.firstMatch, stop: finish)
         finish.tap()
+        XCTAssertTrue(app.buttons["Cancel voice input"].exists, "The transcription ended before the question was left")
         openQuestion("Which node pool should the staging cluster use?")
         XCTAssertTrue(words.waitForExistence(timeout: 5), "No text box without options")
         words.tap()
         words.typeText("spot")
-        Thread.sleep(forTimeInterval: 4)
+        waitPastTheTake()
         XCTAssertEqual(words.value as? String, "spot", "What was said went to another question")
         XCTAssertEqual(answersSent(), 0, "A take was sent by itself")
 
