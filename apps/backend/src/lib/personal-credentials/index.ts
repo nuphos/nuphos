@@ -31,6 +31,7 @@ import type {
   PersonalCredentialPendingOAuth,
   PersonalCredentialProvider,
 } from '@/models'
+import type { Filter } from 'mongodb'
 
 const PENDING_TTL_MS = 10 * 60 * 1000
 const LINEAR_SCOPE = 'read,write'
@@ -251,25 +252,37 @@ export async function claimPersonalCredential(
   // Reconnecting replaces only the same account: its provider id, or for Composio (whose
   // connected-account id is new each time) its login. Another account of the member is kept.
   // If the profile lookup failed, the shared placeholder is not an account identity.
-  const same =
-    ready.staged.composioAccountId && !PLACEHOLDER_LOGINS.has(ready.staged.login)
-      ? { login: ready.staged.login, composioAccountId: { $exists: true } }
-      : { providerUserId: ready.staged.providerUserId }
+  const byLogin = { login: ready.staged.login, composioAccountId: { $exists: true } }
+  const byId = { providerUserId: ready.staged.providerUserId }
+  const toTeamClient = isGoogleProvider(provider) && !ready.staged.composioAccountId
+  let same: Filter<PersonalCredential> = byId
+
+  // The team's own Google client also takes over the account's Composio connection.
+  if (toTeamClient) same = { $or: [byId, byLogin] }
+  else if (ready.staged.composioAccountId && !PLACEHOLDER_LOGINS.has(ready.staged.login))
+    same = byLogin
+  const owned = {
+    userId,
+    provider,
+    ...(ready.staged.teamId ? { teamId: ready.staged.teamId } : {}),
+  }
   const newId = new ObjectId()
   const previous = await personalCredentials().findOneAndUpdate(
-    {
-      userId,
-      provider,
-      ...(ready.staged.teamId ? { teamId: ready.staged.teamId } : {}),
-      ...same,
-    },
+    { ...owned, ...same },
     {
       $set: { ...ready.staged, ...signInFields(ready.staged, provider), updatedAt: now },
       $unset: other,
       $setOnInsert: { _id: newId, createdAt: now },
     },
-    { upsert: true, returnDocument: 'before' },
+    // A row already on the team's client sorts first: its provider id is unique.
+    { upsert: true, returnDocument: 'before', sort: { composioAccountId: 1 } },
   )
+  // Earlier versions kept both connections of one account; the Composio one goes now.
+  const leftover = toTeamClient
+    ? await personalCredentials().findOneAndDelete({ ...owned, ...byLogin })
+    : null
+
+  if (leftover) void revokeQuietly(leftover)
 
   // Google revokes a member's whole grant to one client, so a replaced Google
   // grant (always the same team's client) is left alone: revoking it would end

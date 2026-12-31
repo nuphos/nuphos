@@ -59,7 +59,7 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google 
   </Step>
 </Steps>
 
-一个客户端即可覆盖 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides。密钥会加密保存，之后不会再显示。若要轮换密钥，请为同一个客户端保存新的密钥；成员会保持连接。移除客户端或保存不同的客户端 ID，会断开每位成员的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides 连接，包括通过 Composio 建立的连接。监听 Composio 连接的[触发器](/zh-Hans/agent/triggers)会暂停。通过某个客户端获得的授权，只能配合签发它的客户端使用。如果你的团队原本没有客户端，添加客户端时会保留现有的 Composio 连接；成员下次重新连接时就会改用你的客户端。
+一个客户端即可覆盖 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides。密钥会加密保存，之后不会再显示。若要轮换密钥，请为同一个客户端保存新的密钥；成员会保持连接。移除客户端或保存不同的客户端 ID，会断开每位成员的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides 连接，包括通过 Composio 建立的连接。监听 Composio 连接的[触发器](/zh-Hans/agent/triggers)会暂停。通过某个客户端获得的授权，只能配合签发它的客户端使用。如果你的团队原本没有客户端，添加客户端时会保留现有的 Composio 连接；成员下次重新连接时就会改用你的客户端。这会取代同一个 Google 账号的 Composio 连接，监听该连接的触发器也会暂停。
 
 更改客户端之前，会先在 Google 撤销每位成员的授权。如果 Google 无法确认撤销（例如服务中断时），这次更改会失败，客户端保持原样，你可以再次保存或移除来重试。如果你保存时另一位管理员已更改了客户端，系统会请你重新加载后再试一次。
 
