@@ -1,16 +1,20 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 
 import * as runStore from '@/lib/agent/run-store'
+import * as release from '@/lib/agent/session-released'
 import * as decisions from '@/lib/claude-code-preview/decision-waiter'
 import { OpenAbConnectError } from '@/lib/claude-code-preview/openab-acp-connect'
 import * as runtime from '@/lib/claude-code-preview/session-execution-state'
 import { AppError } from '@/lib/errors'
 import * as recall from '@/lib/meetings/recall'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
 import { signalAgentRunCancellation, stopConversationTurn } from './run-cancel'
 
 import type { AgentRun } from './types'
 import type { AgentConversation } from '@/lib/agent/db'
+
+const stubDb = useAgentDb({ markConversationStopped: async () => {} })
 
 function createRun(): AgentRun {
   const now = Date.now()
@@ -82,6 +86,29 @@ describe('stopConversationTurn', () => {
       expect(await stopConversationTurn(task)).toBe('requested')
     } finally {
       spy.mockRestore()
+    }
+  })
+
+  test('a Stop that cannot be recorded still stops the runtime', async () => {
+    const cancel = spyOn(runtime, 'cancelConversationRuntime').mockResolvedValue(undefined as never)
+    const spies = [
+      cancel,
+      spyOn(runStore, 'getActiveAgentRunForSession').mockResolvedValue(null as never),
+    ]
+    const released = spyOn(release, 'sessionReleased').mockImplementation(() => {})
+    const task = { userId: 'user-1', sessionId: 'session-1' } as AgentConversation
+
+    stubDb({
+      markConversationStopped: async () => {
+        throw new Error('write failed')
+      },
+    })
+    try {
+      expect(await stopConversationTurn(task)).toBe('requested')
+      expect(cancel).toHaveBeenCalledWith(task)
+      expect(released).toHaveBeenCalledWith('user-1', 'session-1')
+    } finally {
+      for (const spy of [...spies, released]) spy.mockRestore()
     }
   })
 
