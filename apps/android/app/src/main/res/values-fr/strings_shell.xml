@@ -173,5 +173,6 @@
     <string name="shell_step_up_title">Confirmez votre identité</string>
     <string name="shell_step_up_body">Saisissez un code de votre application d’authentification pour continuer.</string>
     <string name="shell_step_up_email_body">Cette action nécessite une connexion récente. Saisissez le code à 6 chiffres envoyé à %1$s.</string>
+    <string name="shell_step_up_no_new_code">Aucun nouveau code n’a été envoyé. Saisissez le dernier si vous venez de le recevoir, ou réessayez plus tard.</string>
     <string name="shell_step_up_continue">Continuer</string>
 </resources>

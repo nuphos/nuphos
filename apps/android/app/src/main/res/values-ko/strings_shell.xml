@@ -173,5 +173,6 @@
     <string name="shell_step_up_title">본인 확인</string>
     <string name="shell_step_up_body">계속하려면 인증 앱의 코드를 입력하세요.</string>
     <string name="shell_step_up_email_body">이 작업에는 최근 로그인이 필요합니다. %1$s(으)로 전송된 6자리 코드를 입력하세요.</string>
+    <string name="shell_step_up_no_new_code">새 코드를 보내지 않았습니다. 방금 받은 코드가 있으면 입력하거나 나중에 다시 시도하세요.</string>
     <string name="shell_step_up_continue">계속</string>
 </resources>

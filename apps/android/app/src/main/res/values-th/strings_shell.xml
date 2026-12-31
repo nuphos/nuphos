@@ -173,5 +173,6 @@
     <string name="shell_step_up_title">ยืนยันว่าเป็นคุณ</string>
     <string name="shell_step_up_body">ป้อนรหัสจากแอปยืนยันตัวตนเพื่อดำเนินการต่อ</string>
     <string name="shell_step_up_email_body">การดำเนินการนี้ต้องลงชื่อเข้าใช้เมื่อไม่นานมานี้ ป้อนรหัส 6 หลักที่ส่งไปยัง %1$s</string>
+    <string name="shell_step_up_no_new_code">ไม่ได้ส่งรหัสใหม่ หากเพิ่งได้รับรหัสล่าสุด ให้ป้อนรหัสนั้น หรือลองอีกครั้งในภายหลัง</string>
     <string name="shell_step_up_continue">ดำเนินการต่อ</string>
 </resources>

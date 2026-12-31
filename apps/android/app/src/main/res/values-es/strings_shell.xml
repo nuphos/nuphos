@@ -173,5 +173,6 @@
     <string name="shell_step_up_title">Confirma que eres tú</string>
     <string name="shell_step_up_body">Introduce un código de tu app de autenticación para continuar.</string>
     <string name="shell_step_up_email_body">Esto requiere un inicio de sesión reciente. Introduce el código de 6 dígitos enviado a %1$s.</string>
+    <string name="shell_step_up_no_new_code">No se envió ningún código nuevo. Introduce el último si lo acabas de recibir o vuelve a intentarlo más tarde.</string>
     <string name="shell_step_up_continue">Continuar</string>
 </resources>
