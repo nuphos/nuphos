@@ -33,16 +33,21 @@ struct HomeView: View {
     @State private var showNewGroupChat = false
     @State private var openAfterSheet: AgentPage.OpenChat?
     @State private var workspacePage: HomePage? = Self.initialWorkspacePage
+    /// The computer whose screen a link asked for, until Computers & runtimes opens it.
+    @State private var linkedDeviceId: String?
     @State private var store: AgentStore?
     @State private var plans: PlansStore?
     @State private var connectors: ConnectorsStore?
     /// The selected team's open questions: the Inbox page and its badge.
     @State private var inbox: OpenQuestions?
+    /// Where the viewer is @mentioned in the selected team: listed and counted with the questions.
+    @State private var mentions: ChannelMentions?
     /// The selected team's Boards and folders.
     @State private var boards: TeamBoardsStore?
     @State private var openChat: AgentPage.OpenChat?
     /// A Board link to a team this person is not in.
     @State private var boardLinkFailed = false
+    @State private var computersLinkFailed = false
 
     init(user: NuphosUser, firstBotChat: PushTarget? = nil) {
         self.user = user
@@ -351,10 +356,11 @@ struct HomeView: View {
         // While a chat is open and the app active, it is read up to its newest
         // post, and it alone polls; becoming active again reads it at once.
         .onChange(of: scenePhase == .active ? openChat?.channel?.channelId : nil, initial: true) { _, id in
-            store?.unread.setReading(id != nil, reader: chatReader,
-                                                 team: openChat?.channel?.teamId ?? "", session: id ?? "")
+            readChat()
             store?.poll(id == nil ? nil : openChat?.channel)
         }
+        // One opened at an older message is read once its reader gets down to the newest.
+        .onChange(of: openChat?.channel.map { ChannelPostJump.shared.isBehind($0.channelId) }) { readChat() }
         // An agent's conversation the same way: read and polled while it is open and the app active.
         .onChange(of: scenePhase == .active ? openChat?.session?.sessionId : nil, initial: true) { _, id in
             store?.unread.setReading(id != nil, reader: conversationReader,
@@ -371,7 +377,8 @@ struct HomeView: View {
             guard id != nil, page == .agent else { return }
             page = .chats
         }
-        .onChange(of: openChat?.id) { _, _ in
+        .onChange(of: openChat?.id) { old, _ in
+            if let old { ChannelPostJump.shared.leave(old) }
             if usesConversationDrawer || openChat == nil { resetSidebarVisibility() }
             showBotTask = false
             botTask = nil
@@ -393,17 +400,20 @@ struct HomeView: View {
         }
         // A Board link: its team, then the Boards page, then the Board. Each step runs this again.
         .task(id: boardLinkStep) { openPendingBoard() }
+        .task(id: computersLinkStep) { openPendingComputers() }
         .alert("Could not load this Board.", isPresented: $boardLinkFailed) {}
+        .alert("Could not open link", isPresented: $computersLinkFailed) {}
         // Polled while the app is active, as the desktop's badge is, so the count stays current on every page.
         .task(id: scenePhase == .active ? store?.selectedTeam?.id : nil) {
             guard scenePhase == .active, let store, let team = store.selectedTeam?.id else { return }
             if inbox?.teamId != team {
                 inbox = OpenQuestions(token: store.token, teamId: team)
+                mentions = ChannelMentions(token: store.token, teamId: team)
             }
-            while !Task.isCancelled {
-                await inbox?.refresh()
-                try? await Task.sleep(for: .seconds(15))
-            }
+            // Each on its own: a slow read of the mentions must not hold back the next questions.
+            async let mentioned: Void = poll { await mentions?.refresh() }
+            await poll { await inbox?.refresh() }
+            await mentioned
         }
         // The workspace loads with the shell, not with one tab: a page opened first needs it too (#4040).
         .task(id: store != nil) {
@@ -417,7 +427,7 @@ struct HomeView: View {
             Analytics.shared.screen(page.rawValue, teamID: teamID)
             // The polling above replaces the Inbox only when there is a team: with none left, the
             // last one's questions would stay on its badge and an open question.
-            if inbox?.teamId != teamID { inbox = nil }
+            if inbox?.teamId != teamID { inbox = nil; mentions = nil }
             if boards?.teamId != teamID { boards = nil }
         }
         // The widgets show what the Bots page shows, written whenever it changes (#5803).
@@ -465,6 +475,31 @@ struct HomeView: View {
             boards.selectedId = link.boardId
             PushNotifications.shared.pendingBoard = nil
         }
+    }
+
+    private var computersLinkStep: String {
+        let link = PushNotifications.shared.pendingComputers
+        return [link?.teamId, link?.deviceId, store?.selectedTeam?.id, store.map { "\($0.teams.count) \($0.teamsPhase)" }]
+            .map { $0 ?? "" }.joined(separator: "/")
+    }
+
+    private func openPendingComputers() {
+        guard let link = PushNotifications.shared.pendingComputers, let store else { return }
+        guard let team = store.teams.first(where: { $0.id == link.teamId }) else {
+            // Not one of this person's teams, once the list has been read.
+            if store.teamsPhase != .idle, store.teamsPhase != .loading {
+                PushNotifications.shared.pendingComputers = nil
+                computersLinkFailed = true
+            }
+            return
+        }
+        if store.selectedTeam?.id != team.id {
+            store.select(team: team)
+            return
+        }
+        linkedDeviceId = link.deviceId
+        workspacePage = .runtimes
+        PushNotifications.shared.pendingComputers = nil
     }
 
     private func resetSidebarVisibility() {
@@ -555,12 +590,26 @@ struct HomeView: View {
     }
 
     private var computersAction: some View {
-        Button { workspacePage = .runtimes } label: {
+        Button { linkedDeviceId = nil; workspacePage = .runtimes } label: {
             homeActionIcon("monitor", size: 23)
         }
         .frame(width: 40, height: 44)
         .accessibilityLabel("Computers & runtimes")
         .disabled(store == nil)
+    }
+
+    private func poll(_ read: @MainActor () async -> Void) async {
+        while !Task.isCancelled {
+            await read()
+            try? await Task.sleep(for: .seconds(15))
+        }
+    }
+
+    /// Marks the open chat read while the app is active, unless what is below the message it was opened at is unseen.
+    private func readChat() {
+        let chat = scenePhase == .active ? openChat?.channel : nil
+        store?.unread.setReading(chat != nil, reader: chatReader, team: chat?.teamId ?? "", session: chat?.channelId ?? "",
+                                 caughtUp: chat.map { !ChannelPostJump.shared.isBehind($0.channelId) } ?? true)
     }
 
     /// The viewer moving to another page closes the open chat, but a Bot's stays on Bots. A link
@@ -580,9 +629,10 @@ struct HomeView: View {
             }
             .badge(store?.unreadTaskCount ?? 0)
             Tab("Inbox", image: "home-tab-inbox", value: HomePage.inbox) {
-                InboxPage(inbox: inbox, wide: sizeClass == .regular)
+                InboxPage(inbox: inbox, mentions: mentions, viewerName: user.name.isEmpty ? user.email : user.name,
+                          wide: sizeClass == .regular)
             }
-            .badge(inbox?.waiting.count ?? 0)
+            .badge((inbox?.waiting.count ?? 0) + (mentions?.list.count ?? 0))
             Tab("Boards", image: "home-tab-boards", value: HomePage.boards) {
                 TeamBoardsPage(boards: boards, canEdit: store?.selectedTeam?.canEdit == true, wide: sizeClass == .regular)
             }
@@ -601,7 +651,7 @@ struct HomeView: View {
     @ViewBuilder
     private func workspaceContent(_ destination: HomePage) -> some View {
         switch destination {
-        case .runtimes: RuntimesPage()
+        case .runtimes: RuntimesPage(linkedDeviceId: $linkedDeviceId)
         default: ConnectorsPage()
         }
     }

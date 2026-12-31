@@ -87,6 +87,7 @@ class NewRuntimeFixtureDeviceTest {
             val existing = states.getValue(state)
             val sheet = remember(state) { NewRuntimeStore(object : RuntimeCreationTransport {
                 override suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime = error("Not created here")
+                override suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String = error("Not added here")
                 override suspend fun discard(deviceId: String, instanceId: String) = Unit
             }, scope, device, { existing }, { true }, {}, {}) }
             val setup = remember { RuntimeSetupStore(object : RuntimeTransport {
@@ -127,6 +128,7 @@ class NewRuntimeFixtureDeviceTest {
                 override suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime {
                     creates++; gate.await(); return CreatedRuntime(instanceId, "local_owner_host_antigravity", label)
                 }
+                override suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String = error("Not added here")
                 override suspend fun discard(deviceId: String, instanceId: String) { deletes++ }
             }, scope, device, { emptyList() }, { true }, {}, { finished = true }) }
             val setup = remember { RuntimeSetupStore(object : RuntimeTransport {
@@ -172,6 +174,7 @@ class NewRuntimeFixtureDeviceTest {
                 override suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime {
                     creates++; return CreatedRuntime(instanceId, "created", label)
                 }
+                override suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String = error("Not added here")
                 override suspend fun discard(deviceId: String, instanceId: String) { deletes++ }
             }, scope, device, { emptyList() }, { true }, {}, { finished = true }) }
             val selection = remember { RuntimeSelections.Selection("synthetic", "507f1f77bcf86cd799439011") }

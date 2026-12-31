@@ -102,7 +102,7 @@ const browserTool = (channels: typeof turnChannels, fill?: string): DeviceTool =
 const definition = {
   name: 'local_browser',
   description:
-    'The Nuphos browser: use it whenever the user asks to open a browser, a page or a website, also on a computer with its own desktop. ' +
+    'The Nuphos browser: use it whenever the user asks to open a browser, a page or a website, unless the runtime section names another browser for pages they must see. ' +
     'A site or app named by the user ("open up TikTok") means its official URL (https://www.tiktok.com); search the web if unsure, then open it in the same turn, never an empty tab. ' +
     'When a task needs the user to sign in or sign up somewhere, open that login or sign-up page yourself, sub-agents included, and say what to do on it; the user types their own password and passes human checks, never you. ' +
     "Operate this conversation's browser tabs on its computer, in Nuphos Desktop's in-app browser or, on a computer running only `nuphos agent`, a headless Chromium (not the user's Chrome or Safari): open a page in a new tab, list the tabs this conversation opened, navigate, run JavaScript in a page, or take a screenshot. " +

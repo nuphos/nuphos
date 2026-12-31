@@ -179,7 +179,9 @@ class WorkspaceSetupFixtureDeviceTest {
     private fun posts() = requests.count { it.method == "POST" }
     private fun create() {
         compose.onNodeWithText("Team name").performScrollTo().performTextInput(" Fixture Alpha ")
-        compose.onNodeWithText("Create team").performScrollTo().performClick()
+        // Not a touch: typing raises the keyboard, and a tap aimed while the sheet is still moving for it lands on the
+        // scrim and closes the sheet (#9266). The click action skips the enabled check a touch makes, so assert it.
+        compose.onNodeWithText("Create team").performScrollTo().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
     }
     @Test fun actualSheetCreatesOnceAndSelectsSavedRole() {
         release = CountDownLatch(1); renderSheet(); create()

@@ -182,6 +182,19 @@ struct RuntimeObservationTests {
         #expect(!unread.isReading(team: "t", session: "b") && unread.isReading(team: "t", session: "c"))
         unread.setReading(false, reader: chat, team: "", session: "")
         #expect(!unread.isReading(team: "t", session: "c"))
+        // A chat opened at an older message is open, but stays unread until its newest post is on screen.
+        unread.receive(team: "t", session: "d", activity: 3, read: 1, displayed: true)
+        unread.setReading(true, reader: chat, team: "t", session: "d", caughtUp: false)
+        #expect(unread.isReading(team: "t", session: "d") && unread.contains(team: "t", session: "d"))
+        #expect(unread.claimRead(team: "t", session: "d") == nil)
+        unread.setReading(true, reader: chat, team: "t", session: "d", caughtUp: true)
+        #expect(!unread.contains(team: "t", session: "d") && unread.claimRead(team: "t", session: "d") == 3)
+        // Closed while behind, the reader starts the next chat caught up.
+        unread.setReading(true, reader: chat, team: "t", session: "d", caughtUp: false)
+        unread.setReading(false, reader: chat, team: "", session: "")
+        unread.receive(team: "t", session: "e", activity: 2, read: 1, displayed: true)
+        unread.setReading(true, reader: chat, team: "t", session: "e")
+        #expect(unread.claimRead(team: "t", session: "e") == 2)
         var messages = [ChatMessage.user("Start")]
         let index = RuntimeTranscript.autonomous("auto-one", messages: &messages)
         messages[index].parts.append(.text(.init(text: "Working", state: .streaming)))

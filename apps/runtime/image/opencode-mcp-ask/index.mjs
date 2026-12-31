@@ -4,6 +4,15 @@
 // of every rule of the person's, so theirs still decide. The content Nuphos adds asks for the
 // shell, edits and web fetches, over the rules read before it, so their `deny` is written again
 // right after that ask.
+//
+// It also starts the session's MCP servers. The ones ACP opens a session with are connected one at a
+// time before the session opens, so a few slow ones outlast the client's wait (#9124). Those a
+// plugin adds start together and do not hold the session; ACP then finds them there already.
+
+import { setTimeout as sleep } from 'node:timers/promises'
+
+// How long a prompt waits for them, as OpenCode waits for one server.
+const SERVERS_MS = 30_000
 
 // The tools of OpenCode's own that ask.
 const BUILT_IN = ['bash', 'shell', 'edit', 'webfetch']
@@ -60,6 +69,27 @@ export default {
           })
       })
       await added
+    })
+    const servers = Object.entries(ctx.options.servers)
+    // An early 2.x may have no such API: ACP connects them there, as before.
+    if (!servers.length || !ctx.mcp?.transform || !ctx.session?.hook) return
+    await ctx.mcp.transform((mcp) => {
+      // The person's own server of that name stays theirs until ACP says otherwise.
+      for (const [name, server] of servers) if (!mcp.get(name)) mcp.set(name, server)
+    })
+    // OpenCode gives them 2 s before the first model request, which would go without their tools.
+    // The person's other servers are not waited for: they never held a session.
+    const until = Date.now() + SERVERS_MS
+    const connecting = async () =>
+      Date.now() < until &&
+      (await ctx.mcp.list()).data.some(
+        ({ name, status }) => name in ctx.options.servers && status.status === 'pending',
+      )
+    await ctx.session.hook('prompt', async () => {
+      if (!(await connecting())) return
+      while (await connecting()) await sleep(100)
+      // An earlier 2.x offers a server's tools 100 ms after it connects.
+      await sleep(200)
     })
   },
 }

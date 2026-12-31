@@ -77,6 +77,8 @@ Nuphos 手機 App 讓你在離開辦公桌時，也能跟上你的 Bot。你的 
 
 你的[收件匣](/zh-Hant/concepts#收件匣)彙整來自你的 Bot 與任務的問題、選項與核准請求。
 
+在 iPhone 與 iPad 上，收件匣還會在問題上方列出提及你的訊息。點一下其中一則，就會開啟對話並移到那則訊息。回覆之後，提及就會離開收件匣。在群組聊天中，讀到最新訊息後也會離開。
+
 <Steps>
   <Step title="開啟收件匣">
     前往 **收件匣** 頁面。
@@ -141,6 +143,13 @@ Bot 在訊息中提到某個任務時，訊息會以卡片顯示該任務目前�
 
 關於 Antigravity 的所有登入方式，請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
 
+### 使用 API 金鑰或自己的端點
+
+- **Claude Code 與 Codex 使用 API 金鑰。** 在登入頁點一下 **改用 API 金鑰**，將金鑰貼到隱藏輸入框。會依 API 用量計費。
+- **Claude Code、Codex 與 OpenCode 使用自己的端點。** 在該執行環境的頁面點一下 **使用自訂端點**，輸入閘道或相容 API 的 **基礎 URL**、**API 金鑰** 與 **模型 ID**。Codex 與 OpenCode 也支援 Azure OpenAI。儲存前可以用 **測試連線** 從那台電腦送出一個請求。那台電腦的 Nuphos 版本必須支援這項功能，否則不會顯示這個選項。
+
+金鑰會保存在那台電腦，之後不會再顯示。要替執行環境改名，請開啟它的頁面，在那裡更改名稱。
+
 ## 連接 AI 訂閱
 
 在 App 中領取免費雲端電腦後，App 會請你連接一個 AI 訂閱，好讓你的第一個 Bot 能夠思考。你在手機上登入剛領取的那台電腦。手機目前可用的提供者如下：
@@ -201,7 +210,7 @@ Bot 在訊息中提到某個任務時，訊息會以卡片顯示該任務目前�
 
 命令列與 Agent 權杖是分開管理的：它們不在這份清單上，登出裝置也不會撤銷它們。用 `nuphos login --device` 登入的 CLI 也是如此。請用 `nuphos token revoke <id>` 撤銷，在 Nuphos Cloud 上也可以到 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 撤銷。請參閱[檢視與撤銷](/zh-Hant/developers/cli#檢視與撤銷)。
 
-透過 [MCP](/zh-Hant/connectors/mcp) 登入連接的應用程式（例如 Claude Code 或 Codex）也不在這份清單上。登出某台裝置或所有其他裝置，都不會中斷它們的連接。請參閱[登出已連接的應用程式](/zh-Hant/connectors/mcp#登出已連接的應用程式)。
+透過 [MCP](/zh-Hant/connectors/mcp) 登入連接的應用程式（例如 Claude Code 或 Codex）也不在這份清單上。登出某一台裝置不會中斷它們的連接；**登出所有其他裝置**（清單上還有其他裝置時提供）會。請參閱[登出已連接的應用程式](/zh-Hant/connectors/mcp#登出已連接的應用程式)。
 
 登入狀態在 30 天沒有使用後也會自動結束；使用該裝置會重新計算這 30 天。
 

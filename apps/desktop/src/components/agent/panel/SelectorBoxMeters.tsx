@@ -22,26 +22,38 @@ function percent(value: number) {
 export function SelectorBoxMeters({
   metrics,
   leftOver,
+  held,
   diskHint,
 }: {
-  metrics: SelectorMetrics
+  /** Null without a live reading. */
+  metrics: SelectorMetrics | null
   /** The reading is from the last time the menu was open: it shows, but is not kept. */
   leftOver?: boolean
+  /** The pointer is on the menu: no meter comes or goes, so no row moves under it. */
+  held: boolean
   /** Said on the disk meter once the disk is almost full (see `diskMeterHint`). */
   diskHint?: string | null
 }) {
-  const meters = [
-    ['CPU', metrics.cpu],
-    ['MEM', metrics.memory],
-    ['DISK', metrics.disk],
-  ] as const
-  // Kept while the menu is open, so a reading around 80% does not move the rows under the pointer.
+  const meters: [string, number][] = metrics
+    ? [
+        ['CPU', metrics.cpu],
+        ['MEM', metrics.memory],
+        ['DISK', metrics.disk],
+      ]
+    : []
+  // Kept while the menu is open, so a reading around 80% does not come and go.
   const [kept, setKept] = useState<readonly string[]>([])
-  const visible = meters.filter(
+  const wanted = meters.filter(
     ([label, value]) => usageTone(value) !== 'ok' || kept.includes(label),
   )
+  const [drawn, setDrawn] = useState(wanted)
+  // Under the pointer, the meters last drawn stay, with their latest values.
+  const visible = held
+    ? drawn.map((last) => meters.find(([label]) => label === last[0]) ?? last)
+    : wanted
 
-  if (!leftOver && visible.length > kept.length) setKept(visible.map(([label]) => label))
+  if (String(visible) !== String(drawn)) setDrawn(visible)
+  if (!held && !leftOver && wanted.length !== kept.length) setKept(wanted.map(([label]) => label))
 
   if (visible.length === 0) return null
 

@@ -78,6 +78,7 @@ const localAgentStatusSchema = z.object({
     loggedIn: z.boolean().nullable(),
     /** Signed in with an API key rather than an account; never the key itself. */
     apiKey: z.boolean().optional().catch(undefined),
+    customProvider: z.string().max(300).optional().catch(undefined), // Its host only.
     /** An added agent's CLI being installed by the computer, or why that failed. */
     installing: z.boolean().optional().catch(undefined),
     installError: z.string().max(500).optional().catch(undefined),
@@ -120,6 +121,7 @@ export const localRuntimeStatusSchema = z.object({
   /** Its own agents it lists, each removable for good; only these are reported. Without it, every CLI's default (#6501). */
   agentInventory: z.array(z.string()).optional(),
   agentReset: z.boolean().optional(),
+  customProviders: z.array(z.string().max(50)).max(20).optional().catch(undefined), // Takes `setCustomProvider`.
   instances: z
     .array(localAgentInstanceStatusSchema)
     .max(100)
@@ -168,6 +170,7 @@ export const localRuntimeStatusSchema = z.object({
     .object({ enabled: z.boolean(), stopDocker: z.boolean() })
     .optional()
     .catch(undefined),
+  customAgentRemote: z.boolean().optional().catch(undefined), // Its owner allows `setCustomAgent`.
   /** Desktops this computer runs for conversations (a Box: its one X display; a Mac: its screen, :0), once per session using it. */
   desktops: z
     .array(

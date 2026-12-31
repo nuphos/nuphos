@@ -35,14 +35,12 @@ enum AccountAPI {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw NuphosAPI.Failure.invalidResponse }
         guard (200..<300).contains(response.statusCode) else {
+            if let failure = NuphosAPI.reauthFailure(data) { throw failure }
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let error = json?["error"] as? [String: Any]
             switch error?["code"] as? String {
             // A sign-in from before sessions. Unlike `unauthorized`, it never signs out.
             case "session_required": throw NuphosAPI.Failure.sessionRequired
-            case "reauth_required":
-                let method = (error?["details"] as? [String: Any])?["method"] as? String
-                throw method == "mfa" ? NuphosAPI.Failure.reauthRequired : NuphosAPI.Failure.signInRequired
             case "mfa_required":
                 if let token = (error?["details"] as? [String: Any])?["mfaToken"] as? String {
                     throw NuphosAPI.Failure.mfaRequired(token: token)
