@@ -129,7 +129,7 @@ export function EditBotDialog({
   const personality = useBotPersona(teamId, page === 'advanced', instructions, setInstructions)
   // Whether teammates may add this Bot to their chats, as the team directory has it for its owner.
   const viewerId = useCurrentUser()?.id
-  const directory = useTeamDirectory(teamId)
+  const directory = useTeamDirectory(teamId, true, 'always')
   const savedPublic = directory
     ?.find((member) => member.id === viewerId)
     ?.bots.find((bot) => bot.sessionId === sessionId)?.public
@@ -191,6 +191,8 @@ export function EditBotDialog({
       description={t('Only you can edit this Bot. Saving updates its next turn.')}
       width={720}
       headerDivider
+      // A stray click beside the dialog must not drop unsaved instructions.
+      closeOnBackdrop={false}
       onClose={onClose}
       footer={
         <div className="flex items-center justify-end gap-2 px-5 py-3">
@@ -233,6 +235,7 @@ export function EditBotDialog({
                 background={background}
                 onBackgroundChange={setBackground}
                 faces={faces}
+                saving={saving}
                 photo={trustedAvatarURL(currentAvatar)}
                 onUpload={uploader(sessionId, teamId, () => setAvatar(undefined))}
                 isPublic={isPublic}

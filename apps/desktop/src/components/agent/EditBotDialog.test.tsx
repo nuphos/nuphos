@@ -162,6 +162,8 @@ test('newer listed instructions show until the owner edits them, then the edit i
   // The personality is read while Advanced, which shows it, is open.
   await act(async () => button('Advanced')?.click())
   await listed('Keep every answer short.')
+  // Read once typing pauses.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
   assert.equal(read.at(-1), 'Keep every answer short.')
   await act(async () => button('Instructions:')?.click())
   await listed('Written elsewhere.')

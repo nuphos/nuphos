@@ -45,6 +45,7 @@ export function GeneralPage({
   onUpload,
   isPublic,
   onPublicChange,
+  saving = false,
 }: {
   name: string
   onNameChange: (name: string) => void
@@ -60,6 +61,8 @@ export function GeneralPage({
   /** Whether teammates may add the Bot to their chats; unknown until the directory is read. */
   isPublic?: boolean
   onPublicChange?: (isPublic: boolean) => void
+  /** While the dialog saves, a paste no longer picks a photo. */
+  saving?: boolean
 }) {
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
   const shown = preview ?? avatar
@@ -93,7 +96,7 @@ export function GeneralPage({
             src={shown ? botAvatarSrc(shown) : photo}
             name={name}
             onUpload={onUpload}
-            paste
+            paste={!saving}
           />
         </div>
       </Group>
@@ -215,6 +218,7 @@ export function AdvancedPage({
         hint={t('Markdown. {name} follows these from its next turn.', { name })}
       >
         <textarea
+          readOnly={persona?.busy}
           value={instructions}
           placeholder={t('Tell this Bot how to work…')}
           onChange={(event) => onInstructionsChange(event.target.value)}

@@ -43,6 +43,8 @@ export const botPersonaLimitScenarios: Scenario[] = [
         .getByRole('button', { name: 'Edit Bot' })
         .click()
       const panel = page.getByRole('dialog', { name: 'Edit Bot' })
+
+      await panel.getByRole('tab', { name: 'Advanced' }).click()
       const options = async () => {
         await panel.getByRole('combobox', { name: 'Personality' }).click()
         await page.getByRole('option', { name: /Concise/ }).waitFor()
@@ -62,7 +64,6 @@ export const botPersonaLimitScenarios: Scenario[] = [
       await page.screenshot({ path: join(artifacts, 'bot-persona-limit-disabled.png') })
       await page.keyboard.press('Escape')
 
-      await panel.getByRole('tab', { name: 'Advanced' }).click()
       const rewrite = (instructions: string) =>
         call(stack, 'PATCH', `/agent/conversations/${bot.sessionId}/instructions`, { instructions })
       const shown = panel.locator('textarea')
@@ -80,7 +81,6 @@ export const botPersonaLimitScenarios: Scenario[] = [
       await page.waitForTimeout(12_000)
       if ((await shown.inputValue()) !== 'Keep every answer short.')
         throw new Error("A newer listing replaced the owner's edit")
-      await panel.getByRole('tab', { name: 'General' }).click()
       await options()
       await cheeky.waitFor()
       if ((await cheeky.getAttribute('aria-disabled')) === 'true')

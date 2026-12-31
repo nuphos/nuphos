@@ -2,8 +2,26 @@ import assert from 'node:assert/strict'
 
 import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
-import { act, createElement } from 'react'
+import { act, createElement, useState } from 'react'
 
+// The answer to a personality pick, held until the test gives it.
+let answer: ((result: { instructions?: string; current: null }) => void) | undefined
+const resolved: string[] = []
+
+mock.module('../../api', () => ({
+  api: {
+    agentResolveBotPersona: (instructions: string, next?: string) => {
+      resolved.push(next ?? instructions)
+
+      return next
+        ? new Promise((done) => {
+            answer = done
+          })
+        : Promise.resolve({ current: null, overBy: {} })
+    },
+  },
+}))
+mock.module('../ui/toast', () => ({ toast: { apiError: () => null } }))
 mock.module('./summary/useTriggers', () => ({ useTriggers: () => ({ triggers: [] }) }))
 mock.module('./AgentAvatarGrid', () => ({ AgentAvatarGrid: () => null }))
 mock.module('./AvatarBackgroundPicker', () => ({ AvatarBackgroundPicker: () => null }))
@@ -56,6 +74,7 @@ for (const [key, value] of Object.entries(browser))
 
 const { createRoot } = await import('react-dom/client')
 const { AdvancedPage, GeneralPage } = await import('./EditBotPages')
+const { useBotPersona } = await import('./useBotPersona')
 
 type Props = Parameters<typeof GeneralPage>[0]
 
@@ -130,6 +149,46 @@ test('the personality is locked while a pick is being applied', async () => {
     true,
   )
   await page.unmount()
+})
+
+test('instructions hold still while a delayed pick rewrites them, and typing is read once', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  let type: ((text: string) => void) | undefined
+  const Harness = () => {
+    const [instructions, setInstructions] = useState('')
+    const persona = useBotPersona('team', true, instructions, setInstructions)
+
+    type = setInstructions
+
+    return createElement(AdvancedPage, {
+      teamId: 'team',
+      sessionId: 'bot',
+      name: 'Scout',
+      instructions,
+      onInstructionsChange: setInstructions,
+      persona: {
+        value: persona.persona,
+        onChange: (next) => void persona.choose(next),
+        busy: persona.busy,
+      },
+    })
+  }
+  const textarea = () => container.querySelector('textarea') as unknown as HTMLTextAreaElement
+  const pause = () => act(() => new Promise((done) => setTimeout(done, 600)))
+
+  await act(async () => root.render(createElement(Harness)))
+  for (const text of ['A', 'An', 'Ans']) await act(async () => type?.(text))
+  await pause()
+  assert.deepEqual(resolved, ['Ans'])
+  await act(async () => container.querySelector<HTMLButtonElement>('[data-persona-field]')?.click())
+  assert.equal(textarea().readOnly, true)
+  await act(async () => answer?.({ instructions: 'Ans, coached.', current: null }))
+  assert.equal(textarea().readOnly, false)
+  assert.equal(textarea().value, 'Ans, coached.')
+  await act(() => root.unmount())
 })
 
 const picker = (container: Element) =>

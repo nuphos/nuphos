@@ -25,7 +25,7 @@ const { createRoot } = await import('react-dom/client')
 const { AvatarPicker } = await import('./AvatarPicker')
 
 /** Renders the picker, pastes `files` on the page, and reports what the paste did. */
-async function pasteOn(paste: boolean, files: File[]) {
+async function pasteOn(paste: boolean, files: File[], text = '', again?: File) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -41,12 +41,24 @@ async function pasteOn(paste: boolean, files: File[]) {
       }),
     )
   })
-  const event = new dom.Event('paste', { cancelable: true })
+  const field = dom.document.createElement('input')
 
-  Object.defineProperty(event, 'clipboardData', { value: { files } })
-  await act(async () => {
-    dom.document.dispatchEvent(event)
-  })
+  dom.document.body.append(field)
+  const pasteFiles = async (pasted: File[]) => {
+    const event = new dom.Event('paste', { bubbles: true, cancelable: true })
+
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: pasted, getData: () => text },
+    })
+    await act(async () => {
+      field.dispatchEvent(event)
+    })
+
+    return event
+  }
+  const event = await pasteFiles(files)
+
+  if (again) await pasteFiles([again])
   const cropping = container.querySelector('[role="dialog"]')?.textContent
 
   await act(() => root.unmount())
@@ -62,6 +74,19 @@ test('a pasted image goes to the crop step', async () => {
 
 test('pasted text is left to the field that has the focus', async () => {
   assert.deepEqual(await pasteOn(true, []), { cropping: undefined, taken: false })
+})
+
+test('a cell copied from a spreadsheet pastes into the field as text', async () => {
+  assert.deepEqual(await pasteOn(true, [image()], 'A1'), { cropping: undefined, taken: false })
+})
+
+test('a second paste leaves the image being cropped alone', async () => {
+  const other = new File([new Uint8Array([2])], 'other.png', { type: 'image/png' })
+
+  assert.deepEqual(await pasteOn(true, [image()], '', other), {
+    cropping: 'copied.png',
+    taken: true,
+  })
 })
 
 test('a picker that does not ask for paste ignores it', async () => {

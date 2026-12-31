@@ -101,6 +101,7 @@ export function BotDetailsCard({
       )}
       {editing && (
         <EditBotDialog
+          key={bot}
           sessionId={bot}
           teamId={teamId}
           title={title}

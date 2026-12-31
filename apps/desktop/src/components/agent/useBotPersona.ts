@@ -27,7 +27,7 @@ export function useBotPersona(
     if (!active) return
     let live = true
 
-    void (async () => {
+    async function read() {
       try {
         const result = await api.agentResolveBotPersona(instructions, undefined, teamId)
 
@@ -38,10 +38,14 @@ export function useBotPersona(
       } catch {
         // The field stays empty; the instructions themselves are still editable.
       }
-    })()
+    }
+
+    // Waits for a pause in typing rather than sending the whole text on each keystroke.
+    const timer = setTimeout(() => void read(), 500)
 
     return () => {
       live = false
+      clearTimeout(timer)
     }
   }, [active, instructions, teamId])
 

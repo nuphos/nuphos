@@ -70,8 +70,12 @@ export function AvatarPicker({
   const onPaste = useEffectEvent((event: ClipboardEvent) => {
     const file = event.clipboardData?.files[0]
 
-    // Pasted text is for whichever field has the focus.
-    if (!file) return
+    // One picture at a time: a second paste would replace the one being cropped.
+    if (!file || photo || photoBusy) return
+    // Spreadsheets copy a cell as text and a picture of it, and in a field the text is meant.
+    const field = (event.target as Element | null)?.closest?.('input, textarea, [contenteditable]')
+
+    if (field && event.clipboardData?.getData('text/plain')) return
     event.preventDefault()
     pickPhoto(file)
   })
