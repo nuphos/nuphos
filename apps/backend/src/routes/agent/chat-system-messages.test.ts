@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { buildTurnRulesMessage } from './chat-system-messages'
+import { buildApprovalRules, buildTurnRulesMessage } from './chat-system-messages'
 
 test("todos are the agent's notebook, with no rule for what counts as a request", () => {
   const rules = buildTurnRulesMessage()
@@ -13,7 +13,7 @@ test("todos are the agent's notebook, with no rule for what counts as a request"
 })
 
 test('turn rules use team-wide approval and neutral Chinese script guidance', () => {
-  const rules = buildTurnRulesMessage()
+  const rules = `${buildApprovalRules(false)}\n\n${buildTurnRulesMessage()}`
 
   expect(rules).toContain('## Approval before risky changes')
   expect(rules).toContain('call `request_user_decision` with category `approval`')
