@@ -26,6 +26,8 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         static let minimax = Self(rawValue: "minimax")
         static let copilot = Self(rawValue: "copilot")
         static let omp = Self(rawValue: "omp")
+        /// The program a computer's owner sets as its Custom ACP runtime.
+        static let custom = Self(rawValue: "custom")
     }
     enum Status: String, Codable, Sendable { case active, disabled }
 
@@ -129,7 +131,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
 extension RuntimeInstance.Provider {
     /// Asset catalog mark: Claude's for Claude Code, OpenAI's for Codex. None until the provider is known.
     static func logo(_ raw: String?) -> String? {
-        BotAvatars.runtimeLogo(raw)
+        raw == "custom" ? "lucide-terminal" : BotAvatars.runtimeLogo(raw)
     }
 
     /// Provider and instance are separate identities, even when an instance has a custom name.

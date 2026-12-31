@@ -25,19 +25,22 @@ Use this skill when the user asks for something Nuphos does not expose (e.g. res
 ## Setup
 
 ```bash
-# Load a short-lived ARM access token for an Nuphos-bound subscription, then
-# source it so $AZURE_ACCESS_TOKEN + $AZURE_SUBSCRIPTION_ID are available.
+# Write a short-lived ARM access token for an Nuphos-bound subscription to
+# ~/.azure/nuphos.env, then source it so $AZURE_ACCESS_TOKEN +
+# $AZURE_SUBSCRIPTION_ID are available.
 # The token expires (workload-identity federation) — re-run to refresh.
-source <(bash skills/azure/scripts/setup-credentials.sh <teamId> <accountId>)
+bash skills/azure/scripts/setup-credentials.sh <teamId> <accountId> && source ~/.azure/nuphos.env
 ```
 
-Nuphos uses OIDC workload identity federation here (like AWS/Tencent): the customer creates an Entra ID app registration with a federated credential trusting the Nuphos issuer and grants it an RBAC role on a subscription. Nuphos exchanges a per-team token for a short-lived ARM access token — no client secret is stored. `setup-credentials.sh` calls `GET /teams/:teamId/azure-accounts/:accountId/credentials` on the Nuphos backend with the user's `NUPHOS_TOKEN` and prints `export` lines for the token + subscription id. The token carries exactly the app's RBAC permissions and expires (~1h), so re-run to refresh.
+Shell state may not carry over between commands, so `source ~/.azure/nuphos.env` again in each new shell that calls ARM.
+
+Nuphos uses OIDC workload identity federation here (like AWS/Tencent): the customer creates an Entra ID app registration with a federated credential trusting the Nuphos issuer and grants it an RBAC role on a subscription. Nuphos exchanges a per-team token for a short-lived ARM access token — no client secret is stored. `setup-credentials.sh` calls `GET /teams/:teamId/azure-accounts/:accountId/credentials` on the Nuphos backend with the user's `NUPHOS_TOKEN` and writes `export` lines for the token + subscription id to `~/.azure/nuphos.env` (mode 0600). The token carries exactly the app's RBAC permissions and expires (~1h), so re-run to refresh.
 
 ## Calling ARM
 
-The token is a standard `management.azure.com` bearer. The sandbox runtime
-pre-installs `az`; prefer `az rest` for ARM requests and use raw `curl` when you
-need exact control over headers or response handling:
+The token is a standard `management.azure.com` bearer. Call ARM with `curl` and
+pass the header on stdin (`-H @-`), which keeps the token out of command
+arguments:
 
 ```bash
 # Which subscription/tenant is this token for?
@@ -51,12 +54,6 @@ printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN" | curl -sS -H @- \
 # List AKS clusters (prefer the Nuphos route above unless you need raw ARM)
 printf 'Authorization: Bearer %s\n' "$AZURE_ACCESS_TOKEN" | curl -sS -H @- \
   "https://management.azure.com/subscriptions/$AZURE_SUBSCRIPTION_ID/providers/Microsoft.ContainerService/managedClusters?api-version=2024-05-01"
-```
-
-```bash
-az rest --method get \
-  --url "https://management.azure.com/subscriptions/$AZURE_SUBSCRIPTION_ID/resourcegroups?api-version=2021-04-01" \
-  --headers "Authorization=Bearer $AZURE_ACCESS_TOKEN"
 ```
 
 Always confirm which subscription you are about to operate on, and tell the user before doing anything mutating.

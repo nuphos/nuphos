@@ -116,9 +116,12 @@ export async function noteReplyFailed(
   agentId: string,
   error: unknown,
   notify = notifyNudge,
+  gaveUp = false,
 ) {
-  // A limit that resets holds the queue instead, and the Bot's presence reads that.
-  const spent = Boolean(runtimeUsageExhaustedMessage(error)) && !outOfUsageUntilReset(error)
+  // A limit that resets holds the queue instead, and the Bot's presence reads that,
+  // until the queue gives up on it.
+  const spent =
+    Boolean(runtimeUsageExhaustedMessage(error)) && (gaveUp || !outOfUsageUntilReset(error))
   const cause =
     userSetupFailure(error) === 'context_too_long'
       ? 'context_too_long'

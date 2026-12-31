@@ -46,14 +46,14 @@ You'll know it worked when OpenCode shows **Online** on the computer's card. You
 
 ### Use a custom provider or Azure OpenAI
 
-On **This computer** in the desktop app, you can connect an OpenAI-compatible gateway or Azure OpenAI under **Custom provider**:
+In the desktop app, you can connect an OpenAI-compatible gateway or Azure OpenAI under **Custom provider**, for OpenCode on **This computer** or on another computer, a Box, or a server running `nuphos agent` that is online with a current Nuphos version and that you can manage. The key is kept on the computer OpenCode runs on, and every request goes out from there:
 
 <Steps>
   <Step title="Open Custom provider">
-    In **Settings** → **Computers**, select OpenCode on **This computer** and choose **Set up** under **Custom provider** (or choose the provider in **Provider** when adding a new OpenCode runtime).
+    In **Settings** → **Computers**, select OpenCode on its computer and choose **Set up** under **Custom provider** (or choose the provider in **Provider** when adding a new OpenCode runtime).
   </Step>
   <Step title="Fill in the fields">
-    - **Custom endpoint:** Enter the **Base URL**, an optional **API key** (optional for a local gateway on this computer), and at least one **Model ID** (one per line; the first one is the default). If you paste an endpoint URL, a trailing `/responses` or `/chat/completions` is left off.
+    - **Custom endpoint:** Enter the **Base URL**, an optional **API key** (optional for a gateway on the same computer), and at least one **Model ID** (one per line; the first one is the default). If you paste an endpoint URL, a trailing `/responses` or `/chat/completions` is left off. If you later change the address to another server, enter its API key again: a saved key is kept only for the same host and port.
     - **Azure OpenAI:** Enter your Azure **Resource name** (from `https://<resource>.openai.azure.com`), **API key**, and at least one **Deployment name**.
   </Step>
   <Step title="Test and save">

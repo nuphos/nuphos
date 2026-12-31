@@ -23,7 +23,11 @@ const othersRevoked: [string, string][] = []
 // No account here has two-factor authentication, so no route asks for a code.
 useDb({
   db: (() => ({
-    collection: () => ({ findOne: async () => ({ email: USER.email }) }),
+    collection: () => ({
+      findOne: async () => ({ email: USER.email }),
+      updateMany: async () => ({}),
+      deleteMany: async () => ({}),
+    }),
   })) as unknown as typeof dbActual.db,
 })
 useIdentity({

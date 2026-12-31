@@ -2,10 +2,8 @@ import clsx from 'clsx'
 import { Box, Check, ChevronRight, Laptop, LogIn } from 'lucide-react'
 
 import { t } from '../../../i18n'
-import { usageTone } from '../../../lib/runtimeQuota'
 import { SHARED_COMPUTER_PRIVACY } from '../../../lib/sharedComputerDisclosure'
 import { agentProvider } from '../../../types/runtime'
-import { QUOTA_FILL_CLASS, QUOTA_LABEL_CLASS } from '../../../views/settings/runtimePresentation'
 import { UsageTooltip } from '../../../views/settings/RuntimeUsageBar'
 import { RuntimeUsageLine } from '../../../views/settings/RuntimeUsageLine'
 import { SharedComputerLearnMore } from '../../SharedComputerLearnMore'
@@ -31,69 +29,13 @@ import {
   showSharedComputerDisclosure,
   signInChoices,
 } from './selectorBoxes'
+import { SelectorBoxMeters } from './SelectorBoxMeters'
 
-import type { SelectorBox, SelectorMetrics } from './selectorBoxes'
+import type { SelectorBox } from './selectorBoxes'
 import type { PickerFixes } from './usePickerFixes'
 import type { AgentDevice } from '../../../api/device-types'
 import type { AgentUpdate } from '../../../hooks/useAgentUpdates'
 import type { RuntimeInstance, RuntimeQuota } from '../../../types/runtime'
-
-/** Data fill, as the agents' usage meters, turning warning from 80% and error from 95%. */
-function meterTone(value: number) {
-  const tone = usageTone(value)
-
-  return { bar: QUOTA_FILL_CLASS[tone], text: QUOTA_LABEL_CLASS[tone] || 'text-secondary' }
-}
-
-function percent(value: number) {
-  return `${String(Math.round(value))}%`
-}
-
-/** CPU, memory and disk as three labelled bars. */
-export function SelectorBoxMeters({
-  metrics,
-  diskHint,
-}: {
-  metrics: SelectorMetrics
-  /** Said on the disk meter once the disk is almost full (see `diskMeterHint`). */
-  diskHint?: string | null
-}) {
-  const meters = [
-    ['CPU', metrics.cpu],
-    ['MEM', metrics.memory],
-    ['DISK', metrics.disk],
-  ] as const
-
-  return (
-    <span className="mt-2 grid grid-cols-3 gap-3">
-      {meters.map(([label, value]) => (
-        <span
-          key={label}
-          title={label === 'DISK' ? (diskHint ?? undefined) : undefined}
-          role="meter"
-          aria-label={t('{label} usage', { label })}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={value}
-          aria-valuetext={t('{percent} used', { percent: percent(value) })}
-        >
-          <span className="flex justify-between gap-1 text-[10px] text-tertiary">
-            <span>{label}</span>
-            <span className={clsx('text-[11px] tabular-nums', meterTone(value).text)}>
-              {percent(value)}
-            </span>
-          </span>
-          <span className="mt-1 block h-[3px] overflow-hidden rounded-full bg-surface-sunken">
-            <span
-              className={clsx('block h-full rounded-full', meterTone(value).bar)}
-              style={{ width: percent(value) }}
-            />
-          </span>
-        </span>
-      ))}
-    </span>
-  )
-}
 
 /** A quiet extra line: whose a teammate's shared computer is, or why a runtime waits. */
 function QuietLine({ text }: { text: string | null }) {
@@ -126,6 +68,7 @@ function AgentRow({
   selectDisabled?: boolean
   onSelect?: (runtimeId: string, access?: AgentDevice['access']) => void
 }) {
+  const selected = instance.id === selectedId
   const update = updates.get(instance.id)
   const quota = quotas?.get(instance.id)
   const problem = agentProblem(instance, quota, fixes.viewer)
@@ -143,9 +86,8 @@ function AgentRow({
 
   return (
     // Around the whole row, as ModelRow: the row takes the keyboard focus, not the figures in it.
-    <UsageTooltip quota={quota} side="right" triggerClassName="grid">
+    <UsageTooltip quota={quota} side="right" triggerClassName="grid grid-cols-1">
       <MenuItem
-        selected={instance.id === selectedId}
         disabled={Boolean(selectDisabled) || Boolean(instance.deletion)}
         icon={<AgentProviderIcon provider={instance.provider} className="h-3.5 w-3.5" />}
         // A row that cannot take a turn starts its fix instead.
@@ -163,6 +105,8 @@ function AgentRow({
             >
               {name}
             </span>
+            {/* Beside the name, as the current computer's: at the end it would move the usage. */}
+            {selected && <Check aria-label={t('Selected')} className="h-3 w-3 shrink-0" />}
             {problem
               ? problem.fix && <AgentFixChip fix={problem.fix} fixes={fixes} />
               : update && <AgentUpdateBadge update={update} actionable />}
@@ -182,6 +126,8 @@ export function SelectorBoxMenu({
   group,
   selectedId,
   metricsUnavailable,
+  metricsLeftOver,
+  metricsHeld,
   quotas,
   updates,
   fixes,
@@ -191,6 +137,10 @@ export function SelectorBoxMenu({
   group: SelectorBox
   selectedId?: string
   metricsUnavailable: boolean
+  /** The device list is still the one from the last time the menu was open. */
+  metricsLeftOver?: boolean
+  /** The pointer is on the menu, so its meters stay as they are. */
+  metricsHeld: boolean
   quotas?: ReadonlyMap<string, RuntimeQuota>
   updates: ReadonlyMap<string, AgentUpdate>
   fixes: PickerFixes
@@ -204,7 +154,7 @@ export function SelectorBoxMenu({
   const sharedBy = sharedBoxOwner(group, fixes.viewer.members)
   const diskHint = diskMeterHint(group)
   const { listed: runnable, signIn } = signInChoices(group.agents, quotas, selectedId)
-  const { listed, outOfQuota } = quotaChoices(runnable, quotas, selectedId)
+  const { listed, outOfQuota } = quotaChoices(runnable, quotas)
   const rowProps = {
     selectedId,
     access: group.device?.access,
@@ -251,7 +201,13 @@ export function SelectorBoxMenu({
               {current && <Check aria-label={t('Current computer')} className="h-3 w-3 shrink-0" />}
             </span>
             <QuietLine text={sharedBy} />
-            {metrics && <SelectorBoxMeters metrics={metrics} diskHint={diskHint} />}
+            {/* Mounted without a reading too, so one that comes or goes can be held. */}
+            <SelectorBoxMeters
+              metrics={metrics}
+              leftOver={metricsLeftOver}
+              held={metricsHeld}
+              diskHint={diskHint}
+            />
           </span>
         </span>
       </MenuSubmenuTrigger>

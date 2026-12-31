@@ -1,11 +1,13 @@
+import { hostname } from 'node:os'
+
 import { runtimeLists, runtimeRows } from './runtime-list.ts'
 
 import type { Locator, Page } from 'playwright-core'
 
-/** Opens the Codex details that offer `button`: which computer's is this one's depends on the order. */
+/** Opens the details of this computer's own Codex, once they offer `button`: other computers list one too. */
 export async function openCodexCard(page: Page, name: string | RegExp, button: string) {
   const lists = runtimeLists(page)
-  const card = page.getByRole('complementary', { name: /Codex/ })
+  const card = page.getByRole('complementary', { name: /Codex/ }).filter({ hasText: hostname() })
   const offered = (): Locator => card.getByRole('button', { name: button, exact: true })
 
   let clicked = ''

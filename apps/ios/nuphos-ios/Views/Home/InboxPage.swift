@@ -1,9 +1,13 @@
 import SwiftUI
 
 /// Compact windows present the same sheet as chat. Wide windows keep the selected detail beside the list.
+/// The chats where someone @mentioned the viewer are listed above the questions.
 struct InboxPage: View {
     @Environment(AgentStore.self) private var store
     let inbox: OpenQuestions?
+    let mentions: ChannelMentions?
+    /// As mentions write it, to find it in a message.
+    let viewerName: String
     /// The question opens beside the list. The window's size class, not this column's: a split
     /// view's sidebar reports compact.
     let wide: Bool
@@ -21,14 +25,22 @@ struct InboxPage: View {
 
     @State private var round: InboxRound?
     @State private var pendingLink: URL?
+    @State private var opening: OpeningEntity?
     @Environment(\.openURL) private var openURL
 
     private func open(_ url: URL) {
-        if !PushNotifications.shared.open(url) { openURL(url) }
+        if let ref = EntityRef(url: url) { opening.follow(ref) }
+        else if !PushNotifications.shared.open(url) { openURL(url) }
+    }
+
+    private func open(task id: String) {
+        if let teamId = inbox?.teamId, let url = SessionLink.url(teamId: teamId, sessionId: id) { open(url) }
     }
 
     /// Between a group and the screen's edge.
-    fileprivate static let margin: CGFloat = 16
+    static let margin: CGFloat = 16
+    /// Between the parts of a row.
+    static let rowGap: CGFloat = 9
 
     var body: some View {
         content
@@ -45,22 +57,30 @@ struct InboxPage: View {
                     InboxRoundSheet(inbox: inbox, round: lap) { pendingLink = $0 }
                 }
             }
-            .onChange(of: inbox?.teamId) { _, _ in round = nil; sourceOrder = [] }
+            .opensEntity($opening, questions: inbox, inInbox: true, onOpenTask: open(task:), onLink: open(_:))
+            .onChange(of: inbox?.teamId) { _, _ in round = nil; opening = nil; sourceOrder = [] }
             .sheet(isPresented: $showWorkspaceSetup) { WorkspaceSetupSheet() }
     }
+
+    fileprivate var mentioned: [ChannelMention] { mentions?.list ?? [] }
 
     @ViewBuilder
     private var content: some View {
         if store.phase == .loaded, store.selectedTeam == nil {
             SetupEmptyState(title: "No team yet", message: "Your Inbox will show requests from your team once you join one.", actionTitle: "Set up a team") { showWorkspaceSetup = true }
-        } else if let inbox, inbox.loaded {
-            if inbox.waiting.isEmpty && inbox.snoozed.isEmpty {
-                PageEmptyState(image: "lucide-inbox", title: "You're all caught up",
-                               message: "When a Bot or task needs you to decide something, it shows up here. Answer it and it leaves the Inbox.",
-                               identifier: "inbox.empty")
+        } else if let inbox, inbox.loaded || !mentioned.isEmpty {
+            if inbox.waiting.isEmpty && inbox.snoozed.isEmpty && mentioned.isEmpty {
+                if mentions?.tried == false {
+                    ProgressView().tint(Theme.muted)
+                } else {
+                    PageEmptyState(image: "lucide-inbox", title: "You're all caught up",
+                                   message: "When a Bot or task needs you to decide something, it shows up here. Answer it and it leaves the Inbox.",
+                                   identifier: "inbox.empty")
+                }
             } else {
                 let groups = orderedGroups(inbox)
                 List {
+                    if !mentioned.isEmpty { InboxMentions(mentions: mentioned, teamId: inbox.teamId, viewerName: viewerName) }
                     ForEach(groups, id: \.[0].sourceId) { group in
                         Section {
                             ForEach(group) { question in
@@ -125,6 +145,14 @@ struct InboxPage: View {
 }
 
 extension InboxPage {
+    static func sectionTitle(_ title: Text) -> some View {
+        title
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.body)
+            .textCase(nil)
+            .listRowInsets(EdgeInsets(top: 0, leading: margin + 4, bottom: 6, trailing: margin))
+    }
+
     /// The snoozed questions, each with when it comes back and Unsnooze to bring it back now.
     /// They open nothing: a snoozed question is answered from its chat, or once it is back.
     fileprivate func snoozed(_ inbox: OpenQuestions) -> some View {
@@ -154,21 +182,19 @@ extension InboxPage {
                 .accessibilityIdentifier("inbox.snoozed")
             }
         } header: {
-            Text("Snoozed")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.body)
-                .textCase(nil)
-                .listRowInsets(EdgeInsets(top: 0, leading: Self.margin + 4, bottom: 6, trailing: Self.margin))
+            Self.sectionTitle(Text("Snoozed"))
         }
     }
 }
 
 /// One row of a group: the group's rounded corners on its first and last row, and the
 /// divider under every row but the last.
-private struct InboxRowBackground: View {
+struct InboxRowBackground: View {
     let first: Bool
     let last: Bool
     let selected: Bool
+    /// Where the divider starts.
+    var divider: CGFloat = 14
 
     var body: some View {
         UnevenRoundedRectangle(
@@ -176,7 +202,7 @@ private struct InboxRowBackground: View {
             bottomTrailingRadius: last ? 14 : 0, topTrailingRadius: first ? 14 : 0, style: .continuous)
             .fill(selected ? Theme.selected : Theme.surface)
             .overlay(alignment: .bottom) {
-                if !last { Theme.separator.frame(height: 0.5).padding(.leading, 14) }
+                if !last { Theme.separator.frame(height: 0.5).padding(.leading, divider) }
             }
             .padding(.horizontal, InboxPage.margin)
     }
@@ -200,6 +226,40 @@ struct InboxSource: View {
     }
 }
 
+/// A row of the Inbox: its lines, what comes before and after them, and the chevron.
+struct InboxRowLayout<Leading: View, Lines: View, Trailing: View>: View {
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let lines: Lines
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: InboxPage.rowGap) {
+            leading
+            VStack(alignment: .leading, spacing: 3) { lines }
+            Spacer(minLength: 0)
+            trailing
+            LucideIcon("chevron-right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.faint)
+        }
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+extension Text {
+    /// A row's first line.
+    func inboxTitle(lines: Int = 2) -> some View {
+        font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.heading).lineLimit(lines)
+    }
+
+    /// The smaller lines under it.
+    func inboxDetail(lines: Int = 2) -> some View {
+        font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(lines).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 private struct InboxLine: View {
     let question: BotQuestion
     let wide: Bool
@@ -218,37 +278,30 @@ private struct InboxLine: View {
     }
 
     var body: some View {
-        HStack(spacing: 9) {
+        Group {
             if wide {
                 (Text(question.request.question).foregroundStyle(Theme.heading)
                     + Text(verbatim: question.bot == nil ? "" : " · \(question.title)").foregroundStyle(Theme.faint))
                     .font(.system(size: 15)).lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             } else {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Theme.heading)
-                        .lineLimit(2)
-                    if let subtitle {
-                        Text(subtitle).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    }
+                InboxRowLayout {
+                    EmptyView()
+                } lines: {
+                    Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title).inboxTitle()
+                    if let subtitle { Text(subtitle).inboxDetail() }
                     if let failure {
                         Text("Couldn't send the answer · \(failure)").font(Theme.Text.caption).foregroundStyle(.red)
                     }
+                } trailing: {
+                    if case .questions(let count) = question.kind, count > 1 {
+                        Text("\(count) questions").font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.attention).fixedSize()
+                    }
                 }
-                Spacer(minLength: 0)
-                if case .questions(let count) = question.kind, count > 1 {
-                    Text("\(count) questions").font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.attention).fixedSize()
-                }
-                LucideIcon("chevron-right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.faint)
             }
         }
-        .padding(.vertical, wide ? 0 : 9)
-        .frame(maxWidth: .infinity, minHeight: wide ? 44 : 64, alignment: .leading)
-        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(question.request.question))
         .accessibilityValue(Text(verbatim: [subtitle, failure].compactMap { $0 }.joined(separator: ". ")))
@@ -272,6 +325,8 @@ struct InboxRoundSheet: View {
     let round: InboxRound
     var openSource: ((BotQuestion) -> Void)? = nil
     var inInbox = true
+    /// Opened by a link: the question it names shows, listed in the Inbox or not.
+    var linked = false
     var botId: String? = nil
     let open: (URL) -> Void
     @Environment(\.dismiss) private var close
@@ -283,7 +338,7 @@ struct InboxRoundSheet: View {
 
     private var current: BotQuestion? {
         if let sending { return sending }
-        let waiting = inInbox ? inbox.waiting : inbox.list
+        let waiting = inInbox && !linked ? inbox.waiting : inbox.list
         for id in round.ids.dropFirst(cursor) {
             if let question = waiting.first(where: { $0.id == id }) { return question }
         }
