@@ -41,7 +41,8 @@ export type RuntimeControl = {
   sessionId?: string
   /** Provider usage per runtime id, for the trigger and the list. */
   quotas?: ReadonlyMap<string, RuntimeQuota>
-  /** The model the selected agent answers with, once known: a Box's free one is warned about. */
+  /** The model the selected agent answers with, once known: its usage is the one shown, and a
+   *  Box's free one is warned about. */
   model?: string
   /** Picks the agent: the one a new conversation starts on, or — for an open
    *  conversation — the one it moves to. Absent, the list still shows each agent's
@@ -92,6 +93,7 @@ export function RuntimeSelector({
   value,
   options = [],
   quotas,
+  model,
   onSelect,
   selectDisabled,
   unavailable,
@@ -174,7 +176,7 @@ export function RuntimeSelector({
           {label}
         </span>
       )}
-      {value?.id && !asRow && <RuntimeUsageBar quota={quotas?.get(value.id)} chip />}
+      {value?.id && !asRow && <RuntimeUsageBar quota={quotas?.get(value.id)} model={model} chip />}
       {dot && (
         <span
           role="img"

@@ -230,6 +230,7 @@ docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
 - **Model selection:** Choose the model in the Task message box (or in **Bot details** → **Runtime** for a Bot).
 - **Usage display in Nuphos:**
   - **Personal Pro / Ultra:** Shows 5-hour and weekly usage in Nuphos (**Personal Free / Plus:** weekly usage only).
+  - **Two model families:** Gemini models and Claude / GPT models are metered separately. The message box shows the usage of the model you picked, and the runtime list shows the family with the most left, so one used-up family does not hide the other.
   - **Google Workspace Team / PAYG:** Does not use consumer 5-hour/weekly buckets, so usage shows as unknown in Nuphos. Check usage in `gemini.admin.google.com` or by running `agy /usage`.
   - **Gemini Enterprise Standard / Plus:** Uses a pooled 7-day rolling quota shared across licensed seats (includes **Gemini 4 Argon** in Google Cloud console mode).
   - **Gemini Enterprise PAYG**, **Gemini API key**, and **Google Cloud (Gemini Platform API):** Usage shows as unknown in Nuphos.
