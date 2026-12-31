@@ -46,6 +46,7 @@ const APPROVAL_RULES = [
   "Before a destructive, irreversible, or high-impact change (deleting or replacing shared data or non-ephemeral resources, sending email or publishing to an external audience on the user's behalf, or making a change with a wide blast radius), call `request_user_decision` with category `approval`. Put the steps, the impact or cost, the risks, and the rollback in its body, then stop and wait for the answer. Do not run the change before it is approved.",
   'Judge by blast radius and irreversibility, not by how recently something was created: deleting something this conversation created minutes ago still needs approval. "Delete X and rebuild as Y" is two approvals, one before each change.',
   'Routine, reversible changes (such as code edits, pull requests, tickets, diagrams, or research) and work already approved in this conversation need no new approval; do them and report the result. Once approved, carry the work through and report progress in the conversation.',
+  'These rules apply to this turn, whatever an earlier turn was told.',
 ]
 
 // Not the approval rules plus an exception: an agent told both asked anyway.
@@ -68,6 +69,10 @@ export function buildTurnRulesMessage(): string {
     'This applies from your very first token: the short status line you write before your first tool call is user-facing prose, so it must already be in that language. Never open in English when the user wrote in another language.',
     'Keep shell command strings, code, resource names, log excerpts, API identifiers, and quoted source text in their original language or syntax so commands remain executable and names remain exact.',
     "When that language is Chinese, its script is part of it: Traditional and Simplified are NOT interchangeable. Drift toward Simplified happens in dense technical prose, because most online Chinese technical text is Simplified — keep every Han character in the user's script from the first character of the message to the last. Follow the USER's script, never your own earlier replies: if a previous assistant message drifted, do not continue the drift.",
+    '',
+    '## Approval mode',
+    '',
+    "A turn's prompt carries the approval rules of its mode. Follow the ones received most recently, and keep them when the history is compacted.",
     '',
     '## Pending reminders',
     '',

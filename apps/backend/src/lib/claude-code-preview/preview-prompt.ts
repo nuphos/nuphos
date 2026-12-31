@@ -48,7 +48,6 @@ import {
   CREDENTIAL_HANDLING_NOTE,
   TOOL_MEMORY_BUDGET_NOTE,
 } from './preview-sandbox-notes'
-import { previewTurnRules } from './preview-turn-rules'
 import { runtimeLabel } from './runtime-provider'
 
 import type { OpenAbProvider } from './runtime-provider'
@@ -221,23 +220,24 @@ function forProvider(provider: OpenAbProvider = 'claude-code', text: string | nu
 }
 
 /**
- * What can change from turn to turn leads the turn, not the system prompt (#4087): the mode's
- * approval rules, the page, diagram and kubeconfig of the sender's tab, the agent's channels, and
- * what the Task still waits on.
+ * Where the person is as they send this turn: the page, the diagram and the kubeconfig context
+ * of their tab, the channels the agent is in, and what the Task still waits on. It changes from turn to turn, so it leads the
+ * turn instead of sitting in the system prompt, which a running agent reloads for when it changes
+ * (#4087).
  */
 export async function withPageContext(
   turnContext: string | undefined,
-  args: Parameters<typeof previewTurnRules>[0] & {
+  args: {
     provider?: OpenAbProvider
     kubeContext?: string
     diagramId?: string
     currentUrl?: string | null
+    sessionId?: string
     teamId?: string | null
   },
 ): Promise<string | undefined> {
   const lead = [
     turnContext,
-    await previewTurnRules(args),
     buildKubeContextMessage(args.kubeContext),
     forProvider(args.provider, buildDiagramMessage(args.diagramId, { nativeClaudeSkills: true })),
     await urlContextSection(args.currentUrl),

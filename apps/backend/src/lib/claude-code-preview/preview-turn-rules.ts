@@ -10,8 +10,8 @@ type TurnMode = {
 }
 
 /**
- * The approval rules of the mode this turn runs in. They lead the turn: a running agent reads its
- * system prompt only once, and the mode can change between turns. A failed lookup keeps asking.
+ * The approval rules of the mode this turn runs in. They go with every turn's prompt: a running agent reads
+ * its system prompt only once, and the mode can change between turns. A failed lookup keeps asking.
  */
 export async function previewTurnRules(mode: TurnMode): Promise<string | undefined> {
   const { sessionId, userId, actorUserId = userId } = mode

@@ -90,5 +90,5 @@ export async function turnContextFor(
 ): Promise<string | undefined> {
   const context = await withBotSkillsNote(turn, actorUserId)
 
-  return withPageContext(context, { ...turn, provider: turn.endpoint.provider, actorUserId })
+  return withPageContext(context, { ...turn, provider: turn.endpoint.provider })
 }
