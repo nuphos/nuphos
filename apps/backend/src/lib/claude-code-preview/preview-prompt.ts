@@ -26,7 +26,6 @@ import {
   buildDiagramMessage,
   buildKubeContextMessage,
   buildNuphosLinksMessage,
-  buildTurnRulesMessage,
 } from '@/routes/agent/chat-system-messages'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import {
@@ -48,6 +47,7 @@ import {
   CREDENTIAL_HANDLING_NOTE,
   TOOL_MEMORY_BUDGET_NOTE,
 } from './preview-sandbox-notes'
+import { previewTurnRules } from './preview-turn-rules'
 import { runtimeLabel } from './runtime-provider'
 
 import type { OpenAbProvider } from './runtime-provider'
@@ -254,7 +254,7 @@ export async function withPageContext(
 export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise<string> {
   // No memory tools or rename_conversation in an encrypted team (#7147); none for memory if off (#7802).
   const team = teamCapabilities(args.teamId)
-  const [base, cloudAccess, instructions, where, taskName, channels] = await Promise.all([
+  const [base, cloudAccess, instructions, where, taskName, channels, rules] = await Promise.all([
     team.then(({ memory }) => getSystemPrompt(args.locale, { memory })),
     credentialAndPermissionWallSections(args).catch(() => ({
       credentials: '',
@@ -267,8 +267,8 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
       .then(({ serverTitles }) => (serverTitles ? taskNameSection(args.sessionId) : null))
       .catch(() => null),
     channelsSection(args.sessionId).catch(() => null),
+    previewTurnRules(args),
   ])
-
   const nativeText = (text: string | null) => forProvider(args.provider, text)
 
   return [
@@ -286,7 +286,7 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
     cloudAccess.cloudGuidance,
     nativeText(cloudAccess.permissionWall),
     TOOL_MEMORY_BUDGET_NOTE,
-    buildTurnRulesMessage(),
+    rules,
     nativeText(DASHBOARDS_RUNTIME_NOTE),
     BACKGROUND_MONITOR_NOTE,
     taskName,

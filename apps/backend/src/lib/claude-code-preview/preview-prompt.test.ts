@@ -8,6 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
+import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 
 import { buildPreviewSystemPrompt, withPageContext } from './preview-prompt'
 
@@ -26,7 +27,24 @@ useAgentDeviceStore({
   getAgentDevice: async (_userId, deviceId) => (devices[deviceId] ?? null) as AgentDevice | null,
 })
 
+useAutoModeStore({
+  turnFullAccess: async (conversationId) => conversationId === 'conv-full',
+})
+
 describe('buildPreviewSystemPrompt', () => {
+  test('a Full Access conversation is never told to request approval', async () => {
+    const prompt = await buildPreviewSystemPrompt({
+      userId: 'user-1',
+      teamId: 'team-1',
+      sessionId: 'conv-full',
+      locale: 'en',
+    })
+
+    expect(prompt).not.toContain('category `approval`')
+    expect(prompt).not.toContain('## Approval before risky changes')
+    expect(prompt).toContain('This conversation has Full Access')
+  })
+
   test('routes architecture and Dashboards through native skills and risky changes through approval decisions', async () => {
     const prompt = await buildPreviewSystemPrompt({
       userId: 'user-1',
