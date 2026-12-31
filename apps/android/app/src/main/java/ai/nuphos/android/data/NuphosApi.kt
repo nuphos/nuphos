@@ -229,7 +229,7 @@ object NuphosApi {
     @Serializable
     private data class ErrorEnvelope(val error: Inner? = null) {
         @Serializable
-        data class Inner(val message: String? = null)
+        data class Inner(val message: String? = null, val code: String? = null)
     }
 
     private suspend inline fun <reified T> get(
@@ -265,10 +265,8 @@ object NuphosApi {
                 response.code == 401 || (response.code == 403 && forbiddenIsUnauthorized && !StepUp.needsCode(body)) ->
                     throw Failure.Unauthorized
                 else -> {
-                    val message = runCatching {
-                        Http.json.decodeFromString<ErrorEnvelope>(body).error?.message
-                    }.getOrNull()
-                    throw Failure.Http(response.code, message)
+                    val error = runCatching { Http.json.decodeFromString<ErrorEnvelope>(body).error }.getOrNull()
+                    throw Failure.Http(response.code, error?.message, error?.code)
                 }
             }
         }

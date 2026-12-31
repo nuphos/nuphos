@@ -111,10 +111,10 @@ class SentAttachmentsFixtureDeviceTest {
                 TransferCard(attachment, { if (!readable.value) error("synthetic unavailable") else group() }, true, { true }, repo)
             }
         } } }
-        compose.waitUntil(10000) { compose.onAllNodesWithText("Attachments expired or unavailable").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Unavailable").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("report.txt").assertIsDisplayed()
         compose.onAllNodesWithText("transfer-pull.sh", substring = true).assertCountEquals(0)
-        screenshot("sent-attachment-expired")
+        screenshot("sent-attachment-unavailable")
         compose.runOnIdle { readable.value = true }
         compose.onNodeWithText("Retry attachments").performClick()
         loaded()
@@ -122,6 +122,33 @@ class SentAttachmentsFixtureDeviceTest {
         compose.waitUntil(10000) { compose.onAllNodesWithText("Couldn't save the file. Try again.").fetchSemanticsNodes().isNotEmpty() }
         screenshot("sent-attachment-save-failed")
         compose.onNodeWithText("Retry attachments").assertHasClickAction()
+    }
+
+    @Test fun expiredOrRemovedFilesSaySoWithNoRetry() {
+        val code = mutableStateOf("transfer_expired")
+        val repo = repository()
+        compose.setContent { NuphosTheme { Surface(Modifier.fillMaxSize()) {
+            androidx.compose.runtime.key(code.value) {
+                TransferCard(attachment, { throw ai.nuphos.android.data.AgentChatApi.Conflict.Other(code.value, "refused", 410) }, true, { true }, repo)
+            }
+        } } }
+        for (next in listOf("transfer_expired", "transfer_not_found")) {
+            compose.runOnIdle { code.value = next }
+            compose.waitUntil(10000) { compose.onAllNodesWithText("File expired — no longer available.").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("report.txt").assertIsDisplayed()
+            compose.onNodeWithText("Retry attachments").assertDoesNotExist()
+        }
+        screenshot("sent-attachment-expired")
+    }
+
+    @Test fun aGroupThatReadsWithNoFilesShowsNothing() {
+        val repo = repository()
+        compose.setContent { NuphosTheme { Surface(Modifier.fillMaxSize()) {
+            TransferCard(attachment, { group().copy(files = emptyList()) }, true, { true }, repo)
+        } } }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("report.txt").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("File expired — no longer available.").assertDoesNotExist()
+        compose.onNodeWithText("Retry attachments").assertDoesNotExist()
     }
 
     @Test fun revokedAccessClosesImageViewerAndRemovesRemoteContent() {

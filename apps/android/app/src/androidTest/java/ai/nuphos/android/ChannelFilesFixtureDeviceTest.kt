@@ -80,13 +80,17 @@ class ChannelFilesFixtureDeviceTest {
         "gW" to listOf(file("wide", "wide.png", "image/png")), "gT" to listOf(file("tall", "tall.png", "image/png")),
         "gL" to listOf(file("long", "long.png", "image/png")),
     )
-    private val gone = mutableSetOf("gD1", "gE1", "gE2")
+    /** Reads that fail now but may work later. */
+    private val unread = mutableSetOf("gD1", "gE1", "gE2")
+    /** Expired or removed on the server, by the code it answers with. */
+    private val gone = mapOf("gX1" to "transfer_expired", "gX2" to "transfer_not_found")
 
     private inner class Transport : ChannelSession.Transport {
         override suspend fun detail(tail: Int): AgentConversationDetail = error("Not read in this fixture")
         override suspend fun agents() = emptyList<ChannelAgent>()
         override suspend fun attachment(groupId: String): TransferDownloadGroup {
-            if (groupId in gone) error("Synthetic expired group")
+            gone[groupId]?.let { throw ai.nuphos.android.data.NuphosApi.Failure.Http(410, "refused", it) }
+            if (groupId in unread) error("Synthetic failed read")
             return TransferDownloadGroup(groupId, "2099-01-01T00:00:00Z", groups.getValue(groupId))
         }
         override suspend fun upload(attachments: List<ComposerAttachment>): String = error("Not posting in this fixture")
@@ -103,8 +107,8 @@ class ChannelFilesFixtureDeviceTest {
             post("p1", 0, "Single upload: the text sits below the image.", uploads = listOf(TransferUpload("gC1", listOf("five.png"))), agent = false),
             post("p2", 1, "Two groups, all images:", downloads = listOf("gA1", "gA2")),
             post("p3", 2, "Mixed groups:", downloads = listOf("gB1", "gB2")),
-            post("p4", 3, "One group gone, one fine:", downloads = listOf("gD1", "gD2")),
-            post("p5", 4, "Both groups gone:", uploads = listOf(TransferUpload("gE1", listOf("old-a.png")), TransferUpload("gE2", listOf("old-b.png"))), agent = false),
+            post("p4", 3, "One group unread, one fine:", downloads = listOf("gD1", "gD2")),
+            post("p5", 4, "Both groups unread:", uploads = listOf(TransferUpload("gE1", listOf("old-a.png")), TransferUpload("gE2", listOf("old-b.png"))), agent = false),
         )
         val agents = ai.nuphos.android.session.AgentStore("synthetic-no-credentials", androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext)
         compose.setContent {
@@ -210,7 +214,7 @@ class ChannelFilesFixtureDeviceTest {
         assertSize("long.png", "Long", 65f, 260f)
         assertSize("six.png", "Square", cap, cap)
     }
-    @Test fun mixedGroupsLoneImagesAndGoneGroups() {
+    @Test fun mixedGroupsLoneImagesAndUnreadGroups() {
         render()
         // Mixed: images and videos in one grid, other files as chips below it; the pager holds the images and videos, as on iOS.
         scrollTo("Mixed groups:")
@@ -222,22 +226,23 @@ class ChannelFilesFixtureDeviceTest {
         compose.onNodeWithContentDescription("four.png").performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(at("1 / 2")).fetchSemanticsNodes().isNotEmpty() }
         bar("Close").performClick()
-        // One group gone: the other still shows, whole, and the gone one can be retried.
-        scrollTo("One group gone, one fine:")
+        // One group unread: the other still shows, whole, and the unread one can be retried.
+        scrollTo("One group unread, one fine:")
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("six.png").fetchSemanticsNodes().isNotEmpty() }
         assertTrue("A lone image is larger than a square", bounds("six.png").height > with(compose.density) { 200f * density })
         shot("channel-files-mixed")
-        // Both gone: the names the post carried, above the person's words, and a retry.
-        scrollTo("Both groups gone:")
+        // Both unread: the names the post carried, above the person's words, and a retry.
+        scrollTo("Both groups unread:")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("old-a.png").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("old-b.png").assertExists()
-        assertTrue(words("old-b.png").bottom <= words("Both groups gone:").top)
-        shot("channel-files-gone")
+        assertTrue(words("old-b.png").bottom <= words("Both groups unread:").top)
+        assertTrue(compose.onAllNodesWithText("Unavailable", useUnmergedTree = true).fetchSemanticsNodes().size >= 2)
+        shot("channel-files-unread")
         val retries = compose.onAllNodesWithText("Retry attachments").fetchSemanticsNodes().size
-        assertTrue("Each post with a gone group offers a retry", retries >= 1)
-        gone -= "gE1"; groups["gE1"] = listOf(file("img1", "back.png", "image/png"))
+        assertTrue("Each post with an unread group offers a retry", retries >= 1)
+        unread -= "gE1"; groups["gE1"] = listOf(file("img1", "back.png", "image/png"))
         // The retry of Diana's post: the closest one above her words.
-        val said = words("Both groups gone:")
+        val said = words("Both groups unread:")
         val nodes = compose.onAllNodesWithText("Retry attachments").fetchSemanticsNodes()
         val mine = nodes.indices.filter { nodes[it].boundsInRoot.bottom <= said.top }.maxBy { nodes[it].boundsInRoot.bottom }
         compose.onAllNodesWithText("Retry attachments")[mine].performClick()
@@ -247,5 +252,52 @@ class ChannelFilesFixtureDeviceTest {
         scrollTo("Single upload: the text sits below the image.")
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("five.png").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(bounds("five.png").bottom <= words("Single upload: the text sits below the image.").top)
+    }
+
+    private val expired = "File expired — no longer available."
+    private fun count(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test fun expiredOrRemovedUploadsSaySoWithNoRetry() {
+        render(listOf(post("x", 0, "Both expired:", uploads = listOf(TransferUpload("gX1", listOf("old-a.png")), TransferUpload("gX2", listOf("old-b.png"))), agent = false)))
+        compose.waitUntil(5_000) { count(expired) == 2 }
+        assertTrue(words("old-a.png").bottom <= words("old-b.png").top)
+        assertEquals(0, count("Retry attachments"))
+        shot("channel-files-expired")
+    }
+
+    @Test fun anExpiredUploadIsNamedBesideFilesThatStillRead() {
+        render(listOf(post("x", 0, "One expired:", uploads = listOf(TransferUpload("gX1", listOf("old-a.png")), TransferUpload("gB2", listOf("report.pdf", "notes.txt"))), agent = false)))
+        compose.waitUntil(5_000) { count(expired) == 1 }
+        assertEquals(1, count("old-a.png")); assertEquals(1, count("report.pdf"))
+        assertEquals(0, count("Retry attachments"))
+    }
+
+    @Test fun retryStaysForAFailedReadBesideAnExpiredUpload() {
+        render(listOf(post("x", 0, "Mixed:", uploads = listOf(TransferUpload("gX1", listOf("old-a.png")), TransferUpload("gE1", listOf("old-b.png"))), agent = false)))
+        compose.waitUntil(5_000) { count(expired) == 1 && count("Unavailable") == 1 }
+        unread -= "gE1"; groups["gE1"] = listOf(file("txt", "back.txt", "text/plain"))
+        compose.onNodeWithText("Retry attachments", useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { count("back.txt") == 1 }
+        assertEquals(1, count(expired)); assertEquals(0, count("Unavailable"))
+        assertEquals(0, count("Retry attachments"))
+    }
+
+    @Test fun anAgentsExpiredFilesSaySoOnceWithoutNames() {
+        render(listOf(post("x", 0, "Agent files expired:", downloads = listOf("gX1", "gX2"))))
+        compose.waitUntil(5_000) { count(expired) == 1 }
+        assertEquals(0, count("Retry attachments"))
+    }
+
+    @Test fun anAgentsExpiredFilesStayQuietBesideFilesThatStillRead() {
+        render(listOf(post("x", 0, "One agent file expired:", downloads = listOf("gX1", "gB2"))))
+        compose.waitUntil(5_000) { count("report.pdf") == 1 }
+        assertEquals(0, count(expired)); assertEquals(0, count("Retry attachments"))
+    }
+
+    @Test fun filesThatReadEmptyInAChatHaveExpired() {
+        groups["gZ"] = emptyList()
+        render(listOf(post("x", 0, "Nothing left:", uploads = listOf(TransferUpload("gZ", listOf("old-a.png"))), agent = false)))
+        compose.waitUntil(5_000) { count(expired) == 1 }
+        assertEquals(1, count("old-a.png")); assertEquals(0, count("Retry attachments"))
     }
 }
