@@ -29,31 +29,20 @@ export function useDiagramSync({
   dragSnap,
 }: Args) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
-  const firstRender = useRef(true)
+  // What the server already has, so opening or reloading a diagram is not an edit.
+  const savedRef = useRef(diagram)
   // For reconciling external edits (e.g. the agent drawing into this diagram):
-  // `baselineUpdatedAt` is the updatedAt we're in sync with; `skipNextSave`
-  // suppresses the autosave that a poll-driven reload would otherwise trigger;
-  // `savingRef` lets the poll avoid clobbering an in-flight local edit.
+  // `baselineUpdatedAt` is the updatedAt we're in sync with; `savingRef` lets the poll avoid clobbering an in-flight local edit.
   const baselineUpdatedAt = useRef(initial.updatedAt)
-  const skipNextSave = useRef(false)
   const savingRef = useRef(false)
 
   // --- autosave (debounced) ------------------------------------------------
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false
-
-      return
-    }
-    // A reload caused by an external edit (poll) shouldn't echo back a save.
-    if (skipNextSave.current) {
-      skipNextSave.current = false
-
-      return
-    }
+    if (savedRef.current === diagram) return
     setSaveState('saving')
     savingRef.current = true
     const timer = setTimeout(() => {
+      savedRef.current = diagram
       api
         .archSaveDiagram(teamId, diagram.id, {
           name: diagram.name,
@@ -96,7 +85,7 @@ export function useDiagramSync({
           const previousName = diagramRef.current.name
 
           baselineUpdatedAt.current = remote.updatedAt
-          skipNextSave.current = true
+          savedRef.current = remote
           setDiagram(remote)
           // An agent rename arrives via the poll, not local input — keep the
           // breadcrumb/list label (owned by the parent) in sync.

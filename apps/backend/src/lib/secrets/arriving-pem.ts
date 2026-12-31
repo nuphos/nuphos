@@ -8,12 +8,12 @@ export const PEM_BEGIN = '-----BEGIN '
 const PEM_LABEL = '[A-Z0-9 ]{0,64}'
 const PEM_REST = `${PEM_LABEL}-{0,5}`
 // The dashes that close an END line do not open another block.
-const PEM_OPENING = new RegExp(`(?<!KEY-{0,4})(?:${opened([PEM_BEGIN], PEM_REST, 5)})$`)
-const PEM_HEADER = new RegExp(`^-----BEGIN ${PEM_LABEL}PRIVATE KEY-----`)
-const PEM_END = /-----END [A-Z0-9 ]*PRIVATE KEY-----/
+const PEM_OPENING = new RegExp(`(?<!(?:KEY|BLOCK)-{0,4})(?:${opened([PEM_BEGIN], PEM_REST, 5)})$`)
+const PEM_HEADER = new RegExp(`^-----BEGIN ${PEM_LABEL}PRIVATE KEY(?: BLOCK)?-----`)
+const PEM_END = /-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/
 // The END line so far, or a field's name before its colon.
 const PEM_LAST = /^(?:-\w{0,4}|-{2,5}|-----E(?:ND?)?|-----END [A-Z0-9 ]*-{0,5})$/
-const PEM_FIELDS = /(?:Proc-Type|DEK-Info):[^\n\\]*/g
+const PEM_FIELDS = /(?:Proc-Type|DEK-Info|Version|Comment):[^\n\\]*/g
 // Line breaks, also written out, and what quotes or numbers the lines of a file.
 const PEM_BREAKS = /(?:\\[nrt]|[\s"',>|\\]|\b\d{1,4}[\t:|])+/
 
@@ -28,7 +28,11 @@ function readsAsPem(body: string): boolean {
   const end = dash < 0 ? text.length : dash
 
   if (dash >= 0 && !PEM_LAST.test(text.slice(dash))) return false
-  const lines = text.slice(0, end).split(PEM_BREAKS).filter(Boolean)
+  // A PGP block ends in a short checksum line, `=njUN`.
+  const lines = text
+    .slice(0, end)
+    .split(PEM_BREAKS)
+    .filter((line) => line && !line.startsWith('='))
   const width = lines[0]?.length ?? 0
   const fits = (line: string) => line.length === width || Math.min(line.length, width) >= LONG_LINE
 

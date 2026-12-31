@@ -257,21 +257,30 @@ export const codexAccountBotScenarios: Scenario[] = [
       const since = new Date().toISOString()
 
       await send(page, 'Check it E2E_CODEX_ROUTING_FAILED E2E_DELIVERY:codex-routing-bot')
-      await page.getByText('Couldn’t reply: Codex couldn’t check the ChatGPT account').waitFor()
+      const failed = page.getByText('Couldn’t reply: Codex couldn’t check the ChatGPT account')
+      const gaveUp = () =>
+        inDatabase(
+          stack.mongoUri,
+          `const bot = await db.collection('agent_conversations').findOne({ title: 'E2E Bot' })
+          const row = bot && await db.collection('agent_conversations').findOne({ timelineEvents: { $elemMatch: { kind: 'agent_reply_failed', agentId: bot.sessionId, at: { $gt: new Date(process.argv[2]) } } } })
+          console.log(row ? 'yes' : 'no')`,
+          since,
+        ) === 'yes'
+
+      // The wake is queued and tried again: the chat says so only once the queue gives up.
+      let saidEarly = false
+
+      await until('the Bot’s wake to be given up', async () => {
+        const shown = await failed.isVisible()
+        const over = gaveUp()
+
+        saidEarly ||= shown && !over
+
+        return over
+      })
+      if (saidEarly) throw new Error('The chat said it couldn’t reply while the wake was queued')
+      await failed.waitFor()
       await page.screenshot({ path: `${artifacts}/codex-routing-failed-bot-chat.png` })
-      // The wake is queued and tried again: wait until the queue gives up, so its last
-      // failure is logged in this scenario and not in the next one.
-      await until(
-        'the Bot’s wake to be given up',
-        async () =>
-          inDatabase(
-            stack.mongoUri,
-            `const bot = await db.collection('agent_conversations').findOne({ title: 'E2E Bot' })
-            const row = bot && await db.collection('agent_conversations').findOne({ timelineEvents: { $elemMatch: { kind: 'agent_reply_failed', agentId: bot.sessionId, at: { $gt: new Date(process.argv[2]) } } } })
-            console.log(row ? 'yes' : 'no')`,
-            since,
-          ) === 'yes',
-      )
     },
   },
 ]

@@ -35,7 +35,11 @@ export const botImportRuntimeScenarios: Scenario[] = [
         )
         await page.getByRole('tab', { name: /^Bots/ }).click()
         await page.getByRole('button', { name: 'New', exact: true }).click()
-        await page.getByRole('menuitem', { name: 'Import from Grok Bot…' }).click()
+        await page.getByRole('menuitem', { name: 'Import from another app…' }).click()
+        await page
+          .getByRole('dialog', { name: 'Import from another app' })
+          .getByRole('button', { name: /^Grok Bot/ })
+          .click()
         const dialog = page.getByRole('dialog', { name: 'Import from Grok Bot' })
         const choose = dialog.getByRole('button', { name: 'Choose ZIP…' })
 

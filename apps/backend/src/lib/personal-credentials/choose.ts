@@ -12,6 +12,19 @@ export const accountRequired = (docs: PersonalCredential[]) =>
   )
 
 /**
+ * One team's connections without the Composio ones whose account is also connected through the
+ * team's client: such a connection is kept only for the Triggers made with it.
+ */
+export function withoutKeptForTriggers<
+  T extends Pick<PersonalCredential, 'provider' | 'login' | 'composioAccountId'>,
+>(docs: T[]): T[] {
+  const keyOf = (doc: T) => `${doc.provider} ${doc.login}`
+  const direct = new Set(docs.filter((doc) => !doc.composioAccountId).map(keyOf))
+
+  return docs.filter((doc) => !doc.composioAccountId || !direct.has(keyOf(doc)))
+}
+
+/**
  * The account `connectionId` names, or the one allowed account; an account that needs reconnecting
  * is only chosen by name. Several and none named is a 409.
  */

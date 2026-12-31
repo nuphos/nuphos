@@ -578,6 +578,7 @@ describe('what each token kind may call', () => {
       ['GET', '/vault/computers/d1/items'],
       ['GET', '/agent/bot-imports/b1'],
       ['GET', '/agent/bot-imports/export-skill'],
+      ['GET', '/agent/bot-imports/orca-export-skill'],
     ]) {
       for (const kind of [agent, run]) {
         expect([kind.kind, method, path, cliTokenDenied(kind, method!, path!)]).toEqual([

@@ -64,13 +64,13 @@ async function answerQuestion(
   ctx: McpCallContext,
 ): Promise<ToolResult> {
   try {
-    const { sender } = await attribute(ctx)
+    const sent = await attribute(ctx)
 
     await answerWithSameScreen({
       conversation,
       requestId,
       answer: { text },
-      actor: { id: ctx.userId, displayName: sender.displayName, sentBy: sender },
+      actor: { id: ctx.userId, displayName: sent.sender.displayName, sent },
       byAgent: !ctx.principal.person,
       teamId,
     })

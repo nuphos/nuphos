@@ -90,6 +90,9 @@ nonisolated enum TeamTextTransport {
         return sent
     }
 
+    /// The options the server writes on a card and acts on (`apps/backend/src/lib/agent/tools-skilled/server-options.ts`).
+    private static let serverOptions: Set = ["I'm done", "Skip", "Approve", "Cancel"]
+
     private static func seal(_ body: [String: Any], _ action: String, _ text: TeamText, _ sessionId: String) throws -> [String: Any] {
         func words(_ value: Any?) throws -> Any? {
             guard let plain = value as? String, !plain.isEmpty else { return value }
@@ -103,12 +106,24 @@ nonisolated enum TeamTextTransport {
             // One made from the history can be a whole message.
             sealed["title"] = try text.sealName(action == "transcript" ? String(decoding: title.utf16.prefix(120), as: UTF16.self) : title)
         }
-        for key in ["text", "reason"] { sealed[key] = try words(body[key]) }
+        sealed["reason"] = try words(body["reason"])
+        // The server records what was picked as one text, so it leaves as one.
+        func answer(_ said: [String: Any]) throws -> [String: Any] {
+            var said = said
+            let picked = said["choices"] as? [String] ?? []
+            if (said["text"] as? String ?? "").isEmpty, !picked.isEmpty {
+                if picked.count == 1, serverOptions.contains(picked[0]) { return said }
+                said["text"] = picked.joined(separator: ", ")
+            }
+            said["choices"] = nil
+            said["text"] = try words(said["text"])
+            return said
+        }
+        sealed = try answer(sealed)
         if let questions = body["questions"] as? [Any] {
             sealed["questions"] = try questions.map { one -> Any in
-                guard var question = one as? [String: Any] else { return one }
-                question["text"] = try words(question["text"])
-                return question
+                guard let question = one as? [String: Any] else { return one }
+                return try answer(question)
             }
         }
         return sealed

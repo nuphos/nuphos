@@ -1,4 +1,5 @@
 import { getConversationPreviewAttachment, isTurnRevoked } from '@/lib/agent/db'
+import { reportRefusedSignIn } from '@/lib/agent/devices/agent-registry-store'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { instructionsUpdate } from '@/lib/instructions/prompt'
 
@@ -89,7 +90,7 @@ export const runClaudeCodePreviewPrompt = (args: Omit<PromptTurnArgs, 'onPromptS
     throw lostBeforePrompt(error)
   })
 
-  return noteTurnSignIn(args.teamId, args.endpoint.runtimeId, turn)
+  return noteTurnSignIn(args.teamId, args.endpoint.runtimeId, turn, reportRefusedSignIn)
 }
 
 async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; unsent?: true }> {

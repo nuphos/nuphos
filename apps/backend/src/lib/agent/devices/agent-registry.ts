@@ -250,3 +250,13 @@ export function goneAdditions(
     .filter((entry) => !live.has(entry.instanceId) && now - entry.at.getTime() >= ADDITION_GRACE_MS)
     .map((entry) => entry.instanceId)
 }
+
+/** The agents a registry write signs in again: signed out before it, signed in after. */
+export function signedInAgents(
+  before: RegisteredAgent[],
+  after: RegisteredAgent[],
+): RegisteredAgent[] {
+  const signedOut = new Set(before.filter((agent) => agent.signedIn === false).map(registryKey))
+
+  return after.filter((agent) => agent.signedIn === true && signedOut.has(registryKey(agent)))
+}

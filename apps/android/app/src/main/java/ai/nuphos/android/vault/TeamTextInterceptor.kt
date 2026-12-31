@@ -104,14 +104,21 @@ class TeamTextInterceptor(
     private fun seal(body: JsonObject, action: String, text: TeamText, sessionId: String): JsonObject {
         fun words(value: JsonElement, seal: (String) -> String = { text.seal(it, sessionId) }) =
             value.string()?.takeIf { it.isNotEmpty() }?.let { JsonPrimitive(seal(it)) } ?: value
-        return JsonObject(body.mapValues { (key, value) ->
+        // The server records what was picked as one text, so it leaves as one.
+        fun answer(said: JsonObject): JsonObject {
+            val picked = (said["choices"] as? JsonArray).orEmpty().mapNotNull { it.string() }
+            val typed = said.text("text").orEmpty()
+            if (picked.isEmpty() || typed.isEmpty() && picked.singleOrNull() in SERVER_OPTIONS) return said
+            return JsonObject(said - "choices" + ("text" to JsonPrimitive(typed.ifEmpty { picked.joinToString(", ") })))
+        }
+        return JsonObject(answer(body).mapValues { (key, value) ->
             when {
                 key == "messages" && value is JsonArray -> JsonArray(value.map { text.sealMessage(it, sessionId) })
                 // One made from the history can be a whole message.
                 key == "title" -> words(value) { text.sealName(if (action == "transcript") it.take(120) else it) }
                 key == "text" || key == "reason" -> words(value)
                 key == "questions" && value is JsonArray -> JsonArray(value.map { one ->
-                    if (one is JsonObject) JsonObject(one.mapValues { (k, v) -> if (k == "text") words(v) else v }) else one
+                    if (one is JsonObject) JsonObject(answer(one).mapValues { (k, v) -> if (k == "text") words(v) else v }) else one
                 })
                 else -> value
             }
@@ -186,6 +193,8 @@ class TeamTextInterceptor(
 
     private companion object {
         val MARK = "e2e1.".encodeUtf8()
+        /** The options the server writes on a card and acts on (`apps/backend/src/lib/agent/tools-skilled/server-options.ts`). */
+        val SERVER_OPTIONS = setOf("I'm done", "Skip", "Approve", "Cancel")
         fun parse(json: String): JsonElement? = runCatching { Http.json.parseToJsonElement(json) }.getOrNull()
         fun JsonElement.string() = (this as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
         fun JsonObject.text(key: String) = get(key)?.string()

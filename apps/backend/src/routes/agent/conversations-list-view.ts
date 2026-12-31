@@ -16,6 +16,7 @@ import { explainPresence } from '@/lib/agent/bot-presence-message'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { lastMessage } from '@/lib/agent/last-message'
+import { withoutResentFailure } from '@/lib/agent/resent-failure'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunsForSessions } from '@/lib/agent/run-store'
 import { sessionThreadResources } from '@/lib/agent/session-thread-resources'
@@ -127,6 +128,10 @@ export async function serializeConversationList<T extends ListedConversation>(
           (conversation) =>
             liveAttachment(conversation as unknown as Pick<AgentConversation, 'claudeCodePreview'>)
               ?.openabSessionId,
+        ),
+      ).then((states) =>
+        Promise.all(
+          states.map(async (state, i) => state && withoutResentFailure(state, conversations[i]!)),
         ),
       )
     : Promise.resolve(conversations.map(() => null))

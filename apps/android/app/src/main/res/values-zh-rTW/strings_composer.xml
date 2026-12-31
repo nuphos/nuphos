@@ -116,7 +116,7 @@
     <string name="composer_loading_attachments">正在載入附件…</string>
     <string name="composer_save_file">儲存 %1$s</string>
     <string name="composer_downloading">正在下載…</string>
-    <string name="composer_attachments_expired">附件已過期或無法使用</string>
+    <string name="composer_attachments_expired">檔案已過期，已無法取得。</string>
     <string name="composer_save_failed">無法儲存檔案。請再試一次。</string>
     <string name="composer_retry_attachments">重試載入附件</string>
     <string name="composer_no_computers_connected">尚未連接電腦</string>

@@ -7,6 +7,7 @@ import {
   sanitizeUpstreamErrorText,
   isRuntimeAuthRequired,
   RUNTIME_AUTH_REQUIRED_MESSAGE,
+  subscriptionInactive,
   subscriptionRenewMessage,
   subscriptionRenewUrl,
 } from './acp-refusal-notice'
@@ -18,6 +19,13 @@ export * from './acp-refusal-notice'
 /** Upstream error text as a person may be shown it, or have it stored: secrets masked. */
 export const shownErrorText = (text: string): string =>
   redactSentenceSync(sanitizeUpstreamErrorText(text))
+
+/** The sign-in itself was refused. A lapsed plan is not that: the same sign-in works once renewed. */
+export function isSignInRefused(error: unknown): boolean {
+  return (
+    error instanceof OpenAbRpcError && isRuntimeAuthRequired(error) && !subscriptionInactive(error)
+  )
+}
 
 /** The runtime transport closed under in-flight calls, with the close reason when one was given. */
 export class OpenAbConnectionLostError extends Error {

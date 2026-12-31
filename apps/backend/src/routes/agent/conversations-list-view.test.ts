@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 
 import { buildPendingUserMessage, enqueuePendingUserMessage } from '@/lib/agent/pending-messages'
+import { claimAgentRunForSession } from '@/lib/agent/run-admission'
 import { rememberRuntimeState } from '@/lib/claude-code-preview/runtime-state-store'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useDb } from '@/lib/test/doubles/db'
@@ -244,4 +245,60 @@ test("a group chat says so, so a client never takes it for a Bot's 1:1 chat", as
 
   expect(group?.group).toBe(true)
   expect(chat?.group).toBeUndefined()
+})
+
+const failedReply = (sessionId: string) =>
+  rememberRuntimeState(
+    'team-a',
+    `openab-${sessionId}`,
+    {
+      state: 'idle',
+      schemaVersion: 2,
+      phase: 'failed',
+      label: 'Failed',
+      actions: { send: true, cancel: false, steer: false },
+      lastOutcome: { error: { message: 'workspace routing discovery failed' } },
+      epoch: 'runtime-1',
+      revision: 1,
+    } as never,
+    sessionId,
+  )
+
+const waiting = (sessionId: string, fields: object) =>
+  enqueuePendingUserMessage('user-a', sessionId, {
+    ...buildPendingUserMessage({ source: 'agent.thread', renderedText: 'Check it' }),
+    ...fields,
+  })
+
+const shown = async (sessionId: string) =>
+  (await list(sessionId))[0]!.runtimeState as { phase?: string; lastOutcome?: unknown }
+
+test('a failure whose message the queue will send again is not listed', async () => {
+  failedReply('retried')
+  await waiting('retried', { attempts: 1 })
+  const state = await shown('retried')
+
+  expect(state.phase).toBe('idle')
+  expect(state.lastOutcome).toBeUndefined()
+})
+
+test('a failure is not listed while a turn holds the session for its next try', async () => {
+  failedReply('trying')
+  const release = await claimAgentRunForSession('user-a', 'trying')
+
+  expect((await shown('trying')).phase).toBe('idle')
+  release!()
+  expect((await shown('trying')).phase).toBe('failed')
+})
+
+test.each([
+  ['given up', undefined],
+  ['followed by a message no turn has taken', {}],
+  ['held by the usage limit', { attempts: 1, usageHold: {} }],
+  ['retried with a set wait, maybe without end', { attempts: 3, retryAfter: '2099-01-01' }],
+])('a failure %s stays listed', async (name, fields) => {
+  failedReply(name)
+  if (fields) await waiting(name, fields)
+
+  expect((await shown(name)).phase).toBe('failed')
 })

@@ -283,6 +283,15 @@ test('the export instructions download as a skill file', async () => {
   expect(await response.text()).toContain('name: grok-bot-export')
 })
 
+test('the Orca export instructions download from their own path', async () => {
+  const response = await app.request('/agent/bot-imports/orca-export-skill', {
+    headers: { authorization: 'Bearer fixture' },
+  })
+
+  expect(response.status).toBe(200)
+  expect(await response.text()).toContain('name: orca-bot-export')
+})
+
 test('a staged import is read without a change, and discarded on its own path', async () => {
   stored = {
     id: 'b1',

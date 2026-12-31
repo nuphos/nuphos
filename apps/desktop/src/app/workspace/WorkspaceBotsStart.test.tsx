@@ -17,7 +17,7 @@ test('Bots has its own main-pane creation/import state without a Task composer',
 
   assert.ok(html.includes('Start with your first Bot'))
   assert.ok(html.includes('New Bot'))
-  assert.ok(html.includes('Import from Grok Bot'))
+  assert.ok(html.includes('Import from another app'))
   assert.ok(!html.includes('contenteditable'))
 })
 
@@ -93,7 +93,7 @@ test('a team with Bots sees a creation page rather than first-Bot onboarding', (
 
   assert.ok(!html.includes('Start with your first Bot'))
   assert.ok(html.includes('New Bot'))
-  assert.ok(html.includes('Import from Grok Bot'))
+  assert.ok(html.includes('Import from another app'))
 })
 
 test('until the Bots are listed the intro stays hidden, then its lines rise in', async () => {

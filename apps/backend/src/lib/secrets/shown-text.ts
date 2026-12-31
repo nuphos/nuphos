@@ -1,5 +1,5 @@
 import { redactSignedTokens } from '@/lib/claude-code-preview/signed-token-redaction'
-import { isSealedTitle } from '@/lib/identity/encryption'
+import { isSealedName } from '@/lib/identity/encryption'
 
 import { redactTokenShapes } from './scan'
 
@@ -34,37 +34,41 @@ export async function mapStrings(
 export const shownJson = async (json: string) =>
   JSON.stringify(await mapStrings(JSON.parse(json), shownText))
 
-/** `shownText` for a title, which an encrypted team sends as ciphertext to keep as it is. */
+/**
+ * `shownText` for a title or a card's words, which an encrypted team sends as ciphertext. That is
+ * kept as it is: by chance it can look like a key, and one changed character leaves it unreadable.
+ */
 export const shownTitle = async (title: string) =>
-  isSealedTitle(title) ? title : await shownText(title)
+  isSealedName(title) ? title : await shownText(title)
 
 type QuestionWords = Partial<
   Pick<InputRequest, 'question' | 'body' | 'options' | 'questions' | 'fields' | 'desktop'>
 >
 
-/** The words of a question as its card in the transcript shows them; the answer goes by these. */
-export async function shownQuestion({
-  question,
-  body,
-  options,
-  questions,
-  fields,
-  desktop,
-}: QuestionWords): Promise<QuestionWords> {
+/**
+ * The words of a question as its card in the transcript shows them; the answer goes by these.
+ * Only a `sealed` card, one of an end-to-end encrypted team, holds words to keep as they are.
+ */
+export async function shownQuestion(
+  { question, body, options, questions, fields, desktop }: QuestionWords,
+  sealed: boolean,
+): Promise<QuestionWords> {
+  const shown = sealed ? shownTitle : shownText
+
   return {
-    ...(question !== undefined && { question: await shownText(question) }),
-    ...(body !== undefined && { body: await shownText(body) }),
-    ...(options && { options: await Promise.all(options.map(shownText)) }),
+    ...(question !== undefined && { question: await shown(question) }),
+    ...(body !== undefined && { body: await shown(body) }),
+    ...(options && { options: await Promise.all(options.map(shown)) }),
     ...(questions && {
       questions: await Promise.all(
-        questions.map(async (asked) => ({ ...asked, ...(await shownQuestion(asked)) })),
+        questions.map(async (asked) => ({ ...asked, ...(await shownQuestion(asked, sealed)) })),
       ),
     }),
     ...(fields && {
       fields: await Promise.all(
-        fields.map(async (field) => ({ ...field, label: await shownText(field.label) })),
+        fields.map(async (field) => ({ ...field, label: await shown(field.label) })),
       ),
     }),
-    ...(desktop && { desktop: { ...desktop, title: await shownText(desktop.title) } }),
+    ...(desktop && { desktop: { ...desktop, title: await shown(desktop.title) } }),
   }
 }
