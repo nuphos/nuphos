@@ -228,6 +228,10 @@ read these variables (see [Working on a shared computer](../../docs/shared-compu
 so give the computer a dedicated key, scoped to what its agents need. The desktop app never reads these from your
 shell; it has **Custom provider** under each local runtime instead.
 
+**Custom provider** also sets one for a single Claude Code, Codex or OpenCode agent on this computer,
+from the desktop app on another. That agent then uses it instead of the variables above. `nuphos agent`
+keeps the keys in `provider-keys.json` in its data directory, which only its user can read.
+
 `exec` writes the reply to stdout and tool activity to stderr, ending with
 the agent id. New agents use the mode last picked in `/full-access`
 (Full Access by default). In Full Access nothing asks for approval. In Auto Mode,

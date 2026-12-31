@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -131,6 +131,35 @@ test('an agent signed in with a token shared through the Vault gets none of it',
   await deps.createProcess().start(options)
   assert.deepEqual(started, [undefined])
   assert.deepEqual(await deps.probeCli('claude-code', shared, '/h'), signedOut)
+})
+
+test('a provider saved in Nuphos is used instead of the host’s own', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'host-provider-'))
+  const agentHome = path.join(dir, 'codex-home')
+  const { deps, started } = hostDeps(bedrock)
+
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(agentHome)
+  writeFileSync(
+    path.join(dir, 'custom-providers.json'),
+    JSON.stringify({ codex: { baseUrl: 'https://gw.example/v1', models: [] } }),
+  )
+  deps.prepareAgentHome('codex', dir, dir, { CODEX_HOME: path.join(dir, 'owner') })
+  assert.doesNotMatch(
+    readFileSync(path.join(agentHome, 'config.toml'), 'utf8'),
+    /res\.openai\.azure\.com/u,
+  )
+  assert.deepEqual(await deps.probeCli('codex', {}, agentHome), signedOut)
+  await deps
+    .createProcess()
+    .start({ provider: 'codex', agentHome, env: {} } as OpenabProcessOptions)
+  assert.deepEqual(started, [undefined])
+  // Another agent with none saved keeps the host's.
+  assert.deepEqual(await deps.probeCli('claude-code', {}, path.join(dir, 'claude-home')), {
+    ...signedOut,
+    loggedIn: true,
+    customProvider: 'Amazon Bedrock',
+  })
 })
 
 test('Codex gets the endpoint as its provider entry, which goes with the variables', (t) => {

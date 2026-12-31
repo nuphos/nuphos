@@ -91,7 +91,7 @@ export function parseCustomProvider(
     url.username ||
     url.password
   )
-    throw new Error('The base URL must use https://, or http:// to this computer.')
+    throw new Error('The base URL must use https://, or http:// to localhost.')
   if (azure && !AZURE.test(url.origin))
     throw new Error('Enter only the resource name, such as acme-openai, not the full URL.')
   const ids = [

@@ -9,6 +9,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
@@ -18,6 +19,7 @@ import { promisify } from 'node:util'
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
 import { artifacts, home, until } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
+import { agentOnline, startSecondComputer } from './second-computer.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
 import type { Request } from './agent-provider-stubs.ts'
@@ -25,9 +27,9 @@ import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 import type { Page } from 'playwright-core'
 
-/** A vendor's CLI from npm where this computer looks for it; whatever was there comes back after. */
-export async function install(bin: string, pkg: string): Promise<() => void> {
-  const link = join(home, '.local', 'bin', bin)
+/** A vendor's CLI from npm where the computer with home `root` looks for it; whatever was there comes back after. */
+export async function install(bin: string, pkg: string, root = home): Promise<() => void> {
+  const link = join(root, '.local', 'bin', bin)
   const aside = `${link}.e2e-aside`
   const dir = mkdtempSync(join(tmpdir(), `nuphos-e2e-${bin}-`))
 
@@ -49,10 +51,16 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: join(artifacts, `agent-provider-${name}.png`) })
 }
 
-/** Adds `agent` named `label` on this computer, its provider filled in by `fill`. */
-async function add(page: Page, agent: string, label: string, fill: () => Promise<void>) {
+/** Adds `agent` named `label` on `computer`, its provider filled in by `fill`. */
+async function add(
+  page: Page,
+  agent: string,
+  label: string,
+  fill: () => Promise<void>,
+  computer = hostname(),
+) {
   await openComputers(page)
-  await page.getByRole('button', { name: `New runtime on ${hostname()}` }).click()
+  await page.getByRole('button', { name: `New runtime on ${computer}` }).click()
   await page.getByRole('menuitem', { name: agent, exact: true }).click()
   await page.getByLabel('Runtime name').fill(label)
   await fill()
@@ -292,6 +300,70 @@ export const agentProviderScenarios: Scenario[] = [
         second.server.close()
         for (const undo of uninstall) undo()
         await page.evaluate(() => window.api.localRuntimeRefresh())
+      }
+    },
+  },
+  {
+    // `nuphos agent`, as a Box or a server runs it: no window of its own to set a provider in.
+    name: 'a Claude Code added on another computer from here runs on a gateway of its own, also after that computer restarts, until it is removed from here',
+    run: async (page, stack) => {
+      const computer = 'E2E gateway server'
+      const label = 'Acme server'
+      const gateway = await anthropicStub('Hello from the server’s gateway.')
+      const host = await startSecondComputer(stack, computer)
+      const keys = join(host.home, '.nuphos-agent', 'provider-keys.json')
+      let uninstall = () => {}
+
+      try {
+        uninstall = await install('claude', '@anthropic-ai/claude-code@2.1.332', host.home)
+        await add(
+          page,
+          'Claude Code',
+          label,
+          async () => {
+            await page.getByRole('combobox', { name: 'Provider' }).click()
+            await page.getByRole('option', { name: 'Custom endpoint' }).click()
+            await page.getByLabel('Base URL').fill(gateway.url)
+            await page.getByLabel('API key').fill('e2e-fictional-key')
+            await page.getByLabel('Model IDs').fill('claude-e2e-model')
+            // Tested from that computer, which has no agent yet.
+            await page.getByRole('button', { name: 'Test connection' }).click()
+            await page.getByText(/^Reached 127\.0\.0\.1/u).waitFor()
+            await shot(page, '9-server-new')
+          },
+          computer,
+        )
+        await turn(page, computer, label, 'Hello from the server’s gateway.')
+        if ((statSync(keys).mode & 0o777) !== 0o600)
+          throw new Error('Another account on the computer can read the keys')
+
+        await host.stop()
+        await host.start()
+        await agentOnline(stack, stack.token, host.deviceId)
+        const before = turns(gateway.seen, /^\/v1\/messages(\?|$)/u).length
+
+        await turn(page, computer, label, 'Hello from the server’s gateway.')
+        const asked = turns(gateway.seen, /^\/v1\/messages(\?|$)/u)
+
+        if (asked.length === before || asked.some((request) => !request.bearer))
+          throw new Error(`Asked after the restart: ${JSON.stringify(asked)}`)
+
+        await openComputers(page)
+        await openRuntime(page, label)
+        const card = page.getByRole('complementary', { name: new RegExp(label) })
+
+        await card.getByText(/^127\.0\.0\.1:\d+ · claude-e2e-model$/u).waitFor()
+        await shot(page, '10-server-details')
+        await card.getByRole('button', { name: 'Remove', exact: true }).click()
+        await card.getByRole('button', { name: 'Set up', exact: true }).waitFor()
+        await shot(page, '11-server-removed')
+        if (readFileSync(keys, 'utf8').includes('e2e-fictional-key'))
+          throw new Error('The computer kept the key of a removed provider')
+        await escapeRuntimeSettings(page)
+      } finally {
+        await host.stop()
+        gateway.server.close()
+        uninstall()
       }
     },
   },
