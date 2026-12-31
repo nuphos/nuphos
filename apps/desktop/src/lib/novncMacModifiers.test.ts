@@ -19,6 +19,8 @@ test('a Mac viewer sends Command as Super and left Option as Alt, except to comp
   // @ts-expect-error noVNC ships no types for its internals
   const { default: Keyboard } =
     await import('../../node_modules/@novnc/novnc/core/input/keyboard.js')
+  // @ts-expect-error noVNC ships no types for its internals
+  const { default: RFB } = await import('../../node_modules/@novnc/novnc/core/rfb.js')
   const keyboard = new Keyboard(null)
   const sent: string[] = []
 
@@ -72,4 +74,32 @@ test('a Mac viewer sends Command as Super and left Option as Alt, except to comp
   assert.deepEqual(option('π', 'KeyP'), ['down 0x7f0', 'up 0x7f0'])
   assert.deepEqual(option('Tab', 'Tab'), ['down 0xffe9', 'down 0xff09', 'up 0xff09', 'up 0xffe9'])
   assert.deepEqual(option(), ['down 0xffe9', 'up 0xffe9'])
+
+  // Option pressed over the picture is Alt for a drag or its drop, not for a hover.
+  const screen = {
+    _keyboard: keyboard,
+    _canvas: { getBoundingClientRect: () => ({ left: 0, right: 9, top: 0, bottom: 9 }) },
+    _handleMouseMove: () => sent.push('mouse'),
+    _handleMouseButton: () => sent.push('mouse'),
+  }
+  const mouse = (type: string, buttons: number) => {
+    keyboard._allKeysUp()
+    press('Alt', 'AltLeft', 1, false)
+    sent.length = 0
+    RFB.prototype._handleMouse.call(screen, {
+      type,
+      buttons,
+      altKey: true,
+      clientX: 1,
+      clientY: 1,
+      preventDefault: () => {},
+      stopPropagation: () => {},
+    })
+
+    return sent
+  }
+
+  assert.deepEqual(mouse('mousemove', 0), ['mouse'])
+  assert.deepEqual(mouse('mousemove', 1), ['down 0xffe9', 'mouse'])
+  assert.deepEqual(mouse('mouseup', 0), ['down 0xffe9', 'mouse'])
 })

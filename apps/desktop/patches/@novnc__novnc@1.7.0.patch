@@ -97,14 +97,14 @@ index 3cc8917..df1c502 100644
          //Log.Debug(">> Keyboard.grab");
  
 diff --git a/core/rfb.js b/core/rfb.js
-index 80011e4..64bf201 100644
+index 80011e4..a1fc020 100644
 --- a/core/rfb.js
 +++ b/core/rfb.js
 @@ -1102,6 +1102,10 @@ export default class RFB extends EventTargetMixin {
          ev.stopPropagation();
          ev.preventDefault();
  
-+        if (ev.type === 'mousedown' && ev.altKey) {
++        if (ev.altKey && (ev.buttons || ev.type === 'mouseup')) {
 +            this._keyboard.flushAlt();
 +        }
 +
