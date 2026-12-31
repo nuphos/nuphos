@@ -27,6 +27,9 @@ final class BotsAndTasksListUITests: XCTestCase {
         let history = bots + [
             Self.row("agent-ops", "Release ops", at: "09:00"),
             Self.row("agent-rollout", "Roll out to staging", at: "09:50", parent: "agent-ops"),
+            // Give both measured rows a disclosure button so XCTest exposes each title's
+            // own frame. A lone label can inherit the whole navigation link's bounds.
+            Self.row("agent-smoke", "Run smoke tests", at: "09:49", parent: "agent-rollout"),
             Self.row("agent-staging", "Check the staging cluster", at: "09:30", question: "Scale the staging pool?"),
             // Unread, as is a Bot chat and the group: the lists show both kinds of row.
             Self.row("agent-notes", "Write the changelog", at: "09:40").merging(["readSeq": 1]) { $1 },
@@ -167,9 +170,7 @@ final class BotsAndTasksListUITests: XCTestCase {
         shot("7-back-to-bot")
     }
 
-    /// Rows keep one rhythm, as the list design sets it: the text starts after the
-    /// state gutter and 45pt avatar, a Bot row holds two preview lines and a Task
-    /// row one meta line, so every row of a page has the same pitch.
+    /// Bots keep their two-line preview. Tasks use a single line and a smaller mark.
     func testRowsKeepTheListRhythm() throws {
         launch(page: "chats")
         let lead = app.staticTexts["Release Lead"].firstMatch
@@ -183,18 +184,23 @@ final class BotsAndTasksListUITests: XCTestCase {
         let ops = app.staticTexts["Release ops"].firstMatch
         XCTAssertTrue(ops.waitForExistence(timeout: 10), "Tasks did not load")
         let rollout = app.staticTexts["Roll out to staging"].firstMatch
-        XCTAssertEqual(ops.frame.minX, 84, accuracy: 2, "A Task's title does not start after the gutter and avatar")
-        XCTAssertEqual(rollout.frame.minX - ops.frame.minX, 32, accuracy: 2, "A thread is not indented one level")
-        XCTAssertEqual(rollout.frame.minY - ops.frame.minY, 66.67, accuracy: 3, "Task rows do not keep their pitch")
+        XCTAssertEqual(ops.frame.minX, 44, accuracy: 2, "A Task's title does not start after the inset and provider mark")
+        XCTAssertEqual(rollout.frame.minX - ops.frame.minX, 20, accuracy: 2, "A thread is not indented one level")
+        XCTAssertEqual(rollout.frame.minY - ops.frame.minY, 56, accuracy: 3, "Task rows do not keep their pitch")
         // Which rows Tasks lists, and in what order, is HomeListIndexTests'; the waiting one's mark is drawn here.
-        XCTAssertTrue(app.descendants(matching: .any)["Needs your input"].exists, "The waiting Task has no mark")
+        let waiting = app.descendants(matching: .any)["Needs your input"].firstMatch
+        XCTAssertTrue(waiting.exists, "The waiting Task has no mark")
+        XCTAssertGreaterThan(waiting.frame.midX, app.frame.midX, "Task status belongs on the trailing side")
     }
 
     /// Someone else in a teammate's Task archives it for themselves from its row (#3686): by a swipe…
     func testTeammatesTaskIsArchivedFromItsSwipe() throws {
-        teammatesTask("Review the migration").swipeLeft()
+        let row = teammatesTask("Review the migration")
+        row.swipeLeft()
         XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 5), "A Task I take part in offers no Archive")
         shot("4-teammates-task-swipe")
+        row.swipeRight()
+        XCTAssertTrue(app.buttons["Archive"].waitForNonExistence(timeout: 5), "Swiping back should close the archive action")
     }
 
     /// …or from its menu.

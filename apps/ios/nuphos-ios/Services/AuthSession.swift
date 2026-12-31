@@ -351,6 +351,9 @@ final class AuthSession {
         LaunchCache.clear()
         TransferFiles.clear()
         BotShareSuggestions.forgetAll()
+        #if os(iOS) && canImport(CarPlay) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+        CarVoiceHistory.clear()
+        #endif
     }
 
     func activatePush() async {
@@ -550,6 +553,9 @@ final class AuthSession {
         sharingLoginID = nil
         SharedShareSession.revoke()
         BotShareSuggestions.forgetAll()
+        #if os(iOS) && canImport(CarPlay) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+        CarVoiceHistory.clear()
+        #endif
         clearLegacyToken()
         LaunchCache.clear()
         TransferFiles.clear()

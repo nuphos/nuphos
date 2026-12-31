@@ -186,6 +186,10 @@
     <string name="shell_desktop_type_on">Type on desktop</string>
     <string name="shell_inbox_snoozed">Snoozed</string>
     <string name="shell_inbox_unsnooze">Unsnooze</string>
+    <string name="shell_inbox_mentions">Mentioned you</string>
+    <string name="shell_inbox_mention_someone">Someone</string>
+    <string name="shell_inbox_mention_in">in %1$s</string>
+    <string name="shell_inbox_mentions_more">Show %1$d more</string>
     <string name="desktop_fit_window">Fit the front window</string>
     <string name="desktop_show_whole">Show the whole Desktop</string>
     <string name="shell_use_passkey">Use a passkey</string>
@@ -198,5 +202,6 @@
     <string name="shell_step_up_title">Confirm it’s you</string>
     <string name="shell_step_up_body">Enter a code from your authenticator app to continue.</string>
     <string name="shell_step_up_email_body">This needs a recent sign-in. Enter the 6-digit code sent to %1$s.</string>
+    <string name="shell_step_up_no_new_code">No new code was sent. Enter the last one if you just got it, or try again later.</string>
     <string name="shell_step_up_continue">Continue</string>
 </resources>

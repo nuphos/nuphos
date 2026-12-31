@@ -2,6 +2,13 @@
 // it answered keep their shape, so the server and the apps find their way in them, and every
 // text in them leaves as an envelope.
 
+import {
+  FIELD,
+  knownSealedParts,
+  readable,
+} from '../../../backend/src/lib/sealed-transcript-parts.ts'
+import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
+
 import { openField, sealField } from './envelope.ts'
 
 import type { Place } from './envelope.ts'
@@ -62,6 +69,13 @@ export function eachText(value: unknown, change: Seal, key = ''): unknown {
     : value
 }
 
+/** Just these fields of `value`, where it has them. */
+export function only(value: unknown, ...names: string[]): Fields {
+  const fields = record(value) ?? {}
+
+  return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
+}
+
 /** The words a tool's answer is read by before it is opened. They say nothing of what it holds. */
 const SHAPE = new Set([
   'type:text',
@@ -69,11 +83,6 @@ const SHAPE = new Set([
   'type:diff',
   'ai.nuphos/toolPresentation:runtime',
 ])
-
-/** A field's name. Anything else as a key is text, such as a question an answer is kept under. */
-const NAME = /^(ai\.nuphos\/)?[\w$-]{1,64}$/
-/** The same, with any key in it redacted. */
-const FIELD = /^(ai\.nuphos\/)?([\w$-]|\[REDACTED:[\w-]+\]){1,64}$/
 
 /** Without the pictures of its images: they are for the model, no app shows them, and they can be megabytes. */
 export function unpictured(value: unknown): unknown {
@@ -107,28 +116,88 @@ export function answered(value: unknown, seal: Seal, key = ''): unknown {
   )
 }
 
-/** The chat or Task a call is about, which the server checks the call against. */
-const TARGETS = new Set(['channelId', 'threadId'])
-/** How Codex and Antigravity name the MCP tool a call runs, around its arguments. */
-const WRAPPED = [
-  ['arguments', 'server', 'tool'],
-  ['Arguments', 'ServerName', 'ToolName'],
-]
-
 /** What a tool was given, sealed as its answer is; the ids and names the server needs stay. */
 export function given(value: unknown, seal: Seal): unknown {
   const fields = record(value)
-  const [wrapped, ...names] = WRAPPED.find(([args = '']) => fields && args in fields) ?? []
-  const stays = (name: string, one: unknown) =>
-    (TARGETS.has(name) || names.includes(name)) && typeof one === 'string' && NAME.test(one)
   const sealed = answered(value, seal)
 
   if (!fields || !record(sealed)) return sealed
+  const { wrapped, stays } = readable(fields)
 
   return Object.fromEntries(
     Object.entries(sealed as Fields).map(([name, one]) => [
       name,
-      name === wrapped ? given(fields[name], seal) : stays(name, fields[name]) ? fields[name] : one,
+      name === wrapped ? given(fields[name], seal) : stays(name) ? fields[name] : one,
     ]),
   )
+}
+
+/** The field that holds a part's own words, by its type. */
+const WORDS = new Map<unknown, string>([
+  ['text', 'text'],
+  ['reasoning', 'text'],
+  ['memory-ingest', 'text'],
+  ['turn-interrupted', 'message'],
+  ['local-file', 'path'],
+])
+
+/**
+ * A part's conversation text sealed: its own, a steer's the transcript keeps, or what a tool
+ * was given and answered, as the computer that ran the tool sealed it.
+ */
+function sealPart(part: Fields, seal: Seal) {
+  const { type, input, output, errorText } = part
+  const data = part.data as { text?: unknown } | undefined
+  const field = WORDS.get(type)
+  const words = field && part[field]
+
+  if (field && typeof words === 'string') return { ...part, [field]: seal(words, 'text') }
+  if (type === 'data-steering' && typeof data?.text === 'string')
+    return { ...part, data: { ...data, text: seal(data.text, 'text') } }
+  if (input !== undefined || output !== undefined || errorText !== undefined)
+    return {
+      ...part,
+      ...(input !== undefined && { input: given(input, seal) }),
+      ...(output !== undefined && { output: answered(output, seal) }),
+      ...(errorText !== undefined && { errorText: answered(errorText, seal) }),
+    }
+
+  return part
+}
+
+/**
+ * What the server reads of a message besides its parts. Who wrote it and what it quotes the
+ * server keeps itself, and it takes only the id of who is mentioned.
+ */
+function aboutMessage(message: Fields): Fields {
+  const { metadata } = message
+  const { mentions } = record(metadata) ?? {}
+
+  return {
+    ...only(message, 'id', 'role', 'turnOrigin', 'turnKind'),
+    ...(metadata !== undefined && {
+      metadata: {
+        ...only(metadata, 'turnOrigin', 'turnKind'),
+        ...(Array.isArray(mentions) && { mentions: mentions.map((one) => only(one, 'id')) }),
+      },
+    }),
+  }
+}
+
+/** A message with its text and what its tools were given and answered sealed. */
+export function sealMessage(message: Fields, seal: Seal) {
+  const { parts, role } = message
+
+  if (!Array.isArray(parts)) return message
+
+  // An agent may print a key by mistake; what a person wrote reaches the agent as they wrote it.
+  const clean =
+    role === 'assistant'
+      ? parts.map((part) => redactTokenShapesIn(unpictured(part) as object))
+      : parts
+
+  return {
+    ...aboutMessage(message),
+    parts: knownSealedParts(clean.map((one) => sealPart(one, seal))),
+  }
 }

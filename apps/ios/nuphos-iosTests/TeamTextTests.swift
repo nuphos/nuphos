@@ -85,6 +85,24 @@ enum TeamTextTests {
         #expect(((sent as? [String: Any])?["parts"] as? [[String: Any]])?.first?.keys.sorted() == ["id", "text", "type"])
     }
 
+    @Test static func onlyWhatTheServerReadsOfAMessageLeaves() throws {
+        let sent = try text.sealMessage(try json("""
+        {"id":"m-1","role":"user","turnOrigin":"user","feedback":"SECRET","reactions":[{"names":["SECRET"]}],
+         "metadata":{"turnKind":"steer","sender":{"displayName":"SECRET"},"mentions":[{"id":"u-1","displayName":"SECRET"}]},"parts":[
+         {"type":"tool-read","toolCallId":"c-1","state":"output-available","title":"SECRET","callProviderMetadata":{"a":"SECRET"},
+          "approval":{"id":"a-1","approved":true,"reason":"SECRET"},"output":"SECRET"},
+         {"type":"text","text":"SECRET","providerMetadata":{"a":"SECRET"}},
+         {"type":"source-url","url":"https://SECRET","title":"SECRET"},{"type":"file","url":"data:,SECRET","filename":"SECRET"}]}
+        """), in: "s-1")
+        #expect(try !written(sent).contains("SECRET"))
+        let back = text.open(sent, in: "s-1") as? NSDictionary
+        #expect(try back == json("""
+        {"id":"m-1","role":"user","turnOrigin":"user","metadata":{"turnKind":"steer","mentions":[{"id":"u-1"}]},"parts":[
+         {"type":"tool-read","toolCallId":"c-1","state":"output-available","approval":{"id":"a-1","approved":true},"output":"SECRET"},
+         {"type":"text","text":"SECRET"},{"type":"file"}]}
+        """) as? NSDictionary)
+    }
+
     @Test static func aStreamedReplyAndTextAroundItOpenUnderEitherKey() throws {
         let reply = try sealed("Hello, ", version: 1) + sealed("team.") + " (a.png)"
         #expect(open(reply) == "Hello, team. (a.png)")

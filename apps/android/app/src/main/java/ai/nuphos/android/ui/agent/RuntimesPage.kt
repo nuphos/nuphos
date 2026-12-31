@@ -390,7 +390,8 @@ internal fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, s
 }
 
 @Composable
-private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?) {
+private fun RuntimeInventoryQuota(usage: ai.nuphos.android.data.RuntimeQuota?) {
+    val quota = usage?.withMostLeft
     val tightest = quota?.tightest
     if (tightest != null) {
         val left = tightest.leftPercent

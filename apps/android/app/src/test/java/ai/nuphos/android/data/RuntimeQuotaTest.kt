@@ -66,6 +66,27 @@ class RuntimeQuotaTest {
         assertNull(family("antigravity"))
     }
 
+    private fun antigravity(gemini: Double, others: Double) = RuntimeQuota("rt", true, provider = "antigravity", windows = listOf(
+        RuntimeQuota.Window("Gemini · 5-hour", gemini, id = "gemini-5h"), RuntimeQuota.Window("Gemini · Weekly", 1.0, id = "gemini-weekly"),
+        RuntimeQuota.Window("Claude & GPT · 5-hour", 2.0, id = "3p-5h"), RuntimeQuota.Window("Claude & GPT · Weekly", others, id = "3p-weekly")))
+    private fun shown(quota: RuntimeQuota) = "${quota.tightestFamily} ${quota.tightest?.leftPercent}"
+
+    /** #9378: one family running out does not stop the other, so it does not hide it either. */
+    @Test fun aListShowsTheFamilyWithTheMostLeft() {
+        assertEquals("Gemini 85", shown(antigravity(gemini = 15.0, others = 100.0).withMostLeft))
+        assertEquals("Claude & GPT 88", shown(antigravity(gemini = 38.0, others = 12.0).withMostLeft))
+        assertEquals("Gemini 0", shown(antigravity(gemini = 100.0, others = 100.0).withMostLeft))
+    }
+
+    @Test fun aModelShowsItsOwnFamily() {
+        val quota = antigravity(gemini = 15.0, others = 100.0)
+        assertEquals("Gemini 85", shown(quota.forModel("Gemini 4 Argon")))
+        listOf("claude-sonnet-4-6", "gpt-oss-120b").forEach { assertEquals(it, "Claude & GPT 0", shown(quota.forModel(it))) }
+        listOf(null, "", "default").forEach { assertEquals("$it", "Claude & GPT 0", shown(quota.forModel(it))) }
+        val other = quota.copy(provider = "opencode")
+        assertEquals("only Antigravity meters by family", listOf(other, other), listOf(other.forModel("gemini-3-flash"), other.withMostLeft))
+    }
+
     @Test fun noOtherRuntimeNamesAFamily() {
         assertNull(family("claude-code", RuntimeQuota.Window("Weekly · Opus", 60.0)))
         assertNull(family("opencode", RuntimeQuota.Window("Free credit", 60.0)))

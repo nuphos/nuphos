@@ -1,9 +1,12 @@
 import { pinnedFetch } from '@/lib/net/safe-outbound'
 
-import { declarationBytes } from './declaration-budget'
 import { mcpAuthError, mcpRequestHeaders, statusReason } from './upstream-request'
 
-import type { McpToolDeclaration } from './declaration-budget'
+export type McpToolDeclaration = {
+  name: string
+  description?: string
+  inputSchema?: unknown
+}
 
 export type McpHttpResponse = {
   status: number
@@ -41,17 +44,6 @@ export function isMcpTimeout(err: unknown): boolean {
   const { name, cause } = (err ?? {}) as { name?: unknown; cause?: { name?: unknown } }
 
   return name === 'TimeoutError' || cause?.name === 'TimeoutError'
-}
-
-/** Why a tool list could not be read, safe to show and log. */
-export function mcpListFailure(err: unknown): string {
-  if (err instanceof McpListError) return err.message
-  if (isMcpTimeout(err)) return 'the server did not answer within 8 seconds'
-  const { code } = (err ?? {}) as { code?: unknown }
-
-  return typeof code === 'string' && /^[A-Z_]+$/.test(code)
-    ? `the connection failed (${code})`
-    : 'the connection failed'
 }
 
 function messageIdOf(message: unknown): unknown {
@@ -97,12 +89,6 @@ function resultOf(message: unknown): Record<string, unknown> | undefined {
   const result = (message as { result?: unknown }).result
 
   return result && typeof result === 'object' ? (result as Record<string, unknown>) : undefined
-}
-
-export function instructionsOf(message: unknown): string {
-  const instructions = resultOf(message)?.instructions
-
-  return typeof instructions === 'string' ? instructions : ''
 }
 
 export function toolsOf(message: unknown): McpToolDeclaration[] {
@@ -234,14 +220,13 @@ export async function pinnedPost(
 
 /**
  * `initialize` plus `tools/list` for one remote server. Failures name no header
- * and no response body: both can echo a credential. See `mcpListFailure`.
+ * and no response body: both can echo a credential.
  */
 export async function listRemoteMcpDeclaration(
   url: string,
   headers: { name: string; value: string }[],
   post: McpPost = pinnedPost,
-  maxBytes?: number,
-): Promise<{ tools: McpToolDeclaration[]; instructions: string }> {
+): Promise<{ tools: McpToolDeclaration[] }> {
   const base = Object.fromEntries(headers.map((header) => [header.name, header.value]))
   const opened = await post(url, base, {
     jsonrpc: '2.0',
@@ -253,8 +238,8 @@ export async function listRemoteMcpDeclaration(
       clientInfo: { name: 'nuphos', version: '0' },
     },
   })
-  const init = readMessage(opened, 1)
-  const instructions = instructionsOf(init)
+
+  readMessage(opened, 1)
   const follow = opened.sessionId ? { ...base, 'mcp-session-id': opened.sessionId } : base
 
   await post(url, follow, { jsonrpc: '2.0', method: 'notifications/initialized' }).catch(() => null)
@@ -276,12 +261,9 @@ export async function listRemoteMcpDeclaration(
     )
 
     tools.push(...toolsOf(listed))
-    if (maxBytes !== undefined && declarationBytes(tools, instructions) > maxBytes) {
-      return { tools, instructions }
-    }
     const nextCursor = nextCursorOf(listed)
 
-    if (!nextCursor) return { tools, instructions }
+    if (!nextCursor) return { tools }
     if (seenCursors.has(nextCursor)) throw new McpListError(ENDLESS)
     seenCursors.add(nextCursor)
     cursor = nextCursor

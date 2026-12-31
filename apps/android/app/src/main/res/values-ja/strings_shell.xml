@@ -161,6 +161,10 @@
     <string name="shell_desktop_type_on">デスクトップに入力</string>
     <string name="shell_inbox_snoozed">スヌーズ中</string>
     <string name="shell_inbox_unsnooze">スヌーズを解除</string>
+    <string name="shell_inbox_mentions">あなたへのメンション</string>
+    <string name="shell_inbox_mention_someone">誰か</string>
+    <string name="shell_inbox_mention_in">%1$s</string>
+    <string name="shell_inbox_mentions_more">ほか %1$d 件を表示</string>
     <string name="desktop_fit_window">最前面のウインドウに合わせる</string>
     <string name="desktop_show_whole">デスクトップ全体を表示</string>
     <string name="shell_use_passkey">パスキーを使う</string>
@@ -173,5 +177,6 @@
     <string name="shell_step_up_title">本人確認</string>
     <string name="shell_step_up_body">続行するには認証アプリのコードを入力してください。</string>
     <string name="shell_step_up_email_body">この操作には最近のサインインが必要です。%1$s に送信された 6 桁のコードを入力してください。</string>
+    <string name="shell_step_up_no_new_code">新しいコードは送信されていません。届いたばかりのコードがあればそれを入力するか、しばらくしてからもう一度お試しください。</string>
     <string name="shell_step_up_continue">続行</string>
 </resources>
