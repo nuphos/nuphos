@@ -16,6 +16,7 @@ import type {
   TunnelPurpose,
 } from './protocol'
 import type { StreamMessage } from './stream-relay'
+import type { EncryptedTurn } from '@/lib/team-encryption'
 
 type SocketEvent = { data?: unknown; code?: number; reason?: string }
 type Listener = (event: SocketEvent) => void
@@ -37,6 +38,8 @@ export type DeviceStreamTarget = {
   purpose: TunnelPurpose
   provider?: LocalAgentProvider
   instanceId?: string
+  /** The encrypted conversation a tool call is sealed for; its computer must be able to open it. */
+  e2e?: EncryptedTurn
 }
 
 const CONNECTING = 0
@@ -68,6 +71,7 @@ function refusal(status: LocalRuntimeStatus | undefined, target: DeviceStreamTar
   const capability = CAPABILITY[target.purpose]
 
   if (capability && status?.[capability] !== true) return 'capability_missing'
+  if (target.e2e && status?.sealedTools !== true) return 'capability_missing'
   if (
     target.instanceId !== undefined &&
     !status?.instances?.some(
@@ -212,21 +216,12 @@ export class DeviceRuntimeSocket {
   }
 
   private async openOn(conn: string): Promise<void> {
-    const { userId, actorId, deviceId, teamId, purpose, provider, instanceId } = this.target
+    const { userId, deviceId, ...stream } = this.target
 
     this.conn = conn
     await this.deps.bus.publish(
       holderChannel(userId, deviceId),
-      JSON.stringify({
-        t: 'open',
-        s: this.streamId,
-        conn,
-        teamId,
-        actorId,
-        purpose,
-        provider,
-        ...(instanceId ? { instanceId } : {}),
-      } satisfies HolderMessage),
+      JSON.stringify({ t: 'open', s: this.streamId, conn, ...stream } satisfies HolderMessage),
     )
   }
 
