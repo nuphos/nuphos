@@ -363,7 +363,7 @@ test("the user's own queued message refused for usage goes back held", async () 
   )
 
   await requeueUnsent(turn, [], [], false, outOfUsage)
-  expect((await listPendingUserMessages(OWNER, SESSION))[0]?.usageHold).toEqual({})
+  expect((await listPendingUserMessages(OWNER, SESSION))[0]?.usageHold).toEqual({ unknownTries: 1 })
 })
 
 test('a queued send stays listed, with its hold, while its turn starts', async () => {
@@ -1664,7 +1664,8 @@ test.each([
     const session = 'usage-backoff-session'
 
     try {
-      const refused = { ...agent('report'), attempts: tries }
+      const usageHold = { unknownTries: tries }
+      const refused = { ...agent('report'), attempts: tries, usageHold }
 
       await requeueTurnQueue(OWNER, session, [], refused, { usage: {} })
       const [head] = await listPendingUserMessages(OWNER, session)
@@ -1692,7 +1693,7 @@ test('a message out of usage with no known reset fails after its last try instea
     await enqueuePendingUserMessage(OWNER, session, {
       ...agent('report'),
       attempts: 30,
-      usageHold: {},
+      usageHold: { unknownTries: 30 },
     })
     await expect(startQueuedTurn(OWNER, session)).rejects.toThrow('usage limit')
 
@@ -1704,16 +1705,58 @@ test('a message out of usage with no known reset fails after its last try instea
   }
 })
 
-test('a queued send is sent again until its tries are spent, unless a reset is ahead', () => {
-  const sent = (attempts: number, until?: string) => ({
-    queued: { ...human('hi'), attempts, usageHold: { until } },
-  })
-  const resent = (turn: ReturnType<typeof sent>) => resentAfter(usageRefusal(), turn)
+test.each([
+  ['a known reset just passed and a new one is days away', 40, { until: -1_000 }, 5 * 86_400_000],
+  ['one lookup returns no reset', 40, { until: 3 * 86_400_000 }, undefined],
+  ['a busy runtime refused it many times before', 30, undefined, undefined],
+])(
+  'tries made for other reasons are no step to the usage cap: %s',
+  async (_, tries, hold, next) => {
+    const session = 'usage-other-tries-session'
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString()
+    const resets = spyOn(runtimeCatalog, 'usageResetsAt').mockImplementation(async () =>
+      next === undefined ? undefined : at(next),
+    )
 
-  expect(resent(sent(29))).toBe(true)
-  expect(resent(sent(30))).toBe(false)
-  expect(resent(sent(30, new Date(Date.now() - 1_000).toISOString()))).toBe(false)
-  expect(resent(sent(500, new Date(Date.now() + 60_000).toISOString()))).toBe(true)
+    usageRuntime = 'codex-1'
+    installTurnRunner({
+      hasActiveAgentRunForSession: async () => false,
+      claimAgentRunForSession: async () => () => {},
+      runAgentForTrigger: async (args) => {
+        runs.push(args)
+        throw usageRefusal()
+      },
+    })
+    try {
+      await enqueuePendingUserMessage(OWNER, session, {
+        ...agent('report'),
+        attempts: tries,
+        ...(hold ? { usageHold: { until: at(hold.until) } } : {}),
+      })
+      // The refusal, and the one after it once the wait is over.
+      for (const attempts of [tries + 1, tries + 2]) {
+        await startQueuedTurn(OWNER, session)
+        const [head] = await listPendingUserMessages(OWNER, session)
+
+        expect(head).toMatchObject({ attempts })
+        await clearPendingUserMessages(OWNER, session)
+        await enqueuePendingUserMessage(OWNER, session, { ...head!, retryAfter: undefined })
+      }
+    } finally {
+      resets.mockRestore()
+      usageRuntime = undefined
+      await clearPendingUserMessages(OWNER, session)
+    }
+  },
+)
+
+test('a queued send is sent again until its tries with no reset are spent', () => {
+  const resent = (usageHold: NonNullable<PendingUserMessage['usageHold']>) =>
+    resentAfter(usageRefusal(), { queued: { ...human('hi'), attempts: 500, usageHold } })
+
+  expect(resent({ unknownTries: 29 })).toBe(true)
+  expect(resent({ unknownTries: 30 })).toBe(false)
+  expect(resent({ until: new Date(Date.now() - 1_000).toISOString() })).toBe(true)
 })
 
 test('a send held for a sign-in waits while the ask is open, and runs as its sender once settled', async () => {

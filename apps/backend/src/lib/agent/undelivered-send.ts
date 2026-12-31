@@ -10,7 +10,6 @@ import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages, getConversationBySessionId } from './db'
 import { reopenInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
-import { usageTriesSpent } from './pending-message-types'
 import { requeueTurnQueue } from './session-released'
 import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
 
@@ -166,6 +165,8 @@ export async function keepUndelivered(
   reason: string,
   /** The failure, which decides whether a signed-out Bot's owner is told; none uses reason. */
   error?: unknown,
+  /** The queue stopped waiting for the turn's usage limit. */
+  gaveUp = false,
 ): Promise<void> {
   const channelId = channelIdOf(message)
 
@@ -181,7 +182,7 @@ export async function keepUndelivered(
       data.targetSessionId,
       error ?? new Error(reason),
       undefined,
-      usageTriesSpent(message),
+      gaveUp,
     )
   }
   if (message.chat) await keepUndeliveredSend(data, message, `This message ${reason}`)

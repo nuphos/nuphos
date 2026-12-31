@@ -14,7 +14,9 @@ import { serializeConversationList } from '@/routes/agent/conversations-list-vie
 
 import { withPresence } from './channel-agent-presence'
 import { postChannelMessage } from './channel-chat'
+import { reportUndelivered } from './conversation-turn'
 import { agentConversations } from './db'
+import { systemSender } from './message-metadata'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 
 import type * as dbActual from '@/lib/db'
@@ -195,6 +197,37 @@ describe('a Bot refused for an allowance no reset gives back (#8995)', () => {
   test('reads as out of usage once the queue gives up on a limit that would reset', async () => {
     await failedIn('bot-gave-up', refused('Key limit exceeded (daily limit): $1.00 of $1.00'), true)
     expect(await presences('bot-gave-up')).toEqual(['usage_limit', 'usage_limit'])
+  })
+
+  test('reads so when the turn it gave up on held two notices from one chat', async () => {
+    const bot = 'bot-two-notices'
+
+    await seed(bot)
+    await agentConversations().updateOne(
+      { sessionId: `${bot}-channel` },
+      { $set: { kind: 'channel', agentSessionIds: [bot], teamId } },
+    )
+    await agentConversations().updateOne({ sessionId: bot }, { $set: { teamId } })
+    const notice = (id: string) => ({
+      id,
+      renderedText: 'New posts.',
+      source: 'agent.resource',
+      receivedAt: new Date().toISOString(),
+      metadata: systemSender({ kind: 'channel', channelId: `${bot}-channel` }, 'Nuphos'),
+    })
+    const [first, second] = ['first', 'second'].map(notice)
+
+    // Only the head of the queue carries the hold.
+    await reportUndelivered(
+      { userId: 'owner', targetSessionId: bot },
+      [{ ...first!, usageHold: { unknownTries: 30 } }, second!],
+      'was not sent.',
+      refused('Key limit exceeded (daily limit): $1.00 of $1.00'),
+    )
+
+    const channel = await agentConversations().findOne({ sessionId: `${bot}-channel` })
+
+    expect(channel?.timelineEvents).toMatchObject([{ agentId: bot, cause: 'usage_limit' }])
   })
 
   test('is left to its queue hold when the limit resets', async () => {
