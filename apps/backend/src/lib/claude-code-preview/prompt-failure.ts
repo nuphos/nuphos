@@ -1,7 +1,6 @@
 import { forgetConversationPreviewSession } from '@/lib/agent/db'
 import { logError } from '@/lib/observability'
 
-import { SESSION_NOT_FOUND } from './failure-words'
 import { OpenAbConnectError } from './openab-acp-connect'
 import { acpErrorCode, OpenAbRpcError } from './openab-acp-errors'
 import { codexAccountLookupFailed, historyBeyondCompaction } from './plain-failure'
@@ -9,6 +8,9 @@ import { refusal } from './runtime-refusal'
 
 import type { RuntimeDefaults } from './openab-acp-session'
 import type { TeamSession } from './team-openab-runtime'
+
+/** claude-agent-acp's plain "Session not found", which the ACP SDK relays under -32603. */
+const SESSION_NOT_FOUND = /(?:^|\n)> Session not found$/u
 
 /**
  * The agent answered that it does not hold the session: ACP's "resource not found", or
