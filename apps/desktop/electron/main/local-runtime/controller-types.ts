@@ -135,6 +135,8 @@ export type LocalRuntimeControllerDeps = {
   installCli?: (provider: LocalAgentProvider, env: NodeJS.ProcessEnv) => Promise<void>
   /** Whether `nuphos agent` gets this agent's model provider from its environment. */
   hasHostProvider?: (provider: LocalAgentProvider) => boolean
+  /** Whether this Claude Code home starts with the terminal's gateway (owner-gateway.ts). */
+  hasOwnerGateway?: (agentHome: string) => boolean
   /** A Box: Nuphos owns the whole computer, so its default agents' logins are Nuphos's
    *  to delete. A person's computer never removes them; their CLIs keep their logins. */
   ownsMachine?: boolean
