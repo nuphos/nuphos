@@ -16,8 +16,8 @@ import type { RefObject } from 'react'
  * (stillStuck). Returns a jump back, and the jump-to-latest button's props while
  * the view does not follow.
  *
- * Its end keeps room for the bars floating above `composer` (a status banner,
- * the reply bar), so the newest post stays whole above them.
+ * Its end keeps room for the bars floating above `composer` (a status banner),
+ * so the newest post stays whole above them.
  *
  * While it follows, the bottom is the anchor, so the browser's scroll anchoring
  * is off: when a full chat drops its oldest post as a reply lands, anchoring
@@ -106,4 +106,29 @@ function settle(scroller: HTMLElement, stuck: RefObject<boolean>, lastTop: RefOb
 function follow(scroller: HTMLElement, stuck: RefObject<boolean>, lastTop: RefObject<number>) {
   settle(scroller, stuck, lastTop)
   if (stuck.current) scroller.scrollTop = scroller.scrollHeight
+}
+
+/**
+ * A ref for the reply row, which grows the composer by its height and the chat
+ * above gives that up. A reader scrolled up keeps the lines that ended at the
+ * composer, not the ones at the top (#3542): the chat scrolls by the row's
+ * height as it opens and back as it closes. At the bottom the chat already
+ * follows (useStickToBottom), so closing leaves it there.
+ */
+export function useKeepLinesAboveRow(ref: RefObject<HTMLDivElement | null>) {
+  return useCallback(
+    (row: HTMLDivElement | null) => {
+      const scroller = ref.current
+
+      if (!scroller || !row) return
+      const height = row.offsetHeight
+
+      scroller.scrollTop += height
+
+      return () => {
+        if (!nearBottom(scroller)) scroller.scrollTop -= height
+      }
+    },
+    [ref],
+  )
 }

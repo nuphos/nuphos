@@ -28,6 +28,11 @@ test('Box IPC channels scope the list and every Box action to the page team', as
   await boxChannels['box:removeTeamComputer'](null, 'team/1', 'u/1', 'dev/1')
   await boxChannels['box:rename'](null, 'dev/1', 'team-1', 'Build Box')
   await boxChannels['box:createAgent'](null, 'dev/1', 'team-1', 'codex')
+  await boxChannels['box:setCustomAgent'](null, 'dev/1', 'team-1', {
+    command: '/a',
+    args: [],
+    env: {},
+  })
   await boxChannels['box:renameAgent'](null, 'dev/1', 'team-1', 'claude-code', 'Main')
   await boxChannels['box:setAccess'](null, 'dev/1', 'team-1', { everyone: false, userIds: ['u1'] })
 
@@ -51,6 +56,11 @@ test('Box IPC channels scope the list and every Box action to the page team', as
       ['DELETE', '/teams/team%2F1/computers/u%2F1/dev%2F1', undefined],
       ['PATCH', '/agent/devices/dev%2F1?teamId=team-1', { label: 'Build Box' }],
       ['POST', '/agent/devices/dev%2F1/agents', { teamId: 'team-1', provider: 'codex' }],
+      [
+        'PUT',
+        '/agent/devices/dev%2F1/agents/custom',
+        { command: '/a', args: [], env: {}, teamId: 'team-1' },
+      ],
       ['PATCH', '/agent/devices/dev%2F1/agents/claude-code', { teamId: 'team-1', label: 'Main' }],
       [
         'PUT',

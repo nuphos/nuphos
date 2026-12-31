@@ -86,22 +86,16 @@ class ConversationNestingTest {
         row(id, parent).copy(lastActiveAt = Instant.ofEpochSecond(active), workspace = path?.let { ConversationWorkspace(it) })
     private val asking = at("asking", active = 1).copy(inputRequests = listOf(InputRequest("q", null, "Ship?", null)))
 
-    @Test fun familiesThatNeedTheViewerComeFirstAboveADivider() {
+    @Test fun familiesThatNeedTheViewerComeFirst() {
         val rows = listOf(at("recent", active = 30), at("old", active = 10), at("busy", "old", active = 40), asking)
         val waiting = ConversationNesting.nest(rows, attention = { it.isWaiting }).rows
         assertEquals(listOf("asking", "old", "busy", "recent"), waiting.map { it.conversation.sessionId })
-        assertEquals(listOf("old"), waiting.filter { it.divider }.map { it.conversation.sessionId })
         // Unread counts as needing the viewer, after an open question.
         val unread = ConversationNesting.nest(rows, attention = { it.isWaiting || it.sessionId == "recent" }).rows
         assertEquals(listOf("asking", "recent", "old", "busy"), unread.map { it.conversation.sessionId })
-        assertEquals(listOf("old"), unread.filter { it.divider }.map { it.conversation.sessionId })
         // A child's unread activity lifts its whole family.
         val child = ConversationNesting.nest(rows, attention = { it.isWaiting || it.sessionId == "busy" }).rows
         assertEquals(listOf("asking", "old", "busy", "recent"), child.map { it.conversation.sessionId })
-        assertEquals(listOf("recent"), child.filter { it.divider }.map { it.conversation.sessionId })
-        // With nothing to ask, or everything asking, there is no line.
-        assertTrue(ConversationNesting.nest(rows, attention = { false }).rows.none { it.divider })
-        assertTrue(ConversationNesting.nest(rows, attention = { true }).rows.none { it.divider })
     }
 
     @Test fun tasksGroupUnderTheirProjectsThenNoProject() {

@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { MoreHorizontal } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
 import { t } from '../../i18n'
 import { Modal } from '../Modal'
+import { agentSessionsQuery } from '../sidebar/agentSessions'
 import { Button } from '../ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
 import { Switch } from '../ui/Switch'
@@ -34,7 +36,13 @@ export function BotImportDialog({
   const [readFailed, setReadFailed] = useState(false)
   const [result, setResult] = useState(false)
   const server = new URL(window.api.apiUrlSync()).host
-  const runtime = useBotRuntimeCard(teamId, preview?.target.runtimeId)
+  const runtime = useBotRuntimeCard(
+    teamId,
+    preview?.target.runtimeId,
+    preview?.manifest.bots.some((bot) => bot.skills.length > 0 && botKeys.includes(bot.key)),
+  )
+  // Compared here: an end-to-end encrypted team's Bot names open only on this computer.
+  const { data: chats } = useQuery({ ...agentSessionsQuery(teamId), enabled: preview !== null })
 
   const run = async (action: () => Promise<void>, reading = false) => {
     setBusy(true)
@@ -191,6 +199,7 @@ export function BotImportDialog({
                   preview={preview}
                   setup={bot}
                   kind="bot"
+                  existing={chats}
                   summary={[
                     bot.skills.length === 1
                       ? t('1 skill')

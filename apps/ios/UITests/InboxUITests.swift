@@ -424,6 +424,8 @@ final class InboxUITests: XCTestCase {
     func testSnoozesAndDismissesAQuestionInTheInbox() throws {
         responses["POST /agent/conversations/agent-ops/decisions/q-deploy/snooze"] = ["status": 200, "body": ["ok": true]]
         responses["POST /agent/conversations/bot-release/decisions/q-notes/resolve"] = ["status": 200, "body": ["ok": true]]
+        // Added after setUp wrote the file, so write them for the app to find.
+        try listQuestions([deploy, notes, staging])
         app = launch(page: "inbox")
         openQuestion("Roll out 1.4 to production?")
 
@@ -450,8 +452,9 @@ final class InboxUITests: XCTestCase {
         var request = (snoozed["inputRequests"] as? [[String: Any]])?.first ?? [:]
         request["snoozedUntil"] = ISO8601DateFormatter().string(from: .now.addingTimeInterval(3_600))
         snoozed["inputRequests"] = [request]
-        try listQuestions([snoozed, notes, staging])
         hour.tap()
+        // Written after the tap, so a poll can't close the sheet and its menu first.
+        try listQuestions([snoozed, notes, staging])
         if !wide {
             XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5))
             openQuestion("Which tone should the 1.4 release notes take?")
@@ -481,7 +484,8 @@ final class InboxUITests: XCTestCase {
             XCTAssertTrue(listed("Post the 1.4 release notes to the blog too?").waitForExistence(timeout: 5))
         }
         let row = app.descendants(matching: .any).matching(identifier: "inbox.snoozed").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10) && row.isHittable, "No Snoozed section")
+        // The snooze may have read the list before that write: the next poll is 15 s away.
+        XCTAssertTrue(row.waitForExistence(timeout: 30) && row.isHittable, "No Snoozed section")
         XCTAssertTrue(app.staticTexts["Snoozed"].exists, "The Snoozed section has no heading")
         XCTAssertTrue(row.staticTexts["Roll out 1.4 to production?"].exists, "The snoozed row does not name its question")
         XCTAssertFalse(listed("Roll out 1.4 to production?").exists, "The snoozed question is still in the list")
@@ -922,7 +926,17 @@ final class InboxUITests: XCTestCase {
     /// A question naming the member's own Gmail, not connected yet, starts the Gmail sign-in from its
     /// card rather than sending them to the desktop (#5895). The sign-in here fails, and the card says why.
     func testAnOwnCredentialNotConnectedYetSignsInFromTheCard() throws {
-        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": []]]
+        try assertOwnGmailSignsInFromTheCard(accounts: [])
+    }
+
+    /// One the provider now refuses is not connected either: the card signs in to it again.
+    func testAnOwnCredentialNeedingReconnectSignsInFromTheCard() throws {
+        try assertOwnGmailSignsInFromTheCard(accounts: [
+            ["provider": "gmail", "login": "riley@example.com", "status": "reconnect_required"]])
+    }
+
+    private func assertOwnGmailSignsInFromTheCard(accounts: [[String: String]]) throws {
+        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": accounts]]
         responses["POST /personal-credentials/gmail/start"] = ["status": 503, "body": ["error": "Gmail sign-in is unavailable"]]
         var gmail = deploy
         gmail["inputRequests"] = [["id": "q-gmail", "category": "integration",
@@ -998,10 +1012,12 @@ final class InboxUITests: XCTestCase {
         choose.tap()
         XCTAssertTrue(account.waitForExistence(timeout: 10))
         account.tap()
+        app.buttons["Done"].firstMatch.tap()
+        // Answered after the tap, so a poll can't take the picker first. The save may read the list
+        // before this write, and the next poll is 15 s away.
         ops["inputRequests"] = [play, signIn, repo]
         try listQuestions([ops])
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(listed("Select a Google Cloud account so I can read the release bucket.").waitForNonExistence(timeout: 10),
+        XCTAssertTrue(listed("Select a Google Cloud account so I can read the release bucket.").waitForNonExistence(timeout: 30),
                       "The answered question is still listed")
         shot("4-answered-leaves")
 

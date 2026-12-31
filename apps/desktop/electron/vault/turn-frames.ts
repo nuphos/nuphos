@@ -8,7 +8,7 @@
 
 import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
 
-import { answered, given, record, unpictured } from './turn-seal.ts'
+import { answered, given, only, record, unpictured } from './turn-seal.ts'
 
 import type { Fields, Seal } from './turn-seal.ts'
 
@@ -79,28 +79,14 @@ function titled<T>(call: T, toolName?: unknown): T {
   return { ...fields, title: typeof name === 'string' && name ? name : 'other' } as T
 }
 
-/** A background task's name is the command it runs. */
-function task(value: unknown) {
-  const { name: _name, ...rest } = record(value) ?? {}
-
-  return record(value) ? rest : value
-}
+/** A background task without its name, which is the command it runs. */
+const task = (value: unknown) => only(value, 'id', 'state', 'toolCallId')
 
 /** A list, or a map by id as the runtime keeps it for a client that asks for no snapshots. */
 function each(value: unknown, change: (one: unknown) => unknown) {
-  if (Array.isArray(value)) return value.map(change)
-  const fields = record(value)
-
-  return fields
-    ? Object.fromEntries(Object.entries(fields).map(([id, one]) => [id, change(one)]))
-    : value
-}
-
-/** The fields of `value` that are named, when it is one. */
-function only(value: unknown, ...names: string[]): Fields {
-  const fields = record(value) ?? {}
-
-  return Object.fromEntries(names.flatMap((name) => (name in fields ? [[name, fields[name]]] : [])))
+  return Array.isArray(value)
+    ? value.map(change)
+    : Object.fromEntries(Object.entries(record(value) ?? {}).map(([id, one]) => [id, change(one)]))
 }
 
 /** Any key an agent printed by mistake redacted; a text that came sealed is kept. */
@@ -143,34 +129,49 @@ function endOf(output: string, terminals: number) {
   return bytes.toString('utf-8', start)
 }
 
+/** A running tool, by its kind, with the end of what its terminal printed. */
 function tool(value: unknown, seal: Seal, terminals: number) {
-  const fields = record(titled(value))
-
-  if (!fields) return value
-  const { description: _description, terminal, ...rest } = fields
-  const { command: _command, output, ...shell } = record(terminal) ?? {}
+  const { terminal, ...rest } = only(titled(value), 'id', 'status', 'title', 'kind', 'terminal')
+  const output = record(terminal)?.output
   const end = typeof output === 'string' && output !== '' ? endOf(output, terminals) : ''
 
-  return terminal
-    ? { ...rest, terminal: { ...shell, ...(end && { output: seal(end, '') }) } }
-    : rest
+  return {
+    ...rest,
+    ...(record(terminal) && {
+      terminal: {
+        ...only(terminal, 'terminalId', 'status'),
+        ...(end && { output: seal(end, '') }),
+      },
+    }),
+  }
 }
 
+/** What the server or an app reads of a runtime state, but for what is sealed or shortened below. */
+const STATE = [
+  ...['schemaVersion', 'epoch', 'revision', 'state', 'phase', 'label', 'operation', 'actions'],
+  ...['providerState', 'providerEpoch', 'requestPending', 'requests', 'lastOutcome'],
+]
+/** The phases whose label is a plan's step or a provider's error; any other is the runtime's own. */
+const QUOTED = new Set(['plan', 'retrying', 'resume_failed'])
+
 /**
- * A runtime state, pushed or asked for: its tools go by their kinds. Its requests are the server's
- * own, kept here for it from approvals that left sealed, so they go back as they are.
+ * A runtime state, pushed or asked for: its tools go by their kinds, its commands by their names.
+ * Its requests are the server's own, kept here for it from approvals that left sealed, so they
+ * go back as they are.
  */
 export function stateSealed(value: unknown, seal: Seal): unknown {
   const fields = record(redacted(value))
 
   if (!fields) return value
-  const { tools, asyncTasks, phase, label } = fields
+  const { tools, asyncTasks, phase, label, commands, providerDetails, automation } = fields
   const terminals = Object.values(tools ?? {}).filter((one) => record(one)?.terminal).length
 
   return {
-    ...fields,
-    // A plan's label is its current step, in the agent's words; any other is the runtime's own.
-    ...(phase === 'plan' && { label: answered(label, seal) }),
+    ...only(fields, ...STATE),
+    ...(QUOTED.has(String(phase)) && { label: answered(label, seal) }),
+    ...(record(providerDetails) && { providerDetails: only(providerDetails, 'type') }),
+    ...(record(automation) && { automation: only(automation, 'running') }),
+    ...(Array.isArray(commands) && { commands: commands.map((one) => only(one, 'name')) }),
     ...(tools !== undefined && { tools: each(tools, (one) => tool(one, seal, terminals)) }),
     ...(asyncTasks !== undefined && { asyncTasks: each(asyncTasks, task) }),
   }

@@ -66,7 +66,7 @@ internal fun ConnectComputerFlow(onDismiss: () -> Unit) {
                 val setup = remember { RuntimeSetupStore(api, scope, current, { false }, selection, expired,
                     loginAllowed = { row -> current() && store.inventory.devices.any { it.id == row.local?.deviceId && it.canAddRuntime } }, useSelectedRuntime = false) }
                 DisposableEffect(setup) { onDispose { setup.close(); selection.invalidate() } }
-                RuntimeSetupSheet(setup, onDismiss = close, initialManaging = true, initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = store.inventory.devices)
+                RuntimeSetupSheet(setup, onDismiss = close, initialManaging = true, initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = store.inventory.devices, computer = api)
             }
         }
     }

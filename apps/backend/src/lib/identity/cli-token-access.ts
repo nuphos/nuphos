@@ -17,12 +17,15 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
   [/./, /^\/auth\/mfa(\/|$)/],
   [/./, /^\/auth\/device\/approve\/?$/],
   [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
+  // Names a program the computer runs as its owner.
+  [/^PUT$/, /^\/agent\/devices\/[^/]+\/agents\/custom\/?$/],
 ]
 
 /**
  * Bots (agent tokens) and tasks (agent runs) act as their user, but never on
  * the user's account, their tokens, their computers, the team's agents (including runtime
- * sign-in, terminals, desktops and browser tabs), team encryption, team membership or billing, nor share
+ * sign-in, terminals, desktops and browser tabs), team encryption, team membership or billing,
+ * nor read instance-wide analytics, share
  * what the user owns or link a chat account to them. Other teams are refused by
  * `token-team-scope`, not here.
  */
@@ -35,6 +38,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   // Restarting a computer's Nuphos Desktop ends every agent on it: its person only.
   [/./, /^\/teams\/[^/]+\/computers(\/|$)/],
   [/./, /^\/teams\/[^/]+\/(runtime-terminal|runtime-desktop|browser-tabs)(\/|$)/],
+  // Instance-wide analytics, as `/admin`, which takes no token at all. A panel's script has its own.
+  [/./, /^\/teams\/[^/]+\/sign-in-regions\/?$/],
   // Which provider account or endpoint a runtime is signed in to, pending codes included.
   [/./, /^\/teams\/[^/]+\/agent-runtimes\/[^/]+\/login(\/|$)/],
   // The team key and encryption: reading them stays open.
@@ -148,7 +153,7 @@ export function cliTokenDenied(
 
   if (hit(SESSION_ONLY)) return 'Sign in on nuphos.ai to do this; a CLI token or agent run cannot.'
   if (cliToken.kind !== 'personal' && hit(AGENT_DENIED)) {
-    return 'A bot or task cannot manage the account, its tokens, computers, agents and their screens, vault, team encryption, membership or billing, post in channels as its person, share what its person owns, link chat accounts, or answer its person’s questions, tool approvals, permission requests and credential choices.'
+    return 'A bot or task cannot manage the account, its tokens, computers, agents and their screens, vault, team encryption, membership or billing, read instance-wide analytics, post in channels as its person, share what its person owns, link chat accounts, or answer its person’s questions, tool approvals, permission requests and credential choices.'
   }
   if (cliToken.kind === 'run' && hit(RUN_DENIED)) {
     return 'A task reacts with message_react, as itself.'

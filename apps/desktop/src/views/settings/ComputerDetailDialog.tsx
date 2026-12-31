@@ -230,6 +230,7 @@ export function ComputerDetailDialog({
           )}
           <NewAgentMenu
             text
+            teamId={teamId}
             device={device}
             agents={agents}
             busy={busy}

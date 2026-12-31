@@ -49,7 +49,8 @@ export type WindowDeviceApi = {
     value: CustomProviderInput | null,
     instanceId?: string,
   ): Promise<LocalRuntimeState>
-  localRuntimeSetCustomAgent(value: CustomAgentInput | null): Promise<LocalRuntimeState>
+  localRuntimeSetCustomAgent(value: CustomAgentInput | null): Promise<void>
+  localRuntimeAllowRemoteCustomAgent(allowed: boolean): Promise<void>
   localRuntimeCheckCustomProvider(
     provider: CustomProviderAgent,
     value: CustomProviderInput,
@@ -112,6 +113,7 @@ export type WindowDeviceApi = {
     provider: LocalAgentProvider,
     label?: string,
   ): Promise<DeviceAgentInstance>
+  boxSetCustomAgent(deviceId: string, teamId: string, agent: CustomAgentInput): Promise<void>
   /** `offline`: the computer is unreachable, so it deletes the agent when it is back. */
   boxRemoveAgent(
     deviceId: string,

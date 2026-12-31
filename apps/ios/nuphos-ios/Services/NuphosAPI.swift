@@ -219,10 +219,8 @@ extension NuphosAPI {
         switch http.statusCode {
         case 200..<300:
             return data
-        case 403 where needsStepUp(data):
-            throw Failure.reauthRequired
         case 401, 403:
-            throw Failure.unauthorized
+            throw reauthFailure(data) ?? .unauthorized
         default:
             let message = (try? decoder.decode(ErrorEnvelope.self, from: data))?.error?.message
             throw Failure.http(http.statusCode, message: message)

@@ -1,14 +1,17 @@
 // A finalize and a release of the same group, interleaved: the file is either
 // delivered and keeps its slot, or refunded and never delivered, never both.
-import { beforeEach, expect, test } from 'bun:test'
+import { afterAll, beforeEach, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import type { FileTransferGroup, FileTransferItem } from '@/models'
 
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { real } from '@/lib/test/doubles/file-transfer-service'
 import { useModels } from '@/lib/test/doubles/models'
 import { useStorage } from '@/lib/test/doubles/storage'
 
+const team = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities())
 const teamId = new ObjectId()
 const scope = { teamId, userId: 'user' }
 let group: FileTransferGroup
@@ -85,6 +88,10 @@ useStorage({
     },
     deleteObject: async () => {},
   }),
+})
+
+afterAll(() => {
+  team.mockRestore()
 })
 
 beforeEach(() => {

@@ -3,6 +3,7 @@ import { ipcRenderer } from 'electron'
 import type {
   AgentDeviceListOptions,
   BoxAccess,
+  CustomAgentInput,
   LocalAgentProvider,
 } from '../../src/api/device-types.ts'
 
@@ -35,6 +36,8 @@ export const deviceApi = {
   localRuntimeSetCustomAgent: (
     value: { command: string; args: string[]; env: Record<string, string> } | null,
   ) => ipcRenderer.invoke('localRuntime:setCustomAgent', value),
+  localRuntimeAllowRemoteCustomAgent: (allowed: boolean) =>
+    ipcRenderer.invoke('localRuntime:allowRemoteCustomAgent', allowed),
   localRuntimeCheckCustomProvider: (
     provider: 'claude-code' | 'codex' | 'opencode',
     value: { baseUrl: string; apiKey?: string; models: string[]; type?: 'azure' },
@@ -125,6 +128,8 @@ export const deviceApi = {
     provider: LocalAgentProvider,
     label?: string,
   ) => ipcRenderer.invoke('box:createAgent', deviceId, teamId, provider, label),
+  boxSetCustomAgent: (deviceId: string, teamId: string, agent: CustomAgentInput) =>
+    ipcRenderer.invoke('box:setCustomAgent', deviceId, teamId, agent),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     ipcRenderer.invoke('box:removeAgent', deviceId, teamId, instanceId, offline),
   boxCustomProvider: (deviceId: string, teamId: string, agent: string) =>

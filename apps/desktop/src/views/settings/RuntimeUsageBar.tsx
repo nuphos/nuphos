@@ -6,6 +6,7 @@ import { t } from '../../i18n'
 import {
   formatResetsDuration,
   formatResetsIn,
+  modelQuota,
   mostConstrainedWindow,
   quotaDetailLines,
   quotaLeftPercent,
@@ -27,9 +28,19 @@ import type { ReactNode } from 'react'
  *  window's figures sit in the tooltip. In the composer chip (`chip`) the
  *  reset is the bare duration, and it is the first thing to go when the
  *  composer narrows, before the model chip drops its effort. Outside a
- *  container, as in the fallback pickers, it always shows. */
-export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota; chip?: boolean }) {
-  const window = mostConstrainedWindow(quota)
+ *  container, as in the fallback pickers, it always shows. With a `model`, only the windows
+ *  it draws on count; the tooltip still has the rest. */
+export function RuntimeUsageBar({
+  quota,
+  model,
+  chip = false,
+}: {
+  quota?: RuntimeQuota
+  model?: string
+  chip?: boolean
+}) {
+  const drawn = modelQuota(quota, model)
+  const window = mostConstrainedWindow(drawn)
 
   if (!window) return null
   const reset = formatResetsIn(window.resetsAt)
@@ -37,13 +48,13 @@ export function RuntimeUsageBar({ quota, chip = false }: { quota?: RuntimeQuota;
   return (
     <UsageTooltip quota={quota}>
       {chip ? (
-        <ChipRows quota={quota} />
+        <ChipRows quota={drawn} />
       ) : (
         <span className="flex shrink-0 items-center gap-1.5">
           <QuotaBar
             window={window}
             label={t('Usage remaining')}
-            valueText={[quotaSummary(quota), reset].filter(Boolean).join(' · ') || undefined}
+            valueText={[quotaSummary(drawn), reset].filter(Boolean).join(' · ') || undefined}
             className="h-1.5 w-10 shrink-0"
           />
           <ResetsIn
@@ -140,13 +151,16 @@ function ChipRows({ quota }: { quota?: RuntimeQuota }) {
  *  fills a box of unknown width: the gauge gives way first, then the names, never the reset. */
 export function RuntimeUsageRows({
   quota,
+  model,
   inline,
 }: {
   quota?: RuntimeQuota
+  /** The model it answers with, once known: only the windows it draws on get a line. */
+  model?: string
   /** The windows side by side, each a name, a gauge and the share left; the tooltip has the rest. */
   inline?: boolean
 }) {
-  const rows = quotaRows(quota)
+  const rows = quotaRows(modelQuota(quota, model))
 
   if (rows.length === 0) return inline ? <span className="text-tertiary">—</span> : null
   if (inline)

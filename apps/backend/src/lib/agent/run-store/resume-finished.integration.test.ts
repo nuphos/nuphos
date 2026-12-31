@@ -39,13 +39,19 @@ describe.skipIf(!client)('a resume past the end of a finished run', () => {
     const streamId = randomUUID()
     const release = startAgentRunOwnership(userId, 'session', streamId)
 
-    for (let i = 0; i < 3; i++) mirrorAgentRunFrame(userId, streamId, frame({ type: 'text', i }))
-    mirrorAgentRunFrame(userId, streamId, frame({ type: 'atlas-stream-done' }))
+    for (let i = 0; i < 3; i++)
+      mirrorAgentRunFrame(userId, 'session', streamId, frame({ type: 'text', i }))
+    mirrorAgentRunFrame(userId, 'session', streamId, frame({ type: 'atlas-stream-done' }))
     release()
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     const started = Date.now()
-    const response = await streamAgentRunFromRedis(userId, streamId, Number.MAX_SAFE_INTEGER)
+    const response = await streamAgentRunFromRedis(
+      userId,
+      'session',
+      streamId,
+      Number.MAX_SAFE_INTEGER,
+    )
 
     expect(await frames(response ?? new Response(''))).toEqual([{ type: 'atlas-stream-done' }])
     expect(Date.now() - started).toBeLessThan(2_000)

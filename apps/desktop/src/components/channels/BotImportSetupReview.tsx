@@ -1,12 +1,14 @@
 import clsx from 'clsx'
-import { MessagesSquare } from 'lucide-react'
+import { MessagesSquare, TriangleAlert } from 'lucide-react'
 import { useId } from 'react'
 
 import { t } from '../../i18n'
+import { isBotRow } from '../../lib/agentAvatarChoices'
 import { botAvatarUrl } from '../../lib/botAvatars'
 import { composioEventSummary } from '../../views/triggers/composioEvent'
 import { Checkbox } from '../ui/checkbox'
 
+import type { AgentConversation } from '../../api'
 import type { BotImportPreview, BotImportSetup } from '../../api/bot-import-types'
 
 /** When a routine runs: its cron, the event it waits for, or why it needs manual setup. */
@@ -50,6 +52,7 @@ export function SetupReview({
   summary,
   selected,
   onSelect,
+  existing,
 }: {
   preview: BotImportPreview
   setup: BotImportSetup
@@ -57,6 +60,8 @@ export function SetupReview({
   summary: (string | false | 0)[]
   selected: boolean
   onSelect: (value: boolean) => void
+  /** The viewer's conversations, to warn a Bot whose schedules an existing one may repeat. */
+  existing?: AgentConversation[]
 }) {
   const item = preview.items.find((entry) => entry.kind === kind && entry.key === setup.key)
   const id = useId()
@@ -65,6 +70,16 @@ export function SetupReview({
     ...summary,
     count === 1 ? t('1 schedule') : count && t('{count} schedules', { count }),
   ].filter(Boolean)
+  // The Bot this batch itself creates is not a second one.
+  const runsTwice =
+    count > 0 &&
+    existing?.some(
+      (row) =>
+        row.sessionId !== item?.sessionId &&
+        !row.archivedAt &&
+        isBotRow(row) &&
+        row.title.trim() === setup.name.trim(),
+    )
 
   return (
     <section className="flex items-start gap-3 py-3">
@@ -83,6 +98,14 @@ export function SetupReview({
             {parts.join(' · ') || t('Instructions only')}
           </span>
         </label>
+        {runsTwice && (
+          <p className="flex gap-1.5 text-xs text-status-warning">
+            <TriangleAlert className="mt-px size-[13px] shrink-0" aria-hidden="true" />
+            {t(
+              'A Bot with this name already exists. Importing creates a second one with its own copy of these schedules. If both are on, each task runs twice.',
+            )}
+          </p>
+        )}
         {setup.manualTasks.map((task, index) => (
           <p key={index} className="text-xs text-status-warning">
             {t('Manual setup')}: {task.name} — {task.reason}

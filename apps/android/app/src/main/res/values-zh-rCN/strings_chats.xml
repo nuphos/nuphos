@@ -117,4 +117,6 @@
     <string name="chats_working_open">打开任务</string>
     <string name="chats_link_running_for">运行中 · %1$s</string>
     <string name="chats_link_no_access">无权访问</string>
+    <string name="md_empty">此文件为空。</string>
+    <string name="md_unavailable">无法预览</string>
 </resources>

@@ -7,7 +7,6 @@ import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
 
 import { getConversationBySessionId } from './db'
-import { enqueuePendingUserMessage } from './pending-messages'
 import {
   hasQueuedTranscriptMessage,
   requeuePendingAtHead,
@@ -131,15 +130,7 @@ export async function requeueTurnQueue(
   const behind = carried.map((entry) => ({ ...entry, offlineSince: undefined }))
 
   if (!queued) {
-    for (const entry of behind) {
-      // The one already waiting under this id stays. The log carries no content.
-      if ((await enqueuePendingUserMessage(userId, sessionId, entry)) === 'conflict')
-        logEvent('warn', 'agent.pending_messages.requeue_conflict', {
-          user_id: userId,
-          session_id: sessionId,
-          message_id: entry.id,
-        })
-    }
+    await requeuePendingAtHead(userId, sessionId, behind, { unlessWaiting: true })
 
     return
   }
@@ -151,10 +142,15 @@ export async function requeueTurnQueue(
   // A known end of the wait, such as a usage reset, is waited out from the first try.
   const waited = attempts >= QUICK_REFUSALS
   const reset = Math.min(Date.parse((usage || undefined)?.until ?? ''), now + USAGE_WAIT_MS)
-  const retryAfter =
-    reset > now
-      ? new Date(reset).toISOString()
-      : (waited && new Date(now + REFUSED_WAIT_MS).toISOString()) || undefined
+  const resetAhead = reset > now
+  // Out of usage with no reset ahead, each wait doubles, up to the hourly look. Only
+  // such refusals in a row count, not the busy tries or known resets before them.
+  const unknownTries = usage && !resetAhead ? (queued.usageHold?.unknownTries ?? 0) + 1 : 0
+  const doublings = Math.max(0, unknownTries - QUICK_REFUSALS)
+  const wait = Math.min(REFUSED_WAIT_MS * 2 ** doublings, USAGE_WAIT_MS)
+  const retryAfter = resetAhead
+    ? new Date(reset).toISOString()
+    : (waited && new Date(now + wait).toISOString()) || undefined
 
   // A refused turn already closed its stream with `queued` + `atlas-stream-done`,
   // and clients ignore any activeRun whose streamId already ended. Rotate the
@@ -175,12 +171,12 @@ export async function requeueTurnQueue(
         attempts,
         retryAfter,
         refusedAt: retryAfter && new Date(now).toISOString(),
-        usageHold: usage || undefined,
+        usageHold: usage ? { ...usage, ...(unknownTries && { unknownTries }) } : undefined,
         offlineSince,
       },
       ...behind.map((entry) => ({ ...entry, attempts: (entry.attempts ?? 0) + 1 })),
     ],
-    waiting,
+    { waiting },
   )
 }
 
