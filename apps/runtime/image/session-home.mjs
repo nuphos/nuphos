@@ -10,7 +10,11 @@ import {
 } from 'node:fs'
 import { connect as nuphosConnect } from 'node:net'
 import { homedir as nuphosHostHome, userInfo as nuphosAccount } from 'node:os'
-import { join as nuphosJoin, delimiter as nuphosPathDelimiter } from 'node:path'
+import {
+  dirname as nuphosDirname,
+  join as nuphosJoin,
+  delimiter as nuphosPathDelimiter,
+} from 'node:path'
 
 // Configuration isolation, not a filesystem security boundary: sessions still
 // run as the same OS user. Never mutate process.env or copy ambient credentials.
@@ -74,22 +78,28 @@ export function nuphosSessionHomeEnv(sessionEnv = {}, runtimeEnv = process.env) 
       process.stderr.write(`nuphos: could not share the pnpm store: ${error.message}\n`)
   }
   // Linked, not configured. Gradle has no setting for its caches alone, and gradle.properties
-  // beside them can hold repository credentials, so only caches/ is linked. pnpm's metadata
-  // cache setting differs across versions, and every version follows $XDG_CACHE_HOME/pnpm.
+  // beside them can hold repository credentials, so only caches/ is linked. Of pnpm's cache
+  // only the registry metadata is shared: these are its directories in pnpm 9.15 and 10,
+  // then 11 (v11/, later v12/) and 12. Every version finds them under $XDG_CACHE_HOME/pnpm.
   // Both tools write safely to one cache.
-  for (const [name, cache] of [
-    ['Gradle caches', ['.gradle', 'caches']],
-    ['pnpm cache', ['.cache', 'pnpm']],
-  ]) {
+  const pnpmMetadata = [
+    'metadata-v1.3',
+    'metadata-full-v1.3',
+    'metadata-ff-v1.3',
+    ...['v11', 'v12'].flatMap((v) =>
+      ['metadata', 'metadata-full', 'metadata-full-filtered'].map((name) => `${v}/${name}`),
+    ),
+  ]
+  for (const cache of ['.gradle/caches', ...pnpmMetadata.map((name) => `.cache/pnpm/${name}`)]) {
     try {
-      const shared = nuphosJoin(runtimeHome, ...cache)
+      const shared = nuphosJoin(runtimeHome, cache)
       nuphosMkdir(shared, { recursive: true, mode: 0o700 })
-      nuphosMkdir(nuphosJoin(home, cache[0]), { recursive: true, mode: 0o700 })
-      nuphosSymlink(shared, nuphosJoin(home, ...cache), 'junction')
+      nuphosMkdir(nuphosDirname(nuphosJoin(home, cache)), { recursive: true, mode: 0o700 })
+      nuphosSymlink(shared, nuphosJoin(home, cache), 'junction')
     } catch (error) {
       // Already linked, or a cache this home made before it was shared.
       if (error.code !== 'EEXIST')
-        process.stderr.write(`nuphos: could not share the ${name}: ${error.message}\n`)
+        process.stderr.write(`nuphos: could not share ${cache}: ${error.message}\n`)
     }
   }
   return {

@@ -983,8 +983,8 @@ test('a link the OS refuses never fails the turn, and Windows gets a junction', 
       ])
 
       assert.match(reply.result?.seen?.env.HOME ?? '', /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
-      // OpenCode's two links, Gradle's caches and pnpm's cache.
-      assert.equal(links.length, 4)
+      // OpenCode's two links, Gradle's caches and pnpm's nine metadata directories.
+      assert.equal(links.length, 12)
       // Node makes a junction from this on Windows and ignores it elsewhere.
       for (const args of links) assert.equal(args[2], 'junction')
     })

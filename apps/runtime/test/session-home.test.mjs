@@ -244,23 +244,25 @@ test('two sessions share Gradle caches but keep their own gradle.properties', (t
   assert.equal(lstatSync(join(b.HOME, '.gradle', 'caches')).isDirectory(), true)
 })
 
-test('two sessions share the pnpm metadata cache but not XDG_CACHE_HOME', (t) => {
+test('two sessions share pnpm metadata and nothing else in its cache', (t) => {
   const host = runtime(t)
   const a = nuphosSessionHomeEnv({ NUPHOS_SESSION_ID: 'a' }, host)
   const b = nuphosSessionHomeEnv({ NUPHOS_SESSION_ID: 'b' }, host)
-  const cache = (env) => join(env.XDG_CACHE_HOME, 'pnpm')
-  put(join(cache(a), 'metadata', 'demo.json'), '{}')
-  assert.equal(readFileSync(join(cache(b), 'metadata', 'demo.json'), 'utf8'), '{}')
-  assert.equal(realpathSync(cache(a)), realpathSync(join(host.HOME, '.cache', 'pnpm')))
-  put(join(a.XDG_CACHE_HOME, 'other-tool', 'token'), 'a')
-  assert.throws(() => readFileSync(join(b.XDG_CACHE_HOME, 'other-tool', 'token')), {
-    code: 'ENOENT',
-  })
-  // A home that already has a cache of its own keeps it.
-  rmSync(cache(b))
-  mkdirSync(cache(b))
+  const cache = (env, ...path) => join(env.XDG_CACHE_HOME, 'pnpm', ...path)
+  for (const dir of ['metadata-v1.3', 'metadata-full-v1.3', 'v11/metadata', 'v12/metadata']) {
+    put(cache(a, dir, 'demo.json'), dir)
+    assert.equal(readFileSync(cache(b, dir, 'demo.json'), 'utf8'), dir)
+    assert.equal(realpathSync(cache(a, dir)), realpathSync(join(host.HOME, '.cache', 'pnpm', dir)))
+  }
+  for (const own of ['dlx/pkg', 'lockfile-verified.jsonl', 'v12/metadata-private/demo.json']) {
+    put(cache(a, own), 'a')
+    assert.throws(() => readFileSync(cache(b, own)), { code: 'ENOENT' })
+  }
+  // A home that already has metadata of its own keeps it.
+  rmSync(cache(b, 'metadata-v1.3'))
+  mkdirSync(cache(b, 'metadata-v1.3'))
   nuphosSessionHomeEnv({ NUPHOS_SESSION_ID: 'b' }, host)
-  assert.equal(lstatSync(cache(b)).isDirectory(), true)
+  assert.equal(lstatSync(cache(b, 'metadata-v1.3')).isDirectory(), true)
 })
 
 test('a session still starts when its pnpm rc cannot be written', (t) => {
