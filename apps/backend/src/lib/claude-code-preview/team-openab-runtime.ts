@@ -180,14 +180,13 @@ export function cancelActiveTeamTurn(session: TeamSession) {
 
 export function createTeamRuntimeRegistry<Client extends TeamPreviewClient>(
   connect: (endpoint: TeamRuntimeEndpoint) => Promise<Client>,
-  /** The moment a runtime is reachable again: a connection is up that replaces no silent one. */
+  /** A runtime is reachable again. Replacing a silent connection doesn't count: it would loop. */
   onConnected?: (teamId: string, endpoint: TeamRuntimeEndpoint) => void,
 ) {
   const runtimes = new Map<string, Promise<Client>>()
   const connectedAt = new Map<string, number>()
   const buildInfoByKey = new Map<string, RuntimeBuildInfo>()
   const jobsByKey = new Map<string, string[]>()
-  // Retired for not answering. Waking on its replacement resends the turns that timed out, forever.
   const retired = new Set<string>()
 
   // One shared connection per (team, runtime endpoint) — a team may run on
