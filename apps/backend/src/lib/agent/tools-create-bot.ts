@@ -9,6 +9,7 @@ import { FACE_REFUSED, faceRefusal, faceUnavailable } from './bot-faces'
 import { botInstructions } from './bot-instructions'
 import { createBot } from './bots'
 import { credentialSourceOf, updateBotSelf } from './db'
+import { authorizeThreadActor } from './thread-bridge'
 import { assertThreadRuntime } from './thread-runtime'
 import { titleOf } from './title-schema'
 import { withLabel } from './tools-skilled/labeling'
@@ -53,6 +54,8 @@ export function createBotTool(userId: string, conversationId: string, teamId: st
       description: DESCRIPTION,
       inputSchema: z.object(shape),
       execute: async ({ name, avatar, instructions, public: visible = false, runtimeId }) => {
+        // The same rule as create_thread: only in your own conversation.
+        await authorizeThreadActor({ userId, teamId, sessionId: conversationId })
         if (await faceUnavailable(teamId, avatar)) return faceRefusal(teamId, avatar)
         // Where a thread may run, a Bot may too; refused before anything is made.
         const asked = await assertThreadRuntime({ teamId, userId }, runtimeId)
