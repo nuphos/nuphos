@@ -6501,6 +6501,7 @@
   "{review}, then back to the subscription → {overview} → copy the {id} — the final step asks for it": "{review}을(를) 클릭한 후 구독으로 돌아가 → {overview} → {id}을(를) 복사하세요. 마지막 단계에서 입력합니다",
   "{role} tab ({jobRoles}) → pick {reader} to browse, or a broader role (e.g. {aksRole} for AKS) → {next}": "{role} 탭({jobRoles}) → 둘러보기용으로 {reader} 또는 더 넓은 역할(예: AKS용 {aksRole}) 선택 → {next}",
   "{rows} rows · {columns} columns": "{rows}행 · {columns}열",
+  "{runtime} doesn’t load imported skills. Switch the Bot to Claude Code to use them.": "{runtime}에서는 가져온 스킬이 로드되지 않습니다. 사용하려면 Bot을 Claude Code로 바꾸세요.",
   "{runtime} on {computer}": "{runtime} · {computer}",
   "{service} is not enabled": "{service}이(가) 활성화되지 않았습니다",
   "{service} is not enabled in {project}": "{project}에서 {service}이(가) 활성화되지 않았습니다",

@@ -6501,6 +6501,7 @@
   "{review}, then back to the subscription → {overview} → copy the {id} — the final step asks for it": "{review}, luego vuelve a la suscripción → {overview} → copia el {id}; el último paso lo pide",
   "{role} tab ({jobRoles}) → pick {reader} to browse, or a broader role (e.g. {aksRole} for AKS) → {next}": "Pestaña {role} ({jobRoles}) → elige {reader} para explorar, o un rol más amplio (p. ej., {aksRole} para AKS) → {next}",
   "{rows} rows · {columns} columns": "{rows} filas · {columns} columnas",
+  "{runtime} doesn’t load imported skills. Switch the Bot to Claude Code to use them.": "{runtime} no carga las habilidades importadas. Cambia el Bot a Claude Code para usarlas.",
   "{runtime} on {computer}": "{runtime} en {computer}",
   "{service} is not enabled": "{service} no está habilitado",
   "{service} is not enabled in {project}": "{service} no está habilitado en {project}",
