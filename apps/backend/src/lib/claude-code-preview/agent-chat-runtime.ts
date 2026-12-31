@@ -1,3 +1,7 @@
+import { getConversationPreviewAttachment, isTurnRevoked } from '@/lib/agent/db'
+import { reportRefusedSignIn } from '@/lib/agent/devices/agent-registry-store'
+import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
+import { instructionsUpdate } from '@/lib/instructions/prompt'
 
 import { registry } from './agent-chat-registry'
 import {
@@ -34,11 +38,6 @@ import { cancels, lostBeforePrompt, probeFailure } from './turn-diagnostics'
 
 import type { PromptTurnArgs } from './prompt-turn-args'
 import type { TeamSession } from './team-openab-runtime'
-
-import { getConversationPreviewAttachment, isTurnRevoked } from '@/lib/agent/db'
-import { reportRefusedSignIn } from '@/lib/agent/devices/agent-registry-store'
-import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
-import { instructionsUpdate } from '@/lib/instructions/prompt'
 
 export {
   previewRuntimeObservability,
@@ -280,7 +279,7 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
       .catch(async (error: unknown) => {
         throw await promptFailure(error, session, nextContext.runtime.defaults, putBack)
       })
-      .finally(() => { text.flush(); })
+      .finally(() => text.flush())
 
     return { stopReason: await settledTurn(client, session, result, text.last()) }
   } finally {
