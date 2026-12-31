@@ -25,13 +25,16 @@ Use this skill when the user asks for something Nuphos does not expose (e.g. res
 ## Setup
 
 ```bash
-# Load a short-lived ARM access token for an Nuphos-bound subscription, then
-# source it so $AZURE_ACCESS_TOKEN + $AZURE_SUBSCRIPTION_ID are available.
+# Write a short-lived ARM access token for an Nuphos-bound subscription to
+# ~/.azure/nuphos.env, then source it so $AZURE_ACCESS_TOKEN +
+# $AZURE_SUBSCRIPTION_ID are available.
 # The token expires (workload-identity federation) — re-run to refresh.
-source <(bash skills/azure/scripts/setup-credentials.sh <teamId> <accountId>)
+bash skills/azure/scripts/setup-credentials.sh <teamId> <accountId> && source ~/.azure/nuphos.env
 ```
 
-Nuphos uses OIDC workload identity federation here (like AWS/Tencent): the customer creates an Entra ID app registration with a federated credential trusting the Nuphos issuer and grants it an RBAC role on a subscription. Nuphos exchanges a per-team token for a short-lived ARM access token — no client secret is stored. `setup-credentials.sh` calls `GET /teams/:teamId/azure-accounts/:accountId/credentials` on the Nuphos backend with the user's `NUPHOS_TOKEN` and prints `export` lines for the token + subscription id. The token carries exactly the app's RBAC permissions and expires (~1h), so re-run to refresh.
+Shell state may not carry over between commands, so `source ~/.azure/nuphos.env` again in each new shell that calls ARM.
+
+Nuphos uses OIDC workload identity federation here (like AWS/Tencent): the customer creates an Entra ID app registration with a federated credential trusting the Nuphos issuer and grants it an RBAC role on a subscription. Nuphos exchanges a per-team token for a short-lived ARM access token — no client secret is stored. `setup-credentials.sh` calls `GET /teams/:teamId/azure-accounts/:accountId/credentials` on the Nuphos backend with the user's `NUPHOS_TOKEN` and writes `export` lines for the token + subscription id to `~/.azure/nuphos.env` (mode 0600). The token carries exactly the app's RBAC permissions and expires (~1h), so re-run to refresh.
 
 ## Calling ARM
 

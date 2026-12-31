@@ -10,10 +10,11 @@ usage() {
 Usage: setup-credentials.sh <teamId> <accountId>
 
 Fetches a short-lived Azure ARM access token from the Nuphos backend (using the
-user's NUPHOS_TOKEN) for an Nuphos-bound Azure subscription, then prints shell
-\`export\` lines. Source it so the token is available to later commands:
+user's NUPHOS_TOKEN) for an Nuphos-bound Azure subscription, then writes shell
+\`export\` lines to ~/.azure/nuphos.env (mode 0600). Source that file in each shell
+that needs the token:
 
-  source <(bash skills/azure/scripts/setup-credentials.sh <teamId> <accountId>)
+  source ~/.azure/nuphos.env
 
 Exports:
   AZURE_ACCESS_TOKEN      management.azure.com bearer token (expires ~1h)
@@ -82,10 +83,14 @@ if [ "$http_code" != "200" ]; then
   exit 1
 fi
 
+mkdir -p "$HOME/.azure"
+chmod 700 "$HOME/.azure"
+
 # Let Python validate the response and shell-quote the values so a token can
-# never break out of the `export` line. Emit to stdout for `source <(...)`.
-python3 - "$tmp" <<'PY'
+# never break out of the `export` line.
+python3 - "$tmp" "$HOME/.azure/nuphos.env" <<'PY'
 import json
+import os
 import shlex
 import sys
 
@@ -97,8 +102,11 @@ subscription_id = data.get("subscriptionId")
 if not (isinstance(token, str) and token and isinstance(subscription_id, str) and subscription_id):
     raise SystemExit("credentials response must contain non-empty accessToken and subscriptionId")
 
-print(f"export AZURE_ACCESS_TOKEN={shlex.quote(token)}")
-print(f"export AZURE_SUBSCRIPTION_ID={shlex.quote(subscription_id)}")
+fd = os.open(sys.argv[2], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+os.fchmod(fd, 0o600)
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    f.write(f"export AZURE_ACCESS_TOKEN={shlex.quote(token)}\n")
+    f.write(f"export AZURE_SUBSCRIPTION_ID={shlex.quote(subscription_id)}\n")
 PY
 
-echo "Loaded Azure ARM token for subscription (expires ~1h; re-run to refresh)." >&2
+echo "Wrote Azure ARM token to ~/.azure/nuphos.env (expires ~1h; re-run to refresh)."
