@@ -9,7 +9,7 @@
 // time before the session opens, so a few slow ones outlast the client's wait (#9124). Those a
 // plugin adds start together and do not hold the session; ACP then finds them there already.
 
-import { readFile } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 // How long a prompt waits for them. OpenCode gives a connection 30 s, and an HTTP server can take two.
@@ -71,8 +71,9 @@ export default {
       })
       await added
     })
-    // The shim's offerOpenCodeServers writes them, and removes them once the session is open.
+    // The shim's offerOpenCodeServers writes them for this one reading.
     const servers = await readFile(ctx.options.servers, 'utf8').then(JSON.parse, () => ({}))
+    await rm(ctx.options.servers, { force: true }).catch(() => {})
     // An early 2.x may have no such API: ACP connects them there, as before.
     if (!Object.keys(servers).length || !ctx.mcp?.transform || !ctx.session?.hook) return
     await ctx.mcp.transform((mcp) => {

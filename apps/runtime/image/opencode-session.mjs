@@ -85,8 +85,8 @@ const SERVERS_FILE = `nuphos-mcp-${randomUUID()}.json`
 /**
  * Leaves an opening session's MCP servers where that plugin reads them, exactly as OpenCode 2.x
  * writes the ones ACP gives it: one that differs is connected again. Only the owner can read the
- * file, and the returned function removes it once the session is open. Without the file, ACP
- * connects the servers one at a time.
+ * file. The plugin removes it once read; the returned function, which also runs when this process
+ * exits, removes one that was not. Without the file, ACP connects the servers one at a time.
  */
 export function offerOpenCodeServers(env, servers) {
   if (!servers.length || !env?.OPENCODE_CONFIG_CONTENT?.includes(SERVERS_FILE)) return undefined
@@ -103,7 +103,12 @@ export function offerOpenCodeServers(env, servers) {
   } catch {
     return undefined
   }
-  return () => rmSync(file, { force: true })
+  const withdraw = () => {
+    process.off('exit', withdraw)
+    rmSync(file, { force: true })
+  }
+  process.once('exit', withdraw)
+  return withdraw
 }
 
 /**

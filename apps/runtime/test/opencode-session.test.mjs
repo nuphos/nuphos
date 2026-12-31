@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -597,6 +598,7 @@ test('on OpenCode 2.x, the session’s MCP servers start together, and the first
     },
     session: { hook: async (name, run) => name === 'prompt' && (beforePrompt = run) },
   })
+  assert.equal(existsSync(options.servers), false, 'the plugin removes the file once read')
   withdraw()
   // As OpenCode writes a server ACP gives it: one that differs is connected again.
   assert.deepEqual(Object.fromEntries(known), {
