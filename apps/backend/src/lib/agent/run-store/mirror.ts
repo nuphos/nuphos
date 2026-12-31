@@ -14,14 +14,29 @@ import { traceRunStoreError } from './trace'
 /** Fire-and-forget append a frame to the Redis Stream. Order is preserved on a
  *  single ioredis client (pipelined FIFO). Failures are logged inside withRedis
  *  and don't surface to callers. */
-export function mirrorAgentRunFrame(userId: string, streamId: string, frame: string): void {
+export function mirrorAgentRunFrame(
+  userId: string,
+  sessionId: string,
+  streamId: string,
+  frame: string,
+): void {
   if (!redisEnabled()) return
   const key = streamKey(userId, streamId)
 
   void withRedis((c) =>
     c
       .pipeline()
-      .xadd(key, 'MAXLEN', '~', String(RUN_STREAM_MAXLEN), '*', 'f', replayFrame(frame))
+      .xadd(
+        key,
+        'MAXLEN',
+        '~',
+        String(RUN_STREAM_MAXLEN),
+        '*',
+        'f',
+        replayFrame(frame),
+        's',
+        sessionId,
+      )
       .expire(key, RUN_KEY_TTL_SEC)
       .exec(),
   ).catch((err: unknown) => {

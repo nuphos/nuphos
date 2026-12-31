@@ -104,6 +104,7 @@
   "@mention Nuphos": "Menciona a @Nuphos",
   "A Bot needs a runtime to run on. Add a computer in Settings › Computers first.": "Un Bot necesita un entorno de ejecución. Primero añade un equipo en Ajustes › Computadoras.",
   "A Bot or Task that was running then may have failed. Run fewer Bots, Tasks, builds or browsers at once, then resend what failed.": "Puede que fallara un Bot o una Task que se estaba ejecutando. Ejecuta menos Bots, Tasks, compilaciones o navegadores a la vez y vuelve a enviar lo que falló.",
+  "A Bot with this name already exists. Importing creates a second one with its own copy of these schedules. If both are on, each task runs twice.": "Ya existe un Bot con este nombre. Al importar se crea otro con su propia copia de estas programaciones. Si ambos las tienen activas, cada tarea se ejecuta dos veces.",
   "A CLAUDE.md of {n} characters.": "Un CLAUDE.md de {n} caracteres.",
   "A Custom ACP was added to this computer": "Se añadió un ACP personalizado a esta computadora",
   "A Google Cloud API": "Una API de Google Cloud",

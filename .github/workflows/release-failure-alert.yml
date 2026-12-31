@@ -23,7 +23,7 @@ jobs:
     if: contains(fromJSON('["failure","cancelled","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     steps:
-      # The nightly macOS package failure webhook also receives release failures;
+      # The nightly failure webhook also receives release failures;
       # `kind` tells the two apart.
       - env:
           WEBHOOK: ${{ secrets.NIGHTLY_MACOS_FAILURE_WEBHOOK }}

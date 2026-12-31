@@ -21,7 +21,7 @@ test('one chronological list keeps unread, working and read tasks together', () 
   const working = row('working', '2026-11-12T02:00:00Z', { taskState: 'working' })
 
   assert.deepEqual(taskPageSections([old, recent, working]), [
-    { title: 'Tasks', items: [old, { ...recent, taskDivider: true }, working], compact: true },
+    { title: 'Tasks', items: [old, recent, working], compact: true },
   ])
 })
 test('a pending child raises its whole tree; newest descendant determines chronological order', () => {
@@ -85,17 +85,27 @@ test('crossing the inbox boundary keeps every task in one keyed React list', () 
     after[0].items.map((item) => item.key),
     ['b', 'a'],
   )
-  assert.equal(after[0].items[1].taskDivider, true)
+  assert.deepEqual(after[0].items[1], { ...a, unread: false })
 })
 
-test('the read divider stays above a family even when its child was listed first', () => {
+test('reading the newest task leaves the following row unchanged', () => {
+  const newest = row('newest', '2026-11-12T02:00:00Z', { unread: true })
+  const older = row('older', '2026-11-12T01:00:00Z')
+  const before = taskPageSections([newest, older])
+  const after = taskPageSections([{ ...newest, unread: false }, older])
+
+  assert.equal(before[0].items[1], older)
+  assert.equal(after[0].items[1], older)
+})
+
+test('a child listed first stays under its parent after unread tasks', () => {
   const inbox = row('inbox', '2026-11-12T03:00:00Z', { unread: true })
   const child = row('child', '2026-11-12T02:00:00Z', { parentKey: 'parent' })
   const parent = row('parent', '2026-11-12T01:00:00Z')
   const nested = nestItems(taskPageSections([inbox, child, parent])[0].items)
 
   assert.deepEqual(
-    nested.filter(({ item }) => item.taskDivider).map(({ item }) => item.key),
-    ['parent'],
+    nested.map(({ item }) => item.key),
+    ['inbox', 'parent', 'child'],
   )
 })

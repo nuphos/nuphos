@@ -1,11 +1,12 @@
 import { redisEnabled, withRedis } from '@/lib/redis'
 
-import { parseEntries, streamKey } from './shared'
+import { belongs, parseEntries, streamKey } from './shared'
 
 /** A run's latest `count` mirrored frames, oldest first. `lastFrameAt` is the
  *  append time Redis put in the newest entry id. */
 export async function readAgentRunFrames(
   userId: string,
+  sessionId: string,
   streamId: string,
   count: number,
 ): Promise<{ frames: string[]; lastFrameAt: number | null } | null> {
@@ -15,7 +16,9 @@ export async function readAgentRunFrames(
   )
 
   if (!raw) return null
-  const entries = parseEntries(raw).reverse()
+  const entries = parseEntries(raw)
+    .filter((entry) => belongs(entry, sessionId))
+    .reverse()
   const lastFrameAt = Number(entries.at(-1)?.id.split('-')[0])
 
   return {
@@ -28,6 +31,7 @@ export async function readAgentRunFrames(
  *  start), oldest first, with their entry ids. Null when Redis is off. */
 export async function readAgentRunFramesAfter(
   userId: string,
+  sessionId: string,
   streamId: string,
   after: string,
   count: number,
@@ -41,6 +45,6 @@ export async function readAgentRunFramesAfter(
   if (!raw) return null
 
   return parseEntries(raw)
-    .filter((entry) => entry.id !== after)
+    .filter((entry) => entry.id !== after && belongs(entry, sessionId))
     .slice(0, count)
 }

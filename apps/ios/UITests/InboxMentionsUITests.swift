@@ -215,6 +215,21 @@ final class InboxMentionsUITests: XCTestCase {
         XCTAssertFalse(row.exists)
     }
 
+    /// A new question shows while the mentions are still being read.
+    func testSlowMentionsDoNotDelayANewQuestion() throws {
+        try serve(questions: [question], mentions: [mention], delay: 90_000)
+        openInbox()
+        let asked = app.descendants(matching: .any).matching(identifier: "inbox.row")
+        XCTAssertTrue(asked.firstMatch.waitForExistence(timeout: 20))
+
+        let second = question.merging(["sessionId": "agent-docs", "title": "Docs", "firstMessage": "Docs", "inputRequests": [
+            ["id": "q-docs", "category": "approval", "question": "Publish the guide?", "options": ["Publish", "Wait"],
+             "askedAt": "2026-11-03T09:41:00Z", "status": "open"]]]) { $1 }
+        try serve(questions: [question, second], mentions: [mention], delay: 90_000)
+        XCTAssertTrue(asked.element(boundBy: 1).waitForExistence(timeout: 40), "The new question waits for the mentions")
+        XCTAssertFalse(row.exists, "The mentions were read before the question showed")
+    }
+
     /// "You're all caught up" waits for the first read of the mentions to end, even when it fails.
     func testCaughtUpWaitsForTheMentions() throws {
         try serve(questions: [], mentions: [mention.merging(["text": "**@Ana** can you check the `new` colors?"]) { $1 }], delay: 12_000)
