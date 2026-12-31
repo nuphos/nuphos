@@ -729,6 +729,12 @@ test('moving to a server that needs no key fails while the old key cannot be del
 
   await saveCustomProvider(store, other, 'opencode', local)
   assert.equal(readCustomProviders(other).opencode?.baseUrl, local.baseUrl)
+
+  // And change it later.
+  const moved = { ...local, baseUrl: 'http://127.0.0.1:5000/v1' }
+
+  await saveCustomProvider(store, other, 'opencode', moved)
+  assert.equal(readCustomProviders(other).opencode?.baseUrl, moved.baseUrl)
 })
 
 test('a base URL is at most as long as the backend passes on', () => {

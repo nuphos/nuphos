@@ -154,10 +154,11 @@ async function save(
     }
   } else if (!keepsKey(userDir, provider, parsed)) {
     // The previous server's, which this one must not get.
+    const saved = readCustomProviders(userDir)[provider]
     const deleted = store.delete(account)
 
-    // With none saved, this computer may have no store at all, and needs none.
-    await (readCustomProviders(userDir)[provider] ? deleted : deleted.catch(() => {}))
+    // One that needed no key may be on a computer with no store at all, as may the first one.
+    await (saved && !keyOptional(provider, saved) ? deleted : deleted.catch(() => {}))
   }
   try {
     writeCustomProvider(userDir, provider, parsed)
