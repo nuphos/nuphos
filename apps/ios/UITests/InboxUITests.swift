@@ -1708,6 +1708,32 @@ final class InboxUITests: XCTestCase {
         shot("computer-in-control-wide")
     }
 
+    /// Tasks that ask for the same screen list one card, the oldest, and answering it brings up no other.
+    func testTasksAskingForOneScreenListOneCard() throws {
+        func ask(_ site: String, _ minute: Int, display: Int) -> [String: Any] {
+            signIn.merging(["id": "q-\(site)", "question": "Sign in to \(site).northwind.example", "askedAt": "2026-11-03T09:\(minute):00Z",
+                            "desktop": ["deviceId": "box-demo", "display": display, "title": "Northwind Box"]]) { $1 }
+        }
+        try listQuestions([InboxUITests.row("agent-calendar", "Book the review", ask("calendar", 42, display: 2)),
+                           InboxUITests.row("agent-files", "Collect the invoices", ask("files", 41, display: 3)),
+                           InboxUITests.row("agent-avery", "Avery", signIn)])
+        app = launch(page: "inbox")
+        let oldest = listed("Sign in to analytics.northwind.example"), newer = listed("Sign in to calendar.northwind.example")
+        let otherScreen = listed("Sign in to files.northwind.example")
+        XCTAssertTrue(oldest.waitForExistence(timeout: 10), "The screen's oldest card is not listed")
+        XCTAssertTrue(otherScreen.exists, "Another screen's card is not listed")
+        XCTAssertFalse(newer.exists, "The screen has a second card")
+        shot("one-card-per-screen")
+
+        openQuestion("Sign in to analytics.northwind.example")
+        XCTAssertTrue(app.buttons["I'm done"].waitForExistence(timeout: 5), "The question did not open")
+        app.buttons["I'm done"].tap()
+        XCTAssertEqual(try answerBody(session: "agent-avery", request: "q-sign-in")["choices"] as? [String], ["I'm done"])
+        XCTAssertTrue(oldest.waitForNonExistence(timeout: 5), "The answered card stayed")
+        XCTAssertTrue(otherScreen.waitForExistence(timeout: 5))
+        XCTAssertFalse(newer.exists, "The newer card took its place")
+    }
+
     private let signIn: [String: Any] = [
         "id": "q-sign-in", "category": "computer", "question": "Sign in to analytics.northwind.example",
         "body": "The dashboard asks for your own account. Sign in on the desktop, then choose I’m done.",

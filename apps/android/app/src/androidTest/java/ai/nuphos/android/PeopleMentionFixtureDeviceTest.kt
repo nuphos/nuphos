@@ -250,6 +250,20 @@ class PeopleMentionFixtureDeviceTest {
         assertEquals(listOf("riley", "casey"), post.ids())
     }
 
+    @Test fun aRowTappedInTheSameFrameAsTypingNeverDropsWhatWasTyped() {
+        open()
+        composer.performTextInput("Hi @ril")
+        assertOffered("Riley Chen, r.c@acme.example")
+        val type = composer.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.InsertTextAtCursor].action!!
+        val tap = compose.onNode(hasText("Riley Chen") and hasClickAction() and hasAnyAncestor(hasTestTag("composer-mentions")))
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
+        // Both before the composer can recompose, as an IME commit and a tap in one frame do.
+        compose.runOnUiThread { type(androidx.compose.ui.text.AnnotatedString("x")); tap() }
+        compose.waitForIdle()
+        // The query is no longer the one the row answered, so the pick is refused.
+        composer.assertTextEquals("Hi @rilx")
+    }
+
     @Test fun someoneDeletedFromTheDraftIsNotSent() {
         open()
         composer.performTextInput("@ril")
@@ -275,7 +289,10 @@ class PeopleMentionFixtureDeviceTest {
         assertEquals(listOf("riley"), send().ids())
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Couldn't send the message").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("OK").performClick()
-        compose.waitUntil(10_000) { composer.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text == "@Riley Chen look" }
+        fun held() = composer.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+        // A timeout alone does not say what the composer held instead (#9135); the assertion below does.
+        runCatching { compose.waitUntil(10_000) { held() == "@Riley Chen look" } }
+        assertEquals("@Riley Chen look", held())
         failPosts = false
         assertEquals(listOf("riley"), send().ids())
     }

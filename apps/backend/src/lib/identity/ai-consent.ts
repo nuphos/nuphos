@@ -25,7 +25,12 @@ export async function readAIConsent(userId: string, shown = AI_CONSENT_VERSION) 
   if (!user) throw new AppError(401, 'unauthorized', 'Account is no longer available')
   const saved = user.aiConsent
 
-  return { version: shown, accepted: Boolean(saved?.accepted && saved.version >= shown) }
+  return {
+    version: shown,
+    accepted: Boolean(saved?.accepted && saved.version >= shown),
+    // Turned off, rather than a notice not agreed to yet.
+    ...(saved?.accepted === false && { declined: true }),
+  }
 }
 
 export async function saveAIConsent(userId: string, input: unknown) {

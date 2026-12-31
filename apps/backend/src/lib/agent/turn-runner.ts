@@ -1,5 +1,6 @@
 import type { ConversationTriggerRun } from '@/lib/agent/conversation-trigger-run'
 import type { AgentClientMeta, AgentConversation, AgentCredentialAccess } from '@/lib/agent/db'
+import type { LostPrompt } from '@/lib/agent/lost-turn'
 import type { AgentSessionOrigin } from '@/lib/agent/message-origin'
 import type { PendingUserMessage, QueuedChatTurn } from '@/lib/agent/pending-message-types'
 import type { LarkReplyToolContext, SlackReplyToolContext } from '@/lib/agent/tools-skilled/types'
@@ -50,6 +51,8 @@ export type TriggerRunParams = {
   slackReply?: SlackReplyToolContext
   larkReply?: LarkReplyToolContext
   frameSink?: AgentRunFrameSink
+  /** The connection dropped with the turn left to the runtime. */
+  onPromptLost?: (prompt: LostPrompt) => void
   /** A refused turn is not recorded as interrupted; the caller requeues its messages. */
   clientResendsRefusal?: boolean
   /** An agent out of usage is not recorded either; the caller requeues its messages. */

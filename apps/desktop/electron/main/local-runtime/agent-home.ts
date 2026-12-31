@@ -17,6 +17,7 @@ import { claudeProviderSettings, readCustomProviders } from './custom-provider.t
 import { applyOwnerCodexProvider } from './owner-codex-provider.ts'
 import { linkFrom, linkOwnerFile } from './owner-file-link.ts'
 import { routeOwnerDsh } from './owner-dsh.ts'
+import { importOwnerHermesModel } from './owner-hermes.ts'
 import { importOwnerPi, linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { prepareShimHome } from './providers.ts'
 
@@ -203,6 +204,7 @@ export function prepareAgentHome(
   if (home && shareLogin && OWNER_LOGIN_PROVIDERS.includes(provider))
     linkOwnerLogin(provider, home, env)
   if (home && shareLogin && provider === 'dsh') routeOwnerDsh(home, env)
+  if (home && shareLogin && provider === 'hermes') importOwnerHermesModel(home, env)
   if (home && shareLogin && provider === 'pi') importOwnerPi(home, env)
 
   return home

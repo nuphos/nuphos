@@ -264,7 +264,7 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
           session.activeTurn = activeTurn
           if (activeTurn.cancelled) client.cancel(session.openabSessionId)
         },
-        { ...nextContext, instructionsUpdate: update.text, e2e },
+        { ...nextContext, instructionsUpdate: update.text, e2e, promptId: args.promptId },
         attachments,
         lead,
       )

@@ -23,6 +23,7 @@ enum BotQuestionsTests {
         aBotsTaskQuestionIsInTheBotsGroup()
         snoozeOffersAnHourTomorrowAndNextMonday()
         aSnoozedQuestionLeavesTheInboxUntilItsTime()
+        theInboxListsOneCardPerComputerScreen()
         aDismissalsReasonIsTrimmedAndCapped()
         askedAndSnoozedTimesReadWithOrWithoutFractions()
         print("Bot questions passed")
@@ -126,6 +127,46 @@ enum BotQuestionsTests {
         let later = now.addingTimeInterval(7 * 86_400)
         #expect(BotQuestions.inbox(list, now: later).count == 4)
         #expect(BotQuestions.inbox(list, now: later, snoozed: true).isEmpty)
+    }
+
+    private static func theInboxListsOneCardPerComputerScreen() {
+        func ask(_ id: String, _ minute: Int, device: String = "mac", display: Int = 0, until: String? = nil) -> AgentConversation.InputRequest {
+            var request = AgentConversation.InputRequest(
+                id: id, category: "computer", question: id, options: ["I'm done", "Skip"], askedAt: "2026-11-09T03:0\(minute):00Z")
+            request.desktop = .init(deviceId: device, display: display, title: "Mac")
+            request.snoozedUntil = until
+            return request
+        }
+        func task(_ id: String, _ request: AgentConversation.InputRequest, owner: Bool = true) -> AgentConversation {
+            var task = row(id, owner: owner)
+            task.inputRequests = [request]
+            return task
+        }
+        let now = ISO8601DateFormatter().date(from: "2026-11-09T04:00:00Z")!
+        func ids(_ list: [BotQuestion], answered: Set<String> = [], snoozed: Bool = false) -> [String] {
+            BotQuestions.inbox(list, answered: answered, now: now, snoozed: snoozed).map(\.request.id)
+        }
+        let others = [
+            task("calendar", ask("newer", 2)),
+            task("display", ask("other-display", 3, display: 1)),
+            task("device", ask("other-device", 4, device: "box")),
+            row("words", asks: [("words-1", "2026-11-09T03:05:00Z"), ("words-2", "2026-11-09T03:06:00Z")]),
+        ]
+        let open = BotQuestions.open(rows: others + [task("mail", ask("older", 1))])
+        // The oldest card of a screen; another display, another computer and other questions keep theirs.
+        #expect(ids(open) == ["older", "other-display", "other-device", "words-1", "words-2"])
+        // A chat still shows its own card.
+        #expect(open.map(\.request.id).contains("newer"))
+        #expect(BotQuestions.under(bot: "calendar", rows: others).map(\.request.id) == ["newer"])
+        // Answered here, before the next listing: the newer card does not take its place.
+        #expect(ids(open, answered: ["mail:older"]) == ["other-display", "other-device", "words-1", "words-2"])
+        // Snoozed, it holds its screen's place in Snoozed only.
+        let snoozed = BotQuestions.open(rows: others + [task("mail", ask("older", 1, until: "2026-11-09T05:00:00Z"))])
+        #expect(ids(snoozed) == ["other-display", "other-device", "words-1", "words-2"])
+        #expect(ids(snoozed, snoozed: true) == ["older"])
+        // A teammate's older card for the same screen hides none of the viewer's.
+        let theirs = BotQuestions.open(rows: others + [task("mail", ask("older", 1), owner: false)])
+        #expect(ids(theirs).first == "newer")
     }
 
     /// Tasks lists nothing a Bot dispatched (#2708), so the Inbox files its questions under the Bot,

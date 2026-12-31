@@ -1,4 +1,6 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
+
+import * as posthog from '@/lib/posthog'
 
 import {
   OPENAB_PERMISSION_DECISION_TIMEOUT_MS,
@@ -81,6 +83,32 @@ describe('OpenAB permission bridge', () => {
     expect(superseded).toEqual([{ userId: 'actor-1', sessionId: 'conversation-1' }])
     expect(frames.some((frame) => frame.type === 'tool-approval-request')).toBe(false)
     expect(outcome).toEqual({ outcome: { outcome: 'cancelled' } })
+  })
+
+  test('analytics for a superseded approval names no one beyond its distinct id', async () => {
+    const capture = spyOn(posthog, 'capture').mockImplementation(() => {})
+
+    await handleOpenAbPermissionRequest(
+      {
+        userId: 'actor-1',
+        conversationOwnerUserId: 'owner-1',
+        conversationId: 'conversation-1',
+        request,
+        emit: () => undefined,
+        handleTool: () => undefined,
+      },
+      {
+        turnFullAccess: async () => false,
+        registerWait: async (args) => ({ ...args, waitId: 'wait-1', createdAt: 1 }),
+        awaitDecision: async () => ({ timedOut: true as const }),
+        hasPendingMessages: async () => true,
+        supersedePermissions: async () => 1,
+      },
+    )
+
+    expect(capture.mock.calls).toHaveLength(1)
+    expect(JSON.stringify(capture.mock.calls[0]?.[1]?.properties)).not.toMatch(/actor-1|owner-1/)
+    capture.mockRestore()
   })
 
   test.each([true, false])(

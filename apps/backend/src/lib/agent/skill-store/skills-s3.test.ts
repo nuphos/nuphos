@@ -163,6 +163,42 @@ test('a storage server that never answers fails the request', async () => {
   }
 }, 10_000)
 
+test('an abort signal ends a read that is still receiving data', async () => {
+  // Sends a byte often enough that the idle time limit never applies.
+  const trickle = Bun.serve({
+    port: 0,
+    fetch: () =>
+      new Response(
+        new ReadableStream({
+          async pull(controller) {
+            controller.enqueue(new TextEncoder().encode(' '))
+            await Bun.sleep(100)
+          },
+        }),
+      ),
+  })
+
+  try {
+    Object.assign(config.skillsStore.s3, {
+      accessKeyId: 'fake',
+      secretAccessKey: 'fake',
+      endpoint: `http://127.0.0.1:${String(trickle.port ?? 0)}`,
+    })
+    const store = SkillsS3Client.fromConfig()
+    const reads = [
+      store.listUnderPrefix('teams/t/skills/', AbortSignal.timeout(500)),
+      store.getObjectBody('teams/t/skills/x/SKILL.md', { signal: AbortSignal.timeout(500) }),
+    ]
+
+    expect((await Promise.allSettled(reads)).map((read) => read.status)).toEqual([
+      'rejected',
+      'rejected',
+    ])
+  } finally {
+    await trickle.stop(true)
+  }
+})
+
 test('a conditional write answered late is not retried into a false conflict', async () => {
   let etag = 'etag-1'
   let puts = 0

@@ -1231,6 +1231,12 @@ async fn main() -> anyhow::Result<()> {
             #[cfg(feature = "acp")]
             {
                 gw_state_inner.acp_tunnel_registry = Some(acp_tunnel_registry.clone());
+                gw_state_inner.acp_undelivered_prompts = Some(Arc::new(
+                    openab_gateway::adapters::undelivered_prompts::UndeliveredPrompts::open(
+                        openab_gateway::adapters::runtime_credentials::state_dir()
+                            .join("undelivered-prompts"),
+                    ),
+                ));
                 let snapshot_pool = pool.clone();
                 gw_state_inner.acp_session_snapshot = Some(Arc::new(move |channel: String| {
                     let pool = snapshot_pool.clone();

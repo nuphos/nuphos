@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, setSystemTime, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
-import { dashboardBoard, paramsPrelude } from './board-conversion'
+import { dashboardBoard, paramsPrelude, withRunnerPins } from './board-conversion'
 import { boardPageHtml } from './board-conversion-page'
 import { presetWindow } from './exec/params'
 
@@ -126,6 +126,28 @@ describe('dashboardBoard', () => {
     expect(board.runners![0]).toMatchObject({ authoredBy: AUTHOR, cadence: 'daily' })
     expect(board.runners![0]!.nextRunAt).toBeInstanceOf(Date)
     expect(board.items[0]!.dataJson).toBe('{}')
+  })
+})
+
+describe('withRunnerPins', () => {
+  const layout = {
+    team: true,
+    github: [],
+    panels: [
+      { dashboardId: 'd', panelId: 'p' },
+      { dashboardId: 'other', panelId: 'q' },
+    ],
+  }
+  const runnerOf = new Map([['p', 'r']])
+
+  test('leaves alone a layout with none of these pins', () => {
+    expect(withRunnerPins(layout, 'other', runnerOf)).toBeNull()
+  })
+
+  test('keeps a pin as it is once the layout holds the most runner cards', () => {
+    const runners = Array.from({ length: 50 }, (_, i) => ({ boardId: 'b', itemId: String(i) }))
+
+    expect(withRunnerPins({ ...layout, runners }, 'd', runnerOf)).toBeNull()
   })
 })
 

@@ -43,7 +43,7 @@ function ActivityRow({
 }) {
   const outcome = outcomeSummary(entry)
   const preview = commandPreview(entry.command)
-  const title = entry.conversationTitle ?? t('Untitled task')
+  const title = entry.conversationTitle || t('Untitled task')
 
   return (
     <div className="border-t border-line-control/60 bg-surface px-4 py-2.5 first:border-t-0">
@@ -92,7 +92,10 @@ function ActivityRow({
           </Collapsible.Panel>
         </Collapsible.Root>
       ) : (
-        <div className="mt-1 truncate font-mono text-[12px] text-main">{preview.text}</div>
+        // An end-to-end encrypted team's entries have no command.
+        preview.text && (
+          <div className="mt-1 truncate font-mono text-[12px] text-main">{preview.text}</div>
+        )
       )}
     </div>
   )

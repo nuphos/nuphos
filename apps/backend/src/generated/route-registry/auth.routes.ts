@@ -56,4 +56,5 @@ export const authRoutes = {
   'auth.social.login.list': { method: 'get', path: "/auth/social/login" },
   'auth.social.mfa.create': { method: 'post', path: "/auth/social/mfa" },
   'auth.social.session.list': { method: 'get', path: "/auth/social/session" },
+  'auth.usageData.put': { method: 'put', path: "/auth/usage-data" },
 } as const satisfies RouteArea

@@ -49,7 +49,11 @@ enum BotWidgetFeed {
             }
         }
         var isUnread: Bool { (activitySeq ?? 0) > (readSeq ?? 0) }
-        var name: String { [title, firstMessage].compactMap { $0 }.first { !$0.isEmpty } ?? "" }
+        /// An end-to-end encrypted team's names are ciphertext here: the widget has no key.
+        var name: String {
+            let name = [title, firstMessage].compactMap { $0 }.first { !$0.isEmpty } ?? ""
+            return name.contains("e2e1.") ? String(localized: "Bot") : name
+        }
     }
 
     private struct Page: Decodable { let conversations: [Row] }

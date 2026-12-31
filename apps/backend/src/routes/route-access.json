@@ -1050,6 +1050,7 @@
   "PUT /agent/plan-approval-policy": "user",
   "PUT /auth/agent-profile/avatar": "user",
   "PUT /auth/ai-consent": "user",
+  "PUT /auth/usage-data": "user",
   "PUT /auth/cli-tokens/:id/avatar": "user",
   "PUT /auth/me/avatar": "user",
   "PUT /lark/mappings": "user",
