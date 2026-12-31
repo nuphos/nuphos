@@ -274,8 +274,7 @@ runtime generates a password, stores it in `/home/node/.nuphos-runtime/auth-key`
 local compose stack uses it), and the console takes it as its password and as a
 connection.
 
-The volume also keeps the account the runtime signs in with
-(`/home/node/.claude` for Claude Code, `/home/node/.codex` for Codex) and the
+The volume also keeps the account the runtime signs in with and the
 command-line tools it installs on first use across container replacement.
 
 ACP is then served at `ws://<host>:8080/acp`. Nuphos no longer connects to it: a
@@ -331,10 +330,11 @@ You can also sign in from the app once the runtime is connected (see below). Eit
 way the credential is written inside the container, so mount the `/home/node` volume
 from the quick start to keep it.
 
-For Claude Code there is a third option: set `CLAUDE_CODE_OAUTH_TOKEN` on the
-container yourself, for example to a token from `claude setup-token`. That token
-takes precedence over any stored login, so the runtime then turns off sign-in from
-the app and does not report a sign-in state.
+On a runtime that joins with a token, you can also set `CLAUDE_CODE_OAUTH_TOKEN`
+on the container, for example to a token from `claude setup-token`. Claude Code is
+then listed as signed in and uses that token instead of an account signed in from
+the app. An API key, a gateway or a token shared from your Vault is used instead
+of it.
 
 ### Connecting it to Nuphos
 
