@@ -92,7 +92,6 @@ function conversation(sessionId: string, userId: string): Doc {
     sessionId,
     userId,
     teamId: 'team-1',
-    agentRuntime: 'codex',
     credentialAccess: { allCredentials: true, awsRoleIds: ['role-1'], mcpServerIds: [] },
   }
 }
@@ -167,7 +166,6 @@ describe('"All credentials" and custom MCP servers', () => {
       conversationId: 'admin-conv',
       teamId: 'team-1',
       actorUserId: 'admin',
-      agentRuntime: 'codex',
     })
 
     expect(loaded.servers.map((entry) => entry.name)).toEqual(['Homelab'])
@@ -186,7 +184,6 @@ describe('"All credentials" and custom MCP servers', () => {
       conversationId: 'member-conv',
       teamId: 'team-1',
       actorUserId: 'member',
-      agentRuntime: 'codex',
     })
 
     expect(loaded.servers).toEqual([])
@@ -205,7 +202,6 @@ async function load(sessionId: string, actorUserId: string) {
     conversationId: sessionId,
     teamId: 'team-1',
     actorUserId,
-    agentRuntime: 'codex',
   })
 }
 
