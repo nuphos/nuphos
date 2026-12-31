@@ -7,6 +7,7 @@ import ai.nuphos.android.model.splitAtTables
 import ai.nuphos.android.model.TextSegment
 import ai.nuphos.android.ui.components.NuphosFadeEdge
 import ai.nuphos.android.ui.components.nuphosBackdropSource
+import ai.nuphos.android.ui.components.nuphosClearOfTopBar
 import ai.nuphos.android.ui.components.NuphosAlertDialog
 import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.ui.components.NuphosScaffold
@@ -1125,7 +1126,7 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         }
         // iOS `latestButton` (TranscriptList.swift): a filled capsule with the arrow, 16 from the side and 12 up,
         // as in a Task. It also says how many posts came in below.
-        androidx.compose.animation.AnimatedVisibility(!atLatest, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + composer),
+        androidx.compose.animation.AnimatedVisibility(!atLatest, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp + composer).nuphosClearOfTopBar(),
             enter = fadeIn(jumpSpring()), exit = fadeOut(jumpSpring())) {
             val count = below.size
             val arrived = if (count > 0) pluralStringResource(R.plurals.chats_scroll_to_latest_new, count, count) else null
