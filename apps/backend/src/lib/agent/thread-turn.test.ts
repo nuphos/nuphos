@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 
+import { config } from '@/config'
+import { refusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useObservability } from '@/lib/test/doubles/observability'
+import { useRedis } from '@/lib/test/doubles/redis'
 
 import { executeConversationTurn } from './conversation-turn'
 import { startQueuedTurn } from './queued-turn'
@@ -56,6 +59,8 @@ useObservability({
     logged.push({ event, properties })
   },
 })
+const redisDouble = useRedis({})
+
 useIdentity({
   getTeamMembership: async () => ({ role: 'MEMBER' }),
 })
@@ -297,6 +302,29 @@ test('runner failure releases the claim, fails the durable job and tells the sen
   // The target's turn, then the notice's own turn in the sender, which is not reported again.
   expect(runs.map((run) => run.sessionId)).toEqual(['target', 'source'])
   expect(released).toBe(2)
+})
+
+test('a refused turn whose messages cannot be queued again tells the sender', async () => {
+  const { enabled } = config.redis
+
+  redisDouble({ redisEnabled: () => true, withRedis: async () => null })
+  installTurnRunner({
+    claimAgentRunOrEnqueue: async () => ({ mode: 'run', carried: [], release: () => {} }),
+    runAgentForTrigger: async (args) => {
+      runs.push(args)
+      if (args.sessionId === 'target') throw refusal('busy')
+
+      return { status: 'completed' }
+    },
+  })
+  config.redis.enabled = true
+  try {
+    await expect(startThreadTurn(data).then(({ run }) => run)).rejects.toThrow('could not be kept')
+    await Bun.sleep(10)
+  } finally {
+    config.redis.enabled = enabled
+  }
+  expect(runs.map((run) => run.sessionId)).toEqual(['target', 'source'])
 })
 
 test('full pending queue is an error, not a delivery receipt', async () => {

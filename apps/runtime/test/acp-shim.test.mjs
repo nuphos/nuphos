@@ -178,6 +178,84 @@ test('a session whose Nuphos tools cannot start fails to open, saying why', asyn
   )
 })
 
+test('an OpenCode that exits while starting fails the waiting request with why', async () => {
+  // As `opencode acp` 1.19.6 does when another process holds its database.
+  const agent = `
+    process.stderr.write('Error: Unexpected error\\n\\ndatabase is locked\\n', () => process.exit(1))
+  `
+
+  await withShim(
+    'opencode',
+    async ({ call, exits }) => {
+      const reply = await call('initialize', { protocolVersion: 1 })
+
+      assert.equal(
+        reply.error?.message,
+        'Internal error: OpenCode exited while starting: database is locked',
+      )
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      assert.deepEqual(exits, [1])
+    },
+    agent,
+  )
+})
+
+test('an OpenCode that exits while starting gives no cause an earlier start had', async () => {
+  // Only the first start names a cause.
+  const agent = `
+    const fs = require('node:fs')
+    const marker = process.env.HOME + '/started'
+    if (fs.existsSync(marker)) process.exit(1)
+    fs.writeFileSync(marker, '')
+    process.stderr.write('database is locked\\n', () => process.exit(1))
+  `
+
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      const reply = await call('initialize', { protocolVersion: 1 })
+
+      assert.equal(reply.error?.message, 'Internal error: OpenCode exited while starting')
+    },
+    agent,
+  )
+})
+
+test('an OpenCode that exits while starting shows no line it does not know', async () => {
+  const agent = `
+    process.stderr.write('Error: Unexpected error\\n\\nsomething made up\\n', () => process.exit(1))
+  `
+
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      const reply = await call('initialize', { protocolVersion: 1 })
+
+      assert.equal(reply.error?.message, 'Internal error: OpenCode exited while starting')
+    },
+    agent,
+  )
+})
+
+test('closing the input while the agent is starting writes no error', async () => {
+  const agent = `process.stdin.on('end', () => process.exit(0)).resume()`
+
+  await withShim(
+    'opencode',
+    async ({ call, input, outputs, exits }) => {
+      void call('initialize', { protocolVersion: 1 })
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      input.end()
+      for (let i = 0; i < 100 && !exits.length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+
+      assert.deepEqual(exits, [0])
+      assert.deepEqual(outputs, [])
+    },
+    agent,
+  )
+})
+
 test('a failed OpenCode session call says what OpenCode logged', async (t) => {
   // As `opencode acp` 1.19.6 logs a write its database refused, shortened; the second line
   // names no cause, the third one names a URL.
@@ -4153,12 +4231,16 @@ const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
 let offered = ${JSON.stringify(offered)}
 let model = 'ds/flash'
 const configOptions = () => [{ id: '${id}', name: 'Model', category: 'model', type: 'select',
-  currentValue: model, options: offered.map((value) => ({ value, name: value })) }]
+  currentValue: model, options: offered.map((value) => ({ value, name: value })) },
+  { id: 'effort', name: 'Effort', category: 'thought_level', type: 'select',
+    currentValue: 'effort of ' + model, options: [] }]
 rl.on('line', (line) => {
   const m = JSON.parse(line)
   if (m.id === undefined) return
   const reply = (result) => send({ jsonrpc: '2.0', id: m.id, result })
   if (m.method === 'session/set_config_option') {
+    if (m.params.configId !== '${id}')
+      return send({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown option' } })
     if (!offered.includes(m.params.value))
       return send({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown model' } })
     model = m.params.value
@@ -4219,13 +4301,40 @@ test('an empty model list does not count as the chosen model being gone', async 
   })
 })
 
-test('a chosen model listed again still needs a pick before the prompt runs on it', async () => {
-  // Resumed while the list is still loading, so prompts reach the agent and can change it.
-  await resumedWith('late/model', goneModelAgent({ offered: [] }), async (at) => {
-    await at.say('list ds/flash,late/model')
-    assert.match((await at.say('hi')).error.message, /late\/model is not available/)
-    await at.pick('model', 'late/model')
-    assert.equal((await at.say('hi')).result.ranOn, 'late/model')
+for (const id of ['model', 'llm'])
+  test(`a chosen model listed again is set back before the next prompt, as ${id}`, async () => {
+    // Resumed while the list is still loading, so prompts reach the agent and can change it.
+    await resumedWith('late/model', goneModelAgent({ id, offered: [] }), async ({ say }) => {
+      await say('list ds/flash')
+      assert.match((await say('hi')).error.message, /late\/model is not available/)
+    })
+    const agent = goneModelAgent({ id, offered: [] })
+    await resumedWith('late/model', agent, async ({ say, notifications }) => {
+      await say('list ds/flash,late/model')
+      const before = notifications.length
+      assert.equal((await say('hi')).result.ranOn, 'late/model')
+      const updates = notifications.slice(before).map((message) => message.params.update)
+      const settings = updates.find((update) => update.sessionUpdate === 'config_option_update')
+      assert.deepEqual(
+        settings.configOptions.map((option) => option.currentValue),
+        ['late/model', 'effort of late/model'],
+      )
+      const timings = updates.flatMap((update) => update._meta?.['ai.nuphos/turnTiming'] ?? [])
+      assert.deepEqual(
+        timings.map((timing) => timing.model),
+        timings.map(() => 'late/model'),
+      )
+    })
+  })
+
+test('a returned model the agent will not switch to keeps the prompt refused', async () => {
+  const stubborn = goneModelAgent({ offered: [] }).replace(
+    '!offered.includes(m.params.value)',
+    'true',
+  )
+  await resumedWith('late/model', stubborn, async ({ say }) => {
+    await say('list ds/flash,late/model')
+    assert.match((await say('hi')).error.message, /late\/model is not available/)
   })
 })
 
@@ -4258,10 +4367,10 @@ test('OpenCode keeps refusing a gone model after the folder’s settings are all
   )
 })
 
-test('a refused pick of the gone model releases it, as the backend drops that pick', async () => {
+test('a refused pick of the gone model keeps it held', async () => {
   await resumedWith('gone/model', goneModelAgent(), async ({ say, pick }) => {
     assert.ok((await pick('model', 'gone/model')).error)
-    assert.equal((await say('hi')).result.ranOn, 'ds/flash')
+    assert.match((await say('hi')).error.message, /gone\/model is not available/)
   })
 })
 

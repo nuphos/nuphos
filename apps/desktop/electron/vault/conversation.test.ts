@@ -80,7 +80,7 @@ const turn = [
   {
     id: 'm2',
     role: 'assistant',
-    parts: [{ type: 'data-steering', data: { text: 'rotate the db password', groupId: 'g1' } }],
+    parts: [{ type: 'data-steering', data: { id: 's1', text: 'rotate the db password' } }],
   },
 ]
 
@@ -105,8 +105,11 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
   const wire = JSON.stringify(sent)
 
   assert.doesNotMatch(wire, /deploy the api|thinking out loud|rotate the db password/)
-  assert.match(wire, /https:\/\/files\/a\.png/)
-  assert.deepEqual(await openConversation(TEAM, SESSION, sent), turn)
+  // The server refuses a file by its type alone.
+  const [first, second] = turn
+  const leaves = { ...first, parts: [...(first?.parts.slice(0, 2) ?? []), { type: 'file' }] }
+
+  assert.deepEqual(await openConversation(TEAM, SESSION, sent), [leaves, second])
   // Another conversation or team cannot read it.
   const [moved] = (await openConversation(TEAM, 'session-2', sent)) as typeof turn
 
@@ -185,6 +188,67 @@ test('what a tool was given and answered is sealed again when its message is sen
   assert.equal(await sealMessages(PLAIN_TEAM, SESSION, answers), answers)
 })
 
+test('of a message sent back or uploaded only what the server reads leaves', async () => {
+  const words = 'words from Ann'
+  const call = {
+    toolCallId: 't1',
+    state: 'approval-responded',
+    startedAt: 1,
+    input: { threadId: 'task-1', [words]: 'asked' },
+  }
+  const approval = { id: 'a1', signature: 's', approved: true, source: 'openab' }
+  const said = [
+    {
+      id: 'm1',
+      role: 'user',
+      metadata: {
+        source: 'nuphos',
+        sender: { displayName: words },
+        replyTo: { messageId: 'm0', text: words },
+        mentions: [{ id: 'u1', displayName: words }],
+        turnKind: 'plan-approval',
+      },
+      reactions: [{ emoji: words }],
+      parts: [
+        {
+          ...call,
+          type: 'dynamic-tool',
+          toolName: 'Read',
+          title: words,
+          callProviderMetadata: { cli: { title: words } },
+          authorization: { basis: words },
+          approval: { ...approval, reason: words },
+        },
+        { type: 'text', text: 'hi', state: 'done', providerMetadata: { cli: { note: words } } },
+        { type: 'data-steering', data: { id: 's1', text: 'go on', metadata: { from: words } } },
+      ],
+    },
+  ]
+  const uploaded = await sealTranscript(TEAM, SESSION, { title: '', messages: said })
+
+  for (const sent of [await sealMessages(TEAM, SESSION, said), uploaded.messages]) {
+    assert.doesNotMatch(JSON.stringify(sent), /words from Ann/)
+    assert.deepEqual(await openConversation(TEAM, SESSION, sent), [
+      {
+        id: 'm1',
+        role: 'user',
+        metadata: { mentions: [{ id: 'u1' }], turnKind: 'plan-approval' },
+        parts: [
+          {
+            ...call,
+            type: 'dynamic-tool',
+            toolName: 'Read',
+            input: JSON.stringify(call.input),
+            approval,
+          },
+          { type: 'text', text: 'hi' },
+          { type: 'data-steering', data: { id: 's1', text: 'go on' } },
+        ],
+      },
+    ])
+  }
+})
+
 test('a screenshot a tool answered with is uploaded without its picture', async () => {
   const image = { type: 'image', mimeType: 'image/png' }
   const part = (output: object[]) => ({ type: 'tool-browser', toolCallId: 't1', output })
@@ -249,7 +313,6 @@ test('notices, file paths and memory notes are uploaded sealed, and what a memor
     { type: 'local-file', path: '/home/ann/plan.md' },
     { ...interrupted, message: 'The deploy script stopped' },
     { ...note, text: 'Saved a note' },
-    recalled,
   ]
   const history = [
     {

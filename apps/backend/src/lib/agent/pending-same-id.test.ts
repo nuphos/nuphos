@@ -65,6 +65,17 @@ function cases() {
     await requeueTurnQueue(USER, SESSION, [send('released')])
     expect(await waiting()).toEqual(['waiting'])
   })
+
+  test('putting back a resource event that waits again adds no second copy', async () => {
+    const event = (): PendingUserMessage => ({
+      ...buildPendingUserMessage({ renderedText: 'checks failed', source: 'agent.resource' }),
+      metadata: { resourceUrl: 'https://example.com/pr/1' } as never,
+    })
+
+    await enqueue(event())
+    await requeueTurnQueue(USER, SESSION, [event(), send('other', 'm2')])
+    expect(await waiting()).toEqual(['other', 'checks failed'])
+  })
 }
 
 describe('same id in one process', cases)

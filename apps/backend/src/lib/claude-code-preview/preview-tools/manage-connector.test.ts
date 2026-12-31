@@ -1,11 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { declarationBytes } from '@/lib/mcp/declaration-budget'
-
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
 import { manageConnectorInput, manageConnectorTool } from './manage-connector'
 
-import type { McpToolDeclaration } from '@/lib/mcp/declaration-budget'
+import type { McpToolDeclaration } from '@/lib/mcp/remote-declaration'
 
 // Run with: cd apps/backend && bun test src/lib/claude-code-preview/preview-tools/manage-connector.test.ts
 
@@ -466,6 +464,10 @@ describe('manage_connector', () => {
   test('declares under 2 KB', () => {
     const module = toolModuleFromAiSdkTools({ manage_connector: manageConnectorTool(ctx) })
 
-    expect(declarationBytes(module.definitions as McpToolDeclaration[])).toBeLessThan(2 * 1024)
+    const declared = (module.definitions as McpToolDeclaration[]).map(
+      ({ name, description, inputSchema }) => ({ name, description, inputSchema }),
+    )
+
+    expect(Buffer.byteLength(JSON.stringify(declared))).toBeLessThan(2 * 1024)
   })
 })

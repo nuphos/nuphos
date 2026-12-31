@@ -46,7 +46,9 @@ posting incident updates into it.
 The existing `/github-app/webhook` ingress verifies GitHub's signature before
 routing events. Enable the corresponding events on the installed GitHub App:
 
-- Pull request: opened, reopened, closed, synchronize, ready_for_review
+- Pull request: opened, reopened, closed, synchronize, ready_for_review, and dequeued
+  when the merge queue removes an open PR, such as for failed checks or a conflict. The
+  wake names GitHub's reason. A person or App taking the PR out of the queue does not wake it
 - Pull request review: submitted, dismissed, from people with write access or from
   review Apps (bots such as a review council or Copilot)
 - Issue comment: created, on PRs and issues, from humans with write access

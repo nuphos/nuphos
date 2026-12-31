@@ -104,6 +104,9 @@ test('only the browser partition accepts arbitrary HTTP pages and every guest is
     ['file:///etc/passwd', 'persist:browser', false],
     ['https://example.com', '', false],
     ['https://nuphos.ai/changelog/entry', '', true],
+    ['https://nuphos.ai/zh-TW/changelog/entry?embed=1', '', true],
+    ['https://nuphos.ai/fr/changelog/entry', '', false],
+    ['https://nuphos.ai/zh-TW/pricing', '', false],
   ] as const) {
     const preventDefault = mock.fn()
     const preferences = {

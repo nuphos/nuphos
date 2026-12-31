@@ -96,12 +96,23 @@ class FakeRedis {
     return Promise.resolve(`${String(e.value.length)}-0`)
   }
 
-  xrange(key: string, _start: string, _end: string): Promise<[string, string[]][]> {
+  xrange(
+    key: string,
+    start: string,
+    _end: string,
+    _count?: 'COUNT',
+    count = Infinity,
+  ): Promise<[string, string[]][]> {
     const e = this.live(key)
 
     if (!e || e.type !== 'stream') return Promise.resolve([])
+    const from = Number(start.split('-')[0]) || 1
 
-    return Promise.resolve(e.value.map((fields, i) => [`${String(i + 1)}-0`, fields]))
+    return Promise.resolve(
+      e.value
+        .map((fields, i): [string, string[]] => [`${String(i + 1)}-0`, fields])
+        .slice(from - 1, from - 1 + count),
+    )
   }
 
   async xrevrange(key: string, end: string, start: string): Promise<[string, string[]][]> {
@@ -771,11 +782,40 @@ describe('run stream replay', () => {
     expect(
       (await readAgentRunFramesAfter(USER, 'first-chat', 'shared-stream', '-', 9))?.length,
     ).toBe(2)
-    expect(await readAgentRunFramesAfter(USER, 'second-chat', 'shared-stream', '-', 9)).toEqual([])
+    expect(
+      (await readAgentRunFramesAfter(USER, 'second-chat', 'shared-stream', '-', 9))?.map(
+        (entry) => entry.frame,
+      ),
+    ).toEqual(['', ''])
     expect((await readAgentRunFrames(USER, 'first-chat', 'shared-stream', 9))?.frames.length).toBe(
       2,
     )
     expect((await readAgentRunFrames(USER, 'second-chat', 'shared-stream', 9))?.frames).toEqual([])
+  })
+
+  test('a page of skipped entries still moves the reader on', async () => {
+    for (const f of reply) mirrorAgentRunFrame(USER, 'first-chat', 'paged-stream', f)
+    await flush()
+    mirrorAgentRunFrame(USER, 'second-chat', 'paged-stream', reply[0]!)
+    await flush()
+    const seen: string[] = []
+    let after = '-'
+
+    // Read one entry at a time, resuming from the last one, as the events tool does.
+    for (let page = 0; page < 3; page++) {
+      const entries = (await readAgentRunFramesAfter(
+        USER,
+        'second-chat',
+        'paged-stream',
+        after,
+        1,
+      ))!
+
+      seen.push(...entries.map((entry) => entry.frame).filter(Boolean))
+      after = entries.at(-1)?.id ?? after
+    }
+
+    expect(seen).toEqual([reply[0]!])
   })
 
   test('still replays a buffer written without a conversation', async () => {
