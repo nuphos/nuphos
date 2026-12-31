@@ -172,5 +172,6 @@
     <string name="shell_two_factor_recovery_body">Masukkan salah satu kode pemulihan yang Anda simpan saat mengaktifkan autentikasi dua faktor.</string>
     <string name="shell_step_up_title">Konfirmasi bahwa ini Anda</string>
     <string name="shell_step_up_body">Masukkan kode dari aplikasi autentikator untuk melanjutkan.</string>
+    <string name="shell_step_up_email_body">Tindakan ini memerlukan login terbaru. Masukkan kode 6 digit yang dikirim ke %1$s.</string>
     <string name="shell_step_up_continue">Lanjutkan</string>
 </resources>

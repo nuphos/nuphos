@@ -117,7 +117,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
                 val creation = remember { NewRuntimeStore(api, scope, device,
                     { observations.runtimes.filter { it.local?.deviceId == device.id } },
                     { current() && observations.devices.any { it.id == device.id && it.canAddRuntime } }, expired,
-                    { adding = null; observations.refresh() }) }
+                    refresh = observations::refresh, finished = { adding = null; observations.refresh() }) }
                 val newSelection = remember { RuntimeSelections.Selection(account, team.id).also {
                     it.saveCatalog(observations.runtimes.filter { row -> row.local?.deviceId == device.id })
                 } }
@@ -132,7 +132,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
                     loginAllowed = { runtime -> current() && runtime.local?.deviceId == device.id &&
                         observations.devices.any { it.id == device.id && it.canAddRuntime } }, useSelectedRuntime = false) }
                 DisposableEffect(creation) { onDispose { creation.close(); newSetup.close(); newSelection.invalidate() } }
-                NewRuntimeSheet(creation, newSetup)
+                NewRuntimeSheet(creation, newSetup, api)
             }
         }
         if (managing && setup.isSourceCurrent()) {
@@ -163,7 +163,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}, sh
             }
             if (runtime != null && destination == InventoryDestination.ProviderSignIn) RuntimeSetupSheet(setup, onDismiss = close,
                 quotas = observations.quotas, initialManaging = true, initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = observations.devices,
-                onRemove = if (removable) removeLocal else null, onRemoved = closeAfterRemoval)
+                onRemove = if (removable) removeLocal else null, onRemoved = closeAfterRemoval, computer = api)
             else RuntimeInventoryInstructions(runtime, destination, onClose = close,
                 // A computer the device list does not have is not shared with the viewer: its owner signs it in.
                 teammate = runtime?.local?.let { local -> observations.devices.none { it.id == local.deviceId } } == true,

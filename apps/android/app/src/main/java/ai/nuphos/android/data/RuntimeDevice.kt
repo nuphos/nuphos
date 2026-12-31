@@ -46,6 +46,10 @@ data class RuntimeHost(
     val box: Boolean = false,
     /** Why its agent cannot run, as the computer or Nuphos says it. */
     val probeError: String? = null,
+    /** Claude Code or Codex signed in with an API key rather than an account. */
+    val apiKey: Boolean = false,
+    /** The host of the custom endpoint it runs on, instead of an account. */
+    val customProvider: String? = null,
 ) {
     /** Set when the computer is connected but the agent is not available on it, so it is not offline. */
     val unavailableReason: String? get() = probeError?.takeIf { online == false }
@@ -54,7 +58,11 @@ data class RuntimeHost(
 data class RuntimeDevice(val id: String, val label: String, val online: Boolean, val box: Box?,
     val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null,
     /** Whether the viewer may delete it; from its access when the backend is older. */
-    val canDelete: Boolean = access == "owner") {
+    val canDelete: Boolean = access == "owner",
+    /** The agents whose custom endpoint it lets a phone set; none on an older computer. */
+    val customProviders: Set<String> = emptySet(),
+    /** Its owner turned on adding a Custom ACP runtime from elsewhere. */
+    val customAgentRemote: Boolean = false) {
     /** Connected, and running when it is a Box: what Desktop calls `boxState(device) == "running"`. */
     val running get() = online && (box == null || box.state == "running")
     val canAddRuntime get() = running
@@ -87,6 +95,8 @@ fun decodeRuntimeDevices(value: JsonObject): List<RuntimeDevice> {
             (metrics?.get("cpuPercent") as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it in 0.0..100.0 },
             capacity("memory"), capacity("disk"), text("access"),
             text("desktopRuntimeId")?.takeIf { it.isNotBlank() },
-            (obj["canDelete"] as? JsonPrimitive)?.booleanOrNull ?: (text("access") == "owner"))
+            (obj["canDelete"] as? JsonPrimitive)?.booleanOrNull ?: (text("access") == "owner"),
+            (obj["customProviders"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty().toSet(),
+            (obj["customAgentRemote"] as? JsonPrimitive)?.booleanOrNull == true)
     }.also { if (it.map(RuntimeDevice::id).distinct().size != it.size) throw NuphosApi.Failure.InvalidResponse }
 }
