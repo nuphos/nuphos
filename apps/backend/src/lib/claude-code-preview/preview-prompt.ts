@@ -118,7 +118,7 @@ async function runtimeWhere(runtimeId: string | null | undefined): Promise<strin
     ? '; ignore MACHINE.md’s notes about display :1 and an instabox dashboard'
     : ''
   const desktopTools = ownDesktop
-    ? ` and the \`nuphos-desktop\` tools operate this computer and its desktop (the user can watch it in Nuphos, but not local_browser’s headless tabs, so a page they need to see or use goes in this desktop’s Web Browser, opened with get_app_state and click, not the shell${card}${machineNote})`
+    ? ` and the \`nuphos-desktop\` tools operate this computer and its desktop (the user can watch it in Nuphos, but not local_browser’s headless tabs, so a page they need to see or use goes in this desktop’s Web Browser, opened with get_app_state and click, not the shell; if those tools are not in your list, say this computer’s runtime needs an update and use local_browser for pages only you need${card}${machineNote})`
     : ' are there'
 
   return `on ${safePromptField(device.label)}, ${device.box ? 'your cloud computer, which' : 'the computer'} this conversation runs on: your shell, files${desktopTools}${handOver}, and local_exec is for the user's other devices, only when they ask for one`

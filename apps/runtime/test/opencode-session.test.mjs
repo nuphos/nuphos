@@ -623,3 +623,9 @@ test('on OpenCode 2.x, what the person denies for the shell, edits or web fetche
   assert.equal(effect('ownDeny', 'edit', 'x'), 'deny')
   assert.equal(effect('ownAllow', 'edit', 'x'), 'allow')
 })
+
+test('Ask mode asks before a tool of the computer’s desktop', () => {
+  const config = added(['nuphos-desktop'], { permission: {} })
+
+  assert.equal(applied(config.permission, 'nuphos-desktop_click'), 'ask')
+})

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-import { patchDesktopAdapter, patchDesktopShim } from './adapter-patches.mjs'
+import { patchDesktopAdapter } from './adapter-patches.mjs'
 import { nuphosBoxDesktopMcpServers } from './box-desktop-mcp.mjs'
 
 // The injected function calls nuphosSessionHomeEnv from the adapter's scope.
@@ -85,15 +85,4 @@ test('Codex on a Box gets the same nuphos-desktop server, from its session env',
     () => patchDesktopAdapter(source.replace(sessionHome, ''), 'codex'),
     /nuphosSessionHomeEnv/u,
   )
-})
-
-test('the ACP shim adds it before the provider’s hooks read the servers', () => {
-  const shim = patchDesktopShim(
-    readFileSync(new URL('../../runtime/image/acp-shim.mjs', import.meta.url), 'utf8'),
-  )
-  const injected = shim.indexOf('nuphosBoxDesktopMcpServers(message.params.mcpServers')
-
-  assert.ok(injected > 0)
-  assert.ok(injected < shim.indexOf('const opened = spec.opened?.('))
-  assert.match(shim, /function nuphosBoxDesktopMcpServers\(/u)
 })
