@@ -140,6 +140,11 @@ test("a Claude account's token is passed on and named after an API key or a gate
       customProvider,
     })
     assert.doesNotMatch(printed[0] ?? '', /oauth-secret/u)
+    // Only the account gives way to what the agent has itself, and the line says so.
+    assert.equal(
+      /unless it has its own key or gateway/u.test(printed[0] ?? ''),
+      customProvider === 'Claude account',
+    )
   }
 })
 

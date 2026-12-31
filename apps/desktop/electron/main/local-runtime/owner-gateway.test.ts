@@ -6,6 +6,7 @@ import { test } from 'node:test'
 
 import { deleteAgentCredentials } from './agent-credentials.ts'
 import { prepareAgentHome } from './agent-home.ts'
+import { withHostProvider } from './host-provider.ts'
 import { withOwnerGateway } from './owner-gateway.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -30,14 +31,15 @@ function setup(
       onExit: () => {},
     }),
   } as unknown as LocalRuntimeControllerDeps
-  const deps = withOwnerGateway(base, owner)
+  // As `nuphos agent` wraps them; without provider variables the host provider adds nothing.
+  const deps = withHostProvider(owner, withOwnerGateway(base, owner), () => {})
 
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   mkdirSync(terminal)
   writeFileSync(settings, JSON.stringify({ hooks: {}, env }))
   const home = prepareAgentHome('claude-code', userDir, path.join(dir, 'ws'), owner) as string
   const start = (provider = 'claude-code') =>
-    deps.createProcess().start({ provider, agentHome: home } as never)
+    deps.createProcess().start({ provider, agentHome: home, env: {} } as never)
   const probe = () => deps.probeCli('claude-code', {}, home)
 
   return { dir, home, settings, started, start, probe }
@@ -60,11 +62,39 @@ test('the terminal’s gateway reaches the agent as process env and is never wri
   )
 })
 
-test('an account token in the environment leaves the terminal’s gateway in use', async (t) => {
-  const f = setup(t, gw, { CLAUDE_CODE_OAUTH_TOKEN: 'account' })
+test('an account token’s environment is never mixed with a terminal gateway or an own key', async (t) => {
+  const account = {
+    CLAUDE_CODE_OAUTH_TOKEN: 'account',
+    ANTHROPIC_BASE_URL: 'http://env',
+    ANTHROPIC_MODEL: 'env-model',
+  }
+  const signedIn = { installed: true, path: '/bin/claude', loggedIn: true }
 
-  await f.start()
-  assert.deepEqual(f.started[0], gw)
+  // Without a terminal gateway the environment is used, whole.
+  const alone = setup(t, {}, account)
+
+  await alone.start()
+  assert.deepEqual(alone.started[0], account)
+  assert.deepEqual(await alone.probe(), { ...signedIn, customProvider: 'env' })
+
+  // The terminal's, with or without an address of its own, is used whole and not named an account.
+  for (const terminal of [gw, { ANTHROPIC_AUTH_TOKEN: 'old' }]) {
+    const f = setup(t, terminal, account)
+
+    await f.start()
+    assert.deepEqual(f.started[0], terminal)
+    assert.deepEqual(await f.probe(), signedIn)
+  }
+
+  // A key typed in Nuphos is read from the agent's own settings, so nothing is added to it.
+  const typed = setup(t, gw, account)
+
+  writeFileSync(
+    path.join(typed.home, 'settings.json'),
+    JSON.stringify({ env: { ANTHROPIC_API_KEY: 'sk-ant-typed' } }),
+  )
+  await typed.start()
+  assert.equal(typed.started[0], undefined)
 })
 
 test('a rotated or removed terminal token is followed at the next start', async (t) => {

@@ -9,6 +9,7 @@ import path from 'node:path'
 import { applyAntigravityProvider, gcloudCredentials } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { PROVIDER_KEY_ENV } from './custom-provider.ts'
+import { claudeEndpointEnv, hasClaudeCredential } from './owner-login.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { LocalAgentProvider } from './providers.ts'
@@ -131,13 +132,22 @@ export function hostProviderName(
   }
 }
 
+/** The same for Claude Code without its account token, which any key or gateway wins over. */
+export const hostGatewayName = (env: NodeJS.ProcessEnv) =>
+  hostProviderName('claude-code', { ...env, CLAUDE_CODE_OAUTH_TOKEN: undefined })
+
 /** One line for the terminal: which agents use the host's provider, by variable name only. */
 function summary(env: NodeJS.ProcessEnv): string | undefined {
   const lines = (['claude-code', 'codex', 'antigravity'] as const).flatMap((provider) => {
     const name = hostProviderName(provider, env)
     const names = providerVariables(provider, env).filter((key) => set(env, key))
 
-    return name ? [`  ${provider}: ${name} (${names.join(', ')})`] : []
+    const unless =
+      provider === 'claude-code' && !hostGatewayName(env)
+        ? ', unless it has its own key or gateway'
+        : ''
+
+    return name ? [`  ${provider}: ${name} (${names.join(', ')})${unless}`] : []
   })
 
   return lines.length
@@ -159,16 +169,25 @@ export function withHostProvider(
 
   if (!line) return deps
   print(line)
+  // Claude Code uses a key in the agent's own settings, or the terminal's gateway, over an account
+  // token. None of the host's variables go with either, or its address would get the other's key.
+  const overAccount = (agentHome: string) =>
+    !hostGatewayName(env) &&
+    (hasClaudeCredential(claudeEndpointEnv(path.join(agentHome, 'settings.json'))) ||
+      deps.hasOwnerGateway?.(agentHome))
   // An agent signed in with a token shared through the Vault uses that token alone.
-  const own = (provider: LocalAgentProvider, runtimeEnv: NodeJS.ProcessEnv) =>
-    runtimeEnv.NUPHOS_VAULT_SOCKET ? undefined : hostProviderName(provider, env)
+  const own = (provider: LocalAgentProvider, runtimeEnv: NodeJS.ProcessEnv, agentHome?: string) =>
+    runtimeEnv.NUPHOS_VAULT_SOCKET ||
+    (provider === 'claude-code' && agentHome && overAccount(agentHome))
+      ? undefined
+      : hostProviderName(provider, env)
 
   return {
     ...deps,
     hasHostProvider: (provider) => hostProviderName(provider, env) !== undefined,
     probeCli: async (provider, runtimeEnv, agentHome) => {
       const cli = await deps.probeCli(provider, runtimeEnv, agentHome)
-      const name = own(provider, runtimeEnv)
+      const name = own(provider, runtimeEnv, agentHome)
 
       return name && cli.installed ? { ...cli, loggedIn: true, customProvider: name } : cli
     },
@@ -190,7 +209,7 @@ export function withHostProvider(
 
       return {
         start: (options) => {
-          if (!own(options.provider, options.env)) return process.start(options)
+          if (!own(options.provider, options.env, options.agentHome)) return process.start(options)
 
           return process.start({
             ...options,
