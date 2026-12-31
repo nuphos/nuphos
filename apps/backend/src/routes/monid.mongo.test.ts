@@ -198,13 +198,26 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
     onRunGet = () => Response.json({})
     onControls = () =>
       Response.json({
-        controls: [
+        items: [
           {
             controlType: 'WORKSPACE_WALLET_BALANCE',
-            requiredAmount: 0.5,
-            snapshot: { availableAmount: 0.25 },
+            controlId: 'control-test',
+            runId: 'run-test',
+            status: 'BLOCKED',
+            holdAmount: 0.5,
+            settledAmount: null,
+            snapshot: {
+              type: 'WORKSPACE_WALLET_BALANCE',
+              limitAmount: 10,
+              availableAmount: 0.25,
+              heldAmount: 0.75,
+              syncedAt: '2026-01-01T00:00:00.000Z',
+            },
+            createdAt: '2026-01-01T00:00:00.000Z',
+            settledAt: null,
           },
         ],
+        cursor: null,
       })
     const teamIds = [TEAM, UNPLANNED].map((id) => id.toHexString())
 

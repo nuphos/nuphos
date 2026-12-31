@@ -9,7 +9,7 @@ const CONTROLS_TIMEOUT_MS = 5000
 
 type Control = {
   controlType?: unknown
-  requiredAmount?: unknown
+  holdAmount?: unknown
   snapshot?: { availableAmount?: unknown }
 }
 
@@ -28,32 +28,25 @@ export function accountUnavailable(
 }
 
 /**
- * A run a workspace control refused. `run` is what Monid said about it; the
- * controls are looked up when it lists none, and the alert goes out either way.
+ * A run a workspace control refused. `run` is what Monid said about it; the alert
+ * goes out whether or not its controls can be read.
  */
 export async function blockedRun(run: unknown, teamId: string | undefined) {
-  const { runId, controls } = (run ?? {}) as { runId?: unknown; controls?: unknown }
+  const { runId } = (run ?? {}) as { runId?: unknown }
   const id = typeof runId === 'string' ? runId : undefined
-  const control =
-    firstControl(controls) ?? (id ? firstControl(await lookUpControls(id)) : undefined)
+  const control = id ? await lookUpControl(id) : undefined
 
   return accountUnavailable('run_blocked', {
     runId: id,
     teamId,
     controlType: control?.controlType,
     availableUsd: control?.snapshot?.availableAmount,
-    holdUsd: control?.requiredAmount,
+    holdUsd: control?.holdAmount,
   })
 }
 
-function firstControl(body: unknown): Control | undefined {
-  const list = Array.isArray(body) ? body : (body as { controls?: unknown } | null)?.controls
-
-  return Array.isArray(list) ? (list[0] as Control | undefined) : undefined
-}
-
-// The controls belong to the workspace, so no tenant is named.
-async function lookUpControls(runId: string): Promise<unknown> {
+// The controls belong to the workspace: naming a tenant returns none of them.
+async function lookUpControl(runId: string): Promise<Control | undefined> {
   try {
     const res = await fetch(
       `${config.monid.upstreamUrl}/v1/runs/${encodeURIComponent(runId)}/controls`,
@@ -62,9 +55,10 @@ async function lookUpControls(runId: string): Promise<unknown> {
         signal: AbortSignal.timeout(CONTROLS_TIMEOUT_MS),
       },
     )
+    const body = res.ok ? ((await res.json()) as { items?: Control[] }) : undefined
 
-    return res.ok ? await res.json() : null
+    return body?.items?.[0]
   } catch {
-    return null
+    return undefined
   }
 }
