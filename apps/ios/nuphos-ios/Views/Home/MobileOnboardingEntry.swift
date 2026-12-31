@@ -52,6 +52,11 @@ struct MobileOnboardingEntry: View {
 
     // MARK: Deciding
 
+    static func canOpenCarWorkspace(user: NuphosUser, token: String) -> Bool {
+        if case .home? = knownPhase(user: user, token: token) { return true }
+        return false
+    }
+
     /// Home without a network read: a server with no free computer, an account already settled,
     /// or one whose last launch showed a workspace.
     private static func knownPhase(user: NuphosUser, token: String?) -> Phase? {
