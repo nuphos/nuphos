@@ -154,11 +154,7 @@ export const WorkspaceTabPane = memo(
     return (
       <WorkspaceRowLinkProvider value={rowLinkValue}>
         <WorkspaceTabContext.Provider value={{ ...workspaceTabContextValue, conversationId }}>
-<<<<<<< ours
           <div className={layout.className} style={layout.style}>
-=======
-          <div className={clsx(active ? 'h-full min-w-0 flex flex-col relative' : 'hidden')}>
->>>>>>> theirs
             {mounted && (
               <div className="flex-1 min-h-0 flex">
                 <div

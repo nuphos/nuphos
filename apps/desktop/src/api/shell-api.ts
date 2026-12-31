@@ -5,7 +5,6 @@ import type { PodExecEvent, SshTerminalEvent } from '../types/aws-compute.ts'
 import type { PortForwardEvent } from '../types/navigation.ts'
 
 export const shellApi = {
-<<<<<<< ours
   onSidebarGesture: (callback: (phase: 'begin' | 'end') => void) =>
     window.api.onSidebarGesture?.(callback),
   sidebarAlignmentFeedback: () => window.api.sidebarAlignmentFeedback?.(),
@@ -17,9 +16,6 @@ export const shellApi = {
   onDockTerminalRequest: (...args: Parameters<typeof window.api.onDockTerminalRequest>) =>
     window.api.onDockTerminalRequest(...args),
   localTerminalProcesses: () => window.api.localTerminalProcesses(),
-=======
-  localTerminalDescribe: (id: string) => window.api.localTerminalDescribe(id),
->>>>>>> theirs
   localTerminalStart: (...args: Parameters<typeof window.api.localTerminalStart>) =>
     window.api.localTerminalStart(...args),
   localTerminalReplay: (id: string) => window.api.localTerminalReplay(id),

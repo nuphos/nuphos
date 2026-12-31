@@ -19,10 +19,6 @@ import {
   runtimeTerminalEvents,
 } from '@/lib/claude-code-preview/runtime-terminal'
 import {
-  runtimeTerminalTarget,
-  runtimeTerminalEvents,
-} from '@/lib/claude-code-preview/runtime-terminal'
-import {
   requestRuntimeUpdate,
   runtimeStatusWithUpdate,
 } from '@/lib/claude-code-preview/runtime-updates'
@@ -41,25 +37,7 @@ import { registerRuntimeQuotaRoutes } from './runtime-quota'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Context, Hono } from 'hono'
 
-<<<<<<< ours
 const updateBodySchema = z.object({ target: z.enum(UPDATE_TARGETS).default('all') })
-=======
-const label = z.string().trim().min(1).max(120)
-const createSchema = z
-  .object({
-    label: label.optional(),
-    provider: z.enum(['claude-code', 'codex']),
-    defaults: runtimeDefaultsSchema.optional(),
-  })
-  .strict()
-const updateSchema = z
-  .object({
-    label: label.optional(),
-    defaults: runtimeDefaultsSchema.optional(),
-    status: z.enum(['active', 'disabled']).optional(),
-  })
-  .strict()
->>>>>>> theirs
 
 export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
   const router = createRouter('/teams/:teamId', teamScoped)
@@ -88,35 +66,8 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
 
     return c.json({ runtimes: await listRuntimeInstances(teamId, c.get('userId')) })
   })
-<<<<<<< ours
   router.handle(
     'teams.agentRuntimes.models.list',
-=======
-}
-
-export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
-  teamScoped.get('/runtime-terminal/:sessionId', async (c) => {
-    const target = await runtimeTerminalTarget(
-      c.get('teamId'),
-      c.get('userId'),
-      c.req.param('sessionId'),
-    )
-
-    if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
-      throw new AppError(426, 'upgrade_required', 'Connect with a WebSocket')
-
-    return upgradeWebSocket(
-      c as unknown as Context,
-      runtimeTerminalEvents(target, { cols: c.req.query('cols'), rows: c.req.query('rows') }),
-    )
-  })
-
-  teamScoped.get('/agent-runtimes', async (c) =>
-    c.json({ runtimes: await listRuntimeInstances(c.get('teamId'), c.get('userId')) }),
-  )
-  teamScoped.get(
-    '/agent-runtimes/:runtimeId/models',
->>>>>>> theirs
     zv('query', z.object({ model: z.string().trim().min(1).max(500).optional() })),
     async (c) =>
       c.json(

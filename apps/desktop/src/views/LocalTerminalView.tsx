@@ -14,28 +14,20 @@ import { t } from '../i18n'
 
 import type { TerminalTarget } from '../api/local-terminal-types'
 
-<<<<<<< ours
 /** Without `runtime` the shell runs on this computer. Its fields are passed as
  *  primitives so a re-render cannot hand the start effect a new identity. */
 export function LocalTerminalView({ runtime }: { runtime?: TerminalTarget }) {
   const teamId = runtime?.teamId
   const sessionId = runtime?.sessionId
-=======
-export function LocalTerminalView({ target }: { target?: TerminalTarget }) {
->>>>>>> theirs
   const hostRef = useRef<HTMLDivElement>(null)
   const terminalRef = useRef<XtermTerminal | null>(null)
   const { resolved } = useTheme()
   const themeRef = useRef(resolved)
   const { tabId, isActive, conversationId } = useWorkspaceTab()
   const [generation, setGeneration] = useState(0)
-<<<<<<< ours
   const [status, setStatus] = useState(
     sessionId ? t('Connecting to runtime…') : t('Starting local shell…'),
   )
-=======
-  const [status, setStatus] = useState(target ? 'Connecting to runtime…' : 'Starting local shell…')
->>>>>>> theirs
   const [closed, setClosed] = useState(false)
   // End the dead shell before asking for a new one — `start` is keyed by tab id
   // and would otherwise hand back the same one. A rejection means it is already
@@ -93,24 +85,14 @@ export function LocalTerminalView({ target }: { target?: TerminalTarget }) {
         void api.localTerminalResize(tabId, terminal.cols, terminal.rows).catch(reportError)
     }
     const input = terminal.onData((data) => {
-<<<<<<< ours
       if (!ready || ended) return
       if (target && new TextEncoder().encode(data).length > 16384) {
         toast.error(t('Terminal input is too large'), t('Paste at most 16 KiB at a time.'))
-=======
-      if (!started || ended) return
-      if (target && new TextEncoder().encode(data).length > 16384) {
-        toast.error('Terminal input is too large', 'Paste at most 16 KiB at a time.')
->>>>>>> theirs
 
         return
       }
       void api.localTerminalInput(tabId, data).catch((error: unknown) => {
-<<<<<<< ours
         if (!disposed) toast.apiError(t('Could not send terminal input'), error)
-=======
-        if (!disposed) toast.apiError('Could not send terminal input', error)
->>>>>>> theirs
       })
     })
     const observer = new ResizeObserver(resize)
@@ -119,16 +101,10 @@ export function LocalTerminalView({ target }: { target?: TerminalTarget }) {
     observer.observe(host)
     resize()
     setClosed(false)
-<<<<<<< ours
     setStatus(target ? t('Connecting to runtime…') : t('Starting local shell…'))
     api
       // A local shell in a conversation's dock is shared with that conversation's agent.
       .localTerminalStart(tabId, terminal.cols, terminal.rows, target, conversationId ?? undefined)
-=======
-    setStatus(target ? 'Connecting to runtime…' : 'Starting local shell…')
-    api
-      .localTerminalStart(tabId, terminal.cols, terminal.rows, target)
->>>>>>> theirs
       .then(async ({ shell }) => {
         if (disposed) return
         started = true
@@ -166,11 +142,7 @@ export function LocalTerminalView({ target }: { target?: TerminalTarget }) {
       terminal.dispose()
       terminalRef.current = null
     }
-<<<<<<< ours
   }, [tabId, generation, teamId, sessionId, conversationId])
-=======
-  }, [tabId, generation, target])
->>>>>>> theirs
 
   useEffect(() => {
     if (!isActive) return
@@ -182,11 +154,7 @@ export function LocalTerminalView({ target }: { target?: TerminalTarget }) {
   return (
     <PageMeta
       pageKey="team.terminal"
-<<<<<<< ours
       title={sessionId ? t('Runtime terminal') : t('Local terminal')}
-=======
-      title={target ? 'Runtime terminal' : 'Local terminal'}
->>>>>>> theirs
       icon={<Terminal className="h-3.5 w-3.5" />}
     >
       <div
@@ -194,11 +162,7 @@ export function LocalTerminalView({ target }: { target?: TerminalTarget }) {
       >
         <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line-control/60 px-3 text-xs text-tertiary">
           <Terminal className="h-3.5 w-3.5" />
-<<<<<<< ours
           <span>{sessionId ? t('Runtime terminal') : t('Local terminal')}</span>
-=======
-          <span>{target ? 'Runtime terminal' : 'Local terminal'}</span>
->>>>>>> theirs
           <span className="ml-auto" role="status">
             {status}
           </span>
@@ -213,7 +177,6 @@ export function LocalTerminalView({ target }: { target?: TerminalTarget }) {
             </button>
           )}
         </div>
-<<<<<<< ours
         {/* The padding belongs on the wrapper, not on the element xterm is
             opened into: FitAddon counts rows from that element's computed
             height, which with `border-box` still includes its own padding. On
@@ -226,13 +189,6 @@ export function LocalTerminalView({ target }: { target?: TerminalTarget }) {
             aria-label={sessionId ? t('Runtime terminal') : t('Local terminal')}
           />
         </div>
-=======
-        <div
-          ref={hostRef}
-          className="min-h-0 flex-1 overflow-hidden p-3"
-          aria-label={target ? 'Runtime terminal' : 'Local terminal'}
-        />
->>>>>>> theirs
       </div>
     </PageMeta>
   )

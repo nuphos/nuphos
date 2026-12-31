@@ -22,10 +22,7 @@ import * as gitlabInstall from './gitlab-install'
 import * as jiraInstall from './jira-install'
 import * as k8s from './k8s'
 import * as linearInstall from './linear-install'
-<<<<<<< ours
 import { runtimeDesktops } from './runtime-desktop'
-=======
->>>>>>> theirs
 import { runtimeTerminals } from './runtime-terminal'
 import { localTerminals } from './local-terminal'
 import { registerAppProtocolHandler, registerAppScheme } from './main/app-protocol'
@@ -190,39 +187,7 @@ teardownOnQuit(app, () => {
   // Fire-and-forget flush; the single in-flight batch (flushAt: 1) drains before exit.
   void shutdownMainAnalytics()
 
-<<<<<<< ours
   // Hold the exit briefly so in-flight node-shell pod deletions can land —
-=======
-app.on('before-quit', (e) => {
-  if (!quitTeardownRan) {
-    quitTeardownRan = true
-    if (!quitCaptured) {
-      quitCaptured = true
-      captureMain('app_quit')
-    }
-    githubInstall.cancelAllPending()
-    gitlabInstall.cancelAllPending()
-    cloudflareInstall.cancelAllPending()
-    linearInstall.cancelAllPending()
-    jiraInstall.cancelAllPending()
-    asanaInstall.cancelAllPending()
-    sentryInstall.cancelAllPending()
-    posthogInstall.cancelAllPending()
-    slackInstall.cancelAllPending()
-    discordInstall.cancelAllPending()
-    k8s.stopAllPortForwards()
-    terminal.closeAllSshSessions()
-    localTerminals.closeAll()
-    runtimeTerminals.closeAll()
-    // Closes exec sessions and triggers deletion of any node-shell pods.
-    podExec.closeAllPodExecSessions()
-    stopUpdatePolling()
-    // Fire-and-forget flush; the event loop stays alive long enough for the
-    // single in-flight batch (flushAt: 1) to drain before exit.
-    void shutdownMainAnalytics()
-  }
-  // Hold the quit briefly so in-flight node-shell pod deletions can land —
->>>>>>> theirs
   // otherwise the app can exit before the API server removes a privileged pod.
   // Bounded by a timeout so quit never hangs.
   return Promise.allSettled([podExec.awaitNodeShellCleanup(2000), stopLocalRuntime()])

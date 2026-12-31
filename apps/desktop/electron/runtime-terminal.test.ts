@@ -8,7 +8,6 @@ import type { WebContents } from 'electron'
 
 let token: Promise<string> = Promise.resolve('fixture')
 
-<<<<<<< ours
 mock.module('./account-request.ts', {
   namedExports: {
     signedIn: async () => ({
@@ -20,10 +19,6 @@ mock.module('./account-request.ts', {
     }),
     stillCurrent: () => undefined,
   },
-=======
-mock.module('./atlas/client.ts', {
-  namedExports: { ATLAS_URL: 'https://backend.test', readToken: () => token },
->>>>>>> theirs
 })
 const { RuntimeTerminalSessions, runtimeTerminals } = await import('./runtime-terminal.ts')
 const original = globalThis.WebSocket
@@ -84,14 +79,10 @@ test('reattaches to one connection, acknowledges bytes, and closes with its owne
   manager.input(host.value, 'tab', 'still usable')
   assert.equal(JSON.parse(socket.sent.at(-1)!).data, 'still usable')
   manager.replay(host.value, 'tab')
-<<<<<<< ours
   assert.equal(host.events.length, 3)
   assert.deepEqual(host.events.at(-1), { id: 'tab', type: 'replayed', resumed: false })
   manager.replay(host.value, 'tab')
   assert.deepEqual(host.events.at(-1), { id: 'tab', type: 'replayed', resumed: true })
-=======
-  assert.equal(host.events.length, 2)
->>>>>>> theirs
   assert.throws(() => manager.describe(owner().value, 'tab'), /another window/)
   manager.resize(host.value, 'tab', 80, 24)
   manager.resize(host.value, 'tab', 120, 40)
@@ -100,12 +91,9 @@ test('reattaches to one connection, acknowledges bytes, and closes with its owne
   assert.equal(socket.sent.filter((frame) => JSON.parse(frame).type === 'resize').length, 1)
   host.value.emit('destroyed')
   assert.equal(socket.closed, true)
-<<<<<<< ours
   for (const event of ['destroyed', 'render-process-gone', 'did-start-navigation']) {
     assert.equal(host.value.listenerCount(event), 0, event)
   }
-=======
->>>>>>> theirs
 })
 test('closing during credential lookup never opens a connection', async () => {
   let resolve!: (value: string) => void
@@ -138,15 +126,8 @@ test('authentication transitions close existing runtime sockets', async () => {
 
   socket.frame({ type: 'ready', label: 'Runtime' })
   await pending
-<<<<<<< ours
   authSession.set('different-auth-session', 'u2')
   assert.equal(socket.closed, true)
   assert.equal(runtimeTerminals.describe(host.value, 'auth-tab'), undefined)
   authSession.set(null, null)
-=======
-  authSession.set('different-auth-session')
-  assert.equal(socket.closed, true)
-  assert.equal(runtimeTerminals.describe(host.value, 'auth-tab'), undefined)
-  authSession.set(null)
->>>>>>> theirs
 })

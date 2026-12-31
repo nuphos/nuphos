@@ -140,28 +140,12 @@ export function WorkspaceMainPane({
                 {error}
               </div>
             )}
-<<<<<<< ours
             <PageAsideContext.Provider value={pageAsideEl}>
               <ToolbarPrimaryActionContext.Provider value={setToolbarPrimaryAction}>
                 <ToolbarSlotsContext.Provider value={toolbarSlots}>
                   <div className="flex-1 min-h-0">
                     {panes.map((tab) => (
                       <Profiler
-=======
-            <ToolbarPrimaryActionContext.Provider value={setToolbarPrimaryAction}>
-              <ToolbarSlotsContext.Provider value={toolbarSlots}>
-                <div className="flex-1 min-h-0 bg-main">
-                  {panes.map((tab) => (
-                    <Profiler
-                      key={tab.id}
-                      id={tab.id}
-                      onRender={(id, _phase, actualDuration) =>
-                        reportPaneRender(id, actualDuration)
-                      }
-                    >
-                      <WorkspaceTabPane
-                        conversationId={mainPageOpen ? null : ws.selectedSessionId}
->>>>>>> theirs
                         key={tab.id}
                         id={tab.id}
                         onRender={(id, _phase, actualDuration) =>

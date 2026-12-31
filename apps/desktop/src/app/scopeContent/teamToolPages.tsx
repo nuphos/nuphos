@@ -22,13 +22,9 @@ import { ArchivedChatsView } from '../../views/ArchivedChatsView'
 import { ArtifactView } from '../../views/ArtifactView'
 import { AuditLogView } from '../../views/AuditLogView'
 import { BrowserView } from '../../views/BrowserView'
-<<<<<<< ours
 import { DesignsView } from '../../views/DesignsView'
 import { DesktopView } from '../../views/DesktopView'
 import { InboxView } from '../../views/InboxView'
-=======
-import { TerminalView } from '../../views/TerminalView'
->>>>>>> theirs
 import { MonitoringView } from '../../views/MonitoringView'
 import { PlansView } from '../../views/PlansView'
 import { RuntimeFilesView } from '../../views/RuntimeFilesView'
@@ -71,7 +67,6 @@ export function renderTeamToolPages(ctx: ScopeRenderContext): React.ReactNode | 
 
   if (scope.kind !== 'team') return undefined
 
-<<<<<<< ours
   if (active === 'team.home') return renderTeamHomePage(ctx)
 
   if (active === 'team.files') {
@@ -124,9 +119,6 @@ export function renderTeamToolPages(ctx: ScopeRenderContext): React.ReactNode | 
 
   if (active === 'team.desktop')
     return <DesktopView teamId={scope.teamId} filter={filter} onFilterChange={onFilterChange} />
-=======
-  if (active === 'team.terminal') return <TerminalView teamId={scope.teamId} />
->>>>>>> theirs
 
   if (active === 'team.browser') {
     return (

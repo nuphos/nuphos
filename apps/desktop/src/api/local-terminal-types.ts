@@ -1,5 +1,4 @@
 export type LocalTerminalEvent =
-<<<<<<< ours
   | { id: string; type: 'data'; data: string }
   | { id: string; type: 'exit'; code: number }
   // Ends a replay. `resumed`: an earlier view already answered its queries.
@@ -23,8 +22,3 @@ export type RuntimeDesktopEvent =
   | { id: string; type: 'close'; refused?: number; reason?: string }
 
 export type DockTerminalRequest = { id: string; teamId: string; sessionId: string }
-=======
-  { id: string; type: 'data'; data: string } | { id: string; type: 'exit'; code: number }
-
-export type TerminalTarget = { teamId: string; sessionId: string }
->>>>>>> theirs
