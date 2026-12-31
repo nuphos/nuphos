@@ -7,7 +7,8 @@ import { test } from 'node:test'
 
 import { prepareAgentHome } from './agent-home.ts'
 import { LocalRuntimeController } from './controller.ts'
-import { withCustomAgentStatus } from './custom-agent.ts'
+import { remoteCustomAgent } from './custom-agent-request.ts'
+import { readCustomAgent, withCustomAgentStatus } from './custom-agent.ts'
 import { localProviders } from './custom-provider-local.ts'
 import { ownsMachine } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
@@ -506,6 +507,86 @@ test('a saved custom ACP is listed, and removing it removes its runtime', async 
   // A program this computer cannot run is named, and not saved.
   await assert.rejects(setAgent({ command: path.join(root, 'missing') }), /can’t run .*missing/u)
   assert.equal(listed(controller).includes('custom'), false)
+})
+
+test('a custom ACP from another device is added once allowed, never replaced, and names nothing', async (t) => {
+  const { start, listed, root } = box(t, false, (deps) => ({
+    ...deps,
+    probeCli: withCustomAgentStatus(deps.probeCli),
+  }))
+  const controller = await start()
+  const home = path.join(root, 'users', 'alice')
+  const told: string[] = []
+  const passed: unknown[] = []
+  const remote = remoteCustomAgent(
+    () => root,
+    () => controller,
+    () => told.push('status'),
+    () => told.push('state'),
+  )
+  const [status, instances] = remote.wrap(
+    () => ({ agents: {} }),
+    (request) => {
+      passed.push(request)
+
+      return Promise.resolve('passed')
+    },
+  )
+  const agent = { command: process.execPath, args: ['--acp'], env: { MY_KEY: 'secret-value' } }
+  const add = (value: unknown) => instances?.({ method: 'setCustomAgent', agent: value })
+  const remove = () => controller.instanceRequest({ method: 'remove', provider: 'custom' })
+
+  assert.deepEqual(status(), { agents: {} })
+  await assert.rejects(async () => add(agent), /turned off/u)
+  assert.equal(readCustomAgent(home), null)
+  remote.allow(true)
+  assert.deepEqual(told, ['status', 'state'])
+  assert.deepEqual(status(), { agents: {}, customAgentRemote: true })
+  for (const command of [path.join(root, 'secret-missing'), path.join(root, 'secret.cmd')]) {
+    if (command.endsWith('.cmd')) writeFileSync(command, '', { mode: 0o755 })
+    await assert.rejects(async () => add({ ...agent, command }), {
+      message: 'This computer can’t run that program.',
+    })
+  }
+  assert.deepEqual(await add(agent), {})
+  assert.equal(listed(controller).includes('custom'), true)
+  await assert.rejects(async () => add({ command: '/bin/sh' }), /already has/u)
+  assert.deepEqual(readCustomAgent(home), agent)
+  // Removed from another device too, its program goes with it, so another can be added.
+  await remove()
+  assert.equal(readCustomAgent(home), null)
+  await add(agent)
+  await remove()
+  remote.allow(false)
+  assert.deepEqual(status(), { agents: {} })
+  await assert.rejects(async () => add(agent), /turned off/u)
+  assert.equal(await instances?.({ method: 'list' }), 'passed')
+  assert.deepEqual(passed, [{ method: 'list' }])
+})
+
+test('a custom ACP from another device that cannot start leaves nothing saved', async (t) => {
+  const { root } = box(t, false)
+  const failing = {
+    state: () => ({ userId: 'alice' }),
+    instanceRequest: () => Promise.reject(new Error(`failed at ${root}`)),
+  } as unknown as LocalRuntimeController
+  const remote = remoteCustomAgent(
+    () => root,
+    () => failing,
+    () => undefined,
+    () => undefined,
+  )
+  const [, instances] = remote.wrap(
+    () => ({}),
+    () => Promise.resolve(),
+  )
+
+  remote.allow(true)
+  await assert.rejects(
+    async () => instances?.({ method: 'setCustomAgent', agent: { command: process.execPath } }),
+    { message: 'This computer could not add the Custom ACP.' },
+  )
+  assert.equal(readCustomAgent(path.join(root, 'users', 'alice')), null)
 })
 
 // nuphos/nuphos#8737: `nuphos agent` set up first, given its model provider afterwards.

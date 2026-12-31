@@ -160,6 +160,7 @@ export async function ownComputer(
   outdated?: OutdatedHost
   autoInstall?: boolean
   memoryProtection?: MemoryProtectionSetting
+  customAgentRemote?: true
 }> {
   const present = await presence.get(userId, deviceId)
   const old = hostOutdated(present)
@@ -181,6 +182,8 @@ export async function ownComputer(
       ? { desktopRuntimeId: localRuntimeId({ userId, deviceId, provider: 'claude-code' }) }
       : {}),
     ...(app ? { app } : {}),
+    // Its owner alone may send it a Custom ACP (routes-device-agents.ts).
+    ...(userId === viewerId && status?.customAgentRemote ? { customAgentRemote: true } : {}),
     ...outdated,
   }
 }

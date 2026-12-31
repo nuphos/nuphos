@@ -9,6 +9,7 @@ import { credentialsLeft, deleteAgentCredentials } from './agent-credentials.ts'
 import { codexOwnerHome } from './agent-home.ts'
 import { deleteOwnKeychainEntry } from './claude-keychain.ts'
 import { prepareHomeFor, userDir } from './controller-types.ts'
+import { saveCustomAgent } from './custom-agent.ts'
 import { isAgent, providerAccount } from './custom-provider.ts'
 import { agentHomeName } from './providers.ts'
 import { configuredOpenCode, usedAgent } from './used-agent.ts'
@@ -231,6 +232,9 @@ export class OwnAgents {
     // Unlisted before the stop: the backend does not save a later status that differs only in its
     // inventory. Nothing is awaited up to the stop, so a user switch waits for this removal.
     const wasListed = this.listed.delete(provider)
+
+    // Now too, so a program saved while this runs is kept.
+    if (provider === 'custom') saveCustomAgent(dir, null)
 
     await this.stoppedThenRefresh(provider, async () => {
       // First, and it can fail: then the agent keeps its files, listed unless removed again since.

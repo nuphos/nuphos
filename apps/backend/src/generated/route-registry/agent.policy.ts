@@ -93,6 +93,7 @@ export const agentPolicies = {
   'agent.devices.agents.update': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'agent.devices.byDeviceId.agents.byAgent.vaultToken.put': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'agent.devices.agents.signIn.delete': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
+  'agent.devices.agents.custom.put': { access: 'user', scope: 'user' },
   'agent.devices.byDeviceId.agents.vaultToken.put': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'agent.devices.agents.vaultTokens.list': { access: 'user', scope: 'user', agents: { personal: 'allow' } },
   'agent.devices.audit.list': { access: 'user', scope: 'user', agents: { personal: 'allow' } },

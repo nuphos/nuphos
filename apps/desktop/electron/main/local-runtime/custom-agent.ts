@@ -28,6 +28,8 @@ export function parseCustomAgent(value: unknown): CustomAgent {
 
   if (entries.some(([name, text]) => !ENV_NAME.test(name) || typeof text !== 'string'))
     throw new Error('Environment variables need a name like MY_KEY and a text value.')
+  if ([command, ...args, ...Object.values(env)].some((text) => text.includes('\0')))
+    throw new Error('The command, arguments and environment can’t contain a null character.')
 
   return { command, args, env }
 }

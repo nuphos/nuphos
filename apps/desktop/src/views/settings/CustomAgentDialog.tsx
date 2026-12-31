@@ -5,6 +5,7 @@ import { parseAtlasError } from '../../api/errors'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { INLINE_LINK } from '../../components/ui/inline-link'
+import { Switch } from '../../components/ui/Switch'
 import { toast } from '../../components/ui/toast'
 import { useLocalRuntimeState } from '../../hooks/useLocalRuntimeState'
 import { t } from '../../i18n'
@@ -35,11 +36,12 @@ const envText = (env: Record<string, string>) =>
 
 /**
  * This computer's custom ACP agent: any program that speaks ACP, run as its owner on this computer.
- * It is signed in with its own tools, so Nuphos asks for no account and shows no usage. Only
- * this Desktop sets it; nothing of it is sent to the team.
+ * It is signed in with its own tools, so Nuphos asks for no account and shows no usage. It is
+ * set here, or from the owner's other devices once they allow that here; the team never sees it.
  */
 export function CustomAgentDialog({ onClose }: { onClose: () => void }) {
-  const saved = useLocalRuntimeState()?.customAgent
+  const state = useLocalRuntimeState()
+  const saved = state?.customAgent
   const [command, setCommand] = useState(saved?.command ?? '')
   const [args, setArgs] = useState((saved?.args ?? []).join('\n'))
   const [env, setEnv] = useState(envText(saved?.env ?? {}))
@@ -57,6 +59,15 @@ export function CustomAgentDialog({ onClose }: { onClose: () => void }) {
       setError(parseAtlasError(cause).message)
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function allowRemote(allowed: boolean) {
+    setError(null)
+    try {
+      await api.localRuntimeAllowRemoteCustomAgent(allowed)
+    } catch (cause) {
+      setError(parseAtlasError(cause).message)
     }
   }
 
@@ -110,6 +121,24 @@ export function CustomAgentDialog({ onClose }: { onClose: () => void }) {
             onChange={(event) => setEnv(event.target.value)}
           />
         </label>
+        <div className="flex items-start justify-between gap-3 border-t border-line-control pt-3">
+          <div className="min-w-0">
+            <div className="text-[12px] text-primary">
+              {t('Allow adding from your other devices')}
+            </div>
+            <div className="mt-0.5 text-[11px] text-tertiary">
+              {t(
+                'You can then add a Custom ACP to this computer from the Nuphos app on your phone. Only you can, and only while none is set.',
+              )}
+            </div>
+          </div>
+          <Switch
+            checked={state?.customAgentRemote ?? false}
+            disabled={!state}
+            label={t('Allow adding from your other devices')}
+            onChange={(next) => void allowRemote(next)}
+          />
+        </div>
         {error && (
           <div role="alert" className="text-[12px] text-error">
             {error}

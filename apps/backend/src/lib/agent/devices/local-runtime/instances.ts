@@ -82,6 +82,7 @@ type RequestBody = {
     | 'useVaultToken'
     | 'vaultList'
     | 'vaultGet'
+    | 'setCustomAgent'
 } & Record<string, unknown>
 
 const invalid = () =>

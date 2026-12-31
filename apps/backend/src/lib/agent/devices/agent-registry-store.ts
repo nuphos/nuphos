@@ -116,6 +116,19 @@ export async function renameDeviceAgent(
   return next !== null
 }
 
+/** Names the custom agent a host just added, whether or not its own report has arrived yet. */
+export async function nameCustomAgent(
+  userId: string,
+  deviceId: string,
+  label: string,
+): Promise<void> {
+  await agentDevices().updateOne(
+    { userId, deviceId, agents: { $not: { $elemMatch: { provider: 'custom' } } } },
+    { $push: { agents: { provider: 'custom', label, signedIn: true } } },
+  )
+  await renameDeviceAgent(userId, deviceId, 'custom', label)
+}
+
 /** A backstop: entries leave with their agent (goneAdditions), and a host lists at most 100. */
 const ADDITIONS_KEPT = 100
 

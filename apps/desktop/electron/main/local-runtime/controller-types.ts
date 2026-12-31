@@ -49,6 +49,8 @@ export type LocalRuntimeViewState = LocalRuntimeState & {
   customProviders?: Partial<Record<CustomProviderAgent, CustomProvider>>
   /** This computer's custom ACP agent, as its owner set it. */
   customAgent?: CustomAgent
+  /** Whether the owner may set it from another device. */
+  customAgentRemote?: boolean
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProvider>
   claudeLogin: ReturnType<LocalAgentLogin['state']>

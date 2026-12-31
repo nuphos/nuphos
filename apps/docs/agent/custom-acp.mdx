@@ -21,6 +21,14 @@ for it.
 The item shows only on the computer the app runs on. A computer holds one
 Custom ACP program; open the dialog again to change or **Remove** it.
 
+## Add one from another device
+
+Turn on **Allow adding from your other devices** in the same dialog on that
+computer. You can then add a Custom ACP program to it from the Nuphos app on your
+phone. It is off until you turn it on, only you can use it, even on a shared
+computer, and it works only while that computer is online and has no Custom ACP
+program. To change one, remove it and add it again.
+
 ## What to enter
 
 | Field | What to enter |
@@ -44,8 +52,10 @@ For a program started as `/usr/local/bin/my-agent --acp`, enter
 - Set only a program you trust. It runs with your own permissions on that
   computer whenever a task uses it.
 - The command, arguments and environment are saved in a file only you can read
-  on that computer. Nothing of them is sent to your team.
-- Only the desktop app on that computer can set or remove it.
+  on that computer. Nothing of them is sent to your team. When you add a program
+  from another device, they pass through the Nuphos server to the computer and are
+  not kept there.
+- Only you can set it. Removing the runtime deletes the saved program.
 
 ## Use it
 

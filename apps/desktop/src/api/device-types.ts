@@ -124,6 +124,8 @@ export type LocalRuntimeState = {
   connection?: 'online' | 'reconnecting' | 'superseded' | 'revoked'
   customProviders?: Partial<Record<CustomProviderAgent, CustomProviderSaved>>
   customAgent?: CustomAgentInput
+  /** Whether the owner may set it from another device. */
+  customAgentRemote?: boolean
   /** Each added OpenCode's own provider, by instance id. */
   instanceProviders?: Record<string, CustomProviderSaved>
   deviceId?: string

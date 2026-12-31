@@ -92,6 +92,7 @@ export const agentRoutes = {
   'agent.devices.agents.update': { method: 'patch', path: "/agent/devices/:deviceId/agents/:agent" },
   'agent.devices.byDeviceId.agents.byAgent.vaultToken.put': { method: 'put', path: "/agent/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token" },
   'agent.devices.agents.signIn.delete': { method: 'delete', path: "/agent/devices/:deviceId/agents/:provider/sign-in" },
+  'agent.devices.agents.custom.put': { method: 'put', path: "/agent/devices/:deviceId/agents/custom" },
   'agent.devices.byDeviceId.agents.vaultToken.put': { method: 'put', path: "/agent/devices/:deviceId/agents/vault-token" },
   'agent.devices.agents.vaultTokens.list': { method: 'get', path: "/agent/devices/:deviceId/agents/vault-tokens" },
   'agent.devices.audit.list': { method: 'get', path: "/agent/devices/:deviceId/audit" },

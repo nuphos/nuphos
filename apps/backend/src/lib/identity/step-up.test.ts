@@ -26,6 +26,7 @@ const SENSITIVE = [
   'PUT /teams/:teamId/lark-installations',
   'PUT /teams/:teamId/telegram',
   'PUT /whatsapp',
+  'PUT /agent/devices/:deviceId/agents/custom',
   'POST /teams/:teamId/slack-installations/start-oauth',
   'POST /teams/:teamId/discord-installations/start-oauth',
   'PUT /teams/:teamId/instabox-accounts/:accountId/key',

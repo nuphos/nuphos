@@ -399,11 +399,12 @@ test('a computer with no agent still opens its own desktop, for its owner in its
 
   const app = { version: '0.120.0', update: { version: '0.121.0', ready: true } }
 
-  await report({ desktopOpen: true, app })
+  await report({ desktopOpen: true, app, customAgentRemote: true })
   // 0.120.0 is older than the oldest supported Desktop, which everyone who sees it is told.
   expect(await ownComputer(mac, 'owner', presence)).toEqual({
     desktopRuntimeId: own.runtimeId,
     app,
+    customAgentRemote: true,
     outdated: 'desktop',
   })
   expect(await openRuntimeDesktop('team', 'owner', own, { presence, open })).toEqual({ display: 0 })
@@ -428,6 +429,7 @@ test('a computer with no agent still opens its own desktop, for its owner in its
   const boxed = { ...mac, box }
 
   expect(await ownComputer(boxed, 'owner', presence)).toEqual({
+    customAgentRemote: true,
     desktopRuntimeId: own.runtimeId,
     app,
     outdated: 'desktop',

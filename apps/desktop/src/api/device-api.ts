@@ -28,6 +28,8 @@ export const deviceApi = {
   ) => window.api.localRuntimeSetCustomProvider(provider, value, instanceId),
   localRuntimeSetCustomAgent: (value: CustomAgentInput | null) =>
     window.api.localRuntimeSetCustomAgent(value),
+  localRuntimeAllowRemoteCustomAgent: (allowed: boolean) =>
+    window.api.localRuntimeAllowRemoteCustomAgent(allowed),
   localRuntimeCheckCustomProvider: (
     provider: CustomProviderAgent,
     value: CustomProviderInput,

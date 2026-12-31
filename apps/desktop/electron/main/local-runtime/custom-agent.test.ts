@@ -28,6 +28,12 @@ test('a custom agent needs an absolute command, string arguments and named env',
     () => parseCustomAgent({ command: program, env: { 'BAD NAME': 'x' } }),
     /Environment/,
   )
+  for (const value of [
+    { command: `${program}\0x` },
+    { command: program, args: ['a\0b'] },
+    { command: program, env: { MY_KEY: 'a\0b' } },
+  ])
+    assert.throws(() => parseCustomAgent(value), /null character/)
 })
 
 test('saving keeps the owner’s env in a file only the owner can read, and null removes it', () => {

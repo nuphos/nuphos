@@ -48,7 +48,8 @@ export type WindowDeviceApi = {
     value: CustomProviderInput | null,
     instanceId?: string,
   ): Promise<LocalRuntimeState>
-  localRuntimeSetCustomAgent(value: CustomAgentInput | null): Promise<LocalRuntimeState>
+  localRuntimeSetCustomAgent(value: CustomAgentInput | null): Promise<void>
+  localRuntimeAllowRemoteCustomAgent(allowed: boolean): Promise<void>
   localRuntimeCheckCustomProvider(
     provider: CustomProviderAgent,
     value: CustomProviderInput,

@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
+import { setLocalCustomAgent } from '@/lib/agent/devices/local-runtime/custom-agent'
 import {
   createLocalAgentInstance,
   removeLocalAgentInstance,
@@ -14,6 +15,7 @@ import { settleIfConnected } from '@/lib/agent/devices/pending-removals'
 import { LOCAL_AGENT_PROVIDERS } from '@/lib/agent/devices/local-runtime/protocol'
 import {
   forgetAgentAddition,
+  nameCustomAgent,
   recordAgentAddition,
   recordAgentRemoval,
   removeDeviceAgent,
@@ -40,12 +42,25 @@ import type { Context } from 'hono'
 
 const createSchema = z.object({
   teamId: z.string().trim().min(1).max(64).optional(),
-  // The custom agent is the owner's to set on the computer; it has no instances.
+  // The custom agent is the owner's to set, by its own route; it has no instances.
   provider: z.enum(LOCAL_AGENT_PROVIDERS).exclude(['custom']),
   label: z.string().trim().min(1).max(100).optional(),
   // A retry keeps the same id, so a lost response never creates a duplicate.
   instanceId: z.string().uuid().optional(),
 })
+
+// The host checks the program itself. A request over the tunnel is at most 16,384 characters.
+const customSchema = z
+  .object({
+    teamId: z.string().trim().min(1).max(64).optional(),
+    label: z.string().trim().min(1).max(100).optional(),
+    command: z.string().trim().min(1).max(4096),
+    args: z.array(z.string()).max(64).default([]),
+    env: z.record(z.string(), z.string()).default({}),
+  })
+  .refine(({ command, args, env }) => JSON.stringify({ command, args, env }).length <= 16_000, {
+    message: 'The program, arguments and environment are too long.',
+  })
 
 // An empty label gives the agent back its default name.
 const renameSchema = z.object({
@@ -59,6 +74,8 @@ export type DeviceAgentRouteDeps = {
   getPresence: ReturnType<typeof runtimePresenceStore>['get']
   createInstance: typeof createLocalAgentInstance
   removeInstance: typeof removeLocalAgentInstance
+  setCustomAgent: typeof setLocalCustomAgent
+  nameCustomAgent: typeof nameCustomAgent
   forgetAgent: typeof removeDeviceAgent
   renameAgent: typeof renameDeviceAgent
   recordAddition: typeof recordAgentAddition
@@ -74,6 +91,8 @@ export function createDeviceAgentRoutes(
     getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
     createInstance: createLocalAgentInstance,
     removeInstance: removeLocalAgentInstance,
+    setCustomAgent: setLocalCustomAgent,
+    nameCustomAgent,
     ...vaultTokenDeps,
     forgetAgent: removeDeviceAgent,
     renameAgent: renameDeviceAgent,
@@ -171,6 +190,27 @@ export function createDeviceAgentRoutes(
         ...instance,
         runtimeId: localRuntimeId({ userId: device.userId, deviceId, ...instance }),
       },
+      201,
+    )
+  })
+
+  // Runs a program of the owner's choosing on their computer, so no one else may, and only once
+  // they allowed it there. Nothing of the program is kept, logged or answered here.
+  routes.handle('agent.devices.agents.custom.put', zv('json', customSchema), async (c) => {
+    const { teamId, label, command, args, env } = c.req.valid('json')
+    const { target, presence } = await hostDevice(c, 'owner', teamId)
+
+    if (!presence.status?.customAgentRemote)
+      throw new AppError(
+        409,
+        'custom_agent_remote_disabled',
+        'Allow adding a Custom ACP from your other devices in Nuphos on this computer first.',
+      )
+    await deps.setCustomAgent(target, { command, args, env })
+    if (label) await deps.nameCustomAgent(target.userId, target.deviceId, label)
+
+    return c.json(
+      { provider: 'custom', runtimeId: localRuntimeId({ ...target, provider: 'custom' }) },
       201,
     )
   })

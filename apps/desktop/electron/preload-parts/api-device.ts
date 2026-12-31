@@ -35,6 +35,8 @@ export const deviceApi = {
   localRuntimeSetCustomAgent: (
     value: { command: string; args: string[]; env: Record<string, string> } | null,
   ) => ipcRenderer.invoke('localRuntime:setCustomAgent', value),
+  localRuntimeAllowRemoteCustomAgent: (allowed: boolean) =>
+    ipcRenderer.invoke('localRuntime:allowRemoteCustomAgent', allowed),
   localRuntimeCheckCustomProvider: (
     provider: 'claude-code' | 'codex' | 'opencode',
     value: { baseUrl: string; apiKey?: string; models: string[]; type?: 'azure' },

@@ -51,6 +51,12 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
 
       return key === id || key === 'claude-code'
     },
+    setCustomAgent: async (target, agent) => {
+      calls.push({ target, custom: agent })
+    },
+    nameCustomAgent: async (userId, deviceId, label) => {
+      calls.push({ named: [userId, deviceId, label] })
+    },
     recordAddition: () => Promise.resolve(),
     forgetAddition: () => Promise.resolve(),
     recordRemoval: async (userId, deviceId, removal) => {
@@ -90,6 +96,12 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
       body: JSON.stringify({ teamId: '69e989027ab63e8d6a0ffcb6', label }),
     })
 
+  const putCustom = (body: unknown) =>
+    server.request('/devices/box/agents/custom', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ teamId: '69e989027ab63e8d6a0ffcb6', ...(body as object) }),
+    })
   const tokens = (agent = '') =>
     server.request(`/devices/box/agents/vault-tokens?teamId=69e989027ab63e8d6a0ffcb6${agent}`)
   // Without an agent, the computer's own Claude Code.
@@ -103,7 +115,7 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
       },
     )
 
-  return { create, remove, rename, tokens, useToken, calls }
+  return { create, putCustom, remove, rename, tokens, useToken, calls }
 }
 
 test('create dispatches exact retry id and provider and returns a usable runtime id', async () => {
@@ -515,5 +527,67 @@ test('a computer that cannot add agents has no Vault token shared with its agent
 
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ vaults: [], tokens: [] })
+  expect(calls).toEqual([])
+})
+
+const program = { command: '/opt/agent', args: ['--acp'], env: { MY_KEY: 'secret-value' } }
+const allowingCustom: Partial<DeviceAgentRouteDeps> = {
+  getPresence: async () => ({
+    conn: 'c1',
+    seenAt: Date.now(),
+    status: { agents: {}, agentInstances: true, customAgentRemote: true },
+  }),
+}
+
+test('the owner adds a Custom ACP to a computer that allows it, and is told nothing of it', async () => {
+  const asked: unknown[] = []
+  const { putCustom, calls } = app({
+    ...allowingCustom,
+    requireAccess: async (...args) => {
+      asked.push(args.at(-1))
+
+      return device
+    },
+  })
+  const response = await putCustom({ ...program, label: 'My agent' })
+  const text = await response.text()
+
+  expect(response.status).toBe(201)
+  expect(JSON.parse(text)).toEqual({ provider: 'custom', runtimeId: 'local_owner_box_custom' })
+  expect(text).not.toContain('secret-value')
+  // Use of a shared computer is not enough: the program runs as its owner.
+  expect(asked).toEqual(['owner'])
+  expect(calls).toEqual([
+    { target: expect.objectContaining({ userId: 'owner', deviceId: 'box' }), custom: program },
+    { named: ['owner', 'box', 'My agent'] },
+  ])
+})
+
+test('a Custom ACP never reaches a computer whose owner has not allowed it there', async () => {
+  const { putCustom, calls } = app()
+
+  expect((await putCustom(program)).status).toBe(409)
+  expect(calls).toEqual([])
+})
+
+test('a Custom ACP never reaches a computer without owner access, nor in a malformed or long request', async () => {
+  const denied = app({
+    ...allowingCustom,
+    requireAccess: async () => {
+      throw Object.assign(new Error('Device not found'), { status: 404 })
+    },
+  })
+
+  expect((await denied.putCustom(program)).status).toBe(404)
+  expect(denied.calls).toEqual([])
+  const { putCustom, calls } = app(allowingCustom)
+
+  for (const bad of [
+    { command: ' ' },
+    { command: '/opt/agent', args: 'x' },
+    { command: '/opt/agent', env: { KEY: 1 } },
+    { command: '/opt/agent', args: ['x'.repeat(16_000)] },
+  ])
+    expect((await putCustom(bad)).status).toBe(400)
   expect(calls).toEqual([])
 })

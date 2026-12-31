@@ -94,6 +94,9 @@ const boundaries: Record<string, Record<string, unknown>> = {
       constructor(value: LocalRuntimeControllerDeps) {
         deps = value
       }
+      state() {
+        return { userId: 'u1' }
+      }
     },
   },
   './cua-stream.ts': { localToolStreams: () => ({}) },

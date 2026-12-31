@@ -168,6 +168,8 @@ export const localRuntimeStatusSchema = z.object({
     .object({ enabled: z.boolean(), stopDocker: z.boolean() })
     .optional()
     .catch(undefined),
+  /** Its owner lets it take a Custom ACP from their other devices (`method: 'setCustomAgent'`). */
+  customAgentRemote: z.boolean().optional().catch(undefined),
   /** Desktops this computer runs for conversations (a Box: its one X display; a Mac: its screen, :0), once per session using it. */
   desktops: z
     .array(
