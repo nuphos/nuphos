@@ -47,6 +47,7 @@ import {
   openCodeProjectConfig,
   openCodeRefusal,
   forgetOpenCodePrompt,
+  offerOpenCodeServers,
   openCodeTurnEvent,
   openCodeUnchosenModel,
 } from './opencode-session.mjs'
@@ -293,7 +294,7 @@ export const PROVIDERS = {
     boundTo: (session, opened, cwd) =>
       JSON.stringify([session?.NUPHOS_HIDDEN_SKILLS ?? '', opened, cwd]),
     // The rules that ask are written after the person's, so those are read first.
-    prepare: async (env, { runtimeEnv, session, mcpServers, servers, cwd, readConfig }) => {
+    prepare: async (env, { runtimeEnv, session, mcpServers, cwd, readConfig }) => {
       const theirs = await readConfig(
         env.NUPHOS_AGENT_EXECUTABLE || 'opencode',
         { ...env, OPENCODE_CONFIG_CONTENT: runtimeEnv.OPENCODE_CONFIG_CONTENT ?? '' },
@@ -301,7 +302,7 @@ export const PROVIDERS = {
       )
       if (!theirs) return env
       const hidden = session?.NUPHOS_HIDDEN_SKILLS
-      return { ...env, ...openCodePermissions(runtimeEnv, hidden, mcpServers, theirs, servers) }
+      return { ...env, ...openCodePermissions(runtimeEnv, hidden, mcpServers, theirs) }
     },
     // OpenCode keeps its login (auth.json) and its sessions in XDG_DATA_HOME/opencode,
     // and provider settings such as Bedrock's region in XDG_CONFIG_HOME/opencode. Only
@@ -317,11 +318,11 @@ export const PROVIDERS = {
     // Its `initialize` answer is kept, so only the session's own process starts: see
     // openCodeInitializeCache.
     cachedInitialize: true,
-    // OpenCode connects a session's MCP servers before it opens the session. 2.x connects the HTTP
-    // ones one at a time, so each one that never answers holds the session about 30 s more (its
-    // plugin, opencode-mcp-ask, starts the others together); 1.x is held about 60 s however many
-    // there are. See silentMcpServers.
+    // OpenCode 1.x connects a session's MCP servers before it opens the session, and those that
+    // never answer hold it about 60 s. On 2.x they would hold the first prompt. See
+    // silentMcpServers.
     probeMcp: true,
+    offerMcp: offerOpenCodeServers,
   },
   hermes: {
     name: 'Hermes Agent',
@@ -1639,7 +1640,6 @@ export function runShim({
         ? agentEnv(provider, context, runtimeEnv, opened)
         : undefined
     const cwd = message.params?.cwd
-    const servers = nuphosBridgeMcpServers(message.params?.mcpServers ?? [], runtimeEnv)
     const bound = `${env?.NUPHOS_SESSION_HOME ?? ''}\n${spec.boundTo?.(context?.env, opened, cwd) ?? ''}`
     if (env && (spawnEnv || bound !== boundHome)) {
       // The agent runs under the runtime's own env (a warmed one under the pool's), or
@@ -1652,7 +1652,6 @@ export function runShim({
             runtimeEnv,
             session: context?.env,
             mcpServers: opened.mcpServers,
-            servers,
             cwd,
             readConfig: readOpenCodeConfig,
           })
@@ -1673,7 +1672,7 @@ export function runShim({
     const params = {
       ...message.params,
       _meta: meta,
-      mcpServers: servers,
+      mcpServers: nuphosBridgeMcpServers(message.params?.mcpServers ?? [], runtimeEnv),
     }
     const problem = await nuphosToolsProblem(params.mcpServers)
     if (problem)
@@ -1697,7 +1696,9 @@ export function runShim({
       )
     }
     if (params.sessionId) opening.add(params.sessionId)
+    const withdrawMcp = spec.offerMcp?.(agentEnvironment, params.mcpServers)
     const finishOpen = async (reply) => {
+      withdrawMcp?.()
       // Opened again without each failed server in turn, which the instructions then name. Every
       // open drops one custom server, so there are at most as many as the session has.
       const dropped = []

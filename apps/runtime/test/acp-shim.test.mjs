@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -1152,32 +1152,129 @@ test('dsh opens the session once more without the MCP server that failed, and na
   )
 })
 
-test('OpenCode 2.x is told the session’s bridged MCP servers before it starts', async () => {
+test('OpenCode 2.x finds the session’s MCP servers in a file while it opens the session', async (t) => {
+  const silent = createServer(() => {})
+  await new Promise((resolve) => silent.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    silent.closeAllConnections()
+    silent.close()
+  })
+  const at = (name, url) => ({
+    type: 'http',
+    name,
+    url,
+    headers: [{ name: 'Authorization', value: 'Bearer token' }],
+  })
+  const connector = 'http://127.0.0.1:1/mcp-servers/1'
   const check = async ({ call }) => {
     await call('initialize', { protocolVersion: 1 })
-    const { seen } = (
-      await call('session/load', {
-        ...session('Be Nuphos.'),
-        sessionId: 's1',
-        mcpServers: [
-          {
-            type: 'http',
-            name: 'notes',
-            url: 'http://127.0.0.1:1/mcp',
-            headers: [{ name: 'Authorization', value: 'Bearer token' }],
-          },
-        ],
-      })
-    ).result
-    const [[, { servers }]] = JSON.parse(seen.env.OPENCODE_CONFIG_CONTENT).plugin
-    assert.equal(servers.notes.type, 'local')
-    assert.equal(servers.notes.command.at(-1), 'http://127.0.0.1:1/mcp')
-    assert.equal(servers.notes.environment.OPENAB_CREDENTIALS_DIR, '/credentials')
+    for (const method of ['session/load', 'session/load']) {
+      const { content, file, mode, servers } = (
+        await call(method, {
+          ...session('Be Nuphos.'),
+          sessionId: 's1',
+          mcpServers: [
+            at('notes', 'http://127.0.0.1:1/mcp'),
+            at('connector', connector),
+            // Without a bearer token it stays HTTP, so it is probed.
+            { ...at('silent', `http://127.0.0.1:${silent.address().port}/mcp`), headers: [] },
+          ],
+        })
+      ).result
+      assert.deepEqual(Object.keys(servers ?? {}), ['notes', 'connector'])
+      assert.equal(servers.notes.type, 'local')
+      assert.equal(servers.notes.command.at(-1), 'http://127.0.0.1:1/mcp')
+      assert.equal(servers.notes.environment.OPENAB_CREDENTIALS_DIR, '/credentials')
+      assert.equal(servers.connector.url, connector)
+      assert.doesNotMatch(content, /Bearer/)
+      if (process.platform !== 'win32') assert.equal(mode, 0o600)
+      await assert.rejects(stat(file), { code: 'ENOENT' })
+    }
   }
-  await withShim('opencode', check, undefined, undefined, {
+  const agent = `
+    const { readFileSync, statSync } = require('node:fs')
+    require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+      const { id, method } = JSON.parse(line)
+      if (id === undefined) return
+      const result = { protocolVersion: 1, agentCapabilities: {} }
+      if (method === 'session/load') {
+        result.content = process.env.OPENCODE_CONFIG_CONTENT
+        result.file = JSON.parse(result.content).plugin[0][1].servers
+        try {
+          result.mode = statSync(result.file).mode & 0o777
+          result.servers = JSON.parse(readFileSync(result.file, 'utf8'))
+        } catch {}
+      }
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n')
+    })
+  `
+  await withShim('opencode', check, agent, undefined, {
     runtimeEnv: { OPENAB_CREDENTIALS_DIR: '/credentials' },
     readOpenCodeConfig: async () => ({ asksByPlugin: true }),
+    mcpSilentMs: 300,
   })
+})
+
+test('the file with the MCP servers goes when OpenCode 2.x never finishes opening the session', async (t) => {
+  const shim = `
+    import { spawn } from 'node:child_process'
+    import { runShim } from ${JSON.stringify(new URL('../image/acp-shim.mjs', import.meta.url).href)}
+    const agent = \`
+      const { existsSync, writeFileSync } = require('node:fs')
+      require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+        const { id, method } = JSON.parse(line)
+        if (method === 'session/new') {
+          const file = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).plugin[0][1].servers
+          writeFileSync(process.env.SEEN, String(existsSync(file)))
+          if (process.env.CUT === 'agent') process.exit(3)
+        } else if (id !== undefined) {
+          const result = { protocolVersion: 1, agentCapabilities: {} }
+          process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\\\n')
+        }
+      }).on('close', () => process.exit(0))\`
+    runShim({
+      provider: 'opencode',
+      input: process.stdin,
+      output: process.stdout,
+      runtimeEnv: { HOME: process.env.HOME, PATH: process.env.PATH },
+      spawnAgent: (command, env, handoff, cwd) =>
+        spawn(process.execPath, ['-e', agent], {
+          cwd,
+          env: { ...env, SEEN: process.env.SEEN, CUT: process.env.CUT },
+          stdio: ['pipe', 'pipe', 'pipe', ...(handoff ? ['pipe'] : [])],
+        }),
+      readOpenCodeConfig: async () => ({ asksByPlugin: true }),
+      log: () => {},
+    })
+  `
+  for (const cut of ['agent', 'client']) {
+    const dir = await mkdtemp(join(tmpdir(), 'nuphos-open-cut-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const temp = join(dir, 'tmp')
+    fs.mkdirSync(temp)
+    const seen = join(dir, 'seen')
+    const child = spawn(process.execPath, ['--input-type=module', '-e', shim], {
+      env: { ...process.env, HOME: dir, TMPDIR: temp, TEMP: temp, TMP: temp, SEEN: seen, CUT: cut },
+      stdio: ['pipe', 'ignore', 'inherit'],
+    })
+    t.after(() => child.kill())
+    const ended = new Promise((resolve) => child.once('exit', resolve))
+    const send = (id, method, params) =>
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+    const notes = { type: 'http', name: 'notes', url: 'http://127.0.0.1:1/mcp', headers: [] }
+    send(1, 'initialize', { protocolVersion: 1 })
+    send(2, 'session/new', { ...session('Be Nuphos.'), cwd: dir, mcpServers: [notes] })
+    for (let i = 0; i < 500 && !fs.existsSync(seen); i++)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    if (cut === 'client') child.stdin.end()
+    await ended
+    assert.equal(await readFile(seen, 'utf8'), 'true', cut)
+    assert.deepEqual(
+      fs.readdirSync(temp).filter((name) => name.startsWith('nuphos-mcp-')),
+      [],
+      cut,
+    )
+  }
 })
 
 // A proxy moves the probe to node:http; a server on this computer is still reached directly.
