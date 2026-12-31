@@ -1,5 +1,6 @@
 // #7289: the runtime menu runs each runtime on one line by the share left in its tightest window,
 // ends the list with the used-up ones in their own group. Picking one moves its check and no row.
+// #9373: Antigravity meters two model families apart, so it goes by the one with the most left.
 import { computerWithUsage } from '../channel-helpers.ts'
 import { artifacts } from '../processes.ts'
 import { checkFit } from '../runtime-menu-fit.ts'
@@ -109,27 +110,34 @@ type Row = { name: string; text: string; height: number; checked: boolean }
 const indexOf = (rows: Row[], name: RegExp) => rows.findIndex((row) => name.test(row.text))
 const textOf = (rows: Row[], name: RegExp) => rows[indexOf(rows, name)]?.text ?? ''
 
-/** Left in each row's tightest window: DeepSeek Harness 75%, Grok Build 55%, Claude Code 18%. */
+/** Left in each row's tightest window: Antigravity's Gemini 85% (its Claude & GPT is used up),
+ *  DeepSeek Harness 75%, Grok Build 55%, Claude Code 18%. */
 function checkOrder(rows: Row[]) {
   const at = (name: RegExp) => indexOf(rows, name)
 
   check(
     'the runtimes run by the share left in their tightest window',
-    at(/Week.*75%/u) === 0 && at(/^Grok/u) === 1 && at(/^Claude Code/u) === 2,
+    at(/^Antigravity/u) === 0 &&
+      at(/Week.*75%/u) === 1 &&
+      at(/^Grok/u) === 2 &&
+      at(/^Claude Code/u) === 3,
     rows,
   )
-  const first = rows[0]?.text ?? ''
+  const antigravity = textOf(rows, /^Antigravity/u)
+  const harness = textOf(rows, /Week.*75%/u)
   const claudeCode = textOf(rows, /^Claude Code/u)
 
   check(
     'each row shows its tightest window only',
-    /Week.*75%/u.test(first) &&
-      !/Roll|90%/u.test(first) &&
+    /Week Gemini.*85%/u.test(antigravity) &&
+      !/5h|87%|Claude/u.test(antigravity) &&
+      harness !== '' &&
+      !/Roll|90%/u.test(harness) &&
       /Week.*18%/u.test(claudeCode) &&
       !/5h|100%/u.test(claudeCode),
     rows,
   )
-  const runtimes = rows.filter((row) => /%|^Codex|^Antigravity/u.test(row.text))
+  const runtimes = rows.filter((row) => /%|^Codex/u.test(row.text))
 
   check(
     'each runtime takes one line',
@@ -149,30 +157,25 @@ async function checkShares(submenu: Locator) {
 
   check(
     'the shares line up on the right, with no gauge',
-    drawn.gauges === 0 && drawn.right.length === 3 && new Set(drawn.right).size === 1,
+    drawn.gauges === 0 && drawn.right.length === 4 && new Set(drawn.right).size === 1,
     drawn,
   )
 }
 
-/** Codex and Antigravity, used up, end the list in one group with their resets. */
+/** Codex, used up, ends the list in its own group with its reset. */
 async function checkUsedUp(submenu: Locator, rows: Row[], modelLabel: string, when: string) {
   const usedUp = await usedUpGroup(submenu)
   const at = (name: RegExp) => indexOf(rows, name)
   const listedLast = Math.max(at(/Week.*75%/u), at(/^Grok/u), at(/^Claude Code/u))
 
   check(
-    'Codex and Antigravity, used up, end the same list in one group',
-    usedUp.label === 'Out of quota' &&
-      usedUp.rows.length === 2 &&
-      at(/^Codex/u) > listedLast &&
-      at(/^Antigravity/u) > listedLast,
+    'Codex, the only one used up, ends the same list in its own group',
+    usedUp.label === 'Out of quota' && usedUp.rows.length === 1 && at(/^Codex/u) > listedLast,
     { usedUp, rows },
   )
   check(
-    'the group holds Codex and Antigravity, each with its reset only',
-    ['Codex', 'Antigravity'].every((name) =>
-      usedUp.rows.some((text) => new RegExp(`^${name}${RESET}`, 'u').test(text)),
-    ),
+    'the group holds Codex with its reset only',
+    usedUp.rows.every((text) => new RegExp(`^Codex${RESET}`, 'u').test(text)),
     usedUp.rows,
   )
   await checkFit(submenu, when)
