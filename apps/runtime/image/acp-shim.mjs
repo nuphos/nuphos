@@ -783,9 +783,8 @@ export function runShim({
   const spec = PROVIDERS[provider]
   if (!spec) throw new Error(`Unknown ACP provider: ${String(provider)}`)
   // Each session's randomized `nuphos-*` names, so a later open keeps an earlier one's:
-  // the map from a session id (or an open's provisional key, until the agent names the
-  // session) to that session's alias map. Cleared when the agent process restarts, and
-  // a failed open commits nothing.
+  // the map from a session id to that session's alias map. Cleared when the agent
+  // process restarts, and a failed open commits nothing.
   const mcpAliases = new Map()
   const initializeCache =
     spec.cachedInitialize && platform !== 'win32'
@@ -1519,11 +1518,10 @@ export function runShim({
           message: `The Nuphos tools could not start: ${problem}. If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
         },
       })
-    // A loaded session knows its key; a new one gets a provisional key, bound to the
-    // id the agent gives it in `finishOpen`, so two new sessions cannot share a map.
-    const aliasKey = message.params?.sessionId ?? {}
-    // An open renames the servers `spec.mcpAliases` matches, under one new suffix,
-    // and the map lands in `finishOpen` only if the open succeeds.
+    // An open renames the servers `spec.mcpAliases` matches, under one new suffix;
+    // the map stays local until `finishOpen` receives a successful reply, so a failed
+    // reopen leaves the session's working map untouched.
+    let sessionAliases
     if (spec.mcpAliases) {
       const { renamed, aliases } = assignMcpServerAliases(
         params.mcpServers,
@@ -1531,7 +1529,7 @@ export function runShim({
         spec.mcpAliases.recordAll,
       )
       params.mcpServers = renamed
-      mcpAliases.set(aliasKey, aliases)
+      sessionAliases = aliases
     }
     if (params.sessionId) opening.add(params.sessionId)
     const finishOpen = async (reply) => {
@@ -1546,23 +1544,14 @@ export function runShim({
       }
       if (dropped.length) text = mcpServerNotice(text, dropped)
       opening.delete(params.sessionId)
-      // A failed open commits nothing: the map the open staged is dropped, and a
-      // session's map from before keeps answering.
-      if (reply.error) {
-        mcpAliases.delete(aliasKey)
-        return reply
-      }
+      // A failed open commits nothing: a session's map from before keeps answering.
+      if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
-      // The open's provisional key takes the session's own, replacing any map that
-      // session had: it opened again, with these servers or none.
-      if (spec.mcpAliases) {
-        const staged = mcpAliases.get(aliasKey)
-        mcpAliases.delete(aliasKey)
-        if (sessionId) {
-          mcpAliases.delete(sessionId)
-          if (staged?.size) mcpAliases.set(sessionId, staged)
-        }
+      // Replace any map that session had: it opened again, with these servers or none.
+      if (spec.mcpAliases && sessionId) {
+        mcpAliases.delete(sessionId)
+        if (sessionAliases?.size) mcpAliases.set(sessionId, sessionAliases)
       }
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
       // A new session's first prompt can come before the agent reports it is connecting.
