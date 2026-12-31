@@ -919,6 +919,8 @@ export function runShim({
   // A prompt's turn can end before its answer reaches the client, and a wakeup can
   // start in between; until the answer, the session's later updates wait here.
   const held = new Map()
+  // The names given to `autonomousTurns` prompts, until each one's turn ends.
+  const promptIds = new Set()
   const queued = new Map()
   // Grok's background commands, by task: shown as the running terminal of the
   // tool that started them until the task itself reports how it ended.
@@ -1518,7 +1520,14 @@ export function runShim({
         write(message)
         return write(sessionState(sessionId, 'idle'))
       }
-      if (kind === 'turn_completed' && prompting(sessionId)) held.set(sessionId, [])
+      // Only the prompt's own turn: one the agent started itself can end while the
+      // prompt waits behind it, and holding then would keep back the whole answer.
+      if (
+        kind === 'turn_completed' &&
+        promptIds.delete(message.params.update.prompt_id) &&
+        prompting(sessionId)
+      )
+        held.set(sessionId, [])
       // Output no prompt asked for opens a turn the agent started on its own: a
       // wakeup's reminder, its first thought or text, or a new tool. A tool update
       // alone is a background command reporting, not a turn.
@@ -2061,17 +2070,15 @@ export function runShim({
       text,
       used: contextUsed.get(sessionId),
     })
-    send(
-      text
-        ? {
-            ...message,
-            params: {
-              ...message.params,
-              prompt: [instructionsBlock(text), ...message.params.prompt],
-            },
-          }
-        : message,
-    )
+    const params = text
+      ? { ...message.params, prompt: [instructionsBlock(text), ...message.params.prompt] }
+      : { ...message.params }
+    if (spec.autonomousTurns) {
+      const promptId = `nuphos-${randomBytes(8).toString('hex')}`
+      promptIds.add(promptId)
+      params._meta = { ...params._meta, promptId }
+    }
+    send({ ...message, params })
   }
 
   // A prompt the agent has said nothing about for `stallLogMs`: what it was last doing.

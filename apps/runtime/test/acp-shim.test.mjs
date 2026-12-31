@@ -1664,7 +1664,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   if (m.method === 'session/prompt') {
     update('user_message_chunk', text)
     update('agent_message_chunk', text)
-    update('turn_completed', { prompt_id: 'p1' })
+    update('turn_completed', { prompt_id: m.params._meta?.promptId })
     // As Grok does: the wakeup starts before the prompt's answer is written.
     update('user_message_chunk', text)
     update('agent_message_chunk', { content: { type: 'text', text: 'hi' } })
@@ -1695,6 +1695,53 @@ test('a turn grok starts on its own ends with the marker the backend reads', asy
       assert.deepEqual(order, ['active', 'idle', 'answer', 'active', 'hi', 'idle'])
     },
     GROK_TURNS,
+  )
+})
+
+// Grok queues a prompt behind a turn it started itself (a background task
+// finishing), so that turn's `turn_completed` arrives while the prompt waits.
+const GROK_QUEUED_PROMPT = `
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+const update = (sessionUpdate, extra = {}) =>
+  send({ jsonrpc: '2.0', method: sessionUpdate === 'turn_completed' ? '_x.ai/session/update' : 'session/update',
+    params: { sessionId: 's1', update: { sessionUpdate, ...extra } } })
+let prompt
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === 'session/prompt') {
+    prompt = m
+    update('turn_completed', { prompt_id: 'task-completed-1' })
+    send({ jsonrpc: '2.0', id: 'ask', method: 'session/request_permission', params: {
+      sessionId: 's1', toolCall: { toolCallId: 't1' }, options: [] } })
+  } else if (m.id === 'ask') {
+    update('turn_completed', { prompt_id: prompt.params._meta?.promptId })
+    send({ jsonrpc: '2.0', id: prompt.id, result: { stopReason: 'end_turn' } })
+  } else if (m.id !== undefined) {
+    send({ jsonrpc: '2.0', id: m.id, result: m.method === 'session/new' ? { sessionId: 's1', configOptions: [] } : {} })
+  }
+})
+`
+
+test('another grok turn ending does not hold back the prompt that is waiting', async () => {
+  await withShim(
+    'grok',
+    async ({ call, input, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const answer = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+      await new Promise((resolve) => setTimeout(resolve, 500))
+
+      const ask = outputs.find((m) => m.method === 'session/request_permission')
+      assert.ok(ask, 'the permission request never reached the client')
+      input.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: ask.id, result: { outcome: { outcome: 'cancelled' } } })}\n`,
+      )
+      assert.equal((await answer).result.stopReason, 'end_turn')
+    },
+    GROK_QUEUED_PROMPT,
   )
 })
 
