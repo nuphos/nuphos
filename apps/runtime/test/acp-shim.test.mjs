@@ -4219,13 +4219,26 @@ test('an empty model list does not count as the chosen model being gone', async 
   })
 })
 
-test('a chosen model listed again still needs a pick before the prompt runs on it', async () => {
+test('a chosen model listed again is set back before the next prompt, with no new pick', async () => {
   // Resumed while the list is still loading, so prompts reach the agent and can change it.
-  await resumedWith('late/model', goneModelAgent({ offered: [] }), async (at) => {
-    await at.say('list ds/flash,late/model')
-    assert.match((await at.say('hi')).error.message, /late\/model is not available/)
-    await at.pick('model', 'late/model')
-    assert.equal((await at.say('hi')).result.ranOn, 'late/model')
+  await resumedWith('late/model', goneModelAgent({ offered: [] }), async ({ say }) => {
+    await say('list ds/flash')
+    assert.match((await say('hi')).error.message, /late\/model is not available/)
+  })
+  await resumedWith('late/model', goneModelAgent({ offered: [] }), async ({ say }) => {
+    await say('list ds/flash,late/model')
+    assert.equal((await say('hi')).result.ranOn, 'late/model')
+  })
+})
+
+test('a returned model the agent will not switch to keeps the prompt refused', async () => {
+  const stubborn = goneModelAgent({ offered: [] }).replace(
+    '!offered.includes(m.params.value)',
+    'true',
+  )
+  await resumedWith('late/model', stubborn, async ({ say }) => {
+    await say('list ds/flash,late/model')
+    assert.match((await say('hi')).error.message, /late\/model is not available/)
   })
 })
 
@@ -4258,10 +4271,10 @@ test('OpenCode keeps refusing a gone model after the folder’s settings are all
   )
 })
 
-test('a refused pick of the gone model releases it, as the backend drops that pick', async () => {
+test('a refused pick of the gone model keeps it held', async () => {
   await resumedWith('gone/model', goneModelAgent(), async ({ say, pick }) => {
     assert.ok((await pick('model', 'gone/model')).error)
-    assert.equal((await say('hi')).result.ranOn, 'ds/flash')
+    assert.match((await say('hi')).error.message, /gone\/model is not available/)
   })
 })
 
