@@ -45,9 +45,12 @@ that step, and the turn waits for your answer.
 request the runtime raises is approved automatically. If the runtime offers no
 way to allow an action, it is denied instead.
 
-- **One conversation at a time.** The switch never carries into another
-  conversation, except that the tasks under a Bot follow it: switching a Bot
+- **One conversation at a time.** The switch does not change your other
+  conversations, except that the tasks under a Bot follow it: switching a Bot
   switches every task under it at once.
+- **New tasks start in the mode you picked last.** Until you pick one, that is
+  Full Access. On Desktop, switching a standalone task counts as a pick;
+  switching a Bot does not. A fork of your own task keeps that task's mode.
 - **It is kept per person.** A conversation runs in its owner's mode, whoever
   sends the message. In a Discord thread, any other linked team member can switch
   on Full Access for their own turns with `/nuphos full-access`, and their turns

@@ -4,7 +4,7 @@ import { boardPageHtml } from '@/lib/dashboards/board-conversion-page'
 import { headCode, panelExecutionPrincipal } from '@/lib/dashboards/exec/params'
 import { nextScheduledRefresh } from '@/lib/dashboards/refresh-cadence'
 
-import type { DashboardPanel, DashboardPanelSnapshot, NuphosDashboard } from '@/models'
+import type { DashboardPanel, DashboardPanelSnapshot, HomeLayout, NuphosDashboard } from '@/models'
 import type { Board, BoardRunner } from '@/models/boards'
 
 // The last N UTC days including today, or a calendar month, as `presetWindow`
@@ -50,6 +50,42 @@ export function orderedPanels(dashboard: NuphosDashboard, panels: DashboardPanel
   const at = (panel: DashboardPanel) => place.get(panel._id.toHexString()) ?? place.size
 
   return [...panels].sort((a, b) => at(a) - at(b))
+}
+
+// The most runner cards a home layout can hold.
+const MAX_RUNNER_PINS = 50
+
+/**
+ * A home layout with its pins of this Dashboard's panels turned into pins of the
+ * runners they became, each card in the same place. `runnerOf` maps panel ids to
+ * runner ids. Null when the layout pins none of them.
+ */
+export function withRunnerPins(
+  layout: HomeLayout,
+  boardId: string,
+  runnerOf: Map<string, string>,
+): HomeLayout | null {
+  const runners = layout.runners ?? []
+  const moved = layout.panels
+    .filter((pin) => pin.dashboardId === boardId && runnerOf.has(pin.panelId))
+    .slice(0, MAX_RUNNER_PINS - runners.length)
+
+  if (!moved.length) return null
+  const cell = new Map(
+    moved.map((pin) => [
+      `panel:${boardId}/${pin.panelId}`,
+      `runner:${boardId}/${runnerOf.get(pin.panelId)!}`,
+    ]),
+  )
+
+  return {
+    ...layout,
+    panels: layout.panels.filter((pin) => !moved.includes(pin)),
+    runners: [...runners, ...moved.map((pin) => ({ boardId, itemId: runnerOf.get(pin.panelId)! }))],
+    ...(layout.grid
+      ? { grid: layout.grid.map((at) => ({ ...at, i: cell.get(at.i) ?? at.i })) }
+      : {}),
+  }
 }
 
 /**

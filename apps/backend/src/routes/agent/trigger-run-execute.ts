@@ -204,6 +204,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
       locale,
       endpoint: chatRuntime.endpoint,
       onRunHandoff: attachFrameSink,
+      ...(params.onPromptLost ? { onPromptLost: params.onPromptLost } : {}),
       onTurnUsage: (report) => {
         recordRuntimeTurnUsage({
           sessionId,

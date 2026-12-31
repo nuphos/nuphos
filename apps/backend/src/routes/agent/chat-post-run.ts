@@ -34,6 +34,7 @@ import type { RequestedAccess } from './credential-requested'
 import type { AgentRunFrameSink } from './run-registry'
 import type { AgentChatBody, AgentRun, InternalChatCtx } from './types'
 import type { AgentCredentialAccess } from '@/lib/agent/db'
+import type { LostPrompt } from '@/lib/agent/lost-turn'
 import type { PendingUserMessage } from '@/lib/agent/pending-messages'
 import type { SpanLike } from '@/lib/agent/tracing'
 import type { ConversationChatRuntime } from '@/lib/claude-code-preview/agent-chat-runtime'
@@ -203,6 +204,7 @@ export function launchAcceptedChatTurn(args: {
           },
           { $set: { workspace: { kind: 'folder', path: body.workspace.path, runtimeId } } },
         )
+      const lost: LostPrompt[] = []
       const outcome = await runClaudeCodePreviewChatTurn({
         run,
         sessionId,
@@ -216,6 +218,7 @@ export function launchAcceptedChatTurn(args: {
         firstMessage: args.firstMessage,
         locale: args.locale,
         endpoint: chatRuntime.endpoint,
+        onPromptLost: (prompt) => lost.push(prompt),
         onRunHandoff: (next) => {
           if (slackDelivery) attachFrameSink(next, slackDelivery.frameSink)
           if (discordSink) attachFrameSink(next, discordSink.frameSink)
@@ -256,7 +259,7 @@ export function launchAcceptedChatTurn(args: {
 
       // Not awaited: it waits for the computer to come back, which may be never.
       if (outcome?.startsWith('connection-lost'))
-        void noteLostTurn({ userId: run.userId, teamId, targetSessionId: sessionId })
+        void noteLostTurn({ userId: run.userId, teamId, targetSessionId: sessionId, lost: lost[0] })
       chatSpan.end()
     } catch (err) {
       pumpError = err

@@ -120,7 +120,7 @@ enum Whisper {
     static func checkAccess(token: String, teamId: String) async throws {
         var request = apiRequest(token: token, teamId: teamId, path: "voice-transcriptions/access")
         request.timeoutInterval = 5
-        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return }
+        guard let (data, _) = try? await TeamTextTransport.data(for: request) else { return }
         if let refusal = refusal(data) { throw refusal }
     }
 

@@ -13,8 +13,10 @@ import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { describeDevices, pickDevice } from '@/lib/agent/tools-skilled/local-tools'
 import { toolError } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
+import { teamCapabilities } from '@/lib/team-encryption'
 import { assertConversationSendable } from '@/routes/agent/team-scope'
 
+import { TOOL_PRESENTATION_FRAME } from '../preview-tool-presentation'
 import { publishPreviewFrame } from '../run-frame-bridge'
 
 import { approveAppForComputerUse } from './local-cua-approval'
@@ -223,14 +225,16 @@ export function createDeviceToolHandler(
 
     const toolCallId = `nuphos-${randomUUID()}`
     const requestedAt = new Date()
+    const { plaintextTurns } = await teamCapabilities(ctx.teamId)
 
+    // An end-to-end encrypted team shows the runtime's own call instead, which its computer sealed.
     await deps
-      .publish(ctx, {
-        type: 'tool-input-available',
-        toolCallId,
-        toolName: tool.name,
-        input: args,
-      })
+      .publish(
+        ctx,
+        plaintextTurns
+          ? { type: 'tool-input-available', toolCallId, toolName: tool.name, input: args }
+          : { type: TOOL_PRESENTATION_FRAME, owner: 'runtime', toolName: tool.name },
+      )
       .catch(() => {})
     const intent = {
       operationId: toolCallId,
@@ -264,6 +268,7 @@ export function createDeviceToolHandler(
           : tool.unsupported,
       )
 
+    if (!plaintextTurns) return final
     await deps
       .publish(
         ctx,

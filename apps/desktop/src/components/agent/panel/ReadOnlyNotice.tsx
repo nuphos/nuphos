@@ -251,7 +251,9 @@ export function AgentStatusBanner({
             {/* A long reason wraps and the tab grows upward, never under the input. */}
             <div className="relative flex min-h-8 min-w-0 items-center gap-2 px-3 py-1 text-[12.5px] leading-snug text-secondary">
               <Icon aria-hidden className={clsx('h-3.5 w-3.5 shrink-0', variant.icon)} />
-              <span className="min-w-0 flex-1">{text}</span>
+              <span className="max-h-32 min-w-0 flex-1 overflow-y-auto whitespace-pre-line break-words">
+                {text}
+              </span>
               {credit && <CreditMeter credit={credit} />}
               {action && (
                 <Button

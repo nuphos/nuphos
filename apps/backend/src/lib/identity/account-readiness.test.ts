@@ -436,6 +436,12 @@ test('GET ai-consent answers for the notice the client shows', async () => {
   await saveAIConsent(String(USER), { version: '2026-11-23', accepted: true })
   expect(await read('2026-11-23')).toEqual({ version: '2026-11-23', accepted: true })
   expect(await read()).toEqual({ version: '2026-09-28', accepted: true })
+  await saveAIConsent(String(USER), { version: '2026-09-28', accepted: false })
+  expect(await read('2026-11-23')).toEqual({
+    version: '2026-11-23',
+    accepted: false,
+    declined: true,
+  })
 })
 
 test('the account routes read or write their own record', async () => {
