@@ -1,12 +1,23 @@
 import { turnFullAccess } from '@/lib/agent/auto-mode/store'
-import { buildTurnRulesMessage } from '@/routes/agent/chat-system-messages'
+import { buildApprovalRules } from '@/routes/agent/chat-system-messages'
 
-import type { PreviewPromptArgs } from './preview-prompt'
+type TurnMode = {
+  sessionId?: string
+  /** The conversation's owner. */
+  userId?: string
+  /** Who sent this turn, when not the owner. */
+  actorUserId?: string
+}
 
-/** The turn rules for the mode this turn runs in; a failed lookup keeps asking for approval. */
-export async function previewTurnRules(args: PreviewPromptArgs): Promise<string> {
-  const owner = args.conversationOwnerUserId ?? args.userId
-  const fullAccess = await turnFullAccess(args.sessionId, owner, args.userId).catch(() => false)
+/**
+ * The approval rules of the mode this turn runs in. They lead the turn: a running agent reads its
+ * system prompt only once, and the mode can change between turns. A failed lookup keeps asking.
+ */
+export async function previewTurnRules(mode: TurnMode): Promise<string | undefined> {
+  const { sessionId, userId, actorUserId = userId } = mode
 
-  return buildTurnRulesMessage(fullAccess)
+  if (!sessionId || !userId || !actorUserId) return undefined
+  const fullAccess = await turnFullAccess(sessionId, userId, actorUserId).catch(() => false)
+
+  return buildApprovalRules(fullAccess)
 }

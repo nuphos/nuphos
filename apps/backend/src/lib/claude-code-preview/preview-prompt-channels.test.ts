@@ -7,6 +7,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { OWNER_QUESTION_LINE } from '@/lib/agent/db/channel-notes'
+import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 import { useDb } from '@/lib/test/doubles/db'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
@@ -15,10 +16,16 @@ import type * as dbActual from '@/lib/db'
 let memory = portabilityDb()
 
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
+let fullAccessSender: string | undefined
+
+useAutoModeStore({
+  turnFullAccess: (_sessionId, _owner, sender) => Promise.resolve(sender === fullAccessSender),
+})
 beforeEach(() => {
   memory = portabilityDb()
 })
 
+const { turnContextFor } = await import('./bot-skills-note')
 const { buildPreviewSystemPrompt, withPageContext } = await import('./preview-prompt')
 
 const TEAM = new ObjectId().toHexString()
@@ -164,4 +171,23 @@ test('the turn lead never asks for a channel post first', async () => {
   )
 
   expect(await lead('bot')).not.toContain('first tool call')
+})
+
+test("each turn of a session carries the approval rules of that turn's mode", async () => {
+  const turn = {
+    sessionId: 'conv',
+    teamId: '',
+    userId: 'owner',
+    endpoint: { provider: 'codex' as const },
+  }
+
+  fullAccessSender = undefined
+  expect(await turnContextFor(turn, 'sender')).toContain('category `approval`')
+  fullAccessSender = 'sender'
+  const full = await turnContextFor(turn, 'sender')
+
+  expect(full).toContain('This turn runs in Full Access')
+  expect(full).not.toContain('category `approval`')
+  fullAccessSender = undefined
+  expect(await turnContextFor(turn, 'sender')).toContain('category `approval`')
 })

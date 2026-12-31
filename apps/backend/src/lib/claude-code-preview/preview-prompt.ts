@@ -26,6 +26,7 @@ import {
   buildDiagramMessage,
   buildKubeContextMessage,
   buildNuphosLinksMessage,
+  buildTurnRulesMessage,
 } from '@/routes/agent/chat-system-messages'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import {
@@ -220,24 +221,23 @@ function forProvider(provider: OpenAbProvider = 'claude-code', text: string | nu
 }
 
 /**
- * Where the person is as they send this turn: the page, the diagram and the kubeconfig context
- * of their tab, the channels the agent is in, and what the Task still waits on. It changes from turn to turn, so it leads the
- * turn instead of sitting in the system prompt, which a running agent reloads for when it changes
- * (#4087).
+ * What can change from turn to turn leads the turn, not the system prompt (#4087): the mode's
+ * approval rules, the page, diagram and kubeconfig of the sender's tab, the agent's channels, and
+ * what the Task still waits on.
  */
 export async function withPageContext(
   turnContext: string | undefined,
-  args: {
+  args: Parameters<typeof previewTurnRules>[0] & {
     provider?: OpenAbProvider
     kubeContext?: string
     diagramId?: string
     currentUrl?: string | null
-    sessionId?: string
     teamId?: string | null
   },
 ): Promise<string | undefined> {
   const lead = [
     turnContext,
+    await previewTurnRules(args),
     buildKubeContextMessage(args.kubeContext),
     forProvider(args.provider, buildDiagramMessage(args.diagramId, { nativeClaudeSkills: true })),
     await urlContextSection(args.currentUrl),
@@ -254,7 +254,7 @@ export async function withPageContext(
 export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise<string> {
   // No memory tools or rename_conversation in an encrypted team (#7147); none for memory if off (#7802).
   const team = teamCapabilities(args.teamId)
-  const [base, cloudAccess, instructions, where, taskName, channels, rules] = await Promise.all([
+  const [base, cloudAccess, instructions, where, taskName, channels] = await Promise.all([
     team.then(({ memory }) => getSystemPrompt(args.locale, { memory })),
     credentialAndPermissionWallSections(args).catch(() => ({
       credentials: '',
@@ -267,8 +267,8 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
       .then(({ serverTitles }) => (serverTitles ? taskNameSection(args.sessionId) : null))
       .catch(() => null),
     channelsSection(args.sessionId).catch(() => null),
-    previewTurnRules(args),
   ])
+
   const nativeText = (text: string | null) => forProvider(args.provider, text)
 
   return [
@@ -286,7 +286,7 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
     cloudAccess.cloudGuidance,
     nativeText(cloudAccess.permissionWall),
     TOOL_MEMORY_BUDGET_NOTE,
-    rules,
+    buildTurnRulesMessage(),
     nativeText(DASHBOARDS_RUNTIME_NOTE),
     BACKGROUND_MONITOR_NOTE,
     taskName,

@@ -52,13 +52,15 @@ const APPROVAL_RULES = [
 const FULL_ACCESS_RULES = [
   '## Full Access',
   '',
-  'This conversation has Full Access: no change needs approval. Do not ask for permission in chat or as a card, even where a skill says to wait for approval. Still ask when you need a preference or missing information.',
+  'This turn runs in Full Access: no change needs approval, whatever an earlier turn was told. Do not ask for permission in chat or as a card, even where a skill says to wait for approval. Still ask when you need a preference or missing information.',
 ]
 
-export function buildTurnRulesMessage(fullAccess = false): string {
+export function buildApprovalRules(fullAccess: boolean): string {
+  return (fullAccess ? FULL_ACCESS_RULES : APPROVAL_RULES).join('\n')
+}
+
+export function buildTurnRulesMessage(): string {
   return [
-    ...(fullAccess ? FULL_ACCESS_RULES : APPROVAL_RULES),
-    '',
     '## Response language',
     '',
     "Each turn's prompt names the user's language in a `Response language:` line, inferred from the messages people typed in this conversation or, for a sub-agent thread, in the nearest conversation above it.",
