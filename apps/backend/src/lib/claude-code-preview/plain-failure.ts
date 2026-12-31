@@ -5,7 +5,7 @@ import { runtimeProductStateMessage, turnFailureCause } from './openab-acp-error
 export const CONTEXT_TOO_LONG_MESSAGE =
   'This conversation is too long for the model. Start a new Task, or switch to a model with a larger context.'
 export const HISTORY_STARTED_OVER_MESSAGE =
-  'This conversation grew too long for the model. Your next message continues from its recent history.'
+  'This conversation grew too long for the model. Your next message continues from its recent history. If this happens again, send a shorter message or switch to a model with a larger context.'
 export const MODEL_UNAVAILABLE_MESSAGE =
   "This model isn't available through the agent's current API endpoint or key. Pick another model, or check the endpoint's model list."
 export const PROVIDER_UNREACHABLE_MESSAGE =
