@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { LocalRuntimeController } from './controller.ts'
+import { watchRefreshTargets } from './cli-host-session.ts'
 import { withHostProvider } from './host-provider.ts'
 import { writeOwnAgents } from './own-agents.ts'
 
@@ -603,8 +604,13 @@ test('saving or removing a key restarts the running agent with what it uses now'
   const host = withHostProvider(
     { ANTHROPIC_API_KEY: 'host-key' },
     {
+      // As the CLI answers: signed in once a key is in its settings.
       probeCli: (provider) =>
-        Promise.resolve({ installed: true, path: `/bin/${provider}`, loggedIn: false }),
+        Promise.resolve({
+          installed: true,
+          path: `/bin/${provider}`,
+          loggedIn: provider === 'claude-code' && existsSync(settings),
+        }),
       prepareAgentHome: (provider, userDir) => path.join(userDir, `${provider}-home`),
       createProcess: () => ({
         start: (options) => {
@@ -624,7 +630,8 @@ test('saving or removing a key restarts the running agent with what it uses now'
   await controller.setUser('alice')
   assert.deepEqual([...starts].sort(), ['claude-code:host-key', 'codex:own'])
 
-  // A sign-in's commit after a key is saved, then the check after it is removed.
+  // A sign-in commits after a key is saved. Removing it sends nothing, so the periodic check
+  // of `nuphos agent` is what finds it.
   writeFileSync(settings, '{"env":{"ANTHROPIC_API_KEY":"own-key"}}')
   await controller.refresh(false, ['claude-code'], true)
   assert.deepEqual(starts.slice(2), ['claude-code:own'])
@@ -632,7 +639,11 @@ test('saving or removing a key restarts the running agent with what it uses now'
   assert.equal(starts.length, 3)
 
   rmSync(settings)
-  await controller.refresh(false)
+  const { providers } = watchRefreshTargets(controller.state(), {
+    ANTHROPIC_API_KEY: 'host-key',
+  })
+
+  await controller.refresh(false, providers)
   assert.deepEqual(starts.slice(3), ['claude-code:host-key'])
   await controller.shutdown()
 })
