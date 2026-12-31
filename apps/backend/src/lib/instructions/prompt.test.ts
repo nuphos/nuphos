@@ -50,6 +50,7 @@ useAgentDb({
           avatar: '07-ada',
           instructions: 'Ship on Fridays.',
         },
+        'child-session': { sessionId, title: 'Fix the build', parentSessionId: 'bot-session' },
         'task-session': {
           sessionId,
           title: 'Fix the build',
@@ -184,6 +185,13 @@ describe('Bot identity', () => {
 
   test('a Task gets no Bot section, even with stored instructions', async () => {
     expect(await loadInstructionsBlock(TEAM_ID.toHexString(), 'user-a', 'task-session')).toBeNull()
+  })
+
+  test('a Task is told it is its parent’s call, and which conversation that is', async () => {
+    const block = await loadInstructionsBlock(TEAM_ID.toHexString(), undefined, 'child-session')
+
+    expect(block).toContain('one call made by your parent conversation (threadId bot-session)')
+    expect(block).toContain('When your parent is a Bot, you are that Bot')
   })
 
   test('a Bot delegates work to sub-Tasks by default; a plain conversation is not told to', () => {

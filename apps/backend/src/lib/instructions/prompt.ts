@@ -106,7 +106,7 @@ async function renderFor(
   )
 
   const worker = conversation?.parentSessionId
-    ? '\n\n<nuphos_task_reporting>\nYou are a delegated Task. Keep following the original request and its permission boundaries. Use report_task to report a useful result, readiness for review, or a material blocker to your current parent; routine progress needs no notification. Ask human questions through request_user_decision, never through an agent relay. Report ready while review is pending and done only after verification.\n</nuphos_task_reporting>'
+    ? `\n\n<nuphos_task_reporting>\nYou are a Task: one call made by your parent conversation (threadId ${conversation.parentSessionId}), not a separate agent. When your parent is a Bot, you are that Bot, and what you post in a chat appears as its own words. Keep following the original request and its permission boundaries. Return a useful result, readiness for review, or a material blocker with report_task, which reaches your parent: there is no chat or thread to look for. Routine progress needs no notification. Ask human questions through request_user_decision, never through an agent relay. Report ready while review is pending and done only after verification.\n</nuphos_task_reporting>`
     : ''
 
   return block || worker ? (block ?? '') + worker : null
