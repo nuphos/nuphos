@@ -542,27 +542,35 @@ fn stream_delta(sent_len: usize, full_text: &str) -> Option<&str> {
 /// JSON-RPC frame on the upstream client↔gateway hop is logged (at `debug!`) in both
 /// directions (`dir="in"` / `dir="out"`).
 ///
-/// **This is an opt-in debugging tool that records message CONTENT** — agent replies and
-/// client capabilities appear in the logs (see `trace_frame`). It is off by default and
-/// emits at `debug!` so it never surfaces at the default log level; only enable it in a
-/// trusted environment when you need to inspect real ACP traffic.
+/// **This is an opt-in debugging tool** — what each frame contributes to the logs is up to
+/// `trace_frame`. It is off by default and emits at `debug!` so it never surfaces at the
+/// default log level; only enable it in a trusted environment.
 pub(crate) fn acp_trace_enabled() -> bool {
     std::env::var("OPENAB_ACP_TRACE")
         .map(|v| v == "true" || v == "1")
         .unwrap_or(false)
 }
 
-/// What the trace prints for a frame. Content is printed only for methods listed here,
-/// which carry no credentials, and only its first `CAP` scalar values so a large reply
-/// doesn't dump a huge line. Any other frame is its method, or "reply", and its size.
+/// What the trace prints for a frame. Content is printed only for the methods listed here,
+/// and only its first `CAP` scalar values. Any other frame is described by its method, or
+/// "reply", and its size; a session update by its kind as well.
 fn trace_frame(s: &str) -> std::borrow::Cow<'_, str> {
     // Only a JSON object has a method to read.
     let Ok(frame) = serde_json::from_str::<serde_json::Map<String, Value>>(s) else {
         return format!("[{} bytes, not a JSON object]", s.len()).into();
     };
+    // The sender chooses these names, so they are cut too.
+    let short = |name: &str| name.chars().take(64).collect::<String>();
     match frame.get("method").and_then(Value::as_str) {
-        Some("initialize" | "session/update" | "session/cancel") => {}
-        Some(method) => return format!("[{method:?}, {} bytes]", s.len()).into(),
+        Some("initialize" | "session/cancel") => {}
+        Some("session/update") => {
+            let kind = frame
+                .get("params")
+                .and_then(|p| p["update"]["sessionUpdate"].as_str())
+                .unwrap_or_default();
+            return format!("[session/update {:?}, {} bytes]", short(kind), s.len()).into();
+        }
+        Some(method) => return format!("[{:?}, {} bytes]", short(method), s.len()).into(),
         None => return format!("[reply, {} bytes]", s.len()).into(),
     }
     const CAP: usize = 512;
@@ -9416,19 +9424,28 @@ mod acp_ws_integration {
     #[test]
     fn trace_prints_content_only_for_listed_methods() {
         let params = json!({"text":"typed-value"});
-        let update = json!({"jsonrpc":"2.0","method":"session/update","params":params});
-        assert!(trace_frame(&update.to_string()).contains("typed-value"));
+        let listed = json!({"jsonrpc":"2.0","id":4,"method":"initialize","params":params});
+        assert!(trace_frame(&listed.to_string()).contains("typed-value"));
+        let update = json!({"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk","content":params}}});
+        assert!(trace_frame(&update.to_string()).contains("agent_message_chunk"));
         for frame in [
-            json!({"jsonrpc":"2.0","id":4,"method":"_openab/session/credentials","params":params}),
-            json!({"jsonrpc":"2.0","id":4,"method":"session/prompt","params":params}),
+            json!({"jsonrpc":"2.0","id":4,"method":"example/unlisted","params":params}),
+            update,
             json!({"jsonrpc":"2.0","id":4,"result":params}),
-            json!([update]),
+            json!([listed]),
             json!("typed-value"),
         ] {
             let frame = frame.to_string();
             assert!(!trace_frame(&frame).contains("typed-value"), "{frame}");
         }
-        assert!(!trace_frame(&format!("{update} x")).contains("typed-value"));
+        assert!(!trace_frame(&format!("{listed} x")).contains("typed-value"));
+        let long_name = "x".repeat(4096);
+        for frame in [
+            json!({"jsonrpc":"2.0","method":long_name}),
+            json!({"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":long_name}}}),
+        ] {
+            assert!(trace_frame(&frame.to_string()).len() < 120);
+        }
     }
 
     #[test]
