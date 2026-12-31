@@ -62,10 +62,14 @@ struct InboxPage: View {
         if store.phase == .loaded, store.selectedTeam == nil {
             SetupEmptyState(title: "No team yet", message: "Your Inbox will show requests from your team once you join one.", actionTitle: "Set up a team") { showWorkspaceSetup = true }
         } else if let inbox, inbox.loaded || !mentioned.isEmpty {
-            if inbox.waiting.isEmpty && inbox.snoozed.isEmpty, mentioned.isEmpty {
-                PageEmptyState(image: "lucide-inbox", title: "You're all caught up",
-                               message: "When a Bot or task needs you to decide something, it shows up here. Answer it and it leaves the Inbox.",
-                               identifier: "inbox.empty")
+            if inbox.waiting.isEmpty && inbox.snoozed.isEmpty && mentioned.isEmpty {
+                if mentions?.tried == false {
+                    ProgressView().tint(Theme.muted)
+                } else {
+                    PageEmptyState(image: "lucide-inbox", title: "You're all caught up",
+                                   message: "When a Bot or task needs you to decide something, it shows up here. Answer it and it leaves the Inbox.",
+                                   identifier: "inbox.empty")
+                }
             } else {
                 let groups = orderedGroups(inbox)
                 List {

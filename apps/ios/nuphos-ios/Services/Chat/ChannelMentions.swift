@@ -60,8 +60,7 @@ nonisolated struct MentionExcerpt: Equatable {
 
     init(_ message: String, viewerName: String) {
         let line = message.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let name = "@\(viewerName)"
-        guard !viewerName.isEmpty, let found = line.range(of: name) else {
+        guard let found = Self.mention(of: viewerName, in: line) else {
             (text, mention) = (line, nil)
             return
         }
@@ -73,7 +72,18 @@ nonisolated struct MentionExcerpt: Equatable {
         // From a word's start, where the language has spaces.
         if let space = line[start..<line.index(before: found.lowerBound)].firstIndex(of: " ") { start = line.index(after: space) }
         text = "…" + line[start...]
-        mention = text.range(of: name)
+        mention = Self.mention(of: viewerName, in: text)
+    }
+
+    /// Found in any case, as on Desktop. "@Jordan" is not the mention in "@Jordana".
+    private static func mention(of name: String, in words: String) -> Range<String.Index>? {
+        guard !name.isEmpty else { return nil }
+        var rest = words.startIndex..<words.endIndex
+        while let found = words.range(of: "@\(name)", options: .caseInsensitive, range: rest) {
+            guard let next = words[found.upperBound...].first, next.isLetter || next.isNumber || next == "_" else { return found }
+            rest = found.upperBound..<words.endIndex
+        }
+        return nil
     }
 }
 
@@ -83,6 +93,8 @@ nonisolated struct MentionExcerpt: Equatable {
 final class ChannelMentions {
     let teamId: String
     private(set) var list: [ChannelMention] = []
+    /// A first read has ended, even if it failed: until then an empty list may not be the whole answer.
+    private(set) var tried = false
     private let token: String
 
     init(token: String, teamId: String) {
@@ -96,6 +108,7 @@ final class ChannelMentions {
     }
 
     func refresh() async {
+        defer { if !Task.isCancelled { tried = true } }
         // Kept as they were after a failed read; a backend without the route lists none.
         guard let listing: Listing = try? await WorkspaceAPI.request(
             "agent/channels/mentions", query: [URLQueryItem(name: "teamId", value: teamId)], token: token) else { return }

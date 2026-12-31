@@ -46,6 +46,16 @@ struct ChannelMentionsTests {
         #expect(MentionExcerpt("@ all", viewerName: "").mention == nil)
     }
 
+    @Test func anExcerptFindsTheViewersWholeNameInAnyCase() {
+        func found(_ message: String) -> String? {
+            let excerpt = MentionExcerpt(message, viewerName: "Ana")
+            return excerpt.mention.map { String(excerpt.text[$0.lowerBound...]) }
+        }
+        #expect(found("Ask @Anabel first") == nil)
+        #expect(found("Ask @Anabel, then @Ana") == "@Ana")
+        #expect(found("Hi @ANA, look") == "@ANA, look")
+    }
+
     @Test func anEncryptedTeamsWordsAreNeverShownSealed() {
         let sealed = mention(title: "e2e1.1.c2VhbGVk", text: "e2e1.1.c2VhbGVk")
         #expect(sealed.place == nil)

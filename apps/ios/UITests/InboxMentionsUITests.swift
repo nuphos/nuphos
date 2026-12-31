@@ -215,6 +215,21 @@ final class InboxMentionsUITests: XCTestCase {
         XCTAssertFalse(row.exists)
     }
 
+    /// "You're all caught up" waits for the first read of the mentions to end, even when it fails.
+    func testCaughtUpWaitsForTheMentions() throws {
+        try serve(questions: [], mentions: [mention.merging(["text": "**@Ana** can you check the `new` colors?"]) { $1 }], delay: 12_000)
+        openInbox()
+        XCTAssertFalse(empty.waitForExistence(timeout: 6), "Caught up before the mentions were read")
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        XCTAssertTrue(row.label.contains("@Ana can you check the new colors?"), row.label)
+
+        app.terminate()
+        responses["GET /agent/channels/mentions"] = ["status": 500, "body": ["error": ["message": "Synthetic failure"]]]
+        try write()
+        openInbox()
+        XCTAssertTrue(empty.waitForExistence(timeout: 20), "Not caught up after the mentions failed")
+    }
+
     private var row: XCUIElement { app.descendants(matching: .any).matching(identifier: "inbox.mention").firstMatch }
     /// What the Inbox tab says it holds.
     private var badge: String { "\(app.tabBars.buttons["Inbox"].firstMatch.value ?? "")" }
@@ -247,10 +262,10 @@ final class InboxMentionsUITests: XCTestCase {
         "inputRequests": [["id": "q-deploy", "category": "approval", "question": "Roll out 1.4 to production?",
                            "options": ["Ship it", "Wait for QA"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"]]]
 
-    private func serve(questions: [[String: Any]], mentions: [[String: Any]]) throws {
+    private func serve(questions: [[String: Any]], mentions: [[String: Any]], delay: Int = 0) throws {
         responses["GET /agent/conversations?pendingDecision=true"] = ["status": 200, "body": [
             "conversations": questions, "parents": [], "nextCursor": NSNull(), "hasMore": false]]
-        responses["GET /agent/channels/mentions"] = ["status": 200, "body": ["mentions": mentions]]
+        responses["GET /agent/channels/mentions"] = ["status": 200, "body": ["mentions": mentions], "delayMs": delay]
         try write()
     }
 

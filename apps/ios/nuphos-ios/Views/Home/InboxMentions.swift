@@ -55,7 +55,8 @@ struct InboxMentions: View {
                 if let sentAt = mention.sentAt { Text(ChatTime.label(for: sentAt)).inboxDetail(lines: 1).layoutPriority(1) }
             }
             if let place = mention.place { Text("in \(place)").inboxDetail(lines: 1) }
-            let excerpt = MentionExcerpt(mention.preview, viewerName: viewerName)
+            // Without its Markdown's marks, as on Desktop.
+            let excerpt = MentionExcerpt(String(ReasoningText.attributed(mention.preview).characters), viewerName: viewerName)
             // A button centers the lines of its label.
             if !excerpt.text.isEmpty { Text(Self.emphasized(excerpt)).inboxDetail().multilineTextAlignment(.leading) }
         } trailing: {
