@@ -938,17 +938,41 @@ export function runShim({
   const sessionDirectories = new Map()
   // Each session's model, as its settings last reported it.
   const models = new Map()
-  // The chosen model of each resumed session that no longer offers it. The agent is then on its
-  // default, which must neither run the conversation nor be recorded as its choice.
-  const goneModels = new Map()
-  const keepGoneModel = (sessionId, configOptions) => {
-    const value = goneModels.get(sessionId)
-    if (!value) return configOptions
-    return configOptions?.map((option) =>
-      isModel(option)
-        ? { ...option, currentValue: value, options: [...option.options, { value, name: value }] }
+  // The chosen model of each session resumed on another one because it was not offered, with
+  // the models last offered. Until it returns or the person picks again, it stays the reported
+  // choice, so the agent's default is never recorded over it.
+  const heldModels = new Map()
+  const offers = (held) => held.offered.some((choice) => choice.value === held.value)
+  // An empty list says nothing: the agent may still be loading it.
+  const modelGone = (held) => !!held?.offered.length && !offers(held)
+  // What the session reports for what the agent says, putting the chosen model back once listed.
+  const heldView = (sessionId, configOptions) => {
+    const held = heldModels.get(sessionId)
+    const model = configOptions?.find(isModel)
+    if (!held || !model) return configOptions
+    if (model.options?.length) held.offered = model.options
+    const back = offers(held)
+    if (back) {
+      heldModels.delete(sessionId)
+      if (model.currentValue !== held.value)
+        void request('session/set_config_option', {
+          sessionId,
+          configId: model.id,
+          value: held.value,
+        }).catch(() => heldModels.set(sessionId, { ...held, offered: [] }))
+    }
+    const listed = back ? [] : [{ value: held.value, name: held.value }]
+    return configOptions.map((option) =>
+      option === model
+        ? { ...option, currentValue: held.value, options: [...(option.options ?? []), ...listed] }
         : option,
     )
+  }
+  // A pick replaces the held choice. So does a refused pick of it, which the backend then drops.
+  const releaseModel = (sessionId, { configId, value }, reply) => {
+    const held = heldModels.get(sessionId)
+    const id = reply.result?.configOptions?.find(isModel)?.id ?? 'model'
+    if (held && (reply.error ? value === held.value : configId === id)) heldModels.delete(sessionId)
   }
   const rememberModel = (sessionId, configOptions) => {
     const model = currentModel(configOptions)
@@ -1332,8 +1356,12 @@ export function runShim({
         sessionId,
         message.params.toolCall,
       ).then((toolCall) => write({ ...message, params: { ...message.params, toolCall } }))
-    if (kind === 'config_option_update')
-      rememberModel(sessionId, message.params.update.configOptions)
+    if (kind === 'config_option_update') {
+      const { update } = message.params
+      if (heldModels.has(sessionId))
+        update.configOptions = heldView(sessionId, update.configOptions)
+      rememberModel(sessionId, update.configOptions)
+    }
     const timing = message.method === 'session/update' && timings.get(sessionId)
     if (timing && kind && !SESSION_UPDATES.has(kind)) {
       const now = Date.now()
@@ -1750,17 +1778,22 @@ export function runShim({
         reply.result,
       )
       rememberModel(sessionId, result?.configOptions)
-      goneModels.delete(sessionId)
-      const offered = result?.configOptions?.find(isModel)?.options
+      heldModels.delete(sessionId)
+      // A model nobody picked is not held: OpenCode records which one that was.
+      const picked =
+        given?.model !== spec.unchosenModel?.(agentHome(runtimeEnv), sessionId)
+          ? given?.model
+          : undefined
+      const model = result?.configOptions?.find(isModel)
       if (
         message.method !== 'session/new' &&
-        !echoed &&
-        given?.model &&
-        offered &&
-        !offered.some((choice) => choice.value === given.model)
+        picked &&
+        model &&
+        model.currentValue !== picked &&
+        !model.options?.some((choice) => choice.value === picked)
       )
-        goneModels.set(sessionId, given.model)
-      if (opened && !given?.model)
+        heldModels.set(sessionId, { value: picked, offered: model.options ?? [] })
+      if (opened && !picked)
         spec.unchosenModel(agentHome(runtimeEnv), sessionId, currentModel(result?.configOptions))
       if (opened)
         folders.set(sessionId, {
@@ -1770,7 +1803,7 @@ export function runShim({
           chosen: folders.get(sessionId)?.chosen ?? new Map(),
           prompts: [],
         })
-      const configOptions = keepGoneModel(sessionId, result?.configOptions)
+      const configOptions = heldView(sessionId, result?.configOptions)
       return { ...reply, result: configOptions ? { ...result, configOptions } : result }
     }
     if (settle) internal.set(message.id, (reply) => void finishOpen(reply).then(settle))
@@ -1846,9 +1879,9 @@ export function runShim({
         configId,
         value,
       }))
-      if (configId === 'model') goneModels.delete(sessionId)
+      releaseModel(sessionId, { configId, value }, { result: { configOptions } })
     }
-    configOptions = keepGoneModel(sessionId, configOptions)
+    configOptions = heldView(sessionId, configOptions)
     rememberModel(sessionId, configOptions)
     // The folder's settings can change what there is to choose from.
     if (configOptions)
@@ -1860,7 +1893,7 @@ export function runShim({
   }
   const runWaiting = (sessionId, session) => {
     // Each is refused: queued behind a refusal, the others would never be answered.
-    if (goneModels.has(sessionId)) return session.prompts.splice(0).forEach(sendPrompt)
+    if (modelGone(heldModels.get(sessionId))) return session.prompts.splice(0).forEach(sendPrompt)
     const [first, ...rest] = session.prompts.splice(0)
     if (rest.length) queued.set(sessionId, rest)
     sendPrompt(first)
@@ -2019,8 +2052,8 @@ export function runShim({
             }
         }
         rememberModel(sessionId, reply.result?.configOptions)
-        if (message.params.configId === 'model' && !reply.error) goneModels.delete(sessionId)
-        const configOptions = keepGoneModel(sessionId, reply.result?.configOptions)
+        releaseModel(sessionId, message.params, reply)
+        const configOptions = heldView(sessionId, reply.result?.configOptions)
         return configOptions ? { ...reply, result: { ...reply.result, configOptions } } : reply
       })
     if (message.method !== 'session/prompt') return send(message)
@@ -2067,15 +2100,19 @@ export function runShim({
   }
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
-    if (goneModels.has(sessionId))
+    const held = heldModels.get(sessionId)
+    if (modelGone(held)) {
+      // A folder approval may have left the session active.
+      write(sessionState(sessionId, 'idle'))
       return write({
         jsonrpc: '2.0',
         id: message.id,
         error: {
           code: -32603,
-          message: `The model ${goneModels.get(sessionId)} is not available on this computer, so the message was not sent. Choose another model, or make this one available again and restart the runtime.`,
+          message: `The model ${held.value} is not available on this computer, so the message was not sent. Choose another model, or make this one available again and restart the runtime.`,
         },
       })
+    }
     failedPrompts.delete(sessionId)
     prompts.set(message.id, sessionId)
     if (spec.promptSteering)

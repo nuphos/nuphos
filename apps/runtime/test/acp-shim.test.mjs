@@ -3949,36 +3949,129 @@ test('a failed Hermes turn names the provider status, without quoting the reply'
 })
 
 // Like OpenCode, a resumed session that lost its model's provider comes back on the default.
-const GONE_MODEL_AGENT = GROUPING_AGENT.replace(
-  "m.method === 'session/new' ? { sessionId: 's1', configOptions: configOptions() } : {}",
-  "m.method === 'session/prompt' ? { stopReason: 'end_turn' } : { configOptions: configOptions() }",
-)
+// A prompt answers with the model it ran on; `list a,b` changes what the agent offers.
+const goneModelAgent = ({ id = 'model', offered = ['ds/flash', 'go/glm'] } = {}) => `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+let offered = ${JSON.stringify(offered)}
+let model = 'ds/flash'
+const configOptions = () => [{ id: '${id}', name: 'Model', category: 'model', type: 'select',
+  currentValue: model, options: offered.map((value) => ({ value, name: value })) }]
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  const reply = (result) => send({ jsonrpc: '2.0', id: m.id, result })
+  if (m.method === 'session/set_config_option') {
+    if (!offered.includes(m.params.value))
+      return send({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown model' } })
+    model = m.params.value
+  }
+  if (m.method === 'session/prompt') {
+    const { text } = m.params.prompt.at(-1)
+    if (text.startsWith('list ')) {
+      offered = text.slice(5).split(',')
+      send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1',
+        update: { sessionUpdate: 'config_option_update', configOptions: configOptions() } } })
+    }
+    return reply({ stopReason: 'end_turn', ranOn: model })
+  }
+  reply({ sessionId: 's1', configOptions: configOptions() })
+})
+`
 
-test('a resumed session whose chosen model is gone does not run the prompt on another', async () => {
+async function resumedWith(model, agent, run) {
   await withShim(
     'dsh',
-    async ({ call }) => {
+    async ({ call, notifications }) => {
       await call('initialize', { protocolVersion: 1 })
       const resumed = await call('session/resume', {
         ...session('Be Nuphos.'),
         sessionId: 's1',
-        _meta: { 'ai.nuphos/runtimeDefaults': { model: 'gone/model' } },
+        _meta: { 'ai.nuphos/runtimeDefaults': { model } },
       })
-      // The choice is what the session still reports, so the default is not recorded over it.
-      const [model] = resumed.result.configOptions
-      assert.equal(model.currentValue, 'gone/model')
-
-      const prompt = { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] }
-      const refused = await call('session/prompt', prompt)
-      assert.match(refused.error.message, /gone\/model is not available/)
-
-      await call('session/set_config_option', {
-        sessionId: 's1',
-        configId: 'model',
-        value: 'go/glm',
-      })
-      assert.equal((await call('session/prompt', prompt)).result.stopReason, 'end_turn')
+      const say = (text) =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+      const pick = (configId, value) =>
+        call('session/set_config_option', { sessionId: 's1', configId, value })
+      await run({ say, pick, notifications, reported: resumed.result.configOptions[0] })
     },
-    GONE_MODEL_AGENT,
+    agent,
+  )
+}
+
+test('a resumed session whose chosen model is gone does not run the prompt on another', async () => {
+  await resumedWith('gone/model', goneModelAgent(), async (at) => {
+    const refused = await at.say('hi')
+    assert.equal(refused.result, undefined)
+    assert.match(refused.error.message, /gone\/model is not available/)
+    // The choice is what the session still reports, so the default is not recorded over it.
+    assert.equal(at.reported.currentValue, 'gone/model')
+    assert.equal(
+      at.notifications.at(-1).params.update._meta['ai.nuphos/sessionState'].state,
+      'idle',
+    )
+
+    await at.pick('model', 'go/glm')
+    assert.equal((await at.say('hi')).result.ranOn, 'go/glm')
+  })
+})
+
+test('an empty model list does not count as the chosen model being gone', async () => {
+  await resumedWith('go/glm', goneModelAgent({ offered: [] }), async ({ say }) => {
+    assert.equal((await say('hi')).result.stopReason, 'end_turn')
+  })
+})
+
+test('a chosen model listed again is put back, and until then stays the reported one', async () => {
+  // Resumed while the list is still loading, so prompts reach the agent and can change it.
+  await resumedWith('late/model', goneModelAgent({ offered: [] }), async (at) => {
+    const current = () =>
+      at.notifications.findLast((n) => n.params?.update?.configOptions).params.update
+        .configOptions[0].currentValue
+    await at.say('list ds/flash')
+    assert.equal(current(), 'late/model')
+    assert.match((await at.say('hi')).error.message, /late\/model is not available/)
+  })
+  await resumedWith('late/model', goneModelAgent({ offered: [] }), async ({ say }) => {
+    await say('list ds/flash,late/model')
+    assert.equal((await say('hi')).result.ranOn, 'late/model')
+  })
+})
+
+test('a refused pick of the gone model releases it, as the backend drops that pick', async () => {
+  await resumedWith('gone/model', goneModelAgent(), async ({ say, pick }) => {
+    assert.ok((await pick('model', 'gone/model')).error)
+    assert.equal((await say('hi')).result.ranOn, 'ds/flash')
+  })
+})
+
+test('another pick releases the gone model whatever the model option is called', async () => {
+  await resumedWith('gone/model', goneModelAgent({ id: 'llm' }), async ({ say, pick }) => {
+    await pick('llm', 'go/glm')
+    assert.equal((await say('hi')).result.ranOn, 'go/glm')
+  })
+})
+
+test('OpenCode does not hold a session to a model nobody picked', async () => {
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const resumed = await call('session/resume', {
+        ...session('Be Nuphos.'),
+        sessionId: 's1',
+        _meta: {
+          ...session('Be Nuphos.')._meta,
+          'ai.nuphos/runtimeDefaults': { model: 'ds/flash' },
+        },
+      })
+      assert.equal(resumed.result.configOptions[0].currentValue, 'go/glm')
+    },
+    // The default it started on is gone by the resume.
+    goneModelAgent().replace(
+      "reply({ sessionId: 's1', configOptions: configOptions() })",
+      "if (m.method === 'session/resume') { offered = ['go/glm']; model = 'go/glm' }\n  reply({ sessionId: 's1', configOptions: configOptions() })",
+    ),
   )
 })
