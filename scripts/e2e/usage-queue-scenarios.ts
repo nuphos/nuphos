@@ -213,6 +213,11 @@ export const usageQueueScenarios: Scenario[] = [
 
       console.log(`Disabled key: ${String(tries)} try on the agent`)
       if (tries !== 1) throw new Error(`A disabled key was tried ${String(tries)} times`)
+
+      // The agent reads signed out now. Once its key works again, a turn that runs in this Task
+      // signs it back in, so the scenarios after this one can pick it.
+      await send(page, 'Key restored E2E_DELIVERY:key-restored')
+      await page.getByText('ACK E2E_DELIVERY:key-restored').waitFor()
     },
   },
   {

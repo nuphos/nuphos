@@ -81,8 +81,7 @@ export async function recordDeviceAgents(
     const id = localRuntimeId({ userId, deviceId, ...agent })
 
     // A turn that was refused first already told its owner.
-    if (!(await signInRefusedRuntimes([id])).has(id))
-      await reportSignedOut(userId, deviceId, agent)
+    if (!(await signInRefusedRuntimes([id])).has(id)) await reportSignedOut(userId, deviceId, agent)
   }
   // Its CLI signed in again there, which ends a refusal of the old sign-in.
   for (const agent of next ? signedInAgents(before?.agents ?? [], next) : [])
