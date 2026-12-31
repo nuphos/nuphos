@@ -103,6 +103,8 @@ data class ChannelPost(
     val reactions: List<MessageReaction> = emptyList(),
     /** The Nuphos objects it names, as cards under its words (#6602). */
     val refs: List<EntityRef> = emptyList(),
+    /** The artifacts an agent passed to the post, each a card under it that opens (#9029). */
+    val artifacts: List<ToolCard> = emptyList(),
 ) {
     fun isMine(viewerId: String?): Boolean = !isAgent && viewerId != null && senderId == viewerId
 
@@ -137,7 +139,10 @@ data class ChannelPost(
             val text = if (cited.isEmpty()) display.text.trim()
                 else parts.filterIsInstance<ReplyFiles.Segment.Text>().joinToString("\n\n") { it.text.trim() }
             val refs = message.parts.mapNotNull { (it as? ChatPart.Other)?.value?.let(EntityRef::from) }.distinct()
-            if (text.isEmpty() && display.uploads.isEmpty() && downloads.isEmpty() && refs.isEmpty()) return null
+            // Only an agent's post carries artifacts, as on Desktop and iOS.
+            val artifacts = if (type != "agent") emptyList() else message.parts.filterIsInstance<ChatPart.Tool>()
+                .filter { it.toolName == "render_artifact" }.mapNotNull(ToolCard::from)
+            if (text.isEmpty() && display.uploads.isEmpty() && downloads.isEmpty() && refs.isEmpty() && artifacts.isEmpty()) return null
             val sentAt = metadata["sentAt"]?.stringValue?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: message.createdAt
             val reply = metadata["replyTo"]
             val replyTo = reply?.get("authorName")?.stringValue?.takeIf { it.isNotEmpty() }?.let { author ->
@@ -147,7 +152,7 @@ data class ChannelPost(
                 SenderAvatar.trusted(sender["avatarURL"]?.stringValue), text, display.uploads, downloads, sentAt, replyTo = replyTo, runtime = sender["agentRuntime"]?.stringValue,
                 isRecord = record,
                 inboxRequest = metadata["requestId"]?.stringValue?.takeIf { metadata["answeredIn"]?.stringValue == "inbox" && it.isNotEmpty() },
-                reactions = message.reactions, refs = refs)
+                reactions = message.reactions, refs = refs, artifacts = artifacts)
         }
 
         /** The posts still on their way: the chat has not returned them yet. */
@@ -199,7 +204,9 @@ data class ChannelPost(
                 val at = question.request.askedAt?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.MIN
                 rows += Timed(at, rows.size, ChannelItem.Question(question))
             }
-            cards.forEach { (at, card) -> rows += Timed(at, rows.size, ChannelItem.Card(card)) }
+            // A post that carries a call shows it once, under its own words.
+            val carried = posts.flatMap { post -> post.artifacts.map { it.id } }.toSet()
+            cards.filterNot { it.second.id in carried }.forEach { (at, card) -> rows += Timed(at, rows.size, ChannelItem.Card(card)) }
             val sorted = rows.sortedWith(compareBy<Timed>({ it.at }, { it.order })).map { it.item }
             return when {
                 typing.isNotEmpty() -> sorted + ChannelItem.Typing(typing)

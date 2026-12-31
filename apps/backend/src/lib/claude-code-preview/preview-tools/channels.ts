@@ -1,18 +1,17 @@
 import { z } from 'zod'
 
-import { agentFileParts } from '@/lib/agent/channel-attachments'
 import { openBotDmOf } from '@/lib/agent/bot-dm-open'
+import { agentArtifactParts } from '@/lib/agent/channel-artifacts'
+import { agentFileParts } from '@/lib/agent/channel-attachments'
 import { postAsAgent } from '@/lib/agent/channel-chat'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
-import { UNAVAILABLE_REFS_HINT } from '@/lib/agent/db/channel-notes'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
+import { UNAVAILABLE_REFS_HINT } from '@/lib/agent/db/channel-notes'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
-import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
+import { entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
-import { MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
 import { titleOf } from '@/lib/agent/title-schema'
-import { filesField } from '@/lib/agent/tools-skilled/decision-fields'
 import { toolError } from '@/lib/mcp/protocol'
 
 import { toolInputJsonSchema } from './ai-sdk-adapter'
@@ -30,8 +29,9 @@ import {
   teammates,
   openGroup,
 } from './channel-members'
+import { post } from './channel-post-input'
 import { requestOwner } from './decision-requests'
-import { askOwner, ownerDecision, ownerQuestionHint } from './owner-question'
+import { askOwner, ownerQuestionHint } from './owner-question'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
@@ -52,40 +52,6 @@ const read = z
       .max(READ_PAGE)
       .optional()
       .describe('History: how many posts to read, up to 50.'),
-  })
-  .strict()
-const post = z
-  .object({
-    label,
-    channelId,
-    text: z
-      .string()
-      .trim()
-      .min(1)
-      .max(MAX_BOT_POST_CHARS)
-      .describe('One short message: one idea, no headings or long tables.'),
-    files: filesField.optional(),
-    replyTo: z
-      .number()
-      .int()
-      .optional()
-      .describe(
-        'The index of the one message you answer: your post quotes it, as in its thread, unless it is the newest message.',
-      ),
-    inThread: z
-      .boolean()
-      .optional()
-      .describe(
-        'Answer in a thread under the message you answer when that message is in the channel itself (a Slack channel). Needs replyTo.',
-      ),
-    refs: z
-      .array(entityRef)
-      .max(10)
-      .optional()
-      .describe(
-        'Nuphos objects the post is about (a to-do, Trigger, Inbox card, Bot or Task), shown live under it as cards. A `decision` you pass is added for you. To name one mid-sentence instead, link it in `text` as [its title](nuphos://<kind>/<id>), with kind todo, trigger, decision (an Inbox card) or thread (a Bot or Task).',
-      ),
-    decision: ownerDecision.optional(),
   })
   .strict()
 const create = z
@@ -176,7 +142,9 @@ export function channelToolModule(inChat = false): PreviewToolModule {
         name: 'channel_post',
         description:
           'Post a message as yourself in a Nuphos channel this conversation is in (a Task posts as the Bot above it, in a chat that Bot is in), with files ' +
-          'you pushed attached as download cards. This is the only way you speak in a channel, ' +
+          'you pushed attached as download cards. To give the chat a report or other document, ' +
+          'pass its artifact in `artifacts`: it opens in place, which a .md or .html file does not; ' +
+          'when you delegate one, ask the Task for its artifactId, not a file. This is the only way you speak in a channel, ' +
           'including in a turn the channel woke: nothing you write in this conversation is ' +
           'posted for you, and people there do not see your own chat. Write like a person in a ' +
           'group chat: short messages, one idea each, so split a longer answer into several ' +
@@ -241,11 +209,13 @@ export function channelToolModule(inChat = false): PreviewToolModule {
 
         if (!parsed.success) return toolError(parsed.error.message)
         const { channelId: id, text, files = [], replyTo, refs = [], decision } = parsed.data
+        const { artifacts = [] } = parsed.data
 
         return answer(
           speakerIn(ctx, id, text, decision).then(async ({ channel, self, speaker }) => {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
+            const shown = await agentArtifactParts(self, channel, ctx.teamId, artifacts)
             // Before the post, so it carries the card; the post goes out even if the card fails.
             const asked = decision && (await askOwner(ctx, decision, files))
             const requestId = (asked as { requestId?: unknown } | undefined)?.requestId
@@ -260,7 +230,7 @@ export function channelToolModule(inChat = false): PreviewToolModule {
               id,
               speaker,
               text,
-              [...parts, ...objects],
+              [...parts, ...shown, ...objects],
               replyTo,
               undefined,
               self.sessionId,
@@ -277,8 +247,7 @@ export function channelToolModule(inChat = false): PreviewToolModule {
             // Only a hint: the post is already out, and a failed check changes nothing.
             const hint = (await hiddenFromSomeone(channel, ctx.teamId, refs).catch(() => false))
               ? UNAVAILABLE_REFS_HINT
-              : !decision &&
-                (await ownerQuestionHint(ctx, channel, self, text).catch(() => undefined))
+              : !decision && (await ownerQuestionHint(ctx, channel, self, text).catch(() => {}))
 
             return {
               ...posted,

@@ -760,6 +760,7 @@ struct ChannelView: View {
                     ChannelPostRow(post: post, first: first && post.senderId != channel.botId, mine: post.isMine(viewerId: channel.viewerId),
                                    upload: channel.sendingUploads[post.id], channel: channel,
                                    onLink: open(link:),
+                                   onOpenCard: { openCard = $0 },
                                    onOpenBot: post.isAgent ? openBot(post.senderId) : nil,
                                    flashed: flashed == post.id,
                                    onReply: channel.readOnly || post.sending ? nil : { reply(to: post) },
@@ -954,6 +955,7 @@ private struct ChannelPostRow: View {
     /// here, not passed in, so a group read after the row was drawn shows.
     let channel: ChannelSession
     let onLink: (URL) -> Void
+    let onOpenCard: (ToolCard) -> Void
     /// The sender's face and name open its details: one of your Bots.
     let onOpenBot: (() -> Void)?
     /// Briefly highlighted: a quote of it was tapped.
@@ -1014,6 +1016,9 @@ private struct ChannelPostRow: View {
                     if let upload { UploadProgressBar(progress: upload.progress) }
                     if !downloads.isEmpty {
                         TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                    }
+                    ForEach(post.artifacts) { card in
+                        ToolCardView(card: card) { onOpenCard(card) }
                     }
                     if !post.refs.isEmpty {
                         EntityTray(refs: post.refs, entities: channel.entities) { onLink($0.ref.url) }
