@@ -162,8 +162,16 @@ function parseCursor(value: string): { streamId: string; after: string } | null 
  * Without Redis (one replica, as a self-hosted compose stack runs) the run's
  * frames are only in this process: an entry id is the frame's position.
  */
-function localFramesAfter(owner: string, streamId: string, after: string, count: number) {
-  const run = [...agentRuns.values()].find((r) => r.userId === owner && r.streamId === streamId)
+function localFramesAfter(
+  owner: string,
+  sessionId: string,
+  streamId: string,
+  after: string,
+  count: number,
+) {
+  const run = [...agentRuns.values()].find(
+    (r) => r.userId === owner && r.sessionId === sessionId && r.streamId === streamId,
+  )
   const start = after === '-' ? 0 : Number(after)
 
   if (!run || !Number.isInteger(start) || start < 0) return []
@@ -209,7 +217,7 @@ export async function nuphosEvents(
       active.streamId,
       after,
       EVENTS_PAGE,
-    )) ?? localFramesAfter(owner, active.streamId, after, EVENTS_PAGE)
+    )) ?? localFramesAfter(owner, conversation.sessionId, active.streamId, after, EVENTS_PAGE)
 
   return toolResult({
     ...base,
