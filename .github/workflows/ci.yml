@@ -788,8 +788,8 @@ jobs:
 
   # The Desktop app driven against a real backend, MongoDB, file store and OpenAB,
   # with a deterministic agent in place of a model: `bun run e2e` with one chain,
-  # the same command a contributor runs. It runs on pull requests and on main after
-  # a merge; the merge queue skips it (see `if`).
+  # the same command a contributor runs. It runs on pull requests, nightly and before a
+  # release; the merge queue skips it (see `if`).
   e2e:
     # The chains of the main scenarios (E2E_SHARD names a file in scripts/e2e/chains) and the suites
     # that start a stack of their own run side by side; the first shard keeps the check name
@@ -802,17 +802,16 @@ jobs:
         part: ['1', '1b', bots, bots2, '2', '2b', standalone]
     needs: changes
     # On dispatch and workflow_call `changes` is skipped, which skips this job unless the
-    # condition says otherwise. In the merge queue the shards a group reaches are required
-    # through `ok`; on a pull request they run as advice and their result does not fail `ok`
-    # (#5695). Not on main after a merge: the nightly run and the run before each release cover
-    # every shard.
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e == 'true') }}
+    # condition says otherwise. A pull request must pass the shards it reaches, through `ok`.
+    # Not in the merge queue, where these shards took most of its time, and not on main after a
+    # merge: two pull requests that break e2e only together are caught by the nightly run and
+    # the run before a release, which cover every shard.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' && (inputs.nightly || !inputs.macos) || inputs.ref || github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-24.04
     # Trusted pull request runs share six lanes per part, at most 42 machines (#4152).
-    # Nightly, release and merge queue runs, hosted real-disk and fork runs each get a group of
-    # their own: a queued group must not wait behind pull requests.
+    # Nightly and release runs, hosted real-disk and fork runs each get a group of their own.
     concurrency:
-      group: e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
+      group: e2e-${{ github.event_name == 'workflow_dispatch' && inputs.real_disk && format('hosted-{0}', github.run_id) || github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && format('fork-{0}', github.run_id) || (inputs.nightly || inputs.ref) && format('full-{0}', github.run_id) || needs.changes.outputs.e2e_lane || 'dispatch' }}-${{ matrix.part }}
       queue: max
     # With openab from the cache, a shard takes about 12 to 22 minutes. A change to prepare.mjs or
     # the openab source misses that cache until it lands on main, and compiling openab adds about 6.
@@ -829,12 +828,12 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: ${{ inputs.no_cache == true }}
-      # On a pull request or a merge group, whether the change reaches this shard; anything
+      # On a pull request, whether the change reaches this shard; anything
       # outside scripts/e2e reaches all of them. Other events run every shard.
       - id: plan
         name: Does the change reach this shard
         env:
-          E2E_CHANGED: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.changes.outputs.e2e_changed || '' }}
+          E2E_CHANGED: ${{ github.event_name == 'pull_request' && needs.changes.outputs.e2e_changed || '' }}
         run: bun scripts/e2e/affected.ts '${{ matrix.part }}'
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         if: steps.plan.outputs.run == 'true'
@@ -2262,24 +2261,20 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           FULL: ${{ (inputs.nightly || inputs.ref || inputs.macos || github.event_name == 'schedule') && 'true' || 'false' }}
           # The checks the main ruleset required one by one before this job replaced them, and the
-          # ones folded in from their own workflows since.
+          # ones folded in from their own workflows since. ios-ui-gate runs only in the merge queue
+          # and e2e only outside it; where a job is skipped, it counts as passed.
           REQUIRED: >-
             ["format", "changes", "ios", "ios-suites", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
-            "desktop-checks", "android", "android-device", "deploy", "helm-install", "docs", "runtime-adapters",
+            "desktop-checks", "e2e", "ios-ui-gate", "android", "android-device", "deploy", "helm-install", "docs", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
-          # What a merge group must also pass: the e2e shards it reaches, and the pull request's
-          # iOS UI run. A shard the group cannot reach skips its steps and passes; a cancelled or
-          # failed one fails the group (#5695).
-          QUEUE: ${{ github.event_name == 'merge_group' && 'true' || 'false' }}
-          QUEUE_REQUIRED: '["e2e", "ios-ui-gate"]'
+          # A pull request that reaches e2e must have run it; a skipped job is not a pass there.
+          E2E: ${{ github.event_name == 'pull_request' && needs.changes.outputs.e2e == 'true' }}
         run: |
-          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" \
-            --argjson queue "$QUEUE" --argjson queued "$QUEUE_REQUIRED" '
-            ($required + (if $queue then $queued else [] end)) as $required
-            | to_entries[]
+          bad="$(jq -r --argjson full "$FULL" --argjson required "$REQUIRED" --argjson e2e "$E2E" '
+            to_entries[]
             | select($full or (.key | IN($required[])))
-            | select(.value.result | IN("success", "skipped") | not)
+            | select(.value.result != "success" and (.value.result != "skipped" or $e2e and .key == "e2e"))
             | "\(.key): \(.value.result)"' <<< "$NEEDS")"
           if [ -n "$bad" ]; then
             while IFS= read -r line; do echo "::error::$line"; done <<< "$bad"
