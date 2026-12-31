@@ -198,5 +198,6 @@
     <string name="shell_step_up_title">Confirm it’s you</string>
     <string name="shell_step_up_body">Enter a code from your authenticator app to continue.</string>
     <string name="shell_step_up_email_body">This needs a recent sign-in. Enter the 6-digit code sent to %1$s.</string>
+    <string name="shell_step_up_no_new_code">No new code was sent. Enter the last one if you just got it, or try again later.</string>
     <string name="shell_step_up_continue">Continue</string>
 </resources>

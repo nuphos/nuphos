@@ -177,5 +177,6 @@
     <string name="shell_step_up_title">确认是你本人</string>
     <string name="shell_step_up_body">请输入验证器 App 中的验证码以继续。</string>
     <string name="shell_step_up_email_body">此操作需要近期登录过。请输入发送到 %1$s 的 6 位数验证码。</string>
+    <string name="shell_step_up_no_new_code">没有发送新的验证码。如果你刚收到验证码，请输入那一个，或稍后再试。</string>
     <string name="shell_step_up_continue">继续</string>
 </resources>
