@@ -246,10 +246,7 @@ final class CustomRuntimeUITests: XCTestCase {
         actions.tap()
         let add = app.buttons["new-runtime-device:mac-studio"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
-        for _ in 0..<3 where add.exists {
-            add.tap()
-            _ = add.waitForNonExistence(timeout: 3)
-        }
+        add.tap()
         XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15))
     }
 
