@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { CuaHost, codexHome, failed } from './cua-host.ts'
+import { CuaHost, codexHome } from './cua-host.ts'
+import { failed, fitFrame } from './cua-result.ts'
 import { CUA_PLUGIN_CACHE } from './cua-paths.ts'
 import { LocalExecStream } from './exec-stream.ts'
 
-import type { CuaCall, CuaElicitation, CuaToolResult, ServerConfig } from './cua-host.ts'
+import type { CuaCall, ServerConfig } from './cua-host.ts'
+import type { CuaElicitation, CuaToolResult } from './cua-result.ts'
 import type { SocketEvent, SocketLike } from './tunnel-client.ts'
 
 type Listener = (event: SocketEvent) => void
@@ -74,32 +76,6 @@ export function cuaDriverConfig(
       CUA_DRIVER_RS_TELEMETRY_ENABLED: '0',
       CUA_DRIVER_RS_UPDATE_CHECK: '0',
     },
-  }
-}
-
-/** Below the tunnel's 8 MiB frame payload, leaving room for its JSON escaping. */
-export const CUA_RESULT_MAX_CHARS = 6 * 1024 * 1024
-
-/** A result too large for one frame keeps its text and explains the dropped images. */
-export function fitFrame(result: CuaToolResult): CuaToolResult {
-  const size = JSON.stringify(result).length
-
-  if (size <= CUA_RESULT_MAX_CHARS) return result
-  const text = result.content.filter((part) => (part as { type?: string }).type !== 'image')
-  const images = result.content.length - text.length
-
-  if (JSON.stringify(text).length > CUA_RESULT_MAX_CHARS)
-    return failed('The result was too large to send. Read a smaller part of the UI.')
-
-  return {
-    ...result,
-    content: [
-      ...text,
-      {
-        type: 'text',
-        text: `The result was ${(size / 1024 / 1024).toFixed(1)} MB, too large to send, so its ${images} screenshot(s) were dropped. Take fewer screenshots per call, or capture a single window or a smaller region.`,
-      },
-    ],
   }
 }
 

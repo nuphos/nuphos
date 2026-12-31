@@ -5,6 +5,9 @@ import path from 'node:path'
 
 import { BrowserAccessHost } from './cua-browser-access.ts'
 import { CUA_CLIENT } from './cua-paths.ts'
+import { failed } from './cua-result.ts'
+
+import type { CuaElicitation, CuaToolResult } from './cua-result.ts'
 
 /** What one `local_cua` call asks of this computer: Codex JavaScript, or one Cua Driver tool. */
 export type CuaCall = {
@@ -17,10 +20,6 @@ export type CuaCall = {
   timeoutMs?: number
 }
 
-export type CuaElicitation = { message: string; meta: Record<string, unknown> }
-
-export type CuaToolResult = { content: unknown[]; isError?: boolean }
-
 export type ServerConfig = { command: string; args: string[]; env: Record<string, string> }
 
 /** The App's REPL drops its bindings, cursor and approvals when idle this long. */
@@ -31,11 +30,6 @@ const CANCELLED = 'The call was cancelled before it ran.'
 const REFUSED = 'Sky Computer Use native pipe startup failed'
 const REFUSED_HELP =
   'Computer Use on this Mac refused Nuphos as its caller, so retrying will not help. Update the ChatGPT app on this Mac and try again.'
-
-export const failed = (text: string): CuaToolResult => ({
-  content: [{ type: 'text', text }],
-  isError: true,
-})
 
 export function codexHome(env: NodeJS.ProcessEnv): string {
   return env.CODEX_HOME ?? path.join(env.HOME ?? os.homedir(), '.codex')

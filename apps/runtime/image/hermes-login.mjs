@@ -27,6 +27,15 @@ const WINDOWS_ENV = ['SYSTEMROOT', 'TEMP', 'TMP', 'PATHEXT', 'LOCALAPPDATA', 'AP
 const FEATURED = ['nous', 'openai-codex', 'anthropic', 'openrouter', 'openai-api', 'gemini']
 // Sign-ins whose page shows a code to paste back; the others are device pages.
 const PASTE = new Set(['anthropic', 'openrouter'])
+// Providers that speak Anthropic's API, whose package a computer's installer leaves out.
+const ANTHROPIC_SDK = new Set([
+  'anthropic',
+  'commandcode-anthropic',
+  'minimax',
+  'minimax-cn',
+  'minimax-oauth',
+  'tencent-tokenplan',
+])
 const SUBSCRIPTION = {
   anthropic: {
     label: 'Claude subscription',
@@ -196,16 +205,28 @@ export async function runHermesLogin({
   const method =
     methods.length === 1 ? methods[0].value : await choose(`Sign in to ${provider.name}`, methods)
 
+  // Installed now, not on the first turn: a Hermes process remembers a failed install.
+  let ready = prepared
+  if (prepare && ANTHROPIC_SDK.has(id)) {
+    ready = prepared.then(() => {
+      const install = run(HERMES, ['pm', 'install', '--extra', 'anthropic'])
+      install.end()
+      return install.done
+    })
+    // Awaited below, unless the sign-in ends first.
+    ready.catch(() => {})
+  }
+
   if (method === 'api-key') {
     const key = await input({ message: `${provider.name} API key`, secret: true })
-    await prepared
+    await ready
     // On stdin, never the command line, where every process on the computer could read it.
     const add = run(HERMES, ['auth', 'add', id, '--type', 'api-key'])
     add.write(`${key}\n`)
     add.end()
     await add.done
   } else {
-    await prepared
+    await ready
     let shown
     let settle
     const page = new Promise((resolve) => {

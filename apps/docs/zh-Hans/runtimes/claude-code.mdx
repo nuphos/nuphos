@@ -95,6 +95,7 @@ Nuphos 会在独立的配置文件夹中运行 Claude Code，因此你个人终�
 - **终端已配置好时：** 如果 `~/.claude/settings.json`（或 `CLAUDE_CONFIG_DIR`）的 `env` 设置了 gateway，并包含 `ANTHROPIC_AUTH_TOKEN` 或 `ANTHROPIC_API_KEY`，这台电脑的 Claude Code 会直接沿用该 gateway、token 和模型（`ANTHROPIC_BASE_URL`、`ANTHROPIC_MODEL` 以及 `ANTHROPIC_DEFAULT_*_MODEL`），无需再填一次。只从该文件读取这些变量。你在 Nuphos 中登录过的密钥会单独使用，gateway token 会取代你在 Nuphos 中做的 Claude 账号登录。在 Nuphos 中退出 Claude Code 登录后，不再使用终端的 gateway。
 - **在运行 `nuphos agent` 的服务器或 Docker 上：** 运维人员环境中的标准 Claude Code 环境变量会自动传入，包括：
   - Anthropic API／gateway：`ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`
+  - Claude 账号：`CLAUDE_CODE_OAUTH_TOKEN`，用 `claude setup-token` 创建
   - Amazon Bedrock：`CLAUDE_CODE_USE_BEDROCK=1` 搭配 `AWS_REGION` 与 AWS 凭据或 profile
   - Google Cloud Vertex AI：`CLAUDE_CODE_USE_VERTEX=1` 搭配 `ANTHROPIC_VERTEX_PROJECT_ID`、`CLOUD_ML_REGION` 与 `GOOGLE_APPLICATION_CREDENTIALS`
   - Microsoft Foundry：`CLAUDE_CODE_USE_FOUNDRY=1` 搭配 `ANTHROPIC_FOUNDRY_RESOURCE` 与 `ANTHROPIC_FOUNDRY_API_KEY`（或 Entra ID 凭据）

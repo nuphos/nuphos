@@ -8,8 +8,6 @@ type SetupScript = {
   extraArgs?: string
   /** Shell to run after the script, e.g. sourcing the env file it wrote. */
   after?: string
-  /** The script prints exports instead of writing a file. */
-  sourced?: boolean
   note?: string
 }
 
@@ -20,7 +18,7 @@ const SETUP_SCRIPTS: Record<string, SetupScript> = {
   tencent: { extraArgs: '[region]' },
   aliyun: { extraArgs: '[region]' },
   volcengine: { extraArgs: '[region]', after: 'source ~/.volc/credentials.env' },
-  azure: { sourced: true },
+  azure: { after: 'source ~/.azure/nuphos.env' },
   huawei: {
     extraArgs: '[region]',
     after: 'source ~/.huawei/credentials.env',
@@ -34,8 +32,7 @@ const SETUP_SCRIPTS: Record<string, SetupScript> = {
 
 export function setupHint(skill: string, args: string, script: SetupScript = {}): string {
   const run = `bash skills/${skill}/scripts/setup-credentials.sh $TEAM ${args}`
-  const command = script.sourced ? `source <(${run})` : run
-  const steps = [script.after ? `${command} && ${script.after}` : command, script.note]
+  const steps = [script.after ? `${run} && ${script.after}` : run, script.note]
 
   return `Use the ${skill} skill: ${steps.filter(Boolean).join(', then ')}; see skills/${skill}/SKILL.md.`
 }

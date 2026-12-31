@@ -5,11 +5,11 @@
 // the Mac's own dev servers, not a general proxy.
 import { net, session } from 'electron'
 
-import { failed } from './cua-host.ts'
+import { failed } from './cua-result.ts'
 import { dockTabUrls } from './dock-mirror.ts'
 
 import type { BrowserCall } from './browser-stream.ts'
-import type { CuaToolResult } from './cua-host.ts'
+import type { CuaToolResult } from './cua-result.ts'
 
 /** The largest body either way; its base64 still fits one tunnel frame. */
 export const PROXY_MAX_BYTES = 4 * 1024 * 1024

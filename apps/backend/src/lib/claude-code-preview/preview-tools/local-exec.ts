@@ -12,6 +12,7 @@ import { createLocalTerminalTool } from '@/lib/agent/tools-skilled/local-termina
 import { createLocalExecTool } from '@/lib/agent/tools-skilled/local-tools'
 import { createLocalUploadTool } from '@/lib/agent/tools-skilled/local-upload'
 import { createVaultTools } from '@/lib/agent/tools-skilled/local-vault'
+import { teamCapabilities } from '@/lib/team-encryption'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -114,9 +115,10 @@ export async function resolveLocalExecDevices(
 
 export async function localExecToolModule(ctx: PreviewToolContext): Promise<PreviewToolModule> {
   // A terminal may open where commands may not: on a Box its owner lets users open one on.
-  const [shell, terminal] = await Promise.all([
+  const [shell, terminal, { plaintextTurns }] = await Promise.all([
     resolveLocalExecDevices(ctx),
     resolveLocalExecDevices(ctx, 'terminal'),
+    teamCapabilities(ctx.teamId),
   ])
   const devices = shell.available
   const terminals = terminal.available
@@ -129,8 +131,11 @@ export async function localExecToolModule(ctx: PreviewToolContext): Promise<Prev
   }
 
   return toolModuleFromAiSdkTools({
-    local_upload: createLocalUploadTool(devices, turn),
-    local_download: createLocalDownloadTool(devices, turn),
+    // Nothing seals a file yet, so an end-to-end encrypted team's agents move none.
+    ...(plaintextTurns && {
+      local_upload: createLocalUploadTool(devices, turn),
+      local_download: createLocalDownloadTool(devices, turn),
+    }),
     local_terminal: createLocalTerminalTool(terminals, {
       ...turn,
       unavailable: terminal.unavailable,

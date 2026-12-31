@@ -1,7 +1,6 @@
-import { failed } from './cua-host.ts'
-import { fitFrame } from './cua-stream.ts'
+import { failed, fitFrame } from './cua-result.ts'
 
-import type { CuaToolResult } from './cua-host.ts'
+import type { CuaToolResult } from './cua-result.ts'
 import type { SocketEvent, SocketLike } from './tunnel-client.ts'
 
 type Listener = (event: SocketEvent) => void

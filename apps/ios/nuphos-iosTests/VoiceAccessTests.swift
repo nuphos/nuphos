@@ -63,10 +63,15 @@ extension TeamTextTransportTests {
             for try await _ in SSEClient.events(for: stream, configuration: configuration) {}
         }
         #expect(asked == 5)
+        let recording = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).m4a")
+        try Data("sound".utf8).write(to: recording)
+        defer { try? FileManager.default.removeItem(at: recording) }
+        await #expect(throws: Whisper.Failure.self) { try await Whisper.transcribe(recording, token: "token", teamId: team) }
+        #expect(asked == 6)
         await calls.endCall(callId: "call", usage: nil)
         let notice = AccountAPI.aiConsentVersion
         #expect(VoiceBackend.notices == [
-            "voice-transcriptions/access": notice, "voice-usage": notice, "voice-calls": notice,
+            "voice-transcriptions/access": notice, "voice-transcriptions": notice, "voice-usage": notice, "voice-calls": notice,
             "voice-calls/call/renew": notice, "agent-changes": "none", "voice-calls/call/end": "none",
         ])
     }

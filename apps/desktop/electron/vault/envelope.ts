@@ -64,6 +64,13 @@ export const sealName = (teamKey: Buffer, version: number, teamId: string, name:
 /** The envelopes of a SEALED run. */
 export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
 
+/** The newest key version the envelopes in `text` name, for a computer that holds older ones. */
+export const newestVersion = (text: string) => {
+  const versions = [...text.matchAll(/e2e1\.([1-9]\d{0,3})\./g)].map((match) => Number(match[1]))
+
+  return versions.length ? Math.max(...versions) : undefined
+}
+
 /**
  * `text` with every run of envelopes as `open` gives it. A chat's post is written as the backend
  * writes a plaintext one there: fenced, in a JSON string, so its words cannot leave either. A
