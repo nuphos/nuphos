@@ -3,6 +3,7 @@ import { logError } from '@/lib/observability'
 
 import { OpenAbConnectError } from './openab-acp-connect'
 import { acpErrorCode, OpenAbRpcError } from './openab-acp-errors'
+import { codexAccountLookupFailed } from './plain-failure'
 import { refusal } from './runtime-refusal'
 
 import type { RuntimeDefaults } from './openab-acp-session'
@@ -47,8 +48,8 @@ export async function promptFailure(
   const refused =
     error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error))
 
-  if (refused || error instanceof OpenAbConnectError) {
-    // The prompt never reached the agent: its resend still needs what this turn used up.
+  if (refused || error instanceof OpenAbConnectError || codexAccountLookupFailed(error)) {
+    // The prompt never reached the agent, or its account lookup kept it from the model: its resend still needs what this turn used up.
     // A failed write must not replace the refusal: it is what gets the message sent again.
     await Promise.all(putBack.map((restore) => restore())).catch((writeError: unknown) => {
       logError('agent.openab_session.put_back_failed', writeError, {
