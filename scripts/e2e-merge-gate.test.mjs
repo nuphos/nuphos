@@ -103,11 +103,14 @@ test('it fails rather than passes when it cannot tell', () => {
 
 const read = (name) => readFileSync(join(scripts, '../.github/workflows', name), 'utf8')
 
-test('only an approval runs e2e.yml, and a push to the pull request starts no run of it', () => {
+test('only an approval against main runs e2e.yml, and a push to the pull request starts no run of it', () => {
   const e2e = read('e2e.yml')
 
   assert.match(e2e, /^on:\n {2}pull_request_review:\n {4}types: \[submitted\]\n\n/mu)
-  assert.match(e2e, /^ {4}if: github\.event\.review\.state == 'approved'$/mu)
+  assert.match(
+    e2e,
+    /^ {4}if: github\.event\.review\.state == 'approved' && github\.event\.pull_request\.base\.ref == 'main'$/mu,
+  )
 })
 
 // On an approval every other output of `changes` must stay empty, or its job would run again.

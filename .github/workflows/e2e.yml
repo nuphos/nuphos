@@ -14,7 +14,9 @@ permissions:
 jobs:
   approved:
     name: Approved
-    if: github.event.review.state == 'approved'
+    # Only against main: what a stacked pull request changes, and so whether e2e runs, is different
+    # once its base becomes main, while its head stays the same.
+    if: github.event.review.state == 'approved' && github.event.pull_request.base.ref == 'main'
     permissions:
       actions: read
       contents: read
