@@ -4,6 +4,7 @@ import '@/routes/agent'
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
 import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
@@ -50,6 +51,9 @@ let lastQuery: Record<string, unknown> | undefined
 let refuseRun: AppError | undefined
 // What the claim took from the queue for this turn.
 let carried: PendingUserMessage[]
+// The queue's write fails, and what the conversation then keeps.
+let queueDown = false
+let kept: { id: string; role: string; parts: { type: string; text?: string }[] }[] = []
 let requeued: { carried: PendingUserMessage[]; queued?: PendingUserMessage }[]
 
 // Only a real-looking team id is looked up; 't1' never is.
@@ -60,12 +64,13 @@ useDb({
 })
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) as never })
 useMessageAttribution({
-  createMessageMetadata: async (userId, _source, _device, cliToken) =>
+  createMessageMetadata: async (userId, _source, _device, cliToken, via) =>
     ({
       version: 1,
       sender: cliToken
         ? { type: 'agent', id: cliToken.id, displayName: cliToken.name }
         : { type: 'user', id: userId, displayName: 'Ada' },
+      ...(via ? { via } : {}),
     }) as never,
 })
 // The caller's runtimes: r1 is theirs to use; any other is gone.
@@ -130,6 +135,7 @@ const runtimeRequests = useFakeRuntimeRequests()
 
 useSessionReleased({
   requeueTurnQueue: async (_userId, _sessionId, rest, queued) => {
+    if (queueDown) throw new Error('The message could not be kept in the queue. Send it again.')
     requeued.push({ carried: rest, queued })
   },
 })
@@ -168,10 +174,19 @@ useAgentDb({
     },
   // The answer is the newest assistant message alone, not a scan of the transcript.
   getLatestAssistantMessage: async () =>
-    ({ role: 'assistant', parts: [{ type: 'text', text: 'Done.' }] }) as never,
+    (kept.findLast((message) => message.role === 'assistant') ?? {
+      role: 'assistant',
+      parts: [{ type: 'text', text: 'Done.' }],
+    }) as never,
+  appendConversationMessages: (async (args: { messages: typeof kept }) => {
+    kept.push(...args.messages)
+
+    return true
+  }) as never,
 })
 
 const { nuphosAsk } = await import('./ask')
+const { nuphosCheck } = await import('./check')
 const { toolsForContext } = await import('./tools')
 const ME = 'a'.repeat(24)
 const ctx = { userId: ME, principal: signIn(ME) }
@@ -198,6 +213,8 @@ beforeEach(() => {
   refuseRun = undefined
   requeued = []
   carried = []
+  queueDown = false
+  kept = []
 })
 
 describe('nuphos_ask request_id', () => {
@@ -292,6 +309,11 @@ describe('nuphos_ask on a teammate’s session', () => {
     const sent = nuphosAsk({ prompt: 'Use eu.', team_id: 't1', session_id: 's1', wait: false }, ctx)
 
     expect(body(await sent)).toMatchObject({ status: 'running', session_id: 's1' })
+    // Marked, so it is not taken for one typed in a Nuphos app.
+    expect((runs[0]!.messages as { metadata: unknown }[]).at(-1)!.metadata).toMatchObject({
+      sender: { type: 'user', id: ME },
+      via: 'mcp',
+    })
     // The session's queue is its owner's; the message stays the participant's.
     expect(claims).toEqual([{ userId: 'owner', actorUserId: ME }])
     expect(runs[0]).toMatchObject({
@@ -934,6 +956,25 @@ describe('nuphos_ask the runtime refuses for now', () => {
 
     expect(result).toMatchObject({ status: 'running', session_id: 's1' })
     expect(requeued).toHaveLength(1)
+  })
+
+  test('one that cannot be queued again fails the next check, and nothing is lost unsaid', async () => {
+    refuseRun = new AppError(409, 'runtime_not_accepting_message', 'Loading the session…')
+    queueDown = true
+    carried = [buildPendingUserMessage({ renderedText: 'Earlier.', source: 'agent.resource' })]
+
+    await nuphosAsk({ prompt: 'Next.', team_id: 't1', session_id: 's1', wait: false }, ctx)
+    await Bun.sleep(20)
+    const check = body(await nuphosCheck({ session_id: 's1' }, ctx))
+
+    expect(check).toMatchObject({ status: 'failed', error: { code: 'turn_interrupted' } })
+    expect(check.error.message).toContain('could not be kept waiting')
+    expect(kept.flatMap((message) => message.parts.map((part) => part.text))).toEqual([
+      'Earlier.',
+      'The message above was not sent: it could not be kept waiting.',
+      'Next.',
+      undefined,
+    ])
   })
 
   test('another failure is not requeued', async () => {

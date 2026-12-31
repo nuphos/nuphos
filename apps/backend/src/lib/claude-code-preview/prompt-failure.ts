@@ -1,5 +1,5 @@
 import { forgetConversationPreviewSession } from '@/lib/agent/db'
-import { logError, logEvent } from '@/lib/observability'
+import { logError } from '@/lib/observability'
 
 import { OpenAbConnectError } from './openab-acp-connect'
 import { acpErrorCode, OpenAbRpcError } from './openab-acp-errors'
@@ -34,29 +34,6 @@ const connectionFull = (error: OpenAbRpcError) =>
     : error.code === -32000 && error.message.startsWith('Too many in-flight prompts')
 
 /**
- * Codex looks up the ChatGPT account's workspace as its session opens and before model requests,
- * and that lookup fails now and then (openai/codex#67205). Sends the prompt once more, unless
- * `mayResend` says the turn already said or ran something, so no tool can run twice.
- */
-export async function resendIfAccountUnchecked<T>(
-  send: () => Promise<T>,
-  mayResend: () => Promise<boolean>,
-  session: Pick<TeamSession, 'conversationId' | 'teamId'>,
-): Promise<T> {
-  try {
-    return await send()
-  } catch (error) {
-    if (!codexAccountLookupFailed(error) || !(await mayResend())) throw error
-    logEvent('warn', 'agent.chat.codex_account_resend', {
-      team_id: session.teamId,
-      session_id: session.conversationId,
-    })
-
-    return send()
-  }
-}
-
-/**
  * What a failed prompt throws. The runtime's own busy rejection means another turn won the race
  * since admission was checked, or its connection has no room for one more. A runtime before 0.1.62
  * keeps prompting a session its agent lost, so every later message would fail the same way: forget
@@ -71,8 +48,8 @@ export async function promptFailure(
   const refused =
     error instanceof OpenAbRpcError && (error.code === -32001 || connectionFull(error))
 
-  if (refused || error instanceof OpenAbConnectError) {
-    // The prompt never reached the agent: its resend still needs what this turn used up.
+  if (refused || error instanceof OpenAbConnectError || codexAccountLookupFailed(error)) {
+    // The prompt never reached the agent, or its account lookup kept it from the model: its resend still needs what this turn used up.
     // A failed write must not replace the refusal: it is what gets the message sent again.
     await Promise.all(putBack.map((restore) => restore())).catch((writeError: unknown) => {
       logError('agent.openab_session.put_back_failed', writeError, {

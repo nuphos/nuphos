@@ -41,7 +41,7 @@ The tag tells you where to look.
 | **Needs sign-in** | Orange | The runtime on the owner's computer is signed out.                                                                            | The owner signs in again.                         |
 | **Out of usage**  | Red    | The runtime used up its plan's usage. Messages wait until the usage resets. A limit that never resets fails the turn instead. | The owner waits for the reset or sets a fallback. |
 | **Offline**       | Red    | Nuphos can't reach the computer. It is off, asleep, offline, or restarting for an update.                                     | The owner wakes or reconnects the computer.       |
-| **Unavailable**   | Red    | The owner left the team, or the runtime the Bot uses was removed.                                                             | The owner, or a new Bot.                          |
+| **Unavailable**   | Red    | The owner left the team, the runtime the Bot uses was removed, or the computer is connected but the agent is not running there.                                                             | The owner, or a new Bot.                          |
 
 {/* shot: bot-presence-online — A Bot in a member list tagged Online with a green dot */}
 
@@ -118,13 +118,15 @@ Work through these from the top. Stop at the first one that matches.
     [When a runtime runs out](/runtimes/overview#when-a-runtime-runs-out).
 
   </Step>
-  <Step title="Unavailable: the owner left, or the runtime is gone">
+  <Step title="Unavailable: the owner left, the runtime is gone, or the agent is not running">
     The tag says **Unavailable**. One of these happened:
 
     - The owner left the team. The Bot goes quiet for good. Ask someone on
       the team to add their own Bot to the chat.
     - The runtime the Bot uses was removed. The owner picks another runtime
       for the Bot.
+    - The computer is connected but the agent is not running there. The
+      runtime's details and missed Trigger notices say why.
 
   </Step>
   <Step title="The Bot was made private again">
@@ -171,11 +173,11 @@ logs, so no keys or addresses show in the chat.
 
 | The banner says                                         | What to do                                                                                                                                                          |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **The conversation is too long for the model**          | The owner switches the Bot to another runtime, which starts a new session with only the recent messages, or picks a model with a larger context.                    |
+| **The conversation is too long for the model**          | The owner switches the Bot to another runtime, which starts a new session with only the recent messages, or picks a model with a larger context (messages still waiting for a reply are retried automatically).                    |
 | **The model isn't available**                           | The owner picks another model, or checks the endpoint's model list.                                                                                                 |
 | **The runtime couldn't start**                          | The owner reinstalls the runtime on its computer, or switches the Bot to another runtime.                                                                           |
 | **Couldn't reach the model provider**                   | The owner checks the computer's network, proxy, VPN or API base URL, or switches computers.                                                                                                              |
-| **Codex couldn't check the ChatGPT account**            | Nuphos already tries once more if the turn had not run anything. Resend your message. If it keeps failing, the owner checks the computer's network, proxy or VPN, and whether Codex works there on its own.                          |
+| **Codex couldn't check the ChatGPT account**            | Channel posts, Triggers and messages from other Bots are tried again for a short time if the turn had not run anything. Resend your own message. If it keeps failing, the owner checks the computer's network, proxy or VPN, and whether Codex works there on its own.                          |
 | **Usage limit reached**                                 | The owner waits for the usage to reset, adds credits, or switches runtime.                                                                                          |
 | **Its sign-in is no longer valid**                 | The owner signs the runtime in again, or fixes its API key.                                                                                                         |
 | **The Claude plan has ended or has a payment past due** | The owner renews the plan at the link in the message, signs in with another account, or switches runtime. Signing in again with the same account does not renew it. |

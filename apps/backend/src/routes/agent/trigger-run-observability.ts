@@ -49,7 +49,7 @@ function agentState(error: unknown): string | undefined {
 
 /**
  * Logs a trigger turn that did not run, and says whether it failed. A turn the queue sends again
- * (`resentAfter`: a busy runtime's refusal, an agent host away or offline, or an agent out of
+ * (`resentAfter`: a busy runtime's refusal, an agent host away or offline, a failed account lookup, or an agent out of
  * usage that the queue waits out) is expected: a warning, and not a failure.
  */
 export function recordTriggerRunFailure(

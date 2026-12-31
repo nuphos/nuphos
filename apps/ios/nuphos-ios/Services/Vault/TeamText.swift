@@ -20,10 +20,26 @@ nonisolated struct TeamText {
 
     private struct NoKey: Error {}
 
-    /// The field that holds a part's own words, by its type.
-    private static let words = [
-        "text": "text", "reasoning": "text", "memory-ingest": "text", "turn-interrupted": "message", "local-file": "path",
+    /// What of a message leaves, besides its parts: the server keeps the rest itself.
+    private static let message: Set = ["id", "role", "turnOrigin", "turnKind"]
+    /// What of a part leaves, by its type. Of one that is not here only the type leaves, which the server refuses.
+    private static let parts: [String: Set<String>] = [
+        "text": ["type", "text", "messageId", "phase"],
+        "reasoning": ["type", "text", "startedAt", "completedAt"],
+        "step-start": ["type"],
+        "turn-interrupted": ["type", "id", "reason", "cause", "createdAt", "message"],
+        "local-file": ["type", "path"],
+        "memory-ingest": ["type", "id", "sessionId", "kind", "createdAt", "text"],
+        "data-steering": ["type", "data"],
+        "tool": [
+            "type", "toolCallId", "toolName", "state", "startedAt", "completedAt", "parentToolUseId", "subagent",
+            "input", "output", "errorText", "approval",
+        ],
     ]
+    private static let approval: Set = ["id", "signature", "approved", "source"]
+    private static let steer: Set = ["id", "text", "upload"]
+    /// The fields that hold a part's own words.
+    private static let words = ["text", "message", "path"]
     /// What a tool's answer says about its shape rather than in words.
     private static let shape: Set = ["type:text", "type:content", "type:diff", "ai.nuphos/toolPresentation:runtime"]
     /// The chat or Task a call is about, which the server checks the call against.
@@ -46,29 +62,44 @@ nonisolated struct TeamText {
 
     func sealName(_ name: String) throws -> String { try Self.named + seal(name, in: Self.name) }
 
-    /// A message as a turn or a transcript sends it, with the words of its parts sealed.
+    /// A message as a turn or a transcript sends it: what the server reads of it, with the words of its parts sealed.
     func sealMessage(_ message: Any, in sessionId: String) throws -> Any {
-        guard var sealed = message as? [String: Any], let parts = sealed["parts"] as? [Any] else { return message }
-        sealed["parts"] = try parts.map { part in try (part as? [String: Any]).map { try sealPart($0, in: sessionId) } ?? part }
+        guard let given = message as? [String: Any], let parts = given["parts"] as? [Any] else { return message }
+        var sealed = Self.only(Self.message, of: given)
+        if let metadata = given["metadata"] as? [String: Any] {
+            var kept = Self.only(["turnOrigin", "turnKind"], of: metadata)
+            kept["mentions"] = (metadata["mentions"] as? [Any])?.map { Self.only(["id"], of: $0) }
+            sealed["metadata"] = kept
+        }
+        sealed["parts"] = try parts.compactMap { part in
+            guard let part = part as? [String: Any], let type = part["type"] as? String else { return part }
+            // Which sources and memories a reply drew on is the server's to say.
+            return type.hasPrefix("source-") || type == "memory-provenance" ? nil : try sealPart(part, type, in: sessionId)
+        }
         return sealed
     }
 
-    private func sealPart(_ sent: [String: Any], in sessionId: String) throws -> [String: Any] {
-        var part = sent
-        // What a memory says is left out: the server keeps that itself.
-        part["memories"] = nil
-        part["labels"] = nil
-        let type = part["type"] as? String ?? ""
-        if let field = Self.words[type], let words = part[field] as? String {
-            part[field] = try seal(words, in: sessionId)
-        } else if type == "data-steering", var data = part["data"] as? [String: Any], let words = data["text"] as? String {
-            data["text"] = try seal(words, in: sessionId)
-            part["data"] = data
-        } else {
-            part["input"] = try part["input"].map { try sealInput($0, in: sessionId) }
-            for key in ["output", "errorText"] { part[key] = try part[key].map { try sealAnswer($0, in: sessionId) } }
+    private static func only(_ fields: Set<String>, of value: Any) -> [String: Any] {
+        (value as? [String: Any] ?? [:]).filter { fields.contains($0.key) }
+    }
+
+    private func sealPart(_ sent: [String: Any], _ type: String, in sessionId: String) throws -> [String: Any] {
+        let isTool = type.hasPrefix("tool-") || type == "dynamic-tool"
+        var part = Self.only(Self.parts[isTool ? "tool" : type] ?? ["type"], of: sent)
+        for key in Self.words { part[key] = try part[key].map { try sealWords($0, in: sessionId) } }
+        part["data"] = try part["data"].map { data in
+            var data = Self.only(Self.steer, of: data)
+            data["text"] = try data["text"].map { try sealWords($0, in: sessionId) }
+            return data
         }
+        part["approval"] = part["approval"].map { Self.only(Self.approval, of: $0) }
+        part["input"] = try part["input"].map { try sealInput($0, in: sessionId) }
+        for key in ["output", "errorText"] { part[key] = try part[key].map { try sealAnswer($0, in: sessionId) } }
         return part
+    }
+
+    private func sealWords(_ value: Any, in sessionId: String) throws -> Any {
+        try (value as? String).map { try seal($0, in: sessionId) } ?? value
     }
 
     /// What a tool answered with every text in it sealed; its shape, numbers and flags stay.

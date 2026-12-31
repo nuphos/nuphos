@@ -539,8 +539,6 @@ struct ChannelView: View {
             botId: botId
         )
         liveCall = session
-        // The call takes the audio session; a reply read aloud stops first.
-        ReadAloud.shared.stop()
         session.start(precheckedSubscribed: voiceUsage?.subscribed)
     }
 

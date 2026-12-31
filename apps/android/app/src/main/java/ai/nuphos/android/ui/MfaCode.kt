@@ -227,10 +227,7 @@ private fun SignInAgainDialog(email: String) {
         busy = true; failed = null
         try { AccountApi("").requestSignInCode(email) }
         catch (e: CancellationException) { throw e }
-        catch (e: Exception) {
-            // Asked again right after Cancel: the code already sent still works.
-            if (sending > 1 || (e as? NuphosApi.Failure.Http)?.errorCode != "otp_cooldown") failed = mfaErrorText(context, e) ?: unsent
-        }
+        catch (e: Exception) { failed = mfaErrorText(context, e) ?: unsent }
         finally { busy = false }
     }
     NuphosAlertDialog(
@@ -253,7 +250,8 @@ private fun mfaErrorText(context: Context, e: Exception): String? = when ((e as?
     "invalid_mfa_code" -> context.getString(R.string.shell_auth_mfa_invalid)
     "otp_invalid" -> context.getString(R.string.shell_auth_code_expired)
     "otp_too_many_attempts" -> context.getString(R.string.shell_auth_too_many_attempts)
-    "otp_cooldown" -> context.getString(R.string.shell_email_too_many_codes)
+    // Sent within the last minute, or over the send limit: the server does not say which.
+    "otp_cooldown" -> context.getString(R.string.shell_step_up_no_new_code)
     "mfa_too_many_attempts" -> context.getString(R.string.shell_auth_mfa_too_many)
     else -> e.message
 }

@@ -394,7 +394,7 @@ internal fun ChatIcon(faces: List<ChatFace>, title: String, size: Dp, groupPhoto
 }
 
 @Composable
-private fun Face(face: ChatFace, size: Dp, showBadge: Boolean = true) {
+internal fun Face(face: ChatFace, size: Dp, showBadge: Boolean = true) {
     if (face.agent != null) AgentAvatar(face.id, face.agent.provider, size, showBadge)
     else NuphosAvatar(NuphosUser(id = face.id, name = face.name, avatarURL = face.avatarURL.orEmpty()), size)
 }

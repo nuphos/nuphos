@@ -60,6 +60,7 @@ final class ReadAloud: NSObject {
     @ObservationIgnored private var lastUtterance: AVSpeechUtterance?
     /// The read waiting for its voice; cleared or replaced to cancel it.
     @ObservationIgnored private var pending: UUID?
+    @ObservationIgnored private var cancelLookup: (@Sendable () -> Bool)?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     override private init() {
@@ -97,6 +98,10 @@ final class ReadAloud: NSObject {
     /// Reads the reply, replacing whatever was being read. The reply counts as
     /// being read at once, so the capsule can stop it while the voice is found.
     func read(_ markdown: String, messageId: String, sessionId: String) {
+        guard !LiveVoiceSession.deviceCallActive else {
+            notice = Notice(text: String(localized: "A voice call is already in progress."), sessionId: sessionId)
+            return
+        }
         stop()
         let speech = ReadAloudText.speech(from: markdown)
         guard !speech.chunks.isEmpty else {
@@ -108,19 +113,20 @@ final class ReadAloud: NSObject {
         state = .speaking
         let request = UUID()
         pending = request
-        work.prepare(speech.language, bound: Self.voiceBound) { answer in
+        cancelLookup = work.prepare(speech.language, bound: Self.voiceBound) { answer in
             // Stopped, or another reply asked for, while the voice was found:
             // the stop's deactivation is queued after this activation.
             guard self.pending == request else { return }
             self.pending = nil
+            self.cancelLookup = nil
             guard case .voice(let voice) = answer else {
                 Self.log.notice("read_aloud voices still loading after \(Self.voiceBound, privacy: .public)s")
-                self.finish()
+                self.finish(deactivate: false)
                 self.notice = Notice(text: String(localized: "Voices are still loading. Try again in a moment."), sessionId: sessionId)
                 return
             }
             guard let voice else {
-                self.finish()
+                self.finish(deactivate: false)
                 let name = Locale.current.localizedString(forIdentifier: speech.language) ?? speech.language
                 self.notice = Notice(text: String(localized: "No \(name) voice is installed. Add one in Settings > Accessibility > Spoken Content > Voices."), sessionId: sessionId)
                 return
@@ -143,6 +149,12 @@ final class ReadAloud: NSObject {
     func stop() {
         guard state != .idle else { return }
         pending = nil
+        let cancelled = cancelLookup?() == true
+        cancelLookup = nil
+        if cancelled {
+            finish(deactivate: false)
+            return
+        }
         lastUtterance = nil
         let speaker = speaker
         work.run { speaker.silence() }
@@ -164,11 +176,23 @@ final class ReadAloud: NSObject {
         if self.sessionId == sessionId { stop() }
     }
 
-    private func finish() {
+    private func finish(deactivate: Bool = true) {
         state = .idle
         messageId = nil
         sessionId = nil
+        guard deactivate else { return }
         work.deactivate()
+        releaseTask = Task { [work] in
+            await withCheckedContinuation { done in work.run { done.resume() } }
+        }
+    }
+
+    // A queued deactivation must finish before a call takes the session.
+    // An idle reader need not finish warming up the system voice list.
+    @ObservationIgnored private var releaseTask: Task<Void, Never>?
+
+    func waitForRelease() async {
+        await releaseTask?.value
     }
 
     // MARK: - Voices

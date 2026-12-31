@@ -17,6 +17,10 @@ final class VoiceInput {
 
     func start(for field: Int = 0, token: String?, teamId: String?) {
         guard dictation == nil, let token, let teamId else { return }
+        guard !LiveVoiceSession.deviceCallActive else {
+            show(VoiceDictation.Failure.callActive)
+            return
+        }
         // The microphone takes the audio session; a reply read aloud stops first.
         ReadAloud.shared.stop()
         let take = VoiceDictation()
