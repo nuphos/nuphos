@@ -155,8 +155,8 @@ class InboxListLiveDeviceTest {
         val lines = texts("inbox-question-text")
         assertEquals("Rotate the staging certificate tonight?", lines[0])
         assertTrue(lines.toString(), lines.drop(1).toSet() == setOf(
-            "Which region should the docs site deploy to? · Docs deploy",
-            "Publish the 4.2 release notes now? · Release notes",
+            "Which region should the docs site deploy to?",
+            "Publish the 4.2 release notes now?",
         ))
         assertEquals("One hairline, inside the Bot's card", 1,
             compose.onAllNodesWithTag("inbox-separator", useUnmergedTree = true).fetchSemanticsNodes().size)
@@ -165,13 +165,13 @@ class InboxListLiveDeviceTest {
 
         // A row opens its question; Back returns to the cards.
         compose.onNodeWithText("Which region should the docs site deploy to?", substring = true).performClick()
-        compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        // The real question's title, its answers pinned at the bottom, and the arrow to the asking Task.
-        assertEquals(listOf("Which region should the docs site deploy to?"), texts("bot-question-title"))
-        compose.onNodeWithTag("inbox-open").assertIsDisplayed()
+        compose.onNodeWithTag("decision-sheet").assertIsDisplayed()
+        // The real question's title, its options, and the link to the asking Task.
+        assertEquals(listOf("Which region should the docs site deploy to?"), texts("decision-title"))
+        compose.onNodeWithTag("bot-question-from").assertIsDisplayed()
         assertEquals(2, compose.onAllNodesWithTag("bot-question-option", useUnmergedTree = true).fetchSemanticsNodes().size)
         shoot("detail")
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithContentDescription("Close question").performClick()
         waitTag("inbox-question", 3)
 
         // Every question answered elsewhere (dismissed through the real route), then a pull reads the empty Inbox.

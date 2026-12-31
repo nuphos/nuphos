@@ -217,22 +217,31 @@ final class ChannelSession {
         reactions.viewer = readOnly ? nil : viewerId.map { MessageReaction.Reactor(type: "user", id: $0, name: me?.name ?? "") }
     }
 
+    /// File groups the chat answered "not found" for.
+    @ObservationIgnored private var unfound: Set<String> = []
+
     private func resolveFiles(of posts: [ChannelPost]) async {
         // Unread, or read with links that no longer load.
         let missing = Set(posts.flatMap { $0.uploads.map(\.groupId) + $0.downloads })
-            .filter { files[$0]?.contains(where: \.linkExpired) ?? true }
-        await withTaskGroup(of: (String, [TransferDownloadGroup.File]?).self) { group in
+            .filter { !unfound.contains($0) && files[$0]?.contains(where: \.linkExpired) ?? true }
+        await withTaskGroup(of: (String, Result<[TransferDownloadGroup.File], Error>).self) { group in
             for id in missing {
                 group.addTask { [self] in
-                    do { return (id, try await transferGroup(id).readyFiles) }
-                    // Gone for good (expired, or purged at its expiry): no files, so the
-                    // card shows it expired and no refresh reads it again.
-                    catch AgentChatAPI.Conflict.other(_, _, let status) where status == 404 || status == 410 { return (id, []) }
-                    catch { return (id, nil) }
+                    do { return (id, .success(try await transferGroup(id).readyFiles)) }
+                    catch { return (id, .failure(error)) }
                 }
             }
-            // Any other failed read stays out, so the next refresh, or the card itself, tries again.
-            for await (id, ready) in group { if let ready { files[id] = ready } }
+            for await (id, read) in group {
+                switch read {
+                case .success(let ready): files[id] = ready
+                // Gone for good: no files, so the card shows it expired.
+                case .failure(let error) where TransferDownloadGroup.isGone(error): files[id] = []
+                // Not found won't change by the next refresh: only the card reads it from here.
+                case .failure(AgentChatAPI.Conflict.other("not_found", _, _)): unfound.insert(id)
+                // Any other failed read stays out, so the next refresh, or the card itself, tries again.
+                case .failure: break
+                }
+            }
         }
         // The files this device just sent stay on it as their copies, so their cards draw
         // from the device rather than waiting on a link. A group keeps the order they went up in.

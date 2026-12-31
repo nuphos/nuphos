@@ -214,6 +214,7 @@ class AuthSession(
 
     fun loadAIConsent() {
         val current = token ?: return
+        (app as? ai.nuphos.android.NuphosApplication)?.reportUsageData(current)
         val expected = generation
         val request = ++consentRequest
         val revision = AiAccess.revision

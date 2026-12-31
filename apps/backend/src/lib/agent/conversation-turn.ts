@@ -19,17 +19,13 @@ import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
-import {
-  keepUndelivered,
-  keptForArchived,
-  LOST_TURN,
-  runtimeRestarted,
-  requeuedAfter,
-} from './undelivered-send'
+import { lostTurn, remindAfterLoss } from './lost-turn'
+import { keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
 import type { AgentConversation } from './db'
+import type { LostPrompt } from './lost-turn'
 import type { PendingUserMessage } from './pending-messages'
 import type { UIMessage } from 'ai'
 
@@ -105,6 +101,7 @@ export async function runTurn(
 ): Promise<string | undefined> {
   let taken = pending
   let started = false
+  const lost: LostPrompt[] = []
   let unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined
 
   try {
@@ -163,6 +160,7 @@ export async function runTurn(
         ...(fresh.every((message) => triggerIdOf(message)) ? { triggerWoken: true } : {}),
         ...(!fresh.some(isHumanWake) ? { internalWoken: true } : {}),
         clientResendsRefusal: true,
+        onPromptLost: (prompt) => lost.push(prompt),
         // An answer keeps its own wait, with its question (#3055).
         ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
         ...(data.trigger ? { trigger: data.trigger } : {}),
@@ -197,7 +195,7 @@ export async function runTurn(
     await recordFiresRan(fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
     if (outcome.finishReason?.startsWith('connection-lost'))
-      void reportIfRestarted(data, fresh, unmarkRead, outcome.finishReason !== 'connection-lost')
+      void reportIfRestarted(target, data, fresh, unmarkRead, outcome.finishReason, lost[0])
 
     return outcome.finishReason
   } catch (error) {
@@ -213,20 +211,22 @@ export async function runTurn(
 }
 
 async function reportIfRestarted(
+  target: AgentConversation,
   data: DeliveredTo,
   messages: PendingUserMessage[],
   unmarkRead: ((cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>) | undefined,
-  ranTools: boolean,
+  finishReason: string,
+  lost?: LostPrompt,
 ): Promise<void> {
   try {
-    if (!(await runtimeRestarted(data))) return
-    const again = await requeuedAfter(data, messages, ranTools)
-    const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(again)
-    const lost = messages.filter((m) => !again(m))
+    const reason = await lostTurn({ ...data, lost })
 
-    await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
-    // An answer in it was read: requeuedAfter said the cut, and it stays answered (#5109).
-    await reportUndelivered(data, lost, LOST_TURN)
+    if (!reason) return
+    const ranTools = finishReason !== 'connection-lost'
+    const told = await settleLostTurn(data, messages, { reason, ranTools, unmarkRead, lost })
+
+    await reportUndelivered(data, told, reason)
+    await remindAfterLoss(reason, target, messages, startConversationTurn)
   } catch (error) {
     logError('agent.thread.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }

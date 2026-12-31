@@ -34,7 +34,7 @@ OpenCode 支持免登录直接使用内置免费模型、登录任意支持的�
     打开**设置** → **电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
   </Step>
   <Step title="添加或打开 OpenCode">
-    选择 **+** → **OpenCode**（或**登录 OpenCode**），或选择 OpenCode 图标并选择**登录**。
+    选择 **+** → **OpenCode**（或**登录 OpenCode**），或打开卡片上的运行环境列表，选择 OpenCode 并选择**登录**。
   </Step>
   <Step title="选择提供商">
     - **免费模型（免登录）：** 选择 **Free models** 即可立即使用 OpenCode 内置的免费模型。
@@ -53,7 +53,7 @@ OpenCode 支持免登录直接使用内置免费模型、登录任意支持的�
     在**设置** → **电脑**中选择**这台电脑**上的 OpenCode，并在**自定义提供商**下选择**设置**（添加 OpenCode 运行环境时也可直接在**提供商**中选择）。
   </Step>
   <Step title="填写字段">
-    - **自定义端点：** 输入**基础 URL**、可选的 **API 密钥**（本地 gateway 可留空），以及至少一个模型 ID（每行一个，第一个为默认模型）。
+    - **自定义端点：** 输入**基础 URL**、可选的 **API 密钥**（本地 gateway 可留空），以及至少一个模型 ID（每行一个，第一个为默认模型）。如果贴入的是端点网址，结尾的 `/responses` 或 `/chat/completions` 会自动去掉。
     - **Azure OpenAI：** 输入 Azure 资源名称（来自 `https://<resource>.openai.azure.com`）、**API 密钥**和至少一个部署名称。
   </Step>
   <Step title="测试并保存">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { useRequiredKubeContext } from '../../hooks/useKubeContext'
 import { t } from '../../i18n'
 import { useResetOnKey } from '../useResetOnKey'
@@ -64,7 +64,7 @@ export function GenericOverview({
         setError(null)
         setYaml(y)
       })
-      .catch((e: unknown) => !cancelled && setError(String(e)))
+      .catch((e: unknown) => !cancelled && setError(parseAtlasError(e).message))
 
     return () => {
       cancelled = true

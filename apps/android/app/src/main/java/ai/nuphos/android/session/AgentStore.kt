@@ -31,7 +31,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import ai.nuphos.android.model.CredentialDraft
 import ai.nuphos.android.vault.TeamKeys
 
@@ -40,6 +44,8 @@ class AgentStore(
     context: Context,
     private val launchLists: LaunchLists = LaunchLists.preferences(context),
     private val launchChats: LaunchChats = LaunchChats.cache(context),
+    /** Whose permission pick this reads and keeps. */
+    accountId: String = "",
 ) {
     enum class Phase { Idle, Loading, Loaded, Failed }
 
@@ -48,6 +54,7 @@ class AgentStore(
     /** Where Bot share shortcuts live (#5751). */
     private val shortcutContext: Context = context.applicationContext ?: context
     private val prefs = context.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE)
+    private val permissionPick = PermissionPick(prefs, accountId)
 
     var teams: List<Team> by mutableStateOf(emptyList())
         private set
@@ -330,7 +337,7 @@ class AgentStore(
     val widgetBots: List<ai.nuphos.android.widget.BotWidgetSnapshot.Bot>
         get() = selectedTeam?.id?.let { ai.nuphos.android.widget.BotWidgetSnapshot.bots(it, channels, bots, bots + conversations) }.orEmpty()
             // The widget's file outlives the app and shows on the home screen.
-            .map { if (TeamKeys.encrypts(it.teamId)) it.copy(lastMessage = null) else it }
+            .map { if (TeamKeys.encrypts(it.teamId)) it.copy(name = strings.getString(R.string.chats_bot), lastMessage = null) else it }
 
     private val botPins = BotPins(
         scope = {
@@ -562,13 +569,15 @@ class AgentStore(
                 chats.flatMap { it.await() } to botPage.await()
             }
             if (!current()) return
+            val kept = keptChats(team, rows)
+            if (!current()) return
             if (botRows != null) bots = botRows.rows.filter { (it.teamId ?: team.id) == team.id }
             // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5751).
             if (botRows != null && !botRows.hasMore)
                 BotShareShortcuts.reconcile(shortcutContext, bots.map { it.sessionId }.toSet())
             // A listing only ever shows chats; an agent row from an older server is left out.
-            channels = rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
-                .distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }.map(::withLocalRead)
+            channels = holdBehind(team, kept, rows.filter { it.isChannel && (it.teamId ?: team.id) == team.id }
+                .distinctBy { it.sessionId }.map(::withLocalRead)).sortedByDescending { it.lastActiveAt }
             BotFaces.learn(channels)
             channelsLoaded = true
             // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
@@ -581,6 +590,85 @@ class AgentStore(
             // Keep what was shown; the next refresh tries again.
             if (current()) recheckTeams(e)
         }
+    }
+
+    /** A read of a chat the device keeps, made because its row in the list got ahead of it. */
+    private class CatchUp(val chat: ChannelSession) { var overdue = false }
+    private val catchUps = mutableMapOf<String, CatchUp>()
+    private val catchUpPermits = Semaphore(CATCH_UPS_AT_ONCE)
+    /** The newest rows of the chats still being caught up. */
+    private val heldRows = mutableMapOf<String, AgentConversation>()
+
+    /**
+     * A chat the device keeps, which is behind the messages its new row previews, is read first, and the
+     * list shows the row as before until that read ends: tapped at once, the chat has what its preview
+     * shows (#8665, as iOS). A row is compared with what the device holds, not with the last list, so a
+     * read that failed or never ran is made by the next list read. One read at a time per chat; a read
+     * that fails or takes [PREVIEW_HOLD_MS] holds nothing back.
+     */
+    private fun holdBehind(team: Team, kept: LaunchChats.Login?, rows: List<AgentConversation>): List<AgentConversation> {
+        val shown = channels.associateBy { it.sessionId }
+        heldRows.clear()
+        return rows.map { row ->
+            val id = row.sessionId
+            val before = shown[id]
+            val running = catchUps[id]
+            val open = channelSessions[team.id to id]
+            val holds = if (open != null) open.messageCount else kept?.messageCount(id)
+            // On screen it reads itself, and a row without a count says nothing of what it previews.
+            if (open?.onScreen == true || running?.overdue == true ||
+                row.messageCount == 0 || holds == row.messageCount) return@map row
+            val chat = open?.takeIf { it.messageCount != null }
+                ?: running?.chat
+                ?: if (open == null && kept != null && holds != null) keptChat(team, row, kept) else null
+            if (chat == null) return@map row
+            heldRows[id] = row
+            if (running == null) catchUp(row, chat)
+            before ?: row
+        }
+    }
+
+    /**
+     * The team's chats in the device's cache, null when it keeps none: catching up writes the kept copy, and
+     * a team whose chats are not kept, as an encrypted one's, has none to write. The copies not counted yet
+     * are decoded here, off the main thread.
+     */
+    private suspend fun keptChats(team: Team, rows: List<AgentConversation>): LaunchChats.Login? {
+        val closed = rows.map { it.sessionId }.filter { (team.id to it) !in channelSessions }
+        return withContext(Dispatchers.IO) {
+            if (launchChats.keeps(token, team.id)) launchChats.Login(token, team.id).also { closed.forEach { id -> it.messageCount(id) } } else null
+        }
+    }
+
+    /** A chat only the device's cache keeps, to read ahead of opening it. */
+    private fun keptChat(team: Team, row: AgentConversation, kept: LaunchChats.Login) =
+        ChannelSession(team.id, row.sessionId, row.displayTitle, ChannelSession.Api(token, team.id, row.sessionId), kept, openKept = false)
+
+    private fun catchUp(row: AgentConversation, chat: ChannelSession) {
+        val id = row.sessionId
+        val running = CatchUp(chat)
+        catchUps[id] = running
+        // Not Main.immediate: a read that ends without suspending must not show its row before [channels] is set.
+        storeScope.launch(Dispatchers.Main) {
+            val limit = launch {
+                delay(PREVIEW_HOLD_MS)
+                if (catchUps[id] !== running) return@launch
+                running.overdue = true
+                heldRows.remove(id)?.let(::show)
+            }
+            val read = catchUpPermits.withPermit { chat.refresh(force = true) }
+            limit.cancel()
+            // The workspace may have changed during the read.
+            if (catchUps[id] !== running) return@launch
+            catchUps.remove(id)
+            // A message that came in during the read waits for the next one.
+            heldRows.remove(id)?.let { latest -> show(if (!read || latest.messageCount == chat.messageCount) latest else row) }
+        }
+    }
+
+    /** Puts a row that was held back into the list. */
+    private fun show(row: AgentConversation) {
+        channels = channels.map { if (it.sessionId == row.sessionId) withLocalRead(row) else it }.sortedByDescending { it.lastActiveAt }
     }
 
     fun channel(sessionId: String): AgentConversation? = channels.firstOrNull { it.sessionId == sessionId }
@@ -703,6 +791,8 @@ class AgentStore(
         creatingBot = false
         forgetNewBot()
         channelSessions.clear()
+        catchUps.clear()
+        heldRows.clear()
         inbox = null
         channelReads.clear()
         agentTurns = emptyMap()
@@ -1129,9 +1219,7 @@ class AgentStore(
     val credentialCatalogError: String? get() = credentials.error
     val credentialsReady: Boolean get() = !disposed && hasAiAccess() && credentials.isReady
     val credentialSelection: CredentialSelection get() = credentials.selection
-    var permissionMode by mutableStateOf(
-        PermissionMode.from(prefs.getString(PERMISSION_KEY, null)),
-    )
+    var permissionMode by mutableStateOf(PermissionMode.from(permissionPick.read()))
         private set
     var pendingPrompt: ai.nuphos.android.model.ComposerSubmission? = null
 
@@ -1172,7 +1260,7 @@ class AgentStore(
 
     fun updatePermissionMode(mode: PermissionMode) {
         permissionMode = mode
-        prefs.edit().putString(PERMISSION_KEY, mode.raw).apply()
+        permissionPick.write(mode)
     }
 
     fun updateCredentialSelection(selection: CredentialSelection) {
@@ -1617,7 +1705,9 @@ class AgentStore(
     companion object {
         /** The chats kept in memory, Tasks and Bot chats each (#3526). */
         private const val RETAINED_CHATS = 20
+        private const val CATCH_UPS_AT_ONCE = 4
+        /** The longest a chat's new preview waits for the chat to be read. */
+        private const val PREVIEW_HOLD_MS = 10_000L
         private const val LAST_TEAM_KEY = "nuphos.workspace.lastTeamId"
-        private const val PERMISSION_KEY = "nuphos.agentPermissionMode"
     }
 }

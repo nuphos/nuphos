@@ -26450,6 +26450,58 @@
         }
       }
     },
+    "Earlier output is hidden." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha ocultado la salida anterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sortie précédente est masquée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keluaran sebelumnya disembunyikan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前の出力は省略されています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 출력은 숨겨져 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ซ่อนผลลัพธ์ก่อนหน้านี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已隐藏较早的输出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已隱藏較早的輸出。"
+          }
+        }
+      }
+    },
     "Edit" : {
       "localizations" : {
         "es" : {
@@ -42562,6 +42614,58 @@
         }
       }
     },
+    "Open this in Nuphos on your computer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre esto en Nuphos en tu computadora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez ceci dans Nuphos sur votre ordinateur"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka ini di Nuphos pada komputer Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お使いのコンピューターの Nuphos で開いてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컴퓨터의 Nuphos에서 여세요"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดสิ่งนี้ใน Nuphos บนคอมพิวเตอร์ของคุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在电脑上的 Nuphos 中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在電腦上的 Nuphos 開啟"
+          }
+        }
+      }
+    },
     "Open your workspace" : {
       "localizations" : {
         "es" : {
@@ -47692,6 +47796,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新導向網址"
+          }
+        }
+      }
+    },
+    "Refresh failed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo actualizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de l’actualisation"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gagal memuat ulang"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新に失敗しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로고침 실패"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รีเฟรชไม่สำเร็จ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新失败"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新整理失敗"
           }
         }
       }
@@ -70069,54 +70225,54 @@
         }
       }
     },
-    "Usage data shows Nuphos which features are used, never what you write. It is sent only while you use Nuphos Cloud. This setting is saved on this device." : {
+    "Usage data shows Nuphos which features are used, never what you write. It is sent only while you use Nuphos Cloud. This setting is saved on this device. Turning it off also stops usage analytics on Nuphos servers for your account." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los datos de uso muestran a Nuphos qué funciones se usan, nunca lo que escribes. Solo se envían mientras usas Nuphos Cloud. Este ajuste se guarda en este dispositivo."
+            "value" : "Los datos de uso muestran a Nuphos qué funciones se usan, nunca lo que escribes. Solo se envían mientras usas Nuphos Cloud. Este ajuste se guarda en este dispositivo. Al desactivarlo también se detienen las analíticas de uso de tu cuenta en los servidores de Nuphos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les données d’utilisation indiquent à Nuphos quelles fonctionnalités sont utilisées, jamais ce que vous écrivez. Elles ne sont envoyées que lorsque vous utilisez Nuphos Cloud. Ce paramètre est enregistré sur cet appareil."
+            "value" : "Les données d’utilisation indiquent à Nuphos quelles fonctionnalités sont utilisées, jamais ce que vous écrivez. Elles ne sont envoyées que lorsque vous utilisez Nuphos Cloud. Ce paramètre est enregistré sur cet appareil. La désactivation arrête aussi les analyses d’utilisation de votre compte sur les serveurs Nuphos."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Data penggunaan menunjukkan kepada Nuphos fitur mana yang digunakan, tidak pernah apa yang Anda tulis. Data ini hanya dikirim saat Anda menggunakan Nuphos Cloud. Pengaturan ini disimpan di perangkat ini."
+            "value" : "Data penggunaan menunjukkan kepada Nuphos fitur mana yang digunakan, tidak pernah apa yang Anda tulis. Data ini hanya dikirim saat Anda menggunakan Nuphos Cloud. Pengaturan ini disimpan di perangkat ini. Mematikannya juga menghentikan analitik penggunaan di server Nuphos untuk akun Anda."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "利用状況データは、どの機能が使われているかを Nuphos に伝えるもので、書いた内容は含みません。Nuphos Cloud を使っている間だけ送信されます。この設定はこのデバイスに保存されます。"
+            "value" : "利用状況データは、どの機能が使われているかを Nuphos に伝えるもので、書いた内容は含みません。Nuphos Cloud を使っている間だけ送信されます。この設定はこのデバイスに保存されます。オフにすると、Nuphos のサーバーでもあなたのアカウントの利用状況分析を停止します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "사용 데이터는 어떤 기능이 사용되는지 Nuphos에 알려 주며, 작성한 내용은 포함하지 않습니다. Nuphos Cloud를 사용하는 동안에만 전송됩니다. 이 설정은 이 기기에 저장됩니다."
+            "value" : "사용 데이터는 어떤 기능이 사용되는지 Nuphos에 알려 주며, 작성한 내용은 포함하지 않습니다. Nuphos Cloud를 사용하는 동안에만 전송됩니다. 이 설정은 이 기기에 저장됩니다. 끄면 Nuphos 서버에서도 내 계정의 사용 분석을 중지합니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ข้อมูลการใช้งานบอก Nuphos ว่ามีการใช้ฟีเจอร์ใดบ้าง โดยไม่รวมสิ่งที่คุณเขียน ระบบจะส่งเฉพาะขณะที่คุณใช้ Nuphos Cloud การตั้งค่านี้บันทึกไว้ในอุปกรณ์นี้"
+            "value" : "ข้อมูลการใช้งานบอก Nuphos ว่ามีการใช้ฟีเจอร์ใดบ้าง โดยไม่รวมสิ่งที่คุณเขียน ระบบจะส่งเฉพาะขณะที่คุณใช้ Nuphos Cloud การตั้งค่านี้บันทึกไว้ในอุปกรณ์นี้ เมื่อปิด เซิร์ฟเวอร์ของ Nuphos จะหยุดวิเคราะห์การใช้งานของบัญชีคุณด้วย"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用数据让 Nuphos 了解哪些功能被使用，但绝不包含你写的内容。仅在你使用 Nuphos Cloud 时发送。此设置保存在这台设备上。"
+            "value" : "使用数据让 Nuphos 了解哪些功能被使用，但绝不包含你写的内容。仅在你使用 Nuphos Cloud 时发送。此设置保存在这台设备上。关闭后，Nuphos 服务器也会停止对你账号的使用分析。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用資料讓 Nuphos 了解哪些功能被使用，但絕不包含你寫的內容。只在你使用 Nuphos Cloud 時傳送。這項設定儲存在這台裝置上。"
+            "value" : "使用資料讓 Nuphos 了解哪些功能被使用，但絕不包含你寫的內容。只在你使用 Nuphos Cloud 時傳送。這項設定儲存在這台裝置上。關閉後，Nuphos 伺服器也會停止對你帳號的使用分析。"
           }
         }
       }

@@ -84,7 +84,6 @@ internal fun RuntimeChoiceList(
                                     if (displayName != runtimeProviderName(runtime.provider)) Text(runtimeProviderName(runtime.provider),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     when {
-                                        runtime.local?.online == false -> Text(stringResource(R.string.agent_computer_offline), style = MaterialTheme.typography.bodySmall)
                                         runtime.signedIn == false -> Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall)
                                         else -> RuntimeUsage(quotas[runtime.id], compact = true)
                                     }

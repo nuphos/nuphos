@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, mock, test } from 'node:test'
 
+import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
 import { buildAtlasError } from '../atlas/error.ts'
 
 import { UNREADABLE, sealField, sealName } from './envelope.ts'
@@ -19,6 +20,19 @@ let keyFetches = 0
 let teamFetches = 0
 let account = new AbortController()
 
+// Every text the scan for keys reads.
+const scanned: string[] = []
+
+mock.module('../../../backend/src/lib/secrets/scan-sync.ts', {
+  namedExports: {
+    ...scan,
+    redactTokenShapesSync: (text: string) => {
+      scanned.push(text)
+
+      return scan.redactTokenShapesSync(text)
+    },
+  },
+})
 mock.module('../account-request.ts', {
   namedExports: { signedIn: async () => ({ signal: account.signal }) },
 })
@@ -123,7 +137,7 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
   )
 })
 
-test('what a tool answered is sealed again when its message is sent back or uploaded', async () => {
+test('what a tool was given and answered is sealed again when its message is sent back or uploaded', async () => {
   const answers = [
     {
       id: 'm3',
@@ -133,12 +147,19 @@ test('what a tool answered is sealed again when its message is sent back or uplo
           type: 'tool-channel_read',
           toolCallId: 't1',
           state: 'output-available',
+          input: { channelId: 'chat-1', query: 'words from Ann' },
           output: {
             content: [{ type: 'text', text: 'from the chat' }],
             structuredContent: { title: 'the chat', posts: [{ text: 'from Ann' }], count: 1 },
           },
         },
-        { type: 'tool', toolName: 'Bash', toolCallId: 't2', output: 'printed by a command' },
+        {
+          type: 'tool',
+          toolName: 'Bash',
+          toolCallId: 't2',
+          input: { command: 'cat no such file' },
+          output: 'printed by a command',
+        },
         {
           type: 'dynamic-tool',
           toolCallId: 't3',
@@ -158,9 +179,65 @@ test('what a tool answered is sealed again when its message is sent back or uplo
     // Its shape stays readable, as when the tool's own turn sealed it.
     assert.match(wire, /"content":\[\{"type":"text"/)
     assert.match(wire, /"count":1/)
+    assert.match(wire, /"channelId":"chat-1"/)
     assert.deepEqual(await openConversation(TEAM, SESSION, sent), answers)
   }
   assert.equal(await sealMessages(PLAIN_TEAM, SESSION, answers), answers)
+})
+
+test('a screenshot a tool answered with is uploaded without its picture', async () => {
+  const image = { type: 'image', mimeType: 'image/png' }
+  const part = (output: object[]) => ({ type: 'tool-browser', toolCallId: 't1', output })
+  const data = 'iVBORw0KGgo'
+  const words = { type: 'text', text: 'Tab 1' }
+  const answer = [{ role: 'assistant', parts: [part([words, { ...image, data }])] }]
+
+  const sent = await sealMessages(TEAM, SESSION, answer)
+
+  // To scan a picture takes seconds.
+  assert.ok(scanned.join().includes(words.text))
+  assert.ok(!scanned.join().includes(data))
+  assert.deepEqual(await openConversation(TEAM, SESSION, sent), [
+    { role: 'assistant', parts: [part([words, image])] },
+  ])
+})
+
+test('a provider key an agent printed is redacted before it is sealed; what a person wrote is not', async () => {
+  // Both made up.
+  const text = `use ghp_${'x9Y2'.repeat(9)}`
+  const secret = 'wJ4l'.repeat(10)
+  const said = ['user', 'assistant'].map((role) => ({
+    role,
+    parts: [
+      { type: 'text', text },
+      { type: 'tool', toolCallId: 't', output: text },
+      {
+        type: 'tool',
+        toolCallId: 'u',
+        toolName: text,
+        output: { SecretAccessKey: secret, id: secret },
+      },
+    ],
+  }))
+  const shown = 'use [REDACTED:github-token]'
+  const { messages } = await sealTranscript(TEAM, SESSION, { title: '', messages: said })
+
+  assert.deepEqual(await openConversation(TEAM, SESSION, messages), [
+    said[0],
+    {
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: shown },
+        { type: 'tool', toolCallId: 't', output: shown },
+        {
+          type: 'tool',
+          toolCallId: 'u',
+          toolName: shown,
+          output: { SecretAccessKey: '[REDACTED:aws-secret]', id: secret },
+        },
+      ],
+    },
+  ])
 })
 
 test('notices, file paths and memory notes are uploaded sealed, and what a memory says is not', async () => {

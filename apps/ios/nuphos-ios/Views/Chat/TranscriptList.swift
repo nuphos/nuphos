@@ -72,6 +72,9 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     private let composerFrame = UILayoutGuide()
     private lazy var composerHeight = composerFrame.heightAnchor.constraint(equalToConstant: 0)
     private let composerContainer = ComposerContainer()
+    private var composerContent = AnyView(EmptyView())
+    /// From the header down to the keyboard: the most the composer can take without covering the header.
+    private var composerRoom: CGFloat = .infinity
     private let latestButton = UIButton(type: .system)
     private let topFade = CanvasFade()
     private let keyboardFill = UIView()
@@ -335,11 +338,13 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
 
     /// A draft lives in the page's state, so every keystroke arrives here.
     func setComposer(_ content: AnyView) {
+        composerContent = content
         composer.rootView = AnyView(content
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { [weak self] height in
                 self?.composerResized(to: height)
             }
+            .frame(maxHeight: composerRoom, alignment: .bottom)
             .frame(maxHeight: .infinity, alignment: .bottom))
     }
 
@@ -372,6 +377,11 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
         super.viewDidLayoutSubviews()
         // The visible area and content change without a scroll, so the button follows every layout.
         defer { updateLatestButton() }
+        let room = max(0, composerFrame.layoutFrame.maxY - view.safeAreaInsets.top)
+        if room != composerRoom {
+            composerRoom = room
+            setComposer(composerContent)
+        }
         // The keyboard resizes the transcript from the bottom. A reader away from
         // the end moves the rows by the same distance, inside the keyboard's
         // animation, so the content rides up with the composer, as in Grok Bot.
@@ -556,7 +566,10 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
     /// A reader who left the end by any distance is reading, not following.
     private var atEnd: Bool { distanceToEnd < 1 }
 
-    private func updateLatestButton() { latestButton.isHidden = nearBottom }
+    private func updateLatestButton() {
+        // A composer grown up to the header leaves the button no room above it.
+        latestButton.isHidden = nearBottom || latestButton.frame.minY < view.safeAreaInsets.top
+    }
 
     /// How far a swipe must pull a row for it to act, as in Messages.
     private static let swipePull: CGFloat = 60
@@ -1230,6 +1243,8 @@ private final class TranscriptFrameProbe: NSObject {
 struct TranscriptRegressionScreen: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> TranscriptController {
         let controller = TranscriptController()
+        // Every chat has a composer, and an empty one takes the whole height.
+        controller.setComposer(AnyView(Color.clear.frame(height: 60)))
         Task { @MainActor [weak controller] in
             try? await Task.sleep(for: .milliseconds(500))
             await controller?.runScrollRegression()

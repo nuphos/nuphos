@@ -42,7 +42,7 @@ Hermes Agent 支持多个模型提供商——包括 Nous Portal、OpenAI、Anth
     打开**设置** → **电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
   </Step>
   <Step title="开始登录">
-    选择 **+** → **Hermes Agent**（或**登录 Hermes Agent**），或选择灰色的 Hermes Agent 图标并选择**登录**。
+    选择 **+** → **Hermes Agent**（或**登录 Hermes Agent**），或打开卡片上的运行环境列表，选择 Hermes Agent 并选择**登录**。
   </Step>
   <Step title="选择提供商并批准">
     从列表挑选模型提供商并完成 API 密钥、设备代码或浏览器授权步骤；系统询问时选择默认模型。
@@ -53,7 +53,7 @@ Hermes Agent 支持多个模型提供商——包括 Nous Portal、OpenAI、Anth
 
 ### 沿用终端登录
 
-在你自己的电脑上，如果终端中的 `hermes` 已经登录（`~/.hermes/auth.json`），Nuphos 会自动链接该登录文件，让 Hermes Agent 一启动即为登录状态，同时保持配置彼此隔离。在 Nuphos 中退出登录只会移除链接，不会影响你的终端登录；除非移除并重新添加该运行环境，否则不会再次自动链接。
+在你自己的电脑上，如果在 Nuphos 第一次设置这台电脑上的 Agent 时，终端中的 `hermes` 就已经登录（`~/.hermes/auth.json`），Nuphos 会自动链接该登录文件，让 Hermes Agent 一启动即为登录状态，同时保持配置彼此隔离。在 Nuphos 中退出登录只会移除链接，不会影响你的终端登录；之后用 **+** 添加的运行环境一开始是未登录的。这两种情况要沿用终端登录时，如果卡片上还有该运行环境就先移除，再用 **+** 添加，然后选择**使用本机的登录**。
 
 ## 模型、用量与限制
 

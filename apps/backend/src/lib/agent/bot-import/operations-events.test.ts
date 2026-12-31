@@ -104,7 +104,7 @@ function importTemplate(schedules: unknown[], source: object = template) {
   const batch = newImportBatch(owner, 'digest', manifest)
   const archive = { digest: 'digest', manifest, files: new Map(), expandedBytes: 0 }
 
-  return importOperations(batch, archive, async () => {}).bot(
+  return importOperations(batch, archive, async () => {}, 'ask').bot(
     manifest.bots[0]!,
     batch.items[0]!,
     true,

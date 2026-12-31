@@ -1,19 +1,20 @@
 // A person's send that will not run is never just gone: it stays in its
 // conversation, followed by why, for everyone who reads it.
 import { randomUUID } from 'node:crypto'
-import { setTimeout as sleep } from 'node:timers/promises'
 
-import { sessionsByConversation } from '@/lib/claude-code-preview/agent-chat-registry'
 import { logError, logEvent } from '@/lib/observability'
 
 import { channelIdOf } from './channel-wake'
+import { FAILED_UNSEEN, FINISHED_UNSEEN, LOST_TURN, NEVER_DELIVERED, lostTurn } from './lost-turn'
 import { noteReplyFailed } from './reply-failed'
 import { appendConversationMessages, getConversationBySessionId } from './db'
 import { reopenInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
+import { requeueTurnQueue } from './session-released'
 import { recordFiresDropped, triggerIdOf } from './trigger-missed-runs'
 
 import type { InputRequest } from './db/pending-decision'
+import type { LostPrompt } from './lost-turn'
 import type { PendingUserMessage } from './pending-messages'
 
 /** Stores a person's send that will not run, and why, where everyone in the conversation sees it. */
@@ -50,9 +51,6 @@ export async function keepUndeliveredSend(
   })
 }
 
-const RESTORE_POLL_MS = 500
-const RESTORE_POLLS = 120
-
 const EARLIER_ANSWER = /^> Your earlier answer .*\n\n/
 
 /**
@@ -76,59 +74,27 @@ export async function reopenUndeliveredAnswer(
 }
 
 /**
- * A turn whose runtime connection dropped is left to the runtime, which keeps
- * running it through a network blip and reports back as usual. The runtime
- * clears `lastOutcome` when it takes a prompt and sets it when the prompt ends,
- * so a runtime back on the air that is not running the turn and has no outcome
- * restarted under it (an OOMKill, an update): the turn is gone.
+ * A person's turn in the app that its runtime's restart cut off: the message is sent again when
+ * the agent never received it, and otherwise the conversation says what became of it.
  */
-export async function runtimeRestarted(data: {
-  teamId?: string
-  targetSessionId: string
-}): Promise<boolean> {
-  const session = sessionsByConversation.get(`${data.teamId}:${data.targetSessionId}`)
-
-  if (!session?.reattached) return false
-  // A reattach that gave up lost the turn as surely as a restart (#5543).
-  const back = await session.reattached.catch(() => 'gave up' as const)
-
-  if (back === 'gave up') return true
-  // False means superseded or shutting down; only a session back on the air says anything.
-  if (!back) return false
-  const read = () => session.client.getSessionExecutionState(session.openabSessionId)
-  let snapshot = await read()
-
-  // A restore reports `active` with or without a turn under it, so only what follows it tells.
-  for (let polls = 0; polls < RESTORE_POLLS && snapshot.phase === 'configuring'; polls++) {
-    await sleep(RESTORE_POLL_MS)
-    snapshot = await read()
-  }
-  const { state, phase, lastOutcome } = snapshot
-
-  logEvent('info', 'agent.chat.lost_turn_checked', {
-    session_id: data.targetSessionId,
-    state,
-    phase,
-    outcome: Boolean(lastOutcome),
-  })
-
-  return (state === 'idle' || state === 'dormant' || state === 'interrupted') && !lastOutcome
-}
-
-/** A person's turn in the app that its runtime's restart cut off: the conversation says so. */
 export async function noteLostTurn(data: {
   userId: string
   teamId: string
   targetSessionId: string
+  lost?: LostPrompt
 }): Promise<void> {
   try {
-    if (await runtimeRestarted(data)) await sayTurnCutOff(data, `This message ${LOST_TURN}`)
+    const reason = await lostTurn(data)
+
+    if (!reason) return
+    if (reason === NEVER_DELIVERED && (await data.lost?.putBack())) return
+    await sayTurnCutOff(data, `This message ${reason}`)
   } catch (error) {
     logError('agent.chat.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }
 }
 
-/** The line a conversation shows when a restart cut off its turn; failing to write it stops nothing else. */
+/** The line a conversation shows when its turn's reply was lost; failing to write it stops nothing else. */
 async function sayTurnCutOff(
   data: { userId: string; teamId?: string; targetSessionId: string },
   text: string,
@@ -151,8 +117,8 @@ async function sayTurnCutOff(
   })
 }
 
-export const LOST_TURN =
-  'was cut off: the runtime restarted or could not be reached again during that turn, which may have stopped partway or finished just before.'
+// The reasons given for a turn the runtime took, whose answers were therefore read.
+const AFTER_THE_TURN = new Set([LOST_TURN, FINISHED_UNSEEN, FAILED_UNSEEN])
 
 // Notices Nuphos writes by itself. Others under `nuphos:` follow a person's act, such as an answered card.
 const OWN_NOTICE = /^nuphos(:(thread-reminder|channel-reminder):.*|:fallback)?$/
@@ -171,7 +137,7 @@ export async function keptForArchived(
   if (!messages.every(own)) return false
   const target = await getConversationBySessionId(data.targetSessionId)
 
-  // One an agent or the idle sweep filed away still wakes, so it hears a hand-off failed.
+  // One an agent filed away still wakes, so it hears a hand-off failed.
   if (!target?.archivedAt || target.archiveLog?.at(-1)?.source !== 'user') return false
   await appendConversationMessages({
     sessionId: data.targetSessionId,
@@ -212,8 +178,8 @@ export async function keepUndelivered(
     await noteReplyFailed(channelId, data.targetSessionId, error ?? new Error(reason))
   }
   if (message.chat) await keepUndeliveredSend(data, message, `This message ${reason}`)
-  // An answer whose turn a restart cut off was read: it stays answered (#5109), see requeuedAfter.
-  if (message.answers && reason !== LOST_TURN)
+  // An answer whose turn was cut off was read: it stays answered (#5109), see noteUnsentTurn.
+  if (message.answers && !AFTER_THE_TURN.has(reason))
     await reopenUndeliveredAnswer(data, message.answers, reason)
 }
 
@@ -222,8 +188,6 @@ export async function keepUndelivered(
  * a Trigger's fire has nobody to tell (#5370). A wake whose chat has the answer it posted before
  * the restart is not among them (#5554), nor is a fire that already ran a tool, which sending
  * again would run a second time (#6001): that fire is dropped, and the owner hears of it once.
- * An answer it delivered was read and stays answered (#5109); the conversation says the cut
- * once, unless a person's send in the turn already does.
  */
 export async function requeuedAfter(
   data: { userId: string; teamId?: string; targetSessionId: string },
@@ -233,10 +197,71 @@ export async function requeuedAfter(
   if (ranTools) await recordFiresDropped(messages)
   const again = (message: PendingUserMessage) =>
     channelIdOf(message) ?? (ranTools ? undefined : triggerIdOf(message))
-  const kept = messages.filter((message) => !again(message))
 
-  if (kept.some((m) => m.answers) && !kept.some((m) => m.chat))
-    await sayTurnCutOff(data, `The turn your answer started ${LOST_TURN}`)
+  await noteUnsentTurn(
+    data,
+    messages.filter((message) => !again(message)),
+    LOST_TURN,
+  )
 
   return again
+}
+
+/**
+ * The conversation says once what became of a turn that no person's send speaks for: one an
+ * answer started, which was read and stays answered (#5109), or a Trigger's fire whose reply
+ * or failure never arrived.
+ */
+async function noteUnsentTurn(
+  data: { userId: string; teamId?: string; targetSessionId: string },
+  messages: readonly PendingUserMessage[],
+  reason: string,
+): Promise<void> {
+  if (messages.some((m) => m.chat)) return
+  const started = messages.some((m) => m.answers)
+    ? 'your answer'
+    : reason !== LOST_TURN && messages.some(triggerIdOf) && 'a Trigger'
+
+  if (started) await sayTurnCutOff(data, `The turn ${started} started ${reason}`)
+}
+
+/**
+ * Settles the messages of a turn whose reply never arrived, and returns those to report as
+ * undelivered. A turn the runtime lost sends some again (see requeuedAfter). One with an
+ * outcome ran, so nothing in it is; a finished wake or fire has no sender to tell.
+ */
+export async function settleLostTurn(
+  data: { userId: string; teamId?: string; targetSessionId: string },
+  messages: PendingUserMessage[],
+  turn: {
+    reason: string
+    ranTools: boolean
+    lost?: LostPrompt
+    unmarkRead?: (cutOff?: PendingUserMessage[]) => Promise<PendingUserMessage[]>
+  },
+): Promise<PendingUserMessage[]> {
+  if (turn.reason === NEVER_DELIVERED) {
+    // Nothing ran and no answer was read, so all of it waits again.
+    const [first, ...others] = (await turn.unmarkRead?.(messages)) ?? messages
+
+    // What the turn drained from the queue into the same prompt waits again too.
+    await turn.lost?.putBack()
+    await requeueTurnQueue(data.userId, data.targetSessionId, others, first)
+
+    return []
+  }
+  if (turn.reason !== LOST_TURN) {
+    await noteUnsentTurn(data, messages, turn.reason)
+
+    return turn.reason === FINISHED_UNSEEN
+      ? messages.filter((m) => !channelIdOf(m) && !triggerIdOf(m))
+      : messages
+  }
+  const again = await requeuedAfter(data, messages, turn.ranTools)
+  const [head, ...rest] = ((await turn.unmarkRead?.(messages)) ?? messages).filter(again)
+
+  await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
+
+  // An answer in it was read: requeuedAfter said the cut, and it stays answered (#5109).
+  return messages.filter((m) => !again(m))
 }

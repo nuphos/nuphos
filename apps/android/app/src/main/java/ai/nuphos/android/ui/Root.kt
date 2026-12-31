@@ -12,6 +12,7 @@ import ai.nuphos.android.ui.profile.ConsentScreen
 import ai.nuphos.android.ui.profile.ConsentRecoveryScreen
 import ai.nuphos.android.data.AccountApi
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -75,10 +76,14 @@ fun NuphosRoot(auth: AuthSession) {
                         if (user != null && key == "home" && auth.aiAllowed) {
                             val token = auth.token.orEmpty()
                             // A new Nuphos Cloud account takes the cloud tour first (#5679).
-                            MobileOnboardingEntry(user, token, currentToken = { auth.token }, onSignOut = { auth.signOut() }) { firstBotChat ->
-                                // Asked once Home shows, so the system prompt never covers the cloud tour.
-                                LaunchedEffect(Unit) { host?.requestNotificationPermission() }
-                                SignedInHost(user, token, firstBotChat = firstBotChat)
+                            // A switch can finish before a frame is drawn; nothing of one account's Home
+                            // may carry into the next one's.
+                            key(user.id) {
+                                MobileOnboardingEntry(user, token, currentToken = { auth.token }, onSignOut = { auth.signOut() }) { firstBotChat ->
+                                    // Asked once Home shows, so the system prompt never covers the cloud tour.
+                                    LaunchedEffect(Unit) { host?.requestNotificationPermission() }
+                                    SignedInHost(user, token, firstBotChat = firstBotChat)
+                                }
                             }
                         }
                         // Outgoing Home must never turn into a consent form during the fade.
@@ -98,7 +103,7 @@ internal fun SignedInHost(
     user: NuphosUser,
     token: String,
     firstBotChat: ai.nuphos.android.data.OnboardingBotChat? = null,
-    agentFactory: (String, android.content.Context) -> AgentStore = ::AgentStore,
+    agentFactory: (String, android.content.Context) -> AgentStore = { key, context -> AgentStore(key, context, accountId = user.id) },
 ) {
     val context = LocalContext.current.applicationContext
     val agent = remember(token, AiAccess.revision) { agentFactory(token, context) }

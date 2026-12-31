@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="decision_computer_turn">Tu turno en el ordenador</string>
+    <string name="decision_secret_needed">Se necesita un secreto</string>
+    <string name="decision_connection_needed">Se necesita conexión</string>
+    <string name="decision_computer">Ordenador</string>
+    <string name="decision_secret">Secreto</string>
+    <string name="decision_connect">Conectar cuenta</string>
+    <string name="decision_review">Revisar</string>
+    <string name="decision_question">Pregunta</string>
+    <string name="decision_close">Cerrar pregunta</string>
+    <string name="decision_more">Más acciones</string>
+    <string name="decision_skip_login">Omitir el inicio de sesión y responder al Bot</string>
+    <string name="decision_unsnooze">Cancelar aplazamiento</string>
+    <string name="decision_confirm">¿Enviar estas respuestas?</string>
+    <string name="decision_choose_any">Selección múltiple.</string>
+    <string name="decision_background">Contexto</string>
+    <string name="decision_attachments">Adjuntos</string>
+    <string name="decision_skip">Omitir</string>
+    <string name="decision_next">Siguiente</string>
+    <string name="decision_position">%1$d de %2$d</string>
+    <string name="decision_card">Tarjeta %1$d de %2$d</string>
+    <plurals name="decision_send_answers">
+        <item quantity="one">Enviar %1$d respuesta</item>
+        <item quantity="other">Enviar %1$d respuestas</item>
+    </plurals>
+    <plurals name="decision_selected">
+        <item quantity="one">Siguiente · %1$d selección</item>
+        <item quantity="other">Siguiente · %1$d selecciones</item>
+    </plurals>
+    <plurals name="decision_review_group">
+        <item quantity="one">Revisar %1$d</item>
+        <item quantity="other">Revisar %1$d</item>
+    </plurals>
+    <plurals name="decision_questions">
+        <item quantity="one">%1$d pregunta</item>
+        <item quantity="other">%1$d preguntas</item>
+    </plurals>
+</resources>

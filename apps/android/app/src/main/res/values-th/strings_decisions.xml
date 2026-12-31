@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="decision_computer_turn">ถึงตาคุณใช้คอมพิวเตอร์</string>
+    <string name="decision_secret_needed">ต้องใช้ข้อมูลลับ</string>
+    <string name="decision_connection_needed">ต้องเชื่อมต่อ</string>
+    <string name="decision_computer">คอมพิวเตอร์</string>
+    <string name="decision_secret">ข้อมูลลับ</string>
+    <string name="decision_connect">เชื่อมต่อบัญชี</string>
+    <string name="decision_review">ตรวจสอบ</string>
+    <string name="decision_question">คำถาม</string>
+    <string name="decision_close">ปิดคำถาม</string>
+    <string name="decision_more">การดำเนินการเพิ่มเติม</string>
+    <string name="decision_skip_login">ข้ามการเข้าสู่ระบบและตอบ Bot</string>
+    <string name="decision_unsnooze">ยกเลิกการเลื่อน</string>
+    <string name="decision_confirm">ส่งคำตอบเหล่านี้ไหม</string>
+    <string name="decision_choose_any">เลือกได้หลายข้อ</string>
+    <string name="decision_background">ข้อมูลประกอบ</string>
+    <string name="decision_attachments">ไฟล์แนบ</string>
+    <string name="decision_skip">ข้าม</string>
+    <string name="decision_next">ถัดไป</string>
+    <string name="decision_position">%1$d จาก %2$d</string>
+    <string name="decision_card">การ์ด %1$d จาก %2$d</string>
+    <plurals name="decision_send_answers">
+        <item quantity="other">ส่ง %1$d คำตอบ</item>
+    </plurals>
+    <plurals name="decision_selected">
+        <item quantity="other">ถัดไป · เลือก %1$d ข้อ</item>
+    </plurals>
+    <plurals name="decision_review_group">
+        <item quantity="other">ตรวจสอบ %1$d รายการ</item>
+    </plurals>
+    <plurals name="decision_questions">
+        <item quantity="other">%1$d คำถาม</item>
+    </plurals>
+</resources>

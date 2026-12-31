@@ -4,7 +4,6 @@
     <string name="chats_question_choose_credentials">Elegir credenciales</string>
     <string name="chats_question_desktop_sign_in">Termina de iniciar sesión en Nuphos Desktop.</string>
     <string name="chats_question_other">Otra…</string>
-    <string name="chats_question_reply">Responder…</string>
     <string name="chats_question_send_failed">No se pudo enviar el mensaje · %1$s</string>
     <string name="chats_show_less">Mostrar menos</string>
     <string name="chats_show_more">Mostrar más</string>

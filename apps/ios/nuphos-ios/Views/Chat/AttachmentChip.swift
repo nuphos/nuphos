@@ -18,6 +18,13 @@ extension Image {
     }
 }
 
+extension AttachmentRefs {
+    /// A sent message's own photos and its uploads.
+    init(photos: Int, transfers: [TransferUpload]) {
+        self.init(inlineImages: photos, uploads: transfers.map { $0.files.map { ($0.fileName, $0.photo) } })
+    }
+}
+
 extension AttachmentRefs.Ref {
     var label: String {
         kind == .image ? String(localized: "Image \(number)") : String(localized: "Video \(number)")
@@ -38,6 +45,7 @@ struct AttachmentChip: View {
                     Image(attachment: thumbnail).resizable().scaledToFill()
                 } else {
                     Theme.sunken
+                    if ref.kind == .image { LucideIcon(systemName: "photo", size: 10).foregroundStyle(Theme.muted) }
                 }
                 if ref.kind == .video {
                     Image(systemName: "play.fill").font(.system(size: 6)).foregroundStyle(.white)

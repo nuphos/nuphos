@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api } from '../../api'
-import { parseAtlasError } from '../../api/errors'
+import { isTransferGone } from '../../api/errors'
 import { t } from '../../i18n'
 import { toast } from '../ui/toast'
 
@@ -94,11 +94,6 @@ function Unavailable({
   )
 }
 
-/** Past its lifetime a group is refused, then deleted: no retry brings it back. */
-const GONE = new Set(['transfer_expired', 'transfer_not_found'])
-const failureOf = (failure: unknown) =>
-  GONE.has(parseAtlasError(failure).code ?? '') ? 'gone' : 'error'
-
 /** Resolve a persisted group reference with the viewer's own credentials. */
 export function ReplyImage({
   groupId,
@@ -124,7 +119,7 @@ export function ReplyImage({
         if (active) setGroup(result)
       },
       (reason: unknown) => {
-        if (active) setFailure(failureOf(reason))
+        if (active) setFailure(isTransferGone(reason) ? 'gone' : 'error')
       },
     )
 

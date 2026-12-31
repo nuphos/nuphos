@@ -16,8 +16,10 @@ import { join } from 'node:path'
 // - The daemon exits 30 s after the conversation's agent stops, not after 10 minutes.
 // - Hermes's long-term memory is off: Nuphos memory, over MCP, is the only one.
 // - Its own connectors, schedules, chat platforms and browser download are left out.
-// - No on-demand installs: they build a second environment, without ACP, and move to it.
-const SETTINGS = (skills) => `gateway:
+// - No on-demand installs in the cloud image, which ships what it needs: one there builds a
+//   second environment, without ACP, and moves to it. A computer's Hermes keeps them, since
+//   its installer leaves provider packages, such as Anthropic's, to be installed on first use.
+const SETTINGS = (skills, computer) => `gateway:
   standalone: true
   unmanaged_idle_exit_seconds: 30
 platform_toolsets:
@@ -34,17 +36,15 @@ skills:
   external_dirs: [${JSON.stringify(skills)}]
 auth:
   adopt_external_logins: false
-security:
-  allow_lazy_installs: false
-updates:
+${computer ? '' : 'security:\n  allow_lazy_installs: false\n'}updates:
   check: false
 plugins:
   auto_update_check_hours: 0
 `
 
-/** The top-level `model:` block of a Hermes config, as written by `hermes config set`. */
+/** The top-level `model:` block of a Hermes config; its empty lines and comments belong to it. */
 export function modelBlock(config) {
-  return /^model:.*(?:\n[ \t].*)*/mu.exec(config)?.[0] ?? ''
+  return /^model:.*(?:\r?\n(?:[ \t#].*)?$)*/mu.exec(config)?.[0].trimEnd() ?? ''
 }
 
 function readIfPresent(file) {
@@ -62,13 +62,18 @@ function replace(file, content) {
 }
 
 /** Prepares the profile for `sessionHome` and returns its HERMES_HOME. */
-export function hermesProfile(runtimeHome, sessionHome, workspace = process.cwd()) {
+export function hermesProfile(
+  runtimeHome,
+  sessionHome,
+  workspace = process.cwd(),
+  computer = false,
+) {
   const root = join(runtimeHome, '.hermes')
   // Hermes accepts at most 64 characters of [a-z0-9_-]: a teammate's home name is longer.
   const home = join(root, 'profiles', createHash('sha256').update(sessionHome).digest('hex'))
   mkdirSync(home, { recursive: true, mode: 0o700 })
   const model = modelBlock(readIfPresent(join(root, 'config.yaml')) ?? '')
-  const config = `${model ? `${model}\n` : ''}${SETTINGS(join(workspace, '.agents', 'skills'))}`
+  const config = `${model ? `${model}\n` : ''}${SETTINGS(join(workspace, '.agents', 'skills'), computer)}`
   replace(join(home, 'config.yaml'), config)
   const env = readIfPresent(join(root, '.env'))
   if (env === undefined) rmSync(join(home, '.env'), { force: true })

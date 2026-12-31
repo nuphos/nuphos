@@ -167,7 +167,7 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
     requireTeamRole('ADMINISTRATOR'),
     zv('json', updateTeamMemberRoleSchema),
     async (c) => {
-      const memberId = c.req.param('memberId')
+      const memberId = c.req.param('memberId').toLowerCase()
 
       if (!ObjectId.isValid(memberId)) {
         throw new AppError(400, 'invalid_id', `Invalid memberId: ${memberId}`)
@@ -196,7 +196,7 @@ export function registerTeamManagementRoutes(teamScoped: Hono<{ Variables: TeamA
   )
 
   router.handle('teams.members.delete', requireTeamRole('ADMINISTRATOR'), async (c) => {
-    const memberId = c.req.param('memberId')
+    const memberId = c.req.param('memberId').toLowerCase()
 
     if (!ObjectId.isValid(memberId)) {
       throw new AppError(400, 'invalid_id', `Invalid memberId: ${memberId}`)

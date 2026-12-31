@@ -2,7 +2,7 @@ import { hashKey, useQuery } from '@tanstack/react-query'
 import { Copy, Globe } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { TimeSeriesPanel } from '../../grafana/components/TimeSeriesPanel'
 import { t } from '../../i18n'
 import { queryKeys } from '../../lib/query/keys'
@@ -70,9 +70,9 @@ export function CloudWatchAlarmDetailView({
   })
   const metricData = metric.data ?? null
   const metricLoading = metric.isFetching
-  const metricError = metric.error?.message ?? null
+  const metricError = metric.error ? parseAtlasError(metric.error).message : null
   const history = historyQuery.data ?? null
-  const historyError = historyQuery.error?.message ?? null
+  const historyError = historyQuery.error ? parseAtlasError(historyQuery.error).message : null
 
   useRefreshKey(
     {

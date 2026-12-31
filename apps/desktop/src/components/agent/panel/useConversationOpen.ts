@@ -16,6 +16,7 @@ type Acc = Pick<
   | 'bypassBySession'
   | 'credentialAccessRef'
   | 'credentialOptions'
+  | 'defaultPermissionMode'
   | 'dispatchTurn'
   | 'history'
   | 'kubeContextRef'
@@ -43,6 +44,7 @@ export function useConversationOpen(acc: Acc) {
     bypassBySession,
     credentialAccessRef,
     credentialOptions,
+    defaultPermissionMode,
     dispatchTurn,
     history,
     kubeContextRef,
@@ -182,6 +184,7 @@ export function useConversationOpen(acc: Acc) {
           bypassBySession,
           credentialAccessRef,
           credentialOptions,
+          defaultPermissionMode,
           editResendRef,
           lastCredentialSyncedRef,
           newTaskRuntime: () => newTaskRuntimeRef.current,
@@ -201,6 +204,7 @@ export function useConversationOpen(acc: Acc) {
       bypassBySession,
       credentialAccessRef,
       credentialOptions,
+      defaultPermissionMode,
       lastCredentialSyncedRef,
       setActiveId,
       setBypassBySession,

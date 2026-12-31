@@ -1,17 +1,23 @@
 // Token shapes in text that arrives in pieces: what may still become a key is found before it is
 // shown, so the pieces that did arrive can be scanned as whole text.
 
-import { endsSealed } from '@/lib/identity/encryption'
+import { endsSealed } from '../identity/encryption.ts'
 
-import { MAX_PEM_CHARS, PEM_BEGIN, pemGoesOn, pemStart } from './arriving-pem'
-import { ARRIVING_TOKENS } from './nuphos-rule'
-import { findTokenShapesSync, replaceFindings } from './scan'
-import { mergeFindings } from './scan-merge'
-import { scanView, shortenBlanks, withoutHidden } from './scan-view'
-import { afterName, atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start'
+import { MAX_PEM_CHARS, PEM_BEGIN, pemGoesOn, pemStart } from './arriving-pem.ts'
+import {
+  AWS_SECRET_BOUNDARY,
+  AWS_SECRET_JOINT,
+  AWS_SECRET_JOINT_SO_FAR,
+  AWS_SECRET_NAMES,
+} from './aws-secret-names.ts'
+import { ARRIVING_TOKENS } from './nuphos-rule.ts'
+import { findTokenShapesSync, replaceFindings } from './scan-sync.ts'
+import { mergeFindings } from './scan-merge.ts'
+import { scanView, shortenBlanks, withoutHidden } from './scan-view.ts'
+import { afterName, atTokenStart, ESCAPE_CHARS, ESCAPE_SO_FAR, opened } from './token-start.ts'
 
-import type { ScanView } from './scan-view'
-import type { ArrivingText, ShapesInText } from './shapes-in-text'
+import type { ScanView } from './scan-view.ts'
+import type { ArrivingText, ShapesInText } from './shapes-in-text.ts'
 
 /** How much shown text a scan needs back: a key's name and what stands between it and the value. */
 const SHOWN_CHARS = 64
@@ -38,18 +44,13 @@ function charsIn(set: RegExp) {
   return (code: number) => has[code] === true
 }
 
-const VALUE_NAMES = [
-  'aws_secret_access_key',
-  'secretaccesskey',
-  'aws_session_token',
-  'sessiontoken',
-]
 // Only the value is held: the name in front of it is not secret.
 const NAMED_VALUE = atTokenStart(
   new RegExp(
-    String.raw`(?:${VALUE_NAMES.join('|')})\\*["']?\s*[=:]\s*\\*["']?([a-z0-9/+=]*)$`,
+    String.raw`(?:${AWS_SECRET_NAMES.join('|')})${AWS_SECRET_JOINT}([a-z0-9/+=]*)$`,
     'dgi',
   ),
+  AWS_SECRET_BOUNDARY,
 )
 const NAMED_ENDING: Ending = {
   char: charsIn(/[a-z0-9/+=]/i),
@@ -64,6 +65,17 @@ const TOKEN_ENDINGS = Array.from(new Set(ARRIVING_TOKENS.map((token) => token.bo
 
   return { char: charsIn(new RegExp(body)), pattern: atTokenStart(pattern), back: OPENING_CHARS }
 })
+// Those that may also begin inside a word.
+const IN_WORD_ENDINGS = ARRIVING_TOKENS.filter((token) => token.inWord).map(
+  ({ body, openings = [] }): Ending => ({
+    char: charsIn(new RegExp(body)),
+    pattern: new RegExp(`(?:${opened(openings, body + '*', 3)})$`, 'gu'),
+    back: OPENING_CHARS,
+  }),
+)
+const IN_WORD_OPENINGS = ARRIVING_TOKENS.flatMap(({ inWord, openings = [] }) =>
+  inWord ? openings : [],
+)
 // The same tokens joined by an underscore to a name in front of them.
 const NAMED_ENDINGS = TOKEN_ENDINGS.flatMap((ending) => {
   const pattern = afterName(ending.pattern)
@@ -75,18 +87,20 @@ const NAME_ENDING: Ending = {
   ...NAMED_ENDING,
   pattern: atTokenStart(
     new RegExp(
-      String.raw`(?:(?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?)?|${opened(VALUE_NAMES, '')})$`,
+      String.raw`(?:(?:${AWS_SECRET_NAMES.join('|')})${AWS_SECRET_JOINT_SO_FAR}|${opened(AWS_SECRET_NAMES, '')})$`,
       'gi',
     ),
+    AWS_SECRET_BOUNDARY,
   ),
 }
 // Such a name with what follows it so far, or as much of it as ends the text. Another name may
 // begin in the value of the first, so a match takes no characters.
 const NAME_SO_FAR = atTokenStart(
   new RegExp(
-    String.raw`(?=((?:${VALUE_NAMES.join('|')})\\*["']?\s*(?:[=:]\s*\\*["']?[a-z0-9/+=]*)?|(?:${opened(VALUE_NAMES, '')})$))`,
+    String.raw`(?=((?:${AWS_SECRET_NAMES.join('|')})(?:${AWS_SECRET_JOINT}[a-z0-9/+=]*|${AWS_SECRET_JOINT_SO_FAR})|(?:${opened(AWS_SECRET_NAMES, '')})$))`,
     'gi',
   ),
+  AWS_SECRET_BOUNDARY,
 )
 
 /** Where `ending` may begin at the earliest, at the end of `text`. */
@@ -95,8 +109,13 @@ function endingFrom(text: string, { char, back, gap }: Ending): number {
 
   while (run > 0 && char(text.charCodeAt(run - 1))) run--
   while (run > 0 && gap?.test(text[run - 1] ?? '')) run--
+  // A run of blanks, such as a deep indent, counts as one character.
+  for (let left = back; left > 0 && run > 0; left--) {
+    run--
+    while (run > 0 && /\s\s/.test(text.slice(run - 1, run + 1))) run--
+  }
 
-  return Math.max(0, run - back)
+  return run
 }
 
 /**
@@ -122,7 +141,9 @@ function namedEndingIn(text: string, ending: Ending): RegExpExecArray | null {
 /** Where a key without a name in front of it may begin at the end of `text`. */
 function unjoinedStart(text: string): number {
   return Math.min(
-    ...TOKEN_ENDINGS.map((ending) => endingIn(text, ending)?.index ?? text.length),
+    ...[...TOKEN_ENDINGS, ...IN_WORD_ENDINGS].map(
+      (ending) => endingIn(text, ending)?.index ?? text.length,
+    ),
     endingIn(text, NAMED_ENDING)?.indices?.[1]?.[0] ?? text.length,
   )
 }
@@ -188,6 +209,17 @@ function escapeGoesOn(before: string, text: string): boolean {
   )
 }
 
+/** Whether an opening that may stand inside a word begins in `before` and goes on in `text`. */
+function openingGoesOn(before: string, text: string): boolean {
+  return IN_WORD_OPENINGS.some((opening) =>
+    Array.from(opening.slice(1), (_, at) => at + 1).some((at) => {
+      const rest = opening.slice(at)
+
+      return before.endsWith(opening.slice(0, at)) && rest.startsWith(text.slice(0, rest.length))
+    }),
+  )
+}
+
 /** Whether a key in `before`, or the value it names, may go on in `text`. */
 export function shapeGoesOn(
   before: string,
@@ -198,10 +230,10 @@ export function shapeGoesOn(
   const all = before + text
   const { text: shown, pending } = redactArrivingShapes(all, joined, shapesIn)
   const goesOn = (from: string, to: string) =>
-    nameGoesOn(from, to) || pemGoesOn(from, to) || escapeGoesOn(from, to)
+    nameGoesOn(from, to) || pemGoesOn(from, to) || escapeGoesOn(from, to) || openingGoesOn(from, to)
 
   return (
-    pending <= before.length ||
+    pending < before.length ||
     !shown.startsWith(before) ||
     goesOn(before, text) ||
     goesOn(withoutHidden(before), withoutHidden(text))

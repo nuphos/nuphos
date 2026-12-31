@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { config } from '@/config'
 import { collectSkillFiles } from '@/lib/agent/skill-store/inject'
 import { mergedSkillsFingerprint, resolveSkillsDirectory } from '@/lib/agent/skill-store/merge'
+import { refreshScope } from '@/lib/agent/skill-store/refresh'
 import { safeJoinUnder } from '@/lib/agent/skill-store/safe-path'
 import { botSkillsScope, personalSkillsScope } from '@/lib/agent/skill-store/service'
 import {
@@ -179,10 +180,11 @@ async function scopeBundle(scope: string): Promise<SkillBundle> {
 async function syncWithin(scope: string, maxWaitMs?: number): Promise<void> {
   if (!isSkillsStoreConfigured()) return
   try {
-    const synced = syncScope(scope)
-
-    // The sync goes on after the wait. The race also takes its later failure.
-    await (maxWaitMs === undefined ? synced : Promise.race([synced, Bun.sleep(maxWaitMs)]))
+    // With `maxWaitMs` the caller does not wait for a first sync either. The sync goes on
+    // after the wait, and the race also takes its later failure.
+    await (maxWaitMs === undefined
+      ? refreshScope(scope)
+      : Promise.race([syncScope(scope), Bun.sleep(maxWaitMs)]))
   } catch {
     // Serve the last cached revision when the store is transiently unavailable.
   }

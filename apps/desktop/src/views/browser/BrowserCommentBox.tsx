@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import { InputGroup, InputGroupInput } from '../../components/ui/input-group'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 
 import type { PickedElement } from '../../lib/browserAnnotate'
 
@@ -58,7 +59,7 @@ export function BrowserCommentBox({
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') onCancel()
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+          if (event.key === 'Enter' && !event.shiftKey && !isImeEnter(event.nativeEvent)) {
             event.preventDefault()
             submit()
           }

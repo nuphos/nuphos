@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { api } from '../../api'
+import { api, parseAtlasError } from '../../api'
 import { Age } from '../../components/Age'
 import { useRequiredKubeContext } from '../../hooks/useKubeContext'
 import { t } from '../../i18n'
@@ -121,7 +121,7 @@ export function WorkloadOverview({
       })
       .catch((e: unknown) => {
         if (cancelled || cached) return
-        setError(String(e instanceof Error ? e.message : e))
+        setError(parseAtlasError(e).message)
       })
 
     return () => {

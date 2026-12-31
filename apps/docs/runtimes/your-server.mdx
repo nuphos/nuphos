@@ -142,7 +142,7 @@ off **Install updates automatically**. This also stops Nuphos updating itself.
 
 The `ghcr.io/nuphos/runtime` image joins your team the same way. Each image tag
 carries one coding tool, named at the end of the tag, such as
-`0.1.130-claude-code`. The
+`0.1.133-claude-code`. The
 [Docker Compose guide](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)
 lists the current tag. Inside the container, Nuphos runs in the foreground, and
 Docker's restart policy keeps it running.
@@ -162,7 +162,7 @@ Docker's restart policy keeps it running.
     docker run -d --name nuphos-runtime --restart unless-stopped \
       --env-file nuphos.env \
       -v nuphos-runtime-home:/home/node \
-      ghcr.io/nuphos/runtime:0.1.130-claude-code
+      ghcr.io/nuphos/runtime:0.1.133-claude-code
     ```
 
     The container saves its own sign-in in the `nuphos-runtime-home` volume, so
@@ -171,10 +171,10 @@ Docker's restart policy keeps it running.
 
   </Step>
   <Step title="Sign in to the coding tool">
-    Once the container appears under **Settings → Computers**, select its
-    runtime tile (such as **Claude Code**) and choose **Sign in** to sign in
-    from Nuphos — or for Claude Code, choose **Use a token from Vault** (see
-    [Add a runtime](/runtimes/overview#add-a-runtime)). Because the joined
+    Once the container appears under **Settings → Computers**, choose **+** on
+    its card, choose the coding tool (such as **Claude Code**) and follow the
+    sign-in. For Claude Code, you can choose **Use a token from Vault** instead
+    (see [Add a runtime](/runtimes/overview#add-a-runtime)). Because the joined
     container stores each runtime's login inside its own isolated directory on
     the `nuphos-runtime-home` volume (`CLAUDE_CONFIG_DIR` for Claude Code), a
     plain `docker exec … claude auth login` writes to the container's default
@@ -185,6 +185,10 @@ Docker's restart policy keeps it running.
 You'll know it worked when the container appears under **Settings →
 Computers** and its runtime shows **Online**. If it does not appear, run
 `docker logs nuphos-runtime`.
+
+**Protect against low memory** starts off in a container, because it measures
+the memory of the whole machine, not the container's limit. To turn it on, open
+the computer's **⋯** menu and choose **Settings…**.
 
 If your team uses a self-hosted Nuphos, also set `NUPHOS_API_URL` in
 `nuphos.env` to your backend's address. See [Self-host Nuphos](/developers/self-host).

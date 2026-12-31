@@ -58,6 +58,7 @@ class ChatSession(
     private val readBypass: suspend (String, String) -> Boolean = AgentChatApi::bypass,
     private val readEvents: (okhttp3.Request) -> kotlinx.coroutines.flow.Flow<ai.nuphos.android.data.SseEvent> = { SseClient.events(it) },
     private val kept: LaunchChats? = null,
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
     private val writeTranscript: suspend (String, String, String, String, List<ChatMessage>, Int?) -> String? = AgentChatApi::putTranscript,
 ) {
     private val localSenders = ai.nuphos.android.model.LocalMessageSenders()
@@ -496,7 +497,7 @@ class ChatSession(
     /** What a read showed, for the next launch to open on; written off the main thread. */
     private suspend fun keep(detail: AgentConversationDetail) {
         val cache = kept ?: return
-        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cache.keep(token, teamId, sessionId, detail) } }
+        runCatching { kotlinx.coroutines.withContext(ioDispatcher) { cache.keep(token, teamId, sessionId, detail) } }
             .exceptionOrNull()?.let { if (it is CancellationException) throw it }
     }
 

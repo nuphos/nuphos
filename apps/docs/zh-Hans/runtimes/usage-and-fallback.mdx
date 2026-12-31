@@ -12,12 +12,12 @@ description: "了解运行环境用量耗尽时会发生什么，以及如何设
 当某个运行环境用完套餐的用量时：
 
 - 该运行环境上的 Bot 会显示**用量已用完**标签。
-- 新消息会先等待。Nuphos 会显示“用量已用完。将在 *time* 后用量重置时执行。”重置之后它们会自动运行。
+- 新消息会先等待。Nuphos 会显示“用量已用完。将在 *time* 后用量重置时执行。”重置之后它们会自动运行。有些上限不会重置，例如用完的免费额度，或超过总上限的 API 密钥。这时消息不会等待：请充值或调高上限，然后重新发送消息。
 - 在**设置** → **电脑**中，运行环境会显示当前的用量窗口（提供商有提供时还会有每周图表），以及用量何时重置。
 
 {/* shot: usage-limit-banner — The message under the chat box that says Out of usage and when usage resets */}
 
-{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with a red dot */}
 
 如果你不想等待，请设置备用。
 

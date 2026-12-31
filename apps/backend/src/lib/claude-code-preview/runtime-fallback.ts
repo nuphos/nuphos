@@ -211,6 +211,10 @@ export async function fallBackBeforeTurn<T extends AgentConversation | null>(
   }
 }
 
+/** fallBackBeforeTurn for a claimed session; true when the conversation moved. */
+export const movedToFallback = async (conversation: AgentConversation, actorId: string) =>
+  (await fallBackBeforeTurn(conversation, actorId, true)).runtimeId !== conversation.runtimeId
+
 async function beforeTurnReason(conversation: Conversation): Promise<RuntimeFallbackReason | null> {
   const current = (await listRuntimeInstances(conversation.teamId, conversation.userId)).filter(
     (instance) => instance.id === conversation.runtimeId,

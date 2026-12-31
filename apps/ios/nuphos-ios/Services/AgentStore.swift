@@ -283,11 +283,13 @@ final class AgentStore {
     /// The Bots the Home and Lock Screen widgets show (#5803): every Bots row with a Bot, no group chat.
     var widgetBots: [BotWidgetSnapshot.Bot] {
         guard let team = selectedTeam?.id else { return [] }
+        // The widget lists an end-to-end encrypted team's Bots without a key too: both name them alike.
         let keeps = !TeamKeys.shared.encrypts(team)
         return botsList.compactMap { row in
             guard let bot = bot(of: row) else { return nil }
             return BotWidgetSnapshot.Bot(
-                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: title(of: row),
+                teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId,
+                name: keeps ? title(of: row) : String(localized: "Bot"),
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
                 lastActiveAt: row.lastActiveAt, lastMessage: keeps ? row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) } : nil,
                 state: pinState(row))
@@ -1130,7 +1132,8 @@ final class AgentStore {
         session.userId = userId
         recentSessions.insert(session, at: 0)
         // A session still streaming stays, or reopening it would build a second one following the same run.
-        if recentSessions.count > 20, let oldest = recentSessions.lastIndex(where: { !$0.streaming }) {
+        // So does one with a message that is only here.
+        if recentSessions.count > 20, let oldest = recentSessions.lastIndex(where: { !$0.streaming && !$0.holdsUnsent }) {
             recentSessions.remove(at: oldest)
         }
         Task { await session.load() }

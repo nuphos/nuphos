@@ -41,6 +41,8 @@ struct HomeView: View {
     /// The selected team's Boards and folders.
     @State private var boards: TeamBoardsStore?
     @State private var openChat: AgentPage.OpenChat?
+    /// A Board link to a team this person is not in.
+    @State private var boardLinkFailed = false
 
     init(user: NuphosUser, firstBotChat: PushTarget? = nil) {
         self.user = user
@@ -98,9 +100,13 @@ struct HomeView: View {
     @State private var chatReader = UUID()
     @State private var conversationReader = UUID()
 
+    private var sheetUp: Bool {
+        showProfile || showNewBot || showNewTask || showNewGroupChat || workspacePage != nil
+            || PushNotifications.shared.pendingPlan != nil
+    }
+
     private var canOfferUpdate: Bool {
-        firstBotChat == nil && page.isHomeList && openChat == nil && openAfterSheet == nil
-            && !showProfile && !showNewBot && !showNewTask && !showNewGroupChat && workspacePage == nil
+        firstBotChat == nil && page.isHomeList && openChat == nil && openAfterSheet == nil && !sheetUp
     }
 
     var body: some View {
@@ -189,6 +195,8 @@ struct HomeView: View {
                             showNewTask = false
                         }))
                         .readableWidth()
+                        // Its room comes before the welcome's, so a long `@` list scrolls only when the page is full.
+                        .layoutPriority(1)
                     }
                     .background(Theme.chatCanvas)
                     .navigationTitle("New Task")
@@ -267,7 +275,7 @@ struct HomeView: View {
                     InboxQuestionView(inbox: inbox, question: question)
                         .id(question.id)
                 } else if page == .boards, let boards, let boardId = boards.selectedId {
-                    TeamBoardDetailView(store: boards, boardId: boardId, wide: sizeClass == .regular)
+                    TeamBoardDetailView(store: boards, boardId: boardId, wide: sizeClass == .regular, canEdit: store?.selectedTeam?.canEdit == true)
                         .id("\(boards.teamId):\(boardId)")
                 } else {
                     Theme.canvas.ignoresSafeArea()
@@ -383,6 +391,9 @@ struct HomeView: View {
             }
             await boards?.refresh()
         }
+        // A Board link: its team, then the Boards page, then the Board. Each step runs this again.
+        .task(id: boardLinkStep) { openPendingBoard() }
+        .alert("Could not load this Board.", isPresented: $boardLinkFailed) {}
         // Polled while the app is active, as the desktop's badge is, so the count stays current on every page.
         .task(id: scenePhase == .active ? store?.selectedTeam?.id : nil) {
             guard scenePhase == .active, let store, let team = store.selectedTeam?.id else { return }
@@ -422,6 +433,37 @@ struct HomeView: View {
             PushNotifications.shared.pendingConversations = false
             page = .agent
             openChat = nil
+        }
+    }
+
+    private var boardLinkStep: String {
+        let link = PushNotifications.shared.pendingBoard
+        return [link?.teamId, link?.boardId, page.rawValue, store?.selectedTeam?.id, boards?.teamId, boards.map { "\($0.loaded) \($0.error != nil)" },
+                store.map { "\($0.teams.count) \($0.teamsPhase)" }].map { $0 ?? "" }.joined(separator: "/")
+    }
+
+    private func openPendingBoard() {
+        guard let link = PushNotifications.shared.pendingBoard, let store else { return }
+        guard let team = store.teams.first(where: { $0.id == link.teamId }) else {
+            // Not one of this person's teams. Say so once the list has been read, not while it loads.
+            guard store.teamsPhase != .idle, store.teamsPhase != .loading else { return }
+            PushNotifications.shared.pendingBoard = nil
+            boardLinkFailed = true
+            return
+        }
+        if store.selectedTeam?.id != team.id {
+            store.select(team: team)
+        } else if page != .boards {
+            // An open chat stays up until the Board replaces it below. Closed here, a collapsed split
+            // view pops and pushes back to back and can leave the Board blank.
+            page = .boards
+        } else if let boards, boards.teamId == team.id, boards.loaded || boards.error != nil {
+            // Only once its list is read: selected sooner, a collapsed split view stays on the list.
+            // A chat can be open over the Boards page; it would hide the Board.
+            openChat = nil
+            showBotTask = false
+            boards.selectedId = link.boardId
+            PushNotifications.shared.pendingBoard = nil
         }
     }
 
@@ -551,6 +593,7 @@ struct HomeView: View {
         AgentPage(page: .constant(tab),
                   openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
                   insetSelection: hasSideBySideLayout,
+                  holdsAlerts: sheetUp,
                   dismissDrawer: usesConversationDrawer ? { visibleColumns = .detailOnly } : nil)
 
     }

@@ -33,7 +33,7 @@ macos_sdk=$(xcrun --sdk macosx --show-sdk-path)
 source tests/chat-sources.sh
 bash WatchDevelopment/check.sh --inbox-only
 # A Bot the share sheet suggests, and a chat the share extension posts to (#5732).
-for chat_test in BotShareSuggestionTests CancelledLoadTests ChannelOpenTests ChannelPosterTests ChannelPushTests ChannelWakeTests ExpiredFilesTests HeldFilesTests QueueHoldTests SentCopiesTests StaleLinksTests TeamChangesTests TeamInvitationTests UploadProgressTests; do
+for chat_test in BotShareSuggestionTests CancelledLoadTests ChannelOpenTests ChannelPosterTests ChannelPushTests ChannelWakeTests ExpiredFilesTests HeldFilesTests LocalFilesTests QueueHoldTests SentCopiesTests StaleLinksTests TeamChangesTests TeamInvitationTests UploadProgressTests; do
   swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
     -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
     "${chat_sources[@]}" "tests/$chat_test.swift" -o "$test_dir/$chat_test"
@@ -56,8 +56,8 @@ swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk
   "${chat_sources[@]}" tests/TeamMembersTests.swift -o "$test_dir/team-members-tests"
 "$test_dir/team-members-tests"
 
-# The share sheet suggesting only the listed Bots (#5840), the store and the session it keeps (#3525), a kept chat the list shows changed (#5791), the runtimes it reloads, a chat moved between them (#4214), a run over that the conversation still names (#5248), the archived read Retry repeats (#5470), a model picked during a reply that outlives the app (#5613), the pins a cold start shows before the favorites are read, a pinned Bot whose Task's only question is snoozed (#6646), a queued message taken back that a read in flight must not bring back, and a team that removed this account, which the store leaves (#6813), with what they name. Analytics and AuthSession are stand-ins in the tests.
-for store_test in BotShareListingTests GroupChatBotRowTests ChannelListCatchUpTests ChatReopenTests CancelledChatLoadTests RuntimeReloadTests RuntimeMoveTests EndedRunTests RuntimePollTests ArchivedRetryTests PendingModelTests LaunchPinsTests PinStateSnoozeTests QueueTakeBackTests RemovedTeamTests; do
+# The share sheet suggesting only the listed Bots (#5840), the store and the session it keeps (#3525), a kept chat the list shows changed (#5791), the runtimes it reloads, a chat moved between them (#4214), a run over that the conversation still names (#5248), the archived read Retry repeats (#5470), a model picked during a reply that outlives the app (#5613), the pins a cold start shows before the favorites are read, a pinned Bot whose Task's only question is snoozed (#6646), a queued message taken back that a read in flight must not bring back, a team that removed this account, which the store leaves (#6813), and what a running command prints (#8609), with what they name. Analytics and AuthSession are stand-ins in the tests.
+for store_test in BotShareListingTests GroupChatBotRowTests ChannelListCatchUpTests ChatReopenTests CancelledChatLoadTests RuntimeReloadTests RuntimeMoveTests EndedRunTests RuntimePollTests ArchivedRetryTests PendingModelTests LaunchPinsTests PinStateSnoozeTests QueueTakeBackTests RemovedTeamTests LiveToolOutputTests; do
 swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" -parse-as-library -default-isolation MainActor \
   "${chat_sources[@]}" \
@@ -68,6 +68,7 @@ swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk
   nuphos-ios/Services/Chat/RuntimeTranscript.swift \
   nuphos-ios/Services/Chat/ResumeFallback.swift \
   nuphos-ios/Services/Chat/StreamBacklog.swift \
+  nuphos-ios/Services/Chat/LiveToolOutput.swift \
   nuphos-ios/Services/Chat/DockDestination.swift \
   nuphos-ios/Services/Chat/BrowserTabs.swift \
   nuphos-ios/Services/Chat/AnsweredQuestion.swift \

@@ -16,6 +16,8 @@ final class LiveVoiceUITests: XCTestCase {
             extraResponses: [
                 "GET /teams/\(Self.teamId)/voice-usage": [
                     "status": 200,
+                    // A slow answer still brings the call button: the chat asks only once.
+                    "delayMs": 6000,
                     "body": [
                         "available": true,
                         "subscribed": true,
@@ -45,7 +47,7 @@ final class LiveVoiceUITests: XCTestCase {
 
         open(app, chat: "Trip planner")
         let callButton = app.buttons["live-voice.call"]
-        XCTAssertTrue(callButton.waitForExistence(timeout: 10), "1:1 Bot chat did not show the live voice call button")
+        XCTAssertTrue(callButton.waitForExistence(timeout: 20), "1:1 Bot chat did not show the live voice call button")
         XCTAssertTrue(callButton.isEnabled)
         snap("live-voice-1-entry")
         callButton.tap()

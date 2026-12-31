@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 
 import { Kbd } from '../../components/ui/kbd'
 import { t } from '../../i18n'
+import { isImeEnter } from '../../lib/imeEnter'
 
 import type { ReactNode } from 'react'
 
@@ -84,7 +85,7 @@ export function QuestionField({
       className={className}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+        if (event.key !== 'Enter' || event.shiftKey || isImeEnter(event.nativeEvent)) return
         event.preventDefault()
         onSubmit()
       }}
