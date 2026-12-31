@@ -8,6 +8,7 @@ import { extname, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { text } from 'node:stream/consumers'
+import { setTimeout as sleep } from 'node:timers/promises'
 // As a panel runner, argv[2] is the run directory holding params.json. As a Desktop
 // local runtime's own `attachments` job, the file list arrives on stdin.
 const localRoot = process.argv[2] === '--local-root' ? process.argv[3] : undefined
@@ -33,6 +34,40 @@ const deadline = new AbortController()
 setTimeout(() => deadline.abort(), 110_000).unref()
 process.on('uncaughtException', report)
 const expected = (message) => Object.assign(new Error(message), { expected: true })
+// Trying again cannot help with what this computer refused, or with an answer we reject.
+const lasting = (error) =>
+  error.expected ? !error.transient : ['ENOSPC', 'EACCES', 'EPERM', 'EROFS'].includes(error.code)
+const save = async (file, path) => {
+  const response = await fetch(file.url, {
+    signal: deadline.signal,
+    redirect: 'error',
+  })
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    throw Object.assign(expected(`the download link answered HTTP ${response.status}`), {
+      transient: [502, 503, 504].includes(response.status),
+    })
+  }
+  let size = 0
+  await pipeline(
+    Readable.fromWeb(response.body),
+    new Transform({
+      transform(chunk, _encoding, done) {
+        size += chunk.length
+        done(
+          size > file.size
+            ? expected(`the file is larger than the ${file.size} bytes it was uploaded with`)
+            : null,
+          chunk,
+        )
+      },
+    }),
+    // 'w', not 'wx': a retry overwrites what a broken attempt left in this new folder.
+    createWriteStream(path, { mode: 0o600 }),
+    { signal: deadline.signal },
+  )
+  if (size !== file.size) throw expected(`only ${size} of ${file.size} bytes arrived`)
+}
 const { files, secret } = JSON.parse(
   process.argv[2] && !localRoot
     ? await readFile(join(process.argv[2], 'params.json'), 'utf8')
@@ -135,30 +170,17 @@ try {
     )
       name = `_${name}`
     const path = join(folder, !name || name === '.' || name === '..' ? 'attachment' : name)
-    const response = await fetch(file.url, {
-      signal: deadline.signal,
-      redirect: 'error',
-    })
-    if (!response.ok || !response.body)
-      throw expected(`the download link answered HTTP ${response.status}`)
-    let size = 0
-    await pipeline(
-      Readable.fromWeb(response.body),
-      new Transform({
-        transform(chunk, _encoding, done) {
-          size += chunk.length
-          done(
-            size > file.size
-              ? expected(`the file is larger than the ${file.size} bytes it was uploaded with`)
-              : null,
-            chunk,
-          )
-        },
-      }),
-      createWriteStream(path, { mode: 0o600, flags: 'wx' }),
-      { signal: deadline.signal },
-    )
-    if (size !== file.size) throw expected(`only ${size} of ${file.size} bytes arrived`)
+    // A gateway error or a dropped connection usually passes. The waits add up to 31
+    // seconds, enough for a storage server to restart and still inside the deadline.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await save(file, path)
+        break
+      } catch (error) {
+        if (attempt === 5 || lasting(error)) throw error
+        await sleep(1000 * 2 ** attempt, undefined, { signal: deadline.signal })
+      }
+    }
     download.path = path
   }
   const paths = []
