@@ -1,12 +1,12 @@
 import Foundation
 
 /// The existing device catalog, including its explicit access and metrics freshness.
-struct AgentDevice: Decodable, Sendable {
-    struct Box: Decodable, Sendable {
+struct AgentDevice: Decodable, Equatable, Sendable {
+    struct Box: Decodable, Equatable, Sendable {
         let state: String
     }
-    struct Metrics: Decodable, Sendable {
-        struct Capacity: Decodable, Sendable {
+    struct Metrics: Decodable, Equatable, Sendable {
+        struct Capacity: Decodable, Equatable, Sendable {
             let used: Double
             let total: Double
             var valid: Bool { used.isFinite && total.isFinite && used >= 0 && total > 0 && used <= total }
@@ -23,8 +23,8 @@ struct AgentDevice: Decodable, Sendable {
     /// Whether the viewer may delete it; missing from older backends.
     var canDelete: Bool?
     let box: Box?
-    let metricsStatus: String?
-    let metrics: Metrics?
+    var metricsStatus: String?
+    var metrics: Metrics?
     /// The id this computer opens its desktop by: present on the viewer's own online computer whose host can.
     var desktopRuntimeId: String? = nil
     /// Whether its host is connected now; nil from older backends.
@@ -38,6 +38,13 @@ struct AgentDevice: Decodable, Sendable {
     /// runtime is listed (#4839). A running Box whose host is down is not on its way.
     var isStarting: Bool {
         ["creating", "connecting"].contains(box?.state) || (box?.state == "running" && online == true)
+    }
+    /// The computer apart from its load, which every reading changes.
+    var withoutMetrics: AgentDevice {
+        var device = self
+        device.metricsStatus = nil
+        device.metrics = nil
+        return device
     }
     /// A live, sane reading, or nil: the picker then shows no meters at all.
     var liveMetrics: Metrics? {

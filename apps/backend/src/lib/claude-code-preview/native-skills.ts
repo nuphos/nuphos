@@ -78,9 +78,10 @@ export type NativeSkillBundle = { revision: string; files: NativeSkillFile[] }
 export type SkillBundle = { revision: string; read: () => Promise<NativeSkillBundle> }
 
 const revisions = new Map<string, { inputs: string; revision: string }>()
+const reading = new Map<string, Promise<NativeSkillBundle>>()
 
 async function bundleOf(key: string, inputs: string, directory: string): Promise<SkillBundle> {
-  const read = async () => {
+  const readTree = async () => {
     const files = nativeSkillFiles(await collectSkillFiles(directory)).toSorted((a, b) =>
       byCodeUnit(a.path, b.path),
     )
@@ -89,6 +90,18 @@ async function bundleOf(key: string, inputs: string, directory: string): Promise
     revisions.set(key, { inputs, revision: bundle.revision })
 
     return bundle
+  }
+  // Every runtime of a team asks at once after a change: they share one read of the tree.
+  const read = () => {
+    const id = JSON.stringify([key, inputs])
+    let running = reading.get(id)
+
+    if (!running) {
+      running = readTree().finally(() => reading.delete(id))
+      reading.set(id, running)
+    }
+
+    return running
   }
   const known = revisions.get(key)
 

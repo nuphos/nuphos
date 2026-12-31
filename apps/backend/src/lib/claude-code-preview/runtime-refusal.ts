@@ -9,6 +9,7 @@ import { withoutFailureNotice } from './codex-turn-failure'
 import { hostUpdateHint } from './host-minimum-version'
 import { agentHostAway } from './openab-acp-connect'
 import { runtimeUsageExhaustedMessage, turnFailureCause } from './openab-acp-errors'
+import { codexAccountLookupFailed } from './plain-failure'
 
 import type { LocalAgentRef } from '@/lib/agent/devices/local-runtime/address'
 import type { AgentDevice } from '@/lib/agent/devices/store'
@@ -70,16 +71,23 @@ export const markTurnProduced = (error: unknown) => {
 export const providerRateLimited = (error: unknown) =>
   !turnProduced(error) && PROVIDER_RATE_LIMIT.test(providerNotice(error) ?? '')
 
+/**
+ * Codex could not look up the signed-in ChatGPT account before the turn made anything
+ * (openai/codex#67205): nothing ran, so the queue can send it again.
+ */
+export const accountUnchecked = (error: unknown) =>
+  !turnProduced(error) && codexAccountLookupFailed(error)
+
 /** A turn the runtime or its provider will take later: a busy runtime, or a provider rate limit. */
 export const refusedForNow = (error: unknown) =>
   isRuntimeRefusal(error) || providerRateLimited(error)
 
 /**
  * Whether the queue sends this turn again, so it is not recorded: a refusal for a
- * client that resends, an agent host away or offline or a provider rate limit that the
- * conversation queue waits for, or an agent out of usage that a queued turn waits for.
- * A direct send says so at once. `made` is what the turn made before it failed; only a provider
- * rate limit reads it, because only that one claims the turn never ran.
+ * client that resends, an agent host away or offline, a failed account lookup or a provider
+ * rate limit that the conversation queue waits for, or an agent out of usage that a queued turn waits for.
+ * A direct send says so at once. `made` is what the turn made before it failed; a provider
+ * rate limit and a failed account lookup read it, because both claim the turn never ran.
  */
 export const resentAfter = (
   error: unknown,
@@ -99,7 +107,10 @@ export const resentAfter = (
       outOfUsageUntilReset(error) &&
       !usageTriesSpent(turn.queued)) ||
     (Boolean(turn.clientResendsRefusal) &&
-      (agentHostAway(error) || turnFailureCause(error) === 'offline' || providerRateLimited(error)))
+      (agentHostAway(error) ||
+        turnFailureCause(error) === 'offline' ||
+        accountUnchecked(error) ||
+        providerRateLimited(error)))
   )
 }
 

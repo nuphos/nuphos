@@ -86,7 +86,7 @@ class ModelSettingsStore(
             val model = state.options.firstOrNull { it.kind == "model" }?.id
             val id = if (model != null && model in pending) model else pending.keys.sorted().first()
             val value = pending.getValue(id)
-            if (!state.allows(id, value) || state.options.firstOrNull { it.id == id }?.currentValue == value) {
+            if (!state.allows(id, value)) {
                 pending = pending - id
                 continue
             }

@@ -12,7 +12,8 @@ import { backgroundWorkPrompt, markBackgroundWorkLost } from './background-work'
 import { e2eTurn } from './e2e-turn'
 import { openConversationSession } from './open-conversation-session'
 import { pendingTurnDefaults } from './own-session-config'
-import { promptFailure, resendIfAccountUnchecked } from './prompt-failure'
+import { codexAccountLookupFailed } from './plain-failure'
+import { promptFailure } from './prompt-failure'
 import { redactedPromptUpdates } from './redacted-prompt-updates'
 import { retractedPrompt } from './retracted-notice'
 import { materializeRuntimeAttachments } from './runtime-attachments'
@@ -72,6 +73,14 @@ export const runClaudeCodePreviewPrompt = (args: Omit<PromptTurnArgs, 'onPromptS
     promptSent = true
   }
   const turn = promptTurn({ ...args, onPromptSend }).catch(async (error: unknown) => {
+    // A failed account lookup is queued to run again, which a turn stopped or revoked must not be.
+    if (codexAccountLookupFailed(error)) {
+      const revoked = await isTurnRevoked(args.conversationId, args.turnKey).catch(() => false)
+      // A Stop can land during that read, so its flag is read after it.
+
+      if (revoked || cancels(args.signal))
+        return { stopReason: 'cancelled', ...(promptSent ? {} : { unsent: true as const }) }
+    }
     // Once sent, the runtime may be running it: sending it again could run it twice.
     if (promptSent || cancels(args.signal)) throw error
     // Losing computer access fails preparation in whatever way comes first: that is a stop.
@@ -250,8 +259,8 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
     // A refusal or transport failure does not grant authority to cancel or
     // replace the runtime session. Its snapshot remains the lifecycle source.
     args.onPromptSend()
-    const send = () =>
-      client.prompt(
+    const result = await client
+      .prompt(
         session.openabSessionId,
         args.text,
         text.onTextDelta,
@@ -269,13 +278,6 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
         attachments,
         lead,
       )
-    const mayResend = async () => {
-      // A Stop can land during this lookup, so its flag is read after it.
-      const revoked = await isTurnRevoked(args.conversationId, args.turnKey)
-
-      return !revoked && !activeTurn.cancelled && !text.acted()
-    }
-    const result = await resendIfAccountUnchecked(send, mayResend, session)
       .catch(async (error: unknown) => {
         throw await promptFailure(error, session, nextContext.runtime.defaults, putBack)
       })
