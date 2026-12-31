@@ -168,7 +168,7 @@ import UIKit
     }
 }
 
-/// A server that answers every connection with this status and these headers.
+/// A server that answers every connection with this status and these headers, and takes one request on each.
 nonisolated func refusing(_ answer: String) throws -> NWListener {
     let listener = try NWListener(using: .tcp, on: .any)
     let ready = DispatchSemaphore(value: 0)
@@ -176,7 +176,7 @@ nonisolated func refusing(_ answer: String) throws -> NWListener {
     listener.newConnectionHandler = { connection in
         connection.start(queue: .global())
         connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { _, _, _, _ in
-            connection.send(content: Data("HTTP/1.1 \(answer)\r\nContent-Length: 0\r\n\r\n".utf8), completion: .idempotent)
+            connection.send(content: Data("HTTP/1.1 \(answer)\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".utf8), completion: .idempotent)
         }
     }
     listener.start(queue: .global())

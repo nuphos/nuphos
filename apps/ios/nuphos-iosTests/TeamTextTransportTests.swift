@@ -385,6 +385,7 @@ struct TeamTextTransportTests {
     }
 
     @Test func aRefusalWhoseBodyIsNotReadAsksForTheSetting() async throws {
+        NuphosAPI.rememberOrigin("https://nuphos.test/api", token: Self.team)
         nonisolated(unsafe) var asked = 0
         let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
         defer { NotificationCenter.default.removeObserver(watch) }
@@ -395,7 +396,8 @@ struct TeamTextTransportTests {
                 await #expect(throws: NuphosAPI.Failure.self) {
                     try await AgentChatAPI.reply(token: Self.team, teamId: Self.team, sessionId: "s-1", text: "plain")
                 }
-                #expect(asked == expected)
+                #expect(Backend.sent.last?.path == "/api/agent/chat")
+                #expect(asked == expected, "\(code)")
             }
         }
     }
@@ -424,6 +426,7 @@ struct TeamTextTransportTests {
 
             asked = 0
             let desktop = DesktopSession(teamId: "t", sessionId: "s", token: token, display: 0, device: "d")
+            desktop.firstPicture = .seconds(60) // Only the refusal may end it here, not the wait for a picture.
             desktop.start()
             defer { desktop.stop() }
             try await failed { if case .failed = desktop.phase { true } else { false } }
