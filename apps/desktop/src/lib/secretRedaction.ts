@@ -117,7 +117,9 @@ export function redactSecrets(value: string, options: RedactSecretsOptions = {})
       '[redacted_jwt]',
     )
     .replace(
-      atStart(/(?:sk|phc|ghp|gho|glpat|xox[a-z]|nup|nus)[-_][A-Za-z0-9_-]{8,}\b/g),
+      atStart(
+        /(?:(?:sk|phc|ghp|gho|glpat|xox[a-z]|nup|nus|xai)[-_]|AIza|AQ\.)[A-Za-z0-9_-]{8,}\b/g,
+      ),
       '[redacted_key]',
     )
 

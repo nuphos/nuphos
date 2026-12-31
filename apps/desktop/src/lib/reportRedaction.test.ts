@@ -9,6 +9,11 @@ test('bearer tokens and provider keys are redacted', () => {
   assert.equal(redactMessage('token xoxb-ABCdef0123456789'), 'token [redacted_key]')
   assert.equal(redactMessage('token nus_ABCdef0123456789'), 'token [redacted_key]')
   assert.equal(redactMessage('token nup_ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token xai-ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token xai-token-ABCdef0123456789'), 'token [redacted_key]')
+  assert.equal(redactMessage('token AIzaSyA1234567890abc'), 'token [redacted_key]')
+  assert.equal(redactMessage('token AQ.Ab0123456789abcdef'), 'token [redacted_key]')
+  assert.equal(redactMessage('see FAQ.Abstractions'), 'see FAQ.Abstractions')
 })
 
 test('DevOps credentials are redacted', () => {
