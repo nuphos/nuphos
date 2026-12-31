@@ -161,6 +161,10 @@
     <string name="shell_desktop_type_on">Saisir sur le bureau</string>
     <string name="shell_inbox_snoozed">Reportées</string>
     <string name="shell_inbox_unsnooze">Réactiver</string>
+    <string name="shell_inbox_mentions">Vous avez été mentionné</string>
+    <string name="shell_inbox_mention_someone">Quelqu’un</string>
+    <string name="shell_inbox_mention_in">dans %1$s</string>
+    <string name="shell_inbox_mentions_more">Afficher %1$d de plus</string>
     <string name="desktop_fit_window">Ajuster à la fenêtre au premier plan</string>
     <string name="desktop_show_whole">Afficher tout le bureau</string>
     <string name="shell_use_passkey">Utiliser une clé d’accès</string>

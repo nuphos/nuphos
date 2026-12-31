@@ -519,7 +519,7 @@ final class AgentStore {
 
     /// A Bot's 1:1 chat, made the first time it is opened (#1691). Throws
     /// to the screen that asked, which says so and offers to try again.
-    func botChannel(botId: String) async throws -> ChannelSession? {
+    func botChannel(botId: String, beforeCreating: () throws -> Void = {}) async throws -> ChannelSession? {
         if let chat = channels.first(where: { $0.botId == botId }) { return channel(for: chat) }
         guard let teamId = selectedTeam?.id, !creatingBot else { return nil }
         creatingBot = true
@@ -529,6 +529,8 @@ final class AgentStore {
             return channel(for: chat)
         }
         let scope = workspaceScope
+        // A CarPlay caller can cancel or switch accounts during the paginated lookup.
+        try beforeCreating()
         let id = try await AgentChatAPI.createBotChannel(token: token, teamId: teamId, botId: botId)
         guard scope == workspaceScope else { return nil }
         await loadChannels()

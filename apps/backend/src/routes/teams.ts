@@ -7,7 +7,7 @@ import { listBoxUsageHistory } from '@/lib/agent/devices/box-usage-history'
 import { entityRef, resolveEntityRefs } from '@/lib/agent/entity-refs'
 import { ACTIVITY_RANGES, getTeamActivity, withOwnTitles } from '@/lib/agent/team-activity'
 import { usageNames } from '@/lib/agent/usage-names'
-import { USAGE_BUCKETS, USAGE_DIMENSIONS, queryTeamUsage } from '@/lib/agent/usage-query'
+import { USAGE_DIMENSIONS, queryTeamUsage } from '@/lib/agent/usage-query'
 import { getTeamUsageSeries } from '@/lib/agent/usage-summary'
 import { QUOTA_HISTORY_RANGES } from '@/lib/claude-code-preview/runtime-quota-history'
 import { zv } from '@/lib/validate'
@@ -95,7 +95,9 @@ import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
 
 import { teamAgentChanges } from './teams/agent-changes'
 import { registerRuntimeLoginRoutes } from './teams/runtime-login'
+import { registerSignInRegionRoutes } from './teams/sign-in-regions'
 import { registerSignInRequestRoutes } from './teams/sign-in-requests'
+import { usageQuerySchema } from './teams/usage-query-schema'
 import { registerVaultTeamKeyRoutes } from './teams/vault-team-key'
 
 import type { UsageDimension } from '@/lib/agent/usage-query'
@@ -118,24 +120,6 @@ const statsQuerySchema = activityQuerySchema.extend({
   timeZone: z.string().max(64).refine(isTimeZone, 'Unknown time zone').default('UTC'),
 })
 
-// `a,b` lists: the dimensions to group by, and each dimension's allowed values.
-const csv = z
-  .string()
-  .max(4000)
-  .transform((value) => value.split(',').filter(Boolean))
-const usageQuerySchema = z
-  .object({
-    from: z.coerce.date(),
-    to: z.coerce.date(),
-    bucket: z.enum(USAGE_BUCKETS).optional(),
-    timeZone: z.string().max(64).refine(isTimeZone, 'Unknown time zone').optional(),
-    groupBy: csv.pipe(z.array(z.enum(USAGE_DIMENSIONS)).max(3)).default(''),
-    ...Object.fromEntries(USAGE_DIMENSIONS.map((dimension) => [dimension, csv.optional()])),
-  })
-  .refine(({ from, to }) => from < to && to.getTime() - from.getTime() <= 400 * 86_400_000, {
-    message: 'The range must run forward and span at most 400 days',
-  })
-
 const teamScoped = new Hono<{
   Variables: TeamAuthVariables & ConversationTeamAuthVariables
 }>()
@@ -151,6 +135,7 @@ registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
+registerSignInRegionRoutes(teamScoped)
 registerVaultTeamKeyRoutes(teamScoped)
 registerTeamEncryptionRoutes(teamScoped)
 

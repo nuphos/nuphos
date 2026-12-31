@@ -2,17 +2,18 @@ import { config } from '@/config'
 import { resolveConversationChatRuntime } from '@/lib/claude-code-preview/conversation-chat-route'
 import { agentHostAway } from '@/lib/claude-code-preview/openab-acp-connect'
 import { OpenAbConnectionLostError } from '@/lib/claude-code-preview/openab-acp-errors'
-import { isRuntimeRefusal } from '@/lib/claude-code-preview/runtime-refusal'
+import { accountUnchecked, isRuntimeRefusal } from '@/lib/claude-code-preview/runtime-refusal'
 import { AppError } from '@/lib/errors'
 
 import type { AgentConversation } from './db'
 import type { PendingUserMessage } from './pending-messages'
 
 // A computer's tunnel redials for about 20s after it drops, so a turn that finds it
-// offline waits in the queue. One still offline after this is gone; its senders are told.
+// offline waits in the queue, as one does whose account lookup failed. One still failing
+// after this will not pass soon; its senders are told.
 const OFFLINE_GRACE_MS = config.agent.turnOfflineGraceMs
 
-/** Whether `message` has waited on its computer for less than the grace. */
+/** Whether `message` has waited on its computer or account lookup for less than the grace. */
 export const withinOfflineGrace = (message: PendingUserMessage) =>
   Date.now() - Date.parse(message.offlineSince ?? new Date().toISOString()) < OFFLINE_GRACE_MS
 
@@ -30,7 +31,7 @@ export const lostSendSince = (error: unknown, message?: PendingUserMessage) =>
     : undefined
 
 export const reconnecting = (error: unknown, message: PendingUserMessage) =>
-  agentHostAway(error) && withinOfflineGrace(message)
+  (agentHostAway(error) || accountUnchecked(error)) && withinOfflineGrace(message)
 
 // Timed out, too early, rate limited: each passes with time, however long it takes.
 const RETRYABLE_STATUS = new Set([408, 425, 429])

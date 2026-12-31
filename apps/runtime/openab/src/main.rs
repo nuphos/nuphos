@@ -323,6 +323,52 @@ fn platform_trust_override(
 
 static PROCESS_STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
+/// Answers settings requests. One session's requests run in arrival order; different sessions
+/// run in parallel, so a restore that waits on its agent holds up no other session.
+#[cfg(feature = "acp")]
+async fn serve_config_requests(
+    pool: Arc<acp::SessionPool>,
+    mut requests: tokio::sync::mpsc::Receiver<openab_gateway::AcpPoolConfigRequest>,
+) {
+    let mut latest = std::collections::HashMap::<String, tokio::task::JoinHandle<()>>::new();
+    while let Some(request) = requests.recv().await {
+        latest.retain(|_, task| !task.is_finished());
+        let thread_key = request.thread_key.clone();
+        let previous = latest.remove(&thread_key);
+        let pool = pool.clone();
+        let task = tokio::spawn(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
+            }
+            // A request whose caller disconnected must not silently apply later.
+            if request.reply.is_closed() {
+                return;
+            }
+            if let Some((servers, meta)) = &request.restore {
+                if pool
+                    .restore_for_config(&request.thread_key, servers, meta.as_ref())
+                    .await
+                    .is_err()
+                {
+                    let _ = request
+                        .reply
+                        .send(Err((-32004, "Saved session could not be restored".into())));
+                    return;
+                }
+            }
+            let selection = request
+                .selection
+                .as_ref()
+                .map(|(id, value)| (id.as_str(), value.as_str()));
+            let result = pool
+                .session_config_options(&request.thread_key, selection)
+                .await;
+            let _ = request.reply.send(result);
+        });
+        latest.insert(thread_key, task);
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let _ = PROCESS_STARTED.set(std::time::Instant::now());
@@ -1282,40 +1328,10 @@ async fn main() -> anyhow::Result<()> {
                     }
                 });
 
-                let (config_tx, mut config_rx) =
+                let (config_tx, config_rx) =
                     tokio::sync::mpsc::channel::<openab_gateway::AcpPoolConfigRequest>(32);
                 gw_state_inner.acp_pool_config = Some(config_tx);
-                let config_pool = pool.clone();
-                tokio::spawn(async move {
-                    while let Some(request) = config_rx.recv().await {
-                        // A queued request whose caller disconnected must not
-                        // silently apply later.
-                        if request.reply.is_closed() {
-                            continue;
-                        }
-                        if let Some((servers, meta)) = &request.restore {
-                            if config_pool
-                                .restore_for_config(&request.thread_key, servers, meta.as_ref())
-                                .await
-                                .is_err()
-                            {
-                                let _ = request.reply.send(Err((
-                                    -32004,
-                                    "Saved session could not be restored".into(),
-                                )));
-                                continue;
-                            }
-                        }
-                        let selection = request
-                            .selection
-                            .as_ref()
-                            .map(|(id, value)| (id.as_str(), value.as_str()));
-                        let result = config_pool
-                            .session_config_options(&request.thread_key, selection)
-                            .await;
-                        let _ = request.reply.send(result);
-                    }
-                });
+                tokio::spawn(serve_config_requests(pool.clone(), config_rx));
 
                 let (close_tx, mut close_rx) = tokio::sync::mpsc::channel::<String>(32);
                 gw_state_inner.acp_pool_close = Some(close_tx);
@@ -2098,6 +2114,123 @@ mod tests {
         assert!(
             !openab_gateway::adapters::acp_server::tunnel_timeout_is_ineffective(default),
             "the shipped default must not be a value the startup warning fires on"
+        );
+    }
+
+    /// A restore that waits on a silent agent must not hold up another session's settings.
+    #[cfg(all(unix, feature = "acp"))]
+    #[tokio::test]
+    async fn a_stuck_restore_does_not_hold_up_another_session() {
+        // Answers `initialize` and `session/new`, never `session/load`.
+        const AGENT: &str = r#"while read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"agentCapabilities":{"loadSession":true}}}\n' "$id" ;;
+    *'"session/new"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"saved"}}\n' "$id" ;;
+    *'"session/load"'*) : > loading ;;
+  esac
+done"#;
+        let dir = std::env::temp_dir().join(format!("openab-config-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pool = Arc::new(acp::SessionPool::new(
+            config::AgentConfig {
+                command: "/bin/sh".into(),
+                args: vec!["-c".into(), AGENT.into()],
+                working_dir: dir.display().to_string(),
+                ..Default::default()
+            },
+            2,
+            60,
+            Default::default(),
+        ));
+        let (stuck, other) = ("acp:config-stuck", "acp:config-other");
+        pool.get_or_create(stuck, None, &[], None).await.unwrap();
+        pool.suspend_session(stuck).await;
+        pool.get_or_create(other, None, &[], None).await.unwrap();
+
+        let (requests, received) = tokio::sync::mpsc::channel(2);
+        tokio::spawn(serve_config_requests(pool, received));
+        let ask = |thread_key: &str, restore| {
+            let (reply, response) = tokio::sync::oneshot::channel();
+            requests
+                .try_send(openab_gateway::AcpPoolConfigRequest {
+                    thread_key: thread_key.into(),
+                    selection: None,
+                    restore,
+                    reply,
+                })
+                .ok()
+                .unwrap();
+            response
+        };
+
+        let _restoring = ask(stuck, Some((Vec::new(), None)));
+        while !dir.join("loading").exists() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let answer = tokio::time::timeout(std::time::Duration::from_secs(10), ask(other, None))
+            .await
+            .expect("the other session should not wait for the restore");
+
+        assert!(answer.unwrap().is_ok());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(all(unix, feature = "acp"))]
+    #[tokio::test]
+    async fn quick_changes_to_one_session_are_applied_in_order() {
+        // Takes a second to confirm a change, so the second one arrives while the first runs.
+        const AGENT: &str = r#"options() {
+  printf '"configOptions":[{"id":"model","name":"Model","type":"select","currentValue":"%s","options":[{"value":"a","name":"A"},{"value":"b","name":"B"},{"value":"c","name":"C"}]}]' "$1"
+}
+while read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"initialize"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"agentCapabilities":{}}}\n' "$id" ;;
+    *'"session/new"'*) printf '{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"s",%s}}\n' "$id" "$(options a)" ;;
+    *'"session/set_config_option"'*)
+      sleep 1
+      value=$(printf '%s' "$line" | sed -n 's/.*"value":"\([a-z]*\)".*/\1/p')
+      printf '{"jsonrpc":"2.0","id":%s,"result":{%s}}\n' "$id" "$(options "$value")" ;;
+  esac
+done"#;
+        let pool = Arc::new(acp::SessionPool::new(
+            config::AgentConfig {
+                command: "/bin/sh".into(),
+                args: vec!["-c".into(), AGENT.into()],
+                working_dir: std::env::temp_dir().display().to_string(),
+                ..Default::default()
+            },
+            1,
+            60,
+            Default::default(),
+        ));
+        let session = "acp:config-ordered";
+        pool.get_or_create(session, None, &[], None).await.unwrap();
+
+        let (requests, received) = tokio::sync::mpsc::channel(2);
+        tokio::spawn(serve_config_requests(pool, received));
+        let change = |value: &str| {
+            let (reply, response) = tokio::sync::oneshot::channel();
+            requests
+                .try_send(openab_gateway::AcpPoolConfigRequest {
+                    thread_key: session.into(),
+                    selection: Some(("model".into(), value.into())),
+                    restore: None,
+                    reply,
+                })
+                .ok()
+                .unwrap();
+            response
+        };
+
+        let (first, second) = (change("b"), change("c"));
+        first.await.unwrap().expect("first change");
+        let answer = second.await.unwrap().expect("second change");
+
+        assert!(
+            answer.to_string().contains(r#""currentValue":"c""#),
+            "{answer}"
         );
     }
 
