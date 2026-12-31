@@ -119,7 +119,7 @@
     </plurals>
     <string name="account_delete_account">Supprimer le compte</string>
     <string name="profile_usage_data">Envoyer les données d’utilisation</string>
-    <string name="profile_usage_data_help">Les données d’utilisation indiquent à Nuphos quelles fonctionnalités sont utilisées, jamais ce que vous écrivez. Elles ne sont envoyées que lorsque vous utilisez Nuphos Cloud. Ce paramètre est enregistré sur cet appareil.</string>
+    <string name="profile_usage_data_help">Ce réglage est enregistré sur cet appareil. Nuphos pour Android n’envoie pas encore de données d’utilisation.</string>
     <string name="profile_two_factor_status">Statut</string>
     <string name="profile_two_factor_recovery_codes_label">Codes de récupération restants</string>
     <string name="profile_edit_photo_footer">Sans photo, vos initiales sont affichées.</string>

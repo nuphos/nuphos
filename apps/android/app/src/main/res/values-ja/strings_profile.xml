@@ -117,7 +117,7 @@
     </plurals>
     <string name="account_delete_account">アカウントを削除</string>
     <string name="profile_usage_data">利用状況データを送信</string>
-    <string name="profile_usage_data_help">利用状況データは、どの機能が使われているかを Nuphos に伝えるもので、書いた内容は含みません。Nuphos Cloud を使っている間だけ送信されます。この設定はこのデバイスに保存されます。</string>
+    <string name="profile_usage_data_help">この設定はこのデバイスに保存されます。Android 版 Nuphos はまだ利用状況データを送信しません。</string>
     <string name="profile_two_factor_status">ステータス</string>
     <string name="profile_two_factor_recovery_codes_label">残りのリカバリーコード</string>
     <string name="profile_edit_photo_footer">写真がない場合はイニシャルが表示されます。</string>
