@@ -1,7 +1,7 @@
 diff --git a/core/input/keyboard.js b/core/input/keyboard.js
 --- a/core/input/keyboard.js
 +++ b/core/input/keyboard.js
-@@ -141,12 +141,6 @@
+@@ -141,15 +141,6 @@
          // possibly others).
          if (browser.isMac() || browser.isIOS()) {
              switch (keysym) {
@@ -11,10 +11,13 @@ diff --git a/core/input/keyboard.js b/core/input/keyboard.js
 -                case KeyTable.XK_Super_R:
 -                    keysym = KeyTable.XK_Super_L;
 -                    break;
-                 case KeyTable.XK_Alt_L:
-                     keysym = KeyTable.XK_Mode_switch;
+-                case KeyTable.XK_Alt_L:
+-                    keysym = KeyTable.XK_Mode_switch;
+-                    break;
+                 case KeyTable.XK_Alt_R:
+                     keysym = KeyTable.XK_ISO_Level3_Shift;
                      break;
-@@ -165,7 +159,7 @@
+@@ -165,7 +156,7 @@
          // macOS doesn't send proper key releases if a key is pressed
          // while meta is held down
          if ((browser.isMac() || browser.isIOS()) &&

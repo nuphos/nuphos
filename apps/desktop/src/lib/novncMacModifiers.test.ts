@@ -1,10 +1,11 @@
 // A Mac viewer taking over a screen over noVNC, with patches/@novnc__novnc@1.7.0.patch.
 // Upstream sends Command as Alt, which a Mac screen reads as Option (Command+Z typed "Ω"),
 // and releases Shift at once while Command is held, so Command+Shift+Z undid again.
+// Left Option must stay Alt; right Option stays AltGr, for typing special characters.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-test('a Mac viewer sends Command as Super and keeps Shift held under it', async () => {
+test('a Mac viewer sends Command as Super, left Option as Alt, and keeps them held', async () => {
   Object.defineProperty(globalThis, 'navigator', {
     value: { platform: 'MacIntel' },
     configurable: true,
@@ -37,6 +38,16 @@ test('a Mac viewer sends Command as Super and keeps Shift held under it', async 
   press('Meta', 'MetaLeft', 1)
   press('Shift', 'ShiftLeft', 1)
   press('z', 'KeyZ', 0)
+  press('Alt', 'AltLeft', 1)
   press('Meta', 'MetaRight', 2)
-  assert.deepEqual(sent, ['down 0xffeb', 'down 0xffe1', 'down 0x7a', 'up 0x7a', 'down 0xffec'])
+  press('Alt', 'AltRight', 2)
+  assert.deepEqual(sent, [
+    'down 0xffeb',
+    'down 0xffe1',
+    'down 0x7a',
+    'up 0x7a',
+    'down 0xffe9',
+    'down 0xffec',
+    'down 0xfe03',
+  ])
 })
