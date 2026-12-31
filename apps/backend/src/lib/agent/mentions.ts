@@ -2,10 +2,11 @@ import { getTeamMembers } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { notificationIdentity } from '@/lib/push/notification-identity'
 import { notifyNudge } from '@/lib/push/notify'
-import { plainText, truncate } from '@/lib/push/turn-outcome'
+import { conversationTitle, plainText, truncate } from '@/lib/push/turn-outcome'
 import { readingWatchers } from '@/lib/push/watchers'
 import { shownText } from '@/lib/secrets/shown-text'
 
+import { channelFacesField } from './channel-faces'
 import { chatName } from './db/archive'
 import { isBotDm } from './db/bot-dm'
 import { inviteConversationParticipants } from './db/participants'
@@ -166,7 +167,8 @@ export async function notePost(
 
 /**
  * Bring teammates into a conversation on someone's behalf. Each person actually
- * added gets an entry kept like a mention's, so their desktop announces the invite.
+ * added gets an entry kept like a mention's, so their desktop announces the invite,
+ * and a push that says the same.
  */
 export async function inviteToConversation(
   teamId: string,
@@ -175,8 +177,46 @@ export async function inviteToConversation(
   userIds: readonly string[],
 ): Promise<AgentConversation | null> {
   if (userIds.length === 0) return await agentConversations().findOne({ sessionId })
-  const actor = (await getTeamMembers(teamId)).find((member) => member.id === actorId)
+  const members = await getTeamMembers(teamId)
+  const actor = members.find((member) => member.id === actorId)
   const name = (actor && mentionName(actor)) || 'Someone'
 
-  return await inviteConversationParticipants(sessionId, { id: actorId, name }, userIds)
+  const { conversation, added } = await inviteConversationParticipants(
+    sessionId,
+    { id: actorId, name },
+    userIds,
+  )
+
+  if (conversation) await pushInvites({ ...conversation, teamId }, name, added, members)
+
+  return conversation
+}
+
+/** The invite is stored by now, so a failure here is logged and never fails it. */
+async function pushInvites(
+  conversation: AgentConversation & { teamId: string },
+  inviter: string,
+  added: string[],
+  members: Awaited<ReturnType<typeof getTeamMembers>>,
+): Promise<void> {
+  try {
+    const people = new Map(members.map((member) => [member.id, member]))
+
+    for (const id of added) {
+      // An unnamed chat is called by everyone but the reader, as in their Inbox.
+      const { title } = chatName(conversation)
+        ? conversation
+        : await channelFacesField(conversation, id, people)
+
+      notifyNudge([id], {
+        sessionId: conversation.sessionId,
+        teamId: conversation.teamId,
+        title: `${inviter} invited you to ${title || conversationTitle(conversation)}`,
+        body: '',
+        invite: true,
+      })
+    }
+  } catch (error) {
+    logError('agent.invite.notify_failed', error, { conversation_id: conversation.sessionId })
+  }
 }

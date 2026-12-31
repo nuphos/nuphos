@@ -1,3 +1,5 @@
+import type { Alert } from './alert'
+
 // One push per conversation per window: a burst of turns (auto-continuations,
 // quick follow-ups) collapses into the first, and the user is plainly around.
 export const SESSION_COALESCE_MS = 20_000
@@ -46,6 +48,7 @@ export function createPushAdmitter(now: () => number) {
 /**
  * The notifier's limits. A mention asks for one person by name, so it has an
  * allowance of its own that a busy conversation's other pushes cannot use up.
+ * An invite counts with the others, but does not hold back the post that follows it.
  */
 export function createAlertAdmitter(now: () => number) {
   const alerts = createPushAdmitter(now)
@@ -54,9 +57,12 @@ export function createAlertAdmitter(now: () => number) {
   return {
     trackedKeys: () => alerts.trackedKeys() + mentions.trackedKeys(),
     admit: alerts.admit,
-    admitNudge: (userId: string, push: { sessionId: string; mention?: boolean }): boolean =>
+    admitNudge: (
+      userId: string,
+      push: Pick<Alert, 'mention' | 'invite'> & { sessionId: string },
+    ): boolean =>
       push.mention
         ? mentions.admit(userId, push.sessionId)
-        : alerts.admit(userId, `nudge:${push.sessionId}`),
+        : alerts.admit(userId, `${push.invite ? 'invite' : 'nudge'}:${push.sessionId}`),
   }
 }

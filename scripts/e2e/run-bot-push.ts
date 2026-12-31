@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { agentLog } from './agent-log.ts'
+import { invitePushes } from './invite-push-scenarios.ts'
 import { mentionPushes } from './mention-push-scenarios.ts'
 import { postedKeys } from './posted-key-scenarios.ts'
 import { artifacts, stopAll, until } from './processes.ts'
@@ -290,7 +291,7 @@ try {
     nudgeTaskPushes: 0,
     reminderBodies: [reminderText],
   })
-  for (const check of [postedKeys, mentionPushes])
+  for (const check of [postedKeys, mentionPushes, invitePushes])
     await check({ teamId, ownerId, botId: directBot.sessionId, api, teammate, forSession })
   await mongo.close()
   console.log('PASS')
