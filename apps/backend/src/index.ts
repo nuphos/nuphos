@@ -7,14 +7,18 @@ import '@/otel/bootstrap'
 
 import { config } from '@/config'
 import { app, websocket } from '@/index-app'
+import { startSignInRegionSweep } from '@/lib/admin/sign-in-regions'
 import { seedBotFaces } from '@/lib/agent/bot-faces'
 import { startBotImportCleanup } from '@/lib/agent/bot-import/cleanup'
-import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
 import { wakeOnRuntime } from '@/lib/agent/channel-missed-posts'
+import { cleanupSweep } from '@/lib/agent/cleanup-sweep'
+import { unwatchExternalRecords } from '@/lib/agent/db/external-records'
+import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
+import { startResourceLinkBackfill } from '@/lib/agent/db/resource-links-startup'
+import { startDecisionExpirySweep } from '@/lib/agent/decision-expiry'
 import { startFreeBoxSweep } from '@/lib/agent/devices/box-free-sweep'
 import { startBoxUpdateSweep } from '@/lib/agent/devices/box-update-sweep'
 import { closeTunnelsForRestart } from '@/lib/agent/devices/local-runtime/holder'
-import { cleanupSweep } from '@/lib/agent/cleanup-sweep'
 import { assertRegistryInvariants } from '@/lib/agent/memory-slots'
 import {
   initMemoryRetentionRollup,
@@ -23,13 +27,10 @@ import {
 import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
-import { unwatchExternalRecords } from '@/lib/agent/db/external-records'
-import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
-import { startResourceLinkBackfill } from '@/lib/agent/db/resource-links-startup'
+import { startReminderSweeper } from '@/lib/agent/reminder-delivery'
 import { flushGuardWrites } from '@/lib/agent/run-store'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
 import { initStuckTurnProbe, shutdownStuckTurnProbe } from '@/lib/agent/stuck-turn-probe'
-import { startReminderSweeper } from '@/lib/agent/reminder-delivery'
 import { initTriggerScheduler } from '@/lib/agent/trigger-scheduler'
 import { quiesceAgentWorkers, closeAgentWorkerQueues } from '@/lib/agent/worker-shutdown'
 import { validateAwsOidcConfig } from '@/lib/byos/aws-oidc'
@@ -126,6 +127,7 @@ logEvent('info', 'backend.stuck_turn_probe.ready')
 startAgentRunStallSweeper()
 const stopBotImportCleanup = startBotImportCleanup()
 const stopCrashReportCleanup = startCrashReportCleanup()
+const stopSignInRegionSweep = startSignInRegionSweep()
 const stopDecisionExpirySweep = startDecisionExpirySweep()
 const stopLiveActivityIdleSweep = startLiveActivityIdleSweep()
 const stopFreeBoxSweep = startFreeBoxSweep()
@@ -224,6 +226,7 @@ async function shutdown(sig: string) {
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
   stopCrashReportCleanup()
+  stopSignInRegionSweep()
   stopDecisionExpirySweep()
   stopLiveActivityIdleSweep()
   stopFreeBoxSweep()

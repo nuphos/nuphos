@@ -16,6 +16,33 @@ These need a sign-in session. A CLI token has none and gets a `403`. A sign-in
 from before sessions existed is no longer accepted at all: every request with it
 gets `401 unauthorized`, and the user has to sign in again.
 
+## Sign-in regions
+
+On a deployment with `ATLAS_ADMIN_TEAM_ID` set, the backend counts new and active
+users per UTC day and **sign-in region**: the country on the session a user used
+last. It is where a sign-in came from, not where a person lives, and a VPN changes
+it. Each finished day is counted once, within about an hour of its end, and stored in
+`sign_in_region_days` as counts only, so signing out later changes nothing.
+
+A day that was missed, because the backend was down or the feature is new, is filled in
+if it is among the last 14 finished days; a stored day is never changed. Such a day is
+less exact: people whose sessions are gone by then count as `unknown`, and messages
+deleted since then do not count. Older days are absent.
+
+- A new user's account was created that day. An active user sent a message in
+  Nuphos that day; messages from agents, triggers and other chat apps do not count.
+- Accounts with usage data off on any installation, and deleted ones, are left
+  out before anything is stored.
+- `unknown` is everyone without a country, which is everybody unless
+  `CLIENT_IP_SOURCE=cloudflare`. Every counted day has this row, even at 0.
+- Counts are exact, however small, and a count of 1 can point to a person. A
+  dashboard panel shows its author's data to everyone who can open that dashboard,
+  so put these counts only on a dashboard whose viewers may see them.
+
+`GET /teams/:teamId/sign-in-regions?days=90` returns
+`{ rows: [{ date, country, newUsers, activeUsers }] }` to administrators of the
+admin team, and to their dashboard panels.
+
 ## Two-factor authentication
 
 Optional, per account: an authenticator app (TOTP, RFC 6238: SHA-1, six digits,
