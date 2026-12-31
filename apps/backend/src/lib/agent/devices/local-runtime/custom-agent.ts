@@ -8,10 +8,5 @@ export async function setLocalCustomAgent(
   agent: CustomAgentProgram,
   options: Parameters<typeof requestInstances>[2] = {},
 ): Promise<void> {
-  // The host starts the agent before it answers, as for `commit`.
-  await requestInstances(
-    target,
-    { method: 'setCustomAgent', agent },
-    { timeoutMs: 45_000, ...options },
-  )
+  await requestInstances(target, { method: 'setCustomAgent', agent }, options)
 }

@@ -32,7 +32,7 @@ export type OwnAgentHost = {
   /** Runs `work` with an agent stopped; the next refresh starts it again if it is listed. */
   whileStopped: <T>(
     provider: LocalAgentProvider,
-    work: () => Promise<T> | T,
+    work?: () => Promise<T> | T,
   ) => Promise<T | undefined>
   state: () => Pick<LocalRuntimeState, 'agents'>
 }
@@ -229,13 +229,12 @@ export class OwnAgents {
   private async remove(provider: LocalAgentProvider, userId: string, latest: () => boolean) {
     const dir = userDir(this.deps.dataDir(), userId)
 
-    // Unlisted before the stop: the backend does not save a later status that differs only in its
-    // inventory. Nothing is awaited up to the stop, so a user switch waits for this removal.
+    // Unlisted before the stop, which reports it. Nothing is awaited up to the stop, so a user
+    // switch waits for this removal.
     const wasListed = this.listed.delete(provider)
 
     // Now too, so a program saved while this runs is kept.
     if (provider === 'custom') saveCustomAgent(dir, null)
-
     await this.stoppedThenRefresh(provider, async () => {
       // First, and it can fail: then the agent keeps its files, listed unless removed again since.
       try {
@@ -282,7 +281,13 @@ export class OwnAgents {
     this.listed.add(provider)
     this.removed.delete(provider)
     this.save(userId)
-    await this.host.refresh(true, [provider])
+    // Stopping it reports it listed, so a removal right after this answer is reported too.
+    if (provider === 'custom') await this.host.whileStopped(provider)
+    const started = this.host.refresh(true, [provider])
+
+    // A custom program may start slowly; its agent shows how that went, not this answer.
+    if (provider === 'custom') started.catch(() => undefined)
+    else await started
   }
 
   /** Checks an agent again, `restart` also restarting a listed one: whether it is signed in. */

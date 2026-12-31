@@ -87,8 +87,6 @@ const STEP_UP_ROUTES = [
   'agent.devices.joinTokens.create',
   'auth.cliTokens.create',
   'auth.device.approve.create',
-  // Naming a program a computer runs as its owner.
-  'agent.devices.agents.custom.put',
   // Letting someone else, or another device, in.
   'teams.allowedEmailDomains.put',
   'teams.invitations.create',

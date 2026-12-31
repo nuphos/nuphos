@@ -32,6 +32,7 @@ import { readCliCache, writeCliCache } from './cli-cache.ts'
 import { readBundle } from './config.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
+import { announceCustomAgent } from './custom-agent-notice.ts'
 import { remoteCustomAgent } from './custom-agent-request.ts'
 import { withCustomAgentLaunch, withCustomAgentStatus } from './custom-agent.ts'
 import { localProviders, withProviderKey, withProviderStatus } from './custom-provider-local.ts'
@@ -66,12 +67,9 @@ export function bundleRoot(): string {
   if (process.env.NUPHOS_LOCAL_RUNTIME_DIR) return process.env.NUPHOS_LOCAL_RUNTIME_DIR
   if (app.isPackaged) return path.join(process.resourcesPath, 'local-runtime')
 
-  return path.join(
-    app.getAppPath(),
-    'build',
-    'local-runtime',
-    `${process.platform}-${process.arch}`,
-  )
+  const platform = `${process.platform}-${process.arch}`
+
+  return path.join(app.getAppPath(), 'build', 'local-runtime', platform)
 }
 
 const findBundle = (): LocalRuntimeBundle | null => readBundle(bundleRoot())
@@ -94,7 +92,10 @@ const memoryGuard = hostMemoryProtection(dataDir, sendStatus, { log: logLocalToo
 // Whoever manages this computer updates one of its agent CLIs from another (agent-update-request.ts).
 const agentUpdates = npmAgentUpdate(userEnv, () => controller, sendStatus)
 
-export const remoteAgent = remoteCustomAgent(dataDir, () => controller, sendStatus, broadcastState)
+export const remoteAgent = remoteCustomAgent(dataDir, () => controller, {
+  switched: [sendStatus, broadcastState],
+  added: announceCustomAgent,
+})
 let tunnel: RuntimeTunnelClient | undefined
 
 const controllerDeps: LocalRuntimeControllerDeps = {

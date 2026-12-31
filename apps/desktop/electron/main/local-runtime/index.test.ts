@@ -26,6 +26,7 @@ const boundaries: Record<string, Record<string, unknown>> = {
       isPackaged: false,
     },
     BrowserWindow: {},
+    Notification: {},
     powerMonitor: {},
     shell: {},
   },

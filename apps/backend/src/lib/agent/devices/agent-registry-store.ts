@@ -170,7 +170,7 @@ export async function removeDeviceAgent(
     {
       $pull: {
         agents: { instanceId: null, ...agent },
-        ...('instanceId' in agent ? { addedAgents: { instanceId: agent.instanceId } } : {}),
+        addedAgents: { instanceId: key },
         signIns: { agent: key },
       },
     },

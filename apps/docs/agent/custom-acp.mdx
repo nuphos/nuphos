@@ -18,16 +18,34 @@ for it.
 2. On that computer's card, open the **+** menu and choose **Custom ACP**.
 3. Fill in the form and choose **Save**.
 
-The item shows only on the computer the app runs on. A computer holds one
-Custom ACP program; open the dialog again to change or **Remove** it.
+A computer holds one Custom ACP program; open the dialog again to change or
+**Remove** it.
 
 ## Add one from another device
 
-Turn on **Allow adding from your other devices** in the same dialog on that
-computer. You can then add a Custom ACP program to it from the Nuphos app on your
-phone. It is off until you turn it on, only you can use it, even on a shared
-computer, and it works only while that computer is online and has no Custom ACP
-program. To change one, remove it and add it again.
+You can add a Custom ACP program to a computer you own from the desktop app on
+another computer. First allow it on the computer that should run the program:
+
+- With the desktop app, turn on **Allow adding from your other devices** in the
+  same dialog there.
+- On a cloud computer, or one that runs [`nuphos agent`](/developers/cli#run-this-computer-as-a-runtime),
+  run this in a terminal there. On a cloud computer, use a terminal on its desktop,
+  not a task.
+
+  ```bash
+  nuphos agent --allow-custom-acp on
+  ```
+
+Then open the **+** menu on that computer's card and choose **Custom ACP**. Nuphos
+may ask you to sign in again or enter a two-factor code before it saves.
+
+It is off until you turn it on. Only the owner can use it, even on a shared
+computer: for a cloud computer, that is whoever created it. It works only while the
+computer is online and has no Custom ACP program. To change one, remove it and add
+it again. The runtime's card says it was set from another device, and when.
+
+To turn it off again, use the same switch or `nuphos agent --allow-custom-acp off`.
+This does not remove a program you already added.
 
 ## What to enter
 
@@ -51,10 +69,13 @@ For a program started as `/usr/local/bin/my-agent --acp`, enter
 
 - Set only a program you trust. It runs with your own permissions on that
   computer whenever a task uses it.
-- The command, arguments and environment are saved in a file only you can read
-  on that computer. Nothing of them is sent to your team. When you add a program
-  from another device, they pass through the Nuphos server to the computer and are
-  not kept there.
+- On a shared computer, tasks of the people you share it with can use the program
+  too. It runs as the same user as the computer's other runtimes, so it can reach
+  whatever they can.
+- The command, arguments and environment are saved in a file on that computer.
+  People who can use the computer can read these values, so don't put a key there
+  that they should not have. When you add a program from another device, the values
+  pass through the Nuphos server to the computer and are not kept there.
 - Only you can set it. Removing the runtime deletes the saved program.
 
 ## Use it

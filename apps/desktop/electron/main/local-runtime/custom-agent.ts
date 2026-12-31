@@ -42,13 +42,14 @@ export function readCustomAgent(dir: string): CustomAgent | null {
   }
 }
 
-/** Saves the agent, or with null removes it. The file holds the owner's env, so it is 0600. */
-export function saveCustomAgent(dir: string, value: unknown): void {
+/** Saves the agent, or with null removes it. The file holds the owner's env, so it is 0600.
+ *  With `wx` it only creates the file: anything there, a link too, makes it throw EEXIST. */
+export function saveCustomAgent(dir: string, value: unknown, flag: 'w' | 'wx' = 'w'): void {
   if (value === null) return rmSync(path.join(dir, FILE), { force: true })
   const agent = parseCustomAgent(value)
 
   mkdirSync(dir, { recursive: true })
-  writeFileSync(path.join(dir, FILE), JSON.stringify(agent), { mode: 0o600 })
+  writeFileSync(path.join(dir, FILE), JSON.stringify(agent), { mode: 0o600, flag })
 }
 
 /** A probe in which the saved program stands in for the CLI and the sign-in, found beside the home. */
@@ -65,10 +66,13 @@ export function withCustomAgentStatus(
   }
 }
 
-/** An openab process that hands the saved program's arguments and env to the shim. */
+/** An openab process that hands the saved program's arguments and env to the shim. The env goes
+ *  as one value the shim opens for the program alone (acp-shim.mjs), so no name in it reaches
+ *  openab or the shim's own Node. */
 export function withCustomAgentLaunch(process: RuntimeProcess): RuntimeProcess {
   return {
-    ...process,
+    stop: () => process.stop(),
+    onExit: (listener) => process.onExit(listener),
     start: (options) => {
       const agent =
         options.provider === 'custom' ? readCustomAgent(path.dirname(options.agentHome)) : null
@@ -79,8 +83,8 @@ export function withCustomAgentLaunch(process: RuntimeProcess): RuntimeProcess {
               ...options,
               secretEnv: {
                 ...options.secretEnv,
-                ...agent.env,
                 NUPHOS_AGENT_ARGS: JSON.stringify(agent.args),
+                NUPHOS_AGENT_ENV: JSON.stringify(agent.env),
               },
             }
           : options,

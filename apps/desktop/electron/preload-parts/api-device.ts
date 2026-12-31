@@ -3,6 +3,7 @@ import { ipcRenderer } from 'electron'
 import type {
   AgentDeviceListOptions,
   BoxAccess,
+  CustomAgentInput,
   LocalAgentProvider,
 } from '../../src/api/device-types.ts'
 
@@ -127,6 +128,8 @@ export const deviceApi = {
     provider: LocalAgentProvider,
     label?: string,
   ) => ipcRenderer.invoke('box:createAgent', deviceId, teamId, provider, label),
+  boxSetCustomAgent: (deviceId: string, teamId: string, agent: CustomAgentInput) =>
+    ipcRenderer.invoke('box:setCustomAgent', deviceId, teamId, agent),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     ipcRenderer.invoke('box:removeAgent', deviceId, teamId, instanceId, offline),
   boxVaultTokens: (deviceId: string, teamId: string, instanceId?: string) =>

@@ -484,6 +484,29 @@ test("a team Box's own desktop opens for everyone it is shared with there; anyon
   expect((await ownComputer(device, 'member', presence)).desktopRuntimeId).toBeUndefined()
 })
 
+test('only the owner of a computer hears it takes a Custom ACP, a Box by who made it', async () => {
+  await presence.claim('owner', 'mac', 'conn')
+  await presence.put('owner', 'mac', {
+    conn: 'conn',
+    status: { agents: {}, customAgentRemote: true } as unknown as LocalRuntimeStatus,
+    seenAt: Date.now(),
+  })
+  const heard = async (viewer: string, box?: { teamId: string; createdBy: string }) =>
+    (
+      await ownComputer(
+        { userId: 'owner', deviceId: 'mac', managesBox: Boolean(box), ...(box && { box }) },
+        viewer,
+        presence,
+      )
+    ).customAgentRemote
+
+  expect(await heard('owner')).toBe(true)
+  expect(await heard('member')).toBeUndefined()
+  expect(await heard('maker', { teamId: 'team', createdBy: 'maker' })).toBe(true)
+  // Whoever connected a Box before it changed hands is not its owner.
+  expect(await heard('owner', { teamId: 'team', createdBy: 'maker' })).toBeUndefined()
+})
+
 const b64 = (bytes: number[] | Buffer) => Buffer.from(bytes).toString('base64')
 const handshake = b64(Buffer.concat([Buffer.from('RFB 003.008\n'), Buffer.from([1, 1])]))
 const key = b64([4, 1, 0, 0, 0, 0, 0, 65])

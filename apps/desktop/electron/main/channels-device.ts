@@ -9,6 +9,7 @@ import * as atlas from '../atlas'
 import { downloadTo, resolveDownloads, uploadFiles } from '../fileTransfer'
 import { localTerminals } from '../local-terminal'
 
+import { owner } from './channels-local-terminal.ts'
 import { getDeviceIdentity, listDeviceAudit, updateDeviceLabel } from './device-controller.ts'
 import { pickPaths } from './dialogs'
 import { transferLinkedFile } from './linked-file-transfer.ts'
@@ -71,9 +72,15 @@ export const deviceChannels = {
     value: unknown,
     instanceId?: unknown,
   ) => setLocalCustomProvider(provider, value, instanceId),
-  'localRuntime:setCustomAgent': (_e: unknown, value: unknown) => setLocalCustomAgent(value),
-  'localRuntime:allowRemoteCustomAgent': (_e: unknown, allowed: unknown) =>
-    remoteAgent.allow(allowed === true),
+  'localRuntime:setCustomAgent': (event: IpcMainInvokeEvent, value: unknown) => {
+    owner(event)
+
+    return setLocalCustomAgent(value)
+  },
+  'localRuntime:allowRemoteCustomAgent': (event: IpcMainInvokeEvent, allowed: unknown) => {
+    owner(event)
+    remoteAgent.allow(allowed === true)
+  },
   'localRuntime:checkCustomProvider': (
     _e: unknown,
     provider: unknown,

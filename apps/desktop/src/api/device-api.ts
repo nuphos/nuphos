@@ -106,6 +106,8 @@ export const deviceApi = {
     provider: LocalAgentProvider,
     label?: string,
   ) => window.api.boxCreateAgent(deviceId, teamId, provider, label),
+  boxSetCustomAgent: (deviceId: string, teamId: string, agent: CustomAgentInput) =>
+    window.api.boxSetCustomAgent(deviceId, teamId, agent),
   boxRemoveAgent: (deviceId: string, teamId: string, instanceId: string, offline = false) =>
     window.api.boxRemoveAgent(deviceId, teamId, instanceId, offline),
   boxVaultTokens: (deviceId: string, teamId: string, instanceId?: string) =>

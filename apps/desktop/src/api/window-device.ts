@@ -112,6 +112,7 @@ export type WindowDeviceApi = {
     provider: LocalAgentProvider,
     label?: string,
   ): Promise<DeviceAgentInstance>
+  boxSetCustomAgent(deviceId: string, teamId: string, agent: CustomAgentInput): Promise<void>
   /** `offline`: the computer is unreachable, so it deletes the agent when it is back. */
   boxRemoveAgent(
     deviceId: string,

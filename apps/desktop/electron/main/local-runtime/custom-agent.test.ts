@@ -66,7 +66,7 @@ test('the probe reports the saved program as installed and signed in, and nothin
   assert.deepEqual(await probe('custom', {}, agentHome), { installed: false })
 })
 
-test('a custom launch hands the shim its arguments and env, and other agents nothing', async () => {
+test('a custom launch hands the shim its arguments and env as values, and other agents nothing', async () => {
   const home = dir()
   const seen: Record<string, string>[] = []
   const process: RuntimeProcess = {
@@ -83,8 +83,14 @@ test('a custom launch hands the shim its arguments and env, and other agents not
     RuntimeProcess['start']
   >[0]
 
-  saveCustomAgent(home, { command: program, args: ['--acp', 'a b'], env: { MY_KEY: 'k' } })
+  // Any of these as a variable of its own would change openab or the shim's Node instead.
+  const env = { MY_KEY: 'k', GATEWAY_LISTEN: '0.0.0.0:1', HOME: '/srv', NODE_OPTIONS: '--inspect' }
+
+  saveCustomAgent(home, { command: program, args: ['--acp', 'a b'], env })
   await launch.start({ ...options, provider: 'custom' }).catch(() => {})
   await launch.start({ ...options, provider: 'codex' }).catch(() => {})
-  assert.deepEqual(seen, [{ MY_KEY: 'k', NUPHOS_AGENT_ARGS: '["--acp","a b"]' }, {}])
+  assert.deepEqual(seen, [
+    { NUPHOS_AGENT_ARGS: '["--acp","a b"]', NUPHOS_AGENT_ENV: JSON.stringify(env) },
+    {},
+  ])
 })

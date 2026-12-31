@@ -32,6 +32,8 @@ function app(
       level !== 'use' || actorId === 'stranger'
         ? Promise.reject(Object.assign(new Error('Unavailable'), { status: 404 }))
         : Promise.resolve(device),
+    requireOwner: () => Promise.resolve(device),
+    verifyRecently: () => Promise.resolve(),
     isMember: () => Promise.resolve(true),
     getPresence: () =>
       Promise.resolve({
