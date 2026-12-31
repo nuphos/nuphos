@@ -631,10 +631,25 @@ describe('agents running tools through Composio', () => {
     )
   })
 
-  test('a direct OAuth account of the same member never takes part in execute', async () => {
+  test('the same account connected directly leaves execute only the connection named', async () => {
+    const kept = connection('owner', 'gmail', 'ca_kept')
     const { composioAccountId: _, ...direct } = connection('owner', 'gmail', 'direct')
 
-    saved.push(direct)
+    saved.splice(0, saved.length, kept, direct)
+    const token = await turn('owner', true)
+
+    expect((await execute(token, { tool: 'GMAIL_FETCH_EMAILS' })).status).toBe(404)
+    expect(requests).toHaveLength(0)
+
+    const connectionId = kept._id.toHexString()
+
+    expect((await execute(token, { tool: 'GMAIL_FETCH_EMAILS', connectionId })).status).toBe(200)
+  })
+
+  test('another account connected directly never takes part in execute', async () => {
+    const { composioAccountId: _, ...direct } = connection('owner', 'gmail', 'direct')
+
+    saved.push({ ...direct, login: 'other@example.com' })
 
     const res = await execute(await turn('owner', true), { tool: 'GMAIL_FETCH_EMAILS' })
 
