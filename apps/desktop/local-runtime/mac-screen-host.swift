@@ -30,6 +30,7 @@ import Darwin
 import IOKit.pwr_mgt
 import ScreenCaptureKit
 import VideoToolbox
+import os
 
 setvbuf(stdout, nil, _IOLBF, 0)
 // A viewer that leaves mid-write must not take the host down with it.
@@ -807,7 +808,7 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, SCStreamDelegate, @unc
     /// The capture did not start, or macOS stopped it: no picture comes any more, so the viewer is
     /// let go and connects again, instead of keeping the last one (#7873).
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
-        fputs("mac-screen-host: capture failed: \(error)\n", stderr)
+        os_log(.error, "capture failed: %{public}@", "\(error)")
         // Stop Sharing, on this Mac: over for every viewer. The code tells Nuphos not to start again
         // for one that only reconnects (startHost in mac-screen.ts).
         if (error as? SCStreamError)?.code == .userStopped { leave(3) }
@@ -1039,12 +1040,22 @@ print("listening on \(socketPath)")
 let idle: Double = 60
 nonisolated(unsafe) var viewers = 0
 nonisolated(unsafe) var idleExit: DispatchWorkItem?
+/// Held while anybody watches: a display that goes to sleep is no longer there to capture.
+nonisolated(unsafe) var displayAwake: IOPMAssertionID = 0
 
 func viewerCount(_ change: Int) {
     DispatchQueue.main.async {
         viewers += change
         idleExit?.cancel()
-        guard viewers == 0 else { return }
+        guard viewers == 0 else {
+            if displayAwake == 0 {
+                IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                            "Somebody is watching this Mac's screen" as CFString, &displayAwake)
+            }
+            return
+        }
+        IOPMAssertionRelease(displayAwake)
+        displayAwake = 0
         let item = DispatchWorkItem { exit(0) }
         idleExit = item
         DispatchQueue.main.asyncAfter(deadline: .now() + idle, execute: item)
@@ -1066,7 +1077,7 @@ Thread.detachNewThread {
         Task {
             do {
                 let display = try await awakeDisplay(wake: {
-                    // What a key press does, and as little: the display sleeps again on its own timer.
+                    // What a key press does, and as little: once nobody watches, the display sleeps again on its own timer.
                     var activity: IOPMAssertionID = 0
                     IOPMAssertionDeclareUserActivity("A viewer opened this Mac's screen" as CFString, kIOPMUserActiveLocal, &activity)
                 }, find: {
@@ -1074,7 +1085,7 @@ Thread.detachNewThread {
                     return content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first
                 })
                 guard let display else {
-                    fputs("mac-screen-host: no display to show, even after waking it\n", stderr)
+                    os_log(.error, "no display to show, even after waking it")
                     Darwin.close(fd)
                     return
                 }
@@ -1085,7 +1096,7 @@ Thread.detachNewThread {
                     viewerCount(-1)
                 }
             } catch {
-                fputs("mac-screen-host: no screen: \(error)\n", stderr)
+                os_log(.error, "no screen: %{public}@", "\(error)")
                 Darwin.close(fd)
             }
         }

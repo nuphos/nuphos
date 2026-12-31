@@ -250,6 +250,47 @@ test(
   },
 )
 
+test(
+  'the screen host keeps the display awake while anybody watches, and only then',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
+    const program = path.join(dir, 'main.swift')
+
+    writeFileSync(
+      program,
+      [
+        'import Foundation',
+        'import IOKit.pwr_mgt',
+        source.slice(source.indexOf('let idle: Double'), source.indexOf('viewerCount(0)')),
+        // What macOS itself says this process holds.
+        'func held() -> Int {',
+        '    var all: Unmanaged<CFDictionary>?',
+        '    IOPMCopyAssertionsByProcess(&all)',
+        '    let mine = (all?.takeRetainedValue() as? [Int: [[String: Any]]])?[Int(getpid())] ?? []',
+        '    return mine.filter { $0[kIOPMAssertionTypeKey] as? String == kIOPMAssertPreventUserIdleDisplaySleep }.count',
+        '}',
+        'Thread.detachNewThread {',
+        '    var seen: [Int] = []',
+        // The host starts, two viewers come, both go, and one comes back.
+        '    for change in [0, +1, +1, -1, -1, +1] {',
+        '        viewerCount(change)',
+        '        DispatchQueue.main.sync { seen.append(held()) }',
+        '    }',
+        '    print(seen)',
+        '    exit(0)',
+        '}',
+        'dispatchMain()',
+      ].join('\n'),
+    )
+    execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'awake'), program], { stdio: 'inherit' })
+    assert.equal(
+      execFileSync(path.join(dir, 'awake'), { encoding: 'utf8' }).trim(),
+      '[0, 1, 1, 1, 0, 1]',
+    )
+  },
+)
+
 /**
  * What the host's permission checks, as they ship, say on a Mac that has granted only `granted`,
  * for the app's host or, with `ownPermissions`, the CLI's.
@@ -427,6 +468,7 @@ test(
         'import AppKit',
         'import CoreMedia',
         'import ScreenCaptureKit',
+        'import os',
         'func leave(_ code: Int32) -> Never { exit(code) }',
         'let parent: pid_t = 1',
         ...source
@@ -588,6 +630,7 @@ test(
         'import CoreMedia',
         'import ScreenCaptureKit',
         'import VideoToolbox',
+        'import os',
         'func fail(_ message: String) -> Never { fatalError(message) }',
         'func leave(_ code: Int32 = 0) -> Never { print("host exits \\(code)"); exit(0) }',
         'let parent: pid_t = 1',
