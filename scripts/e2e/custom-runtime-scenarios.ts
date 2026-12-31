@@ -5,9 +5,10 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 
-import { client, must } from './binding-access-scenarios.ts'
+import { must } from './binding-access-scenarios.ts'
 import { artifacts, home, until } from './processes.ts'
 import { findRuntime } from './runtime-list.ts'
+import { signIn } from './step-up-scenarios.ts'
 import { newTask, openComputers, pickInRow, send, turnFailed } from './ui.ts'
 
 import type { Stack } from './stack.ts'
@@ -139,7 +140,8 @@ export const customRuntimeScenarios: Scenario[] = [
     // The refusals are on purpose.
     expected: /"path":"\/agent\/devices\/[^"/]+\/agents\/custom","status":409/,
     run: async (page, stack) => {
-      const call = client(stack.apiUrl, stack.token)
+      // A session of its own: earlier scenarios change the app's.
+      const call = await signIn(stack, stack.email)
       const { deviceId } = await page.evaluate(() => window.api.localRuntimeRefresh())
       const add = (command = program) =>
         call('PUT', `/agent/devices/${deviceId}/agents/custom`, {
