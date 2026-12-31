@@ -191,14 +191,14 @@ for (const provider of ['claude-code', 'codex'] as const) {
 }
 
 test('a computer’s own agent is told it runs there, not in the team sandbox', async () => {
-  const on = (deviceId: string) =>
+  const on = (deviceId: string, provider: 'codex' | 'grok' = 'codex') =>
     buildPreviewSystemPrompt({
       userId: 'user-1',
       teamId: 'team-1',
       sessionId: 'conv-1',
       locale: 'en',
-      provider: 'codex',
-      runtimeId: localRuntimeId({ userId: 'user-1', deviceId, provider: 'codex' }),
+      provider,
+      runtimeId: localRuntimeId({ userId: 'user-1', deviceId, provider }),
     })
   const box = await on('box')
 
@@ -218,6 +218,13 @@ test('a computer’s own agent is told it runs there, not in the team sandbox', 
   expect(box).toContain('hand it to them with a request_user_decision `computer` card')
   expect(box).toContain('ignore MACHINE.md’s notes')
   expect(box).not.toContain('no screen to hand over')
+  // A runtime that is not given the desktop tools is not told it has them.
+  const grok = await on('box', 'grok')
+
+  expect(grok).not.toContain('nuphos-desktop')
+  expect(grok).not.toContain('get_app_state')
+  expect(grok).toContain('desktop (deviceId box, which the user can watch in Nuphos')
+  expect(grok).toContain('request_user_decision `computer` card')
   // A computer with no screen to hand over says so, and points the agent at another selected
   // computer, which a `computer` card can name in `device` (#5593, #5610).
   const noScreen = 'this computer has no screen to hand over'
