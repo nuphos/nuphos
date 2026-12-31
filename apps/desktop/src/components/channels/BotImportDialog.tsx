@@ -34,11 +34,7 @@ export function BotImportDialog({
   const [readFailed, setReadFailed] = useState(false)
   const [result, setResult] = useState(false)
   const server = new URL(window.api.apiUrlSync()).host
-  const runtime = useBotRuntimeCard(
-    teamId,
-    preview?.target.runtimeId,
-    preview?.manifest.bots.some((bot) => bot.skills.length > 0 && botKeys.includes(bot.key)),
-  )
+  const runtime = useBotRuntimeCard(teamId, preview?.target.runtimeId)
 
   const run = async (action: () => Promise<void>, reading = false) => {
     setBusy(true)
