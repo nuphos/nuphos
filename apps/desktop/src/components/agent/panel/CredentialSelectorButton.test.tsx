@@ -11,10 +11,12 @@ import type { ReactNode } from 'react'
 
 // Plain elements in place of the menu, so its content renders without opening it.
 const plain = ({ children }: { children?: ReactNode }) => createElement('div', null, children)
+const trigger = ({ children, title }: { children?: ReactNode; title?: string }) =>
+  createElement('div', { 'data-chip': '', title }, children)
 
 mock.module('../../ui/menu', () => ({
   Menu: plain,
-  MenuTrigger: plain,
+  MenuTrigger: trigger,
   MenuContent: plain,
   MenuCheckboxItem: plain,
 }))
@@ -88,7 +90,13 @@ async function render(value: AgentCredentialSelection) {
       ).click(),
     )
 
-  return { saved, click, unmount: () => act(() => root.unmount()) }
+  const chips = () =>
+    [...container.querySelectorAll('[data-chip]')].map((chip) => [
+      chip.getAttribute('title'),
+      chip.textContent,
+    ])
+
+  return { saved, chips, click, unmount: () => act(() => root.unmount()) }
 }
 
 test('Select all ticks custom MCP servers like every other credential', async () => {
@@ -110,4 +118,19 @@ test('turning All off keeps the custom MCP servers it covered', async () => {
   assert.equal(saved.at(-1)?.allCredentials, undefined)
   assert.deepEqual(saved.at(-1)?.mcpServerIds, [SERVER_ID])
   await unmount()
+})
+
+test('under All each chip is its icon and says what it covers; a narrowed one counts', async () => {
+  const both = await render({ ...emptyCredentialAccess(), allCredentials: true, allDevices: true })
+
+  assert.deepEqual(both.chips(), [
+    ['All credentials', ''],
+    ['All computers', ''],
+  ])
+  await both.unmount()
+
+  const narrowed = await render({ ...emptyCredentialAccess(), awsRoleIds: ['role-1'] })
+
+  assert.deepEqual(narrowed.chips()[0], ['Credentials (1/2 selected)', '1'])
+  await narrowed.unmount()
 })
