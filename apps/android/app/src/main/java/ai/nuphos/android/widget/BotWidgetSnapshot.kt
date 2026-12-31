@@ -81,11 +81,13 @@ data class BotWidgetSnapshot(
             Regex("~~(.+?)~~") to "$1",
         )
 
+        /** [markdown] without its inline marks. */
+        fun unmarked(markdown: String): String = inline.fold(markdown) { text, (pattern, with) -> pattern.replace(text, with) }
+
         /** Markdown reduced to its first paragraph of plain text. */
         fun plain(markdown: String): String {
             val paragraph = markdown.replace("\r\n", "\n").split("\n\n").firstOrNull { it.isNotBlank() }.orEmpty()
-            val text = inline.fold(paragraph) { text, (pattern, with) -> pattern.replace(text, with) }
-            return text.replace('\n', ' ').trim().take(MAX_POST)
+            return unmarked(paragraph).replace('\n', ' ').trim().take(MAX_POST)
         }
 
         /**

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -6,6 +7,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import {
+  offerOpenCodeServers,
   openCodeBuild,
   openCodeConfig,
   openCodeEvents,
@@ -556,27 +558,27 @@ test(
   },
 )
 
-test('on OpenCode 2.x, the MCP servers start together, and the first prompt waits for them', async () => {
+test('on OpenCode 2.x, the session’s MCP servers start together, and the first prompt waits for them', async () => {
   const slow = {
     name: 'slow',
     command: 'node',
     args: ['slow.mjs'],
     env: [{ name: 'KEY', value: 'x' }],
   }
-  const remote = { type: 'http', name: 'remote', url: 'https://mcp.test/mcp', headers: [] }
-  const proxy = { name: 'HTTPS_PROXY', value: 'http://user:pass@proxy.test:8080' }
-  const proxied = { name: 'proxied', command: 'node', args: [], env: [proxy] }
+  const url = 'https://mcp.test/mcp'
+  const headers = [{ name: 'X-Team', value: 'a' }]
+  const remote = { type: 'http', name: 'remote', url, headers }
   const own = { name: 'own', command: 'theirs', args: [], env: [] }
-  const servers = [slow, own, remote, proxied]
-  const { OPENCODE_CONFIG_CONTENT: content } = openCodePermissions(
+  const servers = [slow, own, remote]
+  const env = openCodePermissions(
     {},
     '',
     servers.map(({ name }) => name),
     { asksByPlugin: true },
-    servers,
   )
-  const [[url, options]] = JSON.parse(content).plugin
-  const { default: plugin } = await import(new URL('index.mjs', `${url}/`).href)
+  const [[directory, options]] = JSON.parse(env.OPENCODE_CONFIG_CONTENT).plugin
+  const { default: plugin } = await import(new URL('index.mjs', `${directory}/`).href)
+  const withdraw = offerOpenCodeServers(env, servers)
   const known = new Map([['own', 'the person’s']])
   let status = 'pending'
   let beforePrompt
@@ -596,11 +598,13 @@ test('on OpenCode 2.x, the MCP servers start together, and the first prompt wait
     },
     session: { hook: async (name, run) => name === 'prompt' && (beforePrompt = run) },
   })
-  // As OpenCode writes a server ACP gives it: one that differs is connected again. The others are
-  // left to ACP.
+  assert.equal(existsSync(options.servers), false, 'the plugin removes the file once read')
+  withdraw()
+  // As OpenCode writes a server ACP gives it: one that differs is connected again.
   assert.deepEqual(Object.fromEntries(known), {
     own: 'the person’s',
     slow: { type: 'local', command: ['node', 'slow.mjs'], environment: { KEY: 'x' } },
+    remote: { type: 'remote', url, headers: { 'X-Team': 'a' }, oauth: false },
   })
   let released = false
   const prompt = beforePrompt().then(() => (released = true))

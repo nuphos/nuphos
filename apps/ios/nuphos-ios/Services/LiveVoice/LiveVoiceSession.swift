@@ -357,7 +357,8 @@ final class LiveVoiceSession {
         teamId: String,
         channel: ChannelSession,
         store: AgentStore,
-        botId: String
+        botId: String,
+        fromCar: Bool = false
     ) {
         self.init(
             channelId: channel.channelId,
@@ -373,7 +374,7 @@ final class LiveVoiceSession {
                     return PreviewLiveVoiceAudio()
                 }
                 #endif
-                return LiveVoiceAudioEngine()
+                return LiveVoiceAudioEngine(fromCar: fromCar)
             },
             requestMicPermission: {
                 #if DEBUG
@@ -383,7 +384,8 @@ final class LiveVoiceSession {
                 }
                 #endif
                 return await AVAudioApplication.requestRecordPermission()
-            }
+            },
+            ownsDeviceAudio: true
         )
     }
 
@@ -396,8 +398,10 @@ final class LiveVoiceSession {
         transport: LiveVoiceTransport = URLSessionLiveVoiceTransport(),
         audioFactory: @escaping (LiveVoiceGrant) -> LiveVoiceAudioController = { _ in LiveVoiceAudioEngine() },
         requestMicPermission: @escaping () async -> Bool = { await AVAudioApplication.requestRecordPermission() },
-        now: @escaping () -> Date = { .now }
+        now: @escaping () -> Date = { .now },
+        ownsDeviceAudio: Bool = false
     ) {
+        self.ownsDeviceAudio = ownsDeviceAudio
         self.channelId = channelId
         self.botName = botName
         self.baselinePostIds = baselinePostIds
@@ -409,10 +413,31 @@ final class LiveVoiceSession {
         self.now = now
     }
 
+    // The two scenes share one system microphone. Never steal another live call.
+    private let ownsDeviceAudio: Bool
+    private(set) static weak var currentCall: LiveVoiceSession?
+
+    static var deviceCallActive: Bool { currentCall?.isActive == true }
+
     func start(precheckedSubscribed: Bool? = nil) {
         guard startTask == nil, isActive else { return }
+        guard !ownsDeviceAudio || !Self.deviceCallActive else {
+            end(reason: .failed(String(localized: "A voice call is already in progress.")))
+            return
+        }
+        if ownsDeviceAudio {
+            guard !VoiceDictation.isRecording else {
+                end(reason: .failed(String(localized: "Finish voice input")))
+                return
+            }
+            Self.currentCall = self
+            ReadAloud.shared.stop()
+        }
         startTask = Task { [weak self] in
-            await self?.runStart(precheckedSubscribed: precheckedSubscribed)
+            guard let self else { return }
+            if ownsDeviceAudio { await ReadAloud.shared.waitForRelease() }
+            guard isActive, !Task.isCancelled else { return }
+            await self.runStart(precheckedSubscribed: precheckedSubscribed)
         }
     }
 
@@ -429,6 +454,7 @@ final class LiveVoiceSession {
     func end(reason: EndReason = .user) {
         guard isActive else { return }
         phase = .ended(reason)
+        if Self.currentCall === self { Self.currentCall = nil }
         socketLive = false
         isPlayingAudio = false
         activeRequestText = nil

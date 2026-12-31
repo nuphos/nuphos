@@ -161,6 +161,10 @@
     <string name="shell_desktop_type_on">Escribir en el escritorio</string>
     <string name="shell_inbox_snoozed">Pospuestas</string>
     <string name="shell_inbox_unsnooze">Dejar de posponer</string>
+    <string name="shell_inbox_mentions">Te mencionaron</string>
+    <string name="shell_inbox_mention_someone">Alguien</string>
+    <string name="shell_inbox_mention_in">en %1$s</string>
+    <string name="shell_inbox_mentions_more">Mostrar %1$d más</string>
     <string name="desktop_fit_window">Ajustar a la ventana delantera</string>
     <string name="desktop_show_whole">Mostrar todo el escritorio</string>
     <string name="shell_use_passkey">Usar una llave de acceso</string>
@@ -173,5 +177,6 @@
     <string name="shell_step_up_title">Confirma que eres tú</string>
     <string name="shell_step_up_body">Introduce un código de tu app de autenticación para continuar.</string>
     <string name="shell_step_up_email_body">Esto requiere un inicio de sesión reciente. Introduce el código de 6 dígitos enviado a %1$s.</string>
+    <string name="shell_step_up_no_new_code">No se envió ningún código nuevo. Introduce el último si lo acabas de recibir o vuelve a intentarlo más tarde.</string>
     <string name="shell_step_up_continue">Continuar</string>
 </resources>

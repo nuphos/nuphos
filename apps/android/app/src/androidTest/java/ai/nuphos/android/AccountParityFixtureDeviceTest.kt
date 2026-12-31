@@ -187,6 +187,7 @@ class AccountParityFixtureDeviceTest {
                     request.method == "GET" && path.endsWith("/resources") -> """{"resources":[]}"""
                     request.method == "GET" && path.endsWith("/file-transfers/downloads") -> """{"groups":[]}"""
                     request.method == "GET" && path == "/agent/conversations" -> """{"conversations":[]}"""
+                    request.method == "GET" && path == "/agent/channels/mentions" -> """{"mentions":[]}"""
                     request.method == "GET" && path == "/agent/plans" -> """{"plans":[]}"""
                     // The onboarding check Home makes for a teamless account, when a run leaves its entry on.
                     request.method == "GET" && path == "/invitations" -> """{"invitations":[]}"""

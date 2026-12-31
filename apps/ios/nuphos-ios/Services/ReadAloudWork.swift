@@ -34,8 +34,11 @@ nonisolated final class ReadAloudWork<Voice>: @unchecked Sendable {
     /// session on; then hands the answer to `done` on the main thread, once.
     /// If the lookup takes longer than `bound`, `done` gets `.timedOut`
     /// instead and the session is left off when the lookup ends.
+    /// The returned cancellation wins only before a lookup takes the session.
+    /// A call need not wait for a cancelled, potentially slow, voice lookup.
+    @discardableResult
     func prepare(_ language: String, bound: TimeInterval = .infinity,
-                 done: @escaping @MainActor @Sendable (Answer) -> Void) {
+                 done: @escaping @MainActor @Sendable (Answer) -> Void) -> @Sendable () -> Bool {
         let race = Race()
         queue.async { [self] in
             let found = Found(voice: findVoice(language))
@@ -43,11 +46,13 @@ nonisolated final class ReadAloudWork<Voice>: @unchecked Sendable {
             if found.voice != nil { setActive(true) }
             DispatchQueue.main.async { MainActor.assumeIsolated { done(.voice(found.voice)) } }
         }
-        guard bound.isFinite else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + bound) {
-            guard race.claim(.bound) else { return }
-            MainActor.assumeIsolated { done(.timedOut) }
+        if bound.isFinite {
+            DispatchQueue.main.asyncAfter(deadline: .now() + bound) {
+                guard race.claim(.bound) else { return }
+                MainActor.assumeIsolated { done(.timedOut) }
+            }
         }
+        return { race.claim(.cancelled) }
     }
 
     /// Runs other work with the synthesizer, such as making it, speaking or
@@ -63,9 +68,9 @@ nonisolated final class ReadAloudWork<Voice>: @unchecked Sendable {
 
     private struct Found: @unchecked Sendable { let voice: Voice? }
 
-    /// Whichever of the lookup and the bound ends first answers the read.
+    /// Only one of lookup, timeout or cancellation can claim the read.
     private final class Race: @unchecked Sendable {
-        enum Side { case lookup, bound }
+        enum Side { case lookup, bound, cancelled }
         private let lock = NSLock()
         private var winner: Side?
         func claim(_ side: Side) -> Bool {
