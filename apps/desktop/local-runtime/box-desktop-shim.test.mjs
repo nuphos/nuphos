@@ -23,7 +23,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
 `
 
 /** The server names the agent is given, through the shim as a host builds it. */
-async function openedWith(desktopEnv) {
+async function openedWith(provider, desktopEnv) {
   const root = mkdtempSync(join(tmpdir(), 'nuphos-desktop-shim-'))
   const children = []
 
@@ -45,7 +45,7 @@ async function openedWith(desktopEnv) {
       replies.get(message.id)?.(message)
     })
     runShim({
-      provider: 'grok',
+      provider,
       input,
       output,
       runtimeEnv: { HOME: root, PATH: process.env.PATH, ...desktopEnv },
@@ -84,19 +84,19 @@ async function openedWith(desktopEnv) {
   }
 }
 
-test(
-  'an ACP shim agent on a desktop host is given nuphos-desktop',
-  { timeout: 20_000 },
-  async () => {
-    const servers = await openedWith({
-      NUPHOS_DESKTOP_SESSION: '/bundle/desktop-session.mjs',
-      NUPHOS_DESKTOP_POOL: '/agent/desktops',
-    })
+const DESKTOP_HOST = {
+  NUPHOS_DESKTOP_SESSION: '/bundle/desktop-session.mjs',
+  NUPHOS_DESKTOP_POOL: '/agent/desktops',
+}
 
-    assert.deepEqual(servers, ['tools', 'nuphos-desktop'])
-  },
-)
+test('OpenCode on a desktop host is given nuphos-desktop', { timeout: 20_000 }, async () => {
+  assert.deepEqual(await openedWith('opencode', DESKTOP_HOST), ['tools', 'nuphos-desktop'])
+})
+
+test('another shim runtime on a desktop host is not', { timeout: 20_000 }, async () => {
+  assert.deepEqual(await openedWith('grok', DESKTOP_HOST), ['tools'])
+})
 
 test('without a desktop host it is given only its own servers', { timeout: 20_000 }, async () => {
-  assert.deepEqual(await openedWith({}), ['tools'])
+  assert.deepEqual(await openedWith('opencode', {}), ['tools'])
 })

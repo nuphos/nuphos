@@ -42,12 +42,12 @@ export function patchDesktopShim(source) {
     'await nuphosLocalSyncSkills(message.params)',
   )
 
-  // The same `nuphos-desktop` server as Claude's and Codex's, added before the provider's
-  // own hooks read the list, so its names and permission rules cover it too.
+  // The same `nuphos-desktop` server as Claude's and Codex's, only for the runtimes verified
+  // with it. Added before the provider's own hooks read the list, so its rules cover it too.
   patched = replaceOnce(
     patched,
     'const opened = spec.opened?.(message.params, agentHome(runtimeEnv))',
-    'if (message.params?.mcpServers)\n      message = { ...message, params: { ...message.params, mcpServers: nuphosBoxDesktopMcpServers(message.params.mcpServers, context?.env, runtimeEnv) } }\n    const opened = spec.opened?.(message.params, agentHome(runtimeEnv))',
+    'if (provider === "opencode" && message.params?.mcpServers)\n      message = { ...message, params: { ...message.params, mcpServers: nuphosBoxDesktopMcpServers(message.params.mcpServers, context?.env, runtimeEnv) } }\n    const opened = spec.opened?.(message.params, agentHome(runtimeEnv))',
   )
 
   // Appended: a declaration hoists, and the shim's #! line has to stay first.
