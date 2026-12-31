@@ -589,11 +589,11 @@ function ungroup(configOptions) {
       option.options = option.options.flatMap((choice) => choice?.options ?? [choice])
 }
 
+const isModel = (option) => option?.category === 'model' || option?.id === 'model'
+
 function currentModel(configOptions) {
   if (!Array.isArray(configOptions)) return undefined
-  const model = configOptions.find(
-    (option) => option?.category === 'model' || option?.id === 'model',
-  )
+  const model = configOptions.find(isModel)
   return typeof model?.currentValue === 'string' ? model.currentValue : undefined
 }
 
@@ -938,6 +938,18 @@ export function runShim({
   const sessionDirectories = new Map()
   // Each session's model, as its settings last reported it.
   const models = new Map()
+  // The chosen model of each resumed session that no longer offers it. The agent is then on its
+  // default, which must neither run the conversation nor be recorded as its choice.
+  const goneModels = new Map()
+  const keepGoneModel = (sessionId, configOptions) => {
+    const value = goneModels.get(sessionId)
+    if (!value) return configOptions
+    return configOptions?.map((option) =>
+      isModel(option)
+        ? { ...option, currentValue: value, options: [...option.options, { value, name: value }] }
+        : option,
+    )
+  }
   const rememberModel = (sessionId, configOptions) => {
     const model = currentModel(configOptions)
     if (sessionId && model) models.set(sessionId, model)
@@ -1738,6 +1750,16 @@ export function runShim({
         reply.result,
       )
       rememberModel(sessionId, result?.configOptions)
+      goneModels.delete(sessionId)
+      const offered = result?.configOptions?.find(isModel)?.options
+      if (
+        message.method !== 'session/new' &&
+        !echoed &&
+        given?.model &&
+        offered &&
+        !offered.some((choice) => choice.value === given.model)
+      )
+        goneModels.set(sessionId, given.model)
       if (opened && !given?.model)
         spec.unchosenModel(agentHome(runtimeEnv), sessionId, currentModel(result?.configOptions))
       if (opened)
@@ -1748,7 +1770,8 @@ export function runShim({
           chosen: folders.get(sessionId)?.chosen ?? new Map(),
           prompts: [],
         })
-      return { ...reply, result }
+      const configOptions = keepGoneModel(sessionId, result?.configOptions)
+      return { ...reply, result: configOptions ? { ...result, configOptions } : result }
     }
     if (settle) internal.set(message.id, (reply) => void finishOpen(reply).then(settle))
     else transforms.set(message.id, finishOpen)
@@ -1817,12 +1840,15 @@ export function runShim({
     if (reply.error) throw new Error(reply.error.message)
     let { configOptions } = reply.result
     // A new process starts from its own defaults, not from what this conversation chose.
-    for (const [configId, value] of chosen)
-      ({ configOptions } = await request('session/set_config_option', {
+    for (const [configId, value] of chosen) {
+      ;({ configOptions } = await request('session/set_config_option', {
         sessionId,
         configId,
         value,
       }))
+      if (configId === 'model') goneModels.delete(sessionId)
+    }
+    configOptions = keepGoneModel(sessionId, configOptions)
     rememberModel(sessionId, configOptions)
     // The folder's settings can change what there is to choose from.
     if (configOptions)
@@ -1833,6 +1859,8 @@ export function runShim({
       })
   }
   const runWaiting = (sessionId, session) => {
+    // Each is refused: queued behind a refusal, the others would never be answered.
+    if (goneModels.has(sessionId)) return session.prompts.splice(0).forEach(sendPrompt)
     const [first, ...rest] = session.prompts.splice(0)
     if (rest.length) queued.set(sessionId, rest)
     sendPrompt(first)
@@ -1991,7 +2019,9 @@ export function runShim({
             }
         }
         rememberModel(sessionId, reply.result?.configOptions)
-        return reply
+        if (message.params.configId === 'model' && !reply.error) goneModels.delete(sessionId)
+        const configOptions = keepGoneModel(sessionId, reply.result?.configOptions)
+        return configOptions ? { ...reply, result: { ...reply.result, configOptions } } : reply
       })
     if (message.method !== 'session/prompt') return send(message)
     let folder = folders.get(sessionId)
@@ -2037,6 +2067,15 @@ export function runShim({
   }
   const sendPrompt = (message) => {
     const sessionId = message.params.sessionId
+    if (goneModels.has(sessionId))
+      return write({
+        jsonrpc: '2.0',
+        id: message.id,
+        error: {
+          code: -32603,
+          message: `The model ${goneModels.get(sessionId)} is not available on this computer, so the message was not sent. Choose another model, or make this one available again and restart the runtime.`,
+        },
+      })
     failedPrompts.delete(sessionId)
     prompts.set(message.id, sessionId)
     if (spec.promptSteering)

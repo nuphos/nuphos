@@ -2467,7 +2467,8 @@ test('a reopened session takes the stored settings; a value not offered, not tak
         })
 
       assert.equal((await load('b')).result.configOptions[0].currentValue, 'b')
-      assert.equal((await load('retired')).result.configOptions[0].currentValue, 'a')
+      // A model no longer offered stays the choice: the shim refuses prompts until another one.
+      assert.equal((await load('retired')).result.configOptions[0].currentValue, 'retired')
       assert.equal((await load('c')).result.configOptions[0].currentValue, 'a')
       assert.equal((await load('d')).result.configOptions[0].currentValue, 'a')
     },
@@ -3944,5 +3945,40 @@ test('a failed Hermes turn names the provider status, without quoting the reply'
       assert.deepEqual(recorded, [{ message: 'Internal error' }, { message: 'Internal error' }])
     },
     FAILING_HERMES,
+  )
+})
+
+// Like OpenCode, a resumed session that lost its model's provider comes back on the default.
+const GONE_MODEL_AGENT = GROUPING_AGENT.replace(
+  "m.method === 'session/new' ? { sessionId: 's1', configOptions: configOptions() } : {}",
+  "m.method === 'session/prompt' ? { stopReason: 'end_turn' } : { configOptions: configOptions() }",
+)
+
+test('a resumed session whose chosen model is gone does not run the prompt on another', async () => {
+  await withShim(
+    'dsh',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const resumed = await call('session/resume', {
+        ...session('Be Nuphos.'),
+        sessionId: 's1',
+        _meta: { 'ai.nuphos/runtimeDefaults': { model: 'gone/model' } },
+      })
+      // The choice is what the session still reports, so the default is not recorded over it.
+      const [model] = resumed.result.configOptions
+      assert.equal(model.currentValue, 'gone/model')
+
+      const prompt = { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] }
+      const refused = await call('session/prompt', prompt)
+      assert.match(refused.error.message, /gone\/model is not available/)
+
+      await call('session/set_config_option', {
+        sessionId: 's1',
+        configId: 'model',
+        value: 'go/glm',
+      })
+      assert.equal((await call('session/prompt', prompt)).result.stopReason, 'end_turn')
+    },
+    GONE_MODEL_AGENT,
   )
 })
