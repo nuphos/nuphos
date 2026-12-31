@@ -660,6 +660,15 @@ test('saving or removing a key restarts the running agent with what it uses now'
 
   await controller.refresh(false, providers)
   assert.deepEqual(starts.slice(3), ['claude-code:host-key'])
+
+  // A key saved while the CLI is missing: the commit still stops what runs with the host variables.
+  const running = stops
+
+  writeFileSync(settings, '{"env":{"ANTHROPIC_API_KEY":"own-key"}}')
+  missing = true
+  await controller.refresh(false, ['claude-code'], true)
+  assert.ok(stops > running)
+  assert.equal(starts.length, 4)
   await controller.shutdown()
 })
 

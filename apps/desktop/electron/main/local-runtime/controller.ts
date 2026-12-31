@@ -136,7 +136,7 @@ export class LocalRuntimeController {
         if (userId !== this.userId) return
         const hint = this.own.has(provider) && adapters?.[provider] ? INSTALL_HINT[provider] : ''
 
-        const keep = this.deps.hasHostProvider?.(provider)
+        const keep = !signedIn && this.deps.hasHostProvider?.(provider)
 
         if (applyProbedCli(this.agents[provider], cli, hint, keep)) relaunch.add(provider)
       }),
