@@ -315,8 +315,14 @@ export const PROVIDERS = {
     name: 'Hermes Agent',
     command: ['hermes', 'acp'],
     // A profile, and so a background daemon, of the session home's own: see hermes-session.mjs.
-    home: (runtimeHome, sessionHome) => ({
-      HERMES_HOME: hermesProfile(runtimeHome, sessionHome ?? runtimeHome),
+    home: (runtimeHome, sessionHome, runtimeEnv) => ({
+      HERMES_HOME: hermesProfile(
+        runtimeHome,
+        sessionHome ?? runtimeHome,
+        process.cwd(),
+        // Only a computer's runtime names its agent home.
+        Boolean(runtimeEnv.NUPHOS_AGENT_HOME),
+      ),
     }),
     // Hermes reads no _meta: the instructions lead the first prompt.
     instruct: null,
@@ -1023,7 +1029,7 @@ export function runShim({
           }
           if (seen.error) timing.error = seen.error
           const line = JSON.stringify({ session, model: timing.model, ...seen }, (_, value) =>
-            typeof value === 'string' ? redactKeys(value) : value,
+            typeof value === 'string' ? redactKeys(value).slice(0, 300) : value,
           )
           log(`model request ${seen.retry ? 'retry' : 'error'}: ${line}`)
         }
@@ -1398,9 +1404,9 @@ export function runShim({
         message.error = { ...message.error, data: { details } }
       }
       if (timing) {
-        if (failure && !timing.error) timing.error = { message: String(failure).slice(0, 300) }
+        if (failure && !timing.error) timing.error = { message: String(failure) }
         else if (message.error && !timing.error)
-          timing.error = { message: String(message.error.message ?? '').slice(0, 300) }
+          timing.error = { message: String(message.error.message ?? '') }
         write(turnTiming(promptSession, 'end', timing))
       }
       const next = queued.get(promptSession)?.shift()

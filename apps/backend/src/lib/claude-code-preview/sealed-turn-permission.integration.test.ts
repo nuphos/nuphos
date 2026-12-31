@@ -134,7 +134,7 @@ const inputs = [
   { ServerName: 'nuphos-tools', ToolName: 'channel_read', Arguments: channel },
   undefined,
 ]
-const calls = titles.flatMap((title) =>
+const callsTitled = (title: string) =>
   names.flatMap((name) =>
     inputs.flatMap((rawInput) =>
       [undefined, 'other', 'execute'].map((kind) => ({
@@ -145,27 +145,30 @@ const calls = titles.flatMap((title) =>
         ...(kind && { kind }),
       })),
     ),
-  ),
-)
+  )
 
-test('a call that would have been asked about is still asked about once it is sealed', async () => {
-  const loosened: unknown[] = []
-  let allowed = 0
+// One test per title: all the titles in one test came too close to its time limit.
+test.each(titles)(
+  'a %s call asked about before sealing is still asked about after',
+  async (title) => {
+    const loosened: unknown[] = []
+    let allowed = 0
 
-  for (const call of calls) {
-    const [update, request] = await sealed(call)
+    for (const call of callsTitled(title)) {
+      const [update, request] = await sealed(call)
 
-    // Both when the request comes alone, and when its call was announced first.
-    for (const announced of [false, true]) {
-      const before = await decide(call, announced ? call : undefined)
-      const after = await decide(request, announced ? update : undefined)
+      // Both when the request comes alone, and when its call was announced first.
+      for (const announced of [false, true]) {
+        const before = await decide(call, announced ? call : undefined)
+        const after = await decide(request, announced ? update : undefined)
 
-      if (after) allowed++
-      if (after && !before) loosened.push({ call, announced, title: request.title })
+        if (after) allowed++
+        if (after && !before) loosened.push({ call, announced, title: request.title })
+      }
     }
-  }
 
-  expect(loosened).toEqual([])
-  // Sealed calls are allowed at all, so the check above is not an empty one.
-  expect(allowed).toBeGreaterThan(0)
-})
+    expect(loosened).toEqual([])
+    // Sealed calls are allowed at all, so the check above is not an empty one.
+    expect(allowed).toBeGreaterThan(0)
+  },
+)

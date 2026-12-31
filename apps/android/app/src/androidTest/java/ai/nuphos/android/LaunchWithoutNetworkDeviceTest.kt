@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.SystemClock
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -282,9 +283,9 @@ class LaunchWithoutNetworkDeviceTest {
         assertEquals(AuthSession.State.Restoring, auth.state)
         assertFalse(auth.aiAllowed)
         meRelease!!.countDown()
-        compose.waitUntil(10_000) { auth.aiAllowed }
+        // Access opens just before the answer is saved, so wait for the saved answer itself.
+        compose.waitUntil(10_000) { auth.aiAllowed && consent.accepted(token, ada.id) }
         assertEquals("synthetic-ada", auth.user?.id)
-        assertTrue("The server's answer is kept for the next launch", consent.accepted(token, ada.id))
     }
 
     @Test fun withdrawnConsentReturnsToTheNotice() {
@@ -379,7 +380,10 @@ class LaunchWithoutNetworkDeviceTest {
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("home-create").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("composer-settings").fetchSemanticsNodes().isNotEmpty() }
-        compose.openComposerSettings("composer-setting-permissions")
+        // Not a touch: New Task focuses its field, and the rising keyboard can move the sheet after performClick has
+        // read the chip's position, so the tap lands on the scrim and closes the sheet (#9223).
+        compose.onNodeWithTag("composer-settings").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("composer-setting-permissions").fetchSemanticsNodes().isNotEmpty() }
         return shownMode()
     }
 

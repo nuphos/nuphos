@@ -1,7 +1,9 @@
-import { SEALED_TEXT } from '@/lib/identity/encryption'
+// Like scan-sync.ts, this needs no package: the desktop app redacts with it what it seals.
 
-import { AWS_SECRET_NAMES } from './aws-secret-names'
-import { redactTokenShapesSync } from './scan'
+import { SEALED_TEXT } from '../identity/encryption.ts'
+
+import { AWS_SECRET_NAMES } from './aws-secret-names.ts'
+import { redactTokenShapesSync } from './scan-sync.ts'
 
 // An AWS secret has no shape of its own, so its field is read together with its name.
 const AWS_SECRET_FIELD = new RegExp(`(?:^|_)(?:${AWS_SECRET_NAMES.join('|')})$`, 'i')

@@ -1,3 +1,5 @@
+import { redactSecretsSync } from '@/lib/secrets/scan'
+
 /**
  * Where a turn's time went, as the Nuphos ACP shim measured it around its agent
  * (`_meta["ai.nuphos/turnTiming"]` on a session_info_update, #7029).
@@ -24,8 +26,11 @@ const TIMING_MS = [
   'turnMs',
 ] as const
 
+// Masked before the cut, so a secret crossing it is seen whole.
 const text = (value: unknown, max = 200) =>
-  typeof value === 'string' && value ? value.slice(0, max) : undefined
+  typeof value === 'string' && value
+    ? redactSecretsSync(value.slice(0, max + 1_024)).slice(0, max)
+    : undefined
 const count = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : undefined
 
