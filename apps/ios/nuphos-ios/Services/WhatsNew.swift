@@ -10,6 +10,8 @@ final class WhatsNew {
 
     /// Newest first, as published; nil until a feed has been read.
     private(set) var entries: [ChangelogEntry]?
+    /// The website prefix of the language `entries` were read in. Copies saved before it was kept are English.
+    private(set) var entriesPrefix: String
     /// Whether the latest attempt failed; `entries` is then what was saved before it.
     private(set) var failed = false
     private(set) var seenSlug: String?
@@ -17,20 +19,26 @@ final class WhatsNew {
     var unread: Bool { entries?.first.map { $0.slug != seenSlug } ?? false }
 
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let download: () async throws -> Data
+    /// The website prefix of the language the app is shown in now, asked again at every refresh.
+    @ObservationIgnored private let sitePrefix: () -> String
+    @ObservationIgnored private let download: (_ prefix: String) async throws -> Data
     @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private var refreshing: Task<Void, Never>?
+    @ObservationIgnored private var refreshing: (prefix: String, task: Task<Void, Never>)?
 
     private static let feedKey = "whatsNewFeed"
+    private static let prefixKey = "whatsNewFeedPrefix"
     private static let fetchedAtKey = "whatsNewFetchedAt"
     private static let seenKey = "whatsNewSeenSlug"
 
     init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
-         download: @escaping () async throws -> Data = WhatsNew.downloadFeed) {
+         sitePrefix: @escaping () -> String = { ChangelogFeed.sitePrefix(language: AgentChatAPI.appLanguage) },
+         download: @escaping (_ prefix: String) async throws -> Data = WhatsNew.downloadFeed) {
         self.defaults = defaults
         self.now = now
+        self.sitePrefix = sitePrefix
         self.download = download
         entries = defaults.data(forKey: Self.feedKey).flatMap(ChangelogFeed.parse)
+        entriesPrefix = defaults.string(forKey: Self.prefixKey) ?? ""
         seenSlug = defaults.string(forKey: Self.seenKey)
     }
 
@@ -42,30 +50,38 @@ final class WhatsNew {
         return NuphosAPI.baseURL(for: token) == NuphosAPI.defaultBaseURL
     }
 
-    /// Reads the feed again unless the last good copy is recent. `force` is Try again.
+    /// Reads the feed again unless the last good copy is recent and in the app's language. `force` is Try again.
     func refresh(force: Bool = false) async {
-        if let refreshing { return await refreshing.value }
+        let wanted = sitePrefix()
+        while let running = refreshing {
+            await running.task.value
+            if running.prefix == wanted { return }
+        }
         let age = now().timeIntervalSince1970 - defaults.double(forKey: Self.fetchedAtKey)
-        if !force, entries != nil, (0..<Self.freshness).contains(age) { return }
+        if !force, entries != nil, entriesPrefix == wanted, (0..<Self.freshness).contains(age) { return }
         // On its own, so closing the page that asked does not count as a failure.
-        let task = Task { await load() }
-        refreshing = task
+        let task = Task {
+            await load(wanted)
+            refreshing = nil
+        }
+        refreshing = (wanted, task)
         await task.value
-        refreshing = nil
     }
 
-    private func load() async {
+    /// A language that can't be read gives way to English, and is asked for again next time.
+    private func load(_ wanted: String) async {
         if entries == nil { failed = false }
-        do {
-            let data = try await download()
-            guard let read = ChangelogFeed.parse(data) else { throw URLError(.cannotParseResponse) }
+        for prefix in wanted.isEmpty ? [""] : [wanted, ""] {
+            guard let data = try? await download(prefix), let read = ChangelogFeed.parse(data) else { continue }
             entries = read
+            entriesPrefix = prefix
             failed = false
             defaults.set(data, forKey: Self.feedKey)
+            defaults.set(prefix, forKey: Self.prefixKey)
             defaults.set(now().timeIntervalSince1970, forKey: Self.fetchedAtKey)
-        } catch {
-            failed = true
+            return
         }
+        failed = true
     }
 
     /// The list has been shown, saved copy or not.
@@ -76,10 +92,10 @@ final class WhatsNew {
     }
 
     /// No session, cookies or app headers: this is a public file on another host.
-    nonisolated static func downloadFeed() async throws -> Data {
-        var url = ChangelogFeed.url
+    nonisolated static func downloadFeed(prefix: String) async throws -> Data {
+        var url = ChangelogFeed.feedURL(prefix: prefix)
         #if DEBUG
-        if PreviewIsolation.isActive { url = PreviewIsolation.apiBase.appending(path: "changelog/feed.json") }
+        if PreviewIsolation.isActive { url = ChangelogFeed.feedURL(prefix: prefix, site: PreviewIsolation.apiBase) }
         #endif
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForResource = 10
