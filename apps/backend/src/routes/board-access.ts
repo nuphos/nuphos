@@ -113,7 +113,7 @@ export function sharingOf(board: BoardAccessFields, viewer: BoardViewer, inTeam:
     createdBy: board.createdBy ?? null,
     members: visibilityOf(board) === 'members' ? (board.members ?? []) : [],
     access: canEditBoard(board, viewer, inTeam) ? ('edit' as const) : ('view' as const),
-    canShare: holdsBoard(board, viewer, inTeam),
+    canShare: canShareBoard(board, viewer, visibilityOf(board), inTeam),
     canDelete: canDeleteBoard(board, viewer, inTeam),
   }
 }
@@ -156,7 +156,7 @@ export async function sharingUpdate(
       403,
       'forbidden',
       holdsBoard(board, viewer, inTeam)
-        ? 'Sharing a board with the team takes one of: ADMINISTRATOR, EDITOR'
+        ? 'Sharing a team board takes one of: ADMINISTRATOR, EDITOR'
         : "Only the board's holder can choose who sees it",
     )
   }

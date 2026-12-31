@@ -102,6 +102,15 @@ describe('board visibility', () => {
     expect(canShareBoard(named, as('writer', 'EDITOR'), 'team', true)).toBe(false)
   })
 
+  test('a Viewer who holds a team board cannot change who sees it', () => {
+    for (const to of ['private', 'members', 'team'] as const) {
+      expect(canShareBoard(team, as(owner, 'VIEWER'), to, true)).toBe(false)
+      expect(canShareBoard(team, as(owner, 'ADMINISTRATOR'), to, true)).toBe(true)
+    }
+    expect(canShareBoard(legacy, as('admin', 'ADMINISTRATOR'), 'members', true)).toBe(true)
+    expect(canShareBoard(secret, as(owner, 'VIEWER'), 'private', true)).toBe(true)
+  })
+
   test('the list filter keeps team boards, the caller’s own and the ones naming them', () => {
     expect(readableFilter(as('me', 'EDITOR'))).toEqual({
       $or: [

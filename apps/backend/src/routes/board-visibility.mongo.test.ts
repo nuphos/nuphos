@@ -263,6 +263,41 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board visibility on MongoDB', ()
     )
   })
 
+  test('a Viewer who holds a team board cannot change who sees it', async () => {
+    const _id = new ObjectId()
+    const now = new Date()
+
+    await boards().insertOne({
+      _id,
+      teamId: team,
+      title: 'Held by a Viewer',
+      html: '',
+      botId: null,
+      items: [],
+      visibility: 'team',
+      createdBy: VIEWER.toHexString(),
+      createdAt: now,
+      updatedAt: now,
+    })
+    const url = `${path}/${_id.toHexString()}`
+
+    await expect((await request('GET', url, undefined, VIEWER)).json()).resolves.toMatchObject({
+      visibility: 'team',
+      access: 'view',
+      canShare: false,
+      canDelete: false,
+    })
+    expect(await status('PATCH', url, { visibility: 'private' }, VIEWER)).toBe(403)
+    expect(await status('PATCH', url, { visibility: 'members', members: [] }, VIEWER)).toBe(403)
+    expect(await status('GET', url, undefined, EDITOR)).toBe(200)
+
+    const mine = await create(EDITOR)
+    const taken = await request('PATCH', `${path}/${mine.id}`, { visibility: 'private' }, EDITOR)
+
+    expect(taken.status).toBe(200)
+    await expect(taken.json()).resolves.toMatchObject({ visibility: 'private', canShare: true })
+  })
+
   test('a member of any role creates a private board; the team’s takes a write role', async () => {
     expect(await status('POST', path, { title: 'Denied', html: '' }, VIEWER)).toBe(403)
     const board = await create(VIEWER, { visibility: 'private' })

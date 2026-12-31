@@ -98,9 +98,9 @@ export function canDo(
 }
 
 /**
- * Choosing who sees a board, and which members, takes its holder. Sharing it
- * with the whole team also takes a team write role, since a team board is only
- * edited by those.
+ * Choosing who sees a board, and which members, takes its holder. A team board
+ * is only changed by a team write role, so sharing a board with the whole team,
+ * or changing who sees one that is the team's now, takes that role as well.
  */
 export function canShareBoard(
   board: BoardAccessFields,
@@ -108,7 +108,9 @@ export function canShareBoard(
   to: BoardVisibility,
   creatorInTeam: boolean,
 ): boolean {
-  return holdsBoard(board, viewer, creatorInTeam) && (to !== 'team' || writesTeam(viewer.role))
+  if (!holdsBoard(board, viewer, creatorInTeam)) return false
+
+  return (visibilityOf(board) !== 'team' && to !== 'team') || writesTeam(viewer.role)
 }
 
 /**

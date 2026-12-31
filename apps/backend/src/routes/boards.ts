@@ -142,7 +142,7 @@ boardsRoutes.post('/', zv('json', createSchema), async (c) => {
   // A new board is its creator's to share: the team's takes a team write role.
   const sharing = await sharingUpdate(
     teamId,
-    { createdBy: viewer.userId },
+    { createdBy: viewer.userId, visibility },
     viewer,
     { visibility, members },
     true,

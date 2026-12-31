@@ -114,7 +114,7 @@ bash "$SCRIPT" "$TEAM_ID" PATCH "/$BOARD_ID" "{\"visibility\":\"members\",\"memb
 bash "$SCRIPT" "$TEAM_ID" PATCH "/$BOARD_ID" '{"visibility":"team"}'
 ```
 
-- Every board carries `visibility`, `createdBy` (the holder, or null), `members`, your own `access` (`view` or `edit`) and `canShare`. Change sharing only when `canShare` is true: that takes the holder, and sharing with the whole team also takes an editor or administrator role.
+- Every board carries `visibility`, `createdBy` (the holder, or null), `members`, your own `access` (`view` or `edit`) and `canShare`. Change sharing only when `canShare` is true: that takes the holder, and sharing with the whole team, or changing who sees a board that is the team's now, also takes an editor or administrator role.
 - Any member can create a `private` or `members` board. A `team` board takes an editor or administrator role.
 - `members` is the whole list, so send every member to keep. Each must be a current team member other than you. Sending `members` with another visibility returns HTTP 400 with `board_members_invalid`.
 - On a `private` or `members` board the holder can change the page and items whatever their team role. An `edit` member can too when they are an Editor or Administrator; the grant does not lift a Viewer above reading. Only the holder can delete it.
