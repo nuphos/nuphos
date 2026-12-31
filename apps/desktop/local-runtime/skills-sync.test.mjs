@@ -677,3 +677,61 @@ test('after a failed refresh one prompt goes ahead on the synced skills, and the
   assert.deepEqual(readdirSync(personal), [])
   delete globalThis.nuphosRefreshSkills
 })
+
+for (const answer of ['changed', 'unchanged']) {
+  test(`an after-turn sync answered late (${answer}) does not touch what the next prompt installed`, async (t) => {
+    const workspace = mkdtempSync(join(tmpdir(), 'skills-'))
+    const sessionHome = mkdtempSync(join(tmpdir(), 'home-'))
+    const credentialsDir = mkdtempSync(join(tmpdir(), 'credentials-'))
+    const credential = (member) =>
+      writeFileSync(join(credentialsDir, 'NUPHOS_RUNTIME_SKILLS_TOKEN'), `v1.${member}.sig`)
+    const personalClaude = join(sessionHome, 'personal-skills', '.claude')
+    const older = []
+    const oldStopped = []
+    let version = 1
+    let delay = 0
+
+    t.mock.method(globalThis, 'fetch', (url, init) => {
+      if (!String(url).includes('scope=personal'))
+        return Promise.resolve(bundle('team', [file('deploy/SKILL.md', '#')]))
+      const member = init.headers.authorization.split('.')[1]
+      const revision = `${member}-${version}`
+      const response =
+        init.headers['if-none-match'] === `"${revision}"`
+          ? new Response(null, { status: 304 })
+          : new Response(
+              JSON.stringify({
+                scope: 'personal',
+                revision,
+                files: [file(`${revision}/SKILL.md`, '#')],
+              }),
+            )
+
+      if (member === 'bob') oldStopped.push(older.every((signal) => signal.aborted))
+      if (!delay) return Promise.resolve(response)
+      older.push(init.signal)
+
+      // Answers even if it was aborted, the worst a transport could do.
+      return new Promise((resolve) => setTimeout(() => resolve(response), delay))
+    })
+    const open = () =>
+      nuphosLocalSyncSkills(structuredClone(params), { workspace, sessionHome, credentialsDir })
+
+    credential('alice')
+    await open()
+    if (answer === 'changed') version = 2
+    delay = 500
+    const afterTurn = globalThis.nuphosRefreshSkills(undefined, { sessionId: 's1' }, true)
+
+    while (!older.length) await new Promise((resolve) => setTimeout(resolve, 10))
+    delay = 0
+    credential('bob')
+    await globalThis.nuphosRefreshSkills()
+    await afterTurn
+
+    assert.deepEqual(oldStopped, [true])
+    assert.deepEqual(readdirSync(join(personalClaude, 'skills')), [`bob-${version}`])
+    assert.equal(readFileSync(join(personalClaude, '.skills-holder'), 'utf8'), 'bob')
+    delete globalThis.nuphosRefreshSkills
+  })
+}
