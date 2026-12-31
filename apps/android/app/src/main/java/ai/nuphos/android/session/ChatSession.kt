@@ -60,6 +60,9 @@ class ChatSession(
     private val kept: LaunchChats? = null,
     private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
     private val writeTranscript: suspend (String, String, String, String, List<ChatMessage>, Int?) -> String? = AgentChatApi::putTranscript,
+    /** The same read, reaching back over the given number of messages. */
+    private val readBack: suspend (String, String, String, Int) -> AgentConversationDetail =
+        { token, team, id, tail -> NuphosApi.conversationDetail(token, team, id, tail) },
 ) {
     private val localSenders = ai.nuphos.android.model.LocalMessageSenders()
     private var localSenderKey: String? = null
@@ -444,7 +447,65 @@ class ChatSession(
     /** Not read yet in this launch: opening the chat reads it, even one already showing a kept read. */
     val needsLoad get() = !loaded || fromDevice
 
-    suspend fun load() {
+    /** How far back a jump had to read, so later reads keep what it found; null for the usual read. */
+    private var tail: Int? = null
+    private suspend fun readTranscriptDetail(): AgentConversationDetail =
+        tail?.let { readBack(token, teamId, sessionId, it) } ?: readDetail(token, teamId, sessionId)
+
+    /** [detail] itself, or a longer read of the same conversation that has the message, when [detail] starts after it. */
+    private suspend fun reachingBack(detail: AgentConversationDetail, messageId: String): AgentConversationDetail {
+        if (detail.messages.has(messageId)) return detail
+        var first = detail.messagesFirstIndex ?: 0
+        for (size in BACK) {
+            if (first == 0) return detail
+            val older = try {
+                readBack(token, teamId, sessionId, size)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return detail
+            }
+            if (older.messages.has(messageId)) {
+                tail = size
+                return older
+            }
+            first = older.messagesFirstIndex ?: 0
+        }
+        return detail
+    }
+
+    /** Whether the transcript as read has this message, sent on its own or into a running turn. */
+    fun has(messageId: String) = messages.has(messageId)
+
+    private fun List<ChatMessage>.has(messageId: String) = any { message ->
+        message.id == messageId || message.parts.any {
+            it is ChatPart.Data && it.name == "steering" && it.data["id"]?.stringValue == messageId
+        }
+    }
+
+    /**
+     * Reads further back for a message not in the transcript as read. Only between turns: a running
+     * turn holds its place in the list. One that is gone or cannot be read leaves the transcript as it was.
+     */
+    suspend fun loadBack(messageId: String) {
+        if (!hasAiAccess || needsLoad || loadError != null || !idle || movingAgent || has(messageId) || baseIndex == 0) return
+        val generation = transportGeneration
+        val short = try { readTranscriptDetail() } catch (e: CancellationException) { throw e } catch (_: Exception) { return }
+        val detail = reachingBack(short, messageId)
+        if (detail === short || generation != transportGeneration || !hasAiAccess || !idle || movingAgent) return
+        val first = detail.messagesFirstIndex ?: 0
+        // Messages here the server has not stored yet stay.
+        if (!isNative && first + detail.messages.size < baseIndex + messages.size) return
+        // A poll already reading the shorter transcript must not put it back.
+        transportGeneration += 1
+        adoptMessages(detail.messages, first)
+        recordReadTranscript(detail)
+        lastSyncedSignature = signature()
+        keep(detail)
+    }
+
+    /** With [reaching], reads far enough back to have that message, if it is still there. */
+    suspend fun load(reaching: String? = null) {
         if (!hasAiAccess) return
         recallRows = emptySet()
         readTranscript = null
@@ -453,7 +514,8 @@ class ChatSession(
         try {
             val observedAt = RuntimeObservation.now()
             val watchReadRevision = watchRevision
-            val detail = readDetail(token, teamId, sessionId)
+            val read = readTranscriptDetail()
+            val detail = if (reaching == null) read else reachingBack(read, reaching)
             if (!hasAiAccess || detailGeneration != detailLoadGeneration) return
             fromDevice = false
             keep(detail)
@@ -1484,7 +1546,7 @@ class ChatSession(
         val generation = transportGeneration
         val observedAt = RuntimeObservation.now()
         val watchReadRevision = watchRevision
-        val detail = runCatching { readDetail(token, teamId, sessionId) }.getOrNull()
+        val detail = runCatching { readTranscriptDetail() }.getOrNull()
         if (generation != transportGeneration || movingAgent || !hasAiAccess) return
         if (detail == null) { recallRows = emptySet(); return }
         refreshMetadata(detail, observedAt, watchReadRevision)
@@ -1517,7 +1579,7 @@ class ChatSession(
                 val generation = transportGeneration
                 val observedAt = RuntimeObservation.now()
                 val watchReadRevision = watchRevision
-                val detail = runCatching { readDetail(token, teamId, sessionId) }.getOrNull()
+                val detail = runCatching { readTranscriptDetail() }.getOrNull()
                 if (generation != transportGeneration || movingAgent || !hasAiAccess) continue
                 if (detail == null) { recallRows = emptySet(); continue }
                 refreshMetadata(detail, observedAt, watchReadRevision)
@@ -1700,7 +1762,7 @@ class ChatSession(
                             (!isNative && pendingSubmission == null && conflict is AgentChatApi.Conflict.StreamNotResumable)) -> {
                         usedFreshFallback = true
                         if (conflict is AgentChatApi.Conflict.StreamNotResumable) {
-                            val detail = runCatching { readDetail(token, teamId, sessionId) }.getOrNull()
+                            val detail = runCatching { readTranscriptDetail() }.getOrNull()
                                 ?: return TurnResult.Failed(conflict.message ?: conflict.toString())
                             val sent = messages.lastOrNull { it.role == ChatMessage.Role.User }?.id
                             when (val next = StreamGone.decide(detail.messages, detail.activeRun?.streamId, sent)) {
@@ -1737,7 +1799,7 @@ class ChatSession(
                     }
                     // Messages here the server never stored: take the server's transcript.
                     code == "invalid_message_batch" && !accepted -> {
-                        runCatching { readDetail(token, teamId, sessionId) }.getOrNull()?.let { adoptMessages(it.messages, it.messagesFirstIndex ?: 0) }
+                        runCatching { readTranscriptDetail() }.getOrNull()?.let { adoptMessages(it.messages, it.messagesFirstIndex ?: 0) }
                         return TurnResult.Failed(Words(R.string.convtext_task_reloaded), definiteRejection = true)
                     }
                     conflict is AgentChatApi.Conflict.Other && reconnects == 0 && err.code in GATEWAY && gatewayRetries < 3 -> {
@@ -2091,6 +2153,8 @@ class ChatSession(
         private const val STORED_WITHIN_MS = 30_000L
         /** How many pages of 100 messages to read behind the last 100 while looking for an unclear message. */
         private const val OLDER_PAGES = 10
+        /** How far back a jump reads, in turn; the server gives no more than the last in one read. */
+        private val BACK = listOf(300, 1_000)
         private val GATEWAY = setOf(502, 503, 504, 520, 521, 522, 523, 524)
         private val CLIENT_CAPABILITIES = mapOf("localTools" to false, "serverQueue" to true, "secretCard" to true)
 

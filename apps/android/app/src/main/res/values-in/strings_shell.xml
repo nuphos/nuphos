@@ -161,6 +161,10 @@
     <string name="shell_desktop_type_on">Ketik di desktop</string>
     <string name="shell_inbox_snoozed">Ditunda</string>
     <string name="shell_inbox_unsnooze">Batalkan tunda</string>
+    <string name="shell_inbox_mentions">Menyebut Anda</string>
+    <string name="shell_inbox_mention_someone">Seseorang</string>
+    <string name="shell_inbox_mention_in">di %1$s</string>
+    <string name="shell_inbox_mentions_more">Tampilkan %1$d lagi</string>
     <string name="desktop_fit_window">Paskan ke jendela depan</string>
     <string name="desktop_show_whole">Tampilkan seluruh Desktop</string>
     <string name="shell_use_passkey">Gunakan kunci sandi</string>
