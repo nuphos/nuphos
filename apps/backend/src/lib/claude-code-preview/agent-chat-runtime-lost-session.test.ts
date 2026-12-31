@@ -6,6 +6,7 @@ import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-s
 
 import { registry, sessionsByConversation } from './agent-chat-registry'
 import { runClaudeCodePreviewPrompt } from './agent-chat-runtime'
+import { FIXED_REASON } from './forgotten-failure'
 import { OpenAbRpcError } from './openab-acp-errors'
 
 import type { TeamPreviewClient } from './team-openab-runtime'
@@ -112,7 +113,7 @@ test.each([
   promptError = error
 
   await expect(run()).rejects.toBe(error)
-  expect(forgotten).toEqual(['conversation', 'team', 'session', { model: 'opus' }])
+  expect(forgotten).toEqual(['conversation', 'team', 'session', { model: 'opus' }, FIXED_REASON])
 })
 
 test.each([

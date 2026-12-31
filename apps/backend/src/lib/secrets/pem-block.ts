@@ -1,6 +1,10 @@
+import { MAX_PEM_CHARS } from './arriving-pem.ts'
+
 /**
  * A whole private key block; PGP's label ends in `BLOCK`. The body stops at the next BEGIN line and
- * is capped well above an 8192-bit RSA key, so many unclosed BEGIN lines stay cheap.
+ * has a limit, so many unclosed BEGIN lines stay cheap.
  */
-export const PEM_BLOCK =
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----(?:[^-]|-(?!----BEGIN )){0,16384}?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/dg
+export const PEM_BLOCK = new RegExp(
+  String.raw`-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----(?:[^-]|-(?!----BEGIN )){0,${MAX_PEM_CHARS}}?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`,
+  'dg',
+)

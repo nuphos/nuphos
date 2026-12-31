@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
+import { agentConversations } from '@/lib/agent/db/shared'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
@@ -162,6 +163,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     )
     expect((await teams().findOne({ _id: TEAM }))?.encryption).toBeUndefined()
     offered(true)
+    const teamIds = [TEAM.toHexString(), new ObjectId().toHexString()]
+
+    await agentConversations().insertMany(
+      teamIds.map((teamId) => ({ sessionId: teamId, teamId, forgottenFailure: 'boom' }) as never),
+    )
     const files = [await storeFile(TEAM), await storeFile(TEAM)]
     const elsewhere = await storeFile(new ObjectId())
     const response = await enable(ADMIN)
@@ -181,6 +187,17 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
       channelBridges: false,
       plaintextTurns: false,
     })
+
+    // Its stored turn reasons are cleared, and another team's are not.
+    const kept = await agentConversations()
+      .find({ sessionId: { $in: teamIds } })
+      .sort({ sessionId: 1 })
+      .toArray()
+
+    expect(kept.filter((row) => row.forgottenFailure).map((row) => row.teamId)).toEqual([
+      teamIds[1]!,
+    ])
+    await agentConversations().deleteMany({ sessionId: { $in: teamIds } })
 
     // The files it had stored are gone, and another team's are not.
     const left = { $in: [...files, elsewhere] }

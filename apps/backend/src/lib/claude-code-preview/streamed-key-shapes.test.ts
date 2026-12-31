@@ -200,6 +200,18 @@ test('a private key block is replaced however short its lines are', () => {
     }
 })
 
+test.each([17_000, 60_000])('a private key block of %i characters is replaced', (length) => {
+  const lines = `${body(64)}\n`.repeat(Math.ceil(length / 65))
+  const block = pgp(`\n${lines}=${body(4)}`)
+
+  for (const text of [block, block.replaceAll('\n', '\\n')])
+    for (const size of [90, 1000]) {
+      const pieces = `use ${text} done`.match(new RegExp(`[^]{1,${size}}`, 'g')) ?? []
+
+      expect(streamed(pieces)).toBe('use [REDACTED:pem-private-key] done')
+    }
+})
+
 test('an unfinished key shape is shown when the turn ends', () => {
   expect(streamed(['the prefix is ', 'sk-', 'proj'])).toBe('the prefix is sk-proj')
   expect(streamed(['-----BEGIN PRIVATE KEY-----\n', body(64)])).toBe(
@@ -217,11 +229,11 @@ test('a run far longer than any key is not waited for', () => {
 })
 
 test('invisible characters count towards how much text is waited for', () => {
-  const hidden = '\u200B'.repeat(500)
+  const hidden = '\u200B'.repeat(1000)
 
   for (const [opening, most] of [
     ['sk-', 8192],
-    ['-----BEGIN PRIVATE KEY-----', 16_384],
+    ['-----BEGIN PRIVATE KEY-----', 65_536],
   ] as const) {
     const live = stream()
     let sent = opening

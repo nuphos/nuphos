@@ -15,6 +15,12 @@ export function refuseOpening(log) {
 }
 
 export function refuse(text, outOfUsage, turn) {
+  // #9467: the agent no longer holds the session, ACP's "resource not found", while the flag
+  // stands, so the wake's retries on new sessions fail too.
+  const forgotten = `${process.env.E2E_ACP_LOG}.session-forgotten`
+
+  if (text.includes('E2E_SESSION_FORGOTTEN') && existsSync(forgotten))
+    throw Object.assign(new Error('Resource not found: e2e-session'), { code: -32002 })
   // A session limit after the answer began, as Claude Code's adapter ends such a turn.
   if (text.includes('E2E_SESSION_LIMIT') && process.env.E2E_AGENT !== 'second') {
     const update = {

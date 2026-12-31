@@ -26,15 +26,20 @@ const EMAIL_IN_FRAME =
 
 // Encoded `\n`, `\r`, `\t` and color codes end in a letter that hides where a word starts.
 const AFTER_ESCAPE = String.raw`(?<=\\[nrt]|\[[\d;]{0,16}m)`
+// Not `\b`, which would also read `_` as part of the word, as in `KEY_sk-...`.
 const atStart = (rule: RegExp) =>
-  new RegExp(String.raw`(?:\b|${AFTER_ESCAPE})${rule.source}`, rule.flags)
+  new RegExp(String.raw`(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})${rule.source}`, rule.flags)
 
 const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,65536}/g
 const CONNECTION_CREDENTIALS = atStart(
   /([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi,
 )
 // Any number of backslashes may precede a quote, as in JSON encoded again.
-const SECRET_FIELD_PREFIX = atStart(/([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)/gi)
+// `\b` here, not `atStart`: in `_x-token` a name starting at `x` would hide the field `token`.
+const SECRET_FIELD_PREFIX = new RegExp(
+  String.raw`(?:\b|${AFTER_ESCAPE})([a-z][a-z0-9_-]{0,63})((?:\\*["'])?\s*[:=]\s*)`,
+  'gi',
+)
 const OPENING_QUOTE = /\\*["']/y
 const SECRET_FIELDS = new Set([
   'access_token',
