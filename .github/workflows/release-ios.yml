@@ -221,7 +221,7 @@ jobs:
 
       # codesign refuses an entitlement the profile does not grant, so a
       # profile issued before Push Notifications was enabled ships without push.
-      - name: Match push entitlement to the profile
+      - name: Match push and CarPlay entitlements to the profile
         working-directory: apps/ios
         run: |
           set -euo pipefail
@@ -231,6 +231,10 @@ jobs:
             echo "::warning::The App Store profile lacks aps-environment; this build ships without push notifications."
             /usr/libexec/PlistBuddy -c 'Delete :aps-environment' nuphos-ios/nuphos-ios.entitlements
           fi
+
+          # CarPlay voice is a separate, Apple-managed capability. An older
+          # or messaging-only profile must keep the regular phone launch path.
+          python3 scripts/configure-carplay.py "$PROFILE_PLIST"
 
       # The build number is the UTC minute of this run. Build numbers must keep
       # increasing across every upload of the app, including those made before
@@ -330,6 +334,10 @@ jobs:
           set -euo pipefail
           EXTRA=()
           if [[ -n "$RUNTIME_XCCONFIG" ]]; then EXTRA=(-xcconfig "$RUNTIME_XCCONFIG"); fi
+          # Xcode's generated scene manifest would overwrite the approved car scene.
+          if /usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest:UISceneConfigurations:CPTemplateApplicationSceneSessionRoleApplication' nuphos-ios/Info.plist >/dev/null 2>&1; then
+            EXTRA+=(NUPHOS_GENERATE_SCENE_MANIFEST=NO)
+          fi
           xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/nuphos.xcarchive" \
@@ -337,6 +345,10 @@ jobs:
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive | tail -40
+
+          APP="$RUNNER_TEMP/nuphos.xcarchive/Products/Applications/nuphos-ios.app"
+          codesign -d --entitlements - "$APP" > "$RUNNER_TEMP/app-entitlements.plist"
+          python3 scripts/configure-carplay.py "$RUNNER_TEMP/profile.plist" "$APP/Info.plist" "$RUNNER_TEMP/app-entitlements.plist"
 
           if grep -q 'ai.nuphos.ios.watchkitapp' nuphos-ios.xcodeproj/project.pbxproj; then
             python3 WatchDevelopment/verify-bundle.py "$RUNNER_TEMP/nuphos.xcarchive/Products/Applications/nuphos-ios.app"
