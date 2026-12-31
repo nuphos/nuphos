@@ -13,7 +13,8 @@ struct CustomEndpointView: View {
     let onRemoved: () -> Void
 
     @State private var draft: CustomEndpoint.Draft
-    @State private var loading = true
+    /// What is saved is known, so the form can show it.
+    @State private var loaded = false
     @State private var busy = false
     @State private var testing = false
     @State private var check: CustomEndpoint.Check?
@@ -48,15 +49,17 @@ struct CustomEndpointView: View {
                 .padding(.vertical, 8)
                 .listRowBackground(Color.clear)
             }
-            if loading {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else {
+            if loaded {
                 Group {
                     fields
                     test
                     if draft.saved != nil { removal }
                 }
                 .disabled(busy)
+            } else if error == nil {
+                Section { HStack { Spacer(); ProgressView(); Spacer() } }
+            } else {
+                Section { Button("Try Again") { Task { await load() } }.frame(maxWidth: .infinity) }
             }
             if let error {
                 Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }.id("error")
@@ -76,7 +79,7 @@ struct CustomEndpointView: View {
                 } else {
                     Button(check?.reached == false ? "Save Anyway" : "Save") { save() }
                         .glassProminentButton()
-                        .disabled(loading || busy || !draft.complete)
+                        .disabled(!loaded || busy || !draft.complete)
                 }
             }
         }
@@ -143,7 +146,7 @@ struct CustomEndpointView: View {
         } header: {
             Text("API key")
         } footer: {
-            if draft.keyOptional { Text("Optional for a gateway on that computer.") }
+            if runtime.provider == .opencode, !draft.azure { Text("Optional for a gateway on that computer.") }
         }
         Section {
             TextField("", text: $draft.models, prompt: Text(verbatim: ""), axis: .vertical)
@@ -180,7 +183,7 @@ struct CustomEndpointView: View {
             .disabled(!draft.complete)
             if let check { result(check).id("check") }
         } footer: {
-            Text("The key is kept in \(computer)’s secure credential store for this runtime only and never shown again. Usage and quota show as unknown.")
+            Text("The key is kept on \(computer) for this runtime only and never shown again. Usage and quota show as unknown.")
         }
     }
 
@@ -246,14 +249,15 @@ struct CustomEndpointView: View {
     // MARK: - Actions
 
     private func load() async {
-        guard loading, let token = auth.token else { return }
+        guard !loaded, let token = auth.token else { return }
+        error = nil
         do {
             let envelope: CustomEndpoint.SavedEnvelope = try await WorkspaceAPI.request(
                 path, query: [URLQueryItem(name: "teamId", value: team.id)], token: token)
             draft = .init(provider: runtime.provider, saved: envelope.provider)
-        } catch is CancellationError { return }
-        catch { self.error = error.localizedDescription }
-        loading = false
+            loaded = true
+        } catch is CancellationError {
+        } catch { self.error = error.localizedDescription }
     }
 
     private func perform(_ work: @escaping (String) async throws -> Void) {

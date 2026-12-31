@@ -24,9 +24,10 @@ struct CustomACP {
     }
 
     private var trimmedCommand: String { command.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var commandProblem: Bool { !trimmedCommand.isEmpty && !trimmedCommand.hasPrefix("/") }
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     var envProblem: Bool { env.contains { !$0.isEmpty && !$0.isValid } }
-    var complete: Bool { !trimmedCommand.isEmpty && !commandProblem && !envProblem }
+    /// Whether the command is a full path is the computer's to say: one on Windows starts with a drive.
+    var complete: Bool { !trimmedCommand.isEmpty && trimmedName.count <= 100 && !envProblem }
 
     /// Takes `NAME=value` lines typed or pasted as a name apart, so each value lands in a hidden field.
     /// Answers the row to type in next.
@@ -54,8 +55,7 @@ struct CustomACP {
                 .filter { !$0.allSatisfy(\.isWhitespace) }.map(JSONValue.string)),
             "env": .object(Dictionary(env.filter { !$0.isEmpty }.map { ($0.trimmedName, .string($0.value)) }) { $1 }),
         ]
-        let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !label.isEmpty { body["label"] = .string(label) }
+        if !trimmedName.isEmpty { body["label"] = .string(trimmedName) }
         return .object(body)
     }
 }

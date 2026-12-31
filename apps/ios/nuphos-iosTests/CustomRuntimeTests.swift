@@ -67,11 +67,15 @@ struct CustomRuntimeTests {
         #expect(back.azure && back.resource == "acme-openai" && back.keepsKey && back.complete)
     }
 
-    @Test func openCodeNeedsAModelButNoKey() {
+    @Test func openCodeNeedsAModelButNoKeyOnThatComputer() {
         var draft = CustomEndpoint.Draft(provider: .opencode)
         draft.baseURL = "http://localhost:11434/v1"
         #expect(!draft.complete)
         draft.models = "local-model"
+        #expect(draft.complete)
+        draft.baseURL = "https://gateway.example.com/v1"
+        #expect(!draft.complete)
+        draft.apiKey = "key-example"
         #expect(draft.complete)
     }
 
@@ -96,8 +100,9 @@ struct CustomRuntimeTests {
 
     @Test func customACPSendsWhatWasTyped() {
         var draft = CustomACP()
-        draft.command = "my-agent"
-        #expect(draft.commandProblem && !draft.complete)
+        #expect(!draft.complete)
+        draft.command = "C:\\Tools\\my-agent.exe"
+        #expect(draft.complete, "A computer on Windows has no path that starts with /")
         draft.command = " /usr/local/bin/my-agent "
         #expect(draft.complete)
         draft.arguments = "--acp\n\n--name=two words"
@@ -110,6 +115,9 @@ struct CustomRuntimeTests {
             "args": .array([.string("--acp"), .string("--name=two words")]),
             "env": .object(["MY_AGENT_KEY": .string(" spaced = value ")]),
         ]))
+        draft.name = String(repeating: "a", count: 101)
+        #expect(!draft.complete, "The computer takes a name of up to 100 characters")
+        draft.name = ""
         draft.env[0].name = "1KEY"
         #expect(draft.envProblem && !draft.complete)
     }

@@ -106,6 +106,23 @@ final class CustomRuntimeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["custom-endpoint"].waitForExistence(timeout: 15))
     }
 
+    /// A form that shows nothing saved would say so of a computer that did not answer.
+    func testAnEndpointThatCannotBeReadIsAskedForAgain() throws {
+        let path = "GET /agent/devices/mac-studio/agents/inst-3/custom-provider"
+        responses[path] = ["status": 409, "body": ["error": ["code": "custom_provider_unavailable", "message": "Studio Mac did not answer."]]]
+        let app = try open("OpenCode")
+        app.buttons["custom-endpoint"].tap()
+        XCTAssertTrue(app.staticTexts["Studio Mac did not answer."].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.textFields["Base URL"].exists, "The form looks as if nothing were saved")
+        attach(app, "opencode-endpoint-unread")
+        responses[path] = ["status": 200, "body": ["provider": [
+            "baseUrl": "https://gateway.example.com/v1", "models": ["model-a"], "hasKey": true]]]
+        try write()
+        app.buttons["Try Again"].tap()
+        XCTAssertTrue(app.staticTexts["•••• saved"].waitForExistence(timeout: 15), "What is saved does not show")
+        XCTAssertFalse(app.staticTexts["Studio Mac did not answer."].exists)
+    }
+
     /// An older computer names neither, so nothing that would fail is offered.
     func testAnOlderComputerOffersNeither() throws {
         setDevice([:])

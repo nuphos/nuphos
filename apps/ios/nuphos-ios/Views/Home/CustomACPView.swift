@@ -6,6 +6,7 @@ import SwiftUI
 struct CustomACPView: View {
     @Environment(AuthSession.self) private var auth
     @Environment(AgentStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
     let team: Team
     let device: AgentDevice
     /// Called once the runtime is there; it needs no sign-in.
@@ -32,12 +33,8 @@ struct CustomACPView: View {
                 Section("Name") {
                     TextField("Runtime name", text: $draft.name).autocorrectionDisabled()
                 }
-                Section {
+                Section("Command (absolute path)") {
                     TextField("", text: $draft.command, prompt: Text(verbatim: "/usr/local/bin/my-agent")).code("Command")
-                } header: {
-                    Text("Command (absolute path)")
-                } footer: {
-                    if draft.commandProblem { Text("Enter the full path, starting with /.").foregroundStyle(.red) }
                 }
                 Section("Arguments (one per line)") {
                     TextField("", text: $draft.arguments, prompt: Text(verbatim: "--acp"), axis: .vertical)
@@ -46,10 +43,16 @@ struct CustomACPView: View {
                 }
                 Section {
                     ForEach($draft.env) { $variable in
-                        HStack(spacing: 4) {
+                        // Side by side, large text leaves a name only a few letters to a line.
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                            : AnyLayout(HStackLayout(spacing: 4))
+                        layout {
                             // Vertical so that several pasted lines arrive as lines, and settle into a row each.
                             TextField("", text: $variable.name, prompt: Text(verbatim: "NAME"), axis: .vertical).code("Name")
-                            Text(verbatim: "=").font(.system(.callout, design: .monospaced)).foregroundStyle(Theme.muted)
+                            if !typeSize.isAccessibilitySize {
+                                Text(verbatim: "=").font(.system(.callout, design: .monospaced)).foregroundStyle(Theme.muted)
+                            }
                             SecureField("", text: $variable.value, prompt: Text("value"))
                                 .code("Value")
                                 .focused($typingValue, equals: variable.id)

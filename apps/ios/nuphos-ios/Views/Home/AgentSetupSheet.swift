@@ -53,8 +53,8 @@ struct AgentSetupView: View {
     @State private var usingKey = false
     /// The attempt the key went to; a new attempt takes another key.
     @State private var keyAttempt: String?
-    /// The vendor turned the last key down; empty when it gave no reason.
-    @State private var keyRejected: String?
+    /// The last key did not sign the runtime in. The reason sent is about the account's code, so it is not shown.
+    @State private var keyRejected = false
     @State private var settingEndpoint = false
 
     init(
@@ -87,7 +87,7 @@ struct AgentSetupView: View {
     private var needsCode: Bool { login?.needsAnswer == true && login?.step?.kind != "choose" }
     /// An account sign-in that waits, or restarts after a rejected key, whose CLI takes a key in its place.
     private var keySignIn: APIKeySignIn? {
-        guard let login, login.pending || keyRejected != nil, login.step == nil else { return nil }
+        guard let login, login.pending || (keyRejected && busy), login.step == nil else { return nil }
         return .of(runtime.provider)
     }
     private var keySent: Bool { login != nil && login?.attemptId == keyAttempt }
@@ -219,6 +219,8 @@ struct AgentSetupView: View {
             starting?.cancel()
             recheck?.cancel()
         }
+        // The runtime may take the key after all, once this page stopped expecting it.
+        .onChange(of: connected) { if connected { error = nil } }
         .task(id: login?.attemptId) {
             guard let token = auth.token, login?.pending == true else { return }
             while !Task.isCancelled, login?.pending == true {
@@ -227,7 +229,7 @@ struct AgentSetupView: View {
                     let value: WorkspaceAPI.Login = try await WorkspaceAPI.request(path(runtime) + "/login", token: token)
                     guard !Task.isCancelled else { return }
                     login = value
-                    if !value.pending { keySent && !connected ? askForAnotherKey(value) : recheckSignIn() }
+                    if !value.pending { keySent && !connected ? askForAnotherKey() : recheckSignIn() }
                 } catch is CancellationError { return }
                 catch {}
             }
@@ -338,16 +340,19 @@ struct AgentSetupView: View {
                 Text("\(runtime.label) is signed out first, and its conversations wait until you finish signing in.")
             }
         } else if !connected {
-            Section {
-                Button { startLogin(runtime) } label: {
-                    Text(login == nil ? "Sign In" : "Try Again").frame(maxWidth: .infinity)
-                }
+            startButton(login == nil ? "Sign In" : "Try Again")
+        }
+    }
+
+    /// Starts an attempt, in place of the one under way if there is one.
+    private func startButton(_ title: LocalizedStringKey) -> some View {
+        Section {
+            Button { startLogin(currentRuntime) } label: { Text(title).frame(maxWidth: .infinity) }
                 .prominentButton()
                 .controlSize(.large)
                 .disabled(busy)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
-            }
         }
     }
 
@@ -355,7 +360,11 @@ struct AgentSetupView: View {
     @ViewBuilder
     private func keySections(_ key: APIKeySignIn) -> some View {
         if keySent {
-            if error == nil { Section { HStack { Spacer(); ProgressView("Verifying your sign-in…"); Spacer() } } }
+            if error == nil {
+                Section { HStack { Spacer(); ProgressView("Verifying your sign-in…"); Spacer() } }
+            } else {
+                startButton("Try Again")
+            }
         } else {
             Section {
                 HStack {
@@ -376,9 +385,8 @@ struct AgentSetupView: View {
                 Text("\(key.vendor) API key")
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    if let keyRejected {
+                    if keyRejected {
                         Text("\(key.vendor) didn't accept this key. It may be revoked.").foregroundStyle(.red)
-                        if !keyRejected.isEmpty { Text(keyRejected).foregroundStyle(.red).textSelection(.enabled) }
                     }
                     Text("The key is saved only on the runtime. Nuphos relays it encrypted and never shows it again.")
                 }
@@ -395,7 +403,7 @@ struct AgentSetupView: View {
     /// Switches between the account and the API key. What was typed for one never shows in the other.
     private func otherWay(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Section {
-            Button(title) { code = ""; error = nil; keyRejected = nil; action() }
+            Button(title) { code = ""; error = nil; keyRejected = false; action() }
                 .font(.subheadline)
                 .frame(maxWidth: .infinity)
                 .disabled(busy)
@@ -576,15 +584,15 @@ struct AgentSetupView: View {
             do {
                 self.login = try await WorkspaceAPI.request(path(runtime) + "/login/code", token: token, method: "POST", body: .object(["attemptId": .string(login.attemptId), "code": .string(trimmedCode)]))
                 code = ""
-                if isKey { usingKey = true; keyAttempt = login.attemptId; keyRejected = nil }
+                if isKey { usingKey = true; keyAttempt = login.attemptId; keyRejected = false }
             } catch { self.error = error.localizedDescription }
         }
     }
 
     /// The attempt ended with its key, so another one starts for the next key or the account.
-    private func askForAnotherKey(_ ended: WorkspaceAPI.Login) {
+    private func askForAnotherKey() {
         keyAttempt = nil
-        keyRejected = ended.error ?? ""
+        keyRejected = true
         startLogin(currentRuntime)
     }
 

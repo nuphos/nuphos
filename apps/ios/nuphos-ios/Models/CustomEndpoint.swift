@@ -64,8 +64,10 @@ enum CustomEndpoint {
         }
         var modelIds: [String] { models.split(whereSeparator: \.isNewline).map { Self.trim(String($0)) }.filter { !$0.isEmpty } }
         var needsModels: Bool { azure || provider == .opencode }
-        /// OpenCode also takes a gateway that asks for no key.
-        var keyOptional: Bool { provider == .opencode && !azure }
+        /// OpenCode also takes a gateway on that computer that asks for no key.
+        var keyOptional: Bool {
+            provider == .opencode && !azure && Self.loopback.contains(URLComponents(string: address)?.host?.lowercased() ?? "")
+        }
         /// The saved key is only ever used at the address it was saved for.
         var keepsKey: Bool {
             guard !replacingKey, let saved, saved.hasKey == true else { return false }
@@ -103,13 +105,14 @@ enum CustomEndpoint {
 
         private static func trim(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+        private static let loopback: Set = ["localhost", "127.0.0.1", "[::1]", "::1"]
+
         /// Scheme, host and port of an address the computer accepts: https, or http to itself, with no sign-in in it.
         private static func origin(_ address: String) -> String? {
             guard let url = URLComponents(string: address), let host = url.host?.lowercased(), !host.isEmpty,
                   url.user == nil, url.password == nil else { return nil }
             let scheme = url.scheme?.lowercased()
-            let loopback = ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host)
-            guard scheme == "https" || (scheme == "http" && loopback) else { return nil }
+            guard scheme == "https" || (scheme == "http" && loopback.contains(host)) else { return nil }
             return "\(scheme!)://\(host):\(url.port ?? (scheme == "https" ? 443 : 80))"
         }
     }

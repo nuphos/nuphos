@@ -103,6 +103,37 @@ final class RuntimeAPIKeyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["WXYZ-5678"].waitForExistence(timeout: 10), "The account sign-in did not come back")
     }
 
+    /// The next attempt may not start, as when the computer went offline meanwhile.
+    func testAKeyTurnedDownOfflineCanBeTriedAgain() throws {
+        let app = try open("Claude Code")
+        app.buttons["Use an API key instead"].tap()
+        let key = app.secureTextFields["Anthropic API key"]
+        XCTAssertTrue(key.waitForExistence(timeout: 10))
+        let login = "POST /teams/\(teamId)/agent-runtimes/\(claudeId)/login"
+        let started = responses[login]
+        responses["\(login)/code"] = ["status": 200, "body": [
+            "attemptId": "attempt-1", "state": "awaiting_authorization", "codeSubmitted": true]]
+        responses[login] = ["status": 409, "body": ["error": ["code": "computer_offline", "message": "Studio Mac is offline."]]]
+        try write()
+        key.tap()
+        key.typeText(fakeClaudeKey)
+        app.navigationBars.buttons["Sign In"].tap()
+        try waitUntilSent("/login/code")
+        setLogin(claudeId, ["attemptId": "attempt-1", "state": "failed", "error": "Invalid API key."])
+        try write()
+        XCTAssertTrue(app.staticTexts["Studio Mac is offline."].waitForExistence(timeout: 20), "Why nothing starts is not said")
+        let again = app.buttons["Try Again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 5), "There is no way on")
+        attach(app, "claude-key-offline")
+        responses[login] = started
+        setLogin(claudeId, ["attemptId": "attempt-2", "state": "awaiting_authorization",
+                            "authorizationUrl": "https://claude.ai/oauth/authorize?code=true"])
+        try write()
+        again.tap()
+        XCTAssertTrue(key.waitForExistence(timeout: 20), "The key cannot be entered again")
+        XCTAssertFalse(app.staticTexts["Studio Mac is offline."].exists)
+    }
+
     func testAComputersRuntimeIsRenamed() throws {
         let app = try list()
         row(app, "Codex").tap()

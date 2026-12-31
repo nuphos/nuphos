@@ -28653,58 +28653,6 @@
         }
       }
     },
-    "Enter the full path, starting with /." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Introduce la ruta completa, que empieza por /."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saisissez le chemin complet, commençant par /."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masukkan path lengkap yang diawali dengan /."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "/ で始まるフルパスを入力してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "/로 시작하는 전체 경로를 입력하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ป้อนเส้นทางเต็มที่ขึ้นต้นด้วย /"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请输入以 / 开头的完整路径。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請輸入以 / 開頭的完整路徑。"
-          }
-        }
-      }
-    },
     "Enter the six-digit code." : {
       "localizations" : {
         "es" : {
@@ -64557,54 +64505,54 @@
         }
       }
     },
-    "The key is kept in %@’s secure credential store for this runtime only and never shown again. Usage and quota show as unknown." : {
+    "The key is kept on %@ for this runtime only and never shown again. Usage and quota show as unknown." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La clave se guarda en el almacén seguro de credenciales de %@ solo para este entorno de ejecución y no se vuelve a mostrar. El uso y la cuota se muestran como desconocidos."
+            "value" : "La clave se guarda en %@ solo para este entorno de ejecución y no se vuelve a mostrar. El uso y la cuota se muestran como desconocidos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La clé est conservée dans le magasin d’identifiants sécurisé de %@, pour cet environnement d’exécution uniquement, et n’est plus jamais affichée. L’utilisation et le quota apparaissent comme inconnus."
+            "value" : "La clé est conservée sur %@, pour cet environnement d’exécution uniquement, et n’est plus jamais affichée. L’utilisation et le quota apparaissent comme inconnus."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kunci disimpan di penyimpanan kredensial aman %@ hanya untuk runtime ini dan tidak akan ditampilkan lagi. Penggunaan dan kuota ditampilkan sebagai tidak diketahui."
+            "value" : "Kunci disimpan di %@ hanya untuk runtime ini dan tidak akan ditampilkan lagi. Penggunaan dan kuota ditampilkan sebagai tidak diketahui."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キーはこのランタイム専用として %@ の安全な認証情報ストアに保存され、再表示されません。使用量とクォータは不明と表示されます。"
+            "value" : "キーはこのランタイム専用として %@ に保存され、再表示されません。使用量とクォータは不明と表示されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "키는 이 런타임 전용으로 %@의 보안 자격 증명 저장소에 보관되며 다시 표시되지 않습니다. 사용량과 할당량은 알 수 없음으로 표시됩니다."
+            "value" : "키는 이 런타임 전용으로 %@에 보관되며 다시 표시되지 않습니다. 사용량과 할당량은 알 수 없음으로 표시됩니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "คีย์จะเก็บไว้ในที่เก็บข้อมูลรับรองที่ปลอดภัยของ %@ สำหรับรันไทม์นี้เท่านั้น และจะไม่แสดงอีก การใช้งานและโควตาจะแสดงเป็นไม่ทราบ"
+            "value" : "คีย์จะเก็บไว้ใน %@ สำหรับรันไทม์นี้เท่านั้น และจะไม่แสดงอีก การใช้งานและโควตาจะแสดงเป็นไม่ทราบ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "密钥仅为这个运行环境保存在 %@ 的安全凭据存储中，之后不会再显示。用量与额度会显示为未知。"
+            "value" : "密钥仅为这个运行环境保存在 %@，之后不会再显示。用量与额度会显示为未知。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "金鑰只為這個執行環境保存在 %@ 的安全憑證儲存區，之後不會再顯示。用量與額度會顯示為未知。"
+            "value" : "金鑰只為這個執行環境保存在 %@，之後不會再顯示。用量與額度會顯示為未知。"
           }
         }
       }
