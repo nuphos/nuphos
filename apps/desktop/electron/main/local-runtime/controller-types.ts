@@ -279,8 +279,10 @@ export async function stopAgentProcess(agent: Agent, changed: () => void): Promi
 
 /** Records a refreshed CLI probe, updating any stopped probe error; returns whether an owned agent should (re)launch. */
 export function applyProbedCli(agent: Agent, cli: AgentCliStatus, installHint?: string): boolean {
-  const moved =
-    (agent.cli?.installed ? agent.cli.path : undefined) !== (cli.installed ? cli.path : undefined)
+  // What an agent is started with: its CLI, and any provider it is given.
+  const startsWith = (of?: AgentCliStatus | null) =>
+    of?.installed ? `${of.path}\n${of.customProvider ?? ''}` : undefined
+  const moved = startsWith(agent.cli) !== startsWith(cli)
 
   agent.cli = cli
   if (installHint && !cli.installed && !agent.process) agent.error = cli.error ?? installHint

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { LocalRuntimeController } from './controller.ts'
+import { withHostProvider } from './host-provider.ts'
 import { writeOwnAgents } from './own-agents.ts'
 
 import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
@@ -592,6 +593,47 @@ test('a sign-in’s check does not wait for the usage read it starts', async () 
   assert.equal(checked, 'checked')
   assert.ok(reads.length > 0)
   for (const answer of reads) answer(undefined)
+  await controller.shutdown()
+})
+
+test('saving or removing a key restarts the running agent with what it uses now', async () => {
+  const claudeHome = home('claude-code')
+  const settings = path.join(claudeHome, 'settings.json')
+  const starts: string[] = []
+  const host = withHostProvider(
+    { ANTHROPIC_API_KEY: 'host-key' },
+    {
+      probeCli: (provider) =>
+        Promise.resolve({ installed: true, path: `/bin/${provider}`, loggedIn: false }),
+      prepareAgentHome: (provider, userDir) => path.join(userDir, `${provider}-home`),
+      createProcess: () => ({
+        start: (options) => {
+          starts.push(`${options.provider}:${options.secretEnv?.ANTHROPIC_API_KEY ?? 'own'}`)
+
+          return Promise.resolve({ port: 1, authKey: 'k', controlKey: 'c' })
+        },
+        stop: () => Promise.resolve(),
+        onExit: () => () => undefined,
+      }),
+    } as Partial<LocalRuntimeControllerDeps> as LocalRuntimeControllerDeps,
+    () => {},
+  )
+  const { controller } = harness({}, true, {}, { current: true }, host)
+
+  mkdirSync(claudeHome, { recursive: true })
+  await controller.setUser('alice')
+  assert.deepEqual([...starts].sort(), ['claude-code:host-key', 'codex:own'])
+
+  // A sign-in's commit after a key is saved, then the check after it is removed.
+  writeFileSync(settings, '{"env":{"ANTHROPIC_API_KEY":"own-key"}}')
+  await controller.refresh(false, ['claude-code'], true)
+  assert.deepEqual(starts.slice(2), ['claude-code:own'])
+  await controller.refresh(false)
+  assert.equal(starts.length, 3)
+
+  rmSync(settings)
+  await controller.refresh(false)
+  assert.deepEqual(starts.slice(3), ['claude-code:host-key'])
   await controller.shutdown()
 })
 
