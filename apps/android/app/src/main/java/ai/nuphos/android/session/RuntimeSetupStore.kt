@@ -46,6 +46,13 @@ class RuntimeSetupStore(
         loginAllowed(it) && it.id == selection.loginRuntimeId && it.provider == selection.loginProvider
     } == true
     private var opening = 0L
+    /** An API key, or [RUNTIME_SIGN_OUT], sent once the runtime waits for an answer. Memory only. */
+    private var queued by mutableStateOf<String?>(null)
+    val answerQueued get() = queued != null
+    /** From Remove key until the runtime has signed out, or could not. */
+    var removingKey by mutableStateOf(false)
+        private set
+    private var accountNext = false
     fun detail(runtimeId: String): RuntimeDetailStore? = (api as? RuntimeManagementTransport)?.let {
         val ownerOpening = opening
         RuntimeDetailStore(it, api, scope, { active && opening == ownerOpening && state.catalogLoaded && isSourceCurrent() }, { canAdminister }, selection, runtimeId, expired)
@@ -55,7 +62,7 @@ class RuntimeSetupStore(
     val canSignIn get() = isSourceCurrent() && signInRuntime?.let { it.status == "active" && !it.deleting && loginAllowed(it) } == true
     fun open() { opening++; active = true; refresh() }
     fun close() {
-        active = false; generation++; job?.cancel(); poll?.cancel(); job = null; poll = null
+        active = false; dropAnswer(); generation++; job?.cancel(); poll?.cancel(); job = null; poll = null
         state = state.copy(busy = false, catalogLoaded = false, attempt = null, loginReconciled = false, waking = false)
     }
     fun setForeground(resumed: Boolean) {
@@ -75,7 +82,7 @@ class RuntimeSetupStore(
                 if (e is CancellationException) throw e
                 if (current(ticket)) fail(e)
             } finally {
-                if (current(ticket)) { state = state.copy(busy = false); schedulePoll() }
+                if (current(ticket)) { state = state.copy(busy = false); proceed() }
             }
         }
     }
@@ -94,14 +101,14 @@ class RuntimeSetupStore(
         if (state.busy || !active || !isSourceCurrent() || !state.catalogLoaded ||
             selection.catalog.none { it.id == id && it.status == "active" && !it.deleting && loginAllowed(it) }) return false
         signInTargetId = id
-        generation++; poll?.cancel()
+        dropAnswer(); generation++; poll?.cancel()
         state = state.copy(attempt = null, loginReconciled = false, attemptMismatch = false, message = null)
         if (selection.loginReview && selection.loginRuntimeId == id) refreshLogin()
         return true
     }
     fun clearSignInFocus() {
         if (signInTargetId == null) return
-        generation++; job?.cancel(); poll?.cancel(); signInTargetId = null
+        dropAnswer(); generation++; job?.cancel(); poll?.cancel(); signInTargetId = null
         state = state.copy(busy = false, attempt = null, loginReconciled = false, attemptMismatch = false, waking = false)
     }
     fun select(id: String) {
@@ -132,6 +139,29 @@ class RuntimeSetupStore(
             if (!current(ticket) || !canSignIn || signInRuntime?.id != runtime.id) return@launch
             selection.loginAttemptId = result.attemptId
             adopt(result, ticket)
+        }
+    }
+    fun signInWithKey(key: String) = answerWith(key.trim(), false)
+    /** Removes the API key the runtime uses; [thenAccount] goes on to the account sign-in, which the key would override. */
+    fun removeKey(thenAccount: Boolean = false) = answerWith(RUNTIME_SIGN_OUT, thenAccount)
+    private fun answerWith(answer: String, thenAccount: Boolean) {
+        if (state.busy || !active || !canSignIn || state.attemptMismatch) return
+        queued = answer; accountNext = thenAccount; removingKey = answer == RUNTIME_SIGN_OUT
+        if (currentAttempt() != null) proceed()
+        else if (selection.loginReview && selection.loginRuntimeId == signInRuntime?.id) retryLogin()
+        else startLogin()
+    }
+    private fun dropAnswer() { queued = null; accountNext = false; removingKey = false }
+    /** What follows a finished request: the queued answer, the account sign-in after a removed key, or the next poll. */
+    private fun proceed() {
+        val attempt = currentAttempt()
+        val answer = queued
+        if (attempt == null) removingKey = false
+        when {
+            answer != null && attempt == null -> dropAnswer()
+            answer != null && attempt?.state == "awaiting_authorization" && !attempt.codeSubmitted -> { queued = null; submitCode(answer) }
+            accountNext && attempt == null -> { val next = !selection.loginReview; accountNext = false; if (next) startLogin() }
+            else -> schedulePoll()
         }
     }
     /** Starts a new sign-in after one that did not finish, as iOS's "Try Again" does. */
@@ -198,11 +228,13 @@ class RuntimeSetupStore(
         val observed = if (result.pending && !result.valid(now())) result.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null) else result
         state = state.copy(attempt = observed, loginReconciled = true, attemptMismatch = false,
             message = null)
-        if (observed.state == "connected") {
+        if (observed.state in setOf("connected", "signed_out")) {
             state = state.copy(catalogLoaded = false)
             val saved = api.catalog()
             if (!current(ticket) || !canSignIn) return
             selection.saveCatalog(saved); state = state.copy(catalogLoaded = true)
+            // Its key is gone, so the runtime starts over with a fresh sign-in.
+            if (observed.state == "signed_out") { selection.loginReview = false; selection.loginAttemptId = null; state = state.copy(attempt = null, loginReconciled = false) }
         }
     }
     private fun currentAttempt(): RuntimeLogin? {
@@ -228,6 +260,7 @@ class RuntimeSetupStore(
         }
     }
     fun cancelLogin() {
+        dropAnswer()
         val attempt = currentAttempt() ?: return
         val id = selection.loginRuntimeId ?: return
         // Remove authorization fields immediately. A DELETE receipt is still required for server cancellation.
@@ -275,6 +308,11 @@ class RuntimeSetupStore(
     companion object {
         const val WAKE_ATTEMPTS = 90
         const val WAKE_INTERVAL_MS = 2_000L
+    }
+    /** Runs a change on the runtime's computer; an expired session signs out as everywhere else. */
+    suspend fun <T> onComputer(change: suspend () -> T): T = try { change() } catch (_: NuphosApi.Failure.Unauthorized) {
+        if (isSourceCurrent()) expired()
+        throw CancellationException()
     }
     private fun definite(e: Exception) = e is NuphosApi.Failure.Unauthorized || e is IllegalArgumentException ||
         e is RuntimeHttpFailure && e.status in 400..499

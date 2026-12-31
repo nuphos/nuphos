@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Terminal
 import ai.nuphos.android.model.RuntimeIdentity
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -117,7 +118,7 @@ fun BotPhotoPreview(face: String, photoUrl: String?, background: String?, size: 
 @Composable
 fun RuntimeMark(runtime: String?, size: Dp = 14.dp, loader: ImageLoader = agentImageLoader()) {
     val logo = RuntimeIdentity.logo(runtime)
-    if (runtime == "nuphos") Icon(Icons.Outlined.ChatBubbleOutline, null,
+    if (runtime == "nuphos" || runtime == "custom") Icon(if (runtime == "custom") Icons.Outlined.Terminal else Icons.Outlined.ChatBubbleOutline, null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(size).testTag("runtime-provider-mark"))
     else if (logo == null) Box(Modifier.size(size))
     else AsyncImage(model = "file:///android_asset/agent-logos/$logo.svg", imageLoader = loader,
