@@ -730,20 +730,6 @@ describe('run stream buffer', () => {
     expect(await redis.exists('atlas:agentrun:u1:finished')).toBe(0)
   }, 15_000)
 
-  test('the frames of one event-loop turn go out as one pipeline', async () => {
-    const pipelines = spyOn(redis, 'pipeline')
-
-    try {
-      for (const f of frames) mirrorAgentRunFrame(USER, 'batched', f)
-      await flush()
-
-      expect(pipelines).toHaveBeenCalledTimes(1)
-      expect(await replay('batched', 0)).toContain('looking at the screenshots')
-    } finally {
-      pipelines.mockRestore()
-    }
-  })
-
   test('a live run keeps its buffer for the full attach window', async () => {
     mirrorAgentRunFrame(USER, 'live', frames[0]!)
     await flush()

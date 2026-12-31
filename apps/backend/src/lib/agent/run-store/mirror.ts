@@ -9,56 +9,44 @@ import {
   RUN_STREAM_MAXLEN,
   streamKey,
 } from './shared'
-import { traceRunStoreError } from './trace'
 
 // Frames not sent yet, by stream key.
-const unsent = new Map<string, { userId: string; streamId: string; frames: string[] }>()
+const unsent = new Map<string, string[]>()
 
 /** Fire-and-forget append a frame to the Redis Stream. Order is preserved on a
- *  single ioredis client (pipelined FIFO). The frames of one event-loop turn go
- *  out as one pipeline, so a burst costs one EXPIRE, one op timer and at most one
- *  failure line. Failures are logged and don't surface to callers. */
+ *  single ioredis client (pipelined FIFO). The frames of one event-loop turn are
+ *  sent together, so a burst costs one EXPIRE and one op timer. Failures are
+ *  logged inside withRedis and don't surface to callers. */
 export function mirrorAgentRunFrame(userId: string, streamId: string, frame: string): void {
   if (!redisEnabled()) return
   const key = streamKey(userId, streamId)
-  const batch = unsent.get(key)
+  const frames = unsent.get(key)
 
-  if (batch) {
-    batch.frames.push(frame)
+  if (frames) {
+    frames.push(frame)
 
     return
   }
-  unsent.set(key, { userId, streamId, frames: [frame] })
+  unsent.set(key, [frame])
   setImmediate(sendUnsentFrames, key)
 }
 
 function sendUnsentFrames(key: string): void {
-  const batch = unsent.get(key)
+  const frames = unsent.get(key)
 
-  if (!batch) return
+  if (!frames) return
   unsent.delete(key)
-  const { userId, streamId, frames } = batch
 
-  void withRedis((c) => {
-    const pipeline = c.pipeline()
-
-    for (const frame of frames) {
-      pipeline.xadd(key, 'MAXLEN', '~', String(RUN_STREAM_MAXLEN), '*', 'f', replayFrame(frame))
-    }
-
-    return pipeline.expire(key, RUN_KEY_TTL_SEC).exec()
-  }).catch((err: unknown) => {
-    traceRunStoreError(
-      'agent.run.redis_mirror_frame_failed',
-      err,
-      { userId, streamId },
-      {
-        redis_key: key,
-        frame_count: frames.length,
-        frame_bytes: frames.reduce((bytes, frame) => bytes + frame.length, 0),
-      },
-    )
-  })
+  // Not a pipeline: when the connection closes, ioredis resends unanswered
+  // commands but drops the unanswered rest of a pipeline.
+  void withRedis((c) =>
+    Promise.all([
+      ...frames.map((frame) =>
+        c.xadd(key, 'MAXLEN', '~', String(RUN_STREAM_MAXLEN), '*', 'f', replayFrame(frame)),
+      ),
+      c.expire(key, RUN_KEY_TTL_SEC),
+    ]),
+  )
 }
 
 /** Frame-count placeholder for live `tool-output-delta` so Redis never holds terminal output while client `resumeFrom` indices stay aligned. */
