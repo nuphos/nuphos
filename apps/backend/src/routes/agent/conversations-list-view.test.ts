@@ -302,3 +302,19 @@ test.each([
 
   expect((await shown(name)).phase).toBe('failed')
 })
+
+test('a forgotten failure is listed until its message is queued to be sent again', async () => {
+  const phase = async () =>
+    (
+      (await serializeConversationList(
+        [{ sessionId: 'forgotten', userId: 'user-a', teamId: 'team-a', forgottenFailure: 'Gone' }],
+        { userId: 'user-a' } as never,
+        'team-a',
+        'en',
+      )) as { runtimeState: { phase?: string } }[]
+    )[0]!.runtimeState.phase
+
+  expect(await phase()).toBe('failed')
+  await waiting('forgotten', { attempts: 1 })
+  expect(await phase()).toBe('idle')
+})

@@ -2,6 +2,7 @@
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
+import { agentConversations } from '@/lib/agent/db/shared'
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { eraseTransfers } from '@/lib/file-transfer/erase'
@@ -49,6 +50,10 @@ export async function enableTeamEncryption(teamId: string): Promise<NuphosTeam> 
     )
     // Files cannot be sealed. After the state, so none that is still being added stays.
     await eraseTransfers(teamId)
+    await agentConversations().updateMany(
+      { teamId, forgottenFailure: { $exists: true } },
+      { $unset: { forgottenFailure: '' } },
+    )
     const team = await teams().findOne(live)
 
     if (!team) throw new AppError(404, 'team_not_found', 'Team not found')

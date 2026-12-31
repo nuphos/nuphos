@@ -19,6 +19,7 @@ let run: { streamId: string; startedAt: string } | null = null
 let probes = 0
 let probed: { state: string; schemaVersion?: number } = { state: 'active', schemaVersion: 2 }
 let requestedTail: number | undefined
+let forgottenFailure: string | undefined
 
 useIdentity({
   authenticateToken: async () => ({ user: { id: userId } }),
@@ -36,7 +37,7 @@ useAgentDb({
     requestedTail = options?.tail
 
     return {
-      conversation: { sessionId: 'open-probe', userId, teamId, title: 'Chat' },
+      conversation: { sessionId: 'open-probe', userId, teamId, title: 'Chat', forgottenFailure },
       messages: [],
     }
   },
@@ -62,6 +63,7 @@ beforeEach(() => {
   probes = 0
   probed = { state: 'active', schemaVersion: 2 }
   requestedTail = undefined
+  forgottenFailure = undefined
 })
 
 test('opening without a run skips the runtime probe and answers like the list', async () => {
@@ -107,6 +109,24 @@ test('a runtime still saying active after its run ended answers like the list: r
 
   expect(probes).toBe(1)
   expect((body.runtimeState as { state: string }).state).toBe('dormant')
+})
+
+test('a failure that forgot the session is answered without asking the runtime', async () => {
+  forgottenFailure = 'Session not found'
+  const state = async () =>
+    ((await (await open('')).json()) as { runtimeState: Record<string, unknown> }).runtimeState
+
+  expect(await state()).toMatchObject({
+    phase: 'failed',
+    lastOutcome: { error: { message: 'Session not found' } },
+  })
+  expect(probes).toBe(0)
+  // The stored field stays out of the response.
+  expect(await (await open('')).text()).not.toContain('forgottenFailure')
+
+  // A later turn under way is what the session is doing now.
+  run = { streamId: 'stream-1', startedAt: '1700000000000' }
+  expect((await state()).state).toBe('active')
 })
 
 test('a failure whose message is queued for a retry is not answered', async () => {
