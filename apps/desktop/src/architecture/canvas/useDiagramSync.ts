@@ -30,6 +30,7 @@ export function useDiagramSync({
 }: Args) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
   // The diagram the server already has: the one opened, last reloaded or last saved.
+  // Also one whose save failed, so the poll resumes and shows what others changed.
   const savedRef = useRef(diagram)
   // Its updatedAt, so the poll can tell an external edit (e.g. the agent drawing).
   const baselineUpdatedAt = useRef(initial.updatedAt)
@@ -53,6 +54,7 @@ export function useDiagramSync({
           setSaveState('saved')
         })
         .catch((e: unknown) => {
+          if (diagramRef.current === diagram) savedRef.current = diagram
           setSaveState('idle')
           toast.apiError(t('Failed to save diagram'), e)
         })
