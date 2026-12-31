@@ -198,6 +198,8 @@ async function materializeMergeTree(
   }
 }
 
+const building = new Map<string, Promise<MergedSkillsResult>>()
+
 /**
  * Merge builtin + global + team cached skills into one directory suitable for
  * createSkillTool and sandbox injection. Builtin names are reserved; custom
@@ -216,6 +218,25 @@ export async function materializeMergedSkillsDir(
     return { directory: outDir, skillNames: await treeSkillNames(outDir), rebuilt: false, layers }
   }
 
+  // Requests that find the same inputs changed share one build.
+  let running = building.get(outDir)
+
+  if (!running) {
+    running = publishMergeTree(teamId, outDir, fingerprint, stored).finally(() =>
+      building.delete(outDir),
+    )
+    building.set(outDir, running)
+  }
+
+  return running
+}
+
+async function publishMergeTree(
+  teamId: string | null | undefined,
+  outDir: string,
+  fingerprint: string,
+  stored: string | null,
+): Promise<MergedSkillsResult> {
   // Build beside the published trees and move the finished tree into place in one rename,
   // so concurrent builds never share files and no reader sees a half-copied tree.
   await fs.mkdir(mergedRoot(), { recursive: true })

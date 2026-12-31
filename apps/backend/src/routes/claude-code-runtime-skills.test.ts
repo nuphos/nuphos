@@ -1,3 +1,5 @@
+import { promises as fs } from 'node:fs'
+
 import { describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 
@@ -231,6 +233,46 @@ describe('Claude runtime skills route', () => {
       for (const spy of spies) spy.mockRestore()
     }
   }, 10_000)
+
+  test('requests arriving after a skill changed share one read of the tree', async () => {
+    const teamId = `team-shared-${String(Date.now())}`
+    let etag = 'e1'
+    const store = {
+      listUnderPrefix: (prefix: string) =>
+        Promise.resolve(
+          prefix.startsWith('teams/')
+            ? [{ key: `${prefix}shared/SKILL.md`, etag, size: 2, lastModified: new Date(0) }]
+            : [],
+        ),
+      getObjectBody: () => Promise.resolve(Buffer.from(etag)),
+    } as unknown as skillsS3.SkillsS3Client
+    const spies: { mockRestore: () => void }[] = [
+      spyOn(skillsS3, 'isSkillsS3Configured').mockReturnValue(true),
+      spyOn(skillsS3, 'getSkillsStore').mockReturnValue(store),
+    ]
+    const headers = { Authorization: `Bearer ${mintRuntimeSkillsToken(teamId)}` }
+    const fetchBundle = () => app.request(`/skills/${teamId}`, { headers })
+
+    try {
+      await fetchBundle()
+      etag = 'e2'
+      const reads = spyOn(inject, 'collectSkillFiles')
+      const copies = spyOn(fs, 'cp')
+
+      spies.push(reads, copies)
+      const answers = await Promise.all([fetchBundle(), fetchBundle(), fetchBundle()])
+      const bundles = await Promise.all(answers.map((answer) => answer.text()))
+
+      expect(new Set(bundles).size).toBe(1)
+      // Recursive calls pass a subdirectory; a read of a whole tree does not.
+      expect(reads.mock.calls.filter(([, sub]) => !sub)).toHaveLength(1)
+      expect(
+        copies.mock.calls.filter(([source]) => String(source).endsWith('shared')),
+      ).toHaveLength(1)
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+    }
+  })
 
   test("a Bot's own skills load in its conversation and its own Tasks, and win over a personal one", async () => {
     const teamId = `team-bot-${String(Date.now())}`
