@@ -153,12 +153,10 @@ window rather than dropping the cap, so an outage costs a replica its shared
 count and not the limit itself: each replica then allows 30 attempts per address
 per 15 minutes, and N replicas up to 30 x N between them.
 
-Email codes decide that last case the other way. An unreachable Redis leaves
-their send quota unavailable and they are sent anyway, logging
-`auth.email_otp.quota_unavailable`: a code that is never sent is a sign-in
-nobody can complete. A password attempt costs CPU rather than mail, and an
-unbounded stream of them is what makes the four-verification pool answer
-`429 login_busy` to legitimate users, so that path keeps its quota.
+Email code sends fall back the same way. An unreachable Redis logs
+`auth.email_otp.quota_unavailable` and the send is counted in the backend
+process, so codes within that window are still sent and an outage does not stop
+sign-in.
 
 A local dev stack (`NUPHOS_LOCAL_STACK`) is exempt from the process-local window:
 every account there signs in from one loopback address, so a window keyed on it
