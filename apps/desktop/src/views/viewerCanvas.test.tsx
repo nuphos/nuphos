@@ -61,13 +61,17 @@ async function mount(element: ReactElement, strict = false) {
   document.body.append(container)
   const root = createRoot(container)
 
-  const themed = createElement(
-    ThemeContext.Provider,
-    { value: { resolved: 'light' } as never },
-    element,
-  )
+  const render = (child: ReactElement) => {
+    const themed = createElement(
+      ThemeContext.Provider,
+      { value: { resolved: 'light' } as never },
+      child,
+    )
 
-  await act(async () => root.render(strict ? createElement(StrictMode, null, themed) : themed))
+    return act(async () => root.render(strict ? createElement(StrictMode, null, themed) : themed))
+  }
+
+  await render(element)
 
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find(
@@ -82,6 +86,7 @@ async function mount(element: ReactElement, strict = false) {
     container,
     button,
     fire,
+    render,
     text: (value: string) =>
       [...container.querySelectorAll('span, div')].find(
         (el) => el.childElementCount === 0 && el.textContent === value,
@@ -188,10 +193,10 @@ const design = {
   ...stamps,
 } as const
 
-const openDesign = () =>
-  mount(
-    createElement(DesignCanvas, { teamId: 'team-1', initial: structuredClone(design) as never }),
-  )
+const designCanvas = () =>
+  createElement(DesignCanvas, { teamId: 'team-1', initial: structuredClone(design) as never })
+
+const openDesign = () => mount(designCanvas())
 
 test('a right-click gives a Viewer nothing to delete, resize or link', async () => {
   for (const [name, allowed] of ROLES) {
@@ -256,4 +261,42 @@ test('a chat page offers a Viewer no "Add to design"', async () => {
     assert.equal(addToDesign, allowed, name)
     await view.unmount()
   }
+})
+
+test('undo and redo do nothing once the role drops to Viewer', async () => {
+  role = 'EDITOR'
+  const view = await openDesign()
+  const become = (name: string) => {
+    role = name
+
+    return view.render(designCanvas())
+  }
+  const press = (type: string, key: string, init: Record<string, boolean> = {}) =>
+    act(async () => {
+      document.body.dispatchEvent(
+        new dom.KeyboardEvent(type, { key, code: key, bubbles: true, ...init }) as never,
+      )
+      await new Promise((done) => setTimeout(done, 50))
+    })
+  const undo = () => press('keydown', 'z', { metaKey: true })
+  const redo = () => press('keydown', 'z', { metaKey: true, shiftKey: true })
+
+  await view.fire(view.text('Note'), 'contextmenu')
+  await press('keydown', 'Delete')
+  await press('keyup', 'Delete')
+  assert.equal(Boolean(view.text('Note')), false, 'deleted')
+
+  await become('VIEWER')
+  await undo()
+  assert.equal(Boolean(view.text('Note')), false, 'Viewer undo')
+
+  // The same keys still work for an Editor, so the history was there all along.
+  await become('EDITOR')
+  await undo()
+  assert.equal(Boolean(view.text('Note')), true, 'Editor undo')
+
+  await become('VIEWER')
+  await redo()
+  assert.equal(Boolean(view.text('Note')), true, 'Viewer redo')
+  await view.unmount()
 })
