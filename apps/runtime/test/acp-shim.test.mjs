@@ -4153,12 +4153,16 @@ const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
 let offered = ${JSON.stringify(offered)}
 let model = 'ds/flash'
 const configOptions = () => [{ id: '${id}', name: 'Model', category: 'model', type: 'select',
-  currentValue: model, options: offered.map((value) => ({ value, name: value })) }]
+  currentValue: model, options: offered.map((value) => ({ value, name: value })) },
+  { id: 'effort', name: 'Effort', category: 'thought_level', type: 'select',
+    currentValue: 'effort of ' + model, options: [] }]
 rl.on('line', (line) => {
   const m = JSON.parse(line)
   if (m.id === undefined) return
   const reply = (result) => send({ jsonrpc: '2.0', id: m.id, result })
   if (m.method === 'session/set_config_option') {
+    if (m.params.configId !== '${id}')
+      return send({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown option' } })
     if (!offered.includes(m.params.value))
       return send({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'unknown model' } })
     model = m.params.value
@@ -4219,17 +4223,31 @@ test('an empty model list does not count as the chosen model being gone', async 
   })
 })
 
-test('a chosen model listed again is set back before the next prompt, with no new pick', async () => {
-  // Resumed while the list is still loading, so prompts reach the agent and can change it.
-  await resumedWith('late/model', goneModelAgent({ offered: [] }), async ({ say }) => {
-    await say('list ds/flash')
-    assert.match((await say('hi')).error.message, /late\/model is not available/)
+for (const id of ['model', 'llm'])
+  test(`a chosen model listed again is set back before the next prompt, as ${id}`, async () => {
+    // Resumed while the list is still loading, so prompts reach the agent and can change it.
+    await resumedWith('late/model', goneModelAgent({ id, offered: [] }), async ({ say }) => {
+      await say('list ds/flash')
+      assert.match((await say('hi')).error.message, /late\/model is not available/)
+    })
+    const agent = goneModelAgent({ id, offered: [] })
+    await resumedWith('late/model', agent, async ({ say, notifications }) => {
+      await say('list ds/flash,late/model')
+      const before = notifications.length
+      assert.equal((await say('hi')).result.ranOn, 'late/model')
+      const updates = notifications.slice(before).map((message) => message.params.update)
+      const settings = updates.find((update) => update.sessionUpdate === 'config_option_update')
+      assert.deepEqual(
+        settings.configOptions.map((option) => option.currentValue),
+        ['late/model', 'effort of late/model'],
+      )
+      const timings = updates.flatMap((update) => update._meta?.['ai.nuphos/turnTiming'] ?? [])
+      assert.deepEqual(
+        timings.map((timing) => timing.model),
+        timings.map(() => 'late/model'),
+      )
+    })
   })
-  await resumedWith('late/model', goneModelAgent({ offered: [] }), async ({ say }) => {
-    await say('list ds/flash,late/model')
-    assert.equal((await say('hi')).result.ranOn, 'late/model')
-  })
-})
 
 test('a returned model the agent will not switch to keeps the prompt refused', async () => {
   const stubborn = goneModelAgent({ offered: [] }).replace(

@@ -948,8 +948,8 @@ export function runShim({
   // Each session's model, as its settings last reported it.
   const models = new Map()
   // The chosen model of each session resumed on another one because it was not offered. Until
-  // the person picks again, it stays the reported choice, so the agent's default is never
-  // recorded over it.
+  // the agent takes a model, by a pick or once it lists this one, it stays the reported choice,
+  // so the agent's default is never recorded over it.
   const heldModels = new Map()
   // An empty list says nothing: the agent may still be loading it.
   const modelGone = (held) => !!held?.listed
@@ -962,6 +962,7 @@ export function runShim({
       heldModels.delete(sessionId)
       return configOptions
     }
+    held.configId = model.id
     held.listed ||= !!model.options?.length
     const missing = model.options?.some((choice) => choice.value === held.value)
       ? []
@@ -973,7 +974,7 @@ export function runShim({
     )
   }
   // A pick the agent takes replaces the held choice. A refused one leaves it held.
-  const releaseModel = (sessionId, { configId, value }, reply) => {
+  const releaseModel = (sessionId, { configId }, reply) => {
     const held = heldModels.get(sessionId)
     const id = reply.result?.configOptions?.find(isModel)?.id ?? 'model'
     if (held && !reply.error && configId === id) heldModels.delete(sessionId)
@@ -1889,7 +1890,7 @@ export function runShim({
         configId,
         value,
       }))
-      releaseModel(sessionId, { configId, value }, { result: { configOptions } })
+      releaseModel(sessionId, { configId }, { result: { configOptions } })
       configOptions = heldView(sessionId, configOptions)
     }
     rememberModel(sessionId, configOptions)
@@ -2112,9 +2113,18 @@ export function runShim({
     // The agent may have the chosen model by now, so ask for it before refusing. Its answer
     // ends the hold only if the session really is on that model.
     if (modelGone(held)) {
-      const params = { sessionId, configId: 'model', value: held.value }
+      const params = { sessionId, configId: held.configId, value: held.value }
       const reply = await call('session/set_config_option', params)
-      heldView(sessionId, reply.result?.configOptions)
+      const configOptions = heldView(sessionId, reply.result?.configOptions)
+      // Back on the chosen model: its other settings are no longer the default model's.
+      if (!heldModels.has(sessionId)) {
+        rememberModel(sessionId, configOptions)
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: { sessionId, update: { sessionUpdate: 'config_option_update', configOptions } },
+        })
+      }
     }
     if (modelGone(heldModels.get(sessionId))) {
       // A folder approval may have left the session active.
