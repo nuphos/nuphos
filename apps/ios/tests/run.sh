@@ -8,6 +8,8 @@ bash tests/analytics.sh
 bash tests/social-login.sh
 bash tests/auth-session.sh
 
+python3 tests/carplay-profile.py
+
 swiftc nuphos-ios/Models/Connector.swift nuphos-ios/Services/Chat/JSONValue.swift nuphos-ios/Models/OnboardingConnectors.swift tests/OnboardingConnectorsTests.swift -o "$test_dir/onboarding-connectors-tests"
 "$test_dir/onboarding-connectors-tests" Shared/Localizable.xcstrings
 swiftc -parse-as-library ShareSupport/ShareSendGate.swift tests/ShareSendGateTests.swift -o "$test_dir/share-send-gate-tests"

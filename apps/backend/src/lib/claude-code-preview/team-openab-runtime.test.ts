@@ -177,21 +177,25 @@ test('a session resume timeout retires a half-open team transport before the nex
   expect(sockets).toHaveLength(2)
 })
 
-test('a session creation timeout closes a half-open team transport before the next acquire', async () => {
+test('a session creation timeout retires a half-open team transport before the next acquire', async () => {
   const sockets: HalfOpenSocket[] = []
-  const registry = createTeamRuntimeRegistry(async (endpoint) => {
-    return OpenAbAcpClient.connect({
-      ...endpoint,
-      callTimeoutMs: 5,
-      socketFactory: () => {
-        const socket = new HalfOpenSocket()
+  let returns = 0
+  const registry = createTeamRuntimeRegistry(
+    async (endpoint) => {
+      return OpenAbAcpClient.connect({
+        ...endpoint,
+        callTimeoutMs: 5,
+        socketFactory: () => {
+          const socket = new HalfOpenSocket()
 
-        sockets.push(socket)
+          sockets.push(socket)
 
-        return socket
-      },
-    })
-  })
+          return socket
+        },
+      })
+    },
+    () => returns++,
+  )
   const endpoint = { url: 'wss://openab.example/acp', authKey: 'test-key' }
   const first = await registry.acquire('team-1', endpoint)
 
@@ -201,6 +205,8 @@ test('a session creation timeout closes a half-open team transport before the ne
 
   expect(afterTimeout).not.toBe(first)
   expect(sockets).toHaveLength(2)
+  // The replacement is not the runtime coming back.
+  expect(returns).toBe(1)
 })
 
 test('connectionInfo surfaces the build identity the runtime reported on initialize', async () => {

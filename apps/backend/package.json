@@ -1,6 +1,6 @@
 {
   "name": "nuphos-backend",
-  "version": "0.210.0",
+  "version": "0.210.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -67,6 +67,7 @@
     "@smithy/protocol-http": "^5.3.14",
     "@smithy/service-error-classification": "^4.3.1",
     "@smithy/signature-v4": "^5.3.14",
+    "@smithy/util-retry": "^4.3.5",
     "@volcengine/openapi": "^1.36.2",
     "@zeabur/ai-sdk": "^1.7.0",
     "ai": "^7.0.0",

@@ -390,6 +390,10 @@ private final class PlayerPage: UIViewController, Page {
             offerRetry(String(localized: "Couldn't load the video. Try again.")) { [weak self] in Task { await self?.show() } }
             return
         }
+        guard !LiveVoiceSession.deviceCallActive else {
+            offerRetry(String(localized: "A voice call is already in progress.")) { [weak self] in Task { await self?.show() } }
+            return
+        }
         // The default category is muted by the silent switch, and voice input
         // leaves it on .record; a video plays its sound like Photos does.
         try? AVAudioSession.sharedInstance().setCategory(.playback)
@@ -399,6 +403,7 @@ private final class PlayerPage: UIViewController, Page {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         player.player?.pause()
+        guard player.player != nil, !LiveVoiceSession.deviceCallActive else { return }
         // Music the video paused resumes in its own app.
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }

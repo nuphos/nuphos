@@ -64,9 +64,10 @@ final class UsageResetsUITests: XCTestCase {
         attach(app, "usage-resets-agent")
     }
 
-    /// #8195: Antigravity meters Gemini apart from Claude and GPT, so its row says which one ran out.
-    func testAntigravitySaysWhichModelsRanOut() throws {
-        for (used, text) in [(100, "Claude & GPT · Limit reached · 2h "), (5, "Gemini · 62% · 3h ")] {
+    /// #8195: Antigravity meters Gemini apart from Claude and GPT, so its row says which one it is about:
+    /// the one with the most left, as the other running out does not stop it (#9378).
+    func testAntigravityShowsTheModelsWithTheMostLeft() throws {
+        for (used, text) in [(100, "Gemini · 62% · 3h "), (5, "Claude & GPT · 95% · 2h ")] {
             let app = try openRuntimes(provider: "antigravity", label: "Antigravity", windows: [
                 ("gemini-5h", "Gemini · 5-hour", 38, 3 * 60 + 30), ("3p-5h", "Claude & GPT · 5-hour", used, 2 * 60 + 30),
             ])

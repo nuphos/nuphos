@@ -40,7 +40,11 @@ export function BotImportDialog({
   const [readFailed, setReadFailed] = useState(false)
   const [result, setResult] = useState(false)
   const server = new URL(window.api.apiUrlSync()).host
-  const runtime = useBotRuntimeCard(teamId, preview?.target.runtimeId)
+  const runtime = useBotRuntimeCard(
+    teamId,
+    preview?.target.runtimeId,
+    preview?.manifest.bots.some((bot) => bot.skills.length > 0 && botKeys.includes(bot.key)),
+  )
   // Compared here: an end-to-end encrypted team's Bot names open only on this computer.
   const { data: chats } = useQuery({ ...agentSessionsQuery(teamId), enabled: preview !== null })
 

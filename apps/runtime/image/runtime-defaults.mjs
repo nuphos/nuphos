@@ -303,7 +303,8 @@ export async function nuphosApplyRuntimeDefaults(agent, params, response) {
     const option = options?.find((entry) => kindOf(entry) === kind)
     // A value the agent does not offer (a model that lacks the saved effort, or an older
     // agent) or does not take leaves the session on the agent's own choice, new or
-    // reopened alike: the session reports what it runs with.
+    // reopened alike: the session reports what it runs with. The ACP shim alone holds a
+    // reopened session to a model that is gone, and sends it no prompt.
     if (!option?.options?.some((choice) => choice.value === value)) continue
     if (option.currentValue === value) continue
     try {

@@ -83,6 +83,13 @@ test('a provider without the Responses API is named as such, not as a raw 404', 
       '{"error":{"message":"The model `x` does not exist","code":"model_not_found"}}',
     ).userMessage,
   ).toStartWith('The model provider stopped this turn: unexpected status 404')
+  // Some providers capitalize it.
+  expect(
+    notFound(
+      'https://api.example.com/v1/responses',
+      '{"error":{"message":"Model \\"x\\" is not supported"}}',
+    ).userMessage,
+  ).toContain('Model \\"x\\" is not supported')
 })
 
 test('a Claude usage limit is one line: the streamed notice gives way to the interruption', () => {

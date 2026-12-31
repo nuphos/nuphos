@@ -257,7 +257,6 @@ export async function preparePreviewTurn(
       parentSessionId: conversation?.parentSessionId,
       sessionHomeEpoch: conversation?.sessionHomeEpoch,
       bot: isBot(conversation),
-      agentRuntime: args.endpoint.provider, // holds Antigravity to the tool budget
     },
     message: lead(),
     text,

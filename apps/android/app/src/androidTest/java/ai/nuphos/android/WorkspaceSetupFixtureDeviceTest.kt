@@ -96,12 +96,13 @@ class WorkspaceSetupFixtureDeviceTest {
                 val connectors = request.method == "GET" && path in setOf("/teams/${a.id}/connectors", "/teams/${b.id}/connectors", "/teams/${c.id}/connectors")
                 val history = request.method == "GET" && path == "/agent/conversations" && request.url.queryParameter("teamId") in setOf(a.id, b.id, c.id)
                 val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id, c.id)
+                val mentions = request.method == "GET" && path == "/agent/channels/mentions" && request.url.queryParameter("teamId") in setOf(a.id, b.id, c.id)
                 val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members", "/teams/${c.id}/members")
                 // Background reads the home composer makes. Writes stay unexpected.
                 val backgroundRead = request.method == "GET" && (path == "/agent/credential-options" || path == "/agent/devices" || path.endsWith("/agent-runtimes/quota"))
                 // What the pages read to know whether the workspace has a runtime yet.
                 val runtimes = request.method == "GET" && path.matches(Regex("/teams/[a-f0-9]{24}/agent-runtimes"))
-                if (!create && !join && !accept && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !members && !backgroundRead && !runtimes) unexpected += request
+                if (!create && !join && !accept && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !plans && !mentions && !members && !backgroundRead && !runtimes) unexpected += request
                 var code = 200
                 val body = when {
                     create || join -> {
@@ -126,6 +127,7 @@ class WorkspaceSetupFixtureDeviceTest {
                     favorites -> """{"entries":[],"revision":0}"""
                     history -> """{"conversations":[],"nextCursor":null}"""
                     plans -> """{"plans":[],"hasMore":false}"""
+                    mentions -> """{"mentions":[]}"""
                     members -> """{"members":[]}"""
                     runtimes -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"external"}]}"""
                     else -> { code = 500; "{}" }

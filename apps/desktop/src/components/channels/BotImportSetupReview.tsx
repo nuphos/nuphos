@@ -5,7 +5,7 @@ import { useId } from 'react'
 import { t } from '../../i18n'
 import { isBotRow } from '../../lib/agentAvatarChoices'
 import { botAvatarUrl } from '../../lib/botAvatars'
-import { composioEventSummary } from '../../views/triggers/composioEvent'
+import { composioEventSummary, isKnownComposioEvent } from '../../views/triggers/composioEvent'
 import { Checkbox } from '../ui/checkbox'
 
 import type { AgentConversation } from '../../api'
@@ -70,11 +70,16 @@ export function SetupReview({
     ...summary,
     count === 1 ? t('1 schedule') : count && t('{count} schedules', { count }),
   ].filter(Boolean)
-  // The Bot this batch itself creates is not a second one.
+  // Only a cron or a known event becomes a Trigger; the rest is left for manual setup.
   const runsTwice =
-    count > 0 &&
+    setup.schedules.some(
+      ({ schedule }) =>
+        schedule.kind === 'cron' ||
+        (schedule.kind === 'event' && isKnownComposioEvent(schedule.event)),
+    ) &&
     existing?.some(
       (row) =>
+        // The Bot this batch itself creates is not a second one.
         row.sessionId !== item?.sessionId &&
         !row.archivedAt &&
         isBotRow(row) &&

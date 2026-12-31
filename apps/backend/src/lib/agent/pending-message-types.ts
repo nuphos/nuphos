@@ -42,7 +42,7 @@ export type PendingUserMessage = {
   retryAfter?: string
   /** When the try that set `retryAfter` was refused: its own releases come just after. */
   refusedAt?: string
-  /** When a turn first found its computer offline or failed to start; reported once that outlasts the grace. */
+  /** When a turn first found its computer offline or its account lookup failing, or failed to start; reported once that outlasts the grace. */
   offlineSince?: string
   /** Its last try was refused for the usage limit, which resets at `until` when known.
    *  `unknownTries` counts the refusals in a row that had no reset ahead. */

@@ -32,10 +32,11 @@ class TranscriptScrollFixtureDeviceTest {
     private var request by mutableStateOf(0)
     private var height by mutableStateOf(600)
     private var inset by mutableStateOf(0)
+    private var jumpTo by mutableStateOf<String?>(null)
     private var bar by mutableStateOf(0)
 
     private fun initialRows() = (0..34).map { ChatRow.AssistantText("row-$it", "m-$it", "Synthetic history $it\nSecond line\nThird line", false) } + ChatRow.Bottom
-    private fun render() {
+    private fun render(settled: () -> Unit = ::atBottom) {
         compose.setContent {
             NuphosTheme {
                 state = rememberLazyListState()
@@ -43,7 +44,7 @@ class TranscriptScrollFixtureDeviceTest {
                     Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
                         Text("Transcript scroll fixture", style = MaterialTheme.typography.titleLarge)
                         CompositionLocalProvider(LocalNuphosChromeInsets provides PaddingValues(top = bar.dp)) {
-                            TranscriptList(rows, request, Modifier.height(height.dp).fillMaxWidth(), state, inset.dp) { row ->
+                            TranscriptList(rows, request, Modifier.height(height.dp).fillMaxWidth(), state, inset.dp, jumpTo, { jumpTo = null }) { row ->
                                 when (row) {
                                     is ChatRow.AssistantText -> Text(row.text)
                                     else -> Spacer(Modifier.height(1.dp))
@@ -54,7 +55,7 @@ class TranscriptScrollFixtureDeviceTest {
                 }
             }
         }
-        atBottom()
+        settled()
     }
     private fun atBottom() = compose.waitUntil(10_000) { ::state.isInitialized && !state.canScrollForward && state.layoutInfo.totalItemsCount == rows.size }
     private fun settle() = compose.waitUntil(10_000) { !state.isScrollInProgress }
@@ -63,6 +64,7 @@ class TranscriptScrollFixtureDeviceTest {
         settle()
         compose.onNodeWithContentDescription("Scroll to latest").assertIsDisplayed()
     }
+    private fun atRow(index: Int) = compose.waitUntil(10_000) { ::state.isInitialized && jumpTo == null && state.firstVisibleItemIndex == index }
     private fun appendText() {
         compose.runOnIdle {
             val last = rows.filterIsInstance<ChatRow.AssistantText>().last()
@@ -102,6 +104,23 @@ class TranscriptScrollFixtureDeviceTest {
         compose.runOnIdle { request++ }; atBottom()
         compose.runOnIdle { assertEquals(oldRows, rows) }
         compose.onNodeWithContentDescription("Scroll to latest").assertDoesNotExist()
+    }
+
+    @Test fun opensAtAnOlderRowAndStaysThereWhileTheLastRowGrows() {
+        jumpTo = "row-5"
+        render { atRow(5) }
+        compose.onNodeWithText("Synthetic history 5", substring = true).assertIsDisplayed()
+        appendText(); compose.waitForIdle()
+        compose.runOnIdle { assertEquals(5 to 0, state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+        compose.onNodeWithContentDescription("Scroll to latest").performClick(); atBottom()
+    }
+    @Test fun goesToARowReadAfterTheTranscriptWasShown() {
+        val all = rows
+        rows = all.drop(20)
+        render()
+        compose.runOnIdle { rows = all; jumpTo = "row-5" }
+        atRow(5)
+        compose.onNodeWithText("Synthetic history 5", substring = true).assertIsDisplayed()
     }
 
     private val listBounds get() = compose.onNodeWithTag("transcript-list").fetchSemanticsNode().boundsInRoot

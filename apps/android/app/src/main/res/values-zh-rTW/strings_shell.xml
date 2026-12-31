@@ -161,6 +161,10 @@
     <string name="shell_desktop_type_on">在桌面上輸入</string>
     <string name="shell_inbox_snoozed">已延後</string>
     <string name="shell_inbox_unsnooze">取消延後</string>
+    <string name="shell_inbox_mentions">提到你</string>
+    <string name="shell_inbox_mention_someone">有人</string>
+    <string name="shell_inbox_mention_in">在 %1$s</string>
+    <string name="shell_inbox_mentions_more">再顯示 %1$d 則</string>
     <string name="shell_terms_agreement">繼續即表示你同意我們的%1$s與%2$s。</string>
     <string name="shell_terms_of_service">服務條款</string>
     <string name="shell_privacy_policy">隱私權政策</string>
@@ -177,5 +181,6 @@
     <string name="shell_step_up_title">確認是你本人</string>
     <string name="shell_step_up_body">請輸入驗證器 App 中的驗證碼以繼續。</string>
     <string name="shell_step_up_email_body">此操作需要最近登入過。請輸入傳送到 %1$s 的 6 位數驗證碼。</string>
+    <string name="shell_step_up_no_new_code">沒有傳送新的驗證碼。如果你剛收到驗證碼，請輸入那一組，或稍後再試。</string>
     <string name="shell_step_up_continue">繼續</string>
 </resources>

@@ -905,7 +905,7 @@ test('provider keys are redacted from the names of a tool itself', async () => {
   )
   assert.equal(sent[0].name, shown)
   assert.equal(sent[2]._meta.claudeCode.toolName, shown)
-  assert.deepEqual(state.tools, [{ ...tools[0], title: shown, name: shown }])
+  assert.deepEqual(state.tools, [{ id: 't', title: shown, kind: 'other' }])
 })
 
 test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
@@ -918,11 +918,26 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
         title: 'cat secrets.env',
         description: 'Reading the launch plan',
         kind: 'execute',
-        terminal: { terminalId: 'x', command: 'cat secrets.env', status: 'running' },
+        terminal: {
+          terminalId: 'x',
+          command: 'cat secrets.env',
+          status: 'running',
+          unknown: 'the launch plan',
+        },
+        unknown: 'the launch plan',
       },
+      'the launch plan',
     ],
     requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
-    asyncTasks: { a: { id: 'a', name: 'tail -f launch.log', state: 'running' } },
+    asyncTasks: {
+      a: {
+        id: 'a',
+        name: 'tail -f launch.log',
+        state: 'running',
+        toolCallId: 't',
+        unknown: 'the launch plan',
+      },
+    },
   }
   const scrubbed = {
     state: 'active',
@@ -933,9 +948,10 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
         kind: 'execute',
         terminal: { terminalId: 'x', status: 'running' },
       },
+      {},
     ],
     requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
-    asyncTasks: { a: { id: 'a', state: 'running' } },
+    asyncTasks: { a: { id: 'a', state: 'running', toolCallId: 't' } },
   }
 
   await ask(prompt(seal('go')))
@@ -1395,4 +1411,50 @@ test('a runtime state leaves with its plan step and terminal output sealed', asy
   assert.equal(opened.tools[0]!.terminal.output, 'Friday [REDACTED:jwt]')
   assert.match(opened.tools[1]!.terminal.output, /^€{16666}$/)
   assert.deepEqual((update(out[1]) as any).snapshot, { phase: 'tool', label: 'Running a tool' })
+})
+
+test('a runtime state leaves with only what is read of it, and quoted labels sealed', async () => {
+  const { out, reply, ask } = setup()
+  const read = {
+    schemaVersion: 2,
+    epoch: 'e',
+    revision: 4,
+    state: 'active',
+    operation: 'prompt',
+    actions: { send: false, cancel: true, steer: false },
+    providerState: 'active',
+    providerEpoch: 'p',
+    requestPending: true,
+    requests: [],
+    lastOutcome: null,
+  }
+  const words = {
+    planStep: 'Ask Mateo',
+    activity: { retry: { message: 'Ask Mateo' } },
+    providerDetails: { type: 'active', preview: 'Ask Mateo' },
+    automation: { pending: ['Ask Mateo'], running: true, error: 'Ask Mateo' },
+    commands: [{ name: 'compact', description: 'Ask Mateo', hint: 'Friday' }],
+  }
+
+  await ask(prompt(seal('go')))
+  for (const phase of ['plan', 'retrying', 'resume_failed'])
+    reply(
+      session({
+        sessionUpdate: 'runtime_state',
+        snapshot: { ...read, ...words, phase, label: `${phase}: Ask Mateo` },
+      }),
+    )
+  assert.equal(out.length, 3)
+  assert.doesNotMatch(JSON.stringify(out), WORDS)
+  assert.deepEqual(
+    out.map((frame) => reopen((update(frame) as any).snapshot)),
+    ['plan', 'retrying', 'resume_failed'].map((phase) => ({
+      ...read,
+      phase,
+      label: `${phase}: Ask Mateo`,
+      providerDetails: { type: 'active' },
+      automation: { running: true },
+      commands: [{ name: 'compact' }],
+    })),
+  )
 })

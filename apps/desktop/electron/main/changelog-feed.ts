@@ -1,3 +1,5 @@
+import { SITE_LANGUAGES, siteUrl } from '../../src/lib/siteUrl.ts'
+
 export type ChangelogEntry = {
   slug: string
   title: string
@@ -11,6 +13,13 @@ export type ChangelogEntry = {
 export const CHANGELOG_INDEX_URL = 'https://nuphos.ai/changelog'
 export const CHANGELOG_PAGE_PREFIX = 'https://nuphos.ai/changelog/'
 export const CHANGELOG_FEED_URL = 'https://nuphos.ai/changelog/feed.json'
+
+/** Whether an address is a changelog page in one of the website's languages. */
+export function isChangelogPage(url: string): boolean {
+  return (['en', ...SITE_LANGUAGES] as const).some((language) =>
+    url.startsWith(siteUrl(CHANGELOG_PAGE_PREFIX, language)),
+  )
+}
 
 function isEntry(v: unknown): v is ChangelogEntry {
   if (typeof v !== 'object' || v === null) return false

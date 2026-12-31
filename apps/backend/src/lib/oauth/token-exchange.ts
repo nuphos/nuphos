@@ -6,9 +6,9 @@
 import { verifyAgentForActor } from '@/lib/agents/identity'
 import { CREDENTIAL_LISTERS } from '@/lib/claude-code-preview/credential-listing'
 import { mintPreviewMcpToken, verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
+import { consumePairQuota } from '@/lib/download-handoff-rate-limit'
 import { inheritRevocation, isTokenRevoked } from '@/lib/internal-token/revocation'
 import { logEvent } from '@/lib/observability'
-import { redisEnabled, withRedis } from '@/lib/redis'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -34,19 +34,6 @@ const ACTOR = /^(?:desktop|cli|session|runtime):[\w.:-]{1,128}$/u
 const SUBJECT_LIMIT = 60
 const TEAM_LIMIT = 600
 const WINDOW_SECONDS = 60
-const CONSUME_QUOTA_SCRIPT = `
-local subject_count = tonumber(redis.call('GET', KEYS[1]) or '0')
-local team_count = tonumber(redis.call('GET', KEYS[2]) or '0')
-
-if subject_count >= tonumber(ARGV[1]) or team_count >= tonumber(ARGV[2]) then
-  return 0
-end
-
-if redis.call('INCR', KEYS[1]) == 1 then redis.call('EXPIRE', KEYS[1], ARGV[3]) end
-if redis.call('INCR', KEYS[2]) == 1 then redis.call('EXPIRE', KEYS[2], ARGV[3]) end
-
-return 1
-`
 
 export type TokenExchangeRequest = {
   subjectToken: string
@@ -68,29 +55,6 @@ const fail = (
   description: string,
   status: 400 | 429 | 503 = 400,
 ): TokenExchangeResult => ({ ok: false, status, error, description })
-
-async function consumeQuota(
-  subject: string,
-  teamId: string,
-): Promise<'allowed' | 'limited' | 'unavailable'> {
-  if (!redisEnabled()) return 'allowed'
-  const result = await withRedis((client) =>
-    client.eval(
-      CONSUME_QUOTA_SCRIPT,
-      2,
-      `token-exchange:subject:${subject}`,
-      `token-exchange:team:${teamId}`,
-      SUBJECT_LIMIT,
-      TEAM_LIMIT,
-      WINDOW_SECONDS,
-    ),
-  )
-
-  if (result === 1) return 'allowed'
-
-  // A shared quota is the only bound on minting, so a Redis failure fails closed.
-  return result === 0 ? 'limited' : 'unavailable'
-}
 
 type Ttl = { ttl: number; error?: undefined } | { ttl?: undefined; error: string }
 
@@ -199,7 +163,15 @@ export async function exchangeConversationToken(
 
   if (parsed.error !== undefined) return fail('invalid_request', parsed.error)
   const { ttl } = parsed
-  const quota = await consumeQuota(claims.jti ?? claims.sid, claims.tid)
+  // A shared quota is the only bound on minting, so a Redis failure fails closed.
+  const quota = await consumePairQuota(
+    {
+      key: `token-exchange:subject:${claims.jti ?? claims.sid}`,
+      limit: SUBJECT_LIMIT,
+      windowSeconds: WINDOW_SECONDS,
+    },
+    { key: `token-exchange:team:${claims.tid}`, limit: TEAM_LIMIT, windowSeconds: WINDOW_SECONDS },
+  )
 
   if (quota === 'limited') return fail('rate_limited', 'Too many token exchanges; retry later', 429)
   if (quota === 'unavailable') {
