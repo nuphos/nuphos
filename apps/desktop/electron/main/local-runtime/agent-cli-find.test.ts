@@ -135,6 +135,15 @@ for (const [entry, resolve] of [
     assert.equal(resolve(shim), file)
   })
 
+test('a .cmd shim that forwards to itself is kept as found', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-loop-'))
+  const shim = path.join(root, 'claude.cmd')
+
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(shim, '@"%~dp0\\claude.cmd"   %*\r\n', { mode: 0o755 })
+  assert.equal(npmShimTarget(shim), shim)
+})
+
 test('a .cmd shim whose executable is missing is kept as found', (t) => {
   const { shim, done } = npmGlobal('opencode', 'opencode-ai/bin/opencode.exe', false)
 

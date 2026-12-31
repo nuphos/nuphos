@@ -85,8 +85,9 @@ function appClis(provider: LocalAgentProvider, home: string, env: NodeJS.Process
 
 /** The file under `node_modules` that a Windows `.cmd` shim runs, else the file itself.
  *  npm's shim has it directly below, pnpm's a few folders down, in its global store. Yarn's global
- *  bin only calls a second shim in `node_modules\.bin`, which runs `..\<package>`. */
-function shimRuns(file: string, entry: RegExp): string {
+ *  bin only calls a second shim in `node_modules\.bin`, which runs `..\<package>`; only that one
+ *  hop is followed. */
+function shimRuns(file: string, entry: RegExp, follow = true): string {
   if (path.extname(file).toLowerCase() !== '.cmd') return file
   let shim: string
 
@@ -99,9 +100,11 @@ function shimRuns(file: string, entry: RegExp): string {
   const relative = forwarded ?? entry.exec(shim)?.[1]
   const target = relative && path.join(path.dirname(file), ...relative.split('\\'))
 
-  if (forwarded) return target && executable(target) ? shimRuns(target, entry) : file
+  if (!target || !executable(target)) return file
+  if (!forwarded) return target
+  const runs = follow ? shimRuns(target, entry, false) : target
 
-  return target && executable(target) ? target : file
+  return runs === target ? file : runs
 }
 
 /**
