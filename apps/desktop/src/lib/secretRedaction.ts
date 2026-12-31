@@ -26,8 +26,9 @@ const EMAIL_IN_FRAME =
 
 // Encoded `\n`, `\r`, `\t` and color codes end in a letter that hides where a word starts.
 const AFTER_ESCAPE = String.raw`(?<=\\[nrt]|\[[\d;]{0,16}m)`
+// Not `\b`, which would also read `_` as part of the word, as in `KEY_sk-...`.
 const atStart = (rule: RegExp) =>
-  new RegExp(String.raw`(?:\b|${AFTER_ESCAPE})${rule.source}`, rule.flags)
+  new RegExp(String.raw`(?:(?<![A-Za-z0-9])|${AFTER_ESCAPE})${rule.source}`, rule.flags)
 
 const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----[\s\S]{0,65536}/g
 const CONNECTION_CREDENTIALS = atStart(

@@ -644,6 +644,9 @@ test('a provider error shown in the conversation carries no part of a key', () =
     'key [redacted] and [redacted]',
   )
   assert.equal(redactKeys('key AQ.Ab0123456789abcdef rejected'), 'key [redacted] rejected')
+  // Neither `_` nor a written line break hides where a key starts.
+  assert.equal(redactKeys('bad KEY_sk-proj-abcd1234'), 'bad KEY_[redacted]')
+  assert.equal(redactKeys(String.raw`bad:\nsk-proj-abcd1234`), String.raw`bad:\n[redacted]`)
   assert.equal(redactKeys('key AQ.Ab****cdef rejected'), 'key [redacted] rejected')
   assert.equal(
     redactKeys('GET https://person:pass@x.test/v1?alt=sse&access_token=abc123&a=1 failed'),

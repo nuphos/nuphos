@@ -420,3 +420,10 @@ test('a long run of assignments is redacted in linear time', () => {
   assert.equal(redactMessage('token='.repeat(20_000)).startsWith('token=[redacted]'), true)
   assert.ok(performance.now() - started < 2_000)
 })
+
+test('an underscore does not hide where a key starts', () => {
+  const key = 'sk-proj-' + 'a1'.repeat(10)
+
+  assert.equal(redactMessage(`bad OPENAI_KEY_${key}`), 'bad OPENAI_KEY_[redacted_key]')
+  assert.equal(redactMessage('risk-assessment disk_usage'), 'risk-assessment disk_usage')
+})
