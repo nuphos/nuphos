@@ -663,3 +663,64 @@ test('the OpenRouter config is written though instabox answers its exec after th
   })
   expect(deleted).toEqual([])
 })
+
+test('a Box is not provisioned without its OpenCode config when only the install’s exec is answered', async () => {
+  const savedFetch = globalThis.fetch
+  const written: string[] = []
+  let execs = 0
+  let settled = () => {}
+  const done = new Promise<void>((resolve) => {
+    settled = resolve
+  })
+  // As production saw it: the install is answered, and no exec waited for after it is.
+  const machine = {
+    sandboxId: 'm_1',
+    setAutoSuspend: () => Promise.resolve(),
+    commands: {
+      run: (
+        _command: string,
+        options?: { background?: boolean; envs?: Record<string, string> },
+      ) => {
+        if (options?.background) return Promise.resolve({})
+        execs += 1
+        if (execs > 1)
+          return Promise.reject(
+            new InstaboxTimeoutError('exec timed out after 60000 ms', { code: 'request_timeout' }),
+          )
+        if (options?.envs?.OPENCODE_CONFIG) written.push(options.envs.OPENCODE_CONFIG)
+
+        return Promise.resolve({})
+      },
+    },
+  } as unknown as Sandbox
+
+  config.box.openRouterManagementKey = 'mgmt'
+  globalThis.fetch = Object.assign(
+    () => Promise.resolve(Response.json({ data: { hash: 'h1' }, key: 'sk-or-v1-gift' })),
+    { preconnect: savedFetch.preconnect },
+  )
+  installStore({
+    setAgentDeviceBoxSandbox: () => Promise.resolve(true),
+    agentDevices: () => ({ updateOne: () => Promise.resolve({ matchedCount: 1 }) }) as never,
+  })
+  installTokens({ issueDeviceJoinToken: () => Promise.resolve({ token: 't' } as never) })
+  installPresence({
+    waitForPresence: () => {
+      settled()
+
+      return Promise.resolve(true)
+    },
+  })
+  spies.push(spyOn(Sandbox, 'create').mockResolvedValue(machine))
+  spies.push(spyOn(Sandbox, 'connect').mockResolvedValue(machine))
+
+  try {
+    await createBox('u1', teamId, 'Box', { accountId, openRouterGift: true })
+    await done
+  } finally {
+    globalThis.fetch = savedFetch
+    delete config.box.openRouterManagementKey
+  }
+
+  expect(written).toHaveLength(1)
+})
