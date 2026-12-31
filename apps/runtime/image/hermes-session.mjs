@@ -10,6 +10,7 @@
 // it, and the provider keys the user keeps in the root's .env are copied as they are.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { userInfo } from 'node:os'
 import { join } from 'node:path'
 
 // - standalone: the profile's own daemon, not one in the root serving every profile.
@@ -18,8 +19,9 @@ import { join } from 'node:path'
 // - Its own connectors, schedules, chat platforms and browser download are left out.
 // - No on-demand installs in the cloud image, which ships what it needs: one there builds a
 //   second environment, without ACP, and moves to it. A computer's Hermes keeps them, since
-//   its installer leaves provider packages, such as Anthropic's, to be installed on first use.
-const SETTINGS = (skills, computer) => `gateway:
+//   its installer leaves provider packages, such as Anthropic's, to be installed on first use,
+//   unless its owner turned them off.
+const SETTINGS = (skills, installs) => `gateway:
   standalone: true
   unmanaged_idle_exit_seconds: 30
 platform_toolsets:
@@ -36,15 +38,34 @@ skills:
   external_dirs: [${JSON.stringify(skills)}]
 auth:
   adopt_external_logins: false
-${computer ? '' : 'security:\n  allow_lazy_installs: false\n'}updates:
+${installs ? '' : 'security:\n  allow_lazy_installs: false\n'}updates:
   check: false
 plugins:
   auto_update_check_hours: 0
 `
 
-/** The top-level `model:` block of a Hermes config; its empty lines and comments belong to it. */
-export function modelBlock(config) {
-  return /^model:.*(?:\r?\n(?:[ \t#].*)?$)*/mu.exec(config)?.[0].trimEnd() ?? ''
+/** A top-level block of a Hermes config; its empty lines and comments belong to it. */
+function block(config, key) {
+  const lines = new RegExp(`^${key}:.*(?:\\r?\\n(?:[ \\t#].*)?$)*`, 'mu')
+  return lines.exec(config)?.[0].trimEnd() ?? ''
+}
+
+export const modelBlock = (config) => block(config, 'model')
+
+/** The user's home as the system has it: on a computer, HOME is one Nuphos made. */
+function systemHome(fallback) {
+  try {
+    return userInfo().homedir
+  } catch {
+    return fallback
+  }
+}
+
+/** Whether a Hermes config turns on-demand installs off. */
+function installsOff(config) {
+  return /^[ \t]+allow_lazy_installs:[ \t]*["']?(?:false|no|off)\b/imu.test(
+    block(config, 'security'),
+  )
 }
 
 function readIfPresent(file) {
@@ -67,13 +88,18 @@ export function hermesProfile(
   sessionHome,
   workspace = process.cwd(),
   computer = false,
+  ownerHome = systemHome(runtimeHome),
 ) {
   const root = join(runtimeHome, '.hermes')
   // Hermes accepts at most 64 characters of [a-z0-9_-]: a teammate's home name is longer.
   const home = join(root, 'profiles', createHash('sha256').update(sessionHome).digest('hex'))
   mkdirSync(home, { recursive: true, mode: 0o700 })
-  const model = modelBlock(readIfPresent(join(root, 'config.yaml')) ?? '')
-  const config = `${model ? `${model}\n` : ''}${SETTINGS(join(workspace, '.agents', 'skills'), computer)}`
+  const owned = readIfPresent(join(root, 'config.yaml')) ?? ''
+  const model = modelBlock(owned)
+  // The user's own Hermes counts too: Desktop carries only its model into Nuphos's home.
+  const theirs = readIfPresent(join(ownerHome, '.hermes', 'config.yaml')) ?? ''
+  const installs = computer && !installsOff(owned) && !installsOff(theirs)
+  const config = `${model ? `${model}\n` : ''}${SETTINGS(join(workspace, '.agents', 'skills'), installs)}`
   replace(join(home, 'config.yaml'), config)
   const env = readIfPresent(join(root, '.env'))
   if (env === undefined) rmSync(join(home, '.env'), { force: true })
