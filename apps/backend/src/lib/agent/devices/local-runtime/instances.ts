@@ -1,71 +1,17 @@
-import { z } from 'zod'
-
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
 
 import { tunnelBus } from './bus'
+import { REFUSALS, responseSchema } from './instance-answers'
 import { runtimePresenceStore } from './presence'
-import { agentInstanceSchema } from './protocol'
 import { DeviceRuntimeSocket } from './socket'
 
+import type { InstanceAnswer, VaultShared, VaultTokens } from './instance-answers'
 import type { AgentInstance, RemovableAgent } from './protocol'
 import type { DeviceRuntimeSocketDeps } from './socket'
 
-/** The Claude Code tokens a computer found among the items shared with it; never a value. */
-const vaultTokensSchema = z.object({
-  /** Whose vaults the computer is in. */
-  vaults: z.array(z.string().max(64)).max(100),
-  tokens: z
-    .array(
-      z.object({
-        owner: z.string().max(64),
-        ownerName: z.string().max(200),
-        item: z.string().max(128),
-      }),
-    )
-    .max(200),
-  /** The one the agent asked about signs in with now, if any. */
-  current: z
-    .object({ owner: z.string().max(64), item: z.string().max(128) })
-    .nullable()
-    .optional(),
-})
-
-export type VaultTokens = z.infer<typeof vaultTokensSchema>
-
-/** Every item shared with a computer, by owner (id and name) and item name; never a value. */
-const vaultSharedSchema = z.object({
-  vaults: z.array(z.string().max(64)).max(100),
-  items: z
-    .array(
-      z.object({
-        userId: z.string().max(64),
-        name: z.string().max(200),
-        item: z.string().max(128),
-      }),
-    )
-    .max(1000),
-})
-
-export type VaultShared = z.infer<typeof vaultSharedSchema>
-
-const responseSchema = z.discriminatedUnion('ok', [
-  z.object({
-    ok: z.literal(true),
-    instance: agentInstanceSchema.optional(),
-    display: z.number().int().min(0).optional(),
-    enabled: z.boolean().optional(),
-    stopDocker: z.boolean().optional(),
-    vault: vaultTokensSchema.optional(),
-    shared: vaultSharedSchema.optional(),
-    path: z.string().min(1).max(4096).optional(),
-  }),
-  z.object({ ok: z.literal(false), error: z.string().max(500) }),
-])
-
-type Target = { userId: string; actorId: string; deviceId: string; teamId: string }
-type Options = { deps?: DeviceRuntimeSocketDeps; timeoutMs?: number }
-type Answer = Omit<Extract<z.infer<typeof responseSchema>, { ok: true }>, 'ok'>
+export type Target = { userId: string; actorId: string; deviceId: string; teamId: string }
+export type Options = { deps?: DeviceRuntimeSocketDeps; timeoutMs?: number }
 type RequestBody = {
   method:
     | 'create'
@@ -82,9 +28,12 @@ type RequestBody = {
     | 'useVaultToken'
     | 'vaultList'
     | 'vaultGet'
+    | 'customProvider'
+    | 'setCustomProvider'
+    | 'checkCustomProvider'
 } & Record<string, unknown>
 
-const invalid = () =>
+export const invalidAnswer = () =>
   new AppError(502, 'agent_instance_invalid_response', 'The computer returned an invalid answer.')
 
 /** One request over the device's own tunnel; the host answers once and closes. */
@@ -92,7 +41,7 @@ export function requestInstances(
   target: Target,
   body: RequestBody,
   options: Options,
-): Promise<Answer> {
+): Promise<InstanceAnswer> {
   const socket = new DeviceRuntimeSocket(
     { ...target, purpose: 'instances' },
     options.deps ?? { bus: tunnelBus(), presence: runtimePresenceStore() },
@@ -100,7 +49,7 @@ export function requestInstances(
 
   return new Promise((resolve, reject) => {
     let settled = false
-    const finish = (error?: Error, result: Answer = {}) => {
+    const finish = (error?: Error, result: InstanceAnswer = {}) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
@@ -123,16 +72,19 @@ export function requestInstances(
         const response = responseSchema.parse(JSON.parse(String(event.data)))
 
         if (!response.ok) {
+          const status = response.code && REFUSALS[response.code]
+          const code = status ? response.code! : 'agent_instance_failed'
+
           logEvent('warn', 'agent.local_runtime.instance_request_failed', {
             user_id: target.userId,
             actor_id: target.actorId,
             device_id: target.deviceId,
             team_id: target.teamId,
             method: body.method,
-            error_code: 'agent_instance_failed',
+            error_code: code,
             reason: response.error,
           })
-          finish(new AppError(409, 'agent_instance_failed', response.error))
+          finish(new AppError(status || 409, code, response.error))
 
           return
         }
@@ -144,22 +96,22 @@ export function requestInstances(
           throw new Error('The computer returned a different agent instance')
         finish(undefined, response)
       } catch {
-        finish(invalid())
+        finish(invalidAnswer())
       }
     })
     void socket.connect()
   })
 }
 
-async function requestField<K extends keyof Answer>(
+export async function requestField<K extends keyof InstanceAnswer>(
   target: Target,
   body: RequestBody,
   field: K,
   options: Options = {},
-): Promise<NonNullable<Answer[K]>> {
+): Promise<NonNullable<InstanceAnswer[K]>> {
   const value = (await requestInstances(target, body, options))[field]
 
-  if (value === undefined) throw invalid()
+  if (value === undefined) throw invalidAnswer()
 
   return value
 }

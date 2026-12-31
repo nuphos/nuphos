@@ -160,12 +160,17 @@ export async function ownComputer(
   outdated?: OutdatedHost
   autoInstall?: boolean
   memoryProtection?: MemoryProtectionSetting
+  /** The agents the viewer may give a custom provider from here; absent when it cannot. */
+  customProviders?: string[]
 }> {
   const present = await presence.get(userId, deviceId)
   const old = hostOutdated(present)
   // Offline, the card shows each switch as it was last reported and cannot change it.
   const outdated = {
     ...(old ? { outdated: old } : {}),
+    ...(present?.status?.customProviders
+      ? { customProviders: present.status.customProviders }
+      : {}),
     ...computerSwitches(present?.status, {
       autoInstall: recorded,
       memoryProtection: recordedMemoryProtection,
