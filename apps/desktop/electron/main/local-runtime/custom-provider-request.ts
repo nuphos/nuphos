@@ -33,12 +33,15 @@ export function customProviderTunnel<S extends object>(
   providers: Providers,
   state: () => Pick<LocalRuntimeState, 'agents' | 'instances'>,
 ): [() => S & { customProviders: string[] }, (request: unknown) => Promise<unknown>] {
-  /** The agent asked about: an added one by its id, or this computer's own while it is listed. */
-  function agentOf({ provider, instanceId }: Request) {
+  /**
+   * The agent asked about: an added one by its id, or this computer's own while it is listed.
+   * A test needs no agent yet: a new one's provider is tested before the agent is added.
+   */
+  function agentOf({ method, provider, instanceId }: Request) {
     const { agents, instances: added = [] } = state()
     const agent = AGENTS.find((id) =>
       instanceId === undefined
-        ? id === provider && agents[id].adopted
+        ? id === provider && (method === 'checkCustomProvider' || agents[id].adopted)
         : added.some((one) => one.instanceId === instanceId && one.provider === id),
     )
 

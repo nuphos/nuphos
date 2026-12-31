@@ -418,6 +418,61 @@ final class ChatSession {
 
     // MARK: - Loading
 
+    /// How many of the newest messages a read asks for: more once a jump went further back, so later
+    /// reads keep what it found.
+    private var tail = 100
+
+    private func readTranscript() async throws -> AgentConversationDetail {
+        try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId, tail: tail)
+    }
+
+    /// The read a conversation opens on: far enough back for the message it is opened at, if it is still there.
+    private func openingDetail() async throws -> AgentConversationDetail {
+        let detail = try await readTranscript()
+        guard let wanted = ChannelPostJump.shared.pending[sessionId], !Self.has(wanted, in: detail.messages) else { return detail }
+        return await reachingBack(to: wanted, before: detail.messagesFirstIndex ?? 0) ?? detail
+    }
+
+    /// A longer read that has the message, or nil when it is gone or cannot be read. The server
+    /// gives no more than the last size in one read.
+    private func reachingBack(to messageId: String, before index: Int) async -> AgentConversationDetail? {
+        var first = index
+        for size in [300, 1_000] where first > 0 && size > tail {
+            guard let older = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId, tail: size) else { return nil }
+            if Self.has(messageId, in: older.messages) {
+                tail = size
+                return older
+            }
+            first = older.messagesFirstIndex ?? 0
+        }
+        return nil
+    }
+
+    /// Whether the transcript as read has this message, sent on its own or into a running turn.
+    func has(_ messageId: String) -> Bool { Self.has(messageId, in: messages) }
+
+    private static func has(_ messageId: String, in messages: [ChatMessage]) -> Bool {
+        messages.contains { message in
+            message.id == messageId || message.parts.contains {
+                if case .data(let part) = $0 { return part.name == "steering" && part.data["id"]?.stringValue == messageId }
+                return false
+            }
+        }
+    }
+
+    /// Reads again, then further back, for a message not in the transcript as read. Only between
+    /// turns: a running turn holds its place in the list. One that is gone or cannot be read leaves
+    /// the transcript as it was.
+    func loadBack(to messageId: String) async {
+        guard !has(messageId), !streaming, !transportStreaming, var detail = try? await readTranscript() else { return }
+        if !Self.has(messageId, in: detail.messages) {
+            guard let older = await reachingBack(to: messageId, before: detail.messagesFirstIndex ?? 0) else { return }
+            detail = older
+        }
+        guard !streaming, !transportStreaming else { return }
+        adoptTranscript(from: detail)
+    }
+
     /// Loads the tail of an existing conversation; if a reply is still
     /// running on the server, attaches to it.
     func load() async {
@@ -428,7 +483,7 @@ final class ChatSession {
         let shown = loaded && loadError == nil ? signature() : nil
         do {
             let observedAt = ProcessInfo.processInfo.systemUptime
-            let detail = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId)
+            let detail = try await openingDetail()
             if let shown, streaming || signature() != shown { return }
             setAsideUnsent(from: detail)
             fromDevice = false
@@ -1228,7 +1283,7 @@ final class ChatSession {
         guard !transportStreaming, !submitting else { return }
         let previousSignature = signature()
         let observedAt = ProcessInfo.processInfo.systemUptime
-        guard let detail = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) else { return }
+        guard let detail = try? await readTranscript() else { return }
         guard !transportStreaming, !submitting, signature() == previousSignature else { return }
         receiveRuntime(detail.runtimeState, observedAt: observedAt)
         adoptTranscript(from: detail)
@@ -1237,7 +1292,7 @@ final class ChatSession {
     /// Replaces the transcript with the server's, even when it holds fewer
     /// messages than this one.
     private func adoptServerTranscript() async {
-        guard let detail = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) else { return }
+        guard let detail = try? await readTranscript() else { return }
         messages = detail.messages
         baseIndex = detail.messagesFirstIndex ?? 0
     }
@@ -1308,7 +1363,7 @@ final class ChatSession {
             // when the conversation moved or a run is live.
             guard let head = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId, tail: 1, displayed: false) else { continue }
             let moved = (head.activeRun.map { $0.streamId != endedStreamId } ?? false) || ServerTail(head) != serverTail
-            guard let detail = moved ? try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) : head else { continue }
+            guard let detail = moved ? try? await readTranscript() : head else { continue }
             guard !Task.isCancelled else { return }
             receiveRuntime(detail.runtimeState, observedAt: observedAt)
             adoptRuntime(from: detail)
@@ -1470,7 +1525,7 @@ final class ChatSession {
                     // The stream is gone, not the turn: the run may have ended or
                     // moved on. Asking again would make the agent answer twice.
                     if case .streamNotResumable = AgentChatAPI.conflict(status: status, body: bodyText) {
-                        guard let detail = try? await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId) else {
+                        guard let detail = try? await readTranscript() else {
                             return .failed(AgentChatAPI.Conflict.streamNotResumable.localizedDescription)
                         }
                         let sent = messages.last { $0.role == .user }?.id
@@ -1901,5 +1956,36 @@ private struct ServerTail: Equatable {
         index = (detail.messagesFirstIndex ?? 0) + detail.messages.count - 1
         message = last
         updatedAt = detail.transcriptUpdatedAt
+    }
+}
+
+/// The message a chat, Bot or Task opens at, by conversation: set just before a wake-up's line or an
+/// Inbox mention opens it. Observed, so one that is already open goes there too.
+@MainActor
+@Observable
+final class ChannelPostJump {
+    static let shared = ChannelPostJump()
+    var pending: [String: String] = [:]
+    /// Chats opened at an older message whose reader has not been down to the newest one yet.
+    private var behind: Set<String> = []
+
+    /// What is below the message a chat was opened at has not been on screen, so it stays unread.
+    func isBehind(_ chat: String) -> Bool { pending[chat] != nil || behind.contains(chat) }
+
+    /// The chat goes to its message now.
+    func arrive(in chat: String) {
+        pending[chat] = nil
+        behind.insert(chat)
+    }
+
+    /// At its message, or on the way back down from it.
+    func hasArrived(in chat: String) -> Bool { pending[chat] == nil && behind.contains(chat) }
+
+    func reachEnd(of chat: String) { behind.remove(chat) }
+
+    /// The conversation was left: opened again without a message to go to, it opens as usual.
+    func leave(_ conversation: String) {
+        pending[conversation] = nil
+        behind.remove(conversation)
     }
 }

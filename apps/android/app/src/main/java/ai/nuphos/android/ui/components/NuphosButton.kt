@@ -160,10 +160,10 @@ fun NuphosSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier 
 
 /** A text-only action under a button, in the link colour. */
 @Composable
-fun NuphosLinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun NuphosLinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Box(
         modifier.heightIn(min = 48.dp)
-            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) { BasicText(text, style = NuphosTheme.type.bodyLarge.copy(color = NuphosTheme.colors.textLink)) }

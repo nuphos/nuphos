@@ -93,6 +93,17 @@ function customArgs(json) {
   }
 }
 
+/** The owner's variables for the program, a JSON object. Only its own process gets them, last of
+ *  all: a name such as NODE_OPTIONS or HOME then means what the owner wrote, and nothing else runs with it. */
+function customEnv(json) {
+  try {
+    const env = Object.entries(JSON.parse(json ?? '{}') ?? {})
+    return Object.fromEntries(env.filter(([, value]) => typeof value === 'string'))
+  } catch {
+    return {}
+  }
+}
+
 // The name Grok or Oh My Pi has for our `nuphos-tools` server, new at every open: a server in the
 // user's own configuration can take the place of one with a name it knows.
 let nuphosTools
@@ -443,6 +454,7 @@ export const PROVIDERS = {
     // The program the computer's owner named (NUPHOS_AGENT_EXECUTABLE) and its arguments, a JSON array.
     command: (env) => ['custom-agent', ...customArgs(env.NUPHOS_AGENT_ARGS)],
     home: () => ({}),
+    childEnv: ({ NUPHOS_AGENT_ENV: own, ...env }) => ({ ...env, ...customEnv(own) }),
     instruct: null,
     serialPrompts: true,
   },
@@ -1144,7 +1156,7 @@ export function runShim({
             NODE_OPTIONS: [env.NODE_OPTIONS, `--import ${ADOPT_PRELOAD}`].filter(Boolean).join(' '),
             NUPHOS_ADOPT_FD: '3',
           }
-        : env,
+        : (spec.childEnv?.(env) ?? env),
       warm,
       folder,
     )

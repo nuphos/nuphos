@@ -13,7 +13,9 @@ import {
   hasPendingUserMessage,
 } from '@/lib/agent/pending-messages'
 import { takeTurnQueue } from '@/lib/agent/pending-queue'
+import { previewTurnRules } from '@/lib/claude-code-preview/preview-turn-rules'
 import { setInternalTokenSignerForTest } from '@/lib/internal-token'
+import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
 
 import { previewTurnAccess } from './chat-preview-access'
 import {
@@ -190,6 +192,26 @@ test('a resume prompts its own words with no turn messages', () => {
 
   expect(text).toBe('Carry on')
   expect(lead()).toBe('<bob>')
+})
+
+let fullAccess = false
+
+useAutoModeStore({ turnFullAccess: () => Promise.resolve(fullAccess) })
+
+test('every new turn and resume carries the approval rules of the current mode', async () => {
+  const reasons = [undefined, 'approval-decision', 'permission-decision', 'client-tool'] as const
+  const resumes = [null, ...reasons.map((reason) => resumeMessage({ reason }))]
+
+  for (const resume of resumes) {
+    for (const mode of [false, true, false]) {
+      fullAccess = mode
+      const rules = await previewTurnRules({ sessionId: 'conv', userId: 'owner' })
+      const lead = turnPrompt({ resume, inputs: [], carried: '', rules }).lead()
+
+      expect(lead.includes('This turn runs in Full Access')).toBe(mode)
+      expect(lead.includes('category `approval`')).toBe(!mode)
+    }
+  }
 })
 
 test('an image-only message has no text of its own', () => {

@@ -48,6 +48,8 @@ export const opencodeModel = (provider: CustomProvider, id: string) =>
   `${provider.type === 'azure' ? 'azure' : OPENCODE_PROVIDER_ID}/${id}`
 
 const FILE = 'custom-providers.json'
+/** As long as the backend passes on (instance-answers.ts). */
+const MAX_URL = 4096
 const MAX_MODELS = 50
 const MODEL_ID = /^[\w.:/@[\]-]{1,200}$/u
 const AZURE = /^https:\/\/[a-z0-9][a-z0-9-]{1,62}\.openai\.azure\.com$/iu
@@ -82,7 +84,7 @@ export function parseCustomProvider(
   let url: URL
 
   try {
-    url = new URL(typeof baseUrl === 'string' ? baseUrl.trim() : '')
+    url = new URL(typeof baseUrl === 'string' && baseUrl.length <= MAX_URL ? baseUrl.trim() : '')
   } catch {
     throw new Error('Enter the base URL, starting with https://.')
   }
@@ -91,7 +93,7 @@ export function parseCustomProvider(
     url.username ||
     url.password
   )
-    throw new Error('The base URL must use https://, or http:// to this computer.')
+    throw new Error('The base URL must use https://, or http:// to localhost.')
   if (azure && !AZURE.test(url.origin))
     throw new Error('Enter only the resource name, such as acme-openai, not the full URL.')
   const ids = [

@@ -666,3 +666,80 @@ test('a stored key never goes to another server than the one it was saved for', 
     undefined,
   )
 })
+
+test('a provider that cannot be written leaves no key for the one saved before it', async (t) => {
+  const dir = tempDir(t)
+  const store = memoryStore()
+
+  await saveCustomProvider(store, dir, 'claude-code', { ...gateway, apiKey: 'sk-old' })
+  const { set } = store
+
+  // The key is stored, then the file it goes with turns out not to be writable.
+  store.set = async (account, key) => {
+    await set(account, key)
+    rmSync(path.join(dir, 'custom-providers.json'))
+    mkdirSync(path.join(dir, 'custom-providers.json'))
+  }
+  await assert.rejects(
+    saveCustomProvider(store, dir, 'claude-code', {
+      baseUrl: 'https://other.example/v1',
+      models: [],
+      apiKey: 'sk-new',
+    }),
+    /EISDIR/u,
+  )
+  assert.equal(store.items.size, 0)
+})
+
+test('two saves at once leave one server with its own key', async (t) => {
+  const dir = tempDir(t)
+  const store = memoryStore()
+  const { set } = store
+  const save = (name: string) =>
+    saveCustomProvider(store, dir, 'claude-code', {
+      baseUrl: `https://${name}.example/v1`,
+      models: [],
+      apiKey: `sk-${name}`,
+    })
+
+  // The first save's store answers last.
+  store.set = async (account, key) => {
+    await set(account, key)
+    await new Promise((resolve) => setTimeout(resolve, key === 'sk-a' ? 20 : 0))
+  }
+  await Promise.all([save('a'), save('b')])
+  assert.equal(readCustomProviders(dir)['claude-code']?.baseUrl, 'https://b.example/v1')
+  assert.equal(store.items.get('u1:claude-code'), 'sk-b')
+})
+
+test('moving to a server that needs no key fails while the old key cannot be deleted', async (t) => {
+  const dir = tempDir(t)
+  const store = memoryStore()
+  const local = { baseUrl: 'http://127.0.0.1:4000/v1', models: ['llama3'] }
+  const locked = () => Promise.reject(new Error('The keychain is locked.'))
+
+  await saveCustomProvider(store, dir, 'opencode', { ...gateway, apiKey: 'sk-open' })
+  store.get = locked
+  store.delete = locked
+  await assert.rejects(saveCustomProvider(store, dir, 'opencode', local), /locked/u)
+  assert.equal(readCustomProviders(dir).opencode?.baseUrl, gateway.baseUrl)
+
+  // With none saved before it, a computer without a credential store can still use one.
+  const other = tempDir(t)
+
+  await saveCustomProvider(store, other, 'opencode', local)
+  assert.equal(readCustomProviders(other).opencode?.baseUrl, local.baseUrl)
+
+  // And change it later.
+  const moved = { ...local, baseUrl: 'http://127.0.0.1:5000/v1' }
+
+  await saveCustomProvider(store, other, 'opencode', moved)
+  assert.equal(readCustomProviders(other).opencode?.baseUrl, moved.baseUrl)
+})
+
+test('a base URL is at most as long as the backend passes on', () => {
+  const url = (length: number) => 'https://gw.example/'.padEnd(length, 'a')
+
+  assert.equal(parseCustomProvider({ baseUrl: url(4096) }).baseUrl, url(4096))
+  assert.throws(() => parseCustomProvider({ baseUrl: url(4097) }), /base URL/u)
+})
