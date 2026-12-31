@@ -13,10 +13,14 @@ import { PROVIDER_KEY_ENV } from './custom-provider.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 import type { LocalAgentProvider } from './providers.ts'
 
-/** Claude Code's own variables: an Anthropic-compatible gateway, Bedrock, Vertex AI or Foundry. */
+/**
+ * Claude Code's own variables: an Anthropic-compatible gateway, a Claude account's long-lived token
+ * (`claude setup-token`), Bedrock, Vertex AI or Foundry.
+ */
 export const CLAUDE_PROVIDER_ENV = [
   'ANTHROPIC_API_KEY',
   'ANTHROPIC_AUTH_TOKEN',
+  'CLAUDE_CODE_OAUTH_TOKEN',
   'ANTHROPIC_BASE_URL',
   'ANTHROPIC_MODEL',
   'ANTHROPIC_DEFAULT_OPUS_MODEL',
@@ -120,6 +124,8 @@ export function hostProviderName(
     if (set(env, 'CLAUDE_CODE_USE_FOUNDRY')) return 'Microsoft Foundry'
     if (set(env, 'ANTHROPIC_AUTH_TOKEN') || set(env, 'ANTHROPIC_API_KEY'))
       return host(set(env, 'ANTHROPIC_BASE_URL')) ?? 'Anthropic API'
+    if (set(env, 'CLAUDE_CODE_OAUTH_TOKEN'))
+      return host(set(env, 'ANTHROPIC_BASE_URL')) ?? 'Claude account'
   } catch {
     // A base URL that is not a URL: no provider, so the agent keeps its own sign-in.
   }

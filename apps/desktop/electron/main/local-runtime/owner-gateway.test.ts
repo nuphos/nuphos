@@ -11,10 +11,14 @@ import { withOwnerGateway } from './owner-gateway.ts'
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
 
 /** A terminal ~/.claude with `env`, a Nuphos user dir, and deps recording what each start gets. */
-function setup(t: { after: (fn: () => void) => void }, env: Record<string, string>) {
+function setup(
+  t: { after: (fn: () => void) => void },
+  env: Record<string, string>,
+  ownerEnv: NodeJS.ProcessEnv = {},
+) {
   const dir = mkdtempSync(path.join(tmpdir(), 'owner-gateway-'))
   const terminal = path.join(dir, '.claude')
-  const owner = { HOME: dir }
+  const owner = { ...ownerEnv, HOME: dir }
   const userDir = path.join(dir, 'user')
   const started: (Record<string, string> | undefined)[] = []
   const settings = path.join(terminal, 'settings.json')
@@ -54,6 +58,13 @@ test('the terminal’s gateway reaches the agent as process env and is never wri
     readFileSync(path.join(f.home, 'settings.json'), 'utf8'),
     /ANTHROPIC|http:\/\/gw/u,
   )
+})
+
+test('an account token in the environment leaves the terminal’s gateway in use', async (t) => {
+  const f = setup(t, gw, { CLAUDE_CODE_OAUTH_TOKEN: 'account' })
+
+  await f.start()
+  assert.deepEqual(f.started[0], gw)
 })
 
 test('a rotated or removed terminal token is followed at the next start', async (t) => {
