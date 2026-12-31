@@ -830,7 +830,17 @@ final class InboxUITests: XCTestCase {
     /// A question naming the member's own Gmail, not connected yet, starts the Gmail sign-in from its
     /// card rather than sending them to the desktop (#5895). The sign-in here fails, and the card says why.
     func testAnOwnCredentialNotConnectedYetSignsInFromTheCard() throws {
-        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": []]]
+        try assertOwnGmailSignsInFromTheCard(accounts: [])
+    }
+
+    /// One the provider now refuses is not connected either: the card signs in to it again.
+    func testAnOwnCredentialNeedingReconnectSignsInFromTheCard() throws {
+        try assertOwnGmailSignsInFromTheCard(accounts: [
+            ["provider": "gmail", "login": "riley@example.com", "status": "reconnect_required"]])
+    }
+
+    private func assertOwnGmailSignsInFromTheCard(accounts: [[String: String]]) throws {
+        responses["GET /agent/credential-options"] = ["status": 200, "body": ["personalCredentials": accounts]]
         responses["POST /personal-credentials/gmail/start"] = ["status": 503, "body": ["error": "Gmail sign-in is unavailable"]]
         var gmail = deploy
         gmail["inputRequests"] = [["id": "q-gmail", "category": "integration",
