@@ -1,5 +1,8 @@
 import { agentConversations } from '@/lib/agent/db/shared'
-import { forgetAuthRefusal } from '@/lib/claude-code-preview/runtime-auth-refusal'
+import {
+  forgetAuthRefusal,
+  signInRefusedRuntimes,
+} from '@/lib/claude-code-preview/runtime-auth-refusal'
 import { runtimeLabel, runtimeProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { logError, logEvent } from '@/lib/observability'
 
@@ -74,8 +77,13 @@ export async function recordDeviceAgents(
     { projection: { agents: 1 }, returnDocument: 'before' },
   )
 
-  for (const agent of next ? signedOutAgents(before?.agents ?? [], next) : [])
-    await reportSignedOut(userId, deviceId, agent)
+  for (const agent of next ? signedOutAgents(before?.agents ?? [], next) : []) {
+    const id = localRuntimeId({ userId, deviceId, ...agent })
+
+    // A turn that was refused first already told its owner.
+    if (!(await signInRefusedRuntimes([id])).has(id))
+      await reportSignedOut(userId, deviceId, agent)
+  }
   // Its CLI signed in again there, which ends a refusal of the old sign-in.
   for (const agent of next ? signedInAgents(before?.agents ?? [], next) : [])
     await forgetAuthRefusal(localRuntimeId({ userId, deviceId, ...agent }))

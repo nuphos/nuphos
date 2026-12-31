@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { mergeAgentRegistry, reportedAgents } from '@/lib/agent/devices/agent-registry'
 import { localRuntimeId, parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { localRuntimeStatusSchema } from '@/lib/agent/devices/local-runtime/protocol'
+import { unavailableReason } from '@/lib/agent/thread-runtime'
 import { real, useObservability } from '@/lib/test/doubles/observability'
 
 import { listOwnLocalRuntimes, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
@@ -101,7 +102,7 @@ describe('local runtime catalog', () => {
     expect(await listOwnLocalRuntimes('t2', 'owner', deps)).toEqual([])
   })
 
-  test('an agent whose sign-in was refused reads signed out, whatever its computer reports', async () => {
+  test('an agent whose sign-in was refused is marked, and stays usable', async () => {
     refused = new Set([runtimeId])
     const inventory = (loggedIn: boolean | null) => {
       const { status, ...rest } = online(loggedIn)
@@ -112,10 +113,11 @@ describe('local runtime catalog', () => {
 
     for (const reported of [true, null]) {
       presence = inventory(reported)
-      expect(await listing()).toMatchObject({
-        signedIn: false,
-        signInRefused: true,
-      })
+      expect(await listing()).toMatchObject({ signedIn: reported, signInRefused: true })
+      // A sub-task still starts there: its turn is what can clear the refusal.
+      const local = await listing()
+
+      expect(local && unavailableReason({ provider: 'claude-code', local })).toBeUndefined()
     }
 
     presence = inventory(false)

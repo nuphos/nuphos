@@ -156,13 +156,13 @@ afterAll(() => {
 })
 
 // Context delivered long ago makes an open session load again (session/resume).
-const send = () => {
-  const open = sessionsByConversation.get(`${TEAM}:conversation`)
+const send = (teamId = TEAM) => {
+  const open = sessionsByConversation.get(`${teamId}:conversation`)
 
   if (open) open.contextDeliveredAt = 0
 
   return runClaudeCodePreviewPrompt({
-    teamId: TEAM,
+    teamId,
     conversationId: 'conversation',
     userId: 'user-test',
     locale: 'en-US',
@@ -319,4 +319,28 @@ test('an agent its computer already reports signed out is not alerted twice', as
   registered = { provider: 'codex', signedIn: false }
   await refuseSignIn()
   expect(signedOutAlert).not.toHaveBeenCalled()
+})
+
+test('a computer that reports the sign-out after a refused turn alerts no second time', async () => {
+  await refuseSignIn()
+  registered = { provider: 'codex', signedIn: true }
+  const signedOut = { codex: { cli: { installed: true, loggedIn: false } } }
+
+  await recordDeviceAgents('user-test', 'device-test', { agents: signedOut })
+  expect(signedOutAlert).toHaveBeenCalledTimes(1)
+})
+
+test('a second team, or a lapsed plan in between, neither alerts again nor signs it in', async () => {
+  await refuseSignIn()
+  await expect(send('team-other')).rejects.toThrow()
+
+  refuse = {
+    method: 'session/prompt',
+    error: wrapped(-32603, 'Internal error: Claude Code can’t use your Claude subscription.'),
+  }
+  await expect(send()).rejects.toThrow()
+  expect(await readsSignedOut()).toBe(true)
+  await refuseSignIn()
+
+  expect(signedOutAlert).toHaveBeenCalledTimes(1)
 })

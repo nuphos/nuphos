@@ -60,13 +60,14 @@ export function localAgentSignIn(
   const signIn = agentSignIn(device, agent)
 
   if (signIn?.endedAt) return { signedIn: false, signInEnded: true }
-  if (refused && reported !== false) return { signedIn: false, signInRefused: true }
 
   return {
     signedIn: reported,
     ...(signIn && reported
       ? { signedInBy: { userId: signIn.userId, at: signIn.at.toISOString() } }
       : {}),
+    // `signedIn` stays as reported: nothing that reads it may stop the turn that would clear this.
+    ...(refused && reported !== false ? { signInRefused: true as const } : {}),
   }
 }
 

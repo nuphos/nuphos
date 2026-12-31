@@ -47,13 +47,16 @@ async function noteRefusal(
   signedOut: boolean,
   report: ReportSignedOut | undefined,
 ) {
+  // The sign-in is the agent's, so a refusal in another team already told its owner.
+  const flagged = signedOut && (await signInRefusedRuntimes([runtimeId])).has(runtimeId)
+  // A later refusal of another kind (a lapsed plan) does not sign it back in.
   const before = await refusals().findOneAndUpdate(
     { teamId, runtimeId },
-    { $set: { at: new Date(), signedOut } },
+    { $set: { at: new Date(), ...(signedOut ? { signedOut } : {}) } },
     { upsert: true, returnDocument: 'before' },
   )
 
-  if (signedOut && !before?.signedOut) await report?.(runtimeId)
+  if (signedOut && !flagged && !before?.signedOut) await report?.(runtimeId)
 }
 
 /**
