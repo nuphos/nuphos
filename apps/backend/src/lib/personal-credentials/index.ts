@@ -15,7 +15,7 @@ import {
   personalCredentials,
 } from '@/models'
 
-import { composioRowOf, retryOnDuplicate, sameAccount, signInFields } from './account-key'
+import { retryOnDuplicate, rowsReplacedBy, signInFields } from './account-key'
 import { stagedComposioConnection, startComposioConnection } from './composio'
 import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
 import { googleTeamFor, isGoogleProvider } from './google'
@@ -248,9 +248,10 @@ export async function claimPersonalCredential(
   }
   const owned = { userId, provider, ...(staged.teamId ? { teamId: staged.teamId } : {}) }
   const newId = new ObjectId()
+  const replaced = await rowsReplacedBy(userId, staged, provider)
   const previous = await retryOnDuplicate(() =>
     personalCredentials().findOneAndUpdate(
-      { ...owned, ...sameAccount(staged, provider) },
+      { ...owned, ...replaced.same },
       {
         $set: { ...staged, ...signInFields(staged, provider), updatedAt: now },
         $unset: other,
@@ -260,14 +261,6 @@ export async function claimPersonalCredential(
       { upsert: true, returnDocument: 'before', sort: { composioAccountId: 1 } },
     ),
   )
-  // Earlier versions kept both connections of one account; the Composio one goes now.
-  const leftover =
-    isGoogleProvider(provider) && !staged.composioAccountId
-      ? await personalCredentials().findOneAndDelete({ ...owned, ...composioRowOf(staged) })
-      : null
-
-  if (leftover) void revokeQuietly(leftover)
-
   // Google revokes a member's whole grant to one client, so a replaced Google
   // grant (always the same team's client) is left alone: revoking it would end
   // the new one. A replaced Composio connection is its own and is deleted.
@@ -275,6 +268,12 @@ export async function claimPersonalCredential(
     previous?.composioAccountId && previous.composioAccountId !== staged.composioAccountId
 
   if (previous && (!isTeamScoped(provider) || replacedConnection)) void revokeQuietly(previous)
+  // Earlier versions kept both connections of one account; an unused Composio one goes now.
+  const leftover =
+    replaced.composio &&
+    (await personalCredentials().findOneAndDelete({ ...owned, ...replaced.composio }))
+
+  if (leftover) void revokeQuietly(leftover)
 
   return {
     id: (previous?._id ?? newId).toHexString(),

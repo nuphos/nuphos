@@ -13,7 +13,8 @@ export const accountRequired = (docs: PersonalCredential[]) =>
 
 /**
  * The account `connectionId` names, or the one allowed account; an account that needs reconnecting
- * is only chosen by name. Several and none named is a 409.
+ * is only chosen by name. A Composio connection kept for a Trigger gives way to the same account
+ * connected through the team's client. Several and none named is a 409.
  */
 export function chooseCredential(
   docs: PersonalCredential[],
@@ -33,8 +34,10 @@ export function chooseCredential(
     return named
   }
   const live = docs.filter((doc) => !doc.reconnectRequiredAt)
+  const direct = new Set(live.filter((doc) => !doc.composioAccountId).map((doc) => doc.login))
+  const accounts = live.filter((doc) => !doc.composioAccountId || !direct.has(doc.login))
 
-  if (live.length > 1) throw accountRequired(live)
+  if (accounts.length > 1) throw accountRequired(accounts)
 
-  return live[0] ?? null
+  return accounts[0] ?? null
 }

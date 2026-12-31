@@ -1,9 +1,11 @@
 // A member who connected Google through Composio reconnects once the team has its own client,
 // against a real database: only Composio's and Google's HTTP answers are stood in for.
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import { ObjectId } from 'mongodb'
+import { Collection, ObjectId } from 'mongodb'
 
 import { config } from '@/config'
+import { agentTriggers } from '@/lib/agent/trigger-db'
+import { assertComposioBindingCurrent } from '@/lib/agent/trigger-service/composio'
 import { encryptGoogleOAuthClientSecret } from '@/lib/byos/secrets'
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
@@ -14,6 +16,7 @@ import {
   listPersonalCredentials,
   stagePersonalCredentialOAuth,
   startPersonalCredentialOAuth,
+  teamCredentialFor,
 } from './index'
 
 const TEAM = new ObjectId()
@@ -63,6 +66,32 @@ const addTeamClient = () =>
       encryptedClientSecret: encryptGoogleOAuthClientSecret('secret'),
     },
   } as never)
+/** A Trigger of the member on the Composio connection they hold now. */
+const watch = async (enabled: boolean) => {
+  const row = (await personalCredentials().findOne({ userId }))!
+  const composio = {
+    event: 'gmail.new_message' as const,
+    credentialId: row._id.toHexString(),
+    connectedAccountId: row.composioAccountId!,
+    config: {},
+  }
+
+  await agentTriggers().insertOne({
+    userId,
+    teamId,
+    triggerType: 'composio',
+    enabled,
+    composio,
+  } as never)
+
+  return composio
+}
+/** Connections are deleted at Composio in the background: allow it time, also to delete too many. */
+const expectDeleted = async (ids: string[]) => {
+  for (let i = 0; i < 100 && deleted.length < ids.length; i++) await Bun.sleep(20)
+  await Bun.sleep(50)
+  expect(deleted).toEqual(ids)
+}
 const logins = async () => (await listPersonalCredentials(userId)).map((c) => c.login)
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team client', () => {
@@ -72,7 +101,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
   const fetchSpy = spyOn(globalThis, 'fetch')
 
   beforeAll(async () => {
-    Object.assign(config.byos.composio, { apiKey: 'key' })
+    Object.assign(config.byos.composio, { apiKey: 'key', webhookSecret: 'secret' })
     process.env.LINEAR_TOKEN_ENCRYPTION_KEY = '00'.repeat(32)
     Object.assign(config.byos.linear, { encryptionKey: '00'.repeat(32) })
     Object.assign(config.agent, { publicBackendUrl: 'https://api.example.com' })
@@ -94,6 +123,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
 
   beforeEach(async () => {
     await personalCredentials().deleteMany({ userId })
+    await agentTriggers().deleteMany({ userId })
     await teamByosBindings().deleteOne({ _id: TEAM })
     deleted = []
   })
@@ -106,6 +136,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
     else process.env.LINEAR_TOKEN_ENCRYPTION_KEY = previousKey
     Object.assign(config.agent, { publicBackendUrl: previousUrl })
     await personalCredentials().deleteMany({ userId })
+    await agentTriggers().deleteMany({ userId })
     await personalCredentialPendingOAuth().deleteMany({ userId })
     await teamByosBindings().deleteOne({ _id: TEAM })
     await teams().deleteOne({ _id: TEAM })
@@ -122,7 +153,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
     expect(await logins()).toEqual(['ada@example.com'])
     expect(after.id).toBe(before.id)
     expect((await personalCredentials().findOne({ userId }))?.composioAccountId).toBeUndefined()
-    expect(deleted).toEqual([composioAccountId!])
+    await expectDeleted([composioAccountId!])
   })
 
   test('connecting another account keeps the Composio connection', async () => {
@@ -131,7 +162,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
     await connect('bob@example.com')
 
     expect(await logins()).toEqual(['ada@example.com', 'bob@example.com'])
-    expect(deleted).toEqual([])
+    await expectDeleted([])
   })
 
   test('a member already left with both connections can reconnect and keeps only one', async () => {
@@ -147,7 +178,59 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
 
     expect(await logins()).toEqual(['ada@example.com'])
     expect(after.id).toBe(own.id)
-    expect(deleted).toEqual([composio.composioAccountId!])
+    await expectDeleted([composio.composioAccountId!])
+  })
+
+  test.each([true, false])(
+    'a Composio connection a Trigger uses stays (Trigger enabled: %p)',
+    async (enabled) => {
+      const before = await connect('ada@example.com')
+      const binding = await watch(enabled)
+
+      await addTeamClient()
+      const after = await connect('ada@example.com')
+      const again = await connect('ada@example.com')
+
+      // The Trigger is untouched and still accepted with the connection it was made with.
+      expect((await agentTriggers().findOne({ userId }))?.enabled).toBe(enabled)
+      await assertComposioBindingCurrent(binding, { userId, teamId })
+      await expectDeleted([])
+      // The new connection is its own row, and the one used when no account is named.
+      expect(after.id).not.toBe(before.id)
+      expect(again.id).toBe(after.id)
+      expect((await teamCredentialFor(userId, 'gmail', teamId))?._id.toHexString()).toBe(after.id)
+
+      // Once the Trigger is gone, the next sign-in replaces the old connection as usual.
+      await agentTriggers().deleteMany({ userId })
+      await connect('ada@example.com')
+      expect(await logins()).toEqual(['ada@example.com'])
+      await expectDeleted([binding.connectedAccountId])
+    },
+  )
+
+  test('the replaced connection is deleted even when removing a second one fails', async () => {
+    await connect('ada@example.com')
+    const { composioAccountId } = (await personalCredentials().findOne({ userId }))!
+
+    await addTeamClient()
+    const claim = await approve('ada@example.com')
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- applied to its own collection below
+    const original = Collection.prototype.findOneAndDelete
+    const spy = spyOn(Collection.prototype, 'findOneAndDelete').mockImplementation(function (
+      this: Collection,
+      ...args: Parameters<typeof original>
+    ) {
+      if ('login' in args[0]) throw new Error('database went away')
+
+      return original.apply(this, args)
+    } as never)
+
+    try {
+      await expect(claim()).rejects.toThrow('database went away')
+    } finally {
+      spy.mockRestore()
+    }
+    await expectDeleted([composioAccountId!])
   })
 
   test('first sign-ins to one account at the same time all succeed', async () => {

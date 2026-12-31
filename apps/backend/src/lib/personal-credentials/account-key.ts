@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 
+import { agentTriggers } from '@/lib/agent/trigger-db'
 import { CUSTOM_MCP_PROVIDER } from '@/models/personal-credentials'
 
 import { isGoogleProvider } from './google'
@@ -53,27 +54,33 @@ export function signInFields(
   return recognisedAccount({ ...staged, provider }) === undefined ? { signInId: randomUUID() } : {}
 }
 
-/** The account's Composio connection: its id is new on each connection, so the login finds it. */
-export const composioRowOf = (staged: { login: string }) => ({
-  login: staged.login,
-  composioAccountId: { $exists: true },
-})
-
 /**
- * Finds the row a new sign-in replaces: only the same account's, so another account of the member
- * is kept. A sign-in through the team's Google client also takes over its Composio connection.
+ * The rows a new sign-in replaces: only the same account's, so another account of the member is
+ * kept. `same` is the row it updates. A sign-in through the team's Google client also takes over
+ * the account's Composio connection, and `composio` finds one left beside an own row.
  */
-export function sameAccount(
+export async function rowsReplacedBy(
+  userId: string,
   staged: Omit<AccountFields, 'provider'>,
   provider: AccountFields['provider'],
-): Filter<PersonalCredential> {
+): Promise<{ same: Filter<PersonalCredential>; composio?: Filter<PersonalCredential> }> {
   const byId = { providerUserId: staged.providerUserId }
+  // Composio's id is new on each connection, so the login finds it.
+  const byLogin = { login: staged.login, composioAccountId: { $exists: true } }
 
   // If the profile lookup failed, the shared placeholder is not an account identity.
   if (staged.composioAccountId)
-    return PLACEHOLDER_LOGINS.has(staged.login) ? byId : composioRowOf(staged)
+    return { same: PLACEHOLDER_LOGINS.has(staged.login) ? byId : byLogin }
+  if (!isGoogleProvider(provider)) return { same: byId }
+  // A Trigger works only with the Composio connection it was made with, so that one stays. A
+  // paused Trigger counts too: it can resume.
+  const inUse = await agentTriggers().distinct('composio.connectedAccountId', {
+    userId,
+    triggerType: 'composio',
+  })
+  const composio = { ...byLogin, composioAccountId: { $exists: true, $nin: inUse } }
 
-  return isGoogleProvider(provider) ? { $or: [byId, composioRowOf(staged)] } : byId
+  return { same: { $or: [byId, composio] }, composio }
 }
 
 /** Two first sign-ins to one account can both try to insert it; the later one then updates it. */

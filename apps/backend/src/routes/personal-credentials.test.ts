@@ -961,6 +961,7 @@ describe('signing in with an open question for a selected account', () => {
       collection: () => ({
         find: () => ({ toArray: () => Promise.resolve([asking]) }),
         findOne: () => Promise.resolve(asking),
+        distinct: () => Promise.resolve([]),
         updateOne: () => {
           request.status = 'answered'
 
