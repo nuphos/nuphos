@@ -116,7 +116,7 @@ struct RootView: View {
         #endif
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
         // A request that needs a recent code waits on this sheet (StepUp.swift).
-        .onAppear { stepUp.present = presentStepUp }
+        .onAppear { stepUp.present = { presentStepUp($0, email: session.user?.email ?? "") } }
         #endif
     }
 
@@ -167,8 +167,8 @@ struct SplashView: View {
     top.present(alert, animated: true)
 }
 
-@MainActor private func presentStepUp(_ prompt: StepUpPrompt) {
+@MainActor private func presentStepUp(_ prompt: StepUpPrompt, email: String) {
     guard let top = topViewController() else { return prompt.cancel() }
-    top.present(UIHostingController(rootView: StepUpSheet(prompt: prompt)), animated: true)
+    top.present(UIHostingController(rootView: StepUpSheet(prompt: prompt, email: email)), animated: true)
 }
 #endif

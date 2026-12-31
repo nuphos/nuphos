@@ -29,6 +29,10 @@ struct AgentDevice: Decodable, Sendable {
     var desktopRuntimeId: String? = nil
     /// Whether its host is connected now; nil from older backends.
     var online: Bool? = nil
+    /// The providers whose custom endpoint this computer can set from here; nil from older hosts.
+    var customProviders: [String]? = nil
+    /// Its owner lets their Custom ACP runtime be set from here; nil from older hosts.
+    var customAgentRemote: Bool? = nil
     /// A Box that brings its runtime by itself, as a new account's free one does: one coming up, or
     /// one whose host is up but whose runtime is not listed yet, as a host goes online before its
     /// runtime is listed (#4839). A running Box whose host is down is not on its way.
@@ -115,13 +119,15 @@ struct SelectorBox: Identifiable {
 
     /// Desktop's `editsRuntime(instance, managesRuntime(...))` for computer runtimes:
     /// anyone the computer is listed for can remove its runtimes (online or offline).
+    /// Only its owner removes a Custom ACP runtime, as only they set it.
     /// Team (cloud) runtimes stay in `AgentDetailView`.
     func canRemove(_ runtime: RuntimeInstance) -> Bool {
         Self.canRemove(runtime, device: device)
     }
 
     static func canRemove(_ runtime: RuntimeInstance, device: AgentDevice?) -> Bool {
-        runtime.local != nil && device != nil
+        guard runtime.local != nil, let device else { return false }
+        return runtime.provider != .custom || device.access == "owner"
     }
 
     /// The same rule for an agent known only by its id, as a chat knows one the catalog may not list (#6055).
