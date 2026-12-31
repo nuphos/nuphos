@@ -6487,6 +6487,7 @@
   "{review}, then back to the subscription → {overview} → copy the {id} — the final step asks for it": "{review}，然后回到订阅 → {overview} → 复制 {id}，最后一步会用到",
   "{role} tab ({jobRoles}) → pick {reader} to browse, or a broader role (e.g. {aksRole} for AKS) → {next}": "{role} 选项卡（{jobRoles}）→ 选择 {reader} 以浏览，或选择范围更广的角色（例如 AKS 用的 {aksRole}）→ {next}",
   "{rows} rows · {columns} columns": "{rows} 行 · {columns} 列",
+  "{runtime} doesn’t load imported skills. Switch the Bot to Claude Code to use them.": "{runtime} 不会加载导入的技能。要使用这些技能，请把 Bot 切换到 Claude Code。",
   "{runtime} on {computer}": "{computer} 上的 {runtime}",
   "{service} is not enabled": "{service} 未启用",
   "{service} is not enabled in {project}": "{project} 中未启用 {service}",

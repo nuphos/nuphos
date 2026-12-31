@@ -76,6 +76,7 @@ const applied = (running: boolean): BotImportPreview => ({
 
 let choose = () => Promise.resolve(preview)
 let apply = () => Promise.resolve(applied(false))
+let provider = 'claude-code'
 
 mock.module('../../api', () => ({
   api: {
@@ -85,9 +86,7 @@ mock.module('../../api', () => ({
 }))
 mock.module('../agent/panel/useNewConversationRuntime', () => ({
   useNewConversationRuntime: () => ({
-    runtimeInstances: [
-      { id: 'box', label: 'Box', provider: 'claude-code', status: 'active', local: {} },
-    ],
+    runtimeInstances: [{ id: 'box', label: 'Box', provider, status: 'active', local: {} }],
     runtimeInstancesLoading: false,
     runtimeInstancesError: null,
   }),
@@ -121,6 +120,7 @@ async function openReview() {
 beforeEach(() => {
   choose = () => Promise.resolve(preview)
   apply = () => Promise.resolve(applied(false))
+  provider = 'claude-code'
 })
 
 test('the review keeps warnings outside the fold and toggles a Bot by its name', async () => {
@@ -201,5 +201,34 @@ test('a failed import is reported beside the pinned action', async () => {
 
   assert.match(alert?.textContent ?? '', /This import has expired\./)
   assert.ok(alert?.parentElement?.contains(button('Import 2') ?? null))
+  await act(() => root.unmount())
+})
+
+test('a runtime other than Claude Code says it will not load the skills being imported', async () => {
+  const warning = /doesn’t load imported skills\. Switch the Bot to Claude Code to use them\./
+  const [scout, writer] = preview.manifest.bots
+  const skilled = { ...scout!, skills: [{ key: 'notes', directory: 'notes' }] }
+
+  choose = () =>
+    Promise.resolve({
+      ...preview,
+      manifest: { ...preview.manifest, bots: [skilled, writer!] },
+    })
+  let root = await openReview()
+
+  assert.doesNotMatch(text(), warning)
+  await act(() => root.unmount())
+
+  provider = 'codex'
+  root = await openReview()
+  assert.match(text(), /Codex doesn’t load imported skills/)
+  assert.match(text(), warning)
+  await click([...dom.document.querySelectorAll('label')][0])
+  assert.doesNotMatch(text(), warning)
+  await act(() => root.unmount())
+
+  choose = () => Promise.resolve(preview)
+  root = await openReview()
+  assert.doesNotMatch(text(), warning)
   await act(() => root.unmount())
 })

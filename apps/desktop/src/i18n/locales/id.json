@@ -6487,6 +6487,7 @@
   "{review}, then back to the subscription → {overview} → copy the {id} — the final step asks for it": "{review}, lalu kembali ke langganan → {overview} → salin {id} — langkah terakhir memintanya",
   "{role} tab ({jobRoles}) → pick {reader} to browse, or a broader role (e.g. {aksRole} for AKS) → {next}": "Tab {role} ({jobRoles}) → pilih {reader} untuk menjelajah, atau peran yang lebih luas (mis. {aksRole} untuk AKS) → {next}",
   "{rows} rows · {columns} columns": "{rows} baris · {columns} kolom",
+  "{runtime} doesn’t load imported skills. Switch the Bot to Claude Code to use them.": "{runtime} tidak memuat skill yang diimpor. Pindahkan Bot ke Claude Code untuk menggunakannya.",
   "{runtime} on {computer}": "{runtime} di {computer}",
   "{service} is not enabled": "{service} belum diaktifkan",
   "{service} is not enabled in {project}": "{service} belum diaktifkan di {project}",
