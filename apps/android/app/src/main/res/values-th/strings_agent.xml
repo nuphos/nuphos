@@ -224,7 +224,7 @@
     <string name="agent_endpoint_test">ทดสอบการเชื่อมต่อ</string>
     <string name="agent_endpoint_test_note">ส่งหนึ่งคำขอ</string>
     <string name="agent_endpoint_reached">เชื่อมต่อ %1$s ได้ใน %2$d มิลลิวินาที</string>
-    <string name="agent_endpoint_unreached">เชื่อมต่อ %1$s ไม่ได้</string>
+    <string name="agent_endpoint_unreached">เข้าถึง %1$s ไม่ได้ภายใน 10 วินาที คุณยังบันทึกได้ แต่ %2$s จะเริ่มไม่ได้จนกว่าจะตอบกลับ</string>
     <string name="agent_endpoint_key_accepted">คีย์ใช้ได้</string>
     <string name="agent_endpoint_key_refused">ผู้ให้บริการปฏิเสธคีย์นี้</string>
     <string name="agent_endpoint_no_api">URL นี้ไม่มี API ที่ runtime นี้ต้องใช้</string>
@@ -235,7 +235,7 @@
     <string name="agent_endpoint_footer">คีย์จะเก็บไว้ในที่เก็บข้อมูลรับรองที่ปลอดภัยของ %1$s สำหรับ runtime นี้เท่านั้นและจะไม่แสดงอีก การใช้งานและโควตาจะแสดงเป็นไม่ทราบ</string>
     <string name="agent_endpoint_remove">ลบปลายทาง</string>
     <string name="agent_endpoint_remove_title">ลบปลายทางนี้ไหม</string>
-    <string name="agent_endpoint_remove_body">%1$s จะหยุดใช้ และคีย์จะถูกลบ</string>
+    <string name="agent_endpoint_remove_body">%1$s จะลบที่อยู่และคีย์ จากนั้น %2$s ต้องลงชื่อเข้าใช้</string>
     <string name="new_runtime_acp_command">คำสั่ง</string>
     <string name="new_runtime_acp_command_help">พาธแบบเต็มของโปรแกรม</string>
     <string name="new_runtime_acp_args">อาร์กิวเมนต์</string>

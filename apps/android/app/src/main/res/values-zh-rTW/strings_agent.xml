@@ -224,7 +224,7 @@
     <string name="agent_endpoint_test">測試連線</string>
     <string name="agent_endpoint_test_note">送出一個請求</string>
     <string name="agent_endpoint_reached">%2$d 毫秒內連上 %1$s</string>
-    <string name="agent_endpoint_unreached">無法連上 %1$s</string>
+    <string name="agent_endpoint_unreached">10 秒內無法連到 %1$s。你仍可儲存；在它回應之前，%2$s 會無法啟動。</string>
     <string name="agent_endpoint_key_accepted">金鑰可用</string>
     <string name="agent_endpoint_key_refused">供應商拒絕了此金鑰。</string>
     <string name="agent_endpoint_no_api">此 URL 沒有提供該 runtime 需要的 API。</string>
@@ -235,7 +235,7 @@
     <string name="agent_endpoint_footer">金鑰儲存在 %1$s 的安全憑證儲存區，僅供此 runtime 使用，之後不會再顯示。用量與額度會顯示為未知。</string>
     <string name="agent_endpoint_remove">移除端點</string>
     <string name="agent_endpoint_remove_title">移除此端點？</string>
-    <string name="agent_endpoint_remove_body">%1$s 將停止使用它，其金鑰會被刪除。</string>
+    <string name="agent_endpoint_remove_body">%1$s 會刪除這個位址和金鑰。之後 %2$s 需要登入。</string>
     <string name="new_runtime_acp_command">指令</string>
     <string name="new_runtime_acp_command_help">程式的絕對路徑。</string>
     <string name="new_runtime_acp_args">參數</string>

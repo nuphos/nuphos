@@ -33,7 +33,9 @@ class AddRuntimeFixtureDeviceTest {
     private var saved: CustomProvider? = null
     private var check = CustomProviderCheck("gateway.example.com", true, 212, null, 2, 2)
     private var refuse: String? = null
-    private var finished = false
+    private var held = false
+    private val saving = kotlinx.coroutines.CompletableDeferred<Unit>()
+    private var finished = false; private var cancels = 0
     private var runtime = AgentRuntime("local", "claude-code", "Claude Code on Studio", "active", "local", signedIn = false,
         local = RuntimeHost("host", "Studio", true, "Claude Code"))
     private var login = RuntimeLogin("00000000-0000-4000-8000-000000000001", "awaiting_authorization", Long.MAX_VALUE / 2, authorizationUrl = "https://example.test/authorize")
@@ -43,10 +45,11 @@ class AddRuntimeFixtureDeviceTest {
         override suspend fun catalog() = listOf(runtime)
         override suspend fun start(runtimeId: String) = login
         override suspend fun login(runtimeId: String) = login
-        override suspend fun cancel(runtimeId: String, attemptId: String) = Unit
+        override suspend fun cancel(runtimeId: String, attemptId: String) { cancels++ }
         override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin {
             answers += code
             if (code == RUNTIME_SIGN_OUT) { runtime = runtime.copy(signedIn = false, local = runtime.local?.copy(apiKey = false)); return login.copy(state = "signed_out") }
+            if (held) return login.copy(codeSubmitted = true).also { login = it }
             refuse?.let { return login.copy(state = "failed", error = it) }
             runtime = runtime.copy(signedIn = true, local = runtime.local?.copy(apiKey = true))
             return login.copy(state = "connected")
@@ -55,7 +58,7 @@ class AddRuntimeFixtureDeviceTest {
     private val computer = object : RuntimeComputerTransport {
         override suspend fun rename(deviceId: String, agent: String, label: String) { names += label; runtime = runtime.copy(local = runtime.local?.copy(agentLabel = label)) }
         override suspend fun customProvider(deviceId: String, agent: String) = saved
-        override suspend fun saveCustomProvider(deviceId: String, agent: String, draft: CustomProviderDraft) { saves += draft; saved = CustomProvider(draft.url, draft.modelIds, draft.azure) }
+        override suspend fun saveCustomProvider(deviceId: String, agent: String, draft: CustomProviderDraft) { saves += draft; if (held) saving.await(); saved = CustomProvider(draft.url, draft.modelIds, draft.azure) }
         override suspend fun removeCustomProvider(deviceId: String, agent: String) { removed++; saved = null }
         override suspend fun checkCustomProvider(deviceId: String, agent: String, draft: CustomProviderDraft) = check
     }
@@ -105,6 +108,38 @@ class AddRuntimeFixtureDeviceTest {
         waitText(text(R.string.agent_signin_connected)); shot("add-runtime-key-connected.png")
         assertEquals(listOf(key, key), answers)
     }
+    @Test fun aSentKeyCanBeCancelled() {
+        held = true
+        open(runtime); wait("runtime-use-key"); tap("runtime-use-key"); compose.onNodeWithTag("runtime-key").performTextInput(key); tap("runtime-key-sign-in")
+        wait("runtime-key-cancel"); compose.waitUntil(5_000) { login.codeSubmitted }; compose.waitForIdle(); tap("runtime-key-cancel")
+        wait("runtime-key"); assertEquals(1, cancels)
+    }
+    /** Drags the sheet by its header, then taps outside it, then presses back. */
+    private fun tryToLeave() {
+        val root = compose.onAllNodes(isRoot()).onLast()
+        compose.onNodeWithText(text(R.string.agent_endpoint_custom)).performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f, 1_800f), 300) }
+        compose.waitForIdle(); root.performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f, 60f)) }
+        compose.waitForIdle(); androidx.test.espresso.Espresso.pressBack(); compose.waitForIdle()
+    }
+    @Test fun backLeavesTheEndpointFormAndThenTheSheet() {
+        open(runtime); wait("runtime-endpoint"); tap("runtime-endpoint"); wait("endpoint-url")
+        androidx.test.espresso.Espresso.pressBack(); wait("runtime-endpoint")
+        compose.onNodeWithTag("runtime-sign-in-start").assertIsDisplayed(); compose.onNodeWithTag("endpoint-url").assertDoesNotExist(); assertFalse(finished)
+        androidx.test.espresso.Espresso.pressBack(); compose.waitUntil(5_000) { finished }
+    }
+    @Test fun swipingTheEndpointFormAwayClosesTheSheet() {
+        open(runtime); wait("runtime-endpoint"); tap("runtime-endpoint"); wait("endpoint-url")
+        compose.onNodeWithText(text(R.string.agent_endpoint_custom)).performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f, 1_800f), 300) }
+        compose.waitUntil(5_000) { finished }
+    }
+    @Test fun theSheetStaysWhileAnEndpointIsSaved() {
+        held = true
+        open(runtime); wait("runtime-endpoint"); tap("runtime-endpoint"); wait("endpoint-url")
+        compose.onNodeWithTag("endpoint-url").performTextInput("https://gateway.example.com"); compose.onNodeWithTag("endpoint-key").performScrollTo().performTextInput("synthetic-key")
+        tap("endpoint-save"); compose.waitUntil(5_000) { saves.isNotEmpty() }
+        tryToLeave(); compose.onNodeWithTag("endpoint-save").performScrollTo().assertIsDisplayed(); assertFalse(finished)
+        saving.complete(Unit); wait("runtime-endpoint"); compose.onNodeWithTag("runtime-endpoint").performScrollTo().assertIsDisplayed()
+    }
     @Test fun aKeyIsRemovedAndTheRuntimeRenamed() {
         open(runtime.copy(signedIn = true, local = runtime.local?.copy(apiKey = true))); wait("runtime-name"); shot("add-runtime-signed-in-key.png")
         compose.onNodeWithTag("runtime-name-save").assertIsNotEnabled()
@@ -129,6 +164,7 @@ class AddRuntimeFixtureDeviceTest {
         compose.onNodeWithTag("endpoint-key").performScrollTo().assertIsNotEnabled(); shot("add-runtime-endpoint-saved.png")
         tap("endpoint-remove"); waitText(text(R.string.agent_endpoint_remove_title))
         compose.onAllNodesWithText(text(R.string.agent_endpoint_remove)).onLast().performClick(); compose.waitUntil(5_000) { removed == 1 }
+        wait("runtime-sign-in-start"); assertFalse("Removing it does not finish the sheet", finished)
     }
     @Test fun aRuntimeOnAnEndpointNamesItInsteadOfAnAccount() {
         open(runtime.copy(signedIn = true, local = runtime.local?.copy(customProvider = "gateway.example.com"))); wait("runtime-endpoint")
@@ -152,7 +188,7 @@ class AddRuntimeFixtureDeviceTest {
             val scope = rememberCoroutineScope()
             store = remember { NewRuntimeStore(object : RuntimeCreationTransport {
                 override suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime = error("Not created here")
-                override suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String { added += draft; return "custom" }
+                override suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String { added += draft; saving.await(); return "custom" }
                 override suspend fun discard(deviceId: String, instanceId: String) = Unit
             }, scope, device, { emptyList() }, { true }, {}, { finished = true }) }
             val setup = remember { setup(scope) }
@@ -164,7 +200,11 @@ class AddRuntimeFixtureDeviceTest {
         compose.onNodeWithTag("custom-acp-env").performScrollTo().performTextInput("ACME_TOKEN=synthetic")
         assertEquals("ACME_TOKEN=•••••••••", compose.onNodeWithTag("custom-acp-env").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         shot("add-runtime-custom-acp.png")
-        tap("new-runtime-continue"); compose.waitUntil(5_000) { finished }
+        tap("new-runtime-continue"); compose.waitUntil(5_000) { added.isNotEmpty() }
+        compose.onNodeWithText(text(R.string.new_runtime_title)).performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(0f, 1_800f), 300) }
+        compose.waitForIdle(); androidx.test.espresso.Espresso.pressBack(); compose.waitForIdle()
+        compose.onNodeWithTag("new-runtime-continue").performScrollTo().assertIsDisplayed(); assertFalse("The sheet stays while it is added", finished)
+        saving.complete(Unit); compose.waitUntil(5_000) { finished }
         assertEquals(listOf(CustomAcpDraft("/opt/acme/agent", "--acp", "ACME_TOKEN=synthetic")), added); assertEquals(CustomAcpDraft(), store.acp)
     }
 }

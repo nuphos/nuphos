@@ -224,7 +224,7 @@
     <string name="agent_endpoint_test">接続をテスト</string>
     <string name="agent_endpoint_test_note">リクエストを 1 件送信</string>
     <string name="agent_endpoint_reached">%1$s に %2$d ms で接続</string>
-    <string name="agent_endpoint_unreached">%1$s に接続できませんでした</string>
+    <string name="agent_endpoint_unreached">10 秒以内に %1$s に到達できませんでした。保存はできますが、応答するまで %2$s は起動できません。</string>
     <string name="agent_endpoint_key_accepted">キーは有効です</string>
     <string name="agent_endpoint_key_refused">プロバイダーがこのキーを拒否しました。</string>
     <string name="agent_endpoint_no_api">この URL は、この runtime に必要な API を提供していません。</string>
@@ -235,7 +235,7 @@
     <string name="agent_endpoint_footer">キーはこの runtime 専用として %1$s の安全な資格情報ストアに保存され、再び表示されません。使用量と上限は不明と表示されます。</string>
     <string name="agent_endpoint_remove">エンドポイントを削除</string>
     <string name="agent_endpoint_remove_title">このエンドポイントを削除しますか？</string>
-    <string name="agent_endpoint_remove_body">%1$s での使用を停止し、キーを削除します。</string>
+    <string name="agent_endpoint_remove_body">%1$s がこのアドレスとキーを削除します。その後 %2$s はサインインが必要です。</string>
     <string name="new_runtime_acp_command">コマンド</string>
     <string name="new_runtime_acp_command_help">プログラムの絶対パス。</string>
     <string name="new_runtime_acp_args">引数</string>

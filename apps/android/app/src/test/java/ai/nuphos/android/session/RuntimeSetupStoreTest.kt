@@ -75,6 +75,32 @@ class RuntimeSetupStoreTest {
         assertEquals(2, api.starts); assertEquals("sk-" + "b".repeat(24), api.answers.last()); assertEquals("connected", store.state.attempt?.state)
         store.close()
     }
+    @Test fun anotherKeyFollowsARefusedOneWhoseReadFailed() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api)
+        api.login = waiting; api.answered += waiting.copy(state = "failed", error = "Not a valid key.")
+        store.signInWithKey(openAiKey); advanceUntilIdle()
+        api.readError = IOException(); store.refreshLogin(); advanceUntilIdle(); api.readError = null
+        assertEquals("Not a valid key.", store.state.attempt?.error)
+        api.login = second; api.answered += second.copy(state = "connected")
+        store.signInWithKey("sk-" + "b".repeat(24)); advanceUntilIdle()
+        assertEquals(2, api.starts); assertEquals("sk-" + "b".repeat(24), api.answers.last()); assertEquals("connected", store.state.attempt?.state)
+        store.close()
+    }
+    @Test fun aKeyStillQueuedWhenItsSignInExpiresIsForgotten() = runTest {
+        val api = fixture(); val selection = RuntimeSelections().bind("a", "t"); selection.saveCatalog(listOf(runtime)); selection.select(runtime.id)
+        val store = RuntimeSetupStore(api, this, { true }, { true }, selection, {}, { testScheduler.currentTime })
+        store.open(); store.setForeground(true); advanceTimeBy(1)
+        store.signInWithKey(openAiKey); advanceTimeBy(50_000); assertTrue(store.answerQueued)
+        advanceTimeBy(60_000); assertFalse(store.answerQueued); assertEquals("failed", store.state.attempt?.state); assertTrue(api.answers.isEmpty())
+        store.close()
+    }
+    @Test fun aQueuedKeyCanBeCancelled() = runTest {
+        val api = fixture(); val (store, _) = signInStore(api); store.open(); runCurrent()
+        store.signInWithKey(openAiKey); runCurrent(); assertTrue(store.answerQueued)
+        store.cancelLogin(); runCurrent()
+        assertFalse(store.answerQueued); assertEquals(1, api.cancels); assertEquals("cancelled", store.state.attempt?.state); assertTrue(api.answers.isEmpty())
+        store.close()
+    }
     @Test fun closingForgetsAQueuedKey() = runTest {
         val api = fixture(); val (store, _) = signInStore(api); api.held = CompletableDeferred(); api.login = waiting
         store.signInWithKey(openAiKey); runCurrent(); store.close(); assertFalse(store.answerQueued)

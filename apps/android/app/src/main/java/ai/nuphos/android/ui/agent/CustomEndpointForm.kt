@@ -29,11 +29,11 @@ import kotlinx.coroutines.launch
 
 /**
  * Points a runtime at its owner's gateway, a compatible API or an Azure OpenAI resource, as Desktop's CustomProviderFields does.
- * [onComputer] runs each request; the key stays in this composition's memory and only [onSaved] leaves it.
+ * [onComputer] runs each request; the key stays in this composition's memory.
  */
 @Composable
 internal fun CustomEndpointForm(runtime: AgentRuntime, api: RuntimeComputerTransport, deviceId: String, agent: String,
-    onBusy: (Boolean) -> Unit, onSaved: () -> Unit, onComputer: suspend (suspend () -> Unit) -> Unit) {
+    onBusy: (Boolean) -> Unit, onSaved: () -> Unit, onRemoved: () -> Unit, onComputer: suspend (suspend () -> Unit) -> Unit) {
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf(CustomProviderDraft(runtime.provider)) }
     var saved by remember { mutableStateOf<CustomProvider?>(null) }
@@ -104,12 +104,12 @@ internal fun CustomEndpointForm(runtime: AgentRuntime, api: RuntimeComputerTrans
     else SetupField(draft.baseUrl, { edit(draft.copy(baseUrl = it)) }, R.string.agent_endpoint_url,
         stringResource(if (draft.urlInvalid) R.string.agent_endpoint_url_invalid else R.string.agent_endpoint_url_help),
         "endpoint-url", placeholder = "https://", isError = draft.urlInvalid, enabled = !busy, keyboard = KeyboardType.Uri)
-    val replacing = draft.apiKey == null
-    SetupField(draft.apiKey.orEmpty(), { edit(draft.copy(apiKey = it)) }, R.string.agent_endpoint_key,
+    val kept = draft.keepsKey
+    SetupField(if (kept) "" else draft.apiKey, { edit(draft.copy(apiKey = it)) }, R.string.agent_endpoint_key,
         if (draft.provider == "opencode" && !draft.azure) stringResource(R.string.agent_endpoint_key_optional) else null,
-        "endpoint-key", placeholder = if (replacing) stringResource(R.string.agent_endpoint_key_saved) else null,
-        enabled = !busy && !replacing, secret = true,
-        trailing = if (replacing) ({ NuphosTextButton({ edit(draft.copy(apiKey = "")) }, enabled = !busy) { Text(stringResource(R.string.agent_endpoint_key_replace)) } }) else null)
+        "endpoint-key", placeholder = if (kept) stringResource(R.string.agent_endpoint_key_saved) else null,
+        enabled = !busy && !kept, secret = true,
+        trailing = if (kept) ({ NuphosTextButton({ edit(draft.copy(savedAt = null)) }, enabled = !busy) { Text(stringResource(R.string.agent_endpoint_key_replace)) } }) else null)
     SetupField(draft.models, { edit(draft.copy(models = it)) }, if (draft.azure) R.string.agent_endpoint_deployments else R.string.agent_endpoint_models,
         stringResource(when {
             draft.azure -> R.string.agent_endpoint_deployments_help
@@ -126,7 +126,7 @@ internal fun CustomEndpointForm(runtime: AgentRuntime, api: RuntimeComputerTrans
             Text(stringResource(R.string.agent_endpoint_test_note), style = IosText.footnote, color = LocalMuted.current)
         }
     }
-    check?.let { EndpointCheck(it, draft) }
+    check?.let { EndpointCheck(it, draft, runtime.label) }
     error?.let { Text(it, color = IosColor.destructive, modifier = Modifier.testTag("endpoint-error")) }
     if (busy) NuphosLoading(Modifier.fillMaxWidth())
     Text(stringResource(R.string.agent_endpoint_footer, computer), style = IosText.footnote, color = LocalMuted.current)
@@ -137,16 +137,16 @@ internal fun CustomEndpointForm(runtime: AgentRuntime, api: RuntimeComputerTrans
     if (saved != null) NuphosTextButton(onClick = { removing = true }, enabled = !busy,
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = IosColor.destructive),
         modifier = Modifier.fillMaxWidth().testTag("endpoint-remove")) { Text(stringResource(R.string.agent_endpoint_remove)) }
-    if (removing) NuphosAlert(title = stringResource(R.string.agent_endpoint_remove_title), message = stringResource(R.string.agent_endpoint_remove_body, runtime.label),
+    if (removing) NuphosAlert(title = stringResource(R.string.agent_endpoint_remove_title), message = stringResource(R.string.agent_endpoint_remove_body, computer, runtime.label),
         confirmText = stringResource(R.string.agent_endpoint_remove), dismissText = stringResource(R.string.cancel),
-        onConfirm = { removing = false; run(saving = true) { api.removeCustomProvider(deviceId, agent); onSaved() } }, onDismiss = { removing = false }, destructive = true)
+        onConfirm = { removing = false; run(saving = true) { api.removeCustomProvider(deviceId, agent); onRemoved() } }, onDismiss = { removing = false }, destructive = true)
 }
 
 /** What a test found, one line per thing it checked. */
 @Composable
-private fun EndpointCheck(check: CustomProviderCheck, draft: CustomProviderDraft) {
+private fun EndpointCheck(check: CustomProviderCheck, draft: CustomProviderDraft, name: String) {
     val lines = buildList {
-        add(if (check.reached) true to stringResource(R.string.agent_endpoint_reached, check.host, check.ms) else false to stringResource(R.string.agent_endpoint_unreached, check.host))
+        add(if (check.reached) true to stringResource(R.string.agent_endpoint_reached, check.host, check.ms) else false to stringResource(R.string.agent_endpoint_unreached, check.host, name))
         if (check.reached) when (check.failure) {
             CustomProviderCheck.Failure.Key -> add(false to stringResource(R.string.agent_endpoint_key_refused))
             CustomProviderCheck.Failure.Redirect, CustomProviderCheck.Failure.Api -> add(false to stringResource(when {

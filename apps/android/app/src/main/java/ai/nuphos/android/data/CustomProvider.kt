@@ -21,11 +21,11 @@ interface RuntimeComputerTransport {
     suspend fun checkCustomProvider(deviceId: String, agent: String, draft: CustomProviderDraft): CustomProviderCheck
 }
 
-/** The endpoint form, with Desktop's rules (`customProviderDraft.ts`). [apiKey] null keeps the saved key. Never saved or logged. */
+/** The endpoint form, with Desktop's rules (`customProviderDraft.ts`). [savedAt] is the address the computer keeps a key for. Never saved or logged. */
 data class CustomProviderDraft(val provider: String, val azure: Boolean = false, val baseUrl: String = "", val resource: String = "",
-    val apiKey: String? = "", val models: String = "") {
+    val apiKey: String = "", val models: String = "", val savedAt: String? = null) {
     constructor(provider: String, saved: CustomProvider) : this(provider, saved.azure, if (saved.azure) "" else saved.baseUrl,
-        if (saved.azure) saved.baseUrl.removePrefix("https://").removeSuffix(AZURE_HOST) else "", if (saved.hasKey) null else "", saved.models.joinToString("\n"))
+        if (saved.azure) saved.baseUrl.removePrefix("https://").removeSuffix(AZURE_HOST) else "", models = saved.models.joinToString("\n"), savedAt = saved.baseUrl.takeIf { saved.hasKey })
 
     override fun toString() = "CustomProviderDraft($provider)"
     val url get() = if (azure) "https://${resource.trim().lowercase()}$AZURE_HOST" else baseUrl.trim()
@@ -36,8 +36,10 @@ data class CustomProviderDraft(val provider: String, val azure: Boolean = false,
     val urlInvalid get() = !azure && baseUrl.isNotBlank() && !validUrl(url) &&
         listOf("https://", "http://").none { it.startsWith(baseUrl.trim(), ignoreCase = true) }
     val resourceInvalid get() = azure && resource.isNotBlank() && !resource.trim().matches(RESOURCE)
+    /** The computer uses the saved key only for the server it was saved for. */
+    val keepsKey get() = savedAt != null && origin(savedAt) == origin(url)
     private val keyReady get() = when {
-        apiKey == null -> true
+        keepsKey -> true
         apiKey.isBlank() -> provider == "opencode" && !azure && loopback(url)
         else -> apiKey.trim().matches(Regex("\\S{1,4096}"))
     }
@@ -48,7 +50,7 @@ data class CustomProviderDraft(val provider: String, val azure: Boolean = false,
         put("baseUrl", url)
         putJsonArray("models") { modelIds.forEach { add(it) } }
         if (azure) put("type", "azure")
-        apiKey?.trim()?.takeIf { it.isNotEmpty() }?.let { put("apiKey", it) }
+        if (!keepsKey && apiKey.isNotBlank()) put("apiKey", apiKey.trim())
     }
 
     companion object {
@@ -56,6 +58,10 @@ data class CustomProviderDraft(val provider: String, val azure: Boolean = false,
         private val RESOURCE = Regex("[A-Za-z0-9][A-Za-z0-9-]{1,62}")
         private val MODEL = Regex("[\\w.:/@\\[\\]-]{1,200}")
         private fun loopback(value: String) = runCatching { java.net.URI(value).host }.getOrNull() in setOf("localhost", "127.0.0.1", "[::1]")
+        private fun origin(value: String) = runCatching {
+            val uri = java.net.URI(value)
+            Triple(uri.scheme.lowercase(), uri.host.lowercase(), uri.port.takeIf { it >= 0 } ?: if (uri.scheme.equals("https", true)) 443 else 80)
+        }.getOrNull()
         fun validUrl(value: String) = runCatching {
             val uri = java.net.URI(value)
             !uri.host.isNullOrEmpty() && uri.rawUserInfo == null && (uri.scheme == "https" || uri.scheme == "http" && loopback(value))

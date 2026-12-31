@@ -243,7 +243,7 @@
     <string name="agent_endpoint_test">Test connection</string>
     <string name="agent_endpoint_test_note">Sends one request</string>
     <string name="agent_endpoint_reached">Reached %1$s in %2$d ms</string>
-    <string name="agent_endpoint_unreached">Could not reach %1$s</string>
+    <string name="agent_endpoint_unreached">Couldn’t reach %1$s within 10 s. You can still save; %2$s will fail to start until it answers.</string>
     <string name="agent_endpoint_key_accepted">Key accepted</string>
     <string name="agent_endpoint_key_refused">The provider turned down this key.</string>
     <string name="agent_endpoint_no_api">This URL doesn\'t serve the API this runtime needs.</string>
@@ -254,7 +254,7 @@
     <string name="agent_endpoint_footer">The key is kept in %1$s\'s secure credential store for this runtime only and never shown again. Usage and quota show as unknown.</string>
     <string name="agent_endpoint_remove">Remove endpoint</string>
     <string name="agent_endpoint_remove_title">Remove this endpoint?</string>
-    <string name="agent_endpoint_remove_body">%1$s stops using it, and its key is deleted.</string>
+    <string name="agent_endpoint_remove_body">%1$s deletes the address and its key. %2$s then needs a sign-in.</string>
     <string name="new_runtime_acp_command">Command</string>
     <string name="new_runtime_acp_command_help">The program\'s absolute path.</string>
     <string name="new_runtime_acp_args">Arguments</string>

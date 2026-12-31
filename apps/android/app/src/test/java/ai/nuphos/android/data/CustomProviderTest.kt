@@ -27,14 +27,14 @@ class CustomProviderTest {
         assertFalse(validApiKey("sk-short")); assertFalse(validApiKey(openAi + " x"))
     }
     @Test fun endpointsFollowDesktopsRules() {
-        fun draft(url: String, provider: String = "codex", key: String? = "key", models: String = "") = CustomProviderDraft(provider, baseUrl = url, apiKey = key, models = models)
+        fun draft(url: String, provider: String = "codex", key: String = "key", models: String = "") = CustomProviderDraft(provider, baseUrl = url, apiKey = key, models = models)
         assertTrue(draft("https://gateway.example.com/v1").ready)
         assertTrue(draft("http://127.0.0.1:4000").ready); assertTrue(draft("http://localhost:4000").ready); assertTrue(draft("http://[::1]:4000").ready)
         for (url in listOf("http://gateway.example.com", "https://user:pass@example.com", "ftp://example.com", "https://"))
             assertFalse(url, draft(url).ready)
         assertTrue(draft("http://gateway.example.com").urlInvalid)
         for (typing in listOf("", "h", "https:/")) assertFalse(typing, draft(typing).urlInvalid)
-        assertFalse(draft("https://a.example", key = "").ready); assertTrue("The saved key", draft("https://a.example", key = null).ready)
+        assertFalse(draft("https://a.example", key = "").ready);
         assertFalse(draft("https://a.example", key = "two words").ready)
         assertTrue(draft("http://localhost:1", "opencode", "", "m").ready); assertFalse(draft("https://a.example", "opencode", "", "m").ready)
         assertFalse("OpenCode needs a model", draft("https://a.example", "opencode").ready)
@@ -48,6 +48,18 @@ class CustomProviderTest {
         assertTrue(azure.copy(resource = "https://acme-openai.openai.azure.com").resourceInvalid)
         assertEquals("acme-openai", CustomProviderDraft("codex", CustomProvider(azure.url, listOf("gpt"), true)).resource)
     }
+    @Test fun aSavedKeyServesOnlyTheServerItWasSavedFor() {
+        val saved = CustomProviderDraft("codex", CustomProvider("https://a.example/v1", listOf("m")))
+        for (url in listOf("https://a.example/v1", "https://A.example:443/v2")) {
+            val same = saved.copy(baseUrl = url, apiKey = "typed"); assertTrue(url, same.keepsKey && same.ready); assertFalse(url, "apiKey" in same.body())
+        }
+        for (url in listOf("https://b.example/v1", "https://a.example:8443/v1", "https://a.example.evil.test")) {
+            val other = saved.copy(baseUrl = url); assertFalse(url, other.keepsKey || other.ready)
+            assertEquals("new", other.copy(apiKey = "new").also { assertTrue(it.ready) }.body()["apiKey"]!!.jsonPrimitive.content)
+        }
+        assertFalse(saved.copy(azure = true, resource = "acme-openai").ready)
+        assertFalse("Replacing asks for a new one", saved.copy(savedAt = null).ready)
+    }
     @Test fun secretsStayOutOfText() {
         assertFalse(CustomProviderDraft("codex", apiKey = "hidden").toString().contains("hidden"))
         assertFalse(CustomAcpDraft("/a", "--key hidden", "A=hidden").toString().contains("hidden"))
@@ -58,11 +70,11 @@ class CustomProviderTest {
         answer = """{"provider":{"baseUrl":"https://a.example","models":["m"],"type":"azure"}}"""
         assertEquals(CustomProvider("https://a.example", listOf("m"), true), api.customProvider("a/b", "codex"))
         answer = """{"provider":{"baseUrl":"http://localhost:1","models":["m"],"hasKey":false}}"""
-        assertEquals("", CustomProviderDraft("opencode", api.customProvider("a/b", "opencode")!!).apiKey)
+        assertNull(CustomProviderDraft("opencode", api.customProvider("a/b", "opencode")!!).savedAt)
         val draft = CustomProviderDraft("codex", baseUrl = "https://a.example", apiKey = " key ", models = "m")
         answer = "{}"; api.saveCustomProvider("a/b", "codex", draft); assertEquals("PUT $path", at())
         assertEquals(Json.parseToJsonElement("""{"teamId":"$team","baseUrl":"https://a.example","models":["m"],"apiKey":"key"}"""), sent())
-        api.saveCustomProvider("a/b", "codex", draft.copy(apiKey = null)); assertFalse("apiKey" in sent().jsonObject)
+        api.saveCustomProvider("a/b", "codex", draft.copy(savedAt = "https://a.example/v1")); assertFalse("apiKey" in sent().jsonObject)
         answer = """{"host":"a.example","reached":true,"ms":212,"failure":{"reason":"redirect"}}"""
         assertEquals(CustomProviderCheck("a.example", true, 212, CustomProviderCheck.Failure.Redirect), api.checkCustomProvider("a/b", "codex", draft))
         assertEquals("POST $path/check", at())

@@ -205,9 +205,10 @@ class RuntimeSetupStore(
         if (!current(ticket) || !canSignIn || !loginTargetCurrent()) return
         val id = selection.loginRuntimeId ?: return
         // Keep the attempt on screen while it is read again (busy blocks every action), so the sign-in steps
-        // don't vanish and reset the sheet's scroll position; only a failed read leaves it unconfirmed.
+        // don't vanish and reset the sheet's scroll position; only a failed read leaves it unconfirmed,
+        // unless it had finished already: another can start whatever the read would have said.
         val result = try { api.login(id) } catch (e: Exception) {
-            if (e !is CancellationException && current(ticket)) state = state.copy(loginReconciled = false)
+            if (e !is CancellationException && current(ticket) && state.attempt?.pending != false) state = state.copy(loginReconciled = false)
             throw e
         }
         reconcile(result, ticket)
@@ -286,6 +287,7 @@ class RuntimeSetupStore(
             delay(minOf(3_000L, remaining).coerceAtLeast(1))
             if (!active || !foreground || !canSignIn) return@launch
             if (!attempt.valid(now())) {
+                dropAnswer()
                 state = state.copy(attempt = attempt.copy(state = "failed", verificationUri = null, userCode = null, authorizationUrl = null, step = null),
                     message = Words(R.string.storetext_runtime_signin_expired))
             } else pollLogin(attempt)

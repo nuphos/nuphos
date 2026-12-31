@@ -27,7 +27,7 @@ internal fun NewRuntimeSheet(store: NewRuntimeStore, setup: RuntimeSetupStore, c
             initialSignInRuntimeId = runtime.id, inventoryMode = true, devices = listOf(store.device),
             dismissEnabled = !store.busy, externalError = store.error, onConnected = store::complete, computer = computer)
     } else ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, onDismissRequest = { if (!store.busy) store.cancel() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !store.busy }),
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !store.busy,
             // The Custom ACP form holds secrets.
             securePolicy = if (store.provider == "custom") androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit),

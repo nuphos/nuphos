@@ -224,7 +224,7 @@
     <string name="agent_endpoint_test">测试连接</string>
     <string name="agent_endpoint_test_note">发送一个请求</string>
     <string name="agent_endpoint_reached">%2$d 毫秒内连上 %1$s</string>
-    <string name="agent_endpoint_unreached">无法连上 %1$s</string>
+    <string name="agent_endpoint_unreached">10 秒内无法连到 %1$s。你仍可保存；在它响应之前，%2$s 会无法启动。</string>
     <string name="agent_endpoint_key_accepted">密钥可用</string>
     <string name="agent_endpoint_key_refused">供应商拒绝了此密钥。</string>
     <string name="agent_endpoint_no_api">此 URL 没有提供该 runtime 需要的 API。</string>
@@ -235,7 +235,7 @@
     <string name="agent_endpoint_footer">密钥保存在 %1$s 的安全凭据存储中，仅供此 runtime 使用，之后不会再显示。用量和额度显示为未知。</string>
     <string name="agent_endpoint_remove">移除端点</string>
     <string name="agent_endpoint_remove_title">移除此端点？</string>
-    <string name="agent_endpoint_remove_body">%1$s 将停止使用它，其密钥会被删除。</string>
+    <string name="agent_endpoint_remove_body">%1$s 会删除这个地址和密钥。之后 %2$s 需要登录。</string>
     <string name="new_runtime_acp_command">命令</string>
     <string name="new_runtime_acp_command_help">程序的绝对路径。</string>
     <string name="new_runtime_acp_args">参数</string>

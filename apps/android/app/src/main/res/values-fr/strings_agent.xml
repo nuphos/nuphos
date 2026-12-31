@@ -230,7 +230,7 @@
     <string name="agent_endpoint_test">Tester la connexion</string>
     <string name="agent_endpoint_test_note">Envoie une requête</string>
     <string name="agent_endpoint_reached">%1$s joint en %2$d ms</string>
-    <string name="agent_endpoint_unreached">Impossible de joindre %1$s</string>
+    <string name="agent_endpoint_unreached">Impossible de joindre %1$s en 10 s. Vous pouvez quand même enregistrer ; %2$s ne démarrera pas tant qu’il ne répondra pas.</string>
     <string name="agent_endpoint_key_accepted">Clé acceptée</string>
     <string name="agent_endpoint_key_refused">Le fournisseur a refusé cette clé.</string>
     <string name="agent_endpoint_no_api">Cette URL ne fournit pas l’API dont ce runtime a besoin.</string>
@@ -241,7 +241,7 @@
     <string name="agent_endpoint_footer">La clé est conservée dans le stockage sécurisé de %1$s, pour ce runtime uniquement, et n’est plus jamais affichée. L’utilisation et le quota sont indiqués comme inconnus.</string>
     <string name="agent_endpoint_remove">Supprimer l’endpoint</string>
     <string name="agent_endpoint_remove_title">Supprimer cet endpoint ?</string>
-    <string name="agent_endpoint_remove_body">%1$s cesse de l’utiliser et sa clé est supprimée.</string>
+    <string name="agent_endpoint_remove_body">%1$s supprime l’adresse et sa clé. %2$s nécessite ensuite une connexion.</string>
     <string name="new_runtime_acp_command">Commande</string>
     <string name="new_runtime_acp_command_help">Le chemin absolu du programme.</string>
     <string name="new_runtime_acp_args">Arguments</string>

@@ -120,7 +120,9 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
     }
     LaunchedEffect(store.signInRuntime?.id, state.attempt?.attemptId, state.attempt?.state, state.attempt?.step, state.attempt?.codeSubmitted, state.attemptMismatch, selection.selectedId, selection.selected?.provider, selection.selected?.status, selection.selected?.kind) { code = ""; browserError = false }
     val canDismiss = dismissEnabled && !removing && !endpointBusy
-    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, containerColor = MaterialTheme.colorScheme.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = { if (canDismiss) { if (endpoint) endpoint = false else dismiss() } }, properties = ModalBottomSheetProperties(shouldDismissOnBackPress = canDismiss, securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
+    val latestCanDismiss by rememberUpdatedState(canDismiss)
+    ai.nuphos.android.ui.components.NuphosModalBottomSheet(dragHandle = null, containerColor = MaterialTheme.colorScheme.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || latestCanDismiss }), onDismissRequest = { if (canDismiss) dismiss() }, properties = ModalBottomSheetProperties(shouldDismissOnBackPress = canDismiss, securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
+        androidx.activity.compose.BackHandler(endpoint && canDismiss) { endpoint = false }
         Column(Modifier.fillMaxWidth().heightIn(max = 720.dp).fillMaxHeight()) {
             val signInTitle = store.signInRuntime?.takeIf { detail == null && (initialSignInRuntimeId != null || inventoryMode) }?.label
             ai.nuphos.android.ui.components.NuphosSheetTopBar(header = { RuntimePickerHeader(title = if (endpoint) stringResource(R.string.agent_endpoint_custom) else signInTitle ?: stringResource(if (detail != null) R.string.agent_runtime_details else if (managing) R.string.agent_manage_runtimes else R.string.agent_choose_runtime), enabled = canDismiss, onBack = if (endpoint) ({ endpoint = false }) else null, onClose = ai.nuphos.android.ui.components.rememberAnimatedDismiss(dismiss).let { d -> { if (canDismiss) d() } }) }) {
@@ -166,7 +168,8 @@ Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).nuphosSheetTopI
                     val offersEndpoint = computer != null && deviceId != null && agent != null && devices.any { it.id == deviceId && signIn.provider in it.customProviders }
                     if (endpoint && offersEndpoint && store.canSignIn) {
                         CustomEndpointForm(signIn, computer, deviceId, agent, onBusy = { endpointBusy = it },
-                            onSaved = { endpoint = false; if (latestConnected != null) latestConnected?.invoke() else store.refresh() }) { store.onComputer(it) }
+                            onSaved = { endpoint = false; if (latestConnected != null) latestConnected?.invoke() else store.refresh() },
+                            onRemoved = { endpoint = false; store.refresh() }) { store.onComputer(it) }
                     } else if (store.canSignIn && signIn != null) {
                         RuntimeSignIn(store, signIn, quotas[signIn.id]?.needsSignIn == true, code, { code = it }, browserError, onOpen = { attemptId, url ->
                             val currentUrl = store.authorizationUrlFor(attemptId)
@@ -180,7 +183,8 @@ Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).nuphosSheetTopI
                             onRemove = onRemove?.let { remove -> ({ remove(signIn) }) },
                             onRemoved = onRemoved ?: onDismiss,
                             onEndpoint = if (offersEndpoint) ({ code = ""; store.cancelLogin(); endpoint = true }) else null,
-                            onRename = if (computer != null && deviceId != null && agent != null) ({ label -> store.onComputer { computer.rename(deviceId, agent, label) }; store.refresh() }) else null)
+                            // One just added was named a moment ago.
+                            onRename = if (computer != null && deviceId != null && agent != null && latestConnected == null) ({ label -> store.onComputer { computer.rename(deviceId, agent, label) }; store.refresh() }) else null)
                     } else {
                         if (!state.busy && initialSignInRuntimeId != null) Text(stringResource(R.string.agent_sign_in_unavailable))
                         else if (!store.canAdminister) Text(stringResource(R.string.agent_admins_only_create))
@@ -291,11 +295,12 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needs
             NuphosFilledButton(onClick = { if (fresh) store.startLogin() else store.retryLogin() }, enabled = !state.busy && !removing && !state.attemptMismatch,
                 modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-start")) { Text(stringResource(if (fresh) R.string.agent_sign_in else R.string.try_again)) }
             if (runtime.provider in apiKeyProviders) UseApiKey { keyMode = true }
+            if (onRename != null) RenameRuntime(runtime, enabled = !state.busy && !removing, onRename = onRename)
         }
     }
     if (onEndpoint != null && !state.waking && !connected && !store.removingKey && !store.answerQueued && !(pending && attempt.codeSubmitted)) {
         ai.nuphos.android.ui.components.InsetDivider()
-        NuphosLinkButton(runtime.local?.customProvider?.let { "${stringResource(R.string.agent_endpoint_custom)}: $it ›" } ?: stringResource(R.string.agent_endpoint_use), onEndpoint, Modifier.fillMaxWidth().testTag("runtime-endpoint"))
+        NuphosLinkButton(runtime.local?.customProvider?.let { "${stringResource(R.string.agent_endpoint_custom)}: $it ›" } ?: stringResource(R.string.agent_endpoint_use), onEndpoint, Modifier.fillMaxWidth().testTag("runtime-endpoint"), enabled = !state.busy && !removing)
     }
     if (onRemove != null && !state.waking && !store.removingKey && !pending && !connected) {
         RemoveRuntimeAction(runtime, enabled = !state.busy, removing = removing,
@@ -484,6 +489,7 @@ private fun ApiKeySignIn(store: RuntimeSetupStore, provider: String, attempt: Ru
         LaunchedEffect(sent) { if (sent) { kotlinx.coroutines.delay(60_000); slow = true } }
         SignInProgress(stringResource(R.string.agent_continuing_sign_in))
         if (slow) Text(stringResource(R.string.agent_key_not_taken), color = MaterialTheme.colorScheme.error)
+        NuphosTextButton(onClick = store::cancelLogin, enabled = !store.state.busy, modifier = Modifier.fillMaxWidth().testTag("runtime-key-cancel")) { Text(stringResource(R.string.cancel)) }
         return
     }
     val malformed = key.isNotBlank() && !validApiKey(key, provider)

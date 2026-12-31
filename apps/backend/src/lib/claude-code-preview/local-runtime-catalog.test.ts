@@ -457,6 +457,19 @@ describe('local runtime catalog', () => {
     })
   })
 
+  test('says when a runtime signed in with an API key, and only while it is signed in', async () => {
+    const claude = async (loggedIn: boolean) => {
+      presence = {
+        ...online(),
+        status: { agents: { 'claude-code': { cli: { installed: true, loggedIn, apiKey: true } } } },
+      }
+      const rows = await listOwnLocalRuntimes('t1', 'owner', deps)
+      return rows.find((row) => row.provider === 'claude-code')?.local
+    }
+    expect(await claude(true)).toMatchObject({ apiKey: true })
+    expect(await claude(false)).not.toHaveProperty('apiKey')
+  })
+
   test('a signed-out CLI refuses turns with its own reason', async () => {
     presence = online(false)
 

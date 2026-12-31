@@ -224,7 +224,7 @@
     <string name="agent_endpoint_test">Uji koneksi</string>
     <string name="agent_endpoint_test_note">Mengirim satu permintaan</string>
     <string name="agent_endpoint_reached">Terhubung ke %1$s dalam %2$d md</string>
-    <string name="agent_endpoint_unreached">Tidak dapat menghubungi %1$s</string>
+    <string name="agent_endpoint_unreached">Tidak dapat menjangkau %1$s dalam 10 dtk. Anda tetap bisa menyimpan; %2$s gagal dimulai sampai host menjawab.</string>
     <string name="agent_endpoint_key_accepted">Kunci diterima</string>
     <string name="agent_endpoint_key_refused">Penyedia menolak kunci ini.</string>
     <string name="agent_endpoint_no_api">URL ini tidak menyediakan API yang dibutuhkan runtime ini.</string>
@@ -235,7 +235,7 @@
     <string name="agent_endpoint_footer">Kunci disimpan di penyimpanan kredensial aman %1$s hanya untuk runtime ini dan tidak ditampilkan lagi. Penggunaan dan kuota ditampilkan sebagai tidak diketahui.</string>
     <string name="agent_endpoint_remove">Hapus endpoint</string>
     <string name="agent_endpoint_remove_title">Hapus endpoint ini?</string>
-    <string name="agent_endpoint_remove_body">%1$s berhenti memakainya, dan kuncinya dihapus.</string>
+    <string name="agent_endpoint_remove_body">%1$s menghapus alamat dan kuncinya. %2$s kemudian perlu masuk.</string>
     <string name="new_runtime_acp_command">Perintah</string>
     <string name="new_runtime_acp_command_help">Path absolut program.</string>
     <string name="new_runtime_acp_args">Argumen</string>

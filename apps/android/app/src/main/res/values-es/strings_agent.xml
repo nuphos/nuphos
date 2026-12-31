@@ -227,7 +227,7 @@
     <string name="agent_endpoint_test">Probar conexión</string>
     <string name="agent_endpoint_test_note">Envía una solicitud</string>
     <string name="agent_endpoint_reached">Se llegó a %1$s en %2$d ms</string>
-    <string name="agent_endpoint_unreached">No se pudo llegar a %1$s</string>
+    <string name="agent_endpoint_unreached">No se pudo llegar a %1$s en 10 s. Puedes guardar igualmente; %2$s no arrancará hasta que responda.</string>
     <string name="agent_endpoint_key_accepted">Clave aceptada</string>
     <string name="agent_endpoint_key_refused">El proveedor rechazó esta clave.</string>
     <string name="agent_endpoint_no_api">Esta URL no ofrece la API que necesita este runtime.</string>
@@ -238,7 +238,7 @@
     <string name="agent_endpoint_footer">La clave se guarda en el almacén seguro de credenciales de %1$s solo para este runtime y no vuelve a mostrarse. El uso y la cuota aparecen como desconocidos.</string>
     <string name="agent_endpoint_remove">Quitar endpoint</string>
     <string name="agent_endpoint_remove_title">¿Quitar este endpoint?</string>
-    <string name="agent_endpoint_remove_body">%1$s deja de usarlo y se elimina su clave.</string>
+    <string name="agent_endpoint_remove_body">%1$s elimina la dirección y su clave. Después, %2$s necesita iniciar sesión.</string>
     <string name="new_runtime_acp_command">Comando</string>
     <string name="new_runtime_acp_command_help">La ruta absoluta del programa.</string>
     <string name="new_runtime_acp_args">Argumentos</string>
