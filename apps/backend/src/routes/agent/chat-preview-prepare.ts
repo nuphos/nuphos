@@ -26,6 +26,7 @@ import { nuphosToolsVersion } from '@/lib/claude-code-preview/nuphos-tools-mcp'
 import { previewHistoryPreamble } from '@/lib/claude-code-preview/preview-history-preamble'
 import { buildPreviewSystemPrompt } from '@/lib/claude-code-preview/preview-prompt'
 import { previewCompactionSummary } from '@/lib/claude-code-preview/preview-transcript'
+import { previewTurnRules } from '@/lib/claude-code-preview/preview-turn-rules'
 import { runtimeAttachments } from '@/lib/claude-code-preview/runtime-attachments'
 
 import { resolvePreviewTurnMemory } from './chat-preview-memory'
@@ -82,7 +83,8 @@ export function turnPrompt(args: {
   inputs: UIMessage[]
   turnContext?: string
   carried: string
-  /** The user's language, named on every turn: a running agent reads its system prompt only once. */
+  /** The mode's approval rules and the user's language, named on every turn and resume: a running agent reads its system prompt only once. */
+  rules?: string
   language?: string
 }): { lead: (history?: string | null) => string; text: string } {
   const final = args.resume === null ? args.inputs.at(-1) : undefined
@@ -98,11 +100,11 @@ export function turnPrompt(args: {
       : []
   const header = last ? attributionHeader(last.id, last.metadata) : ''
 
+  const mode = [args.rules, args.language && responseLanguageLine(args.language)]
+
   return {
     lead: (history) =>
-      [history, ...turn, args.carried, args.language && responseLanguageLine(args.language), header]
-        .filter(Boolean)
-        .join('\n\n'),
+      [history, ...turn, args.carried, ...mode, header].filter(Boolean).join('\n\n'),
     text: args.resume ?? (last ? userText(last) : ''),
   }
 }
@@ -122,10 +124,7 @@ const RESUME_MESSAGE: Record<ResumeReason, string> = {
 const RESUME_FALLBACK =
   'Carry on with the task you were working on, from where the previous turn stopped.'
 
-/**
- * A resume is not a new request: replaying the user's last message would make
- * the runtime redo work it has already done in this same native session.
- */
+/** A resume is not a new request: replaying the last message would redo work already done. */
 export function resumeMessage(resume: PreviewChatTurnArgs['resume']): string | null {
   if (!resume) return null
 
@@ -244,6 +243,7 @@ export async function preparePreviewTurn(
     inputs,
     turnContext: await turnContextFor(args, actorUserId),
     carried: carried.length > 0 ? renderInjectedUserMessages(carried) : '',
+    rules: await previewTurnRules({ sessionId, userId, actorUserId }),
     language,
   })
 
@@ -257,7 +257,6 @@ export async function preparePreviewTurn(
       parentSessionId: conversation?.parentSessionId,
       sessionHomeEpoch: conversation?.sessionHomeEpoch,
       bot: isBot(conversation),
-      agentRuntime: args.endpoint.provider, // holds Antigravity to the tool budget
     },
     message: lead(),
     text,

@@ -117,4 +117,6 @@
     <string name="chats_working_open">タスクを開く</string>
     <string name="chats_link_running_for">実行中 · %1$s</string>
     <string name="chats_link_no_access">アクセス権なし</string>
+    <string name="md_empty">このファイルは空です。</string>
+    <string name="md_unavailable">プレビューできません</string>
 </resources>

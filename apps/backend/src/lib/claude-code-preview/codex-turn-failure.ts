@@ -26,7 +26,7 @@ export class CodexTurnFailedError extends Error {
     const match = NO_RESPONSES_API.exec(notice)
     // The model is named in the body, before the URL; a host such as modelscope is not one.
     const url =
-      match && !/\bmodel/u.test(notice.slice(0, notice.lastIndexOf(', url: '))) && match[1]
+      match && !/\bmodel/iu.test(notice.slice(0, notice.lastIndexOf(', url: '))) && match[1]
 
     if (url)
       return `This provider doesn’t serve the OpenAI Responses API that Codex needs (${url}). Give Codex’s custom provider a base URL that does, such as https://api.example.com/v1, or use this provider with another agent.`

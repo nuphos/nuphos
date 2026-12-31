@@ -86,6 +86,13 @@ test('an agent token or run cannot change the team avatar, and a personal token 
   }
 })
 
+test('no token can add a Custom ACP to a computer', () => {
+  const { method, path } = routes['agent.devices.agents.custom.put']
+
+  for (const kind of ['personal', 'agent', 'run'] as const)
+    expect(cliTokenDenied({ kind }, method.toUpperCase(), path)).toBeString()
+})
+
 const callers: [string, CliTokenPrincipal | undefined, boolean][] = [
   // Such as a sign-in session.
   ['a request without a CLI token', undefined, false],

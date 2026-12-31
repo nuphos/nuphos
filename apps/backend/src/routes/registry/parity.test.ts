@@ -277,6 +277,7 @@ const HANDLED = [
   'teams.runtimeTerminal',
   'teams.secureframeIntegrations',
   'teams.sentryAccounts',
+  'teams.signInRegions',
   'teams.skills',
   'teams.slack',
   'teams.slackInstallations',

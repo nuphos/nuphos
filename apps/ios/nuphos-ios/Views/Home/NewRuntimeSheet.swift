@@ -75,6 +75,12 @@ struct NewRuntimeSheet: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("provider-\(candidate.rawValue)")
                 }
+                if CustomACP.offered(on: device, existing: existing) {
+                    NavigationLink {
+                        CustomACPView(team: team, device: device) { dismiss() }
+                    } label: { row(.custom, .create) }
+                    .accessibilityIdentifier("provider-custom")
+                }
             } header: {
                 Text(device.label)
             }
@@ -179,7 +185,7 @@ struct NewRuntimeSheet: View {
             id: created.runtimeId, provider: candidate,
             label: String(localized: "\(created.label) on \(device.label)"),
             status: .active, kind: "local",
-            local: .init(ownerUserId: "", deviceId: device.deviceId, deviceLabel: device.label, signedIn: false))
+            local: .init(ownerUserId: "", deviceId: device.deviceId, deviceLabel: device.label, signedIn: false, instanceId: created.instanceId))
     }
 
     // MARK: - Actions

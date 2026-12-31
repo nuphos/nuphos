@@ -11,6 +11,7 @@ import { reportUndelivered, runTurn } from './conversation-turn'
 import { getConversationBySessionId } from './db'
 import { canReplyIn } from './devices/conversation-computer'
 import { listPendingUserMessages, queueHead, takePendingUserMessages } from './pending-queue'
+import { reportLost } from './requeue-report'
 import {
   queuedTurnSettled,
   requeueTurnQueue,
@@ -85,6 +86,9 @@ async function holdForReattach(
       waiting,
       // Moved, it gets that agent's grace.
       offlineSince: near ? (first.offlineSince ?? new Date().toISOString()) : undefined,
+    }).catch(async (error: unknown) => {
+      if (!waiting) await reportLost(target.userId, target.sessionId, head, target.teamId)
+      throw error
     })
 
     return

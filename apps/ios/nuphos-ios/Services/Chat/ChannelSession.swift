@@ -7,7 +7,9 @@ import Observation
 @Observable
 final class ChannelSession {
     static let pollInterval: Duration = .seconds(4)
-    private static let tail = 200
+    private static let usualTail = 200
+    /// The most messages the server gives in one read.
+    private static let longestTail = 1_000
 
     let channelId: String
     let teamId: String
@@ -146,6 +148,22 @@ final class ChannelSession {
         }
     }
 
+    /// How many of the newest messages a read asks for: more once a jump went further back.
+    private var tail = ChannelSession.usualTail
+    /// The server holds messages older than the ones read.
+    private var hasEarlier = false
+
+    /// Reads the chat again for a post not among the ones read, then further back. One that is gone
+    /// or cannot be read leaves the chat as it was.
+    func loadBack(to postId: String) async {
+        func found() -> Bool { stored.contains { $0.id == postId } }
+        if !found() { await refresh(force: true) }
+        guard !found(), hasEarlier else { return }
+        tail = Self.longestTail
+        await refresh(force: true)
+        if !found() { tail = Self.usualTail }
+    }
+
     private var readsStarted = 0
     private var lastApplied = 0
 
@@ -166,7 +184,7 @@ final class ChannelSession {
                 changed = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: 1).channelRevision != revision
             }
             if changed {
-                let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: Self.tail)
+                let read = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: channelId, tail: tail)
                 // A post this device sent replaces its sending row with its files read, so they
                 // never drop out and come back; the rest show first and read theirs after.
                 await resolveFiles(of: read.messages.compactMap(ChannelPost.init).filter { sendingUploads[$0.id] != nil })
@@ -194,6 +212,7 @@ final class ChannelSession {
         stored = detail.messages.compactMap(ChannelPost.init)
         sending = ChannelPost.stillSending(stored: stored, sending: sending)
         sendingUploads = sendingUploads.filter { id, _ in sending.contains { $0.id == id } }
+        hasEarlier = (detail.messagesFirstIndex ?? 0) > 0
         events = detail.timelineEvents
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.

@@ -666,32 +666,32 @@ test('an added agent that has not run yet signs in without a reset', async () =>
   expect(done.asked).toHaveLength(1)
 })
 
-// An added agent whose CLI went missing after it ran reports installing too, but its home may
-// still hold an account, so only one the computer never registered or saw signed in skips it.
-test('only an added agent never registered or signed in counts as not started', async () => {
+// Between the add and the first CLI check, a new agent is listed with neither `installed` nor
+// `installing`. One that has run before must still be reset, even while its CLI is missing.
+test('only a pending agent with no CLI, never registered or signed in, counts as not started', async () => {
   const id = '3f8b2a8e-6a55-4b8e-9f0e-0c6f3a1d2b4c'
   const ref = { userId: 'host', deviceId: 'box', provider: 'codex' as const, instanceId: id }
-  const reporting = (installing: boolean) => async () =>
-    ({
-      instances: [{ instanceId: id, provider: 'codex', cli: { installing } }],
-    }) as unknown as LocalRuntimeStatus
-  const known = (records: object) => ({ status: reporting(true), device: async () => records })
+  const counts = (status: object | undefined, records = {}) =>
+    unstarted(ref, {
+      status: async () => status as LocalRuntimeStatus | undefined,
+      device: async () => records,
+    })
+  const listed = (state: 'pending' | 'ready', cli: object) => ({
+    instances: [{ instanceId: id, provider: 'codex', state, cli: { installed: false, ...cli } }],
+  })
+  const added = listed('pending', {})
 
-  expect(await unstarted(ref, known({}))).toBe(true)
-  expect(
-    await unstarted(ref, {
-      status: async () => ({}) as LocalRuntimeStatus,
-      device: async () => ({}),
-    }),
-  ).toBe(true)
-  expect(await unstarted(ref, known({ agents: [{ provider: 'codex', instanceId: id }] }))).toBe(
-    false,
-  )
-  expect(await unstarted(ref, known({ signIns: [{ agent: id }] }))).toBe(false)
-  expect(await unstarted(ref, { status: reporting(false), device: async () => ({}) })).toBe(false)
-  expect(await unstarted(ref, { status: async () => undefined, device: async () => ({}) })).toBe(
-    false,
-  )
+  expect(await counts(added)).toBe(true)
+  expect(await counts(listed('pending', { installing: true }))).toBe(true)
+  expect(await counts({})).toBe(true)
+
+  expect(await counts(listed('pending', { installed: true }))).toBe(false)
+  expect(await counts(listed('pending', { probeError: 'timed out' }))).toBe(false)
+  expect(await counts(listed('ready', {}))).toBe(false)
+  expect(await counts(listed('ready', { installing: true }))).toBe(false)
+  expect(await counts(added, { agents: [{ provider: 'codex', instanceId: id }] })).toBe(false)
+  expect(await counts(added, { signIns: [{ agent: id }] })).toBe(false)
+  expect(await counts(undefined)).toBe(false)
 })
 
 test('a sign-in does not start while its computer cannot reset the agent', async () => {

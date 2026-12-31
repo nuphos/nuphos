@@ -3,16 +3,19 @@
 
 import path from 'node:path'
 
+import { buildAtlasError } from '../../atlas/error.ts'
+
 import { executable } from './agent-cli-apps.ts'
 import { userDir } from './controller-types.ts'
 import { parseCustomAgent, readCustomAgent, saveCustomAgent } from './custom-agent.ts'
+import { allowsRemoteAgent } from './custom-agent-request.ts'
+import { customProviderTunnel } from './custom-provider-request.ts'
+import { checkCustomProvider, notSaved, saveCustomProvider } from './custom-provider-save.ts'
 import {
-  checkCustomProvider,
   customProviderLaunch,
   isAgent,
-  notSaved,
+  providerAccount,
   readCustomProviders,
-  saveCustomProvider,
 } from './custom-provider.ts'
 
 import type { LocalRuntimeController } from './controller.ts'
@@ -36,12 +39,32 @@ export function localProviders(
     if (!userId) return notSaved(new Error('Sign in to Nuphos first.'))
     if (!instanceId) return ownDir(userId)
     if (!added().some((agent) => agent.instanceId === instanceId && agent.provider === provider))
-      return notSaved(new Error('Runtime instance not found'))
+      throw buildAtlasError('Runtime instance not found', 'agent_not_found')
 
     return instanceDir(userId, instanceId as string)
   }
 
-  return {
+  /** Saves a provider, or with null removes it. The answer restarts the agent it is for. */
+  async function save(
+    provider: unknown,
+    value: unknown,
+    instanceId?: unknown,
+  ): Promise<() => Promise<unknown>> {
+    const dir = dirOf(provider, instanceId)
+
+    await saveCustomProvider(store, dir, provider, value).catch(notSaved)
+    if (!instanceId) return () => controller().refresh(true, [provider as CustomProviderAgent])
+
+    return async () => {
+      const restart = controller().instanceRequest({ method: 'restart', instanceId })
+
+      // Saved, it is the sign-in that keeps a pending agent. Removed, the runtime may be left
+      // signed out, which its card shows; the removal itself has succeeded.
+      await (value === null ? restart.catch(() => {}) : restart)
+    }
+  }
+
+  const providers = {
     of(userId: string) {
       const instanceProviders: Record<string, CustomProvider> = {}
 
@@ -56,6 +79,7 @@ export function localProviders(
       return {
         customProviders: readCustomProviders(ownDir(userId)),
         customAgent: readCustomAgent(ownDir(userId)) ?? undefined,
+        customAgentRemote: allowsRemoteAgent(ownDir(userId)),
         instanceProviders,
       }
     },
@@ -67,35 +91,47 @@ export function localProviders(
       const { userId } = controller().state()
 
       if (!userId) return notSaved(new Error('Sign in to Nuphos first.'))
-      const command = value === null ? null : parseCustomAgent(value).command
+      if (value !== null) {
+        const { command } = parseCustomAgent(value)
 
-      if (command && !executable(command))
-        return notSaved(new Error(`This computer can’t run ${command}.`))
-      saveCustomAgent(ownDir(userId), value)
+        if (!executable(command)) return notSaved(new Error(`This computer can’t run ${command}.`))
+        saveCustomAgent(ownDir(userId), value)
+      }
+      // Removing the agent deletes the saved program too (own-agents.ts).
       await controller().instanceRequest({
-        method: command ? 'adopt' : 'remove',
+        method: value === null ? 'remove' : 'adopt',
         provider: 'custom',
       })
     },
     /** Saves a provider, or with null removes it, then restarts the agent it is for. */
     async set(provider: unknown, value: unknown, instanceId?: unknown): Promise<void> {
+      const restart = await save(provider, value, instanceId)
+
+      await restart()
+    },
+    save,
+    /** The provider saved for an agent and whether its key is kept too; never the key. */
+    async saved(provider: CustomProviderAgent, instanceId?: unknown) {
       const dir = dirOf(provider, instanceId)
+      const custom = readCustomProviders(dir)[provider]
 
-      await saveCustomProvider(store, dir, provider, value).catch(notSaved)
-      if (!instanceId) {
-        await controller().refresh(true, [provider as CustomProviderAgent])
+      if (!custom) return null
+      const key = await store.get(providerAccount(dir, provider)).catch(() => null)
 
-        return
-      }
-      const restart = controller().instanceRequest({ method: 'restart', instanceId })
-
-      // Saved, it is the sign-in that keeps a pending agent. Removed, the runtime may be left
-      // signed out, which its card shows; the removal itself has succeeded.
-      await (value === null ? restart.catch(() => {}) : restart)
+      return { ...custom, hasKey: Boolean(key) }
     },
     /** Tests a provider with one request, before or without saving it. */
     check: async (provider: unknown, value: unknown, instanceId?: unknown) =>
       checkCustomProvider(store, dirOf(provider, instanceId), provider, value).catch(notSaved),
+  }
+
+  return {
+    ...providers,
+    /** The same for another device, over this computer's tunnel. */
+    tunnel: <S extends object>(
+      status: () => S,
+      instances: ((request: unknown) => Promise<unknown>) | undefined,
+    ) => customProviderTunnel(status, instances, providers, () => controller().state()),
   }
 }
 

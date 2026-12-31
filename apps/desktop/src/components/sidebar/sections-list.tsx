@@ -253,7 +253,6 @@ export function SidebarSectionList({
                               data-task-reflow-key={item.key}
                               className={clsx(
                                 't-collapse t-sidebar-session t-stagger relative transition-opacity duration-[160ms]',
-                                item.taskDivider && 'mt-2 pt-2',
                                 archivingIds.has(rowSessionId) ? 'is-hiding' : 'is-shown',
                               )}
                               title={
@@ -275,7 +274,6 @@ export function SidebarSectionList({
                             <div
                               key={item.key}
                               data-task-reflow-key={item.project ? item.key : undefined}
-                              className={item.taskDivider ? 'mt-2 pt-2' : undefined}
                             >
                               {row}
                             </div>

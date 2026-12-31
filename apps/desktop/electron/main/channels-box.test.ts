@@ -28,6 +28,11 @@ test('Box IPC channels scope the list and every Box action to the page team', as
   await boxChannels['box:removeTeamComputer'](null, 'team/1', 'u/1', 'dev/1')
   await boxChannels['box:rename'](null, 'dev/1', 'team-1', 'Build Box')
   await boxChannels['box:createAgent'](null, 'dev/1', 'team-1', 'codex')
+  await boxChannels['box:setCustomAgent'](null, 'dev/1', 'team-1', {
+    command: '/a',
+    args: [],
+    env: {},
+  })
   await boxChannels['box:renameAgent'](null, 'dev/1', 'team-1', 'claude-code', 'Main')
   await boxChannels['box:setAccess'](null, 'dev/1', 'team-1', { everyone: false, userIds: ['u1'] })
 
@@ -51,12 +56,38 @@ test('Box IPC channels scope the list and every Box action to the page team', as
       ['DELETE', '/teams/team%2F1/computers/u%2F1/dev%2F1', undefined],
       ['PATCH', '/agent/devices/dev%2F1?teamId=team-1', { label: 'Build Box' }],
       ['POST', '/agent/devices/dev%2F1/agents', { teamId: 'team-1', provider: 'codex' }],
+      [
+        'PUT',
+        '/agent/devices/dev%2F1/agents/custom',
+        { command: '/a', args: [], env: {}, teamId: 'team-1' },
+      ],
       ['PATCH', '/agent/devices/dev%2F1/agents/claude-code', { teamId: 'team-1', label: 'Main' }],
       [
         'PUT',
         '/agent/devices/dev%2F1/box/access?teamId=team-1',
         { everyone: false, userIds: ['u1'] },
       ],
+    ],
+  )
+})
+
+test('Box IPC channels read, save, remove and test the provider of one agent', async () => {
+  const value = { baseUrl: 'https://gw.example/v1', models: [], apiKey: 'sk-fictional' }
+  const route = '/agent/devices/dev%2F1/agents/i%2F1/custom-provider'
+
+  calls.length = 0
+  await boxChannels['box:customProvider'](null, 'dev/1', 'team-1', 'i/1')
+  await boxChannels['box:setCustomProvider'](null, 'dev/1', 'team-1', 'i/1', value)
+  await boxChannels['box:setCustomProvider'](null, 'dev/1', 'team-1', 'i/1', null)
+  await boxChannels['box:checkCustomProvider'](null, 'dev/1', 'team-1', 'i/1', value)
+
+  assert.deepEqual(
+    calls.map(([method, path, body]) => [method, path, body]),
+    [
+      ['GET', `${route}?teamId=team-1`, undefined],
+      ['PUT', route, { teamId: 'team-1', ...value }],
+      ['DELETE', `${route}?teamId=team-1`, undefined],
+      ['POST', `${route}/check`, { teamId: 'team-1', ...value }],
     ],
   )
 })

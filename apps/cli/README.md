@@ -218,7 +218,8 @@ name an Azure OpenAI deployment after the model (`gpt-5.5`). Antigravity offers
 its own Gemini models, so a gateway must serve them under the same names. Every
 agent on the computer uses the provider, which counts as its sign-in: Nuphos lists the agent
 as signed in, shows no plan usage for it, and `nuphos agent` does not ask you to
-sign Claude Code in.
+sign Claude Code in. A Claude Code with its own Anthropic API key saved in Nuphos
+uses that key alone and gets none of these variables.
 On start `nuphos agent` prints which variables it passes, by name; no value is
 written to a log or to the runtime's own config. The values reach the agents'
 processes, so the commands an agent runs can read them, as they can read a
@@ -228,6 +229,10 @@ team who continues an agent moved onto it, and their Bots and Tasks. They can al
 read these variables (see [Working on a shared computer](../../docs/shared-computers.md)),
 so give the computer a dedicated key, scoped to what its agents need. The desktop app never reads these from your
 shell; it has **Custom provider** under each local runtime instead.
+
+**Custom provider** also sets one for a single Claude Code, Codex or OpenCode agent on this computer,
+from the desktop app on another. That agent then uses it instead of the variables above. `nuphos agent`
+keeps the keys in `provider-keys.json` in its data directory, which only its user can read.
 
 `exec` writes the reply to stdout and tool activity to stderr, ending with
 the agent id. New agents use the mode last picked in `/full-access`
@@ -343,7 +348,9 @@ notarization ticket; macOS retrieves the ticket online.
 ### Automatic memory protection
 
 Every computer running local runtimes monitors host memory every five seconds by default
-(toggleable in **Computer settings** under **Protect against low memory**):
+(toggleable in **Computer settings** under **Protect against low memory**). In the Nuphos
+runtime image, a container that joins with a token starts with it off, because it measures the
+whole machine's memory, not the container's limit:
 
 - **Above 80% host memory**: suspends idle, resumable runtime workers (idle at least 60 seconds)
   across all providers until memory drops or no measurable memory is freed. Active turns,

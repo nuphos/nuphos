@@ -157,6 +157,23 @@ const TOKEN_SHAPES: TokenShape[] = [
     arriving: SK_ARRIVING,
   },
   { kind: 'openrouter', pattern: prefixedKey(String.raw`or-v\d`), arriving: SK_ARRIVING },
+  // xAI and Google model keys, which the preset does not know.
+  {
+    kind: 'xai',
+    pattern: atTokenStart(/xai-(?:token-)?[A-Za-z0-9]{32,}/dg),
+    arriving: arriving(['xai-token-', 'xai-'], '[A-Za-z0-9]'),
+  },
+  // Capped: a `-` in the body lets the shape restart inside itself.
+  {
+    kind: 'google-api-key',
+    pattern: atTokenStart(/AIza[\w-]{35,128}/dg),
+    arriving: arriving(['AIza'], String.raw`[\w-]`),
+  },
+  {
+    kind: 'google-api-key',
+    pattern: atTokenStart(/AQ\.Ab[\w-]{30,}/dg),
+    arriving: arriving(['AQ.Ab'], String.raw`[\w-]`),
+  },
   ...PROVIDER_SHAPES,
 ]
 

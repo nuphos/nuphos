@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 
 import { api } from '../../api'
-import { usePublishSessionArtifacts } from '../agent/artifacts/useSessionArtifacts'
 import { renderCardToolPart } from '../agent/panel/cardToolParts'
 import { fromPersistedMessages } from '../agent/panel/persistence'
 import { useAgentSessions } from '../sidebar/agentSessions'
 
-import type { TimelineRow } from './ChannelMessages'
+import { usePublishChatArtifacts } from './usePublishChatArtifacts'
+
+import type { AgentPersistedMessage } from '../../api'
 import type { OpenLink } from '../agent/panel/LocalUrlChip'
 import type { Message } from '../agent/panel/model'
+import type { TimelineRow } from './ChannelMessages'
 
 /** The Bot turns read back for their cards: enough for a chat on screen. */
 const TAIL = 40
@@ -19,15 +21,16 @@ const NONE: Message[] = []
  * The artifact and chart cards a Bot showed, as lines in its chat (#5272).
  * They live in the Bot's own turns, not in its posts, so the chat reads them
  * from there for anyone who may open the Bot's Task, and publishes them under
- * the chat, whose dock opens them the way a Task's does.
+ * the chat, whose dock opens them the way a Task's does. The artifacts posts
+ * carry are published with them; their cards sit under the posts instead.
  */
 export function useBotChatCards(
   teamId: string,
   channelId: string,
-  bot: string | undefined,
-  /** The viewer may read the Bot's turns. */
-  canRead: boolean,
+  /** The chat's Bot, when the viewer may read its turns. */
+  bot: string | false | undefined,
   onOpen: OpenLink | undefined,
+  posts: readonly AgentPersistedMessage[],
 ): TimelineRow[] {
   const [loaded, setLoaded] = useState<{ bot: string; messages: Message[] }>()
   // Read again whenever the Bot's turns change, however short the turn was.
@@ -36,7 +39,7 @@ export function useBotChatCards(
   )?.transcriptUpdatedAt
 
   useEffect(() => {
-    if (!bot || !canRead) return
+    if (!bot) return
     let live = true
 
     api
@@ -49,10 +52,10 @@ export function useBotChatCards(
     return () => {
       live = false
     }
-  }, [teamId, bot, canRead, revision])
-  const messages = bot && canRead && loaded?.bot === bot ? loaded.messages : NONE
+  }, [teamId, bot, revision])
+  const messages = bot && loaded?.bot === bot ? loaded.messages : NONE
 
-  usePublishSessionArtifacts(channelId, messages)
+  const underPosts = usePublishChatArtifacts(channelId, messages, posts)
   const context = {
     teamId,
     sessionId: channelId,
@@ -65,6 +68,7 @@ export function useBotChatCards(
   return messages.flatMap((message) =>
     message.parts.flatMap((part) => {
       if (part.type !== 'tool' || !CARD_TOOLS.has(part.toolName)) return []
+      if (underPosts.has(part.toolCallId)) return []
       const key = `card-${part.toolCallId}`
       const card = renderCardToolPart(part, key, context)
 
