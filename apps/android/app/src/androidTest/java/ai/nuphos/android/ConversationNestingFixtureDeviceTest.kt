@@ -168,6 +168,10 @@ class ConversationNestingFixtureDeviceTest {
         compose.runOnIdle {
             state(store, "conversations").value = listOf(AgentConversation("normal", "A", "Synthetic parent")) +
                 (0 until 20).map { AgentConversation("child-$it", "A", "Hidden $it", parentSessionId = "normal") }
+        }
+        // Set in a second step: until the page recomposes, its automatic load still sees the old rows,
+        // whose end is on screen, and would load the next page as soon as hasMore turns true.
+        compose.runOnIdle {
             state(store, "hasMore").value = true
             AgentStore::class.java.getDeclaredField("nextCursor").also { it.isAccessible = true }.set(store, "next")
         }
