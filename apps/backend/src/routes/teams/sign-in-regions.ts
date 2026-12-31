@@ -12,23 +12,23 @@ import type { Hono, MiddlewareHandler } from 'hono'
 
 const querySchema = z.object({ days: z.coerce.number().int().min(1).max(400).default(90) })
 
-/** The counts cover the whole instance, so only the admin team has them; unset means no team. */
-const requireAdminTeam: MiddlewareHandler<{ Variables: TeamAuthVariables }> = async (c, next) => {
-  if (!config.admin.teamId || c.get('teamId') !== config.admin.teamId) {
-    throw new AppError(403, 'forbidden', 'Only the admin team can read instance-wide analytics')
+/** The counts cover the whole instance, so only one configured team has them; unset means none. */
+const requireRegionsTeam: MiddlewareHandler<{ Variables: TeamAuthVariables }> = async (c, next) => {
+  if (!config.signInRegionsTeamId || c.get('teamId') !== config.signInRegionsTeamId) {
+    throw new AppError(403, 'forbidden', 'This team cannot read sign-in regions')
   }
   await next()
 }
 
 /**
- * The same people as `/admin`: administrators of the admin team. It sits under the team because
- * `/admin` takes browser cookies only, and a dashboard panel's script has a token.
+ * Administrators of the configured team, which gets no `/admin` access from it. It sits under the
+ * team because a dashboard panel's script has a team token.
  */
 export function registerSignInRegionRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
   createRouter('/teams/:teamId', teamScoped).handle(
     'teams.signInRegions.list',
     requireTeamRole('ADMINISTRATOR'),
-    requireAdminTeam,
+    requireRegionsTeam,
     zv('query', querySchema),
     async (c) => c.json({ rows: await listSignInRegions(c.req.valid('query').days) }),
   )

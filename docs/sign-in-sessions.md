@@ -18,19 +18,28 @@ gets `401 unauthorized`, and the user has to sign in again.
 
 ## Sign-in regions
 
-On a deployment with `ATLAS_ADMIN_TEAM_ID` set, the backend counts new and active
-users per UTC day and **sign-in region**: the country on the session a user used
-last. It is where a sign-in came from, not where a person lives, and a VPN changes
-it. Each finished day is counted once, within about an hour of its end, and stored in
-`sign_in_region_days` as counts only, so signing out later changes nothing.
+On a deployment with `SIGN_IN_REGIONS_TEAM_ID` set, the backend counts new and active
+users per UTC day and **sign-in region**: the country on the last-used
+session that has one. It is where a sign-in came from, not where a person lives, and a
+VPN changes it. Each finished day is counted once, three to four hours after it ends, and stored in
+`sign_in_region_days` as counts only, so signing out later changes nothing. The wait
+is for queued messages, which are stored when their turn starts; one stored later than
+that does not count.
 
 A day that was missed, because the backend was down or the feature is new, is filled in
 if it is among the last 14 finished days; a stored day is never changed. Such a day is
 less exact: people whose sessions are gone by then count as `unknown`, and messages
-deleted since then do not count. Older days are absent.
+deleted since then do not count. Older days are absent. A day
+that fails is tried again every hour and holds up no other.
+
+One replica counts, one day at a time. It reads `agent_messages` an hour of messages at
+a time through the `_id` index, and rests between reads for as long as each one took, so
+it needs no index of its own.
 
 - A new user's account was created that day. An active user sent a message in
-  Nuphos that day; messages from agents, triggers and other chat apps do not count.
+  a Nuphos app that day. Messages from agents, triggers, other chat apps, MCP clients
+  and CLI tokens do not count, nor do imported ones. MCP messages from before the
+  release that added these counts carry no mark and do count, unless a CLI token sent them.
 - Accounts with usage data off on any installation, and deleted ones, are left
   out before anything is stored.
 - `unknown` is everyone without a country, which is everybody unless
@@ -41,7 +50,9 @@ deleted since then do not count. Older days are absent.
 
 `GET /teams/:teamId/sign-in-regions?days=90` returns
 `{ rows: [{ date, country, newUsers, activeUsers }] }` to administrators of the
-admin team, and to their dashboard panels.
+team in `SIGN_IN_REGIONS_TEAM_ID`, and to their dashboard panels. The setting gives
+that team nothing else, and the admin team (`ATLAS_ADMIN_TEAM_ID`) does not get the
+counts from its own setting. Unset, nothing is counted and everyone gets a `403`.
 
 ## Two-factor authentication
 

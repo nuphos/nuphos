@@ -10,10 +10,15 @@ import { db } from '@/lib/db'
 import { userSessions } from '@/lib/identity/sessions'
 import { users } from '@/lib/identity/shared'
 import { logError } from '@/lib/observability'
+import { claimRun } from '@/lib/redis'
 
 import type { Collection } from 'mongodb'
 
 const DAY_MS = 86_400_000
+/** Messages are read in slices this long, so no query covers more than an hour of them. */
+const SLICE_MS = 60 * 60_000
+/** How long after midnight a day is counted: a queued message is stored when its turn starts. */
+const SETTLE_MS = 3 * 60 * 60_000
 const SWEEP_EVERY_MS = 60 * 60_000
 const QUERY_MS = 60_000
 const USER_BATCH = 5000
@@ -23,7 +28,7 @@ const CATCH_UP_DAYS = 14
 /** Users with no country on any session. */
 export const UNKNOWN_REGION = 'unknown'
 
-/** Exact, so a count of 1 can point to a person: keep the readers to the admin team. */
+/** Exact, so a count of 1 can point to a person: keep the readers to one configured team. */
 type RegionCount = { country: string; newUsers: number; activeUsers: number }
 
 export type SignInRegionRow = RegionCount & { date: string }
@@ -52,13 +57,15 @@ export async function listSignInRegions(
   )
 }
 
-/** Counts the last CATCH_UP_DAYS finished days that are not stored yet; a stored day never changes. */
-export async function recordSignInRegions(now = new Date()): Promise<void> {
-  const today = startOfUtcDay(now).getTime()
-  // Newest first, so a failure on an old day does not hold up yesterday.
+/**
+ * Counts the last CATCH_UP_DAYS settled days that are not stored yet, one at a time. A stored
+ * day never changes; one that fails is tried again on the next sweep and holds up no other.
+ */
+export async function recordSignInRegions(now = new Date(), count = countDay): Promise<void> {
+  const latest = startOfUtcDay(new Date(now.getTime() - SETTLE_MS)).getTime()
   const days = Array.from(
     { length: CATCH_UP_DAYS },
-    (_, back) => new Date(today - (back + 1) * DAY_MS),
+    (_, back) => new Date(latest - (back + 1) * DAY_MS),
   )
   const stored = await signInRegionDays()
     .find({ _id: { $in: days.map(dateKey) } }, { projection: { _id: 1 } })
@@ -66,34 +73,42 @@ export async function recordSignInRegions(now = new Date()): Promise<void> {
   const counted = new Set(stored.map((day) => day._id))
 
   for (const start of days) {
-    if (!counted.has(dateKey(start))) await recordDay(start, now)
+    const date = dateKey(start)
+
+    if (counted.has(date)) continue
+    try {
+      const regions = await count(start)
+
+      await signInRegionDays().updateOne(
+        { _id: date },
+        { $setOnInsert: { regions, createdAt: now } },
+        { upsert: true },
+      )
+    } catch (error) {
+      logError('admin.sign_in_regions.day_failed', error, { date })
+    }
   }
 }
 
-async function recordDay(start: Date, now: Date): Promise<void> {
+async function countDay(start: Date): Promise<RegionCount[]> {
   const end = new Date(start.getTime() + DAY_MS)
-  const [created, active] = await Promise.all([
-    newUserIds(start, end).then((ids) => countByCountry(ids, end)),
-    activeUserIds(start, end).then((ids) => countByCountry(ids, end)),
-  ])
+  const created = await countByCountry(await newUserIds(start, end), end)
+  const active = await countByCountry(await activeUserIds(start, end), end)
 
-  // Every replica sweeps; the first result stands.
-  await signInRegionDays().updateOne(
-    { _id: dateKey(start) },
-    { $setOnInsert: { regions: toRegions(created, active), createdAt: now } },
-    { upsert: true },
-  )
+  return toRegions(created, active)
 }
 
 export function startSignInRegionSweep(): () => void {
   // Only this team's administrators can read the counts.
-  if (!config.admin.teamId) return () => {}
+  if (!config.signInRegionsTeamId) return () => {}
   let running = false
   const sweep = async () => {
     if (running) return
     running = true
     try {
-      await recordSignInRegions()
+      // One replica counts; the others skip this hour.
+      if (await claimRun('admin:sign-in-regions', SWEEP_EVERY_MS - 60_000))
+        await recordSignInRegions()
     } catch (error) {
       logError('admin.sign_in_regions.record_failed', error)
     } finally {
@@ -121,28 +136,44 @@ async function newUserIds(start: Date, end: Date): Promise<string[]> {
   return rows.map((row) => row._id.toHexString())
 }
 
-/** Who sent a message in Nuphos themselves. The sender is server-written; an agent's is not theirs. */
+/**
+ * Who sent a message in a Nuphos app themselves: not an agent for them, nor their MCP client or
+ * CLI token. The metadata is server-written, and imported messages have none.
+ */
 async function activeUserIds(start: Date, end: Date): Promise<string[]> {
-  const rows = await agentMessages()
-    .aggregate<{ _id: string }>(
-      [
-        {
-          $match: {
-            // Bounds the scan; a rewritten transcript gets new ids, so sentAt decides the day.
-            _id: { $gte: objectIdAt(start) },
-            role: 'user',
-            'metadata.sentAt': { $gte: start.toISOString(), $lt: end.toISOString() },
-            'metadata.source': 'nuphos',
-            'metadata.sender.type': 'user',
-          },
-        },
-        { $group: { _id: '$metadata.sender.id' } },
-      ],
-      { maxTimeMS: QUERY_MS },
-    )
-    .toArray()
+  const ids = new Set<string>()
+  const settled = end.getTime() + SETTLE_MS
 
-  return rows.map((row) => row._id).filter((id) => ObjectId.isValid(id))
+  // By `_id`, which holds the time a message was stored, so the day's reads need no index of
+  // their own and do not grow with the collection.
+  for (let from = start.getTime(); from < settled; from += SLICE_MS) {
+    const began = performance.now()
+    const rows = await agentMessages()
+      .aggregate<{ _id: string }>(
+        [
+          {
+            $match: {
+              _id: { $gte: objectIdAt(new Date(from)), $lt: objectIdAt(new Date(from + SLICE_MS)) },
+              role: 'user',
+              'metadata.sentAt': { $gte: start.toISOString(), $lt: end.toISOString() },
+              'metadata.source': 'nuphos',
+              'metadata.sender.type': 'user',
+              'metadata.cliTokenId': { $exists: false },
+              'metadata.via': { $exists: false },
+            },
+          },
+          { $group: { _id: '$metadata.sender.id' } },
+        ],
+        { maxTimeMS: QUERY_MS },
+      )
+      .toArray()
+
+    for (const row of rows) ids.add(row._id)
+    // Rests as long as it read, so a catch-up takes at most half of one connection's time.
+    await Bun.sleep(performance.now() - began)
+  }
+
+  return [...ids].filter((id) => ObjectId.isValid(id))
 }
 
 /** Leaves out deleted accounts and those with usage data off on any installation. */
@@ -173,7 +204,7 @@ async function countByCountry(userIds: string[], end: Date): Promise<Map<string,
   return counts
 }
 
-/** Each user's country on the session used last; sign-ins through the website carry none. */
+/** Each user's country on the last-used session that has one; website sign-ins carry none. */
 async function countriesOf(userIds: string[], end: Date): Promise<Map<string, string>> {
   const rows = await userSessions()
     .aggregate<{ _id: string; country: string }>(

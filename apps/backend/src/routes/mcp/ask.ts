@@ -50,7 +50,7 @@ async function maySendTo(
 
 /** The caller, or their Bot when they signed in with its agent token. */
 const attribute = (ctx: McpCallContext) =>
-  createMessageMetadata(ctx.userId, 'nuphos', undefined, ctx.cliToken?.principal)
+  createMessageMetadata(ctx.userId, 'nuphos', undefined, ctx.cliToken?.principal, 'mcp')
 
 /**
  * An answer to an open question is not a message: the question is resolved and

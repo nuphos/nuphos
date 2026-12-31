@@ -12,7 +12,8 @@ import { listSignInRegions, recordSignInRegions, signInRegionDays } from './sign
 
 // A day no other suite writes to.
 const NOON = new Date('2031-03-04T12:00:00Z')
-const NEXT = new Date('2031-03-05T00:30:00Z')
+// The first moment that day may be counted.
+const NEXT = new Date('2031-03-05T03:00:00Z')
 const EARLIER = new Date('2031-01-01T00:00:00Z')
 const HOUR_MS = 3_600_000
 
@@ -215,12 +216,67 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('sign-in region counts', () => {
     await say(id, { source: 'slack' })
     // A transcript rewritten that day, and a message from after midnight.
     await say(id, {}, EARLIER, NOON)
-    await say(id, {}, NEXT)
+    await say(id, {}, new Date('2031-03-05T00:00:00Z'))
+    // A script with a CLI token, and an MCP client.
+    await say(id, { cliTokenId: 'token' })
+    await say(id, { via: 'mcp' })
+    // Imported from another server: its sender is only a claim.
+    await agentMessages().insertOne({
+      _id: idAt(NOON),
+      sessionId,
+      userId: id,
+      index: index++,
+      messageId: 'imported',
+      role: 'user',
+      parts: [],
+      createdAt: NOON,
+      importedMetadata: {
+        source: 'nuphos',
+        sentAt: NOON.toISOString(),
+        sender: { type: 'user', id, displayName: 'Someone' },
+      },
+    } as never)
     expect(await active()).toBe(0)
 
     await say(id)
     await say(id)
     expect(await active()).toBe(1)
+  })
+
+  test('waits three hours, so a message stored after midnight still counts', async () => {
+    const id = await addUser(EARLIER, 'US')
+    const midnight = new Date('2031-03-05T00:00:00Z').getTime()
+
+    // Sent just before midnight, stored when the turn before it had ended.
+    await say(id.toHexString(), {}, new Date(midnight - 1), new Date(midnight + 3 * HOUR_MS - 1000))
+    await recordSignInRegions(new Date(NEXT.getTime() - 1))
+    expect(await signInRegionDays().findOne({ _id: '2031-03-04' })).toBeNull()
+
+    await recordSignInRegions(NEXT)
+    expect((await rows())[0]).toMatchObject({ country: 'US', activeUsers: 1 })
+  })
+
+  test('a day that fails holds up no other, and is counted by the next sweep', async () => {
+    const dates = async () =>
+      (
+        await signInRegionDays()
+          .find({ _id: { $gte: '2031-02-01', $lt: '2031-04-01' } })
+          .toArray()
+      )
+        .map((day) => day._id)
+        .sort((a, b) => a.localeCompare(b))
+
+    await recordSignInRegions(NEXT, (start) =>
+      start.toISOString().startsWith('2031-03-04')
+        ? Promise.reject(new Error('operation exceeded time limit'))
+        : Promise.resolve([]),
+    )
+    expect(await dates()).toHaveLength(13)
+    expect(await dates()).not.toContain('2031-03-04')
+
+    await recordSignInRegions(new Date(NEXT.getTime() + HOUR_MS))
+    expect(await dates()).toHaveLength(14)
+    expect(await dates()).toContain('2031-03-04')
   })
 
   test('returns and stores no identifiers', async () => {
