@@ -13,7 +13,10 @@ data class ConversationTrigger(
     val nextRunAt: String? = null,
     val canManage: Boolean = false,
     val messageTemplate: String? = null,
+    /** Why Nuphos paused it, when the owner has to act before turning it back on. */
+    val executionAuthorizationError: String? = null,
 ) {
+    val pauseReason: String? get() = executionAuthorizationError.takeUnless { enabled }
     val schedule: String get() = scheduleDescription ?: if (triggerType == "cron") "Schedule: ${cronExpression.orEmpty()} (UTC)" else "When a webhook arrives"
 }
 
