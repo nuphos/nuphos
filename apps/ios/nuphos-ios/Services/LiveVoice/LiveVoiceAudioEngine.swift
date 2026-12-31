@@ -28,7 +28,7 @@ protocol LiveVoiceAudioController: AnyObject {
 /// - Ends cleanly on audio interruptions and media service resets
 final class LiveVoiceAudioEngine: LiveVoiceAudioController {
     enum Failure: LocalizedError {
-        case invalidAudioFormat
+        case invalidAudioFormat, missingCarRoute
 
         var errorDescription: String? {
             String(localized: "Couldn't start the microphone for this call.")
@@ -147,8 +147,24 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         started = true
     }
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    static func hasCarRoute(inputs: [AVAudioSession.Port], outputs: [AVAudioSession.Port]) -> Bool {
+        inputs.contains(.carAudio) && outputs.contains(.carAudio)
+    }
+    #endif
+
     /// Connects playback and the microphone in the current hardware format, then starts the engine.
     private func startEngine(onAudio: @escaping @Sendable (Data) -> Void) throws {
+        // Check the route after activation, before the first tap and on every
+        // restart. A missing route must never fall back to the phone microphone.
+        #if os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+        if fromCar {
+            let route = AVAudioSession.sharedInstance().currentRoute
+            guard Self.hasCarRoute(inputs: route.inputs.map(\.portType), outputs: route.outputs.map(\.portType)) else {
+                throw Failure.missingCarRoute
+            }
+        }
+        #endif
         let inputNode = engine.inputNode
         removeTap()
 
@@ -183,13 +199,6 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
     /// socket open and charges minutes.
     private func restartAfterConfigurationChange(onAudio: @escaping @Sendable (Data) -> Void) {
         guard started else { return }
-        // Never rebuild a car call on the phone microphone after unplugging.
-        #if os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
-        if fromCar && !AVAudioSession.sharedInstance().currentRoute.outputs.contains(where: { $0.portType == .carAudio }) {
-            onInterrupted?()
-            return
-        }
-        #endif
         engine.stop()
         // Audio queued for the old configuration is dropped.
         clearOutput()

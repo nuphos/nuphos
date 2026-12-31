@@ -57,9 +57,12 @@ final class CarVoiceConnection {
 
     #if DEBUG
     // Inject an already connected session to exercise background events without a live call.
-    init(connectedCall: LiveVoiceSession, activeFlow: CarVoiceFlow, history: CarVoiceHistory) {
+    init(connectedCall: LiveVoiceSession, activeFlow: CarVoiceFlow, history: CarVoiceHistory,
+         startup: CarVoiceBootstrap? = nil, store: AgentStore? = nil) {
         self.history = history
-        self.startup = .shared
+        self.startup = startup ?? .shared
+        self.auth = startup?.auth
+        self.store = store
         self.flow = activeFlow
         self.call = connectedCall
         self.connection = activeFlow.current?.scope.connection

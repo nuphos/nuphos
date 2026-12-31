@@ -384,9 +384,9 @@ final class LiveVoiceSession {
                 }
                 #endif
                 return await AVAudioApplication.requestRecordPermission()
-            }
+            },
+            ownsDeviceAudio: true
         )
-        ownsDeviceAudio = true
     }
 
     init(
@@ -398,8 +398,10 @@ final class LiveVoiceSession {
         transport: LiveVoiceTransport = URLSessionLiveVoiceTransport(),
         audioFactory: @escaping (LiveVoiceGrant) -> LiveVoiceAudioController = { _ in LiveVoiceAudioEngine() },
         requestMicPermission: @escaping () async -> Bool = { await AVAudioApplication.requestRecordPermission() },
-        now: @escaping () -> Date = { .now }
+        now: @escaping () -> Date = { .now },
+        ownsDeviceAudio: Bool = false
     ) {
+        self.ownsDeviceAudio = ownsDeviceAudio
         self.channelId = channelId
         self.botName = botName
         self.baselinePostIds = baselinePostIds
@@ -412,7 +414,7 @@ final class LiveVoiceSession {
     }
 
     // The two scenes share one system microphone. Never steal another live call.
-    @ObservationIgnored private var ownsDeviceAudio = false
+    private let ownsDeviceAudio: Bool
     private(set) static weak var currentCall: LiveVoiceSession?
 
     func start(precheckedSubscribed: Bool? = nil) {

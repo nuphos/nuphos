@@ -347,7 +347,7 @@ jobs:
             archive | tail -40
 
           APP="$RUNNER_TEMP/nuphos.xcarchive/Products/Applications/nuphos-ios.app"
-          codesign -d --entitlements - "$APP" > "$RUNNER_TEMP/app-entitlements.plist"
+          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/app-entitlements.plist"
           python3 scripts/configure-carplay.py "$RUNNER_TEMP/profile.plist" "$APP/Info.plist" "$RUNNER_TEMP/app-entitlements.plist"
 
           if grep -q 'ai.nuphos.ios.watchkitapp' nuphos-ios.xcodeproj/project.pbxproj; then

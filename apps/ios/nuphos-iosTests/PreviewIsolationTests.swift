@@ -164,6 +164,36 @@ extension PreviewIsolationTests {
         voice.connect(UUID())
         #expect(voice.targets.map(\.bot) == ["bot-ok"])
         #expect(voice.call == nil)
+
+        // Start from the real preview workspace. Only the socket and audio
+        // device are simulated. A changed scope must stop a connected session.
+        let original = try #require(home.selectedTeam)
+        let scope = try #require(voice.scope)
+        let target = try #require(voice.targets.first)
+        let history = CarVoiceHistory()
+        for signOut in [false, true] {
+            var flow = CarVoiceFlow()
+            let attempt = flow.begin(scope: scope, target: target, choices: [target])
+            try #require(attempt != nil)
+            let session = try await LiveVoiceTests.connectedCarSession()
+            defer { session.end() }
+            let car = CarVoiceConnection(connectedCall: session, activeFlow: flow, history: history,
+                                         startup: startup, store: home)
+            car.reconcile()
+            try #require(car.call === session && session.isActive)
+            try #require(history.rows(scope, targets: [target]).count == 1)
+            if signOut {
+                startup.auth.signOut()
+                try #require(startup.auth.token == nil)
+            } else {
+                home.select(team: Team(id: "another-team", name: "Second"))
+            }
+            car.reconcile()
+            #expect(!session.isActive && car.call == nil && car.flow.current == nil)
+            #expect(LiveVoiceSession.currentCall == nil)
+            #expect(history.rows(scope, targets: [target]).isEmpty == signOut)
+            if !signOut { home.select(team: original) }
+        }
     }
     #endif
 }
