@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.TokenStore
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.AgentStore
+import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.ChannelSession
 import ai.nuphos.android.ui.LocalAgentStore
@@ -108,6 +109,7 @@ class LiveVoiceCallButtonFixtureDeviceTest {
                 auth = AuthSession(app, TokenStore(context))
                 auth.signOut()
                 auth.adoptSynthetic(backend.token, NuphosUser("fixture", name = "Synthetic"))
+                AiAccess.activate(backend.token); AiAccess.grant(backend.token)
                 screen.lifecycle.currentState = Lifecycle.State.RESUMED
             }
             try {
@@ -125,7 +127,7 @@ class LiveVoiceCallButtonFixtureDeviceTest {
                 compose.waitUntil(8_000) { call.offered }
                 assertEquals(List(2) { "GET teams/team/voice-usage" }, backend.requests.toList())
             } finally {
-                instrumentation.runOnMainSync { auth.signOut() }
+                instrumentation.runOnMainSync { auth.signOut(); AiAccess.clear() }
             }
         }
     }
