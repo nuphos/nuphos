@@ -19,12 +19,14 @@ export const transcriptLine = (message: PendingUserMessage) => ({
 })
 
 /**
- * For a message that could not be put back on the queue: reportUndelivered writes nothing here
- * for one that is no app send, answer or chat wake, so its conversation keeps it, and why.
+ * For a message that will not run: reportUndelivered writes nothing here for one that is no
+ * app send, answer or chat wake, so its conversation keeps it, and why.
  */
 export async function keepUnsaid(
   data: { userId: string; teamId?: string; targetSessionId: string },
   messages: readonly PendingUserMessage[],
+  /** What an MCP caller is told instead of that it could not be kept waiting. */
+  why = 'it could not be kept waiting.',
 ): Promise<void> {
   const { userId, teamId, targetSessionId: sessionId } = data
   const unsaid = messages.filter((m) => !m.chat && !m.answers && !channelIdOf(m))
@@ -46,7 +48,7 @@ export async function keepUnsaid(
     .flatMap((m) => {
       const failed = turnInterruptedPart(`${m.id}:interrupted`, {
         reason: 'error',
-        message: 'This request was not sent: it could not be kept waiting. Send it again.',
+        message: `This request was not sent: ${why} Send it again.`,
       })
 
       return [
@@ -64,3 +66,15 @@ export async function keepUnsaid(
     logError('agent.chat.lost_message_store_failed', error, { session_id: sessionId })
   })
 }
+
+/** keepUnsaid for a queue that stopped waiting: only an MCP prompt has no other record there. */
+export const keepUnrunAsks = (
+  data: Parameters<typeof keepUnsaid>[0],
+  messages: readonly PendingUserMessage[],
+  why: string,
+) =>
+  keepUnsaid(
+    data,
+    messages.filter((m) => m.source === 'mcp'),
+    why,
+  )
