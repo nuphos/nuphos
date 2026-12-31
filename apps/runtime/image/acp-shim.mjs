@@ -1113,8 +1113,8 @@ export function runShim({
   const readAgentLog = (child) =>
     createInterface({ input: child.stderr }).on('line', (line) => {
       if (!/^timestamp=\S+ level=/u.test(line)) {
-        // Its last other line, which names why when it exits while starting.
-        if (line.trim()) child.said = redactKeys(line.trim()).slice(0, 300)
+        // Only known causes are reported when it exits while starting.
+        if (line.includes('database is locked')) child.cause = 'database is locked'
         return void process.stderr.write(`${line}\n`)
       }
       // It prints its whole log for this; only the extracted cause is passed on.
@@ -1197,7 +1197,7 @@ export function runShim({
               id: pendingInitialize.id,
               error: {
                 code: -32603,
-                message: `Internal error: ${spec.name} exited while starting${child.said ? `: ${child.said}` : ''}`,
+                message: `Internal error: ${spec.name} exited while starting${child.cause ? `: ${child.cause}` : ''}`,
               },
             })
           setImmediate(() => output.write('', () => onExit(code ?? 1)))

@@ -200,14 +200,30 @@ test('an OpenCode that exits while starting fails the waiting request with why',
   )
 })
 
-test('an OpenCode that exits while starting gives no line an earlier start printed', async () => {
-  // Only the first start says anything.
+test('an OpenCode that exits while starting gives no cause an earlier start had', async () => {
+  // Only the first start names a cause.
   const agent = `
     const fs = require('node:fs')
     const marker = process.env.HOME + '/started'
     if (fs.existsSync(marker)) process.exit(1)
     fs.writeFileSync(marker, '')
-    process.stderr.write('from the first start\\n', () => process.exit(1))
+    process.stderr.write('database is locked\\n', () => process.exit(1))
+  `
+
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      const reply = await call('initialize', { protocolVersion: 1 })
+
+      assert.equal(reply.error?.message, 'Internal error: OpenCode exited while starting')
+    },
+    agent,
+  )
+})
+
+test('an OpenCode that exits while starting shows no line it does not know', async () => {
+  const agent = `
+    process.stderr.write('Error: Unexpected error\\n\\nsomething made up\\n', () => process.exit(1))
   `
 
   await withShim(
