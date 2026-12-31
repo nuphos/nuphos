@@ -424,6 +424,8 @@ final class InboxUITests: XCTestCase {
     func testSnoozesAndDismissesAQuestionInTheInbox() throws {
         responses["POST /agent/conversations/agent-ops/decisions/q-deploy/snooze"] = ["status": 200, "body": ["ok": true]]
         responses["POST /agent/conversations/bot-release/decisions/q-notes/resolve"] = ["status": 200, "body": ["ok": true]]
+        // Added after setUp wrote the file, so write them for the app to find.
+        try listQuestions([deploy, notes, staging])
         app = launch(page: "inbox")
         openQuestion("Roll out 1.4 to production?")
 
