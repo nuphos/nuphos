@@ -10,6 +10,8 @@
 
 import { S3Client } from '@aws-sdk/client-s3'
 
+import type { S3ClientConfig } from '@aws-sdk/client-s3'
+
 export type S3StoreClientOptions = {
   region: string
   // Both or neither. Undefined ⇒ the SDK's default credential chain (env vars,
@@ -30,9 +32,9 @@ export type S3StoreClientOptions = {
   idleTimeoutMs?: number
   // Connections the client may hold at once. Unset ⇒ the SDK default of 50.
   maxSockets?: number
-  // Tries per request, the first one included. Unset ⇒ the SDK default of 3,
-  // whose jittered 100 ms backoff is over before a brief 502/503 is.
-  maxAttempts?: number
+  // Unset ⇒ the SDK default: 3 tries with a jittered 100 ms backoff, which is
+  // over before a brief 502/503 is.
+  retryStrategy?: NonNullable<S3ClientConfig['retryStrategy']>
 }
 
 export function makeS3Client(opts: S3StoreClientOptions): S3Client {
@@ -44,7 +46,7 @@ export function makeS3Client(opts: S3StoreClientOptions): S3Client {
     requestChecksumCalculation,
     idleTimeoutMs,
     maxSockets,
-    maxAttempts,
+    retryStrategy,
   } = opts
 
   return new S3Client({
@@ -58,7 +60,7 @@ export function makeS3Client(opts: S3StoreClientOptions): S3Client {
     // this undefined keeps the SDK default for callers that do not presign.
     ...(requestChecksumCalculation ? { requestChecksumCalculation } : {}),
     ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
-    ...(maxAttempts ? { maxAttempts } : {}),
+    ...(retryStrategy ? { retryStrategy } : {}),
     // Not `requestTimeout`: it stops counting at the response headers, so a body
     // that stalls would still hang. These two also leave a slow transfer alone.
     ...(idleTimeoutMs || maxSockets

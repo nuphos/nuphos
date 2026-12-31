@@ -63,16 +63,19 @@ test('presigned URLs use the public endpoint when one is set', async () => {
 })
 
 test.each([502, 503])(
-  'a head request rides out a short run of %d responses',
+  'a head request rides out one second of %d responses',
   async (status) => {
     const original = config.fileTransfer.s3
-    let failures = 4
+    let firstSeen = 0
     const server = Bun.serve({
       port: 0,
-      fetch: () =>
-        failures-- > 0
+      fetch: () => {
+        firstSeen ||= Date.now()
+
+        return Date.now() - firstSeen < 1000
           ? new Response(null, { status })
-          : new Response(null, { headers: { 'content-length': '0' } }),
+          : new Response(null, { headers: { 'content-length': '0' } })
+      },
     })
 
     config.fileTransfer.s3 = {

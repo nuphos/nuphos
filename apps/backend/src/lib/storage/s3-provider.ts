@@ -9,6 +9,7 @@ import {
   DeleteObjectCommand,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { ConfiguredRetryStrategy } from '@smithy/util-retry'
 
 import { makeS3Client } from './s3-client'
 
@@ -63,9 +64,9 @@ export class S3StorageProvider implements StorageProvider {
         secretAccessKey,
         endpoint: url,
         requestChecksumCalculation: 'WHEN_REQUIRED',
-        // Most total backoff: about 1.5 s for a plain 502/503, 7.5 s for
-        // SlowDown, 21.5 s if the store also sends a long Retry-After.
-        maxAttempts: 5,
+        // Waits 0.2, 0.4, 0.8 and 1.6 s, whatever the store answers: long enough
+        // for a brief 502/503, and short of the caller's request timeout.
+        retryStrategy: new ConfiguredRetryStrategy(5, (retry: number) => 100 * 2 ** retry),
       })
 
     return new S3StorageProvider(
