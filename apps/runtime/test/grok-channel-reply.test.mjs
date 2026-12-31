@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
 
+import { runShim } from '../image/acp-shim.mjs'
 import { permissionRequests, TOOLS_SERVER } from './permission-requests.mjs'
 
 // The permission request Grok 1.0.46 sends for an MCP call, one per tool named in the prompt.

@@ -172,22 +172,29 @@ test('a permission request is answered by its own session’s names, not another
     method: 'session/request_permission',
     params: { sessionId, toolCall: { toolCallId, title } },
   })
-  const announce = (session, toolCallId, title) =>
-    copilotMcpNames(
-      {
-        method: 'session/update',
-        params: {
-          sessionId: session.id,
-          update: { sessionUpdate: 'tool_call', toolCallId, title, status: 'pending' },
-        },
+  const announcement = (sessionId, toolCallId, title, name) => ({
+    method: 'session/update',
+    params: {
+      sessionId,
+      update: {
+        sessionUpdate: 'tool_call',
+        toolCallId,
+        title,
+        status: 'pending',
+        ...(name ? { name } : {}),
       },
-      undefined,
-      session,
-    )
+    },
+  })
+  const announce = (session, toolCallId, title) =>
+    copilotMcpNames(announcement(session.id, toolCallId, title), undefined, session)
 
   // The same tool call id in two sessions: each is named by its own session's map.
-  assert.deepEqual(announce(first, 'call_1', `${firstTools}-channel_post`), [])
-  assert.deepEqual(announce(second, 'call_1', `${secondTools}-channel_post`), [])
+  assert.deepEqual(announce(first, 'call_1', `${firstTools}-channel_post`), [
+    announcement('s1', 'call_1', 'mcp__nuphos-tools__channel_post'),
+  ])
+  assert.deepEqual(announce(second, 'call_1', `${secondTools}-channel_post`), [
+    announcement('s2', 'call_1', 'mcp__nuphos-tools__channel_post'),
+  ])
   assert.equal(
     copilotMcpNames(ask('s1', 'call_1', 'channel_post'), undefined, first)[0].params.toolCall.title,
     'mcp__nuphos-tools__channel_post',
@@ -198,9 +205,28 @@ test('a permission request is answered by its own session’s names, not another
     'mcp__nuphos-tools__channel_post',
   )
 
-  // Another session's name answers nothing.
+  // Another session's name answers nothing, and gets the plain name of an unknown call.
   assert.equal(copilotMcpTitles(`${firstTools}-channel_post`, second.aliases).size, 0)
-  assert.deepEqual(announce(second, 'call_2', `${firstTools}-channel_post`), [])
+  assert.deepEqual(announce(second, 'call_2', `${firstTools}-channel_post`), [
+    announcement('s2', 'call_2', `${firstTools}-channel_post`, 'copilot'),
+  ])
+
+  for (const [session, id] of [
+    [first, 'call_1'],
+    [second, 'call_1'],
+    [second, 'call_2'],
+  ])
+    copilotMcpNames(
+      {
+        method: 'session/update',
+        params: {
+          sessionId: session.id,
+          update: { sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed' },
+        },
+      },
+      undefined,
+      session,
+    )
 })
 
 test('Copilot MCP calls are named as Claude Code names them, in updates and permission requests', () => {
@@ -460,10 +486,12 @@ test('the end of one session’s prompt releases its held calls, not another ses
     announcement('s1', 'call_1', 'files-team-read'),
     answer(1),
   ])
-  // The other session's call is unnamed by the first session's end, and immutable in title.
+  // The other session's call is unnamed by the first session's end, and gets a plain name.
+  const done = announcement('s2', 'call_2', 'done')
+  done.params.update.name = 'copilot'
   assert.deepEqual(
     copilotMcpNames(announcement('s2', 'call_2', 'done'), () => {}, second),
-    [announcement('s2', 'call_2', 'done')],
+    [done],
   )
   // It still waits for a request of its own, which names it by its session's map.
   const request = {
