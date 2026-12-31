@@ -42,7 +42,7 @@ final class ComputerLinkUITests: XCTestCase {
         app.open(handOver("https://nuphos.ai/teams/\(team)/agents"))
         let computer = app.staticTexts["Robin's Mac"]
         XCTAssertTrue(computer.waitForExistence(timeout: 30), "Computers & runtimes did not open")
-        app.swipeDown(velocity: .fast)
+        app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(computer.waitForNonExistence(timeout: 15), "Computers & runtimes did not close")
         try comeOnline()
         app.open(handOver("https://nuphos.ai/teams/\(team)/desktop/mac-mini"))
