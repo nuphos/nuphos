@@ -1131,10 +1131,22 @@ class BotDesktopFixtureDeviceTest {
         quotaAntigravity = true
         antigravityModel = "gemini-3-flash"
         openPlainDetails()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        // Until the model is read, the line shows the family that ran out.
+        val text = "Gemini · ${inst.targetContext.getString(R.string.agent_percent_left, "96")}"
+        compose.waitUntilAtLeastOneExists(hasTestTag("bot-details-usage") and hasText(text, substring = true), 10_000)
         captureComposer("bot-details-android-usage-antigravity-gemini-${if (dark) "dark" else "light"}")
+    }
+
+    /** #9378: no family is known to be the Bot's, so the one that ran out is not hidden, as on Desktop. */
+    @Test fun usageBarShowsTheFamilyThatRanOutWhileTheModelIsUnknown() {
+        composerFixture = true
+        quotaAntigravity = true
+        antigravityModel = ""
+        openPlainDetails()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("bot-details-usage").fetchSemanticsNodes().isNotEmpty() }
+        captureComposer("bot-details-android-usage-antigravity-unknown-${if (dark) "dark" else "light"}")
         compose.onNodeWithTag("bot-details-usage")
-            .assertTextContains("Gemini · ${inst.targetContext.getString(R.string.agent_percent_left, "96")}", substring = true)
+            .assertTextContains("Claude & GPT · ${inst.targetContext.getString(R.string.agent_limit_reached)} · ", substring = true)
     }
 
     @Test fun antigravityUsageSharesTheTitleRowAtTheDefaultTextSize() = antigravityUsageIsWhole(fontScale = 1f, below = false)

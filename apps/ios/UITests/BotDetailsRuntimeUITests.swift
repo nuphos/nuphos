@@ -249,10 +249,12 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         }
     }
 
-    /// #8195: Antigravity's bar says whose limit it is: the Bot's model's, whatever the other family has left (#9378).
+    /// #8195: Antigravity's bar says whose limit it is: the Bot's model's, whatever the other family
+    /// has left (#9378), and the one that ran out while the model is not known.
     func testAntigravityUsageNamesTheModelFamily() throws {
         let resetsAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3 * 3600))
-        for (model, family, text) in [("gemini-3-flash", "Gemini", "85% left"), ("claude-sonnet-4-6", "Claude & GPT", "Limit reached · resets in ")] {
+        for (model, family, text) in [("gemini-3-flash", "Gemini", "85% left"), ("claude-sonnet-4-6", "Claude & GPT", "Limit reached · resets in "),
+                                       ("", "Claude & GPT", "Limit reached · resets in ")] {
             let app = try launch(owner: true, responses: { responses in
                 responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes/quota"] = ["status": 200, "body": ["quotas": [[
                     "runtimeId": "11111111-1111-4111-8111-111111111111", "provider": "antigravity", "available": true,
@@ -267,9 +269,9 @@ final class BotDetailsRuntimeUITests: XCTestCase {
             })
             openDetails(app)
             let usage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "\(family) · ", text)).firstMatch
-            XCTAssertTrue(usage.waitForExistence(timeout: 10), "The Bot on \(model) does not show \(family) · \(text)")
+            XCTAssertTrue(usage.waitForExistence(timeout: 10), "The Bot on \"\(model)\" does not show \(family) · \(text)")
             XCTAssertFalse(usage.label.contains("\u{A0}") || usage.label.contains("\u{2060}"), "VoiceOver reads what only shapes the line")
-            shot("bot-details-ios-usage-antigravity-\(model)")
+            shot("bot-details-ios-usage-antigravity-\(model.isEmpty ? "unknown" : model)")
             app.terminate()
         }
     }

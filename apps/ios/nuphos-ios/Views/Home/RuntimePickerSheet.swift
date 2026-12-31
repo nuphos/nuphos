@@ -352,7 +352,7 @@ struct SelectorAgentRow: View {
             Text("Offline").font(.system(size: 12)).foregroundStyle(Theme.muted)
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
             Text("Signed out").font(.system(size: 12)).foregroundStyle(Theme.muted)
-        } else if let quota, let window = quota.tightest {
+        } else if let quota = quota?.withMostLeft, let window = quota.tightest {
             HStack(spacing: 6) {
                 QuotaGauge(window: window).frame(width: 28)
                 QuotaText(family: quota.tightestFamily, window: window, left: window.isExhausted ? String(localized: "Limit reached") : "\(window.leftPercent)%", resets: RuntimeQuota.resetsDuration(window.resetsAt))
@@ -391,7 +391,7 @@ struct SelectorAgentRow: View {
         } else if runtime.local?.signedIn == false || quota?.needsSignIn == true {
             Text("Signed out").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         }
-        if let quota { QuotaLine(quota: quota) }
+        if let quota { QuotaLine(quota: quota.withMostLeft) }
     }
 }
 

@@ -207,7 +207,8 @@ internal fun usageTint(usedPercent: Double): Color? = when (UsageLevel.of(usedPe
 }
 
 @Composable
-fun RuntimeUsage(quota: RuntimeQuota?, compact: Boolean = false) {
+fun RuntimeUsage(usage: RuntimeQuota?, compact: Boolean = false) {
+    val quota = if (compact) usage?.withMostLeft else usage
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (quota?.available != true || quota.windows.isEmpty()) {
             Text(stringResource(R.string.agent_usage_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

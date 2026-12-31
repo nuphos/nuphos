@@ -254,14 +254,15 @@ enum LocalAgentTests {
             return try! JSONDecoder().decode(RuntimeQuota.self, from: JSONSerialization.data(withJSONObject: body))
         }
         func shown(_ quota: RuntimeQuota) -> String { "\(quota.tightestFamily ?? "") \(quota.tightest?.leftPercent ?? -1)" }
-        #expect(shown(quota(gemini: 15, others: 100)) == "Gemini 85")
-        #expect(shown(quota(gemini: 38, others: 12)) == "Claude & GPT 88")
-        #expect(shown(quota(gemini: 100, others: 100)) == "Gemini 0")
+        #expect(shown(quota(gemini: 15, others: 100).withMostLeft) == "Gemini 85")
+        #expect(shown(quota(gemini: 38, others: 12).withMostLeft) == "Claude & GPT 88")
+        #expect(shown(quota(gemini: 100, others: 100).withMostLeft) == "Gemini 0")
         let spent = quota(gemini: 15, others: 100)
         #expect(shown(spent.forModel("Gemini 4 Argon")) == "Gemini 85")
         for model in ["claude-sonnet-4-6", "gpt-oss-120b"] { #expect(shown(spent.forModel(model)) == "Claude & GPT 0", "\(model)") }
-        for model in [nil, "", "default"] { #expect(spent.forModel(model).windows.count == 4) }
-        #expect(quota(gemini: 15, others: 100, provider: "opencode").forModel("gemini-3-flash").windows.count == 4)
+        for model in [nil, "", "default"] { #expect(shown(spent.forModel(model)) == "Claude & GPT 0", "\(model ?? "nil")") }
+        let other = quota(gemini: 15, others: 100, provider: "opencode")
+        #expect(other.forModel("gemini-3-flash").windows.count == 4 && other.withMostLeft.windows.count == 4)
     }
 
     /// #8195: at every width that fits the time, no line breaks inside it, in the words of each language.

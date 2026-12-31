@@ -20,21 +20,24 @@ data class RuntimeQuota(val runtimeId: String, val available: Boolean, val reaso
 
     /**
      * The usage [model] draws on, as Desktop's `modelQuota` has it: Antigravity meters Gemini apart from Claude and
-     * GPT. A model of neither, or none, keeps every window.
+     * GPT, whose windows are the `3p-` ones. A model of neither, or none, keeps every window.
      */
     fun forModel(model: String?): RuntimeQuota {
         fun names(family: String) = model?.contains(family, ignoreCase = true) == true
         val thirdParty = names("claude") || names("gpt")
         return if (provider != "antigravity" || names("gemini") == thirdParty) this
-        else copy(windows = windows.filter { it.isThirdParty == thirdParty })
+        else copy(windows = windows.filter { (it.id?.startsWith("3p-") == true) == thirdParty })
     }
 
     /**
-     * The window closest to running out decides what a single-line usage bar shows, in the model family with the most
-     * left: another one running out does not stop the runtime (iOS `RuntimeQuota.tightest`).
+     * The usage in a list of runtimes, where no model applies, as Desktop's `pickerQuotaRow` has it: the model family
+     * with the most left, since another one running out does not stop the runtime.
      */
-    val tightest: Window? get() = if (!available) null else
-        windows.partition { !it.isThirdParty }.toList().mapNotNull { family -> family.maxByOrNull { it.usedPercent } }.minByOrNull { it.usedPercent }
+    val withMostLeft: RuntimeQuota get() =
+        listOf("gemini", "claude").map(::forModel).filter { it.tightest != null }.minByOrNull { it.tightest!!.usedPercent } ?: this
+
+    /** The window closest to running out decides what a single-line usage bar shows (iOS `RuntimeQuota.tightest`). */
+    val tightest: Window? get() = if (available) windows.maxByOrNull { it.usedPercent } else null
 
     /**
      * Which model family [tightest] is about, on a runtime that meters each on its own. Null on every other runtime,
@@ -54,9 +57,6 @@ data class RuntimeQuota(val runtimeId: String, val available: Boolean, val reaso
     data class Window(val label: String, val usedPercent: Double, val resetsAt: String? = null, val id: String? = null) {
         /** Rounded down, as Desktop and iOS do, so every client shows the same figure. */
         val leftPercent: Int get() = kotlin.math.floor(100 - usedPercent).toInt().coerceIn(0, 100)
-
-        /** Antigravity's own mark for Claude and GPT's quota; the rest of its windows are Gemini's. */
-        val isThirdParty: Boolean get() = id?.startsWith("3p-") == true
 
         /** What it is metered for, as Desktop's `windowScope` reads it: "Gemini" in "Gemini · 5-hour". Null for the whole account. */
         val scope: String? get() =
