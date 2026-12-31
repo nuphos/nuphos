@@ -113,8 +113,8 @@ describe('GET /teams/:teamId/sign-in-regions', () => {
     }
   })
 
-  test('counts nothing without a team', () => {
-    config.signInRegionsTeamId = undefined
+  test.each([undefined, 'my-team'])('counts nothing when the team is %p', (team) => {
+    config.signInRegionsTeamId = team
     const timers = spyOn(globalThis, 'setInterval')
 
     try {

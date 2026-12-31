@@ -649,14 +649,20 @@ test("a Bot token's answer is not its owner's own, on the card or in the chat", 
     conversation: ask({ channelId: 'chan-1' }),
     requestId: 'q1',
     answer: { text: 'yes' },
-    actor: { id: 'owner', displayName: bot.displayName, sentBy: bot },
+    actor: {
+      id: 'owner',
+      displayName: bot.displayName,
+      sent: { sender: bot, cliTokenId: 'k1', via: 'mcp' },
+    },
     teamId: 't1',
     byAgent: true,
   })
 
   expect(turns[0]!.text).toContain('not the owner')
   expect(turns[0]!.text).not.toContain('it is their own answer')
-  expect(channelRecords[0]!.messages[0]).toMatchObject({ metadata: { sender: bot } })
+  expect(channelRecords[0]!.messages[0]).toMatchObject({
+    metadata: { sender: bot, cliTokenId: 'k1', via: 'mcp' },
+  })
 })
 
 test('sealed words reach the asker as sent, and other conversations with the asker’s name', async () => {
