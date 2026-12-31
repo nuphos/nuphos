@@ -195,15 +195,17 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
     const previous = globalThis.nuphosSkillSync
 
     if (previous?.unawaited) previous.stop.abort()
+    // Kept on each entry, so a sync that starts after this one waits for it too.
+    const older = previous?.unawaited ? previous.done : previous?.older
     const stop = new AbortController()
-    const entry = { stop, unawaited: afterTurn }
+    const entry = { stop, older, unawaited: afterTurn }
     let start
 
     // Resolves once it is known whether this caller waits.
     const started = new Promise((resolve) => (start = resolve))
 
     entry.done = (async () => {
-      if (previous?.unawaited) await previous.done
+      await older
       const found = await clear()
       // A member whose skills were just cleared waits for their own.
       const skip = Boolean(prompt) && failed && !skipped && !found?.switched
@@ -302,6 +304,8 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
     const ok = await install(personalClaude, bundle, false, credential, timeoutMs, signal)
 
     if (ok) await fs.writeFile(holderFile, holder(credential))
+    // A failed sync must not leave another member's skills in place.
+    else if (holder(credential) !== (await owner())) await empty()
 
     return ok
   }
