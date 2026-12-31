@@ -15,7 +15,7 @@ import {
   personalCredentials,
 } from '@/models'
 
-import { PLACEHOLDER_LOGINS, signInFields } from './account-key'
+import { composioRowOf, sameAccount, signInFields } from './account-key'
 import { stagedComposioConnection, startComposioConnection } from './composio'
 import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
 import { googleTeamFor, isGoogleProvider } from './google'
@@ -26,12 +26,7 @@ import { isTeamScoped } from './team-scoped'
 import { revokeQuietly } from './revoke'
 import { seal } from './seal'
 
-import type {
-  PersonalCredential,
-  PersonalCredentialPendingOAuth,
-  PersonalCredentialProvider,
-} from '@/models'
-import type { Filter } from 'mongodb'
+import type { PersonalCredential, PersonalCredentialProvider } from '@/models'
 
 const PENDING_TTL_MS = 10 * 60 * 1000
 const LINEAR_SCOPE = 'read,write'
@@ -249,18 +244,7 @@ export async function claimPersonalCredential(
     revokeStartedAt: '',
     ...(ready.staged.composioAccountId ? { encryptedAccessToken: '' } : { composioAccountId: '' }),
   }
-  // Reconnecting replaces only the same account: its provider id, or for Composio (whose
-  // connected-account id is new each time) its login. Another account of the member is kept.
-  // If the profile lookup failed, the shared placeholder is not an account identity.
-  const byLogin = { login: ready.staged.login, composioAccountId: { $exists: true } }
-  const byId = { providerUserId: ready.staged.providerUserId }
   const toTeamClient = isGoogleProvider(provider) && !ready.staged.composioAccountId
-  let same: Filter<PersonalCredential> = byId
-
-  // The team's own Google client also takes over the account's Composio connection.
-  if (toTeamClient) same = { $or: [byId, byLogin] }
-  else if (ready.staged.composioAccountId && !PLACEHOLDER_LOGINS.has(ready.staged.login))
-    same = byLogin
   const owned = {
     userId,
     provider,
@@ -268,7 +252,7 @@ export async function claimPersonalCredential(
   }
   const newId = new ObjectId()
   const previous = await personalCredentials().findOneAndUpdate(
-    { ...owned, ...same },
+    { ...owned, ...sameAccount(ready.staged, provider) },
     {
       $set: { ...ready.staged, ...signInFields(ready.staged, provider), updatedAt: now },
       $unset: other,
@@ -279,7 +263,7 @@ export async function claimPersonalCredential(
   )
   // Earlier versions kept both connections of one account; the Composio one goes now.
   const leftover = toTeamClient
-    ? await personalCredentials().findOneAndDelete({ ...owned, ...byLogin })
+    ? await personalCredentials().findOneAndDelete({ ...owned, ...composioRowOf(ready.staged) })
     : null
 
   if (leftover) void revokeQuietly(leftover)

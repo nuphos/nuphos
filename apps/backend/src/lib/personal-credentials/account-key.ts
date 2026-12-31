@@ -2,7 +2,10 @@ import { createHash, randomUUID } from 'node:crypto'
 
 import { CUSTOM_MCP_PROVIDER } from '@/models/personal-credentials'
 
+import { isGoogleProvider } from './google'
+
 import type { PersonalCredential } from '@/models/personal-credentials'
+import type { Filter } from 'mongodb'
 
 type AccountFields = Pick<
   PersonalCredential,
@@ -48,4 +51,27 @@ export function signInFields(
   provider: AccountFields['provider'],
 ) {
   return recognisedAccount({ ...staged, provider }) === undefined ? { signInId: randomUUID() } : {}
+}
+
+/** The account's Composio connection: its id is new on each connection, so the login finds it. */
+export const composioRowOf = (staged: { login: string }) => ({
+  login: staged.login,
+  composioAccountId: { $exists: true },
+})
+
+/**
+ * Finds the row a new sign-in replaces: only the same account's, so another account of the member
+ * is kept. A sign-in through the team's Google client also takes over its Composio connection.
+ */
+export function sameAccount(
+  staged: Omit<AccountFields, 'provider'>,
+  provider: AccountFields['provider'],
+): Filter<PersonalCredential> {
+  const byId = { providerUserId: staged.providerUserId }
+
+  // If the profile lookup failed, the shared placeholder is not an account identity.
+  if (staged.composioAccountId)
+    return PLACEHOLDER_LOGINS.has(staged.login) ? byId : composioRowOf(staged)
+
+  return isGoogleProvider(provider) ? { $or: [byId, composioRowOf(staged)] } : byId
 }
