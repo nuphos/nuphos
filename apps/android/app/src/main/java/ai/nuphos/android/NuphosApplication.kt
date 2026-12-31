@@ -21,6 +21,7 @@ class NuphosApplication : Application() {
     val assistRequests = ai.nuphos.android.session.AssistRequests()
 
     val conversationLinks = ai.nuphos.android.session.PendingConversationLink()
+    val computersLink = kotlinx.coroutines.flow.MutableStateFlow<ai.nuphos.android.session.ComputersLink?>(null)
     lateinit var localNotifications: ai.nuphos.android.notifications.LocalNotifications
         private set
     lateinit var tokenStore: TokenStore

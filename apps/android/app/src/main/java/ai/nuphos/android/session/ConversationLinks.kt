@@ -58,6 +58,26 @@ data class ConversationLink(val teamId: String, val conversationId: String) {
     }
 }
 
+/** Computers & runtimes of one team, or one computer's screen there. */
+data class ComputersLink(val teamId: String, val deviceId: String? = null) {
+    companion object {
+        private val path = Regex("/teams/([a-fA-F0-9]{24})/(?:agents|desktop/([A-Za-z0-9_-]{1,128}))/?")
+
+        fun parse(value: String): ComputersLink? = runCatching {
+            val uri = URI(value)
+            val site = URI(ai.nuphos.android.data.NuphosWeb.SITE_URL)
+            if (uri.scheme != site.scheme || uri.rawAuthority != site.rawAuthority ||
+                uri.rawQuery != null || uri.rawFragment != null) return null
+            val match = path.matchEntire(uri.rawPath ?: return null) ?: return null
+            ComputersLink(match.groupValues[1], match.groupValues[2].ifEmpty { null })
+        }.getOrNull()
+
+        /** Also unwraps the website's envelope. */
+        fun parseIncoming(value: String): ComputersLink? =
+            parse(value) ?: runCatching { ConversationLink.openEnvelope(value)?.get("url")?.let(::parse) }.getOrNull()
+    }
+}
+
 /**
  * A Nuphos Cloud team page this app has no screen for, such as a design. The browser cannot show it
  * either: the website hands it straight back to the app. A link in a section with a screen here is never

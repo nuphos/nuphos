@@ -232,6 +232,9 @@ fun HomeRoute(
         val links = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).conversationLinks
         val pendingLink by links.value.collectAsState()
         var linkError by remember(token, user.id) { mutableStateOf<String?>(null) }
+        // Computers & runtimes opens from Home, so its link first leaves whatever is over Home.
+        val computersLink by (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).computersLink.collectAsState()
+        LaunchedEffect(computersLink) { if (computersLink != null) nav.popBackStack("home", false) }
         // A spinner while a link or notification learns whether it names a chat or a Task, as iOS.
         var openingLink by remember(token, user.id) { mutableStateOf<ai.nuphos.android.session.PendingConversationLink.Request?>(null) }
         // The system's assist gesture: back to Home, then a new task that starts listening. A request nobody
@@ -499,6 +502,8 @@ internal fun HomeScreen(
     // Create team, as iOS's sheet of that name.
     val auth = LocalAuthSession.current
     var showRuntimes by rememberSaveable(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
+    /** The computer whose screen a link asked for, until Computers & runtimes opens it. */
+    var linkedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNewBot by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewTask by rememberSaveable(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showCreateMenu by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -700,7 +705,7 @@ internal fun HomeScreen(
                             }
                         }
                         HomeActionItem(
-                            onClick = { toolbarFocus.clearFocus(); showRuntimes = true },
+                            onClick = { toolbarFocus.clearFocus(); linkedDeviceId = null; showRuntimes = true },
                             contentDescription = stringResource(R.string.home_toolbar_runtimes),
                             tag = "home-runtimes",
                         ) {
@@ -826,6 +831,19 @@ internal fun HomeScreen(
         nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav, voiceRequest = sheetVoice) { showNewTask = false; sheetVoice = 0 }
+    // Waits for the memberships, switches to the link's workspace, then opens its computers.
+    val computersLinks = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).computersLink
+    val computersLink by computersLinks.collectAsState()
+    LaunchedEffect(computersLink, store.teamsPhase, store.selectedTeam?.id) {
+        val link = computersLink ?: return@LaunchedEffect
+        if (store.teamsPhase != AgentStore.Phase.Loaded || !auth.aiAllowed) return@LaunchedEffect
+        val team = store.teams.firstOrNull { it.id == link.teamId }
+        if (team != null && store.selectedTeam?.id != team.id) return@LaunchedEffect store.select(team)
+        computersLinks.value = null
+        if (team == null) return@LaunchedEffect
+        linkedDeviceId = link.deviceId
+        showRuntimes = true
+    }
     if (showRuntimes) {
         var addingComputer by remember { mutableStateOf(false) }
         // iOS's plain `.sheet` on the canvas: no grabber, starting right under the status bar.
@@ -847,7 +865,8 @@ internal fun HomeScreen(
                     }
                 },
             )
-            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false)
+            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false,
+                linkedDeviceId = linkedDeviceId, onLinkedDeviceOpened = { linkedDeviceId = null })
         }
     }
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }

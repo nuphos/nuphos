@@ -182,6 +182,13 @@ class MainActivity : ComponentActivity() {
                 setIntent(Intent(intent).also { it.data = null })
                 return
             }
+            val computers = ai.nuphos.android.session.ComputersLink.parseIncoming(data.toString())
+            if (computers != null) {
+                handledConversationUrl = data.toString()
+                (application as NuphosApplication).computersLink.value = computers
+                setIntent(Intent(intent).also { it.data = null })
+                return
+            }
             if (ai.nuphos.android.session.ComputerPage.matchesIncoming(data.toString())) {
                 // Consumed like a conversation link, so a resume or a recreation does not say it again.
                 handledConversationUrl = data.toString()
