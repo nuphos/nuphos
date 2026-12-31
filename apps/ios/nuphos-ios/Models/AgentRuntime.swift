@@ -178,6 +178,9 @@ struct RuntimeQuota: Decodable, Sendable {
         /// even when `leftPercent` floors it to 0.
         var isExhausted: Bool { usedPercent >= 100 }
 
+        /// Antigravity's own mark for Claude and GPT's quota; the rest of its windows are Gemini's.
+        var isThirdParty: Bool { id?.hasPrefix("3p-") == true }
+
         /// What it is metered for, as Desktop's `windowScope` reads it: "Gemini" in
         /// "Gemini · 5-hour"; nil for the whole account.
         var scope: String? {
@@ -248,12 +251,28 @@ struct RuntimeQuota: Decodable, Sendable {
 
     var needsSignIn: Bool { !available && reason == "Sign in required" }
 
-    /// The window closest to running out decides what the row says.
-    var tightest: Window? { available ? windows.max { $0.usedPercent < $1.usedPercent } : nil }
+    /// The usage `model` draws on, as Desktop's `modelQuota` has it: Antigravity meters Gemini apart
+    /// from Claude and GPT. A model of neither, or none, keeps every window.
+    func forModel(_ model: String?) -> RuntimeQuota {
+        let model = model?.lowercased() ?? ""
+        let gemini = model.contains("gemini"), thirdParty = model.contains("claude") || model.contains("gpt")
+        guard provider == RuntimeInstance.Provider.antigravity.rawValue, gemini != thirdParty else { return self }
+        var quota = self
+        quota.windows.removeAll { $0.isThirdParty != thirdParty }
+        return quota
+    }
 
-    /// Whose limit `tightest` is, on a runtime that meters each model family on its own:
-    /// Antigravity's "Claude & GPT" can run out while its Gemini has plenty left. Nil on every
-    /// other runtime.
+    /// The window closest to running out decides what the row says, in the model family with the
+    /// most left: another one running out does not stop the runtime.
+    var tightest: Window? {
+        guard available else { return nil }
+        return [false, true]
+            .compactMap { family in windows.filter { $0.isThirdParty == family }.max { $0.usedPercent < $1.usedPercent } }
+            .min { $0.usedPercent < $1.usedPercent }
+    }
+
+    /// Which model family `tightest` is about, on a runtime that meters each on its own. Nil on
+    /// every other runtime.
     var tightestFamily: String? {
         provider == RuntimeInstance.Provider.antigravity.rawValue ? tightest?.scope : nil
     }

@@ -489,7 +489,7 @@ struct ModelSettingsSheet: View {
     }
 }
 
-/// "62% left · resets in 2h 10m" for the window closest to its limit, after the model
+/// "62% left · resets in 2h 10m" for the quota's tightest window, after the model
 /// family it covers on Antigravity, or the reason there's nothing to show.
 struct QuotaLine: View {
     let quota: RuntimeQuota

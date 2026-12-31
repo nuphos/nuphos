@@ -770,7 +770,8 @@ private fun BotRuntimeCard(
     val owns = bot.loaded && bot.loadError == null && bot.isOwner && !bot.readOnly && auth.aiAllowed
     if (showModel && owns && models != null) ai.nuphos.android.ui.chat.ModelSettingsSheet(models, onDismiss = { showModel = false })
     val runtimeId = bot.runtimeId ?: store.botRow(bot.sessionId)?.runtimeId
-    val quota = if (owns) runtimeId?.let(quotas::get) else null
+    val quota = if (owns) runtimeId?.let(quotas::get)
+        ?.forModel(models?.config?.options?.firstOrNull { it.kind == "model" }?.currentValue) else null
     ai.nuphos.android.ui.chat.SummaryCard {
         androidx.compose.foundation.layout.BoxWithConstraints {
             val title = stringResource(R.string.agent_runtime)

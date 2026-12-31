@@ -179,7 +179,7 @@ internal fun lineWidth(text: String, style: TextStyle): Dp {
 }
 
 /**
- * "62% left · resets in 2h 10m" for the window closest to its limit. Antigravity's names the model family first, so it
+ * "62% left · resets in 2h 10m" for the [RuntimeQuota.tightest] window. Antigravity's names the model family first, so it
  * can need another line, which never starts inside the time.
  */
 @Composable
