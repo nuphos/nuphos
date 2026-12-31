@@ -8,17 +8,13 @@
 
 import { redactTokenShapesIn } from '../../../backend/src/lib/secrets/scan-value.ts'
 
+import { ending } from './failure.ts'
+import { READ, news } from './turn-news.ts'
 import { answered, given, only, record, unpictured } from './turn-seal.ts'
 
+import type { Update } from './turn-news.ts'
 import type { Fields, Seal } from './turn-seal.ts'
 
-type Update = {
-  sessionUpdate?: unknown
-  content?: { text?: unknown }
-  id?: unknown
-  text?: unknown
-  [field: string]: unknown
-}
 type Params = {
   sessionId?: unknown
   prompt?: unknown
@@ -149,7 +145,7 @@ function tool(value: unknown, seal: Seal, terminals: number) {
 /** What the server or an app reads of a runtime state, but for what is sealed or shortened below. */
 const STATE = [
   ...['schemaVersion', 'epoch', 'revision', 'state', 'phase', 'label', 'operation', 'actions'],
-  ...['providerState', 'providerEpoch', 'requestPending', 'requests', 'lastOutcome'],
+  ...['providerState', 'providerEpoch', 'requestPending', 'requests'],
 ]
 /** The phases whose label is a plan's step or a provider's error; any other is the runtime's own. */
 const QUOTED = new Set(['plan', 'retrying', 'resume_failed'])
@@ -163,11 +159,15 @@ export function stateSealed(value: unknown, seal: Seal): unknown {
   const fields = record(redacted(value))
 
   if (!fields) return value
-  const { tools, asyncTasks, phase, label, commands, providerDetails, automation } = fields
+  const { tools, asyncTasks, phase, label, commands, providerDetails, automation, lastOutcome } =
+    fields
   const terminals = Object.values(tools ?? {}).filter((one) => record(one)?.terminal).length
 
   return {
     ...only(fields, ...STATE),
+    ...(lastOutcome !== undefined && {
+      lastOutcome: lastOutcome && ending(only(lastOutcome, 'error', 'result'), seal),
+    }),
     ...(QUOTED.has(String(phase)) && { label: answered(label, seal) }),
     ...(record(providerDetails) && { providerDetails: only(providerDetails, 'type') }),
     ...(record(automation) && { automation: only(automation, 'running') }),
@@ -177,39 +177,10 @@ export function stateSealed(value: unknown, seal: Seal): unknown {
   }
 }
 
-/** Updates that hold no conversation text, or whose text is sealed before it gets here. */
-const WHOLE = new Set([
-  'config_option_update',
-  'openab_session_interrupted',
-  'steering_message',
-  'turn_usage',
-  'usage_update',
-])
-
-/** What the server reads of a session's own news, with the next prompt it suggests sealed. */
-function news(meta: unknown, seal: Seal) {
-  const fields = only(meta, 'ai.nuphos/turnTiming', 'ai.nuphos/sessionState')
-  const suggested = record(record(meta)?.['ai.nuphos/promptSuggestion'])?.suggestion
-  const codex = record(record(meta)?.codex)
-
-  return {
-    ...fields,
-    ...(typeof suggested === 'string' && {
-      'ai.nuphos/promptSuggestion': { suggestion: answered(suggested, seal) },
-    }),
-    ...(codex && {
-      codex: {
-        threadStatus: only(codex.threadStatus, 'type'),
-        error: only(codex.error, 'willRetry'),
-      },
-    }),
-  }
-}
-
 function updateSealed(update: Update, seal: Seal): Update {
   const kind = String(update.sessionUpdate)
 
-  if (WHOLE.has(kind)) return update
+  if (Object.hasOwn(READ, kind)) return { sessionUpdate: kind, ...READ[kind]?.(update, seal) }
   if (kind.startsWith('tool_call')) return call(update, seal)
   if (kind === 'runtime_state')
     return { sessionUpdate: kind, snapshot: stateSealed(update.snapshot, seal) }

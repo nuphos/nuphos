@@ -6,6 +6,7 @@ import { logEvent } from '@/lib/observability'
 
 import { NEVER_RESETS, providerNotice } from './acp-refusal-notice'
 import { withoutFailureNotice } from './codex-turn-failure'
+import { PROVIDER_RATE_LIMIT } from './failure-words'
 import { hostUpdateHint } from './host-minimum-version'
 import { agentHostAway } from './openab-acp-connect'
 import { runtimeUsageExhaustedMessage, turnFailureCause } from './openab-acp-errors'
@@ -28,13 +29,6 @@ export const isRuntimeRefusal = (error: unknown) =>
 /** Out of usage that the allowance resetting ends. */
 export const outOfUsageUntilReset = (error: unknown) =>
   Boolean(runtimeUsageExhaustedMessage(error)) && !NEVER_RESETS.test(providerNotice(error) ?? '')
-
-/**
- * The provider's own 429, in the form each adapter reports it: Claude Code's `API Error: <status>`
- * and Codex's last retry status. Anchored, because a notice that merely quotes a 429 — an MCP
- * server's upstream failure, a count — is a failure of the turn's work, not a refusal to run it.
- */
-const PROVIDER_RATE_LIMIT = /^(?:API Error: 429\b|exceeded retry limit, last status: 429\b)/u
 
 /**
  * The errors of turns that answered, thought or ran a tool before they failed. The queues above a
