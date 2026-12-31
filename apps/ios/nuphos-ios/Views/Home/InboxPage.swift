@@ -21,10 +21,16 @@ struct InboxPage: View {
 
     @State private var round: InboxRound?
     @State private var pendingLink: URL?
+    @State private var opening: OpeningEntity?
     @Environment(\.openURL) private var openURL
 
     private func open(_ url: URL) {
-        if !PushNotifications.shared.open(url) { openURL(url) }
+        if let ref = EntityRef(url: url) { opening.follow(ref) }
+        else if !PushNotifications.shared.open(url) { openURL(url) }
+    }
+
+    private func open(task id: String) {
+        if let teamId = inbox?.teamId, let url = SessionLink.url(teamId: teamId, sessionId: id) { open(url) }
     }
 
     /// Between a group and the screen's edge.
@@ -45,7 +51,8 @@ struct InboxPage: View {
                     InboxRoundSheet(inbox: inbox, round: lap) { pendingLink = $0 }
                 }
             }
-            .onChange(of: inbox?.teamId) { _, _ in round = nil; sourceOrder = [] }
+            .opensEntity($opening, questions: inbox, inInbox: true, onOpenTask: open(task:), onLink: open(_:))
+            .onChange(of: inbox?.teamId) { _, _ in round = nil; opening = nil; sourceOrder = [] }
             .sheet(isPresented: $showWorkspaceSetup) { WorkspaceSetupSheet() }
     }
 
@@ -272,6 +279,8 @@ struct InboxRoundSheet: View {
     let round: InboxRound
     var openSource: ((BotQuestion) -> Void)? = nil
     var inInbox = true
+    /// Opened by a link: the question it names shows, listed in the Inbox or not.
+    var linked = false
     var botId: String? = nil
     let open: (URL) -> Void
     @Environment(\.dismiss) private var close
@@ -283,7 +292,7 @@ struct InboxRoundSheet: View {
 
     private var current: BotQuestion? {
         if let sending { return sending }
-        let waiting = inInbox ? inbox.waiting : inbox.list
+        let waiting = inInbox && !linked ? inbox.waiting : inbox.list
         for id in round.ids.dropFirst(cursor) {
             if let question = waiting.first(where: { $0.id == id }) { return question }
         }
