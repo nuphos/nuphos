@@ -399,6 +399,37 @@ struct TeamTextTransportTests {
         }
     }
 
+    /// The terminal and the desktop view each connect once here, to a server that refuses the connection.
+    @Test func aRefusedConnectionAsksForTheSettingOnce() async throws {
+        nonisolated(unsafe) var asked = 0
+        let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
+        defer { NotificationCenter.default.removeObserver(watch) }
+        for (answer, expected) in [("409 Conflict", 0), ("500 Internal Server Error", 0), ("403 Forbidden", 1)] {
+            let server = try refusing(answer)
+            defer { server.cancel() }
+            let token = "refused-\(answer.prefix(3))"
+            NuphosAPI.rememberOrigin("http://127.0.0.1:\(server.port!.rawValue)", token: token)
+            func failed(_ done: () -> Bool) async throws {
+                for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(50)) }
+                #expect(done(), "The connection did not fail on \(answer)")
+            }
+
+            asked = 0
+            let terminal = TerminalSession(teamId: "t", sessionId: "s", token: token)
+            terminal.start()
+            defer { terminal.stop() }
+            try await failed { if case .failed = terminal.phase { true } else { false } }
+            #expect(asked == expected, "terminal, \(answer)")
+
+            asked = 0
+            let desktop = DesktopSession(teamId: "t", sessionId: "s", token: token, display: 0, device: "d")
+            desktop.start()
+            defer { desktop.stop() }
+            try await failed { if case .failed = desktop.phase { true } else { false } }
+            #expect(asked == expected, "desktop, \(answer)")
+        }
+    }
+
     @Test func aRefusedTeamLookupAsksForTheSettingOnce() async throws {
         nonisolated(unsafe) var asked = 0
         let watch = NotificationCenter.default.addObserver(forName: TeamTextTransport.noticeRequired, object: nil, queue: nil) { _ in asked += 1 }
