@@ -31,7 +31,7 @@ function shortDate(date: string): string {
 
   return Number.isNaN(parsed.getTime())
     ? ''
-    : parsed.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    : parsed.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
 function TimelineDot() {

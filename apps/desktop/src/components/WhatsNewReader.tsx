@@ -17,7 +17,7 @@ function formatDate(iso: string): string {
 
   return Number.isNaN(ms)
     ? iso
-    : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    : new Date(ms).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
 }
 
 /**
