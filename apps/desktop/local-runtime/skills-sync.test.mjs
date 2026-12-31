@@ -664,5 +664,16 @@ test('after a failed refresh one prompt goes ahead on the synced skills, and the
     readFileSync(join(sessionHome, 'personal-skills/.claude/.skills-holder'), 'utf8'),
     'bob',
   )
+
+  // Two syncs both waited for: the older one answers late and the newer one not at all.
+  credential('alice')
+  delay = 1_000
+  skill = 'late'
+  const older = prompt()
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  credential('bob')
+  delay = 60_000
+  await Promise.all([older, prompt()])
+  assert.deepEqual(readdirSync(personal), [])
   delete globalThis.nuphosRefreshSkills
 })

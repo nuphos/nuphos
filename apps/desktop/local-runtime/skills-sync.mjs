@@ -324,24 +324,25 @@ export async function nuphosLocalSyncSkills(params, options = {}) {
   // A team skill that changed reaches the session too (nuphosReloadSkillPlugins).
   let plugin
   globalThis.nuphosRefreshSkills = async (agent, params, afterTurn) => {
-    let reloaded = false
+    let reload
 
+    // The reload is not part of the sync: a newer one waits for the files only.
     await refresh(
       () => clearOthers(true),
       async (found, signal) => {
         const [team, own] = await syncBoth(found, 5_000, signal)
 
         if (team)
-          reloaded = await nuphosReloadSkillPlugins(agent, params?.sessionId, plugin, {
+          reload = nuphosReloadSkillPlugins(agent, params?.sessionId, plugin, {
             attempts: afterTurn ? 5 : 1,
-          })
+          }).catch(() => false)
 
         return team && own
       },
       { prompt: !afterTurn, afterTurn },
     )
 
-    return reloaded
+    return (await reload) ?? false
   }
   const checked = await nuphosSkillsTreeIntact(teamClaude)
 

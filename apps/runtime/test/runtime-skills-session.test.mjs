@@ -668,6 +668,7 @@ test('after a failed refresh one prompt goes ahead on the synced skills, and the
   const body = [
     'read -r seconds skill < "$NUPHOS_TEST_ANSWER"',
     'sleep "$seconds"',
+    '[ "$skill" != fail ] || exit 1',
     'if [ -n "$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR" ]; then',
     '  dir="$NUPHOS_RUNTIME_PERSONAL_SKILLS_DIR/.claude/skills"',
     '  rm -rf "$dir"; mkdir -p "$dir/$skill"',
@@ -733,6 +734,16 @@ test('after a failed refresh one prompt goes ahead on the synced skills, and the
         await readFile(join(directory, 'personal-skills/.claude/.skills-holder'), 'utf8'),
         'bob',
       )
+
+      // Two syncs both waited for: the older one answers late and the newer one fails.
+      await credential('alice')
+      await answer(1, 'late')
+      const older = prompt()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await credential('bob')
+      await answer(2, 'fail')
+      await Promise.all([older, prompt()])
+      assert.deepEqual(await readdir(personal), [])
       delete globalThis.nuphosRefreshSkills
     })
   } finally {
