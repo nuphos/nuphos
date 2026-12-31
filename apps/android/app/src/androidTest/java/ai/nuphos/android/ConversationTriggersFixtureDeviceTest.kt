@@ -92,7 +92,7 @@ class ConversationTriggersFixtureDeviceTest {
         val field = target.javaClass.getDeclaredField(name + "\$delegate").also { it.isAccessible = true }
         (field.get(target) as MutableState<Any?>).value = value
     }
-    private fun render() {
+    private fun render(dark: Boolean = false) {
         // Drafts are saved per conversation, so one test's text would otherwise reach the next.
         val shares = (compose.activity.application as NuphosApplication).incomingShares
         kotlinx.coroutines.runBlocking {
@@ -119,7 +119,7 @@ class ConversationTriggersFixtureDeviceTest {
             auth.composerDrafts.onIdentity("triggers-fixture")
             auth.composerDrafts.clear()
             compose.activity.setContent {
-                NuphosTheme {
+                NuphosTheme(darkTheme = dark) {
                     CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
                         ConversationScreen("fixture", false, {}, rememberNavController())
                     }
@@ -153,13 +153,28 @@ class ConversationTriggersFixtureDeviceTest {
         compose.onNodeWithTag("trigger-row-digest").assertIsDisplayed()
     }
 
-    @Test fun aPausedTriggerSaysWhy() {
-        render()
+    @Test fun aPausedTriggerSaysWhy() = pausedTriggerSaysWhy(dark = false)
+
+    @Test fun aPausedTriggerSaysWhyInDark() = pausedTriggerSaysWhy(dark = true)
+
+    private fun pausedTriggerSaysWhy(dark: Boolean) {
+        render(dark)
         openTriggers("trigger-row-weekly")
         compose.onNodeWithText(pauseReason, substring = true).performScrollTo().assertIsDisplayed()
+        shoot("trigger-paused-row-${if (dark) "dark" else "light"}")
         compose.onNodeWithTag("trigger-row-weekly").performClick()
         compose.onNodeWithTag("trigger-title").assertTextEquals("Weekly dependency review")
         compose.onNodeWithText(pauseReason, substring = true).performScrollTo().assertIsDisplayed()
+        shoot("trigger-paused-details-${if (dark) "dark" else "light"}")
+    }
+
+    /** The additional test output is what CI uploads with the report. */
+    private fun shoot(name: String) {
+        compose.waitForIdle()
+        val shot = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val dir = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+        java.io.File(dir).mkdirs()
+        java.io.File(dir, "$name.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun rowOpensDetailsAndEditStartsAMessage() {
