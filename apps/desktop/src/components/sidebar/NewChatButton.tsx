@@ -12,7 +12,7 @@ import { BotPersonaField } from '../agent/BotPersonaField'
 import { PublicBotField } from '../agent/PublicBotField'
 import { usePickableBotFaces } from '../agent/usePickableBotFaces'
 import { createBotChannel } from '../channels/botChannel'
-import { BotImportDialog } from '../channels/BotImportDialog'
+import { BotImportFlow } from '../channels/BotImportFlow'
 import { BotRuntimeField } from '../channels/BotRuntimeField'
 import { BotTemplateDialog } from '../channels/BotTemplateDialog'
 import { BotTemplatePicker } from '../channels/BotTemplatePicker'
@@ -94,7 +94,7 @@ export function NewChatButton({
               {t('Start from a template…')}
             </MenuItem>
             <MenuItem icon={<Upload className="size-3.5" />} onClick={() => setImportOpen(true)}>
-              {t('Import from Grok Bot…')}
+              {t('Import from another app…')}
             </MenuItem>
           </MenuContent>
         </Menu>
@@ -174,7 +174,7 @@ export function NewChatButton({
         />
       )}
       {importOpen && (
-        <BotImportDialog teamId={teamId} onClose={() => setImportOpen(false)} onOpen={onCreated} />
+        <BotImportFlow teamId={teamId} onClose={() => setImportOpen(false)} onOpen={onCreated} />
       )}
     </>
   )

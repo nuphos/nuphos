@@ -11,6 +11,7 @@ export const agentRoutes = {
   'agent.botImports.apply.create': { method: 'post', path: "/agent/bot-imports/:batchId/apply" },
   'agent.botImports.stage.delete': { method: 'delete', path: "/agent/bot-imports/:batchId/stage" },
   'agent.botImports.exportSkill.list': { method: 'get', path: "/agent/bot-imports/export-skill" },
+  'agent.botImports.orcaExportSkill.list': { method: 'get', path: "/agent/bot-imports/orca-export-skill" },
   'agent.botImports.preview.create': { method: 'post', path: "/agent/bot-imports/preview" },
   'agent.botPersona.create': { method: 'post', path: "/agent/bot-persona" },
   'agent.bots.create': { method: 'post', path: "/agent/bots" },

@@ -232,6 +232,7 @@
   "PUT /admin/teams/:id/faces": "user",
   "GET /agent/bot-imports/:batchId": "user",
   "GET /agent/bot-imports/export-skill": "user",
+  "GET /agent/bot-imports/orca-export-skill": "user",
   "GET /agent/channels/mentions": "user",
   "GET /agent/conversations": "user",
   "GET /agent/conversations/:sessionId": "user",

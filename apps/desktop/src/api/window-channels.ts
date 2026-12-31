@@ -9,6 +9,7 @@ import type { EntityRef, ResolvedEntityRef } from './entity-ref-types.ts'
 import type {
   BotImportPreview,
   BotImportSelection,
+  BotImportSource,
   BotImportStart,
   BotImportTarget,
   BotTemplate,
@@ -33,7 +34,7 @@ export type WindowChannelsApi = {
     id: string,
     selection: BotImportSelection,
   ): Promise<BotImportPreview>
-  agentSaveGrokExportSkill(): Promise<void>
+  agentSaveBotExportSkill(source: BotImportSource): Promise<void>
   agentCreateChannel(
     teamId: string,
     group?: boolean,
