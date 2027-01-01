@@ -1,6 +1,6 @@
 import '@/routes/agent'
 
-import { beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterAll, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { Hono } from 'hono'
 
@@ -33,9 +33,10 @@ useIdentity({
   authenticateToken: async () => ({ user: { id: caller }, ...signedInAs }),
   getTeamMembership: async (_user, team) => (team === teamId && member ? { role: 'MEMBER' } : null),
 })
-spyOn(teamEncryption, 'teamCapabilities').mockImplementation(() =>
+const team = spyOn(teamEncryption, 'teamCapabilities').mockImplementation(() =>
   Promise.resolve(capabilities(encrypted ? 'on' : undefined)),
 )
+
 useRuntimeCatalog({
   listRuntimeInstances: async () =>
     [
@@ -106,6 +107,8 @@ useDb({
 const app = new Hono().route('/agent', agent.mount())
 
 app.onError(errorHandler)
+afterAll(() => team.mockRestore())
+
 beforeEach(() => {
   member = true
   online = true
