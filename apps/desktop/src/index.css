@@ -748,7 +748,8 @@
     background-size: 220% 100%;
     background-clip: text;
     -webkit-background-clip: text;
-    animation: codex-shimmer 1.45s linear infinite;
+    /* ~30fps: a smooth timing function repaints on every display refresh for the whole turn. */
+    animation: codex-shimmer 1.45s steps(44) infinite;
   }
 
   .t-text-swap {
