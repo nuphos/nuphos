@@ -162,6 +162,13 @@ for (const [entry, resolve] of [
     writeFileSync(target, '', { mode: 0o755 })
 
     assert.equal(resolve(shim), target)
+
+    // The same files, named by a path rather than a package name.
+    writeFileSync(
+      path.join(bins, 'claude.json'),
+      JSON.stringify({ package: '../packages/@anthropic-ai/claude-code' }),
+    )
+    assert.equal(resolve(shim), shim)
   })
 
 test('a .cmd shim that forwards to itself is kept as found', (t) => {

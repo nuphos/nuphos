@@ -96,6 +96,9 @@ function voltaShim(file: string, shim: string): string | undefined {
       package: string
     }
 
+    // Only a plain package name, so the path stays inside Volta's packages.
+    if (!/^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/u.test(bin.package)) return undefined
+
     return path.join(tools, 'image', 'packages', ...bin.package.split('/'), `${name}.cmd`)
   } catch {
     return undefined
