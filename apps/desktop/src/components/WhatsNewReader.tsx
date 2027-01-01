@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../api'
 import { locale, t } from '../i18n'
 import { reportFrontendError } from '../lib/frontendErrorReporter'
-import { siteUrl } from '../lib/siteUrl'
+import { changelogUrl } from '../lib/siteUrl'
 
 import { Modal } from './Modal'
 
@@ -30,7 +30,7 @@ function formatDate(iso: string): string {
 export function WhatsNewReader({ entry, onClose }: { entry: ChangelogEntry; onClose: () => void }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const fellBackRef = useRef(false)
-  const url = siteUrl(entry.url, locale)
+  const url = changelogUrl(entry.url, locale)
 
   const openInBrowser = useCallback(() => {
     if (fellBackRef.current) return
