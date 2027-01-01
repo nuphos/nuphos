@@ -92,7 +92,7 @@ test('sealed settings work once, and only where they were made for', async () =>
   assert.equal(got.length, 1)
 })
 
-test('plain settings are taken until the team was seen to encrypt; a removal always is', async () => {
+test('plain settings are taken until a team was seen to encrypt; a removal always is', async () => {
   const { got, handle, refusal } = computer()
   const plain = { ...set, value: provider }
   const removal = { ...set, value: null }
@@ -101,12 +101,8 @@ test('plain settings are taken until the team was seen to encrypt; a removal alw
   await handle({ ...set, value: sealed })
   assert.match((await refusal(plain)).message, /update Nuphos where/)
   assert.match((await refusal({ ...plain, teamId: undefined })).message, /update Nuphos where/)
-  await handle({ ...plain, teamId: 'team-2' })
+  assert.match((await refusal({ ...plain, teamId: 'team-2' })).message, /give them on the computer/)
   await handle(removal)
   await handle({ method: 'customProvider', provider: 'codex' })
-  assert.deepEqual(got.slice(2), [
-    { ...plain, teamId: 'team-2' },
-    removal,
-    { method: 'customProvider', provider: 'codex' },
-  ])
+  assert.deepEqual(got.slice(2), [removal, { method: 'customProvider', provider: 'codex' }])
 })

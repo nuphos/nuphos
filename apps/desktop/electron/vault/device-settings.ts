@@ -68,8 +68,13 @@ async function opened(request: Fields, given: Fields, teams: SealedTeams): Promi
   const teamId = typeof request.teamId === 'string' ? request.teamId : undefined
 
   if (typeof given.sealed !== 'string' || !teamId) {
-    if (teams.takesPlain(teamId)) return given
-    throw new Error('They are not sealed: update Nuphos where they were sent from.')
+    // An agent of this computer works with them in every team, so one that encrypts is enough.
+    if (teams.takesPlain()) return given
+    throw new Error(
+      teams.takesPlain(teamId)
+        ? 'This computer also works for an end-to-end encrypted team: give them on the computer.'
+        : 'They are not sealed: update Nuphos where they were sent from.',
+    )
   }
   const held = await teams.keys(teamId, newestVersion(given.sealed))
   const bound = { teamId, conversationId: teams.deviceId(), call: given.sealed }
