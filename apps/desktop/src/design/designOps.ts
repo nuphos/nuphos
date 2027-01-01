@@ -7,9 +7,25 @@ import type { Design, DesignLink, DesignObject, DesignOp, DesignPage } from './s
 
 type Doc = Pick<Design, 'name' | 'pages'>
 
-function upsert<T extends { id: string }>(current: T[], incoming: T[]): T[] {
+function overlay<T extends object>(item: T, next: T, fields: string[] | undefined): T {
+  if (!fields) return next
+
+  return { ...item, ...Object.fromEntries(fields.map((key) => [key, next[key as keyof T]])) }
+}
+
+function upsert<T extends { id: string }>(
+  current: T[],
+  incoming: T[],
+  changed: Record<string, string[]> = {},
+): T[] {
   const byId = new Map(incoming.map((item) => [item.id, item]))
-  const kept = current.map((item) => byId.get(item.id) ?? item)
+  const kept = current.map((item) => {
+    const next = byId.get(item.id)
+
+    if (!next) return item
+
+    return overlay(item, next, Object.hasOwn(changed, item.id) ? changed[item.id] : undefined)
+  })
   const seen = new Set(current.map((item) => item.id))
 
   return [...kept, ...incoming.filter((item) => !seen.has(item.id))]
@@ -63,7 +79,7 @@ export function applyDesignOp<T extends Doc>(doc: T, op: DesignOp): T {
     }
     case 'upsertObjects':
       return withPage(doc, op.pageId, (p) => {
-        const objects = upsert(p.objects, op.objects)
+        const objects = upsert(p.objects, op.objects, op.changed)
 
         return { ...p, objects, links: validLinks(objects, p.links) }
       }) as T
@@ -77,7 +93,7 @@ export function applyDesignOp<T extends Doc>(doc: T, op: DesignOp): T {
     case 'upsertLinks':
       return withPage(doc, op.pageId, (p) => ({
         ...p,
-        links: validLinks(p.objects, upsert(p.links, op.links)),
+        links: validLinks(p.objects, upsert(p.links, op.links, op.changed)),
       })) as T
     case 'deleteLinks':
       return withPage(doc, op.pageId, (p) => {
@@ -92,25 +108,39 @@ export function applyDesignOps<T extends Doc>(doc: T, ops: DesignOp[]): T {
   return ops.reduce(applyDesignOp, doc)
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+// `===` first: a screen's HTML is long, and equal strings need no serialising.
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const UPSERT_CHUNK = 500
+
+function changedFields<T extends object>(before: T, after: T): string[] {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+    (key) => !same(before[key as keyof T], after[key as keyof T]),
+  )
+}
 
 function diffById<T extends { id: string }>(
   before: T[],
   after: T[],
-): { upserts: T[]; deletes: string[] } {
+): { upserts: T[]; changed: Record<string, string[]>; deletes: string[] } {
   const was = new Map(before.map((item) => [item.id, item]))
+  const changed: Record<string, string[]> = {}
   // Objects are immutable here: an untouched one keeps its reference, so most
-  // comparisons never reach the serialisation.
+  // are never compared field by field.
   const upserts = after.filter((item) => {
     const prev = was.get(item.id)
 
-    return !prev || (prev !== item && !same(prev, item))
+    if (!prev) return true
+    if (prev === item) return false
+    const fields = changedFields(prev, item)
+
+    if (fields.length) changed[item.id] = fields
+
+    return fields.length > 0
   })
   const now = new Set(after.map((item) => item.id))
   const deletes = before.filter((item) => !now.has(item.id)).map((item) => item.id)
 
-  return { upserts, deletes }
+  return { upserts, changed, deletes }
 }
 
 /** The ops that turn `base` into `local`: what this client changed since it last synced. */
@@ -150,6 +180,7 @@ export function diffDesignOps(base: Doc, local: Doc): DesignOp[] {
         op: 'upsertObjects',
         pageId: page.id,
         objects: objects.upserts.slice(i, i + UPSERT_CHUNK),
+        changed: objects.changed,
       })
     }
     if (links.deletes.length)
@@ -159,6 +190,7 @@ export function diffDesignOps(base: Doc, local: Doc): DesignOp[] {
         op: 'upsertLinks',
         pageId: page.id,
         links: links.upserts.slice(i, i + UPSERT_CHUNK),
+        changed: links.changed,
       })
     }
   })
@@ -174,8 +206,8 @@ export function diffDesignOps(base: Doc, local: Doc): DesignOp[] {
 /**
  * Three-way merge for an external edit (the agent, a teammate): the remote
  * document with this client's unsynced changes replayed on top, so neither
- * side's work is lost. Object-level: the same object edited on both sides keeps
- * the local version until it syncs.
+ * side's work is lost. Field-level: only the same field edited on both sides
+ * keeps the local value.
  */
 export function mergeDesign(base: Design, local: Design, remote: Design): Design {
   return applyDesignOps(remote, diffDesignOps(base, local))

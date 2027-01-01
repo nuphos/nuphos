@@ -265,3 +265,25 @@ test('undo takes back a move whose save reply was lost', async () => {
   assert.deepEqual(onServer(), ['mine@0'])
   await close()
 }, 15_000)
+
+test('a move sent before their edit was polled keeps both', async () => {
+  const { move, press, close } = await open()
+  const mine = stored.pages[0]!.objects[0]!
+
+  await move()
+  write([
+    {
+      op: 'upsertObjects',
+      pageId: 'page-1',
+      objects: [{ ...mine, text: 'theirs' } as DesignObject],
+    },
+  ])
+  await afterSave()
+  const [saved] = stored.pages[0]!.objects
+
+  assert.notEqual(saved!.x, 0, 'the move is saved')
+  assert.equal(saved!.type === 'note' && saved.text, 'theirs', 'their text survives')
+  await press('Undo')
+  assert.deepEqual(stored.pages[0]!.objects, [{ ...mine, text: 'theirs' }])
+  await close()
+}, 15_000)

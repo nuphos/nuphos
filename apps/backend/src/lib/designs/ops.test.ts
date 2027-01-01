@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { applyDesignOps } from '@/lib/designs/ops'
+import { applyDesignOps, designOpSchema } from '@/lib/designs/ops'
 
 import type { DesignFrame, DesignPage } from '@/models/designs'
 
@@ -85,5 +85,52 @@ describe('applyDesignOps', () => {
     expect(next.name).toBe('Checkout')
     expect(next.pages[0]!.name).toBe('Mobile')
     expect(() => applyDesignOps(doc, [{ op: 'renamePage', pageId: 'zz', name: 'x' }])).toThrow()
+  })
+})
+
+describe('upsert with changed fields', () => {
+  const doc = {
+    name: 'd',
+    pages: [
+      page(
+        'p1',
+        [{ ...frame('a'), title: 'theirs' }, frame('b')],
+        [{ id: 'l', source: 'a', target: 'b', label: 'theirs' }],
+      ),
+    ],
+  }
+
+  test('replaces only the named fields of a stored item', () => {
+    const next = applyDesignOps(doc, [
+      designOpSchema.parse({
+        op: 'upsertObjects',
+        pageId: 'p1',
+        objects: [frame('a', 100)],
+        changed: { a: ['x'] },
+      }),
+      designOpSchema.parse({
+        op: 'upsertLinks',
+        pageId: 'p1',
+        links: [{ id: 'l', source: 'b', target: 'a' }],
+        changed: { l: ['source', 'target'] },
+      }),
+    ])
+
+    expect(next.pages[0]!.objects[0]).toEqual({ ...frame('a', 100), title: 'theirs' })
+    expect(next.pages[0]!.links).toEqual([{ id: 'l', source: 'b', target: 'a', label: 'theirs' }])
+  })
+
+  test('replaces an item it does not name, and appends a new one', () => {
+    const next = applyDesignOps(doc, [
+      {
+        op: 'upsertObjects',
+        pageId: 'p1',
+        objects: [frame('a', 100), frame('constructor')],
+        changed: {},
+      },
+    ])
+
+    expect(next.pages[0]!.objects[0]).toEqual(frame('a', 100))
+    expect(next.pages[0]!.objects.map((o) => o.id)).toEqual(['a', 'b', 'constructor'])
   })
 })
