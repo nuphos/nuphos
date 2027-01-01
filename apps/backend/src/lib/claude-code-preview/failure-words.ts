@@ -166,15 +166,15 @@ export const PROVIDER_THROTTLED = [
  * shim's `The model provider refused the request:` prefix alone is not enough, since it also wraps
  * transport and runtime failures; only the busy wording without a status is matched with it.
  * Two limits carry none of these: Ollama's `you (<account>) have reached your weekly usage limit`
- * (or its session one) and a key's `monthly spend cap`. The user's provider account or plan
- * decides it, not our code.
+ * (or its session one) and a key's `monthly spend cap`, without the word `key`: a value after it
+ * reads as a secret. The user's provider account or plan decides it, not our code.
  */
 export const PROVIDER_REFUSED = [
   /^> \{[^\n]*"errorName":"provider\.[\w.-]+"/mu,
   /\b(?:turn failed|refused the request|API error): (?:402|403|503)\b/iu,
   /^Internal error: The model provider refused the request: The service is busy right now\b/mu,
   /\bhave reached your (?:session|hourly|daily|weekly|monthly) usage limit\b/u,
-  /\bmonthly spend cap on this API key\b/u,
+  /\bmonthly spend cap on this API\b/u,
 ]
 
 /**

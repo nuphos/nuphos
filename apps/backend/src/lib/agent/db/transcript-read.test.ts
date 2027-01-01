@@ -41,6 +41,37 @@ describe('compactTranscriptLine', () => {
   })
 })
 
+describe('a sealed transcript', () => {
+  const sealed = (fill: string, length: number) => `e2e1.1.${fill.repeat(length)}`
+  const pieces = ['a', 'b', 'c', 'd'].map((fill) => sealed(fill, 1_500))
+
+  test('is cut after a whole envelope, so each one left still opens', () => {
+    const text = pieces.join('')
+    const line = compactTranscriptLine({
+      index: 0,
+      role: 'assistant',
+      parts: [{ type: 'text', text }],
+    })
+    const output = compactTranscriptLine(
+      { index: 0, role: 'assistant', parts: [{ type: 'tool-bash', output: sealed('a', 9_000) }] },
+      { includeToolDetails: true },
+    )
+
+    expect(line).toBe(`#0 assistant: ${pieces.slice(0, 3).join('')}… [truncated]`)
+    expect(output).toEndWith(`output: ${sealed('a', 9_000)}`)
+  })
+
+  test('of a running turn starts at a whole envelope', () => {
+    const line = liveTurnTranscriptLine(0, {
+      startedAt: null,
+      updatedAt: null,
+      parts: [{ type: 'text', text: pieces.join('') }],
+    } as unknown as Parameters<typeof liveTurnTranscriptLine>[1])
+
+    expect(line).toEndWith(`[earlier output truncated] …${pieces.slice(2).join('')}`)
+  })
+})
+
 const correction = {
   type: 'data-steering',
   data: {

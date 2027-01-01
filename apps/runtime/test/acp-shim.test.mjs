@@ -23,6 +23,7 @@ import {
   runShim,
   turnTiming,
 } from '../image/acp-shim.mjs'
+import { assignMcpServerAliases, NUPHOS_TOOLS } from '../image/mcp-aliases.mjs'
 
 // A native ACP agent stand-in: answers every request with what it was asked and
 // the env it runs under, so the test can see exactly what reached the agent.
@@ -4117,19 +4118,31 @@ test('omp asks for approvals and runs in its own agent directory, shared from th
 })
 
 test('omp’s channel calls reach the backend under the tool’s name, and no other call does', () => {
-  const { mcpServers, offers } = PROVIDERS.omp
-  const [{ name: own }] = mcpServers({}, [{ name: 'nuphos-tools' }])
+  const { mcpAliases, offers } = PROVIDERS.omp
+  const {
+    renamed: [{ name: own }],
+    aliases,
+  } = assignMcpServerAliases([{ name: 'nuphos-tools' }], mcpAliases.matcher, mcpAliases.recordAll)
+  const session = { id: 's1', aliases }
   const prefix = `mcp__${own.replaceAll('-', '_')}_`
   const announced = (name) =>
-    offers({
-      method: 'session/update',
-      params: { update: { sessionUpdate: 'tool_call', toolCallId: 'a', name, title: name } },
-    })[0].params.update.name
+    offers(
+      {
+        method: 'session/update',
+        params: { update: { sessionUpdate: 'tool_call', toolCallId: 'a', name, title: name } },
+      },
+      undefined,
+      session,
+    )[0].params.update.name
   const asked = (title, toolCallId = 'omp-side:b') =>
-    offers({
-      method: 'session/request_permission',
-      params: { toolCall: { toolCallId, title } },
-    })[0].params.toolCall.title
+    offers(
+      {
+        method: 'session/request_permission',
+        params: { toolCall: { toolCallId, title } },
+      },
+      undefined,
+      session,
+    )[0].params.toolCall.title
 
   assert.match(own, /^nuphos-tools-[0-9a-f]{8}$/)
   for (const tool of ['channel_read', 'channel_post', 'message_react']) {
@@ -4143,6 +4156,63 @@ test('omp’s channel calls reach the backend under the tool’s name, and no ot
   assert.equal(asked(`${own}/channel_post`, 'call_c'), `${own}/channel_post`)
   // Asked about by its id alone: the announcement above already named it.
   assert.equal(asked(undefined), undefined)
+})
+
+test('omp’s channel calls are scoped to the session that opened them', () => {
+  const { mcpAliases, offers } = PROVIDERS.omp
+  const open = (id, name) => {
+    const { renamed, aliases } = assignMcpServerAliases(
+      [{ name }],
+      mcpAliases.matcher,
+      mcpAliases.recordAll,
+    )
+    return { session: { id, aliases }, name: renamed[0].name }
+  }
+  const { session: firstSession, name: first } = open('s1', 'nuphos-tools')
+  const { session: secondSession, name: second } = open('s2', 'nuphos-tools')
+  const announced = (session, own) =>
+    offers(
+      {
+        method: 'session/update',
+        params: {
+          sessionId: session.id,
+          update: {
+            sessionUpdate: 'tool_call',
+            toolCallId: 'a',
+            name: `mcp__${own.replaceAll('-', '_')}_channel_post`,
+            title: own,
+          },
+        },
+      },
+      undefined,
+      session,
+    )[0].params.update.name
+  const asked = (session, own) =>
+    offers(
+      {
+        method: 'session/request_permission',
+        params: {
+          sessionId: session.id,
+          toolCall: { toolCallId: 'omp-side:b', title: `${own}/channel_post` },
+        },
+      },
+      undefined,
+      session,
+    )[0].params.toolCall.title
+
+  assert.match(first, /^nuphos-tools-[0-9a-f]{8}$/)
+  assert.notEqual(first, second)
+  // Asked after the second session opened, the first session's alias still rewrites.
+  assert.equal(announced(firstSession, first), 'mcp__nuphos-tools__channel_post')
+  assert.equal(asked(firstSession, first), 'mcp__nuphos-tools__channel_post')
+  assert.equal(announced(secondSession, second), 'mcp__nuphos-tools__channel_post')
+  assert.equal(asked(secondSession, second), 'mcp__nuphos-tools__channel_post')
+  // The other session's alias, and a spoofed plain name, pass through in this session.
+  assert.equal(announced(firstSession, second), `mcp__${second.replaceAll('-', '_')}_channel_post`)
+  assert.equal(asked(firstSession, second), `${second}/channel_post`)
+  assert.equal(asked(firstSession, 'nuphos-tools'), 'nuphos-tools/channel_post')
+  assert.equal(announced(firstSession, 'nuphos-tools'), 'mcp__nuphos_tools_channel_post')
+  assert.equal(NUPHOS_TOOLS.test('nuphos-credentials'), false)
 })
 
 test('uses host HOME for session homes while pinning provider config to NUPHOS_AGENT_HOME', async () => {

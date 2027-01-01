@@ -51,35 +51,31 @@ const RANDOM = Buffer.from(Array.from({ length: 60 }, (_, i) => (i * 37) % 256))
 const PLAIN = `e2e1.1.${RANDOM}`
 
 test.each([
-  ['after a phrase', `The cap on this API key ${PLAIN}`],
-  ['after a name', `{"token":"${PLAIN}","password": '${PLAIN}', secret=${PLAIN}, x}`],
-  ['after a flag', `run --token ${PLAIN} --password="${PLAIN}"`],
-  ['after a header', `Authorization: Bearer ${PLAIN}`],
+  ['alone', PLAIN],
+  ['after other words', `It broke: ${PLAIN}`],
   ['in a path', `${PLAIN}/codex ENOENT`],
-])('a sealed value is no secret for the words beside it: %s', async (_, text) => {
+])('a sealed value is no secret for being random: %s', async (_, text) => {
   expect(redactSecretsSync(text)).toBe(text)
   expect((await redactSecrets(text)).redacted).toBe(text)
 })
 
-test('what stands beside a sealed value is still redacted', () => {
-  for (const words of ['hunter22', '密碼很長', '!@#$%^&*']) {
-    for (const text of [
-      `"password":"${words} ${PLAIN} ${words}"`,
-      `password="${PLAIN}/${words}"`,
-      `password=${PLAIN}.${words}`,
-      `password=${PLAIN}, token=hunter22${words}`,
-    ]) {
-      const shown = redactSecretsSync(text)
-
-      expect(shown).toContain(PLAIN)
-      expect(shown.replace(PLAIN, '')).not.toContain(words)
-    }
+test.each([
+  ['a phrase', `The cap on this API key ${PLAIN}`],
+  ['a name', `{"token":"${PLAIN}","password": '${PLAIN}', secret=${PLAIN}, x}`],
+  ['a name, with more after the value', `password=${PLAIN}-hunter22pass`],
+  ['a flag', `run --token ${PLAIN} --password="${PLAIN}"`],
+  ['a header', `Authorization: Bearer ${PLAIN}`],
+])('a value named a secret is redacted whatever it looks like: %s', async (_, text) => {
+  for (const shown of [redactSecretsSync(text), (await redactSecrets(text)).redacted]) {
+    expect(shown).not.toContain('e2e1.')
+    expect(shown).not.toContain('hunter22')
   }
-  const random = RANDOM.slice(8, 48)
-  const shown = redactSecretsSync(`${PLAIN}/${random}`)
+})
 
-  expect(shown).toContain(PLAIN)
-  expect(shown.replace(PLAIN, '')).not.toContain(random)
+test('what is random beside a sealed value is redacted', () => {
+  const random = RANDOM.slice(8, 48)
+
+  expect(redactSecretsSync(`${PLAIN}/${random}`)).toBe(`${PLAIN}[REDACTED:high-entropy]`)
 })
 
 test('a team without encryption has the same strings redacted', () => {

@@ -11,3 +11,12 @@ export function siteUrl(url: string, language: Locale): string {
 
   return `${SITE}${language}/${url.slice(SITE.length)}`
 }
+
+/** A changelog page in the app's language. Without `lang`, the website may switch it to a language it remembers. */
+export function changelogUrl(url: string, language: Locale): string {
+  const page = new URL(siteUrl(url, language))
+
+  page.searchParams.set('lang', SITE_LANGUAGES.includes(language) ? language : 'en')
+
+  return page.toString()
+}

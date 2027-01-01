@@ -139,7 +139,7 @@ async function findInText(text: string, profile: ScanProfile): Promise<SecretFin
     for (const span of sealedSpans(view.text)) sealed.push(view.toOriginal(span))
   }
 
-  return mergeFindings(findings, sealed, text)
+  return mergeFindings(findings, sealed)
 }
 
 async function scanFindings(text: string, profile: ScanProfile): Promise<SecretFinding[]> {

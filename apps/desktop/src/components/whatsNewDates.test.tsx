@@ -20,6 +20,7 @@ const entry = {
 }
 
 const unsubscribe = () => null
+let openedInBrowser: string[] = []
 
 mock.module('../api', () => ({
   api: {
@@ -27,6 +28,11 @@ mock.module('../api', () => ({
     changelogGetState: () => Promise.resolve({ kind: 'ready', entries: [entry] }),
     onUpdaterStatus: () => unsubscribe,
     updaterGetState: () => Promise.resolve({ kind: 'idle' }),
+    appOpenExternal: (url: string) => {
+      openedInBrowser.push(url)
+
+      return Promise.resolve()
+    },
   },
 }))
 
@@ -97,6 +103,7 @@ afterAll(async () => {
 })
 
 async function renderHelpMenu() {
+  openedInBrowser = []
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
 
@@ -111,6 +118,7 @@ async function renderHelpMenu() {
   assert.ok(item, 'the entry is listed')
 
   return {
+    container,
     item,
     unmount: async () => {
       await act(() => root.unmount())
@@ -127,7 +135,7 @@ async function openReader() {
 
   assert.ok(reader, 'the reader is open')
 
-  return { ...menu, text: reader.textContent }
+  return { ...menu, reader, text: reader.textContent }
 }
 
 test("the What's new list dates entries in the app's language", async () => {
@@ -185,5 +193,38 @@ test("the What's new reader still dates an entry whose date has a time", async (
     }
   } finally {
     entry.date = date
+  }
+})
+
+test("the What's new reader and its browser link name the language of the page", async () => {
+  const menu = await openReader()
+
+  try {
+    const page = 'https://nuphos.ai/zh-TW/changelog/sample?lang=zh-TW'
+    const button =
+      menu.reader.querySelector<HTMLButtonElement>('[title="在瀏覽器中開啟這則更新日誌"]')
+
+    assert.equal(menu.reader.querySelector('webview')?.getAttribute('src'), `${page}&embed=1`)
+    assert.ok(button, 'the browser link is shown')
+    await act(async () => button.click())
+    assert.deepEqual(openedInBrowser, [page])
+  } finally {
+    await menu.unmount()
+  }
+})
+
+test('the full changelog link names the language of the page', async () => {
+  const menu = await renderHelpMenu()
+
+  try {
+    const link = Array.from(menu.container.querySelectorAll('button')).find((button) =>
+      button.textContent.includes('完整更新日誌'),
+    )
+
+    assert.ok(link, 'the link is listed')
+    await act(async () => link.click())
+    assert.deepEqual(openedInBrowser, ['https://nuphos.ai/zh-TW/changelog?lang=zh-TW'])
+  } finally {
+    await menu.unmount()
   }
 })

@@ -76,11 +76,6 @@ export function canSetVisibility(
   return holdsPersonal(dashboard, viewer, creatorInTeam) && writesTeam(viewer.role)
 }
 
-/** Creating a team dashboard takes the team write roles; a personal one, any member. */
-export function canCreateDashboard(viewer: DashboardViewer, visibility: DashboardVisibility) {
-  return visibility === 'personal' || writesTeam(viewer.role)
-}
-
 /**
  * The dashboards the list returns for a member: every team dashboard and their own
  * personal ones. A dashboard with no visibility stored is a team dashboard.

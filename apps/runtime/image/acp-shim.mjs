@@ -33,12 +33,17 @@ import { cmdShell } from './cmd-shell.mjs'
 import {
   copilotHeldCalls,
   copilotMcpNames,
-  copilotMcpServers,
   copilotOffers,
   copilotRefusal,
 } from './copilot-session.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { minimaxRegion } from './minimax-auth.mjs'
+import {
+  aliasedServerName,
+  assignMcpServerAliases,
+  NUPHOS_SERVER,
+  NUPHOS_TOOLS,
+} from './mcp-aliases.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
 import {
   allowOpenCode,
@@ -113,31 +118,19 @@ function customEnv(json) {
   }
 }
 
-// The name Grok or Oh My Pi has for our `nuphos-tools` server, new at every open: a server in the
-// user's own configuration can take the place of one with a name it knows.
-let nuphosTools
-
-function renameNuphosTools(servers) {
-  nuphosTools = undefined
-  return servers.map((server) => {
-    if (server?.name !== 'nuphos-tools') return server
-    nuphosTools = `nuphos-tools-${randomBytes(4).toString('hex')}`
-    return { ...server, name: nuphosTools }
-  })
-}
-
 // The calls that can answer the channel that woke an automatic turn.
 const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
 
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
 // tool and nests its input where the backend does not read them. The channel tools are named
 // and put in the shape it reads.
-function grokChannelCall(message) {
+function grokChannelCall(message, aliases) {
   const call = message.method === 'session/request_permission' && message.params.toolCall
+  const own = aliasedServerName(aliases, 'nuphos-tools')
   const tool =
-    nuphosTools &&
+    own &&
     call?._meta?.['x.ai/tool']?.name === 'use_tool' &&
-    CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${nuphosTools}__${name}`)
+    CHANNEL_TOOLS.find((name) => call.rawInput?.tool_name === `${own}__${name}`)
   if (tool) {
     call.name = call.title = `mcp__nuphos-tools__${tool}`
     call.rawInput = call.rawInput.tool_input
@@ -162,18 +155,19 @@ function codebuddyChannelCall(message) {
 // Oh My Pi announces an MCP call as `mcp__<server>_<tool>`, dashes as underscores, and asks about
 // it by its id alone; one its shell runs it asks about as `<server>/<tool>`, under an `omp-side:`
 // id of its own. The channel tools are named here as the backend reads them.
-function ompChannelCall(message) {
+function ompChannelCall(message, aliases) {
   const call =
     message.method === 'session/request_permission'
       ? message.params.toolCall
       : message.params?.update?.sessionUpdate === 'tool_call' && message.params.update
+  const own = aliasedServerName(aliases, 'nuphos-tools')
   const tool =
-    nuphosTools &&
+    own &&
     call &&
     CHANNEL_TOOLS.find((name) =>
       call.name === undefined
-        ? call.toolCallId?.startsWith('omp-side:') && call.title === `${nuphosTools}/${name}`
-        : call.name === `mcp__${nuphosTools.replaceAll('-', '_')}_${name}`,
+        ? call.toolCallId?.startsWith('omp-side:') && call.title === `${own}/${name}`
+        : call.name === `mcp__${own.replaceAll('-', '_')}_${name}`,
     )
   if (tool) call.name = call.title = `mcp__nuphos-tools__${tool}`
   return message
@@ -214,8 +208,10 @@ export const PROVIDERS = {
     mcpReady: '_x.ai/mcp_initialized',
     // Grok closes every turn, including scheduled wakeups, with `turn_completed`.
     autonomousTurns: true,
-    mcpServers: (_env, servers) => renameNuphosTools(servers),
-    offers: (message) => [grokChannelCall(message)],
+    // The open renames our tools server — the only one of ours its hooks answer
+    // about — and offers answers by the frame's own session's map.
+    mcpAliases: { matcher: NUPHOS_TOOLS },
+    offers: (message, later, session) => [grokChannelCall(message, session.aliases)],
   },
   antigravity: {
     name: 'Antigravity',
@@ -430,8 +426,11 @@ export const PROVIDERS = {
     instruct: null,
     serialPrompts: true,
     refuse: copilotRefusal,
-    mcpServers: (_env, servers) => copilotMcpServers(servers),
-    offers: (message, later) => copilotMcpNames(copilotOffers(message), later),
+    // The open renames every server of ours under a name no configuration has,
+    // and notes every named server in the session's map so a call of any of them
+    // is read back as its own name.
+    mcpAliases: { matcher: NUPHOS_SERVER, recordAll: true },
+    offers: (message, later, session) => copilotMcpNames(copilotOffers(message), later, session),
     unsent: copilotHeldCalls,
   },
   omp: {
@@ -455,8 +454,10 @@ export const PROVIDERS = {
     // No system prompt parameter over ACP: the instructions lead the first prompt.
     instruct: null,
     serialPrompts: true,
-    mcpServers: (_env, servers) => renameNuphosTools(servers),
-    offers: (message) => [ompChannelCall(message)],
+    // The open renames our tools server — the only one of ours its hooks answer
+    // about — and offers answers by the frame's own session's map.
+    mcpAliases: { matcher: NUPHOS_TOOLS },
+    offers: (message, later, session) => [ompChannelCall(message, session.aliases)],
   },
   custom: {
     name: 'Custom agent',
@@ -897,6 +898,10 @@ export function runShim({
 }) {
   const spec = PROVIDERS[provider]
   if (!spec) throw new Error(`Unknown ACP provider: ${String(provider)}`)
+  // Each session's randomized `nuphos-*` names, so a later open keeps an earlier one's:
+  // the map from a session id to that session's alias map. Cleared when the agent
+  // process restarts, and a failed open commits nothing.
+  const mcpAliases = new Map()
   const initializeCache =
     spec.cachedInitialize && platform !== 'win32'
       ? openCodeInitializeCache(
@@ -1178,6 +1183,9 @@ export function runShim({
 
     agent = undefined
     previous?.kill('SIGTERM')
+    // A new process knows no session's servers: every session opens again, and the
+    // alias maps it had answer nothing until then.
+    mcpAliases.clear()
     for (const { stop } of eventStreams.values()) stop()
     eventStreams.clear()
     let endpoint
@@ -1290,7 +1298,14 @@ export function runShim({
       }
       ungroup(message.result?.configOptions)
       ungroup(message.params?.update?.configOptions)
-      const messages = spec.offers?.(message, fromAgent) ?? [message]
+      // The session the frame belongs to, with its own alias map: a response belongs to
+      // the prompt it answers, and a message without one recognizes no session's aliases.
+      const offersSession = {
+        id: message.method === undefined ? prompts.get(message.id) : message.params?.sessionId,
+        aliases: undefined,
+      }
+      offersSession.aliases = mcpAliases.get(offersSession.id) ?? new Map()
+      const messages = spec.offers?.(message, fromAgent, offersSession) ?? [message]
       if (pendingInitialize && message.id === pendingInitialize.id && !message.method) {
         initialized = true
         if (message.result) initializeCache?.write(pendingInitialize.params, message.result)
@@ -1791,6 +1806,19 @@ export function runShim({
       })
     // An agent that has another name for a server gets the list the hook returns.
     params.mcpServers = spec.mcpServers?.(agentEnvironment, params.mcpServers) ?? params.mcpServers
+    // An open renames the servers `spec.mcpAliases` matches, under one new suffix;
+    // the map stays local until `finishOpen` receives a successful reply, so a failed
+    // reopen leaves the session's working map untouched.
+    let sessionAliases
+    if (spec.mcpAliases) {
+      const { renamed, aliases } = assignMcpServerAliases(
+        params.mcpServers,
+        spec.mcpAliases.matcher,
+        spec.mcpAliases.recordAll,
+      )
+      params.mcpServers = renamed
+      sessionAliases = aliases
+    }
     const silent = spec.probeMcp ? await silentMcpServers(params.mcpServers, mcpSilentMs) : []
     if (silent.length) {
       params.mcpServers = params.mcpServers.filter((server) => !silent.includes(server))
@@ -1820,9 +1848,15 @@ export function runShim({
           'it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.',
         )
       opening.delete(params.sessionId)
+      // A failed open commits nothing: a session's map from before keeps answering.
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
+      // Replace any map that session had: it opened again, with these servers or none.
+      if (spec.mcpAliases && sessionId) {
+        mcpAliases.delete(sessionId)
+        if (sessionAliases?.size) mcpAliases.set(sessionId, sessionAliases)
+      }
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
       // A new session's first prompt can come before the agent reports it is connecting.
       if (spec.mcpReady && !params.sessionId && params.mcpServers.length) mcpWait(sessionId)

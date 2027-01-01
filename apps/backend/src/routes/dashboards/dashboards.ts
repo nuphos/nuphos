@@ -1,4 +1,3 @@
-import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
 import {
@@ -8,12 +7,7 @@ import {
 } from '@/lib/dashboards/exec-service'
 import { currentMemberIds } from '@/lib/dashboards/members'
 import { dashboardCadenceUpdate } from '@/lib/dashboards/refresh-cadence'
-import {
-  canCreateDashboard,
-  canEditDashboard,
-  canReadDashboard,
-  readableFilter,
-} from '@/lib/dashboards/visibility'
+import { canEditDashboard, canReadDashboard, readableFilter } from '@/lib/dashboards/visibility'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
@@ -24,7 +18,7 @@ import {
   dashboardPanelSnapshots,
 } from '@/models'
 
-import { loadDashboard, viewerOf, visibilityUpdate, WRITE_ROLES } from './access'
+import { loadDashboard, viewerOf, visibilityUpdate } from './access'
 import { serializeDashboard, serializePanel } from './serialize'
 import { dashboardForView, dashboardViewSchema } from './view-range'
 
@@ -64,14 +58,6 @@ function resolveTimeRange(
 }
 
 const visibilitySchema = z.enum(['personal', 'team'])
-
-const createDashboardSchema = z.object({
-  name: z.string().trim().min(1).max(200),
-  timeRange: paramsSchema,
-  rangePreset: rangePresetSchema.optional(),
-  // Absent means team, so an older client keeps creating shared dashboards.
-  visibility: visibilitySchema.optional(),
-})
 
 const updateDashboardSchema = z.object({
   name: z.string().trim().min(1).max(200).optional(),
@@ -121,31 +107,12 @@ export function registerDashboardRoutes(router: DashboardsRouter, area: Dashboar
     })
   })
 
-  router.handle(`teams.${area}.create`, zv('json', createDashboardSchema), async (c) => {
-    const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const input = c.req.valid('json')
-    const visibility = input.visibility ?? 'team'
-
-    if (!canCreateDashboard(viewerOf(c), visibility)) {
-      throw new AppError(403, 'forbidden', WRITE_ROLES)
-    }
-    const now = new Date()
-    const doc: NuphosDashboard = {
-      _id: new ObjectId(),
-      teamId,
-      name: input.name,
-      layout: [],
-      timeRange: resolveTimeRange(input.timeRange, input.rangePreset),
-      ...(input.rangePreset ? { rangePreset: input.rangePreset } : {}),
-      visibility,
-      createdBy: c.get('userId'),
-      createdAt: now,
-      updatedAt: now,
-    }
-
-    await nuphosDashboards().insertOne(doc)
-
-    return c.json(serializeDashboard(doc), 201)
+  router.handle(`teams.${area}.create`, () => {
+    throw new AppError(
+      410,
+      'dashboards_retired',
+      'Dashboards are retiring. Create a Board instead.',
+    )
   })
 
   router.handle(`teams.${area}.get`, zv('query', dashboardViewSchema), async (c) => {
@@ -169,7 +136,7 @@ export function registerDashboardRoutes(router: DashboardsRouter, area: Dashboar
     return c.json({
       dashboard: serializeDashboard(dashboard),
       viewTimeRange: serializeDashboard(view).timeRange,
-      canEdit,
+      canEdit: canEdit && !dashboard.convertedAt,
       panels: panels.map((p) =>
         serializePanel(
           p,

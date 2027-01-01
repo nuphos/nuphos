@@ -8,19 +8,11 @@ import {
   setConversationArchived,
   upsertConversationShell,
 } from './db'
+import { delegationThreadId } from './delegation-id'
 
 import type { AgentConversation } from './db'
 import type { ThreadActor } from './thread-bridge'
 import type { ThreadModelPick } from './thread-runtime'
-
-/** A request key identifies one delegation, never the next unrelated task. */
-export function delegationThreadId(actor: ThreadActor, requestId: string): string {
-  const digest = createHash('sha256')
-    .update(JSON.stringify([actor.userId, actor.teamId, actor.sessionId, requestId]))
-    .digest('hex')
-
-  return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-5${digest.slice(13, 16)}-a${digest.slice(17, 20)}-${digest.slice(20, 32)}`
-}
 
 export async function prepareThread(
   actor: ThreadActor,
@@ -31,7 +23,9 @@ export async function prepareThread(
 ) {
   const { assertThreadRuntime } = await import('./thread-runtime')
   const runtime = await assertThreadRuntime(actor, pick.runtimeId)
-  const threadId = pick.requestId ? delegationThreadId(actor, pick.requestId) : randomUUID()
+  const threadId = pick.requestId
+    ? delegationThreadId(actor.sessionId, pick.requestId)
+    : randomUUID()
   const messageId = pick.requestId ? `delegation-${threadId}` : randomUUID()
   const delegation = pick.requestId
     ? {

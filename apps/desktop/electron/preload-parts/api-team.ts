@@ -81,8 +81,6 @@ export const teamApi = {
   dashboardsList: (teamId: string) => ipcRenderer.invoke('dashboards:list', teamId),
   dashboardsFormerMembers: (teamId: string) =>
     ipcRenderer.invoke('dashboards:former-members', teamId),
-  dashboardsCreate: (teamId: string, input: unknown) =>
-    ipcRenderer.invoke('dashboards:create', teamId, input),
   dashboardsGet: (teamId: string, dashboardId: string, viewRange?: DashboardViewRange) =>
     ipcRenderer.invoke('dashboards:get', teamId, dashboardId, viewRange),
   dashboardsUpdate: (teamId: string, dashboardId: string, input: unknown) =>

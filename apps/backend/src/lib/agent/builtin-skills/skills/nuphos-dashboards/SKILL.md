@@ -1,13 +1,15 @@
 ---
 name: nuphos-dashboards
-description: "Build and update Nuphos Dashboards (not Grafana) of script-driven panels."
+description: "Read and edit existing Nuphos Dashboards (not Grafana). Retiring: build anything new as a Board."
 ---
 
 # Nuphos Dashboards
 
+**Dashboards are retiring into Boards.** No new dashboard can be created (`410 dashboards_retired`): when the user asks for a new dashboard, build a Board with `nuphos-boards`. A dashboard whose `convertedAt` is set already is the Board with the same id and is read-only (`409 dashboard_converted`): change the Board instead. Use this skill only for dashboards that exist and have no `convertedAt`.
+
 A Nuphos Dashboard is a **Grafana-style blank canvas**, but it is not Grafana: its panels are scripts, not Grafana queries, and it lives on the Dashboards page. Cloud spend is one common use; a panel can chart any data a script can read through the Nuphos API or a selected connected account. A dashboard has **no privileged "total" header** — every number, including total spend, is just a panel. Each panel's data source is a stored JavaScript script that runs when the panel is created or explicitly refreshed, producing an immutable **snapshot**. Each panel can have its own **Alert**.
 
-Given a supported read-only data source, build a useful dashboard (or add/adjust panels) by writing panel scripts against the contract below and calling the dashboard API. Never invent an endpoint or substitute sample data when the source does not expose the requested data.
+Given a supported read-only data source, add or adjust panels by writing panel scripts against the contract below and calling the dashboard API. Never invent an endpoint or substitute sample data when the source does not expose the requested data.
 
 ## Viewing time ranges
 
@@ -109,7 +111,6 @@ All routes are team-scoped under `/teams/{teamId}/dashboards`. Bodies are valida
 ```bash
 SCRIPT=skills/nuphos-dashboards/scripts/dashboards-api.sh
 bash "$SCRIPT" "$TEAM" GET
-bash "$SCRIPT" "$TEAM" POST '' @/tmp/dashboard.json
 bash "$SCRIPT" "$TEAM" POST "$DASH/panels" @/tmp/panel.json
 bash "$SCRIPT" "$TEAM" GET "$DASH"
 ```
@@ -122,7 +123,6 @@ the REST response is the single contract used by both Desktop and the agent.
 
 | Action | Call |
 |---|---|
-| Create dashboard | `POST /teams/{teamId}/dashboards` → `{ name, timeRange: { periodStart, periodEnd, granularity? }, visibility: 'personal'\|'team' }` |
 | Add a panel (auto-runs) | `POST …/{dashboardId}/panels` → `{ title, kind: 'chart'\|'scalar'\|'table', code, staticParams?, credentialAccess? }` |
 | Edit a panel (code edit ⇒ new version) | `PUT …/{dashboardId}/panels/{panelId}` → `{ title?, kind?, code?, staticParams?, credentialAccess? }` |
 | Re-run one panel | `POST …/{dashboardId}/panels/{panelId}/execute?force=1` |
@@ -133,29 +133,19 @@ the REST response is the single contract used by both Desktop and the agent.
 
 Key facts:
 
-- Always send `visibility` when creating a dashboard: `'personal'` (only its creator sees it) unless the user asks for a team dashboard, then `'team'`. Leaving it out creates a team dashboard, kept only for older clients. Creating a team dashboard, or sharing one later, takes EDITOR or ADMINISTRATOR; only its creator can make a dashboard personal. Tell the user which one you created.
+- Sharing a dashboard with the team takes EDITOR or ADMINISTRATOR; only its creator can make one personal.
 - `timeRange` is the single source of truth for time; **every panel inherits it**. Panels carry only `staticParams` (provider, accountId, filters) — never their own start/end.
 - Editing a panel's `code` creates a **new script version**; existing snapshots keep the version they ran against (immutable). Re-running produces a new snapshot.
 - A schedule belongs to the whole dashboard and refreshes every panel at 00:00 UTC, when rolling ranges start their new day: daily, on Mondays (weekly) or on the 1st (monthly). Tell the user that time in both UTC and their own timezone.
 - Adding a panel runs it immediately.
 
-## Building the initial dashboard
+## Reporting
 
-Use the API script for the whole build path: list dashboards first, create or
-reuse one, create each panel, then GET the dashboard to inspect the actual
-current and last-successful snapshot outputs.
-
-For a first "build me a dashboard" request, create **four** complementary panels that answer the user’s decision: a headline number, a time trend, the largest drivers, and one provider-specific optimization or risk view. Add more only when the request names an additional question. Pick each visual from the data shape (time series → area/line; share or rankings → bar/table) and don't stack identical charts. Use real provider evidence; never fill a visual with guessed zeroes.
-
-### One-shot completion
-
-1. Reuse an existing dashboard only when it clearly matches the requested account and decision; otherwise create one.
-2. Create the full initial panel set before reporting. Then GET the dashboard: report completed panels from their snapshot output, name a failed panel with its `error.kind`, and state that running snapshots continue in the dashboard. Do not claim that a running panel has data.
-3. Do not create recurring Slack reports by default. When the user explicitly requests Slack, prefer a threshold alert on a scalar panel; it is edge-triggered and concise. A daily report must be at most five lines: time window, total/change, up to two drivers, and one next action — no raw JSON, scripts, command logs, or repeated setup instructions.
+GET the dashboard after a change: report completed panels from their snapshot output, name a failed panel with its `error.kind`, and do not claim that a running panel has data. Do not create recurring Slack reports unless the user asks; then prefer a threshold alert on a scalar panel.
 
 ## Guardrails
 
-These apply to every panel you create or edit, not just the initial build.
+These apply to every panel you create or edit.
 
 1. For spend panels, prefer the provider's native billing/usage export and mark data `actual`. Otherwise compute from official provider pricing and label it `estimated` with assumptions — never turn missing usage into zero cost. For any metric, never turn missing data into zero.
 2. A panel script must be deterministic given `params` and must not mutate infrastructure — it only reads and shapes data.

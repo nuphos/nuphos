@@ -2,7 +2,10 @@ import clsx from 'clsx'
 import { ChevronDown, Loader2, Play, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { LOCAL_AGENT_PROVIDERS } from '../../api/local-agent-providers'
+import {
+  LOCAL_AGENT_PROVIDERS,
+  WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS,
+} from '../../api/local-agent-providers'
 import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { relativeTimeFromNow } from '../../components/agent/panel/textUtils'
 import { Button } from '../../components/ui/button'
@@ -205,7 +208,14 @@ export function NewAgentMenu({
           {text ? `+ ${t('New runtime')}` : <Plus className="h-3.5 w-3.5" />}
         </MenuTrigger>
         <MenuContent align="start">
-          {LOCAL_AGENT_PROVIDERS.filter((provider) => provider !== 'custom').map((provider) => {
+          {LOCAL_AGENT_PROVIDERS.filter(
+            (provider) =>
+              provider !== 'custom' &&
+              !(
+                device.platform === 'win32' &&
+                WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS.includes(provider)
+              ),
+          ).map((provider) => {
             const action = newAgentAction(agents, provider)
             const { label, preview } = agentProvider(provider)
 

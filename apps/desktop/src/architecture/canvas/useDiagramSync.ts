@@ -20,6 +20,8 @@ type Args = {
   diagramRef: RefObject<Diagram>
   onRenameRef: RefObject<((name: string) => void) | undefined>
   dragSnap: RefObject<Snapshot | null>
+  // Someone else's change reached this canvas.
+  onRemote: (from: Diagram, to: Diagram) => void
 }
 
 /**
@@ -51,6 +53,7 @@ export function useDiagramSync({
   diagramRef,
   onRenameRef,
   dragSnap,
+  onRemote,
 }: Args) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
   // The diagram the server already has: the one opened, last reloaded or last saved.
@@ -80,6 +83,7 @@ export function useDiagramSync({
           savedRef.current = merged ? stored : sent
           // Show what others had changed, under any edit made since this was sent.
           if (merged) {
+            onRemote(sent, stored)
             if (waitingRef.current) {
               waitingRef.current = mergeDiagram(sent, waitingRef.current, stored)
             }
@@ -106,7 +110,7 @@ export function useDiagramSync({
           else setSettled((n) => n + 1)
         })
     },
-    [teamId, diagramRef, onRenameRef, setDiagram],
+    [teamId, diagramRef, onRenameRef, setDiagram, onRemote],
   )
 
   // --- autosave (debounced) ------------------------------------------------
@@ -156,6 +160,7 @@ export function useDiagramSync({
 
           serverRef.current = remote
           savedRef.current = remote
+          onRemote(local, remote)
           setDiagram(remote)
           // An agent rename arrives via the poll, not local input — keep the
           // breadcrumb/list label (owned by the parent) in sync.
@@ -168,7 +173,7 @@ export function useDiagramSync({
       clearInterval(iv)
       setActiveDiagramId(null)
     }
-  }, [teamId, initial.id, diagramRef, dragSnap, onRenameRef, setDiagram])
+  }, [teamId, initial.id, diagramRef, dragSnap, onRenameRef, setDiagram, onRemote])
 
   return saveState
 }
