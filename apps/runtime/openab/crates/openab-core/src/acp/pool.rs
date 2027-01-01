@@ -471,6 +471,15 @@ pub(crate) fn session_lost(err: &JsonRpcError) -> bool {
             && SESSION_GONE_PHRASES.iter().any(|phrase| text.contains(phrase)))
 }
 
+/// codex-acp's answer while Codex cannot look up the ChatGPT account's workspace. It says nothing
+/// about the saved session, and a `session/new` would only wait on the same lookup.
+fn account_lookup_failed(err: &AcpRequestError) -> bool {
+    matches!(err, AcpRequestError::Agent(err) if err.data_message().is_some_and(|detail| {
+        detail.contains("workspace routing discovery failed")
+            || detail.contains("workspace routing discovery timed out")
+    }))
+}
+
 /// JSON-RPC "invalid params" (`-32602`), which codex-acp also uses for `Unknown session: <id>`.
 const INVALID_PARAMS: i64 = -32602;
 
@@ -1483,7 +1492,8 @@ impl SessionPool {
                             .context("Could not restore the saved native session")
                             .into());
                     }
-                    // Whatever the reason, the turn continues in a new session: failing it instead
+                    Err(e) if account_lookup_failed(&e) => return Err(e.into()),
+                    // Whatever else the reason, the turn continues in a new session: failing it instead
                     // only leaves the user stuck, since every next turn meets the same saved
                     // session. `session_reset` below tells them the saved context was dropped.
                     Err(e) => {
@@ -2690,6 +2700,56 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
         panic!("the agent that was starting is still running");
+    }
+
+    /// A failed account lookup is not a lost session: the turn fails after one attempt, and the
+    /// next one still resumes the saved session.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_failed_account_lookup_keeps_the_saved_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = r#"
+reply() {
+  read -r line || exit 0
+  printf '%s\n' "$line" >> asked
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  printf '{"jsonrpc":"2.0","id":%s,%s}\n' "$id" "$1"
+}
+reply '"result":{"agentCapabilities":{"loadSession":true}}'
+reply '"error":{"code":-32603,"message":"Internal error","data":{"details":"workspace routing discovery timed out"}}'
+reply '"result":{"sessionId":"replacement"}'
+read -r line
+"#;
+        let pool = super::SessionPool::new(
+            crate::config::AgentConfig {
+                command: "/bin/sh".into(),
+                args: vec!["-c".into(), script.into()],
+                working_dir: dir.path().display().to_string(),
+                ..Default::default()
+            },
+            1,
+            60,
+            HashMap::new(),
+        );
+        let key = "acp:account-lookup";
+        pool.state
+            .write()
+            .await
+            .suspended
+            .insert(key.into(), "saved".into());
+
+        let error = pool
+            .get_or_create(key, None, &[], None)
+            .await
+            .expect_err("the lookup failure should fail the turn");
+
+        assert!(error.to_string().contains("discovery timed out"), "{error}");
+        let asked = std::fs::read_to_string(dir.path().join("asked")).unwrap();
+        assert!(!asked.contains("session/new"), "{asked}");
+        assert_eq!(
+            pool.state.read().await.suspended.get(key).map(String::as_str),
+            Some("saved")
+        );
     }
 
     /// The happy path still mints exactly once, for the right channel.
