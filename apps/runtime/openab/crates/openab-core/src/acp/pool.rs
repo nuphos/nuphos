@@ -464,7 +464,8 @@ pub(crate) const ACP_RESOURCE_NOT_FOUND: i64 = -32002;
 
 /// The agent does not hold this session, whether a prompt, a setting or a `session/load` asked.
 /// ACP says "resource not found"; claude-agent-acp throws a plain "Session not found", which the
-/// ACP SDK relays as an internal error; codex-acp names the session in its own wording.
+/// ACP SDK relays as an internal error, and says when the session it holds has ended; codex-acp
+/// names the session in its own wording.
 pub(crate) fn session_lost(err: &JsonRpcError) -> bool {
     if err.code == ACP_RESOURCE_NOT_FOUND
         || (err.code == -32603 && err.data_message().as_deref() == Some("Session not found"))
@@ -474,6 +475,7 @@ pub(crate) fn session_lost(err: &JsonRpcError) -> bool {
     let text = load_error_text(err);
     // The rollout phrase is unambiguous, whatever code codex-acp relays it under.
     text.contains(CODEX_MISSING_THREAD_PHRASE)
+        || (err.code == -32603 && text.contains(CLAUDE_ENDED_SESSION_PHRASE))
         // -32602 is also what an agent says about a genuinely malformed request, so there the
         // wording itself has to name the session.
         || (err.code == INVALID_PARAMS
@@ -495,6 +497,9 @@ const INVALID_PARAMS: i64 = -32602;
 /// codex's app-server, relayed by codex-acp as an internal error, when it has no rollout
 /// (transcript) for the thread it was asked to resume.
 const CODEX_MISSING_THREAD_PHRASE: &str = "no rollout found";
+
+/// claude-agent-acp, relayed as an internal error, for a session whose SDK stream has ended.
+const CLAUDE_ENDED_SESSION_PHRASE: &str = "claude agent session has ended";
 
 /// Wording an agent uses when the session it was asked about does not exist. Matched
 /// case-insensitively against the error's message and its `data` detail, because the phrasing is
@@ -3491,6 +3496,12 @@ done
             agent_error(-32002, "Resource not found: sess_1", None),
             // claude-agent-acp: a plain "Session not found", relayed as an internal error.
             agent_error(-32603, "Internal error", Some("Session not found")),
+            // claude-agent-acp: its session's SDK stream has ended.
+            agent_error(
+                -32603,
+                "Internal error: The Claude Agent session has ended. Please start a new session.",
+                None,
+            ),
             // codex-acp: invalid params that names the session.
             agent_error(-32602, "Invalid params: Unknown session: sess_1", None),
             agent_error(-32602, "INVALID PARAMS: UNKNOWN SESSION: sess_1", None),

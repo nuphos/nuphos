@@ -1185,6 +1185,37 @@ async fn acp_prompt_answered_session_not_found_restores_it_and_runs_once_more() 
     );
 }
 
+// claude-agent-acp answers every prompt for a session whose SDK stream has ended with this, until
+// the session is loaded again.
+#[tokio::test(flavor = "multi_thread")]
+async fn acp_prompt_for_an_ended_session_restores_it_and_runs_once_more() {
+    let _guard = env_lock();
+    let agent = SESSION_GONE_ONCE_AGENT.replace(
+        r#"{"code":-32002,"message":"Resource not found: sess_fake","data":{"uri":"sess_fake"}}"#,
+        r#"{"code":-32603,"message":"Internal error: The Claude Agent session has ended. Please start a new session."}"#,
+    );
+    assert_ne!(agent, SESSION_GONE_ONCE_AGENT);
+    let fx = setup_with_agent_and_streaming("acp", "acp:ended-session-once", &agent, false).await;
+    let recorder = Arc::new(RecordingAdapter::new(false));
+    let adapter: Arc<dyn ChatAdapter> = recorder.clone();
+
+    run_turn(&fx, &adapter, "acp:ended-session-once").await;
+
+    let calls = recorder.calls();
+    assert!(
+        !calls
+            .iter()
+            .any(|call| matches!(call, Call::Failure { .. })),
+        "the ended session failed the turn: {calls:?}"
+    );
+    assert!(
+        calls
+            .iter()
+            .any(|call| matches!(call, Call::Terminal { content, .. } if content == "loaded")),
+        "the turn did not run on the loaded session: {calls:?}"
+    );
+}
+
 // codex-acp answers a prompt for a session it does not hold with invalid params that name the
 // session. That is the same loss, so the turn restores the session and runs once more too.
 #[tokio::test(flavor = "multi_thread")]
