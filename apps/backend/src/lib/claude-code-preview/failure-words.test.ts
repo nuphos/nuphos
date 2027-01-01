@@ -191,3 +191,20 @@ test('a sealed failure is shown whole', () => {
 
   expect(shownErrorText(text)).toBe(text)
 })
+
+test('a long text is read about as fast as its length', () => {
+  const read = (length: number, words: string) => {
+    const text = words.repeat(length / words.length)
+    const start = performance.now()
+
+    aroundFailureWords(text, (said) => said)
+
+    return performance.now() - start
+  }
+
+  for (const words of [
+    ...['timeout-', 'cancelled_', 'ENOSPC-', 'timeout ', 'spawn /', 'not_found_error'],
+    ...['API Error: Connection refused ', 'The Example subscription for ', '\n'],
+  ])
+    expect({ words, slow: read(32_000, words) > 500 }).toEqual({ words, slow: false })
+})
