@@ -17,7 +17,7 @@ import { agentConversations } from './db/shared'
 import { notePost } from './mentions'
 import { takeCreatedTriggers } from './pending-created-triggers'
 import { listPendingUserMessages } from './pending-queue'
-import { lastTurnTooLong, noteReplyFailed } from './reply-failed'
+import { lastTurnFailsAgain, noteReplyFailed } from './reply-failed'
 import { isOwnersOrProvidersToClear } from './session-released'
 
 import type { AgentConversation } from './db'
@@ -229,8 +229,7 @@ export async function notifyAgent(
   const agent = await getConversationBySessionId(sessionId)
 
   if (!agent || !(await canAnswerIn(channel, agent))) return
-  // Its last turn here failed as too long for its model, as every one would until it is moved.
-  if (lastTurnTooLong(channel, sessionId)) return
+  if (lastTurnFailsAgain(channel, sessionId, fromAgent)) return
   // The title is a member's words, so it travels only in the metadata.
   const metadata = channelNoticeSender(channel.teamId, channel, wakeName(channel))
 

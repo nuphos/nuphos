@@ -4,6 +4,7 @@ import { logError } from '@/lib/observability'
 
 import { inlinePost, noticeChannelId, unansweredNotice } from './db/channel-notes'
 import { isChannel, postText } from './db/channels'
+import { clearReplyFailed } from './db/participants'
 import { agentConversations, agentMessages } from './db/shared'
 import { parseMessageMetadata, systemSender } from './message-metadata'
 import { remindUnreportedThreads } from './thread-unreported'
@@ -35,13 +36,16 @@ export async function remindUnanswered(
   if (finishReason !== 'stop') return
   const { sessionId } = agent
 
-  for (const channelId of new Set(woke.flatMap((m) => wokenBy(m) ?? m.answers?.channelId ?? [])))
+  for (const channelId of new Set(woke.flatMap((m) => wokenBy(m) ?? m.answers?.channelId ?? []))) {
+    // Its turn ran, so its couldn't-reply record no longer says how it is, though it did not post.
+    await clearReplyFailed(channelId, sessionId).catch(() => undefined)
     await remindOne(agent, channelId, start).catch((error: unknown) => {
       logError('agent.channel.remind_failed', error, {
         channel_id: channelId,
         session_id: sessionId,
       })
     })
+  }
   await remindUnreportedThreads(agent, woke, start)
 }
 

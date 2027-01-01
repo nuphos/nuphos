@@ -47,6 +47,17 @@ struct WhatsNewTests {
         }
     }
 
+    @Test func opensTheBrowserInTheLanguageOfTheApp() {
+        func opened(_ address: String, _ language: String) -> String {
+            ChangelogArticleView(address: URL(string: address)!, language: language).address.absoluteString
+        }
+        let article = "https://nuphos.ai/changelog/a"
+        #expect(opened(article, "zh-Hant") == "https://nuphos.ai/zh-TW/changelog/a")
+        #expect(opened(article, "ja") == "https://nuphos.ai/ja/changelog/a")
+        #expect(opened("\(article)?embed=1&from=app#part", "ja") == "https://nuphos.ai/ja/changelog/a?from=app#part")
+        for language in ["en", "fr"] { #expect(opened(article, language) == article, Comment(rawValue: language)) }
+    }
+
     @Test func picksTheWebsiteLanguage() {
         let expected = ["en": "", "fr": "", "zh-Hant": "zh-TW", "zh-Hans": "zh-CN", "ja": "ja", "ko": "ko", "th": "th", "id": "id", "es": "es"]
         for (language, prefix) in expected { #expect(ChangelogFeed.sitePrefix(language: language) == prefix, Comment(rawValue: language)) }
@@ -82,11 +93,11 @@ struct WhatsNewTests {
     @Test func keepsTheSavedCopyWhenARefreshFails() async {
         var time = Date(timeIntervalSince1970: 1_800_000_000)
         var downloads = 0
-        let store = WhatsNew(defaults: defaults(), now: { time }) { _ in
+        let store = WhatsNew(defaults: defaults(), now: { time }, download: { _ in
             downloads += 1
             if downloads > 1 { throw URLError(.notConnectedToInternet) }
             return Self.feed([Self.item("a")])
-        }
+        })
         await store.refresh()
         await store.refresh()
         #expect(downloads == 1, "A recent copy is not downloaded again")

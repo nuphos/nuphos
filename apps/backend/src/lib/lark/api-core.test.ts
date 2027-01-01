@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 
 import { AppError } from '@/lib/errors'
 
-import { verifyLarkCredentials } from './api-core'
+import { larkApi, verifyLarkCredentials } from './api-core'
 
 const realFetch = globalThis.fetch
 
@@ -73,5 +73,25 @@ describe('verifyLarkCredentials', () => {
     expect(err.status).toBe(502)
     expect(err.code).toBe('lark_api_error')
     expect(err.message).toBe('invalid param (code 10003)')
+  })
+})
+
+describe('larkApi', () => {
+  test('an app not enabled in the tenant is the user’s to fix, with the next step', async () => {
+    larkAnswers({ code: 0, tenant_access_token: 'token' })
+    const ctx = { appId: 'cli_not_enabled', appSecret: 'secret', domain: 'larksuite' } as const
+
+    await verifyLarkCredentials(ctx)
+    larkAnswers({ code: 232034, msg: 'The app is unavailable or inactivated by the tenant.' })
+
+    const err = (await larkApi({ ctx, method: 'GET', path: '/open-apis/im/v1/chats' }).then(
+      () => null,
+      (failure: unknown) => failure,
+    )) as AppError
+
+    expect(err.status).toBe(422)
+    expect(err.code).toBe('lark_app_not_enabled')
+    expect(err.message).toContain('Admin Console')
+    expect(err.details).toEqual({ larkCode: 232034 })
   })
 })
