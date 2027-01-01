@@ -46,6 +46,7 @@ final class InboxUITests: XCTestCase {
                      extra: ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops"])
         let card = decision("Roll out 1.4 to production?")
         let asked = card.waitForExistence(timeout: 30)
+        sleep(1) // let the push finish before the capture
         shot("task-chat-question")
         XCTAssertTrue(asked, "The question is not in the Task's chat")
         openCard("Roll out 1.4 to production?")
