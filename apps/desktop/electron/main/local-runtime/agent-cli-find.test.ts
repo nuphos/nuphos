@@ -135,6 +135,35 @@ for (const [entry, resolve] of [
     assert.equal(resolve(shim), file)
   })
 
+for (const [entry, resolve] of [
+  ['bin/claude.exe', npmShimTarget],
+  ['cli.js', claudeCodeScript],
+] as const)
+  test(`Volta's .cmd shim resolves through the package's own shim to ${entry}`, (t) => {
+    const volta = mkdtempSync(path.join(os.tmpdir(), 'nuphos-volta-'))
+
+    t.after(() => rmSync(volta, { recursive: true, force: true }))
+    const shim = path.join(volta, 'bin', 'claude.cmd')
+    const bins = path.join(volta, 'tools', 'user', 'bins')
+    const image = path.join(volta, 'tools', 'image', 'packages', '@anthropic-ai', 'claude-code')
+    const target = path.join(image, 'node_modules', '@anthropic-ai', 'claude-code', entry)
+
+    mkdirSync(path.dirname(shim))
+    mkdirSync(bins, { recursive: true })
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(shim, '@echo off\r\nvolta run %~n0 %*\r\n')
+    writeFileSync(
+      path.join(bins, 'claude.json'),
+      JSON.stringify({ name: 'claude', package: '@anthropic-ai/claude-code' }),
+    )
+    writeFileSync(path.join(image, 'claude.cmd'), exeShim(`@anthropic-ai/claude-code/${entry}`), {
+      mode: 0o755,
+    })
+    writeFileSync(target, '', { mode: 0o755 })
+
+    assert.equal(resolve(shim), target)
+  })
+
 test('a .cmd shim that forwards to itself is kept as found', (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-loop-'))
   const shim = path.join(root, 'claude.cmd')

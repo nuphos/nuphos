@@ -83,10 +83,29 @@ function appClis(provider: LocalAgentProvider, home: string, env: NodeJS.Process
   return ['/opt/OpenCode/resources/opencode-cli']
 }
 
+/** The package's own shim behind `<VOLTA_HOME>\bin\<name>.cmd`, which only says `volta run`. */
+function voltaShim(file: string, shim: string): string | undefined {
+  if (!/^@echo off\s+volta run %~n0 %\*\s*$/iu.test(shim)) return undefined
+  const tools = path.join(path.dirname(file), '..', 'tools')
+  const name = path.basename(file, path.extname(file))
+
+  try {
+    const bin = JSON.parse(
+      readFileSync(path.join(tools, 'user', 'bins', `${name}.json`), 'utf8'),
+    ) as {
+      package: string
+    }
+
+    return path.join(tools, 'image', 'packages', ...bin.package.split('/'), `${name}.cmd`)
+  } catch {
+    return undefined
+  }
+}
+
 /** The file under `node_modules` that a Windows `.cmd` shim runs, else the file itself.
  *  npm's shim has it directly below, pnpm's a few folders down, in its global store. Yarn's global
- *  bin only calls a second shim in `node_modules\.bin`, which runs `..\<package>`; only that one
- *  hop is followed. */
+ *  bin only calls a second shim in `node_modules\.bin`, which runs `..\<package>`, and Volta's
+ *  only starts Volta; only that one hop to another shim is followed. */
 function shimRuns(file: string, entry: RegExp, follow = true): string {
   if (path.extname(file).toLowerCase() !== '.cmd') return file
   let shim: string
@@ -96,9 +115,11 @@ function shimRuns(file: string, entry: RegExp, follow = true): string {
   } catch {
     return file
   }
-  const forwarded = /^@"%~dp0\\([^"%]+\.cmd)"\s+%\*\s*$/iu.exec(shim)?.[1]
-  const relative = forwarded ?? entry.exec(shim)?.[1]
-  const target = relative && path.join(path.dirname(file), ...relative.split('\\'))
+  const below = (relative?: string) =>
+    relative && path.join(path.dirname(file), ...relative.split('\\'))
+  const forwarded =
+    below(/^@"%~dp0\\([^"%]+\.cmd)"\s+%\*\s*$/iu.exec(shim)?.[1]) ?? voltaShim(file, shim)
+  const target = forwarded ?? below(entry.exec(shim)?.[1])
 
   if (!target || !executable(target)) return file
   if (!forwarded) return target
