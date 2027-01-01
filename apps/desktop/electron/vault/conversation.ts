@@ -74,14 +74,19 @@ export function encrypts(teamId?: string): boolean {
   }
 }
 
-function remember(teamId: string) {
-  if (encrypted.has(teamId)) return
-  encrypted.add(teamId)
-  try {
-    kept.add(teamId)
-  } catch {
-    // Known until the app quits, and learned again after.
+/** Whether a team encrypts by what the backend just gave of it, which is kept when it does. */
+export function learn(team: { id: string; encryption?: { state: string } }): boolean {
+  if ((team.encryption?.state ?? 'off') === 'off') return false
+  if (!encrypted.has(team.id)) {
+    encrypted.add(team.id)
+    try {
+      kept.add(team.id)
+    } catch {
+      // Known until the app quits, and learned again after.
+    }
   }
+
+  return true
 }
 
 async function sealsIn(teamId: string): Promise<boolean> {
@@ -91,10 +96,7 @@ async function sealsIn(teamId: string): Promise<boolean> {
     `/teams/${encodeURIComponent(teamId)}`,
   )
 
-  if ((team.encryption?.state ?? 'off') === 'off') return false
-  remember(teamId)
-
-  return true
+  return learn({ id: teamId, encryption: team.encryption })
 }
 
 /** The team's newest key, if the team encrypts; without the team key it throws. */
@@ -238,13 +240,9 @@ async function openPlaces<T>(
 
   const opened = (at: Place, run: string) => {
     try {
-      const text = envelopes(run)
+      return envelopes(run)
         .map((one) => openField(open, at, one))
         .join('')
-
-      remember(at.teamId)
-
-      return text
     } catch (error) {
       return `${UNREADABLE} ${reason(error, 'It was not sealed for this conversation.')}`
     }

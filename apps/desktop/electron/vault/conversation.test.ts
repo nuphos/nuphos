@@ -365,7 +365,11 @@ test('a team known to encrypt is still known after a restart, and after a full d
   })
   for (const learn of [
     (one: typeof app) => one.sealText(TEAM, SESSION, 'steer'),
-    (one: typeof app) => one.openConversation(TEAM, SESSION, { text: sealed('hello') }),
+    async (one: typeof app) => {
+      one.learn({ id: PLAIN_TEAM })
+      one.learn({ id: PLAIN_TEAM, encryption: { state: 'off' } })
+      one.learn({ id: TEAM, encryption: { state: 'on' } })
+    },
   ]) {
     rmSync(kept, { recursive: true, force: true })
     state = 'on'
