@@ -1,10 +1,14 @@
 /**
- * Puts entries back at the front of a session's queue, in one step. KEYS: the queue and the
- * index of queued sessions. ARGV: the index member, the id of a head that never left ('' when
+ * Puts entries back at the front of a session's queue, in one step. KEYS: the queue, the
+ * index of queued sessions and a marker of this call. The marker lets a call run once: ioredis
+ * sends the script again when its reply is lost, and a message removed meanwhile (Stop, delete,
+ * steer) must stay removed. It lives a day, longer than a Redis outage that keeps the call
+ * waiting. ARGV: the index member, the id of a head that never left ('' when
  * it did), '1' to leave out what already waits (the same id or resource event), then the
  * entries. Returns the ids left out because a different message waits under them.
  */
 export const REQUEUE_SCRIPT = `
+  if not redis.call('SET', KEYS[3], 1, 'NX', 'EX', 86400) then return {} end
   local function parse(raw)
     local ok, item = pcall(cjson.decode, raw)
     return ok and type(item) == 'table' and item or nil
