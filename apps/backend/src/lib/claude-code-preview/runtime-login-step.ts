@@ -1,3 +1,5 @@
+import { isEnvelope } from '@/lib/identity/encryption'
+
 import type { RuntimeLoginDoc } from './runtime-login-store'
 
 /** Claude's own authorize page, and nothing a runtime could substitute for it. */
@@ -146,10 +148,15 @@ const LOOPBACK_ADDRESS = /^http:\/\/(?:127\.0\.0\.1|localhost):\d{1,5}\/\S*$/u
 const ANTIGRAVITY_CALLBACK =
   /^https:\/\/antigravity\.google\/oauth-callback\?[\w.~%&=/+:-]{1,4054}$/u
 
-/** Whether `answer` is what the sign-in is waiting for; the runtime checks it again. */
+/**
+ * Whether `answer` is what the sign-in is waiting for; the runtime checks it again. One sealed for
+ * the computer (nuphos/nuphos#7150) is read and checked only there.
+ */
 export function acceptsAnswer(doc: RuntimeLoginDoc, answer: string): boolean {
   const { step } = doc
+  const sealed: boolean = isEnvelope(answer)
 
+  if (sealed) return true
   if (!step)
     return (
       AUTHORIZATION_CODE.test(answer) ||

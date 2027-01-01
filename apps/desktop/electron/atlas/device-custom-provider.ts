@@ -1,3 +1,5 @@
+import { sealSettings } from '../vault/conversation.ts'
+
 import { call } from './client.ts'
 
 import type {
@@ -34,8 +36,11 @@ export async function setDeviceCustomProvider(
   agent: string,
   value: CustomProviderInput | null,
 ): Promise<void> {
-  if (value) await call('PUT', route(deviceId, agent), { ...value, teamId }, once)
-  else
+  if (value) {
+    const sealed = await sealSettings(teamId, deviceId, 'setCustomProvider', agent, value)
+
+    await call('PUT', route(deviceId, agent), { ...sealed, teamId }, once)
+  } else
     await call(
       'DELETE',
       `${route(deviceId, agent)}?teamId=${encodeURIComponent(teamId)}`,
@@ -44,11 +49,13 @@ export async function setDeviceCustomProvider(
     )
 }
 
-export function checkDeviceCustomProvider(
+export async function checkDeviceCustomProvider(
   deviceId: string,
   teamId: string,
   agent: string,
   value: CustomProviderInput,
 ): Promise<CustomProviderCheck> {
-  return call('POST', `${route(deviceId, agent)}/check`, { ...value, teamId }, once)
+  const sealed = await sealSettings(teamId, deviceId, 'checkCustomProvider', agent, value)
+
+  return call('POST', `${route(deviceId, agent)}/check`, { ...sealed, teamId }, once)
 }

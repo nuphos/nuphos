@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { applyDesignOps, diffDesignOps, mergeDesign } from './designOps.ts'
+import { applyDesignOps, diffDesignOps, mergeDesign, rebaser } from './designOps.ts'
 
 import type { Design, DesignFrame, DesignNote, DesignPage } from './schema.ts'
 
@@ -106,4 +106,17 @@ test('a local edit on a page the remote removed is skipped', () => {
     mergeDesign(base, local, remote).pages.map((p) => p.id),
     ['p1'],
   )
+})
+
+test('an undo step costs only what someone else changed', () => {
+  const from = design([page('p', [frame('a'), note('n')])])
+  const step = [page('p', [frame('a', 5), note('n')])]
+
+  assert.equal(rebaser(from, structuredClone(from))(step), step)
+
+  const to = design([page('p', [{ ...frame('a'), title: 'theirs' }, note('n')])])
+  const [rebased] = rebaser(from, to)(step)
+
+  assert.deepEqual(rebased?.objects[0], { ...frame('a', 5), title: 'theirs' })
+  assert.equal(rebased?.objects[1], step[0]?.objects[1])
 })

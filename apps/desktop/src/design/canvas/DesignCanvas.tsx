@@ -90,6 +90,7 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
     onRenameRef,
     shownName,
     busyRef,
+    onRemote: history.rebase,
   })
   // Every canvas edit goes through here, and the backend refuses a Viewer's.
   const patchPage = useCallback(
@@ -101,7 +102,6 @@ function Canvas({ teamId, initial, onRename, shownName, onOpenAgentChat }: Props
   )
   const graph = useCanvasGraph({ page, patchPage, history, busyRef, canEdit })
   const pages = useCanvasPages({ design, setDesign, history, pageId, setPageId })
-
   const { record } = history
   const updateObject = useCallback<DesignCanvasActions['updateObject']>(
     (id, patch, options) => {

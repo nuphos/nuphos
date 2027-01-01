@@ -2,6 +2,8 @@ import { tool } from 'ai'
 import { z } from 'zod'
 
 import { artifactBoardId } from '@/lib/agent/board-artifact-source'
+import { titleOf } from '@/lib/agent/title-schema'
+import { titleRefused } from '@/lib/team-encryption'
 
 import { labelField } from './labeling'
 
@@ -58,7 +60,7 @@ export function createArtifactTool(
           'Short kebab-case id, e.g. "q3-cost-report". Reuse it to publish a new version of an ' +
             'artifact shown earlier in this conversation; use a new id for a different artifact.',
         ),
-      title: z.string().trim().min(1).max(120).describe('Title shown on the card and the panel.'),
+      title: titleOf(120).describe('Title shown on the card and the panel.'),
       kind: z
         .enum(ARTIFACT_KINDS)
         .describe(
@@ -79,6 +81,9 @@ export function createArtifactTool(
     // The card is drawn from the call's input. Echoing the content back would
     // spend the model's context on a copy it already wrote.
     execute: async ({ artifactId, title, kind, content }) => {
+      const refused = scope && (await titleRefused(scope.teamId, title))
+
+      if (refused) throw new Error(refused)
       const receipt = {
         artifactId,
         title,

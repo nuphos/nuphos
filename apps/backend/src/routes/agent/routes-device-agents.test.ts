@@ -70,6 +70,7 @@ function app(overrides: Partial<DeviceAgentRouteDeps> = {}) {
     settle: async (userId, deviceId) => {
       calls.push({ settle: [userId, deviceId] })
     },
+    assertSealed: () => Promise.resolve(),
     ...overrides,
   }
   const server = new Hono<{ Variables: AuthVariables }>()

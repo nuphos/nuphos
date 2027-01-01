@@ -6,16 +6,17 @@ import { agentConversations } from '@/lib/agent/db/shared'
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { eraseTransfers } from '@/lib/file-transfer/erase'
-import { capabilities, isEnvelope } from '@/lib/identity/encryption'
+import { capabilities, isEnvelope, isSealedTitle } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
 import { FIELD, TOOL, knownSealedParts, readable } from '@/lib/sealed-transcript-parts'
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
 import { telegramBots } from '@/lib/telegram/store'
 import { exclusive } from '@/lib/vault'
-import { lockOf } from '@/lib/vault-team'
 import { backupStatus } from '@/lib/vault-team-recovery'
+import { lockOf, versions } from '@/lib/vault-team-store'
 import { teamByosBindings } from '@/models/team'
 
+import type { LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
 import type { TeamCapabilities } from '@/lib/identity/encryption'
 import type { NuphosTeam } from '@/lib/identity/types'
 
@@ -37,6 +38,12 @@ export async function enableTeamEncryption(teamId: string): Promise<NuphosTeam> 
         409,
         'vault_team_backup_required',
         'Verify a recovery code or approve a second personal device first',
+      )
+    if (!(await versions(teamId)).at(-1)?.link)
+      throw new AppError(
+        409,
+        'vault_team_key_unlinked',
+        'Update Nuphos and make a new version of the team key first',
       )
     const bridges = await connectedBridges(teamId)
 
@@ -98,6 +105,16 @@ export async function encryptedTurn({
 export const updateNuphos = (deviceId: string) =>
   `Device ${deviceId} cannot run this for an end-to-end encrypted team: update Nuphos on it.`
 
+/** An older Nuphos reads a sealed setting as an empty one; a computer that is away says nothing. */
+export function assertOpensSettings(status?: LocalRuntimeStatus) {
+  if (status && !status.sealedSettings)
+    throw new AppError(
+      409,
+      'computer_update_required',
+      'Update Nuphos on that computer first: this team is end-to-end encrypted, and the version there cannot open what you sent.',
+    )
+}
+
 /**
  * In an end-to-end encrypted team an agent's messaging tools take only what its computer sealed
  * (nuphos/nuphos#7259), so a computer that cannot seal fails closed instead of leaking it. A
@@ -113,6 +130,10 @@ export async function plaintextRefused(
 
   return 'This team is end-to-end encrypted, so this tool takes only text sealed on the agent’s computer. What was sent was not sealed.'
 }
+
+/** The same for a title, which is sealed under its own name. */
+export const titleRefused = async (teamId: string, title: string) =>
+  isSealedTitle(title) ? undefined : plaintextRefused(teamId, title)
 
 /** Part types that carry no words, or whose words the server wrote. */
 const WORDLESS = /^(step-start|memory-provenance)$/

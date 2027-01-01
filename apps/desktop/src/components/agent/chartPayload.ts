@@ -58,18 +58,22 @@ function isValidPayload(input: unknown): input is ChartPayload {
   })
 }
 
-export function tryParseChartPayload(value: unknown): ChartPayload | null {
-  if (isValidPayload(value)) return value
-  // Fallback for stringified payloads from tool output streaming.
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value)
-
-      if (isValidPayload(parsed)) return parsed
-    } catch {
-      // fall through
-    }
+/** A stringified payload comes from tool output streaming. */
+function parsed(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  try {
+    return JSON.parse(value)
+  } catch {
+    return null
   }
+}
 
-  return null
+export function tryParseChartPayload(value: unknown): ChartPayload | null {
+  const chart = parsed(value)
+
+  if (isValidPayload(chart)) return chart
+  // An end-to-end encrypted team's call holds its rows as one text.
+  const whole = { ...(chart as object | null), data: parsed((chart as ChartPayload | null)?.data) }
+
+  return isValidPayload(whole) ? whole : null
 }

@@ -127,9 +127,7 @@ export function ChartToolPart({
 }) {
   // The chat collects each chart as an artifact, so it opens in the artifact's dock tab.
   const call = useArtifactCall(part.toolCallId)
-  // The tool's execute() echoes the validated input, so either side carries the
-  // payload. Prefer output (post-validation) but fall back to input so a chart
-  // can render mid-stream before the tool result lands.
+  // The chart is drawn from the call; one made before 2027 also has it as its output.
   const payload = tryParseChartPayload(part.output) ?? tryParseChartPayload(part.input)
   const label = getToolLabel(part)
   const errored = part.state === 'output-error'

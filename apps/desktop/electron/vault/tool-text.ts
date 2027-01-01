@@ -7,6 +7,7 @@ import { delegationThreadId } from '../../../backend/src/lib/agent/delegation-id
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { NAME, sealField, sealName } from './envelope.ts'
+import { record } from './turn-seal.ts'
 
 import type { Fields } from './turn-seal.ts'
 import type { Bound } from './turns.ts'
@@ -30,6 +31,8 @@ const TEXT = new Map<string, Record<string, At>>([
   ['create_bot', { name: named }],
   ['channel_create', { name: named }],
   ['todos', { title: (_, turn) => turn.conversationId }],
+  ['render_chart', { title: named }],
+  ['render_artifact', { title: named }],
 ])
 /** The key a tool's retry repeats, which the backend compares with the text it came with. */
 const RETRY = new Map([
@@ -50,6 +53,54 @@ const delegated = ({ modelReason: _reason, requestId, ...args }: Fields): Fields
   ...args,
   requestId: typeof requestId === 'string' && requestId.trim() ? requestId.trim() : randomUUID(),
 })
+
+/** As long as `value`, which the backend checks, and says nothing else of it. */
+const blanked = (value: unknown) =>
+  typeof value === 'string' ? '-'.repeat(value.length) : value === undefined ? undefined : null
+const list = (value: unknown, one: (item: Fields) => unknown) =>
+  Array.isArray(value) ? value.map((item) => one(record(item) ?? {})) : undefined
+
+/**
+ * The apps draw a chart from the agent's own call, so the backend only has its shape to check:
+ * its columns are numbered, its numbers are 0 and its words are blanked.
+ */
+function chart({ label, type, title, description, xKey, series, data }: Fields): Fields {
+  const columns = new Map<unknown, string>()
+  const column = (name: unknown) => {
+    if (typeof name !== 'string' || !name) return blanked(name)
+    if (!columns.has(name)) columns.set(name, `column ${columns.size + 1}`)
+
+    return columns.get(name)
+  }
+  const cell = (value: unknown) =>
+    typeof value === 'number' ? 0 : value === null ? null : (blanked(value) ?? false)
+
+  return {
+    label,
+    type,
+    title,
+    description: blanked(description),
+    xKey: column(xKey),
+    series: list(series, ({ key, label: name }) => ({ key: column(key), label: blanked(name) })),
+    data: list(data, (row) =>
+      Object.fromEntries(Object.entries(row).map(([name, one]) => [column(name), cell(one)])),
+    ),
+  }
+}
+/** The apps show an artifact from the agent's own call too. */
+const artifact = ({ label, artifactId, title, kind, content }: Fields): Fields => ({
+  label,
+  artifactId,
+  title,
+  kind,
+  content: blanked(content),
+})
+/** The calls that leave as something other than the agent wrote, before their texts are sealed. */
+const SENT = new Map<string, (args: Fields) => Fields>([
+  ['create_thread', delegated],
+  ['render_chart', chart],
+  ['render_artifact', artifact],
+])
 
 /** `text` without its keys, sealed for `recordId`. */
 function sealedText(
@@ -87,7 +138,7 @@ export function textSealed(
   const texts = TEXT.get(name)
 
   if (!texts) return {}
-  const said = name === 'create_thread' ? delegated(args) : args
+  const said = SENT.get(name)?.(args) ?? args
   const words: Fields = {}
 
   for (const [field, at] of Object.entries(texts)) {

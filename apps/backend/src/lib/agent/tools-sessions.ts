@@ -18,6 +18,7 @@ import { createBotTool } from './tools-create-bot'
 import { renameConversationTool } from './tools-rename'
 import { conversationSummary } from './tools-session-summary'
 import { withLabel } from './tools-skilled/labeling'
+import { fenceUntrusted } from './untrusted-content'
 
 const LIST_DESCRIPTION =
   'List the most recent conversations in this workspace (newest first), optionally filtered by a substring of their title or first message. ' +
@@ -143,6 +144,7 @@ export function createSessionTools(
               }),
             ]
           : page.lines
+        const { instructions, kind } = page.conversation
 
         return {
           session_id: page.conversation.sessionId,
@@ -150,9 +152,11 @@ export function createSessionTools(
           created_at: page.conversation.createdAt.toISOString(),
           message_count: page.conversation.messageCount,
           ...(session_id === conversationId ? { is_current_conversation: true } : {}),
-          ...(page.conversation.instructions
-            ? { instructions: page.conversation.instructions }
+          // A chat's is shared with its members: returned as channel_read returns it.
+          ...(instructions && kind === 'channel'
+            ? { sharedInstructions: fenceUntrusted('channel-setup', instructions, '') }
             : {}),
+          ...(instructions && kind !== 'channel' ? { instructions } : {}),
           turn_diagnostics: page.turnDiagnostics,
           ...(live
             ? {

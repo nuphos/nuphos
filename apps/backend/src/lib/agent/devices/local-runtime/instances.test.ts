@@ -287,7 +287,7 @@ test('a Custom ACP reaches the host whole, and a refusal logs nothing of it', as
 
   try {
     await setLocalCustomAgent(target, agent, { deps })
-    expect(requests).toEqual([{ method: 'setCustomAgent', agent }])
+    expect(requests).toEqual([{ method: 'setCustomAgent', teamId: target.teamId, agent }])
     refuse = true
     await expect(setLocalCustomAgent(target, agent, { deps })).rejects.toMatchObject({
       code: 'agent_instance_failed',
@@ -429,9 +429,9 @@ test('a custom provider is read, saved and tested on the computer, which never a
   expect(await checkLocalCustomProvider(target, agent, value, { deps })).toEqual(check)
   expect(requests).toEqual([
     { method: 'customProvider', ...agent },
-    { method: 'setCustomProvider', ...agent, value },
-    { method: 'setCustomProvider', provider: 'codex', value: null },
-    { method: 'checkCustomProvider', ...agent, value },
+    { method: 'setCustomProvider', ...agent, teamId: target.teamId, value },
+    { method: 'setCustomProvider', provider: 'codex', teamId: target.teamId, value: null },
+    { method: 'checkCustomProvider', ...agent, teamId: target.teamId, value },
   ])
 
   const none = await answering(() => ({ ok: true, customProvider: null }))

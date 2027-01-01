@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 
+import { rebaser } from '../designOps'
+
 import type { Design, DesignPage } from '../schema'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 
@@ -34,6 +36,15 @@ export function useDesignHistory(
 
   const record = useCallback(() => push(designRef.current.pages), [designRef, push])
 
+  // Someone else's change reached the canvas. Every step gets it too, so undo
+  // and redo take back only what was done here.
+  const rebase = useCallback((from: Design, to: Design) => {
+    const onto = rebaser(from, to)
+
+    pastRef.current = pastRef.current.map(onto)
+    futureRef.current = futureRef.current.map(onto)
+  }, [])
+
   // The history outlives a downgrade to Viewer, and ⌘Z still reaches these two.
   const undo = useCallback(() => {
     const prev = pastRef.current.at(-1)
@@ -55,5 +66,8 @@ export function useDesignHistory(
     sync()
   }, [canEdit, designRef, setDesign, sync])
 
-  return useMemo(() => ({ ...depth, record, undo, redo }), [depth, record, undo, redo])
+  return useMemo(
+    () => ({ ...depth, record, rebase, undo, redo }),
+    [depth, record, rebase, undo, redo],
+  )
 }

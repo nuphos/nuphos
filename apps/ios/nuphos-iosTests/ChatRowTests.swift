@@ -467,6 +467,20 @@ enum ChatRowTests {
         #expect(ChatRow.rows(for: session, presence: presence).contains(why))
     }
 
+    /// An end-to-end encrypted team's call holds a chart's rows as one text.
+    @Test static func aChartDrawsWithItsRowsAsOneText() {
+        func card(_ data: JSONValue) -> ToolCard? {
+            var call = ChatPart.ToolPart(toolCallId: "c", toolName: "render_chart", isDynamic: true, state: .outputAvailable)
+            call.input = .object(["type": .string("bar"), "title": .string("Trip"), "xKey": .string("item"), "data": data,
+                                  "series": .array([.object(["key": .string("eur")])])])
+            return ToolCard(call)
+        }
+        let text = #"[{"item":"Hotel","eur":240}]"#
+
+        #expect(card(.string(text)) != nil)
+        #expect(card(.string(text)) == JSONValue.parse(text).flatMap(card))
+    }
+
     @MainActor private static func keepsAnIntegrationQuestionAsItsOwnRow() {
         var ask = ChatPart.ToolPart(toolCallId: "ask", toolName: "Request user decision", isDynamic: true, state: .outputAvailable)
         ask.input = .object(["category": .string("integration"), "providers": .array([.string("trello")]), "question": .string("Connect Trello?")])

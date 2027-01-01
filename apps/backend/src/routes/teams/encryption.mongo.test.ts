@@ -91,6 +91,8 @@ async function device() {
 }
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () => {
+  let first = ''
+
   beforeAll(async () => {
     await connectDb()
     offered(true)
@@ -107,7 +109,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
       createdAt: now,
       updatedAt: now,
     } as never)
-    const first = await device()
+    first = await device()
 
     await rotateTeamKey(TEAM.toHexString(), ADMIN.toHexString(), true, 1, [
       { recipientId: first, wrapped: 'a1' },
@@ -136,6 +138,21 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     await approveTeamRecipient(TEAM.toHexString(), ADMIN.toHexString(), second, [
       { version: 1, wrapped: 'a2' },
     ])
+    // A version an older app made has no link, so one has to be made that does.
+    const unlinked = await enable(ADMIN)
+
+    expect(unlinked.status).toBe(409)
+    expect(((await unlinked.json()) as { error: { code: string } }).error.code).toBe(
+      'vault_team_key_unlinked',
+    )
+    await rotateTeamKey(
+      TEAM.toHexString(),
+      ADMIN.toHexString(),
+      true,
+      2,
+      [first, second].map((recipientId) => ({ recipientId, wrapped: 'b', holder: 'h' })),
+      { link: 'l' },
+    )
     // A chat bridge posts plaintext to a third party: it is disconnected first.
     const bot = await telegramBots().insertOne({ teamId: TEAM.toHexString() } as never)
     const bridged = await enable(ADMIN)

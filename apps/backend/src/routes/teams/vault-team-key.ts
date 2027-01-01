@@ -2,8 +2,6 @@ import { z } from 'zod'
 
 import { zv } from '@/lib/validate'
 import {
-  MAX_TEAM_KEY_VERSIONS,
-  MAX_TEAM_RECIPIENTS,
   approveTeamRecipient,
   getTeamKey,
   removeTeamRecipient,
@@ -17,6 +15,7 @@ import {
   setTeamRecovery,
   verifyTeamRecovery,
 } from '@/lib/vault-team-recovery'
+import { MAX_TEAM_KEY_VERSIONS, MAX_TEAM_RECIPIENTS } from '@/lib/vault-team-store'
 import { requireTeamRole } from '@/middleware/auth'
 import { createRouter } from '@/routes/registry/router'
 
@@ -31,6 +30,9 @@ const bytes = (n: number) =>
 // The X25519 and Ed25519 public keys a device derives from the recovery code, and a signature.
 const publicKey = bytes(32)
 const signature = bytes(64)
+// What a device makes with the team key for others to check (#7143). Older apps send none.
+const proof = bytes(32)
+const proofs = z.object({ holder: proof, confirm: proof }).optional()
 const version = z.number().int().min(1).max(MAX_TEAM_KEY_VERSIONS)
 const everyVersion = z.array(z.object({ version, wrapped })).min(1).max(MAX_TEAM_KEY_VERSIONS)
 
@@ -53,7 +55,7 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
   router.handle(
     'teams.vault.teamKey.recovery.put',
     requireTeamRole('ADMINISTRATOR'),
-    zv('json', z.object({ publicKey, signingKey: publicKey, wraps: everyVersion })),
+    zv('json', z.object({ publicKey, signingKey: publicKey, wraps: everyVersion, proofs })),
     async (c) => {
       const body = c.req.valid('json')
 
@@ -63,6 +65,7 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
         body.publicKey,
         body.signingKey,
         body.wraps,
+        body.proofs,
       )
 
       return c.json({ recovery: await getTeamRecovery(c.get('teamId')) })
@@ -100,17 +103,24 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
     'teams.vault.teamKey.recipients.approve.create',
     requireTeamRole('ADMINISTRATOR'),
     // `recoverySignature`: an administrator with no device left approves their own new one.
-    zv('json', z.object({ wraps: everyVersion, recoverySignature: signature.optional() })),
+    zv('json', z.object({ wraps: everyVersion, recoverySignature: signature.optional(), proofs })),
     async (c) => {
-      const { wraps, recoverySignature } = c.req.valid('json')
+      const { wraps, recoverySignature, proofs } = c.req.valid('json')
       const [teamId, userId] = [c.get('teamId'), c.get('userId')]
-      const proof =
+      const withCode =
         recoverySignature === undefined
           ? undefined
           : approvedWithCode(teamId, userId, recoverySignature)
 
       return c.json({
-        recipient: await approveTeamRecipient(teamId, userId, c.req.param('id'), wraps, proof),
+        recipient: await approveTeamRecipient(
+          teamId,
+          userId,
+          c.req.param('id'),
+          wraps,
+          withCode,
+          proofs,
+        ),
       })
     },
   )
@@ -130,16 +140,22 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
     'teams.vault.teamKey.versions.create',
     zv(
       'json',
-      z.object({
-        version,
-        wraps: z
-          .array(z.object({ recipientId: z.string().uuid(), wrapped }))
-          .min(1)
-          .max(MAX_TEAM_RECIPIENTS),
-      }),
+      z
+        .object({
+          version,
+          wraps: z
+            .array(z.object({ recipientId: z.string().uuid(), wrapped, holder: proof.optional() }))
+            .min(1)
+            .max(MAX_TEAM_RECIPIENTS),
+          link: proof.optional(),
+          waiting: z.array(z.string().uuid()).max(MAX_TEAM_RECIPIENTS).optional(),
+        })
+        .refine((v) => v.wraps.every((w) => Boolean(w.holder) === Boolean(v.link)), {
+          message: 'Send a link together with a holder value for each recipient',
+        }),
     ),
     async (c) => {
-      const { version: next, wraps } = c.req.valid('json')
+      const { version: next, wraps, link, waiting } = c.req.valid('json')
 
       return c.json(
         await rotateTeamKey(
@@ -148,6 +164,7 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
           c.get('teamRole') === 'ADMINISTRATOR',
           next,
           wraps,
+          { link, waiting },
         ),
         201,
       )

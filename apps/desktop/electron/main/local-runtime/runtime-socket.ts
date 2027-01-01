@@ -31,7 +31,7 @@ export function runtimeSockets(
         'acp.v1',
       ])
 
-      return sealing(socket, teamId)
+      return sealing(socket, teamId, instanceId ?? provider)
     },
   }
 }

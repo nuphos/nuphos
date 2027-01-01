@@ -125,10 +125,10 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
     [patchPage],
   )
 
-  // A held arrow key is one move: its first keydown records the undo step and
-  // settles which objects a section carries.
+  // A held arrow key is one move: its first keydown records the undo step.
+  // What a section carries is settled per set of moved items, not per repeat.
   const keyRepeatRef = useRef(false)
-  const keyCarriedRef = useRef<ReadonlySet<string>>(new Set())
+  const keyCarriedRef = useRef({ moved: '', ids: new Set<string>() })
   const onKeyDownCapture = useCallback((e: { repeat: boolean }) => {
     keyRepeatRef.current = e.repeat
   }, [])
@@ -144,14 +144,17 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
 
       if (moved.length) {
         const posById = new Map(moved.map((c) => [c.id, c.position!]))
+        const ids = new Set(posById.keys())
+        const key = [...ids].join()
 
-        if (!keyRepeatRef.current) {
-          const ids = new Set(posById.keys())
+        if (!keyRepeatRef.current) record()
+        // A click while the key is held changes what the repeats move.
+        if (!keyRepeatRef.current || key !== keyCarriedRef.current.moved) {
+          const inside = page ? contentsOf(page, ids, ids) : []
 
-          record()
-          keyCarriedRef.current = new Set(page ? contentsOf(page, ids, ids).map((o) => o.id) : [])
+          keyCarriedRef.current = { moved: key, ids: new Set(inside.map((o) => o.id)) }
         }
-        placeNodes(posById, keyCarriedRef.current)
+        placeNodes(posById, keyCarriedRef.current.ids)
       }
       const removed = changes.getByType('remove').map((c) => c.id)
 
@@ -227,10 +230,11 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
       setDragging(true)
 
       sectionDrag.current = null
-      if (!page?.objects.some((o) => o.id === node.id && o.type === 'section')) return
+      if (!page) return
+      const ids = new Set(dragged.map((n) => n.id))
       const members = new Map<string, { x: number; y: number }>()
 
-      for (const o of contentsOf(page, new Set([node.id]), new Set(dragged.map((n) => n.id)))) {
+      for (const o of contentsOf(page, ids, ids)) {
         const b = boxOf(o)
 
         members.set(o.id, { x: b.x, y: b.y })
