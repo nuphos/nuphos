@@ -20,7 +20,7 @@ enum TeamKeyVault {
 
     private static func open(token: String, teamId: String, userId: String) async -> TeamKeys.Held {
         guard let status = try? await TeamKeyAPI.status(token: token, teamId: teamId) else { return .init(missing: .failed) }
-        return await status.hold(teamId: teamId, deviceId: VaultDeviceKey.meta(for: userId)?.deviceId) {
+        return await status.hold(teamId: teamId, deviceId: VaultDeviceKey.meta(for: userId)?.deviceId, memory: .device(userId)) {
             try VaultDeviceKey.load(for: userId, reason: String(localized: "Unlock your Vault to open this team’s end-to-end encrypted messages."))
         }
     }
@@ -58,16 +58,20 @@ enum TeamKeyVault {
 extension TeamKeyAPI.Status {
     /// The team's keys opened with this device's Vault key; `unlock` asks the person for it.
     func hold(
-        teamId: String, deviceId: String?, unlock: @escaping @Sendable () throws -> Curve25519.KeyAgreement.PrivateKey
+        teamId: String, deviceId: String?, memory: TeamKeyMemory,
+        unlock: @escaping @Sendable () throws -> Curve25519.KeyAgreement.PrivateKey
     ) async -> TeamKeys.Held {
         guard let deviceId, !versions.isEmpty,
               recipients.contains(where: { $0.deviceId == deviceId && $0.state == .approved })
         else { return .init(missing: .noAccess) }
         do {
-            return .init(keys: try open(teamId: teamId, deviceId: deviceId, with: try await Task.detached { try unlock() }.value))
+            let privateKey = try await Task.detached { try unlock() }.value
+            return .init(keys: try open(teamId: teamId, deviceId: deviceId, with: privateKey, memory: memory))
         } catch VaultDeviceKey.Failure.cancelled, VaultDeviceKey.Failure.unhandled(errSecInteractionNotAllowed),
                 VaultDeviceKey.Failure.unhandled(errSecAuthFailed) {
             return .init(missing: .locked)
+        } catch is TeamKey.NotHeld {
+            return .init(missing: .noAccess)
         } catch {
             return .init(missing: .failed)
         }

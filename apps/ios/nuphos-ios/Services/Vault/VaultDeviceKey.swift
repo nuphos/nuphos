@@ -35,6 +35,8 @@ nonisolated enum VaultDeviceKey {
     private static let service = "ai.nuphos.ios.vault"
 
     private static func metaKey(_ userId: String) -> String { "vault-device-\(userId)" }
+    /// Where `TeamKeyMemory` keeps what goes with this key.
+    static func teamsKey(_ userId: String) -> String { "vault-teams-\(userId)" }
 
     private static func query(_ userId: String) -> [String: Any] {
         [
@@ -79,5 +81,6 @@ nonisolated enum VaultDeviceKey {
     static func delete(for userId: String) {
         SecItemDelete(query(userId) as CFDictionary)
         Keychain.delete(metaKey(userId))
+        Keychain.delete(teamsKey(userId))
     }
 }

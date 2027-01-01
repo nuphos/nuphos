@@ -1,9 +1,11 @@
 package ai.nuphos.android.vault
 
+import ai.nuphos.android.R
 import ai.nuphos.android.data.TeamKeyRecipient
 import ai.nuphos.android.data.TeamKeyState
 import ai.nuphos.android.data.VaultApi
 import ai.nuphos.android.data.VaultDevice
+import androidx.annotation.StringRes
 
 /** Where this phone stands with a team's key. */
 enum class TeamKeyAccess {
@@ -13,50 +15,65 @@ enum class TeamKeyAccess {
     NeedsVault,
     CanRequest,
     Waiting,
+    /** No device can take the newest version: an administrator makes the next one on a computer. */
+    NeedsVersion,
+    /** Approved, but it has not opened and checked its copies yet. */
+    Unchecked,
     Holds,
-    /** Approved, but without a copy of every version. */
+    /** Approved, but without a copy of every version that it can check. */
     Incomplete,
 }
 
-fun teamKeyAccess(state: TeamKeyState, devices: List<VaultDevice>, deviceId: String?): TeamKeyAccess {
+/** [remembered] is what this phone keeps of the team's key. */
+fun teamKeyAccess(state: TeamKeyState, devices: List<VaultDevice>, deviceId: String?, remembered: TeamKeyMemory.Team): TeamKeyAccess {
     val mine = state.recipients.firstOrNull { it.deviceId == deviceId }
     return when {
         state.versions.isEmpty() -> TeamKeyAccess.NoTeamKey
         devices.none { it.id == deviceId && it.enrolled } -> TeamKeyAccess.NeedsVault
         mine == null -> TeamKeyAccess.CanRequest
         !mine.approved -> TeamKeyAccess.Waiting
-        state.versions.all { v -> v.wraps.any { it.recipientId == mine.id } } -> TeamKeyAccess.Holds
-        else -> TeamKeyAccess.Incomplete
+        state.link == null -> TeamKeyAccess.NeedsVersion
+        !state.versions.all { v -> v.wraps.any { it.recipientId == mine.id } } -> TeamKeyAccess.Incomplete
+        remembered.accepted != null -> TeamKeyAccess.Holds
+        remembered.secret == null -> TeamKeyAccess.Incomplete
+        else -> TeamKeyAccess.Unchecked
     }
 }
 
-/** The recipient is no longer the one whose fingerprint was compared. */
-class TeamKeyRequestChanged : Exception()
+/** Nothing was approved, and [reason] says why. */
+class TeamKeyRefused(@StringRes val reason: Int) : Exception()
 
 /** This phone's copy of the team key does not open. */
 class TeamKeyUnusable(cause: Exception) : Exception(cause)
 
-/** Every version of the team key, opened on this phone. */
-fun TeamKeyState.open(teamId: String, deviceId: String, privateKey: ByteArray): Map<Int, ByteArray> = try {
-    TeamKey.open(
-        teamId, deviceId,
-        recipients.map { TeamKey.Recipient(it.id, it.deviceId, it.approved) },
-        versions.map { v -> TeamKey.Version(v.version, v.wraps.associate { it.recipientId to it.wrapped }) },
-        privateKey,
-    )
-} catch (e: Exception) { throw TeamKeyUnusable(e) }
+/** Every version of the team key, opened on this phone and checked against what [memory] keeps. */
+fun TeamKeyState.open(teamId: String, deviceId: String, privateKey: ByteArray, memory: TeamKeyMemory): Map<Int, ByteArray> {
+    val keys = try {
+        TeamKey.open(
+            teamId, deviceId,
+            recipients.map { TeamKey.Recipient(it.id, it.deviceId, it.approved) },
+            versions.map { v -> TeamKey.Version(v.version, v.wraps.associate { it.recipientId to it.wrapped }) },
+            privateKey,
+        )
+    } catch (e: Exception) { throw TeamKeyUnusable(e) }
+    memory.accept(keys, teamId, VaultCrypto.publicKeyFromPrivate(privateKey), link, recipients.firstOrNull { it.deviceId == deviceId }?.confirm)
+    return keys
+}
 
-/**
- * Gives [compared] the team key: every version, wrapped for its public key on this phone. The state is read
- * again first, and only the key whose fingerprint the person compared is accepted; one swapped in since is refused.
- */
-suspend fun VaultApi.approveTeamKeyRequest(teamId: String, compared: TeamKeyRecipient, deviceId: String, privateKey: ByteArray) {
+/** Gives [recipient], which shows [code] while it waits, every version of the team key, wrapped for it on this phone. */
+suspend fun VaultApi.approveTeamKeyRequest(
+    teamId: String, recipient: TeamKeyRecipient, code: String, deviceId: String, privateKey: ByteArray, memory: TeamKeyMemory,
+) {
     val state = teamKey(teamId)
-    val target = state.recipients.firstOrNull { it.id == compared.id }
-    if (target == null || target.approved || target.publicKey != compared.publicKey) throw TeamKeyRequestChanged()
-    val keys = state.open(teamId, deviceId, privateKey)
+    val target = state.recipients.firstOrNull { it.id == recipient.id && !it.approved } ?: throw TeamKeyRefused(R.string.team_key_request_changed)
+    val bytes = TeamKey.codeBytes(code) ?: throw TeamKeyRefused(R.string.team_key_code_invalid)
+    val to = VaultCrypto.fromB64(target.publicKey)
+    val secret = TeamKey.secretIn(bytes, to) ?: throw TeamKeyRefused(R.string.team_key_code_other)
+    val keys = state.open(teamId, deviceId, privateKey, memory)
     try {
-        val to = VaultCrypto.fromB64(compared.publicKey)
-        approveTeamKey(teamId, compared.id, keys.mapValues { (version, key) -> TeamKey.wrap(key, teamId, version, to) })
+        approveTeamKey(
+            teamId, target.id, keys.mapValues { (version, key) -> TeamKey.wrap(key, teamId, version, to) },
+            TeamKeyProof.holder(keys, teamId, to), TeamKeyProof.confirm(keys, teamId, to, secret),
+        )
     } finally { keys.values.forEach { it.fill(0) } }
 }

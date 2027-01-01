@@ -1,21 +1,32 @@
-// The backend and other devices for Android's live TeamKeyFixtureDeviceTest, with the Desktop app's vault code.
-// `$E2E_ARTIFACTS/team-key.json` holds the test's arguments. Encryption goes on in this throwaway database only.
-// Create `$E2E_ARTIFACTS/phone-done` when the test ends.
+// The backend and other devices for the phones' live tests, with the Desktop app's vault code.
+// `$E2E_ARTIFACTS/team-key.json` holds their arguments. Write the code the phone shows to
+// `phone-code` there, and create `phone-done` when the test ends.
 import { randomBytes } from 'node:crypto'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { fingerprint, generateDeviceKey } from '../../apps/desktop/electron/vault/crypto.ts'
+import { generateDeviceKey } from '../../apps/desktop/electron/vault/crypto.ts'
 import { openField, sealField } from '../../apps/desktop/electron/vault/envelope.ts'
-import { unwrapTeamKey, wrapTeamKey } from '../../apps/desktop/electron/vault/team-key.ts'
-import { holderOf, linkOf } from '../../apps/desktop/electron/vault/team-proof.ts'
+import {
+  deviceCode,
+  SECRET_BYTES,
+  secretIn,
+  unwrapTeamKey,
+  wrapTeamKey,
+} from '../../apps/desktop/electron/vault/team-key.ts'
+import {
+  confirmOf,
+  confirms,
+  holderOf,
+  linkOf,
+} from '../../apps/desktop/electron/vault/team-proof.ts'
 
 import { documentsWith } from './documents-with.ts'
-import { artifacts, freePorts, NO_REDIS, signInCode, spawn, stopAll, until } from './processes.ts'
+import { artifacts, freePorts, NO_REDIS, spawn, stopAll, until } from './processes.ts'
 import { sealedComputer } from './sealed-computer.ts'
 import { initiateReplicaSet, startMongo } from './stack.ts'
-
-type Json = Record<string, any>
+import { computer, person } from './vault-people.ts'
+import type { Json } from './vault-people.ts'
 
 const POST = 'The studio is booked for Friday.'
 const REPLY = 'Thanks, I will bring the drafts.'
@@ -27,42 +38,6 @@ const [mongoPort, freePort] = await freePorts(2)
 const mongoUri = startMongo(mongoPort!)
 const port = process.env.E2E_BACKEND_PORT ?? String(freePort)
 const apiUrl = `http://127.0.0.1:${port}`
-
-/** A signed-in person, as the calls they make. */
-async function person(name: string) {
-  const email = `${name}-${String(Date.now())}@example.com`
-  let token = ''
-  const call = async (method: string, path: string, body?: object): Promise<Json> => {
-    const response = await fetch(apiUrl + path, {
-      method,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      ...(body && { body: JSON.stringify(body) }),
-    })
-
-    if (!response.ok) throw new Error(`${method} ${path} answered ${String(response.status)}`)
-
-    return response.status === 204 ? {} : ((await response.json()) as Json)
-  }
-
-  await call('POST', '/auth/email/request-code', { email })
-  await until(`${name}'s sign-in code`, async () => signInCode(email))
-  token = (await call('POST', '/auth/email/verify-code', { email, code: signInCode(email) })).token
-  const me = await call('GET', '/auth/me')
-
-  return { email, token, id: String(me.user?.id ?? me.id), call }
-}
-
-/** Their first vault device, which needs nobody's approval, asking for the team key. */
-async function computer(who: Awaited<ReturnType<typeof person>>, name: string, teamKey: string) {
-  const key = generateDeviceKey()
-  const { device } = await who.call('POST', '/vault/devices', {
-    name,
-    publicKey: key.publicKey.toString('base64'),
-  })
-  const { recipient } = await who.call('POST', `${teamKey}/recipients`, { deviceId: device.id })
-
-  return { ...key, recipientId: String(recipient.id) }
-}
 
 let failed = false
 
@@ -90,10 +65,10 @@ try {
     180_000,
   )
 
-  const owner = await person('hiro')
+  const owner = await person(apiUrl, 'hiro')
   const teamId = String((await owner.call('POST', '/teams', { name: 'Acme' })).team.id)
   const joined = async (name: string, role: string) => {
-    const who = await person(name)
+    const who = await person(apiUrl, name)
     const { invitation } = await owner.call('POST', `/teams/${teamId}/invitations`, {
       inviteeEmail: who.email,
       role,
@@ -108,14 +83,16 @@ try {
   const path = `/teams/${teamId}/vault/team-key`
   const studio = await computer(owner, 'Studio Mac', path)
   const made = { version: 1, key: randomBytes(32) }
+  const first = new Map([[made.version, made.key]])
 
-  // As an app before nuphos/nuphos#7143 makes it: the phone's app approves with a fingerprint.
   await owner.call('POST', `${path}/versions`, {
     version: 1,
+    link: linkOf(first, teamId),
     wraps: [
       {
         recipientId: studio.recipientId,
         wrapped: wrapTeamKey(made.key, teamId, 1, studio.publicKey),
+        holder: holderOf(first, teamId, studio.publicKey),
       },
     ],
   })
@@ -132,6 +109,9 @@ try {
   // What only a holder of this very key reads: the phone opens it to show it holds the key.
   const words = 'opened-on-the-phone'
   const at = { teamId, kind: 'message', recordId: 'team-key-check', field: 'text' } as const
+  // The teammate's computer, whose code the phone's person types to approve it.
+  const mateKey = generateDeviceKey()
+  const mateSecret = randomBytes(SECRET_BYTES)
 
   writeFileSync(
     join(artifacts, 'team-key.json'),
@@ -143,6 +123,7 @@ try {
       words,
       chat,
       sealed: sealField(made.key, made.version, at, words),
+      laptopCode: deviceCode(mateKey.publicKey, mateSecret),
     }),
   )
   console.log(`ready: ${join(artifacts, 'team-key.json')}`)
@@ -155,9 +136,15 @@ try {
   const asked = (await recipient(isPhone))!
 
   if (asked.state !== 'pending') throw new Error('The phone was approved before anyone did')
-  console.log(
-    `PASS the phone asks, with fingerprint ${fingerprint(Buffer.from(asked.publicKey, 'base64'))}`,
-  )
+  const shown = join(artifacts, 'phone-code')
+
+  await until(`the code the phone shows (${shown})`, async () => existsSync(shown), 300_000)
+  const code = readFileSync(shown, 'utf8').trim()
+  const to = Buffer.from(asked.publicKey, 'base64')
+  const secret = secretIn(code, to)
+
+  if (!secret) throw new Error(`${code} is not the code of the phone that asked`)
+  console.log(`PASS the phone asks, with its code ${code}`)
   // Time for the phone to show that it waits.
   await new Promise((done) => setTimeout(done, 10_000))
 
@@ -166,30 +153,39 @@ try {
     (w: Json) => w.recipientId === studio.recipientId,
   )
   const key = unwrapTeamKey(own.wrapped, teamId, made.version, studio.privateKey)
-  const to = Buffer.from(asked.publicKey, 'base64')
+  const own1 = new Map([[made.version, key]])
 
   await owner.call('POST', `${path}/recipients/${String(asked.id)}/approve`, {
     wraps: [{ version: made.version, wrapped: wrapTeamKey(key, teamId, made.version, to) }],
+    proofs: {
+      holder: holderOf(own1, teamId, to),
+      confirm: confirmOf(own1, teamId, to, secret),
+    },
   })
   console.log('PASS the administrator’s computer approves the phone')
 
-  const laptop = await computer(mate, 'Kenji’s MacBook Air', path)
+  const laptop = await computer(mate, 'Kenji’s MacBook Air', path, mateKey)
   const wrapped = async () =>
     ((await mate.call('GET', path)).versions as Json[])
       .flatMap((v) => v.wraps as Json[])
       .find((w) => w.recipientId === laptop.recipientId)?.wrapped as string | undefined
 
   if (await wrapped()) throw new Error('The teammate’s computer had the key before its approval')
-  console.log(
-    `PASS the teammate’s computer asks, with fingerprint ${fingerprint(laptop.publicKey)}`,
-  )
+  console.log('PASS the teammate’s computer asks')
   await until('the phone to approve it', wrapped, 300_000)
   const given = unwrapTeamKey((await wrapped())!, teamId, made.version, laptop.privateKey)
 
   if (!given.equals(made.key)) throw new Error('The teammate’s computer opened another key')
-  console.log('PASS the teammate’s computer opens the key the phone gave it')
+  const { link, recipients } = await mate.call('GET', path)
+  const mine = (recipients as Json[]).find((r) => r.id === laptop.recipientId)!
+  const device = { publicKey: laptop.publicKey, secret: mateSecret }
 
-  // Encryption goes on only with a linked version, which the administrator's computer makes.
+  if (!confirms(first, teamId, link, device, mine.confirm)) {
+    throw new Error('The approval does not answer the teammate’s code')
+  }
+  console.log('PASS the teammate’s computer opens the key the phone gave it, for its code')
+
+  // The administrator's computer then makes the next version, which the phone follows by itself.
   const next = { version: 2, key: randomBytes(32) }
   const keys = new Map([made, next].map(({ version: n, key: one }) => [n, one]))
 

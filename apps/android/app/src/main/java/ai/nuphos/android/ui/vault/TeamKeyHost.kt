@@ -26,7 +26,7 @@ fun TeamKeyHost() {
         if (userId != null && token != null) TeamKeys.host = { teamId ->
             val keys = VaultKeys(context, userId)
             try {
-                VaultApi(token).teamKey(teamId).hold(teamId, keys.device()?.deviceId) {
+                VaultApi(token).teamKey(teamId).hold(teamId, keys.device()?.deviceId, keys.teams) {
                     runCatching { keys.privateKey() }.getOrNull() ?: withContext(Dispatchers.Main) {
                         VaultKeys.authenticate(context, unlock)
                     }.let { unlocked -> if (unlocked) keys.privateKey() else null }

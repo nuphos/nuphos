@@ -6,7 +6,9 @@ import XCTest
 final class TeamKeyUITests: XCTestCase {
     private let app = XCUIApplication()
     private let folder = URL.temporaryDirectory.appending(path: "team-key-\(UUID())")
-    private let route = "/teams/64b5f1c2e4b0a1d2c3e4f5a6"
+    private let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
+    private var route: String { "/teams/\(teamId)" }
+    private let teamKey = Data(repeating: 1, count: 32)
     private let me = "507f1f77bcf86cd799439011"
     private var responses: [String: Any] = [:]
     private var fixture: URL { folder.appending(path: "responses.json") }
@@ -25,6 +27,7 @@ final class TeamKeyUITests: XCTestCase {
         reply("GET /vault/items", ["items": []])
         reply("GET /vault/devices", ["devices": []])
         reply("POST \(route)/vault/team-key/recipients", ["ok": true])
+        reply("POST \(route)/vault/team-key/recipients/r-kenji/approve", ["ok": true])
         reply("POST /vault/devices", ["device": device("")])
     }
 
@@ -68,52 +71,81 @@ final class TeamKeyUITests: XCTestCase {
         XCTAssertTrue(add.waitForNonExistence(timeout: 10), "This device was not added: \(app.debugDescription)")
         app.navigationBars.buttons.firstMatch.tap()
 
-        // It asks, and shows the fingerprint of the key it made, whatever key the list has for it.
+        // It asks, and shows a code for the key it made, whatever key the list has for it.
         XCTAssertTrue(app.buttons["Request access"].waitForExistence(timeout: 15))
         snap("3-can-request", style)
         let key = try addedKey()
-        let listed = Curve25519.KeyAgreement.PrivateKey()
+        let listed = Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation
         try state(recipients: [laptop, recipient("this", "iPhone (iOS)", me, listed, "pending")], versions: [version(["laptop"])])
         app.buttons["Request access"].tap()
         see("This device is waiting for the team key.")
-        see(fingerprint(key))
         XCTAssertEqual(try sent("POST \(route)/vault/team-key/recipients")?["deviceId"] as? String, "this")
+        let shown = app.staticTexts["team-key-code"].label
+        let secret = Data(try bytes(ofCode: shown).suffix(5))
+        XCTAssertEqual(shown, code(key, secret))
         snap("4-waiting", style)
 
-        // Holding it, an administrator can approve another device once its fingerprint was compared.
+        // Approved with that code, it checks the key before it says that it holds it.
+        var this = recipient("this", "iPhone (iOS)", me, listed, "approved")
+        this["confirm"] = ["version": 1, "proof": proof("confirm", key + secret)]
+        let wrapped = try wrap(teamKey, to: key)
         let kenji = Curve25519.KeyAgreement.PrivateKey()
-        let holders = [laptop, recipient("this", "iPhone (iOS)", me, listed, "approved")]
-        try state(recipients: holders + [recipient("kenji", "Kenji’s MacBook Air", "kenji", kenji, "pending", computer: true)],
-                  versions: [version(["laptop", "this"])])
+        let asks = recipient("kenji", "Kenji’s MacBook Air", "kenji", kenji, "pending", computer: true)
+        try state(recipients: [laptop, this, asks], versions: [version(["this"], wrapped: wrapped)])
+        see("This device was approved.")
+        let approve = app.buttons["team-key-approve-r-kenji"]
+        XCTAssertFalse(approve.exists, "Approve is offered before the team key was checked")
+        snap("5-unchecked", style)
+        app.buttons["Check the team key"].tap()
         see("This device holds the team key.")
         see(fingerprint(key))
-        let approve = app.buttons["team-key-approve-r-kenji"]
+
+        // Holding it, an administrator can approve another device with the code that device shows.
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
-        snap("5-request", style)
+        snap("6-request", style)
         approve.tap()
-        let confirm = app.buttons["team-key-approve-confirm"]
+        let confirm = app.buttons["team-key-approve-confirm"], field = app.textFields["team-key-approval-code"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["team-key-approval-fingerprint"].label, fingerprint(kenji.publicKey.rawRepresentation))
-        XCTAssertFalse(confirm.isEnabled, "Approve is on before the fingerprints were compared")
-        snap("6-approve", style)
-        let compared = app.switches["team-key-compared"].switches.firstMatch
-        (compared.exists ? compared : app.switches["team-key-compared"]).tap()
-        XCTAssertTrue(confirm.isEnabled)
-        snap("7-approve-compared", style)
-        app.buttons["Cancel"].tap()
+        XCTAssertFalse(confirm.isEnabled, "Approve is on without a code")
+        snap("7-approve", style)
+        field.tap()
+        field.typeText(shown)
+        confirm.tap()
+        see("That is the code of another device. Nothing was approved.")
+        XCTAssertNil(try sent("POST \(route)/vault/team-key/recipients/r-kenji/approve"))
+        snap("8-other-code", style)
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: shown.count))
+        let kenjiKey = kenji.publicKey.rawRepresentation, kenjiSecret = Data([1, 2, 3, 4, 5])
+        field.typeText(code(kenjiKey, kenjiSecret))
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 15))
+        let given = try XCTUnwrap(sent("POST \(route)/vault/team-key/recipients/r-kenji/approve"))
+        XCTAssertEqual(given["proofs"] as? [String: String],
+                       ["holder": proof("holder", kenjiKey), "confirm": proof("confirm", kenjiKey + kenjiSecret)])
+        let copies = try XCTUnwrap(given["wraps"] as? [[String: Any]])
+        XCTAssertEqual(copies.map { $0["version"] as? Int }, [1])
+        XCTAssertEqual(try open(XCTUnwrap(copies[0]["wrapped"] as? String), with: kenji), teamKey)
 
-        try state(recipients: holders, versions: [version(["laptop", "this"])], rotate: true)
+        let holders = [laptop, this]
+        try state(recipients: holders, versions: [version(["this"], wrapped: wrapped)], rotate: true)
         see("The team key needs a new version.")
-        snap("8-rotate", style)
+        see("This device holds the team key.")
+        snap("9-rotate", style)
 
-        try state(recipients: holders, versions: [version(["laptop", "this"]), version(["laptop"], number: 2)])
+        try state(recipients: holders, versions: [version(["this"], wrapped: wrapped), version(["laptop"], number: 2)])
         see("This device was approved but can’t open the team key. Remove it, then request access again.")
-        snap("9-incomplete", style)
+        snap("10-incomplete", style)
+
+        // A key without the values that devices check waits for its next version.
+        try state(recipients: holders, versions: [version(["this"], wrapped: wrapped)], linked: false)
+        see("The team key needs a new version.")
+        XCTAssertFalse(app.staticTexts["This device holds the team key."].exists)
+        snap("11-needs-version", style)
 
         responses["GET \(route)/vault/team-key"] = ["status": 503, "body": ["error": ["message": "Try again in a moment."]]]
         try save()
         XCTAssertTrue(app.buttons["Retry"].waitForExistence(timeout: 15))
-        snap("10-load-failed", style)
+        snap("12-load-failed", style)
     }
 
     // MARK: - The stand-in backend
@@ -122,8 +154,10 @@ final class TeamKeyUITests: XCTestCase {
 
     private func save() throws { try JSONSerialization.data(withJSONObject: responses).write(to: fixture, options: .atomic) }
 
-    private func state(recipients: [[String: Any]], versions: [[String: Any]], rotate: Bool = false) throws {
-        reply("GET \(route)/vault/team-key", ["recipients": recipients, "versions": versions, "rotationRequired": rotate])
+    private func state(recipients: [[String: Any]], versions: [[String: Any]], rotate: Bool = false, linked: Bool = true) throws {
+        let link: Any = linked && !versions.isEmpty ? proof("link", Data()) : NSNull()
+        reply("GET \(route)/vault/team-key",
+              ["recipients": recipients, "versions": versions, "rotationRequired": rotate, "link": link])
         try save()
     }
 
@@ -131,8 +165,8 @@ final class TeamKeyUITests: XCTestCase {
         ["id": "this", "name": "iPhone (iOS)", "publicKey": publicKey, "state": "enrolled", "computer": false]
     }
 
-    private func version(_ held: [String], number: Int = 1) -> [String: Any] {
-        ["version": number, "wraps": held.map { ["recipientId": "r-\($0)", "wrapped": "c2VhbGVk"] }]
+    private func version(_ held: [String], number: Int = 1, wrapped: String = "c2VhbGVk") -> [String: Any] {
+        ["version": number, "wraps": held.map { ["recipientId": "r-\($0)", "wrapped": wrapped] }]
     }
 
     private func recipient(
@@ -156,10 +190,57 @@ final class TeamKeyUITests: XCTestCase {
         try XCTUnwrap(Data(base64Encoded: XCTUnwrap(sent("POST /vault/devices")?["publicKey"] as? String)))
     }
 
-    /// What a computer shows for a key: worked out here, not taken from the app.
+    // MARK: - What the team's other devices work out: made here, not taken from the app
+
+    private static let alphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+    private let suite = HPKE.Ciphersuite(kem: .Curve25519_HKDF_SHA256, kdf: .HKDF_SHA256, aead: .AES_GCM_256)
+    private let info = Data("nuphos-vault/v1 item-key".utf8)
+    private var bound: Data { Data("nuphos-team-key/v1|\(teamId)|1".utf8) }
+
+    /// A value under version 1 of the team key.
+    private func proof(_ label: String, _ data: Data) -> String {
+        let key = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: teamKey), salt: Data(teamId.utf8),
+            info: Data("nuphos-team-key/v1 \(label)".utf8), outputByteCount: 32
+        )
+        return Data(HMAC<SHA256>.authenticationCode(for: Data([0, 0, 0, 1]) + data, using: key)).base64EncodedString()
+    }
+
+    private func wrap(_ key: Data, to publicKey: Data) throws -> String {
+        var sender = try HPKE.Sender(
+            recipientKey: Curve25519.KeyAgreement.PublicKey(rawRepresentation: publicKey), ciphersuite: suite, info: info
+        )
+        let sealed = try sender.seal(key, authenticating: bound)
+        return (sender.encapsulatedKey + sealed).base64EncodedString()
+    }
+
+    private func open(_ wrapped: String, with key: Curve25519.KeyAgreement.PrivateKey) throws -> Data {
+        let bytes = try XCTUnwrap(Data(base64Encoded: wrapped))
+        var recipient = try HPKE.Recipient(privateKey: key, ciphersuite: suite, info: info, encapsulatedKey: bytes.prefix(32))
+        return try recipient.open(bytes.dropFirst(32), authenticating: bound)
+    }
+
+    private func code(_ publicKey: Data, _ secret: Data) -> String {
+        let bits = (Data(SHA256.hash(data: publicKey).prefix(10)) + secret)
+            .map { String(String(Int($0) + 256, radix: 2).dropFirst()) }.joined()
+        return groups(stride(from: 0, to: 120, by: 5).map {
+            Self.alphabet[Int(bits.dropFirst($0).prefix(5), radix: 2) ?? 0]
+        })
+    }
+
+    private func bytes(ofCode code: String) throws -> Data {
+        let bits = try code.filter { $0 != "-" }
+            .map { String(try XCTUnwrap(Self.alphabet.firstIndex(of: $0)) + 32, radix: 2).dropFirst() }.joined()
+        XCTAssertEqual(bits.count, 120, "Not a code: \(code)")
+        return Data(stride(from: 0, to: bits.count, by: 8).compactMap { UInt8(bits.dropFirst($0).prefix(8), radix: 2) })
+    }
+
     private func fingerprint(_ publicKey: Data) -> String {
-        let hex = Array(SHA256.hash(data: publicKey).prefix(10).map { String(format: "%02X", $0) }.joined())
-        return stride(from: 0, to: 20, by: 4).map { String(hex[$0..<$0 + 4]) }.joined(separator: "-")
+        groups(Array(SHA256.hash(data: publicKey).prefix(10).map { String(format: "%02X", $0) }.joined()))
+    }
+
+    private func groups(_ letters: [Character]) -> String {
+        stride(from: 0, to: letters.count, by: 4).map { String(letters[$0..<$0 + 4]) }.joined(separator: "-")
     }
 
     // MARK: - The screen

@@ -1,5 +1,7 @@
 package ai.nuphos.android.vault
 
+import java.security.MessageDigest
+
 /**
  * The team key of an end-to-end encrypted team (nuphos/nuphos#7145), as Desktop
  * (`apps/desktop/electron/vault/team-key.ts`) and the CLI hold it: each version is wrapped per
@@ -27,4 +29,30 @@ object TeamKey {
             v.version to unwrap(requireNotNull(v.wraps[mine.id]) { "version ${v.version} is not wrapped for this device" }, teamId, v.version, privateKey)
         }
     }
+
+    private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    private const val PRINT_BYTES = 10
+
+    /** The bytes of a device's code that only the device knows. */
+    const val SECRET_BYTES = 5
+
+    private fun print(publicKey: ByteArray) = MessageDigest.getInstance("SHA-256").digest(publicKey).copyOf(PRINT_BYTES)
+
+    /** What a waiting device shows: its key's fingerprint, then [secret], in Crockford base32 and groups of four. */
+    fun code(publicKey: ByteArray, secret: ByteArray): String {
+        val bits = (print(publicKey) + secret).joinToString("") { (it.toInt() and 0xff).toString(2).padStart(8, '0') }
+        return bits.chunked(5).map { ALPHABET[it.toInt(2)] }.joinToString("").chunked(4).joinToString("-")
+    }
+
+    /** The bytes of a [typed] code, forgiving case, spaces, dashes and the usual look-alikes; null when it is not one. */
+    fun codeBytes(typed: String): ByteArray? {
+        val values = typed.uppercase(java.util.Locale.ROOT).filterNot { it.isWhitespace() || it == '-' }
+            .map { ALPHABET.indexOf(when (it) { 'O' -> '0'; 'I', 'L' -> '1'; else -> it }) }
+        if (values.size != (PRINT_BYTES + SECRET_BYTES) * 8 / 5 || -1 in values) return null
+        return values.joinToString("") { it.toString(2).padStart(5, '0') }.chunked(8).map { it.toInt(2).toByte() }.toByteArray()
+    }
+
+    /** The secret in the bytes of a code, or null when it is the code of another key. */
+    fun secretIn(code: ByteArray, publicKey: ByteArray): ByteArray? =
+        if (code.copyOf(PRINT_BYTES).contentEquals(print(publicKey))) code.copyOfRange(PRINT_BYTES, code.size) else null
 }

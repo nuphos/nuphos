@@ -48,4 +48,34 @@ nonisolated enum TeamKey {
         }
         return keys
     }
+
+    // MARK: - The code a waiting device shows, in Crockford base32
+
+    private static let alphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+    private static let printBytes = 10
+    /// The bytes of a device's code that only the device knows.
+    static let secretBytes = 5
+
+    /// The key's fingerprint, then the secret, in groups of four.
+    static func code(publicKey: Data, secret: Data) -> String {
+        let bits = (fingerprint(publicKey) + secret).flatMap { byte in (0..<8).map { byte >> (7 - $0) & 1 } }
+        let letters = stride(from: 0, to: bits.count, by: 5).map { alphabet[Int(bits[$0..<$0 + 5].reduce(0) { $0 << 1 | $1 })] }
+        return stride(from: 0, to: letters.count, by: 4).map { String(letters[$0..<$0 + 4]) }.joined(separator: "-")
+    }
+
+    /// The bytes of a typed code, forgiving case, spaces, dashes and the usual look-alikes; nil when it is not one.
+    static func codeBytes(_ typed: String) -> Data? {
+        let alike: [Character: Character] = ["O": "0", "I": "1", "L": "1"]
+        let values = typed.uppercased().filter { !$0.isWhitespace && $0 != "-" }.map { alphabet.firstIndex(of: alike[$0] ?? $0) }
+        guard values.count == (printBytes + secretBytes) * 8 / 5, !values.contains(nil) else { return nil }
+        let bits = values.compactMap(\.self).flatMap { value in (0..<5).map { UInt8(value >> (4 - $0) & 1) } }
+        return Data(stride(from: 0, to: bits.count, by: 8).map { bits[$0..<$0 + 8].reduce(0) { $0 << 1 | $1 } })
+    }
+
+    /// The secret in the bytes of a code, or nil when it is the code of another key.
+    static func secret(in code: Data, for publicKey: Data) -> Data? {
+        code.prefix(printBytes) == fingerprint(publicKey) ? Data(code.suffix(secretBytes)) : nil
+    }
+
+    private static func fingerprint(_ publicKey: Data) -> Data { Data(SHA256.hash(data: publicKey).prefix(printBytes)) }
 }

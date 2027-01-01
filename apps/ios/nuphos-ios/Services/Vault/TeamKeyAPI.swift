@@ -12,6 +12,8 @@ enum TeamKeyAPI {
         let publicKey: String
         let state: State
         let computer: Bool?
+        /// The answer to the code this device showed.
+        let confirm: TeamKeyProof.Confirm?
 
         var fingerprint: String { VaultFormat.fingerprint(Data(base64Encoded: publicKey) ?? Data()) }
     }
@@ -27,10 +29,14 @@ enum TeamKeyAPI {
         let recipients: [Recipient]
         let versions: [Version]
         let rotationRequired: Bool?
+        /// What ties the versions together; nil while the newest has none.
+        let link: String?
 
-        /// Every version of the key, opened with this device's Vault key.
-        func open(teamId: String, deviceId: String, with privateKey: Curve25519.KeyAgreement.PrivateKey) throws -> [Int: Data] {
-            try TeamKey.open(
+        /// Every version of the key, opened with this device's Vault key and checked against what it remembers.
+        func open(
+            teamId: String, deviceId: String, with privateKey: Curve25519.KeyAgreement.PrivateKey, memory: TeamKeyMemory
+        ) throws -> [Int: Data] {
+            let keys = try TeamKey.open(
                 teamId: teamId, deviceId: deviceId,
                 recipients: recipients.map { .init(id: $0.id, deviceId: $0.deviceId, approved: $0.state == .approved) },
                 versions: versions.map { version in
@@ -38,13 +44,31 @@ enum TeamKeyAPI {
                 },
                 with: privateKey
             )
+            try memory.accept(
+                keys, teamId: teamId, publicKey: privateKey.publicKey.rawRepresentation, link: link,
+                confirm: recipients.first { $0.deviceId == deviceId }?.confirm
+            )
+            return keys
         }
     }
 
     private static func path(_ teamId: String) -> String { "teams/\(teamId)/vault/team-key" }
 
     static func status(token: String, teamId: String) async throws -> Status {
-        try await ConnectorsAPI.send("GET", path(teamId), token: token, body: ConnectorsAPI.Empty?.none)
+        struct Reply: Decodable {
+            enum Key: CodingKey { case link }
+            let status: Status
+            let tellsLink: Bool
+            init(from decoder: any Decoder) throws {
+                status = try Status(from: decoder)
+                tellsLink = try decoder.container(keyedBy: Key.self).contains(.link)
+            }
+        }
+        let reply: Reply = try await ConnectorsAPI.send("GET", path(teamId), token: token, body: ConnectorsAPI.Empty?.none)
+        guard reply.tellsLink else {
+            throw VaultStore.Failure(String(localized: "Update the Nuphos server to use the team key on this device."))
+        }
+        return reply.status
     }
 
     static func request(token: String, teamId: String, deviceId: String) async throws {
@@ -53,13 +77,16 @@ enum TeamKeyAPI {
         )
     }
 
+    /// What lets a recipient check its copies, and every holder that it got them.
+    struct Proofs: Encodable { let holder: String; let confirm: String }
+
     /// `wraps` is every version of the key, by number, wrapped for that recipient.
-    static func approve(token: String, teamId: String, recipientId: String, wraps: [Int: String]) async throws {
+    static func approve(token: String, teamId: String, recipientId: String, wraps: [Int: String], proofs: Proofs) async throws {
         struct Wrap: Encodable { let version: Int; let wrapped: String }
-        struct Body: Encodable { let wraps: [Wrap] }
+        struct Body: Encodable { let wraps: [Wrap]; let proofs: Proofs }
         try await ConnectorsAPI.sendIgnoringResponse(
             "POST", "\(path(teamId))/recipients/\(recipientId)/approve", token: token,
-            body: Body(wraps: wraps.sorted { $0.key < $1.key }.map { Wrap(version: $0.key, wrapped: $0.value) })
+            body: Body(wraps: wraps.sorted { $0.key < $1.key }.map { Wrap(version: $0.key, wrapped: $0.value) }, proofs: proofs)
         )
     }
 

@@ -1,16 +1,19 @@
 package ai.nuphos.android.data
 
+import ai.nuphos.android.vault.TeamKeyProof
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -36,6 +39,8 @@ data class VaultItem(val ciphertext: String, val keys: List<VaultKey>, val updat
 data class TeamKeyRecipient(
     val id: String, val userId: String, val deviceId: String, val name: String, val publicKey: String, val state: String,
     val computer: Boolean = false,
+    /** The answer to the code this device showed. */
+    val confirm: TeamKeyProof.Confirm? = null,
 ) {
     val approved get() = state == "approved"
 }
@@ -47,10 +52,15 @@ data class TeamKeyWrap(val recipientId: String, val wrapped: String)
 @Serializable
 data class TeamKeyVersion(val version: Int, val wraps: List<TeamKeyWrap> = emptyList())
 
+/** [link] ties the versions together; null while the newest has none. */
 @Serializable
 data class TeamKeyState(
     val recipients: List<TeamKeyRecipient>, val versions: List<TeamKeyVersion>, val rotationRequired: Boolean = false,
+    val link: String? = null,
 )
+
+/** The server is older than what this phone needs to check a team key. */
+class TeamKeyServerTooOld : Exception()
 
 @Serializable
 private data class Devices(val devices: List<VaultDevice>)
@@ -99,17 +109,25 @@ class VaultApi internal constructor(private val token: String, private val clien
 
     suspend fun delete(name: String) { call<Unit>("DELETE", "vault/items/${segment(name)}") }
 
-    suspend fun teamKey(teamId: String) = call<TeamKeyState>("GET", teamKeyPath(teamId))
+    suspend fun teamKey(teamId: String): TeamKeyState {
+        val reply = call<JsonObject>("GET", teamKeyPath(teamId))
+        if ("link" !in reply) throw TeamKeyServerTooOld()
+        return Http.json.decodeFromJsonElement(reply)
+    }
 
     /** Asks for the team key for [deviceId], one of the user's own enrolled devices. */
     suspend fun requestTeamKey(teamId: String, deviceId: String) {
         call<Unit>("POST", "${teamKeyPath(teamId)}/recipients", buildJsonObject { put("deviceId", deviceId) })
     }
 
-    /** [wraps] is every version of the key, by number, wrapped for that recipient. */
-    suspend fun approveTeamKey(teamId: String, recipientId: String, wraps: Map<Int, String>) {
+    /**
+     * [wraps] is every version of the key, by number, wrapped for that recipient. [confirm] lets it check its
+     * copies, and [holder] every holder that it got them.
+     */
+    suspend fun approveTeamKey(teamId: String, recipientId: String, wraps: Map<Int, String>, holder: String, confirm: String) {
         val body = buildJsonObject {
             putJsonArray("wraps") { wraps.forEach { (version, wrapped) -> add(buildJsonObject { put("version", version); put("wrapped", wrapped) }) } }
+            putJsonObject("proofs") { put("holder", holder); put("confirm", confirm) }
         }
         call<Unit>("POST", "${teamKeyPath(teamId)}/recipients/${segment(recipientId)}/approve", body)
     }
