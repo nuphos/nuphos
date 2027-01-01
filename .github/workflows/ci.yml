@@ -187,13 +187,13 @@ jobs:
           base: ${{ github.event.merge_group.base_ref }}
           filters: |
             # Backend tests import electron main's local runtime, so its typecheck follows it,
-            # and from there the desktop's shared types and one runtime-image script.
+            # and from there the desktop's shared types. They also import the runtime image's scripts.
             backend:
               - 'apps/backend/**'
               - 'apps/desktop/electron/**'
               - 'apps/desktop/src/api/**'
               - 'apps/desktop/src/types/**'
-              - 'apps/runtime/image/antigravity-status.mjs'
+              - 'apps/runtime/image/**'
               - '.bun-version'
               - '.github/workflows/ci.yml'
             # electron main imports these program texts, and what redacts a sealed turn's keys, from
