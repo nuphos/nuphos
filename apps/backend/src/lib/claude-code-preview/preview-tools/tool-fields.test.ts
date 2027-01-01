@@ -52,6 +52,7 @@ const LEFT_OUT = new Set([
   ...['lark_list_destinations', 'lark_post'],
   ...['local_upload', 'local_download'],
   'rename_conversation',
+  'channel_post artifacts',
   'channel_post decision',
   'list_recent_conversations search',
   'local_browser fields',

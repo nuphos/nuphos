@@ -15,7 +15,7 @@ export const post = z
     label,
     channelId,
     text: wordsOf(MAX_BOT_POST_CHARS).describe(
-      'One short message: one idea, no headings or long tables.',
+      `One short message: one idea, no headings or long tables. At most ${MAX_BOT_POST_CHARS.toLocaleString('en-US')} characters.`,
     ),
     files: filesField.optional(),
     artifacts: artifactsField.optional(),
