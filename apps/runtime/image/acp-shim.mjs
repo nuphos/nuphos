@@ -1312,6 +1312,23 @@ export function runShim({
     write(message)
   }
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
+  // A computer's Hermes remembers a failed install of its provider's package until its background
+  // daemon stops. Stopping it kills what its tools left running, so only before a tool has run.
+  let ranTool = false
+  const stoppedFor = new Set()
+  const stopHermesDaemon = () =>
+    new Promise((resolve) => {
+      const executable = agentEnvironment.NUPHOS_AGENT_EXECUTABLE || spec.command[0]
+      const child = spawnAgent([executable, 'gateway', 'stop'], agentEnvironment)
+      const timer = setTimeout(() => child.kill(), 30_000)
+      const done = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      child.once('error', done).once('exit', done)
+      child.stdin.on('error', () => {}).end()
+      child.stdout.resume()
+    })
   const dispatchSteer = (sessionId, turn) => {
     const next = turn.queuedSteers.shift()
     if (!next) return
@@ -1350,6 +1367,8 @@ export function runShim({
       activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
     }
     const kind = message.params?.update?.sessionUpdate
+    // A loading session replays its tool calls; those ran in an earlier daemon.
+    if (kind === 'tool_call' && prompting(sessionId)) ranTool = true
     if (kind === 'usage_update') noteContextSize(sessionId, message.params.update.used)
     if (sessionId && spec.mcpReady && message.method === spec.mcpReady) mcpRelease(sessionId)
     if (sessionId && spec.mcpConnecting && message.method === spec.mcpConnecting) {
@@ -1447,6 +1466,18 @@ export function runShim({
         since: timings.get(promptSession)?.sentAt,
         cancelled: true,
       }).then(() => fromAgent(message))
+    }
+    if (
+      provider === 'hermes' &&
+      runtimeEnv.NUPHOS_AGENT_HOME &&
+      !ranTool &&
+      message.error?.data?.details === 'admitted_turn_failed' &&
+      prompts.has(message.id) &&
+      !stoppedFor.delete(message.id)
+    ) {
+      stoppedFor.add(message.id)
+      // Answered once it has stopped, so the next turn cannot reach the old one.
+      return void stopHermesDaemon().then(() => fromAgent(message))
     }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
