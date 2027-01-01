@@ -138,3 +138,32 @@ test('an arrow-key move is saved and can be undone', async () => {
 
   await close()
 })
+
+test('holding an arrow key is a single undo step', async () => {
+  const { node, press, close } = await open()
+  const fire = (target: EventTarget, type: string, init: object) =>
+    act(async () => {
+      const Event = type.startsWith('key') ? dom.KeyboardEvent : dom.MouseEvent
+
+      target.dispatchEvent(new Event(type, { bubbles: true, view: dom, ...init }) as never)
+    })
+  const right = (repeat: boolean) =>
+    fire(node(), 'keydown', { key: 'ArrowRight', code: 'ArrowRight', repeat })
+  const start = node().style.transform
+
+  await fire(node(), 'mousedown', { clientX: 10, clientY: 10 })
+  await fire(window, 'mousemove', { clientX: 60, clientY: 40 })
+  await fire(window, 'mouseup', { clientX: 60, clientY: 40 })
+  const dragged = node().style.transform
+
+  await fire(node(), 'keydown', { key: 'Enter', code: 'Enter' })
+  await right(false)
+  for (let i = 0; i < 5; i++) await right(true)
+  assert.notEqual(node().style.transform, dragged, 'the held key moved the note')
+  await press('Undo')
+  assert.equal(node().style.transform, dragged, 'undo the hold')
+  await press('Undo')
+  assert.equal(node().style.transform, start, 'undo the drag')
+
+  await close()
+})

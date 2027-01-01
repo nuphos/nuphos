@@ -99,7 +99,6 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
 
   const placeNodes = useCallback(
     (posById: ReadonlyMap<string, XYPosition>) => {
-      record()
       patchPage((p) => ({
         ...p,
         objects: p.objects.map((o) => {
@@ -119,8 +118,14 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
         }),
       }))
     },
-    [record, patchPage],
+    [patchPage],
   )
+
+  // A held arrow key is one undo step: only its first keydown records.
+  const keyRepeatRef = useRef(false)
+  const onKeyDownCapture = useCallback((e: { repeat: boolean }) => {
+    keyRepeatRef.current = e.repeat
+  }, [])
 
   const onNodesChange = useCallback(
     (changes: NodeChangeset<Node>) => {
@@ -131,7 +136,10 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
         ? []
         : changes.getByType('position').filter((c) => c.dragging === false && c.position)
 
-      if (moved.length) placeNodes(new Map(moved.map((c) => [c.id, c.position!])))
+      if (moved.length) {
+        if (!keyRepeatRef.current) record()
+        placeNodes(new Map(moved.map((c) => [c.id, c.position!])))
+      }
       const removed = changes.getByType('remove').map((c) => c.id)
 
       if (removed.length === 0) return
@@ -245,8 +253,9 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
     const posById = new Map(rfNodesRef.current.map((n) => [n.id, n.position]))
 
     // The design is untouched until now, so this records where the drag started.
+    record()
     placeNodes(posById)
-  }, [placeNodes, busyRef])
+  }, [record, placeNodes, busyRef])
 
   return {
     rfNodes,
@@ -263,5 +272,6 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
     onNodeDragStart,
     onNodeDrag,
     onNodeDragStop,
+    onKeyDownCapture,
   }
 }
