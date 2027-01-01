@@ -1,11 +1,15 @@
-import { sealedTool } from '../../vault/tool-streams.ts'
+import { plainTool, sealedTool } from '../../vault/tool-streams.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 import type { RuntimeTaskActivity } from './sleep-prevention.ts'
-import type { LocalRuntimeTunnelStatus, StreamPurpose, TunnelPurpose } from './tunnel-protocol.ts'
+import type {
+  LocalRuntimeTunnelStatus,
+  OpenFrame,
+  StreamPurpose,
+  TunnelPurpose,
+} from './tunnel-protocol.ts'
 import type { DeviceMetrics } from '../../../src/api/device-types.ts'
-import type { SealedFor } from '../../vault/tool-streams.ts'
-import type { Keys } from '../../vault/turns.ts'
+import type { SealedTeams } from '../../vault/sealed-teams.ts'
 
 export type SocketEvent = { data?: unknown; code?: number }
 export type SocketLike = {
@@ -25,9 +29,11 @@ export type TunnelClientDeps = {
     purpose: TunnelPurpose,
     provider: LocalAgentProvider,
     instanceId?: string,
+    /** The team the backend opens it for. */
+    teamId?: string,
   ) => SocketLike | null
-  /** The keys an encrypted team's tool calls open with. */
-  teamKeys?: Keys
+  /** The encrypted teams this computer works for, whose tool calls it opens. */
+  sealedTeams?: SealedTeams
   instances?: (request: unknown) => Promise<unknown>
   connectFile?: (instanceId?: string) => SocketLike | null
   connectAttachments?: (instanceId?: string) => SocketLike | null
@@ -57,10 +63,9 @@ export type TunnelClientDeps = {
 export function connectLocalStream(
   deps: TunnelClientDeps,
   purpose: Exclude<StreamPurpose, 'transport' | 'control' | 'instances'>,
-  instanceId?: string,
-  e2e?: SealedFor,
+  { instanceId, teamId, e2e }: Pick<OpenFrame, 'instanceId' | 'teamId' | 'e2e'>,
 ) {
-  if (e2e && !deps.teamKeys) return undefined
+  if (e2e && !deps.sealedTeams) return undefined
   const connectors = {
     terminal: deps.connectTerminal,
     file: deps.connectFile,
@@ -76,7 +81,11 @@ export function connectLocalStream(
 
   const stream = connectors[purpose]?.(instanceId)
 
-  return stream && e2e && deps.teamKeys ? sealedTool(stream, purpose, e2e, deps.teamKeys) : stream
+  if (!stream) return undefined
+
+  return e2e && deps.sealedTeams
+    ? sealedTool(stream, purpose, e2e, deps.sealedTeams)
+    : plainTool(stream, purpose, teamId, deps.sealedTeams)
 }
 
 /**

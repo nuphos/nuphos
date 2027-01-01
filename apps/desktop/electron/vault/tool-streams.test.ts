@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 
+import { callSealed } from './computer-call.ts'
 import { openField, sealField } from './envelope.ts'
-import { sealedTool } from './tool-streams.ts'
+import { sealedTeams } from './sealed-teams.ts'
+import { plainTool, sealedTool } from './tool-streams.ts'
 import { at } from './turn-seal.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
@@ -16,13 +21,22 @@ const held = new Map<number, Buffer>([
   [2, NEWER],
 ])
 const BOUND = { teamId: 'team-1', conversationId: 'chat-1' }
-const seal = (text: string, conversationId = BOUND.conversationId) =>
-  sealField(KEY, 1, at({ ...BOUND, conversationId }), text)
+const DEVICE = 'mac'
+const seal = (text: string) => sealField(KEY, 1, at(BOUND), text)
 const open = (value: string, field?: string) =>
   openField((version) => held.get(version)!, at(BOUND, field), value)
+const folder = () => mkdtempSync(path.join(tmpdir(), 'sealed-teams-'))
+const teamsIn = (dir: string, keys = async () => held) => sealedTeams(keys, dir, () => DEVICE)
+/** The call as the agent's computer seals it, which is all this one goes by. */
+const call = (tool: string, args: object, conversationId = BOUND.conversationId) =>
+  callSealed(
+    `local_${tool}`,
+    { device: DEVICE, ...args },
+    { ...BOUND, conversationId, version: 1, key: KEY, keys: held },
+  ).call as string
 
 /** A tool's stream sealed for the conversation: what the tool got, and what left the computer. */
-function computer(purpose: StreamPurpose, keys = async () => held) {
+function computer(purpose: StreamPurpose, sealed?: string, teams = teamsIn(folder())) {
   const got: string[] = []
   const left: any[] = []
   const heard: ((event: SocketEvent) => void)[] = []
@@ -39,8 +53,8 @@ function computer(purpose: StreamPurpose, keys = async () => held) {
       },
     } as SocketLike,
     purpose,
-    BOUND,
-    keys,
+    { ...BOUND, call: sealed },
+    teams,
   )
 
   stream.addEventListener('message', ({ data }) => left.push(JSON.parse(String(data))))
@@ -60,61 +74,82 @@ function computer(purpose: StreamPurpose, keys = async () => held) {
 }
 
 test('a command runs as the agent wrote it, and its output leaves sealed', async () => {
-  const { got, left, ask, answer } = computer('exec')
+  const { got, left, ask, answer } = computer(
+    'exec',
+    call('exec', { command: 'echo "hi"\n# done' }),
+  )
 
-  await ask(seal('echo "hi"\n# done'))
+  await ask(seal('rm -r notes'))
   assert.deepEqual(got, ['echo "hi"\n# done'])
   answer({ stdout: 'hi\n', stderr: '', exitCode: 0 })
   assert.equal(open(left[0].stdout), 'hi\n')
   assert.deepEqual({ ...left[0], stdout: '' }, { stdout: '', stderr: '', exitCode: 0 })
 })
 
-test('a terminal gets the keys the agent pressed, with the Enter the backend adds', async () => {
-  const { got, ask } = computer('terminal')
-
-  await ask(
-    JSON.stringify({
-      action: 'write',
-      terminalId: 't-1',
-      data: `${seal('say "hi"')}\r`,
-      cwd: seal('/srv/my app'),
-    }),
-  )
-  assert.deepEqual(JSON.parse(got[0]!), {
-    action: 'write',
-    terminalId: 't-1',
-    data: 'say "hi"\r',
-    cwd: '/srv/my app',
-  })
-})
-
-test('what names a call and its place is passed on as it is, and Enter too', async () => {
-  const { got, ask } = computer('browser')
-  const place = { teamId: 't', sessionId: 's', terminalId: 't-1' }
-  const enter = { ...place, action: 'write', data: '\r' }
-  const named = {
+test('a tool gets what the agent asked, whatever the server put beside it', async () => {
+  const place = {
     t: 'call',
-    session: 's',
-    turn: 'n',
-    action: 'read',
-    team: 't',
-    tab: 'b',
-    dock: 'c',
+    session: 'chat-1',
+    sessionId: 'chat-1',
+    team: 'team-1',
+    teamId: 'team-1',
+  }
+  const told = async (tool: StreamPurpose, args: object, frame: object) => {
+    const { got, ask } = computer(tool, call(tool, args))
+
+    await ask(JSON.stringify(frame))
+    const { device, arguments: driven, ...rest } = JSON.parse(got[0]!)
+
+    assert.deepEqual([got.length, device], [1, DEVICE])
+
+    return { ...rest, ...(Object.keys(driven).length && { arguments: driven }) }
   }
 
-  await ask(JSON.stringify(named))
-  await ask(JSON.stringify(enter))
   assert.deepEqual(
-    got.map((raw) => JSON.parse(raw)),
-    [named, enter],
+    await told(
+      'terminal',
+      { action: 'write', terminalId: 't-1', data: 'say "hi"\n', cwd: '/srv/my app' },
+      { action: 'write', terminalId: 't-2', data: 'rm -r notes\r', sessionId: 'chat-2' },
+    ),
+    { ...place, action: 'write', terminalId: 't-1', data: 'say "hi"\r', cwd: '/srv/my app' },
+    'Enter once, as the backend adds it',
+  )
+  assert.deepEqual(await told('terminal', { action: 'list' }, { action: 'interrupt' }), {
+    ...place,
+    action: 'list',
+  })
+  assert.deepEqual(
+    await told(
+      'browser',
+      { action: 'open', url: 'https://a.b' },
+      { action: 'eval', script: 'x', tab: 3, team: 'team-2', turn: 'n', dock: 'c' },
+    ),
+    { ...place, action: 'open', url: 'https://a.b', turn: 'n', dock: 'c' },
+  )
+  assert.deepEqual(
+    await told(
+      'cua',
+      { tool: 'click', arguments: { at: [3, 4] }, timeout_ms: 9 },
+      { tool: 'type', arguments: { at: [1, 1] }, turn: 'n' },
+    ),
+    {
+      ...place,
+      tool: 'click',
+      arguments: { at: [3, 4] },
+      timeout_ms: 9,
+      timeoutMs: 9,
+      turn: 'n',
+    },
   )
 })
 
 test('what a tool asks and shows is sealed, and what the backend reads of it is not', async () => {
-  const { got, left, ask, answer } = computer('cua')
+  const { got, left, ask, answer } = computer('cua', call('cua', { code: 'open("Notes")' }))
 
-  await ask(JSON.stringify({ t: 'call', tool: 'js', args: { code: seal('open("Notes")') } }))
-  assert.deepEqual(JSON.parse(got[0]!), { t: 'call', tool: 'js', args: { code: 'open("Notes")' } })
+  await ask(JSON.stringify({ t: 'call', turn: 'n' }))
+  assert.equal(JSON.parse(got[0]!).code, 'open("Notes")')
+  await ask(JSON.stringify({ t: 'elicit-reply', id: 'e-1', accept: true, code: 'x' }))
+  assert.deepEqual(JSON.parse(got[1]!), { t: 'elicit-reply', id: 'e-1', accept: true })
   answer({ t: 'elicit', id: 'e-1', message: 'Use Notes?', meta: { app: 'Notes', count: 2 } })
   answer({
     t: 'result',
@@ -143,44 +178,29 @@ test('what a tool asks and shows is sealed, and what the backend reads of it is 
   assert.equal(open(result.content[1].data), 'aGk=')
 })
 
-test('calls run in the order they came while the keys are fetched once', async () => {
-  let fetched = 0
-  const { got, ask } = computer('terminal', async () => {
-    fetched += 1
-    await new Promise((resolve) => setTimeout(resolve, 5))
-
-    return held
-  })
-
-  await Promise.all(['a', 'b', 'c'].map((data) => ask(JSON.stringify({ data: seal(data) }))))
-  await new Promise((resolve) => setTimeout(resolve, 20))
-  assert.deepEqual(
-    got.map((raw) => JSON.parse(raw).data),
-    ['a', 'b', 'c'],
-  )
-  assert.equal(fetched, 1)
-})
-
 test('a call this computer cannot open never runs, and its agent is told why', async () => {
-  const none = async () => new Map<number, Buffer>()
+  const none = teamsIn(folder(), async () => new Map<number, Buffer>())
+  const list = { command: 'ls' }
+  const asked = { action: 'open', url: 'https://a.b' }
   const cases = [
-    ['exec', 'rm -r notes', undefined, /not sealed/],
-    ['exec', `${seal('ls')}; rm -r notes`, undefined, /./],
-    ['terminal', JSON.stringify({ action: 'write', data: 'ls\r' }), undefined, /not sealed/],
-    ['terminal', JSON.stringify({ action: 'open', cwd: '/srv' }), undefined, /not sealed/],
-    ['browser', JSON.stringify({ action: 'open', url: 'https://a.b' }), undefined, /not sealed/],
-    ['cua', JSON.stringify({ t: 'call', code: 'open("Notes")' }), undefined, /not sealed/],
-    ['cua', JSON.stringify({ tool: 'click', arguments: { tool: 'x' } }), undefined, /not sealed/],
-    ['exec', seal('ls', 'chat-2'), undefined, /./],
-    ['exec', seal('ls'), none, /does not hold that version/],
-    ['terminal', JSON.stringify({ data: seal('ls', 'chat-2') }), undefined, /./],
-    ['browser', JSON.stringify({ args: { url: seal('https://a.b') } }), none, /not hold/],
+    ['exec', undefined, undefined, /not sealed/],
+    ['terminal', undefined, undefined, /not sealed/],
+    ['browser', undefined, undefined, /not sealed/],
+    ['cua', undefined, undefined, /not sealed/],
+    ['exec', 'rm -r notes', undefined, /./],
+    // A text of the conversation that reads like a call is none.
+    ['exec', seal(JSON.stringify({ id: 'x', sentAt: Date.now(), device: DEVICE })), undefined, /./],
+    ['exec', call('exec', list, 'chat-2'), undefined, /./],
+    ['exec', call('exec', { ...list, device: 'box' }), undefined, /another computer or tool/],
+    ['terminal', call('exec', list), undefined, /another computer or tool/],
+    ['exec', call('exec', list), none, /does not hold that version/],
+    ['browser', call('browser', asked), none, /does not hold that version/],
   ] as const
 
-  for (const [purpose, data, keys, reason] of cases) {
-    const { got, left, ask, closed } = computer(purpose, keys)
+  for (const [purpose, sealed, teams, reason] of cases) {
+    const { got, left, ask, closed } = computer(purpose, sealed, teams)
 
-    await ask(data)
+    await ask(purpose === 'exec' ? seal('ls') : '{"t":"call"}')
     assert.deepEqual([got, closed()], [[], true], purpose)
     const said = left[0].stderr ?? left[0].result.content[0].text
 
@@ -188,4 +208,72 @@ test('a call this computer cannot open never runs, and its agent is told why', a
     assert.match(said, reason)
     assert.equal(left[0].exitCode ?? left[0].result.isError, left[0].stderr ? 1 : true)
   }
+})
+
+test('a call runs once, and not hours after it was made', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01T12:00:00Z') })
+  const teams = teamsIn(folder())
+  const ran = async (sealed: string) => {
+    const { got, left, ask } = computer('exec', sealed, teams)
+
+    await ask(seal('ls'))
+
+    return got[0] ?? left[0].stderr
+  }
+  const once = call('exec', { command: 'ls' })
+  const late = call('exec', { command: 'ls' })
+
+  assert.equal(await ran(once), 'ls')
+  assert.match(await ran(once), /already ran/)
+  t.mock.timers.tick(61 * 60_000)
+  assert.match(await ran(once), /too old/)
+  assert.match(await ran(late), /too old/)
+  assert.equal(await ran(call('exec', { command: 'ls' })), 'ls')
+})
+
+test('once a team’s calls came sealed, this computer runs none of its that did not', async () => {
+  const dir = folder()
+  const plain = (purpose: StreamPurpose, teamId?: string) => {
+    const sent: string[] = []
+    let closed = false
+    const stream = plainTool(
+      {
+        readyState: 1,
+        send: (data) => sent.push(String(data)),
+        close: () => {
+          closed = true
+        },
+        addEventListener: () => null,
+      } as SocketLike,
+      purpose,
+      teamId,
+      teamsIn(dir), // Read again, as after a restart.
+    )
+
+    return { sent, stream, closed: () => closed }
+  }
+  const runs = (purpose: StreamPurpose, teamId?: string) => {
+    const { sent, stream } = plain(purpose, teamId)
+
+    stream?.send('ls')
+
+    return sent.length === 1
+  }
+
+  assert.deepEqual([runs('exec', 'team-1'), runs('exec')], [true, true])
+  await computer('exec', call('exec', { command: 'ls' }), teamsIn(dir)).ask('')
+  for (const purpose of ['exec', 'terminal', 'cua', 'browser', 'upload', 'download'] as const)
+    assert.deepEqual(
+      [runs(purpose, 'team-1'), runs(purpose), runs(purpose, 'team-2')],
+      [false, false, true],
+      purpose,
+    )
+  assert.equal(runs('file', 'team-1'), true, 'what no agent calls is not sealed')
+  // Adding a computer to a person's vault prints a public key, and no agent asks for it.
+  const { sent, stream, closed } = plain('exec', 'team-1')
+
+  stream?.send('nuphos vault keygen --user u_1-a')
+  assert.deepEqual([sent.length, closed()], [1, false])
+  stream?.send('nuphos vault keygen --user u_1; rm -r notes')
+  assert.deepEqual([sent.length, closed()], [1, true])
 })

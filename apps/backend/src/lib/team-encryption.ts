@@ -73,7 +73,12 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   return capabilities(team?.encryption?.state, team?.memoryOff)
 }
 
-export type EncryptedTurn = { teamId: string; conversationId: string }
+export type EncryptedTurn = {
+  teamId: string
+  conversationId: string
+  /** A computer tool's whole call, as the agent's computer sealed it for the one that runs it. */
+  call?: string
+}
 
 /**
  * How an end-to-end encrypted team's turn names its team and conversation (nuphos/nuphos#7150):
@@ -82,8 +87,11 @@ export type EncryptedTurn = { teamId: string; conversationId: string }
 export async function encryptedTurn({
   teamId,
   conversationId,
+  call,
 }: EncryptedTurn): Promise<EncryptedTurn | undefined> {
-  return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
+  return (await teamCapabilities(teamId)).plaintextTurns
+    ? undefined
+    : { teamId, conversationId, ...(call && { call }) }
 }
 
 /** What an agent is told of a computer whose Nuphos cannot open a sealed call yet. */
