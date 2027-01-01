@@ -93,6 +93,7 @@ export class RuntimeTunnelClient {
         localAttachments: Boolean(this.deps.connectAttachments),
         fileImport: Boolean(this.deps.connectFile),
         sealedTools: Boolean(this.deps.sealedTeams),
+        sealedSettings: Boolean(this.deps.sealedTeams),
         secureFileRead: Boolean(this.deps.connectFile),
         secureFileWrite: Boolean(this.deps.connectAttachments && this.deps.connectFile),
       },

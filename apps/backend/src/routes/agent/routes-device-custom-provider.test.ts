@@ -1,9 +1,11 @@
-import { expect, test } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { AppError } from '@/lib/errors'
+import { useDb } from '@/lib/test/doubles/db'
 import { createRouter } from '@/routes/registry/router'
 
+import { assertSealedSettings } from './device-settings-sealed'
 import { customProviderRoutes } from './routes-device-custom-provider'
 
 import type { HostDevice } from './device-agent-host'
@@ -14,12 +16,21 @@ const added = '11111111-1111-4111-8111-111111111111'
 const target = { userId: 'owner', actorId: 'member', deviceId: 'mac', teamId: team }
 const saved = { baseUrl: 'https://gw.example.com/v1', models: ['glm-4.6'], hasKey: true }
 
+let encryption: { state: string } | undefined
+
+useDb({
+  db: () => ({ collection: () => ({ findOne: () => Promise.resolve({ encryption }) }) }),
+} as never)
+afterEach(() => {
+  encryption = undefined
+})
+
 function app(
   {
     customProviders,
     agentInstances = true,
-    encrypted = false,
-  }: { customProviders?: string[]; agentInstances?: boolean; encrypted?: boolean } = {
+    sealedSettings = true,
+  }: { customProviders?: string[]; agentInstances?: boolean; sealedSettings?: boolean } = {
     customProviders: ['codex'],
   },
 ) {
@@ -34,13 +45,10 @@ function app(
 
       return Promise.resolve({
         target,
-        presence: { status: { agents: {}, agentInstances: true, customProviders } },
+        presence: { status: { agents: {}, agentInstances: true, customProviders, sealedSettings } },
       } as unknown as HostDevice)
     },
-    assertSealed: (_team, settings) =>
-      encrypted && !('sealed' in settings)
-        ? Promise.reject(new AppError(409, 'team_end_to_end_encrypted', 'Update the app'))
-        : Promise.resolve(),
+    assertSealed: assertSealedSettings,
     readCustomProvider: (_target, agent) => {
       log.push(agent)
 
@@ -61,7 +69,7 @@ function app(
 
   server.onError((error, c) =>
     error instanceof AppError
-      ? c.json({ code: error.code }, error.status as 400)
+      ? c.json({ code: error.code, details: error.details }, error.status as 400)
       : c.json({ error: error.message }, 500),
   )
 
@@ -85,6 +93,7 @@ function app(
   }
 }
 
+const sealed = `e2e1.1.${'A'.repeat(80)}`
 const value = { baseUrl: 'https://gw.example.com/v1', models: ['glm-4.6'], apiKey: 'sk-fake' }
 
 test('whoever uses a computer reads, saves, tests and removes an agent’s provider', async () => {
@@ -129,9 +138,10 @@ test('more than one request to the computer holds is refused before it is sent',
 })
 
 test('an encrypted team’s provider reaches the computer only sealed, and only that', async () => {
-  const { log, send } = app({ customProviders: ['codex'], encrypted: true })
+  encryption = { state: 'on' }
+  const { log, send } = app()
   const refused = [409, { code: 'team_end_to_end_encrypted' }]
-  const sent = { teamId: team, sealed: 'e2e1.1.x' }
+  const sent = { teamId: team, sealed }
 
   expect(await send('PUT', added, { teamId: team, ...value })).toEqual(refused)
   expect(await send('POST', 'codex', { teamId: team, ...value }, '/check')).toEqual(refused)
@@ -146,4 +156,33 @@ test('an encrypted team’s provider reaches the computer only sealed, and only 
     [{ provider: 'codex' }, { sealed: sent.sealed }],
   ])
   expect((await send('PUT', added, { ...sent, sealed: 'x'.repeat(16_001) }))[0]).toBe(400)
+})
+
+test('a computer whose Nuphos cannot open sealed settings is named, and sent none', async () => {
+  const { log, send } = app({ customProviders: ['codex'], sealedSettings: false })
+  const refused = [409, { code: 'computer_update_required' }]
+
+  for (const state of ['on', undefined]) {
+    encryption = state ? { state } : undefined
+    expect(await send('PUT', added, { teamId: team, sealed })).toEqual(refused)
+    expect(await send('POST', 'codex', { teamId: team, sealed }, '/check')).toEqual(refused)
+  }
+  expect((await send('PUT', added, { teamId: team, ...value }))[0]).toBe(200)
+  expect(log.slice(4)).toEqual([
+    ['use', team],
+    [target, { instanceId: added }, value],
+  ])
+})
+
+test('settings that lack a field are answered with its name', async () => {
+  const { send } = app()
+
+  expect(await send('PUT', added, { teamId: team, models: [] })).toMatchObject([
+    400,
+    { details: { fieldErrors: { baseUrl: ['Required'] } } },
+  ])
+  expect(await send('PUT', added, { ...value, sealed: 1 })).toMatchObject([
+    400,
+    { details: { fieldErrors: { sealed: [expect.stringContaining('string')] } } },
+  ])
 })

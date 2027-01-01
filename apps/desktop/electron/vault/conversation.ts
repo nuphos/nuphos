@@ -106,11 +106,11 @@ export async function sealTitle(teamId: string | undefined, title: string) {
   return sealing ? sealName(sealing.key, sealing.version, sealing.teamId, title) : title
 }
 
-/** Settings for one of a computer's agents, sealed for that computer if the team encrypts. */
+/** Settings for one of a computer's agents, or its sign-in's answer, sealed if the team encrypts. */
 export async function sealSettings<T extends object>(
   teamId: string,
   deviceId: string,
-  request: 'setCustomProvider' | 'checkCustomProvider' | 'setCustomAgent',
+  request: 'setCustomProvider' | 'checkCustomProvider' | 'setCustomAgent' | 'answerSignIn',
   agent: string,
   value: T,
 ): Promise<T | { sealed: string }> {

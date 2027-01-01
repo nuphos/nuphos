@@ -86,6 +86,14 @@ class TeamTextInterceptorTest {
         assertEquals("the team is asked about once", 1, sent.count { it.first.url.encodedPath == "/api/teams/$team" })
     }
 
+    private val ids = mutableSetOf<String>()
+
+    /** The computer uses a call once and only while it is recent, by its own id and time. */
+    private fun once(call: JsonObject) {
+        assertTrue(ids.add((call["id"] as JsonPrimitive).content))
+        assertTrue(System.currentTimeMillis() - (call["sentAt"] as JsonPrimitive).content.toLong() in 0..60_000)
+    }
+
     @Test fun `settings for a computer leave as one sealed call, for it and that request alone`() {
         val value = """{"baseUrl":"https://gw.example/v1","apiKey":"SECRET"}"""
         for ((method, path, meant) in listOf(
@@ -100,9 +108,23 @@ class TeamTextInterceptorTest {
             assertEquals(path, beside, wire - "sealed")
             val sealed = (wire.getValue("sealed") as JsonPrimitive).content
             val call = Http.json.parseToJsonElement(TeamEnvelope.open({ key }, Place(team, "message", "mac", "call"), sealed)) as JsonObject
+            once(call)
             assertEquals(path, JsonPrimitive("mac"), call["device"])
             assertEquals(path, JsonPrimitive(meant.first), call["tool"])
             assertEquals(path, JsonObject(mapOf("agent" to JsonPrimitive(meant.second), "value" to body)), call["args"])
+        }
+        // What a sign-in is answered with goes the same way, beside which sign-in it answers.
+        for ((runtime, agent) in listOf("local_u_mac" to "claude-code", "local_u_mac_codex" to "codex", "local_u_mac_codex_a-1" to "a-1")) {
+            val path = "$team/agent-runtimes/$runtime/login/code"
+            assertEquals(runtime, 200, call("POST", path, """{"attemptId":"t-1","code":"SECRET"}""", query = "", root = "teams").first)
+            val wire = Http.json.parseToJsonElement(sent.last().second) as JsonObject
+            assertEquals(runtime, mapOf("attemptId" to JsonPrimitive("t-1")), wire - "sealed")
+            val sealed = (wire.getValue("sealed") as JsonPrimitive).content
+            val call = Http.json.parseToJsonElement(TeamEnvelope.open({ key }, Place(team, "message", "mac", "call"), sealed)) as JsonObject
+            once(call)
+            assertEquals(runtime, listOf("mac", "answerSignIn").map(::JsonPrimitive), listOf(call["device"], call["tool"]))
+            val value = JsonObject(mapOf("code" to JsonPrimitive("SECRET")))
+            assertEquals(runtime, JsonObject(mapOf("agent" to JsonPrimitive(agent), "value" to value)), call["args"])
         }
         // Adding a built-in agent says nothing worth sealing.
         call("POST", "devices/mac/agents", """{"teamId":"$team","provider":"codex"}""", query = "")

@@ -215,6 +215,7 @@ test('a call sealed for a conversation reaches its tool only where the team key 
     client.start()
     backend.emit('open')
     assert.equal(frames()[0].status.sealedTools, Boolean(teams))
+    assert.equal(frames()[0].status.sealedSettings, Boolean(teams))
     tell({ t: 'open', s: 's1', purpose: 'exec', e2e: { ...chat, call } })
     if (!teams) {
       assert.equal(frames().at(-1).t, 'close', 'it is refused, not run as it came')

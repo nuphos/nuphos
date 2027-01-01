@@ -9,7 +9,7 @@ import { requireRecentVerification } from '@/lib/identity/step-up'
 import { logEvent } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
-import { assertSealedSettings } from './device-settings-sealed'
+import { assertSealedSettings, sealedOr } from './device-settings-sealed'
 
 import type { HostDevice } from './device-agent-host'
 import type {
@@ -44,7 +44,7 @@ const programSchema = beside
     message: 'The program, arguments and environment are too long.',
   })
 /** In an end-to-end encrypted team the sender's device seals the program for the computer. */
-const customSchema = z.union([beside.extend({ sealed: z.string().max(16_000) }), programSchema])
+const customSchema = sealedOr(beside, programSchema)
 
 export const customAgentDeps = {
   setCustomAgent: setLocalCustomAgent,
@@ -77,7 +77,7 @@ export function customAgentRoute(
     const { target, device, presence } = await deps.hostDevice(c, 'owner', teamId)
     const { userId, deviceId, actorId } = target
 
-    await deps.assertSealed(target.teamId, program)
+    await deps.assertSealed(target.teamId, program, presence.status)
 
     if (!presence.status?.customAgentRemote)
       throw new AppError(

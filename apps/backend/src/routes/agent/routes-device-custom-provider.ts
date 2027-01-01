@@ -9,7 +9,7 @@ import { LOCAL_AGENT_PROVIDERS } from '@/lib/agent/devices/local-runtime/protoco
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 
-import { assertSealedSettings } from './device-settings-sealed'
+import { assertSealedSettings, sealedOr } from './device-settings-sealed'
 
 import type { HostDevice } from './device-agent-host'
 import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
@@ -32,10 +32,7 @@ const providerSchema = z.object({
 const MAX_PROVIDER_CHARS = 16_000
 
 /** In an end-to-end encrypted team the sender's device seals it all for the computer. */
-const sentSchema = z.union([
-  providerSchema.pick({ teamId: true }).extend({ sealed: z.string() }),
-  providerSchema,
-])
+const sentSchema = sealedOr(providerSchema.pick({ teamId: true }), providerSchema)
 
 export const customProviderDeps = {
   readCustomProvider: readLocalCustomProvider,
@@ -84,13 +81,14 @@ export function customProviderRoutes(
       throw new AppError(404, 'agent_not_found', 'This agent is not registered on that computer.')
     if (!presence.status?.customProviders) throw unavailable()
 
-    return { target, agent }
+    return { target, agent, status: presence.status }
   }
 
-  const parsed = async (teamId: string, sent: z.infer<typeof sentSchema>) => {
-    const { teamId: _teamId, ...value } = sent
-
-    await deps.assertSealed(teamId, value)
+  const parsed = async (
+    { target, status }: Awaited<ReturnType<typeof agentOn>>,
+    { teamId: _teamId, ...value }: z.infer<typeof sentSchema>,
+  ) => {
+    await deps.assertSealed(target.teamId, value, status)
     if (JSON.stringify(value).length > MAX_PROVIDER_CHARS)
       throw new AppError(400, 'custom_provider_invalid', 'That is too long. Enter fewer model IDs.')
 
@@ -105,9 +103,9 @@ export function customProviderRoutes(
 
   routes.handle('agent.devices.agents.customProvider.put', zv('json', sentSchema), async (c) => {
     const body = c.req.valid('json')
-    const { target, agent } = await agentOn(c, body.teamId)
+    const on = await agentOn(c, body.teamId)
 
-    await deps.setCustomProvider(target, agent, await parsed(target.teamId, body))
+    await deps.setCustomProvider(on.target, on.agent, await parsed(on, body))
 
     return c.json({ ok: true })
   })
@@ -122,10 +120,8 @@ export function customProviderRoutes(
 
   routes.handle('agent.devices.agents.customProvider.check', zv('json', sentSchema), async (c) => {
     const body = c.req.valid('json')
-    const { target, agent } = await agentOn(c, body.teamId)
+    const on = await agentOn(c, body.teamId)
 
-    const value = await parsed(target.teamId, body)
-
-    return c.json(await deps.checkCustomProvider(target, agent, value))
+    return c.json(await deps.checkCustomProvider(on.target, on.agent, await parsed(on, body)))
   })
 }

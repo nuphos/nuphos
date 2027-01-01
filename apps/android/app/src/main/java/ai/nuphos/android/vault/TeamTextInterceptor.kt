@@ -38,7 +38,8 @@ class TeamTextInterceptor(
     /**
      * A conversation's request; [action] is what follows its id, `chat` for a turn, `new` for a Bot or a chat, or
      * `names` for a request that is no conversation's: only titles and names open in its answer. Settings for a
-     * computer's [agent] are one of those, with the computer for [sessionId] and its request for [action].
+     * computer's [agent], or its sign-in's answer, are one of those, with the computer for [sessionId] and its request
+     * for [action].
      */
     private class Route(val method: String, val sessionId: String?, val action: String, val agent: String? = null) {
         val namesOnly get() = action == "new" || action == "names" || agent != null
@@ -54,7 +55,12 @@ class TeamTextInterceptor(
         val all = request.url.pathSegments.filter { it.isNotEmpty() }
         val path = all.dropWhile { it != "agent" }.drop(1)
         val settings = settings(request.method, path)
+        // `local_<owner>_<device>[_<provider>[_<instance>]]`; without a provider it is Claude Code.
+        val signIn = all.takeLast(4).takeIf {
+            request.method == "POST" && it.firstOrNull() == "agent-runtimes" && it.drop(2) == listOf("login", "code")
+        }?.get(1)?.split("_").orEmpty()
         return when {
+            signIn.size > 2 -> Route("POST", signIn[2], "answerSignIn", agent = if (signIn.size > 3) signIn.last() else "claude-code")
             // A file stays as it is, and the vault's own requests are how the key is read. The team's own request
             // is how it is known to encrypt.
             "attachments" in all || "vault" in all || all.getOrNull(all.size - 2) == "teams" -> null
@@ -101,7 +107,7 @@ class TeamTextInterceptor(
                 held.missing?.let { return refused(request, Words(it.send)) }
                 val text = TeamText(teamId, held.keys) { "" }
                 val sealed = route.agent?.let { agent ->
-                    val beside = body.filterKeys { it == "teamId" || it == "label" }
+                    val beside = body.filterKeys { it == "teamId" || it == "label" || it == "attemptId" }
                     val settings = text.sealSettings(JsonObject(body - beside.keys), sessionId, route.action, agent)
                     JsonObject(beside + ("sealed" to JsonPrimitive(settings)))
                 } ?: seal(body, route.action, text, sessionId)
