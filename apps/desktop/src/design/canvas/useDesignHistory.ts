@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 
-import { rebasePages } from '../designOps'
+import { rebaser } from '../designOps'
 
 import type { Design, DesignPage } from '../schema'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
@@ -39,7 +39,7 @@ export function useDesignHistory(
   // Someone else's change reached the canvas. Every step gets it too, so undo
   // and redo take back only what was done here.
   const rebase = useCallback((from: Design, to: Design) => {
-    const onto = (pages: DesignPage[]) => rebasePages(pages, from, to)
+    const onto = rebaser(from, to)
 
     pastRef.current = pastRef.current.map(onto)
     futureRef.current = futureRef.current.map(onto)

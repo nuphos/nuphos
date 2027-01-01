@@ -1,7 +1,7 @@
 // The desktop's copy of the backend's op reducer, so a merge can replay local
 // edits onto a newer remote document without a round trip. Unlike the server,
 // an op that no longer applies (its page is gone) is skipped, not an error.
-import { mergeFields, withoutDeleted } from '../architecture/canvas/mergeDiagram.ts'
+import { mergeById } from '../architecture/canvas/mergeDiagram.ts'
 
 import type { Design, DesignLink, DesignObject, DesignOp, DesignPage } from './schema'
 
@@ -181,38 +181,42 @@ export function mergeDesign(base: Design, local: Design, remote: Design): Design
   return applyDesignOps(remote, diffDesignOps(base, local))
 }
 
-/** A step's items after someone else's change took them from `from` to `to`. */
-function rebaseItems<T extends { id: string }>(step: T[], from: T[], to: T[]): T[] {
-  const was = new Map(from.map((item) => [item.id, item]))
-  const now = new Map(to.map((item) => [item.id, item]))
+/** Their upsert on an undo step: what the step changed since `from` stays its own. */
+function ontoItems<T extends { id: string }>(theirs: T[], from: T[] = [], step: T[] = []): T[] {
+  const ids = new Set(theirs.map((item) => item.id))
+  const only = (items: T[]) => items.filter((item) => ids.has(item.id))
 
-  return withoutDeleted(step, from, to).map((item) => {
-    const before = was.get(item.id)
-    const after = now.get(item.id)
+  return mergeById(only(from), only(step), theirs)
+}
 
-    // Only the fields this step takes back stay its own.
-    return before && after ? mergeFields(before, item, after) : item
-  })
+function ontoStep(op: DesignOp, from: Doc, step: Doc): DesignOp {
+  if (op.op !== 'upsertObjects' && op.op !== 'upsertLinks' && op.op !== 'renamePage') return op
+  const was = from.pages.find((p) => p.id === op.pageId)
+  const mine = step.pages.find((p) => p.id === op.pageId)
+
+  if (op.op === 'upsertObjects') {
+    return { ...op, objects: ontoItems(op.objects, was?.objects, mine?.objects) }
+  }
+  if (op.op === 'upsertLinks') return { ...op, links: ontoItems(op.links, was?.links, mine?.links) }
+
+  // A page this step renamed keeps that name.
+  return was && mine && mine.name !== was.name ? { ...op, name: mine.name } : op
 }
 
 /**
- * Someone else's change took the design from `from` to `to`: an undo step with
- * it applied. What they deleted leaves the step, since a step is older than
- * `from` and an object moved here would otherwise come back.
+ * Someone else's change took the design from `from` to `to`: what that does to
+ * an undo step. The difference is worked out once, so a step costs what changed
+ * rather than the whole design, and nothing when nothing did.
  */
-export function rebasePages(pages: DesignPage[], from: Design, to: Design): DesignPage[] {
-  const rebased = pages.map((page) => {
-    const before = from.pages.find((p) => p.id === page.id)
-    const after = to.pages.find((p) => p.id === page.id)
+export function rebaser(from: Design, to: Design): (pages: DesignPage[]) => DesignPage[] {
+  const ops = diffDesignOps(from, to)
+  const gone = new Set(ops.flatMap((op) => (op.op === 'deletePage' ? [op.pageId] : [])))
 
-    if (!before || !after) return page
+  return (pages) => {
+    // A design keeps one page, so a step holding only pages they deleted would keep one.
+    if (pages.every((p) => gone.has(p.id))) return to.pages
+    const step: Doc = { name: from.name, pages }
 
-    return {
-      ...page,
-      objects: rebaseItems(page.objects, before.objects, after.objects),
-      links: rebaseItems(page.links, before.links, after.links),
-    }
-  })
-
-  return mergeDesign(from, { ...from, pages: rebased }, to).pages
+    return ops.reduce((doc, op) => applyDesignOp(doc, ontoStep(op, from, doc)), step).pages
+  }
 }

@@ -1,9 +1,10 @@
 import type { Diagram, DiagramView } from '../schema'
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+// `===` first: a screen's HTML is long, and equal strings need no serialising.
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 
 /** `theirs` with the fields changed from `base` to `mine` laid over it. */
-export function mergeFields<T extends object>(base: T, mine: T, theirs: T): T {
+function mergeFields<T extends object>(base: T, mine: T, theirs: T): T {
   const changed = [...new Set([...Object.keys(base), ...Object.keys(mine)])]
     .map((key) => key as keyof T)
     .filter((key) => !same(base[key], mine[key]))
@@ -20,7 +21,7 @@ export function withoutDeleted<T extends { id: string }>(step: T[], from: T[], t
 }
 
 /** Items matched by id: what was added, changed or deleted since `base` applies to `theirs`. */
-function mergeById<T extends { id: string }>(
+export function mergeById<T extends { id: string }>(
   base: T[],
   mine: T[],
   theirs: T[],
