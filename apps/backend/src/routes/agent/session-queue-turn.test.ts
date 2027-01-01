@@ -59,6 +59,7 @@ const woken: (string | undefined)[] = []
 const stamped: string[] = []
 
 const installAgentDb = useAgentDb({
+  unstoreFailedReply: async () => {},
   getReadableConversation: async () => conversation,
   stampConversationRuntimeInstance: async (_sessionId, runtimeId) => {
     stamped.push(runtimeId)

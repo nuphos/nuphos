@@ -126,12 +126,12 @@ export const tunnelScenarios: Scenario[] = [
       try {
         await newTaskOn(page, RESET)
         const from = backendLines()
-        // The redial is held a few seconds, longer than in production, so the turn lands inside it.
+        // The redial is held a second, longer than in production, so the turn lands inside it.
         const release = proxy.holdNewConnections()
 
         proxy.resetOpenConnections()
         await send(page, 'Across a reset E2E_DELIVERY:tunnel-reset')
-        await new Promise((resolve) => setTimeout(resolve, 3_000))
+        await new Promise((resolve) => setTimeout(resolve, 1_000))
         release()
         await page.getByText('ACK E2E_DELIVERY:tunnel-reset').waitFor({ timeout: 60_000 })
 

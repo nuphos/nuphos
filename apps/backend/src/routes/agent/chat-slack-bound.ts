@@ -1,4 +1,4 @@
-import { getConversationWithMessages } from '@/lib/agent/db'
+import { getConversationWithMessages, unstoreFailedReply } from '@/lib/agent/db'
 import { assertSingleNewUserMessage } from '@/lib/agent/message-input'
 import { parseMessageMetadata, senderLabel } from '@/lib/agent/message-metadata'
 // A Slack-bound conversation continued from the Nuphos app: the owner's turn
@@ -151,6 +151,15 @@ export async function buildSlackBoundTurnPlan(args: {
   teamId: string | undefined
 }): Promise<SlackBoundTurnPlan> {
   const { body, clientView } = args
+
+  if (body.streamId) {
+    await unstoreFailedReply({
+      sessionId: args.sessionId,
+      ownerUserId: args.runOwnerUserId,
+      teamId: args.teamId,
+      streamId: body.streamId,
+    })
+  }
   // A recent window, as for a thread's turn: the persist only appends, and the
   // client's tail starts at its latest user message. Decoding a whole session
   // thousands of messages long on every send blocked the event loop.

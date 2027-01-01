@@ -95,7 +95,11 @@ export {
   liveTurnTranscriptLine,
 } from './db/transcript-read'
 export { recordMessageEditedInFork } from './db/message-edit'
-export { retractTrailingUserMessage, unstoreRequeuedMessages } from './db/transcript-retract'
+export {
+  retractTrailingUserMessage,
+  unstoreFailedReply,
+  unstoreRequeuedMessages,
+} from './db/transcript-retract'
 export {
   appendTranscriptMessages,
   getConversationMessagesHead,
