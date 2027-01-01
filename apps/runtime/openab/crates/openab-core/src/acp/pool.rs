@@ -1083,10 +1083,11 @@ impl SessionPool {
         &self,
         thread_id: &str,
         handle: &Arc<Mutex<AcpConnection>>,
-        conn: &AcpConnection,
         declared: &[serde_json::Value],
         session_meta: Option<&serde_json::Value>,
     ) -> Result<String, Option<&'static str>> {
+        let mut state = self.state.write().await;
+        let conn = handle.try_lock().map_err(|_| Some("lock_busy"))?;
         let env_stale = env_changed(conn.stable_env.as_ref(), session_meta);
         if !(env_stale || mcp_declaration_changed(&conn.mcp_servers, declared)) {
             return Err(None);
@@ -1096,7 +1097,7 @@ impl SessionPool {
             return Err(Some("no_load_session"));
         }
         let sid = conn.acp_session_id.clone().ok_or(None)?;
-        let mut state = self.state.write().await;
+        drop(conn);
         let activity = state.activity.get(thread_id).map(Arc::as_ref);
         // The relay grace only guesses at a live agent turn. A changed env does not wait it
         // out while the agent's state says none is running.
@@ -1126,14 +1127,11 @@ impl SessionPool {
     /// For an agent that no longer holds the session its process still runs.
     pub async fn suspend_session(&self, thread_id: &str) {
         let mut state = self.state.write().await;
-        let Some(handle) = state.active.remove(thread_id) else {
+        let Some(_handle) = state.active.remove(thread_id) else {
             return;
         };
-        let sid = handle
-            .try_lock()
-            .ok()
-            .and_then(|conn| conn.acp_session_id.clone());
-        if let Some(sid) = sid {
+        // From the pool's own record: a waiting prompt may hold the connection.
+        if let Some(sid) = state.persisted.get(thread_id).cloned() {
             info!(thread_id = %crate::redact::redact_session_ids(thread_id), "agent lost its session, restoring it");
             suspend_entry(&mut state, thread_id, &sid);
             let mapping = self.snapshot_mapping(&state.persisted);
@@ -1164,6 +1162,15 @@ impl SessionPool {
     ) -> Result<bool, SessionStartError> {
         let working_dir_override = working_dir_override.or_else(|| meta_working_dir(session_meta));
         let began = std::time::Instant::now();
+        // A prompt waits out a short hold so that the check below can read the connection,
+        // as its send queues behind the same lock. Nothing is read or held across the wait:
+        // the session may be replaced or removed meanwhile.
+        if session_meta.is_some() && !restore_only {
+            let busy = self.state.read().await.active.get(thread_id).cloned();
+            if let Some(handle) = busy {
+                let _ = tokio::time::timeout(CONTEXT_LOCK_WAIT, handle.lock()).await;
+            }
+        }
         let credentials_lock = self.credentials_lock(thread_id);
         let credentials_guard = Arc::clone(&credentials_lock).lock_owned().await;
         let (create_gate, context_changed) = {
@@ -1227,18 +1234,12 @@ impl SessionPool {
         let had_existing = existing.is_some();
         let mut saved_session_id = saved_session_id;
         if let Some(handle) = existing {
-            // Never await the existing connection's mutex without a limit here: we hold
-            // the per-thread creating gate, so blocking on a hung connection would
+            // Never await the existing connection's mutex here: we hold the
+            // per-thread creating gate, so blocking on a hung connection would
             // permanently jam ALL future messages for this thread_id (F1).
             // Lock held = busy streaming = alive (same convention as
             // has_active_session); cleanup_idle owns hung recovery.
-            // A prompt waits out a short hold to check its context, as its send
-            // queues behind the same lock.
-            let wait = match session_meta {
-                Some(_) if !restore_only => CONTEXT_LOCK_WAIT,
-                _ => std::time::Duration::ZERO,
-            };
-            let Ok(conn) = tokio::time::timeout(wait, handle.lock()).await else {
+            let Ok(conn) = handle.try_lock() else {
                 if context_changed {
                     log_context_kept(thread_id, "lock_busy");
                 }
@@ -1249,11 +1250,12 @@ impl SessionPool {
                 // started. When either has changed since, suspend it between
                 // turns, as the idle sweep does, so the spawn below resumes the
                 // same conversation with them. Never mid-turn.
+                drop(conn);
                 if restore_only {
                     return Ok(false);
                 }
                 let suspended = self
-                    .suspend_for_context_change(thread_id, &handle, &conn, mcp_servers, session_meta)
+                    .suspend_for_context_change(thread_id, &handle, mcp_servers, session_meta)
                     .await;
                 match suspended {
                     Ok(sid) => saved_session_id = Some(sid),
@@ -2882,7 +2884,7 @@ while read -r line; do
   printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$id" "$result"
 done
 "#;
-        super::SessionPool::new(
+        let mut pool = super::SessionPool::new(
             crate::config::AgentConfig {
                 command: "/bin/sh".into(),
                 args: vec!["-c".into(), script.into()],
@@ -2892,7 +2894,13 @@ done
             1,
             60,
             HashMap::new(),
-        )
+        );
+        // Not the mapping files under HOME, which outlive a test run.
+        pool.state = std::sync::Arc::new(tokio::sync::RwLock::new(empty_pool_state()));
+        pool.mapping_path = dir.join("thread_map.json");
+        pool.meta_path = dir.join("session_meta.json");
+        pool.credentials_root = dir.join("credentials");
+        pool
     }
 
     #[cfg(unix)]
@@ -2964,6 +2972,32 @@ done
         let handle = pool.state.read().await.active[key].clone();
         let session = handle.lock().await.acp_session_id.clone();
         assert_eq!(session.as_deref(), Some("saved"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_session_removed_while_a_prompt_waits_is_loaded_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = logging_pool(dir.path());
+        let key = "acp:removed-while-waiting";
+        pool.get_or_create(key, None, &[], Some(&setting("1")))
+            .await
+            .unwrap();
+        let held = pool.state.read().await.active[key].clone().lock_owned().await;
+
+        let meta = setting("2");
+        let (prompt, ()) = tokio::join!(
+            pool.get_or_create(key, None, &[], Some(&meta)),
+            async {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                drop(held);
+                pool.suspend_session(key).await;
+            }
+        );
+
+        prompt.unwrap();
+        assert!(pool.state.read().await.active.contains_key(key));
+        assert_eq!(lines_with(dir.path().join("requests"), r#""session/load""#), 1);
     }
 
     #[test]
