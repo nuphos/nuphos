@@ -40,12 +40,14 @@ sealed class ToolCard {
                         input["kind"]?.stringValue ?: return null, input["content"]?.stringValue ?: return null)
                 }
                 "render_chart" -> {
-                    // The tool echoes its validated input, so a chart draws before its result lands.
+                    // Drawn from the call; one made before 2027 also has the chart as its output.
                     val payload = listOfNotNull(part.output, part.input).firstOrNull { it["xKey"]?.stringValue != null } ?: return null
                     val series = payload["series"]?.arrayValue.orEmpty().mapNotNull { entry ->
                         entry["key"]?.stringValue?.let { key -> key to (entry["label"]?.stringValue ?: key) }
                     }
-                    val rows = payload["data"]?.arrayValue.orEmpty().mapNotNull { it.objectValue }
+                    // An end-to-end encrypted team's call holds its rows as one text.
+                    val data = payload["data"]?.let { it.stringValue?.let(JsonValue::parse) ?: it }
+                    val rows = data?.arrayValue.orEmpty().mapNotNull { it.objectValue }
                     if (series.isEmpty() || rows.isEmpty()) return null
                     Chart(part.toolCallId, payload["type"]?.stringValue ?: return null, payload["title"]?.stringValue ?: return null,
                         payload["description"]?.stringValue, payload["xKey"]?.stringValue ?: return null, series, rows)

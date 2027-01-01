@@ -36,7 +36,6 @@ test('a tool result is not stored, but the tool still reads as completed', () =>
 test('results a client renders a card from are stored', () => {
   const parts = [
     { type: 'tool', toolCallId: 'p', toolName: 'plan_create', output: { planId: 'plan' } },
-    { type: 'tool-render_chart', toolCallId: 'c', output: { series: [] } },
     // A question's answer is matched to its card by the request id its result names.
     {
       type: 'tool',

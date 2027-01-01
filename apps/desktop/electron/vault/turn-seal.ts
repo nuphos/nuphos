@@ -99,12 +99,16 @@ export function unpictured(value: unknown): unknown {
 
 /**
  * What a tool answered with every text in it sealed; its shape, numbers and flags stay, and so
- * do its fields' names.
+ * do its fields' names. Those of `data` rows, as a chart has, are what it says: they leave as one
+ * text.
  */
 export function answered(value: unknown, seal: Seal, key = ''): unknown {
   if (typeof value === 'string')
     return !value || SHAPE.has(`${key}:${value}`) ? value : seal(value, key)
-  if (Array.isArray(value)) return value.map((item) => answered(item, seal))
+  if (Array.isArray(value))
+    return key === 'data'
+      ? seal(JSON.stringify(value), key)
+      : value.map((item) => answered(item, seal))
   const fields = record(value)
 
   if (!fields) return value

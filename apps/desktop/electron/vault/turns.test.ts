@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
+import fs, { mkdtempSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { mock, test } from 'node:test'
 
+import { DISK_FULL } from '../../../backend/src/lib/claude-code-preview/failure-words.ts'
 import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { UNREADABLE, openField, sealField } from './envelope.ts'
@@ -26,6 +28,7 @@ mock.module('../../../backend/src/lib/secrets/scan-sync.ts', {
   },
 })
 const { sealingTurns } = await import('./turns.ts')
+const { sealedCall } = await import('./computer-call.ts')
 
 const KEY = randomBytes(32)
 const TEAM = 'team-1'
@@ -59,7 +62,7 @@ function setup(keys = async () => new Map([[1, KEY]]), teamId = TEAM, dir = fold
     close: () => handlers.get('close')?.forEach((h) => h({})),
     addEventListener: (type, h) => handlers.set(type, [...(handlers.get(type) ?? []), h]),
   }
-  const socket = sealingTurns(sealedTeams(keys, dir, () => 'mac'))(runtime, teamId)
+  const socket = sealingTurns(sealedTeams(keys, dir, () => 'mac'))(runtime, teamId, 'codex')
 
   socket.addEventListener('message', (event) => out.push(JSON.parse(String(event.data))))
   const reply = (message: object) =>
@@ -347,6 +350,41 @@ test('what an earlier tool call was given opens in the history of the next agent
   assert.deepEqual(JSON.parse(text.slice('[tool todos '.length, -1)), rawInput)
 })
 
+test('a chart’s columns and numbers leave as one text', async () => {
+  const { sent, out, reply, ask } = setup()
+  const data = [{ 月份: '一月', revenue: 4711 }]
+  const chart = { type: 'bar', xKey: '月份', series: [{ key: 'revenue' }], data }
+
+  await ask(prompt('hello'))
+  for (const rawInput of [
+    chart,
+    { server: 'nuphos-tools', tool: 'render_chart', arguments: chart },
+  ])
+    reply({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        sessionId: 's1',
+        update: { sessionUpdate: 'tool_call', toolCallId: 't', rawInput },
+      },
+    })
+  const [own, codex] = out.map((frame) => (update(frame) as any).rawInput)
+
+  assert.doesNotMatch(JSON.stringify(out), /月|revenue|4711/)
+  for (const { data: rows, series } of [own, codex.arguments]) {
+    assert.deepEqual(JSON.parse(openField(() => KEY, place(), rows)), data)
+    assert.equal(
+      openField(() => KEY, place(), series[0].key),
+      'revenue',
+    )
+  }
+  // The next agent session reads it in its history.
+  await ask(prompt(`[tool render_chart ${JSON.stringify(own)}]`, E2E, 2, 's2'))
+  const { text } = (sent[1] as ReturnType<typeof prompt>).params.prompt[1]!
+
+  assert.match(text, /4711/)
+})
+
 test('an agent session stays bound to the first conversation that named it', async () => {
   const { sent, out, ask } = setup()
 
@@ -372,6 +410,29 @@ test('without the team key a turn is refused with the reason', async () => {
   await ask(prompt(seal('secret')))
   assert.equal(sent.length, 0)
   assert.match((out[0] as { error: { message: string } }).error.message, /no team key/)
+})
+
+test('a turn refused for a full disk says so in words the backend knows, and names no path', async (t) => {
+  const dir = folder()
+  const { sent, out, ask } = setup(undefined, TEAM, dir)
+  const write = t.mock.method(fs, 'writeFileSync', (file: string) => {
+    throw Object.assign(new Error(`ENOSPC: no space left on device, open '${file}'`), {
+      code: 'ENOSPC',
+    })
+  })
+
+  syncBuiltinESMExports()
+  try {
+    await ask(prompt(seal('hi')))
+  } finally {
+    write.mock.restore()
+    syncBuiltinESMExports()
+  }
+  const { message } = (out[0] as { error: { message: string } }).error
+
+  assert.equal(sent.length, 0)
+  assert.match(message, DISK_FULL)
+  assert.ok(!message.includes(dir))
 })
 
 test('tokens are redacted before sealing, even split across chunks and flushes', async (t) => {
@@ -1575,4 +1636,36 @@ test('a runtime state leaves with only what is read of it, and quoted labels sea
       commands: [{ name: 'compact' }],
     })),
   )
+})
+
+test('a sign-in’s answer opens for the agent it was given to, once; a refused one never reaches it', async () => {
+  const dir = folder()
+  const input = (text: string) => ({
+    id: 7,
+    method: '_openab/runtime/login/input',
+    params: { attemptId: 'a', text },
+  })
+  const sealed = (agent: string, tool = 'answerSignIn') =>
+    sealedCall({ teamId: TEAM, conversationId: 'mac', version: 1, key: KEY }, 'mac', tool, {
+      agent,
+      value: { code: 'sk-fake' },
+    })
+  const given = async (text: string) => {
+    const { sent, out, ask } = setup(undefined, TEAM, dir)
+
+    await ask(input(text))
+
+    return sent[0] ?? (out[0] as { error: { message: string } }).error.message
+  }
+  const answer = sealed('codex')
+
+  assert.deepEqual(await given('plain'), { jsonrpc: '2.0', ...input('plain') })
+  assert.deepEqual(await given(answer), { jsonrpc: '2.0', ...input('sk-fake') })
+  for (const [text, why] of [
+    [answer, /refused/],
+    [sealed('claude-code'), /another agent/],
+    [sealed('codex', 'setCustomProvider'), /tool/],
+    ['plain', /not sealed/],
+  ] as const)
+    assert.match(String(await given(text)), why)
 })

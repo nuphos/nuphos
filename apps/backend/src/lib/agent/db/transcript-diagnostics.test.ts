@@ -128,3 +128,34 @@ test('transcript diagnostics strip OpenRouter workspace and key management URLs'
   expect(result[0]?.diagnostics?.error).not.toContain('aaaa1111')
   expect(result[0]?.diagnostics?.error).toContain('Prompt tokens limit exceeded')
 })
+
+test('a long notice is cut, and a sealed one stays whole so an app can open it', async () => {
+  const envelope = `e2e1.1.${'A'.repeat(3000)}`
+  const shown = async (message: string) => {
+    const [found] = await transcriptTurnDiagnostics({
+      index: 0,
+      role: 'assistant' as const,
+      parts: [
+        {
+          type: 'turn-interrupted',
+          reason: 'error',
+          message,
+          diagnostics: {
+            streamId: 'run',
+            startedAt: '2026-10-10T09:00:00.000Z',
+            endedAt: '2026-10-10T09:30:00.000Z',
+            elapsedMs: 1800000,
+            source: 'runtime',
+            error: message,
+          },
+        },
+      ],
+    })
+
+    return [found?.message, found?.diagnostics?.error]
+  }
+  const long = 'It failed. '.repeat(300)
+
+  expect(await shown(long)).toEqual([long.slice(0, 2000), long.slice(0, 2000)])
+  expect(await shown(envelope)).toEqual([envelope, envelope])
+})

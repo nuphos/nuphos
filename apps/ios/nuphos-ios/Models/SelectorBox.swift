@@ -23,6 +23,8 @@ struct AgentDevice: Decodable, Equatable, Sendable {
     /// Whether the viewer may delete it; missing from older backends.
     var canDelete: Bool?
     let box: Box?
+    /// Node's `process.platform` of the computer, such as `win32`.
+    var platform: String? = nil
     var metricsStatus: String?
     var metrics: Metrics?
     /// The id this computer opens its desktop by: present on the viewer's own online computer whose host can.

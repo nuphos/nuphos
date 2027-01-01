@@ -62,7 +62,9 @@ data class RuntimeDevice(val id: String, val label: String, val online: Boolean,
     /** The agents whose custom endpoint it lets a phone set; none on an older computer. */
     val customProviders: Set<String> = emptySet(),
     /** Its owner turned on adding a Custom ACP runtime from elsewhere. */
-    val customAgentRemote: Boolean = false) {
+    val customAgentRemote: Boolean = false,
+    /** Node's `process.platform` of the computer, such as `win32`. */
+    val platform: String? = null) {
     /** Connected, and running when it is a Box: what Desktop calls `boxState(device) == "running"`. */
     val running get() = online && (box == null || box.state == "running")
     val canAddRuntime get() = running
@@ -97,6 +99,7 @@ fun decodeRuntimeDevices(value: JsonObject): List<RuntimeDevice> {
             text("desktopRuntimeId")?.takeIf { it.isNotBlank() },
             (obj["canDelete"] as? JsonPrimitive)?.booleanOrNull ?: (text("access") == "owner"),
             (obj["customProviders"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty().toSet(),
-            (obj["customAgentRemote"] as? JsonPrimitive)?.booleanOrNull == true)
+            (obj["customAgentRemote"] as? JsonPrimitive)?.booleanOrNull == true,
+            text("platform"))
     }.also { if (it.map(RuntimeDevice::id).distinct().size != it.size) throw NuphosApi.Failure.InvalidResponse }
 }

@@ -187,13 +187,13 @@ jobs:
           base: ${{ github.event.merge_group.base_ref }}
           filters: |
             # Backend tests import electron main's local runtime, so its typecheck follows it,
-            # and from there the desktop's shared types and one runtime-image script.
+            # and from there the desktop's shared types. They also import the runtime image's scripts.
             backend:
               - 'apps/backend/**'
               - 'apps/desktop/electron/**'
               - 'apps/desktop/src/api/**'
               - 'apps/desktop/src/types/**'
-              - 'apps/runtime/image/antigravity-status.mjs'
+              - 'apps/runtime/image/**'
               - '.bun-version'
               - '.github/workflows/ci.yml'
             # electron main imports these program texts, and what redacts a sealed turn's keys, from
@@ -1587,6 +1587,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # The action's default GPU mode, swiftshader_indirect, can crash the emulator process and
+          # take the rest of the suite with it (#8583). These are its default options otherwise.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: apps/android
           # The image's SystemUI can crash while drawing its clipboard overlay, which fails the tests
           # that use the clipboard (#9215). It shows no overlay on a device that is not set up. The

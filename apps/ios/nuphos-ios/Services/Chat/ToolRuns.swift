@@ -103,7 +103,7 @@ enum ToolCard: Equatable, Sendable, Identifiable {
                   let kind = input["kind"]?.stringValue, let content = input["content"]?.stringValue else { return nil }
             self = .artifact(id: part.toolCallId, title: title, kind: kind, content: content)
         case "render_chart":
-            // The tool echoes its validated input, so a chart draws before its result lands.
+            // Drawn from the call; one made before 2027 also has the chart as its output.
             guard let payload = [part.output, part.input].compactMap({ $0 }).first(where: { $0["xKey"]?.stringValue != nil }),
                   let type = payload["type"]?.stringValue, let title = payload["title"]?.stringValue,
                   let xKey = payload["xKey"]?.stringValue else { return nil }
@@ -111,7 +111,9 @@ enum ToolCard: Equatable, Sendable, Identifiable {
                 guard let key = entry["key"]?.stringValue else { return nil }
                 return (key, entry["label"]?.stringValue ?? key)
             }
-            let rows = (payload["data"]?.arrayValue ?? []).compactMap(\.objectValue)
+            // An end-to-end encrypted team's call holds its rows as one text.
+            let data = payload["data"]?.stringValue.flatMap(JSONValue.parse) ?? payload["data"]
+            let rows = (data?.arrayValue ?? []).compactMap(\.objectValue)
             guard !series.isEmpty, !rows.isEmpty else { return nil }
             self = .chart(id: part.toolCallId, chart: Chart(type: type, title: title, description: payload["description"]?.stringValue,
                                                             xKey: xKey, series: series, rows: rows))

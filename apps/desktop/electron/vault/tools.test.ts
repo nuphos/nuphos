@@ -433,6 +433,60 @@ test('a name an agent gives leaves sealed, and names reach it in words', async (
   assert.deepEqual(JSON.parse(body).result, answer(page('The "blue" team', post)))
 })
 
+test('a chart and an artifact leave as their shape, with only their title, sealed', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const sent = async (name: string, args: object) => {
+    reached.length = 0
+    await call(endpoint, name, { label: 'x', title: 'Runway', ...args })
+    const { title, ...rest } = reached[0]!.body.params.arguments
+
+    assert.match(title, /^sealed-for:name:/)
+    assert.equal(open(title.slice('sealed-for:name:'.length), 'name'), 'Runway')
+
+    return rest
+  }
+
+  assert.deepEqual(
+    await sent('render_artifact', {
+      artifactId: 'runway',
+      kind: 'code',
+      language: 'the plan',
+      content: 'the plan',
+    }),
+    { label: 'x', artifactId: 'runway', kind: 'code', content: '--------' },
+  )
+  assert.deepEqual(
+    await sent('render_chart', {
+      type: 'bar',
+      description: 'plan',
+      xKey: 'month',
+      series: [{ key: 'cash', label: 'Cash' }],
+      data: [
+        { month: 'Jan', cash: 4711 },
+        { month: 'Feb', cash: null, note: { its: 'plan' } },
+      ],
+      note: 'plan',
+    }),
+    {
+      label: 'x',
+      type: 'bar',
+      description: '----',
+      xKey: 'column 1',
+      series: [{ key: 'column 2', label: '----' }],
+      data: [
+        { 'column 1': '---', 'column 2': 0 },
+        { 'column 1': '---', 'column 2': null, 'column 3': false },
+      ],
+    },
+  )
+  // The backend says what is wrong with it.
+  assert.deepEqual(await sent('render_chart', { xKey: 7, series: 'plan' }), {
+    label: 'x',
+    xKey: null,
+  })
+})
+
 test('what the desktop app answered a waiting call with reaches its agent in words', async () => {
   const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
   const endpoint: string = meta!['dev.openab/mcpServers'][1].url

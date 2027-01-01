@@ -263,3 +263,156 @@ test('arrow keys move a section together with its contents', async () => {
 
   await close()
 })
+
+test('a held arrow key follows a change of section', async () => {
+  const section = { type: 'section', title: 'Group', y: 0, width: 400, height: 300 }
+  const note = { type: 'note', text: 'Note', y: 20, width: 200, height: 120 }
+  const { close, press } = await open({
+    ...design,
+    pages: [
+      {
+        id: 'page-1',
+        name: 'Page 1',
+        links: [],
+        objects: [
+          { ...section, id: 'first', x: 0 },
+          { ...note, id: 'in-first', x: 20 },
+          { ...section, id: 'second', x: 600 },
+          { ...note, id: 'in-second', x: 620 },
+        ],
+      },
+    ],
+  })
+  const at = (id: string) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!
+  const places = () =>
+    ['first', 'in-first', 'second', 'in-second'].map((id) => at(id).style.transform)
+  const key = (id: string, name: string, repeat = false) =>
+    act(async () => {
+      at(id).dispatchEvent(
+        new dom.KeyboardEvent('keydown', { key: name, code: name, repeat, bubbles: true }) as never,
+      )
+    })
+  const start = places()
+
+  await key('first', 'Enter')
+  await key('first', 'ArrowRight')
+  await key('second', 'Enter') // stands in for a click, which also changes the selection
+  await key('second', 'ArrowRight', true)
+
+  assert.deepEqual(places(), [
+    'translate(5px,0px)',
+    'translate(25px,20px)',
+    'translate(605px,0px)',
+    'translate(625px,20px)',
+  ])
+  await press('Undo')
+  assert.deepEqual(places(), start, 'one undo puts everything back')
+
+  await close()
+})
+
+test('dragging an unselected section carries a selected object inside it', async () => {
+  const { close } = await open({
+    ...design,
+    pages: [
+      {
+        id: 'page-1',
+        name: 'Page 1',
+        links: [],
+        objects: [
+          { id: 'section-1', type: 'section', title: 'Group', x: 0, y: 0, width: 400, height: 300 },
+          { id: 'inside', type: 'note', text: 'Note', x: 20, y: 20, width: 200, height: 120 },
+        ],
+      },
+    ],
+  })
+  const at = (id: string) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!
+  const mouse = (target: EventTarget, type: string, x: number, y: number) =>
+    act(async () => {
+      target.dispatchEvent(
+        new dom.MouseEvent(type, { bubbles: true, clientX: x, clientY: y, view: dom }) as never,
+      )
+    })
+
+  await act(async () => {
+    at('inside').dispatchEvent(
+      new dom.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }) as never,
+    )
+  })
+  assert.match(at('inside').className, /\bselected\b/, 'the note is selected')
+
+  await mouse(at('section-1'), 'mousedown', 10, 10)
+  await mouse(window, 'mousemove', 60, 40)
+  await mouse(window, 'mousemove', 110, 70)
+  await mouse(window, 'mouseup', 110, 70)
+
+  const xy = (id: string) =>
+    at(id)
+      .style.transform.match(/-?[\d.]+/g)!
+      .map(Number)
+  const [dx, dy] = xy('section-1')
+
+  assert.ok(dx || dy, 'the section moved')
+  assert.deepEqual(xy('inside'), [20 + dx!, 20 + dy!], 'the note moved with it')
+
+  await close()
+})
+
+for (const grabbed of ['first', 'loose'])
+  test(`dragging ${grabbed} carries the contents of every selected section`, async () => {
+    const section = { type: 'section', title: 'Group', y: 0, width: 400, height: 300 }
+    const note = { type: 'note', text: 'Note', y: 20, width: 200, height: 120 }
+    const { close } = await open({
+      ...design,
+      pages: [
+        {
+          id: 'page-1',
+          name: 'Page 1',
+          links: [],
+          objects: [
+            { ...section, id: 'first', x: 0 },
+            { ...note, id: 'in-first', x: 20 },
+            { ...section, id: 'second', x: 600 },
+            { ...note, id: 'in-second', x: 620 },
+            { ...note, id: 'loose', x: 1200 },
+          ],
+        },
+      ],
+    })
+    const at = (id: string) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!
+    const xy = (id: string) =>
+      at(id)
+        .style.transform.match(/-?[\d.]+/g)!
+        .map(Number)
+    const fire = (target: EventTarget, event: object) =>
+      act(async () => {
+        target.dispatchEvent(event as never)
+      })
+    const key = (target: EventTarget, type: string, name: string) =>
+      fire(target, new dom.KeyboardEvent(type, { key: name, code: name, bubbles: true }))
+    const mouse = (target: EventTarget, type: string, x: number, y: number) =>
+      fire(target, new dom.MouseEvent(type, { bubbles: true, clientX: x, clientY: y, view: dom }))
+
+    await key(at('first'), 'keydown', 'Enter')
+    await key(at('first'), 'keyup', 'Enter')
+    await key(document, 'keydown', 'Meta')
+    await key(at('second'), 'keydown', 'Enter')
+    await key(at('second'), 'keyup', 'Enter') // releasing any key also releases Meta
+    await key(document, 'keydown', 'Meta')
+    await key(at('loose'), 'keydown', 'Enter')
+    await key(document, 'keyup', 'Meta')
+    assert.equal(document.querySelectorAll('.react-flow__node.selected').length, 3)
+
+    await mouse(at(grabbed), 'mousedown', 10, 10)
+    await mouse(window, 'mousemove', 60, 40)
+    await mouse(window, 'mousemove', 110, 70)
+    await mouse(window, 'mouseup', 110, 70)
+    const [dx, dy] = xy('first')
+
+    assert.ok(dx! > 0, 'the sections moved')
+    assert.deepEqual(xy('second'), [600 + dx!, dy!])
+    assert.deepEqual(xy('in-first'), [20 + dx!, 20 + dy!])
+    assert.deepEqual(xy('in-second'), [620 + dx!, 20 + dy!], 'the other note moved too')
+
+    await close()
+  })

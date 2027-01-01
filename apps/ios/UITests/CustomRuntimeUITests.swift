@@ -196,6 +196,20 @@ final class CustomRuntimeUITests: XCTestCase {
 
     // MARK: - Helpers
 
+    func testAWindowsComputerIsNotOfferedMacAndLinuxOnlyRuntimes() throws {
+        setDevice(["platform": "win32"])
+        setRuntimes(signedIn: true)
+        let app = try list()
+        openNewRuntime(app)
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["provider-omp"].exists)
+        for provider in ["cursor", "codebuddy", "minimax", "copilot"] {
+            XCTAssertFalse(app.buttons["provider-\(provider)"].exists, "Windows is offered \(provider)")
+        }
+        attach(app, "new-runtime-windows")
+    }
+
     private func setDevice(_ more: [String: Any]) {
         let device: [String: Any] = ["deviceId": "mac-studio", "label": "Studio Mac", "access": "owner", "online": true,
                                      "metricsStatus": "offline", "metrics": NSNull(),

@@ -29,5 +29,11 @@ for bucket in $BUCKETS; do
     esac
   done
 done
+# A file in a chat lasts 24 hours. Its object goes too; crash reports in the same bucket stay.
+status=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/xml' \
+  --aws-sigv4 'aws:amz:us-east-1:s3' --user "$S3_ACCESS_KEY:$S3_SECRET_KEY" \
+  --data '<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule><ID>expire-transfers-1d</ID><Filter><Prefix>transfers/</Prefix></Filter><Status>Enabled</Status><Expiration><Days>1</Days></Expiration></Rule></LifecycleConfiguration>' \
+  "$S3_ENDPOINT/nuphos-file-transfers?lifecycle=" || true)
+[ "$status" = 200 ] || { echo "file expiry rule: HTTP $status" >&2; kill -TERM $pid; exit 1; }
 touch /tmp/buckets-ready
 wait $pid

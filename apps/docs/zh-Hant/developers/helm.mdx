@@ -199,7 +199,7 @@ helm install nuphos deploy/helm/nuphos -n nuphos -f values.production.yaml
 
 - **MongoDB。** 把完整的連線字串放在 Secret 中，例如來自 MongoDB Atlas 的連線字串。如果你的伺服器使用私有 CA，請用 `backend.extraVolumes` 與 `backend.extraVolumeMounts` 掛載 CA 檔案，並在連線字串中用 `tlsCAFile` 指定它。
 - **Redis。** 可以使用任何 Valkey、Redis 或 Dragonfly 伺服器。URL 的格式為 `redis://[user:password@]host:port/db`，使用 TLS 時則為 `rediss://`。請把密碼放進 URL：後端只會在 Sentinel 時讀取 `REDIS_PASSWORD`，不會用它補齊 URL。請把 URL 保存在 Secret 中，並讓 `redis.urlSecret.name` 指向它，同時設定 `valkey.enabled: false`。Chart 沒有 Sentinel 選項：請把供應商提供的單一位址交給後端。Chart 會以 `ATLAS_REDIS_URL` 傳入它，這會開啟 Redis，而且在兩者都有設定時優先於 `ATLAS_REDIS_SENTINELS`。排程的觸發條件與背景佇列都靠 Redis 執行，回覆也是靠它才能在多個後端副本之間串流。後端從 0.190.1 開始讀取 `ATLAS_REDIS_URL`，所以如果你固定了 `backend.image.tag`，請固定在 0.190.1 或更新版本。
-- **S3 儲存空間。** 任何相容 S3 的服務都可以，例如 Amazon S3、Cloudflare R2 或 MinIO。請在安裝前建立這三個 bucket。建立 journal bucket 時請開啟 Object Lock，因為後端會以保留期限寫入它。關閉 storage 時，chart 不會產生儲存空間的 Ingress，所以 `storage.url` 必須已經可以公開存取。當後端應該透過另一個位址（例如叢集內部位址）連到儲存空間時，請設定 `storage.endpoint`。
+- **S3 儲存空間。** 任何相容 S3 的服務都可以，例如 Amazon S3、Cloudflare R2 或 MinIO。請在安裝前建立這三個 bucket。建立 journal bucket 時請開啟 Object Lock，因為後端會以保留期限寫入它。請在檔案傳輸的 bucket 加上一條 lifecycle 規則，讓 `transfers/` 底下的物件在 1 天後刪除，因為對話裡的檔案只保留 24 小時。內建的 RustFS 會自己設定這條規則。關閉 storage 時，chart 不會產生儲存空間的 Ingress，所以 `storage.url` 必須已經可以公開存取。當後端應該透過另一個位址（例如叢集內部位址）連到儲存空間時，請設定 `storage.endpoint`。
 - **TLS 與 Ingress。** 關閉 storage 時，TLS 項目只需要後端的名稱。Agent 的回覆透過 WebSocket 串流，所以請如範例所示調高 proxy 逾時。Bot 套件最大可達 100 MB，這就是 body size 設為 `100m` 的原因。
 
 當 `https://api.example.com/health/ready` 回傳 200，就代表成功了。接著依照快速開始建立第一位使用者與團隊。
