@@ -18,7 +18,7 @@ export function sealedTeams(keys: Keys, dir: string, deviceId: () => string) {
     keys,
     deviceId,
     remember(teamId: string) {
-      teams.add(teamId)
+      kept(() => teams.add(teamId))
     },
     /**
      * Whether unsealed work may run here: not when it names no team, which could be any of them,
@@ -33,10 +33,24 @@ export function sealedTeams(keys: Keys, dir: string, deviceId: () => string) {
     },
     /** Whether the call `id` is new here. A call is forgotten `keptMs` after it ran. */
     first(id: string, keptMs: number) {
-      calls.forget(Date.now() - keptMs)
+      return kept(() => {
+        calls.forget(Date.now() - keptMs)
 
-      return calls.add(id)
+        return calls.add(id)
+      })
     },
+  }
+}
+
+/** What the disk said stays in `cause`: it names a local path, and the error goes to the chat. */
+function kept<T>(work: () => T): T {
+  try {
+    return work()
+  } catch (cause) {
+    throw new Error(
+      'This computer cannot save what it needs for an encrypted team. Check its disk space and the permissions of its Nuphos folder.',
+      { cause },
+    )
   }
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -230,6 +230,21 @@ test('a call runs once, and not hours after it was made', async (t) => {
   assert.match(await ran(once), /too old/)
   assert.match(await ran(late), /too old/)
   assert.equal(await ran(call('exec', { command: 'ls' })), 'ls')
+})
+
+test('a call whose folder cannot be written never runs, and names no path', async () => {
+  const dir = folder()
+
+  for (const kept of ['sealed-calls', 'sealed-teams']) {
+    writeFileSync(path.join(dir, kept), '')
+    const { got, left, ask } = computer('exec', call('exec', { command: 'ls' }), teamsIn(dir))
+
+    await ask(seal('ls'))
+    assert.deepEqual(got, [])
+    assert.match(left[0].stderr, /cannot save what it needs for an encrypted team/)
+    assert.ok(!left[0].stderr.includes(dir))
+    rmSync(path.join(dir, kept))
+  }
 })
 
 test('two apps on one folder both know the teams either worked for', () => {
