@@ -16,6 +16,7 @@ import { initAnalytics, track } from './lib/analytics'
 import { showFirstLaunchIntro } from './lib/firstLaunchIntro'
 import { isMac } from './lib/platform'
 import { queryClient } from './lib/query/client'
+import { syncStepAnimations } from './lib/syncStepAnimations'
 import { PointHud } from './views/point/PointHud'
 
 // We import Font Awesome's CSS explicitly above, so stop the SVG core from
@@ -46,6 +47,7 @@ if (new URLSearchParams(location.search).has('point')) {
 } else {
   initAnalytics()
   track('app_ready')
+  syncStepAnimations()
 
   if (import.meta.env.DEV) {
     void import('./views/onboarding/setup/devPreview').then(({ showRuntimeSetupPreview }) => {

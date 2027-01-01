@@ -748,8 +748,9 @@
     background-size: 220% 100%;
     background-clip: text;
     -webkit-background-clip: text;
-    /* ~30fps: a smooth timing function repaints on every display refresh for the whole turn. */
-    animation: codex-shimmer 1.45s steps(44) infinite;
+    /* 30 steps a second like the spinner (44 in 44/30s): a smooth timing function repaints on
+       every display refresh for the whole turn. */
+    animation: codex-shimmer 1.4666667s steps(44) infinite;
   }
 
   .t-text-swap {
