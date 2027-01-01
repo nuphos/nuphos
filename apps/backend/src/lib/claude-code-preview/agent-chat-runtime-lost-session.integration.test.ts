@@ -21,6 +21,9 @@ type Frame = { id?: number; method?: string; params?: Record<string, unknown> }
 const sessions = new Set(['sess_1'])
 const lost = new Set(['sess_1'])
 const prompted: string[] = []
+const texts: string[] = []
+/** The next prompt meets a session the runtime has just had to replace. */
+let replaced = false
 const gateway = Bun.serve({
   port: 0,
   fetch: (req, server) => (server.upgrade(req) ? undefined : new Response(null, { status: 400 })),
@@ -46,6 +49,18 @@ const gateway = Bun.serve({
       if (frame.method !== 'session/prompt')
         return reply({ error: { code: -32601, message: 'Method not found' } })
       prompted.push(sessionId)
+      texts.push(JSON.stringify(frame.params?.prompt))
+      const meta = (frame.params?._meta as Record<string, Record<string, unknown>> | undefined)?.[
+        'dev.openab/sessionMeta'
+      ]
+
+      if (replaced && meta?.['ai.nuphos/refuseReplacedPrompt']) {
+        replaced = false
+
+        return reply({
+          error: { code: -32603, message: 'Session replaced; the prompt was not run' },
+        })
+      }
       if (lost.has(sessionId))
         return reply({
           error: {
@@ -71,6 +86,8 @@ let stored: ConversationPreviewAttachment | null = {
   runtimeUrl: endpoint.url,
 }
 
+let workLost: 'session_lost' | null = null
+
 useAgentDb({
   getConversationPreviewAttachment: async () => stored,
   setConversationPreviewAttachment: async (_id: string, _team: string, next) => {
@@ -81,8 +98,16 @@ useAgentDb({
     if (stored?.openabSessionId === sessionId) stored = null
   },
   consumeConversationRetracted: async () => false,
-  consumeConversationWorkLost: async () => null,
-  markConversationWorkLost: async () => {},
+  consumeConversationWorkLost: async () => {
+    const lost = workLost
+
+    workLost = null
+
+    return lost
+  },
+  markConversationWorkLost: async () => {
+    workLost = 'session_lost'
+  },
 })
 useDb({ db: () => ({ collection: () => ({ findOne: async () => null }) }) })
 useSessionExecutionState({
@@ -100,14 +125,15 @@ afterAll(() => {
   sessionsByConversation.delete('team:conversation')
 })
 
-const send = (text: string) =>
+const send = (text: string, freshSessionMessage?: () => string) =>
   runClaudeCodePreviewPrompt({
     teamId: 'team',
     conversationId: 'conversation',
     userId: 'user',
     locale: 'en-US',
-    message: '',
+    message: text,
     text,
+    freshSessionMessage,
     endpoint,
     signal: new AbortController().signal,
     onTextDelta: () => {},
@@ -118,4 +144,17 @@ test('after "Session not found" the next message opens a new session and goes th
   expect(await send('again')).toMatchObject({ stopReason: 'end_turn' })
   expect(prompted).toEqual(['sess_1', 'sess_2'])
   expect(stored?.openabSessionId).toBe('sess_2')
+})
+
+test('a prompt the runtime hands back is sent again with the history', async () => {
+  texts.length = 0
+  replaced = true
+
+  expect(await send('third', () => 'the history, then third')).toMatchObject({
+    stopReason: 'end_turn',
+  })
+  expect(texts).toHaveLength(2)
+  expect(texts[0]).not.toContain('the history')
+  expect(texts[1]).toContain('the history, then third')
+  expect(workLost).toBeNull()
 })

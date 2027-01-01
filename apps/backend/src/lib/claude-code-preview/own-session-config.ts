@@ -113,7 +113,9 @@ export async function pendingTurnSettings(
 
   return {
     defaults: turnDefaults(session, confirmed),
-    replacementDefaults: await replacementPick(session.conversationId, session.teamId),
+    replacementDefaults: await replacementPick(session.conversationId, session.teamId).catch(
+      () => undefined,
+    ),
   }
 }
 

@@ -1580,6 +1580,9 @@ impl SessionPool {
 
             if replaces {
                 new_conn.session_reset = true;
+                new_conn.refuse_reset_prompt = session_meta
+                    .as_ref()
+                    .is_some_and(|meta| meta["ai.nuphos/refuseReplacedPrompt"] == true);
             }
         }
 
