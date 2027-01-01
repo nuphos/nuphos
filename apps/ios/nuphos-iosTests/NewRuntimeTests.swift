@@ -9,6 +9,7 @@ import Testing
 enum NewRuntimeTests {
     @Test static func run() {
         offersTheSameProvidersInTheSameOrder()
+        leavesMacAndLinuxOnlyProvidersOffAWindowsComputer()
         listsANewBoxsRuntimesInAFixedOrder()
         anyoneItIsListedForMayAddToARunningComputer()
         signsInASignedOutRuntimeInsteadOfAddingASecond()
@@ -28,6 +29,15 @@ enum NewRuntimeTests {
             #expect(RuntimeInstance.Provider.logo(provider.rawValue) != nil, "\(provider.rawValue) has no mark")
         }
         #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax, .copilot, .omp])
+    }
+
+    private static func leavesMacAndLinuxOnlyProvidersOffAWindowsComputer() {
+        #expect(NewRuntime.providers(on: "win32").map(\.rawValue) == [
+            "claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "omp",
+        ])
+        for platform in ["darwin", "linux", nil] {
+            #expect(NewRuntime.providers(on: platform) == NewRuntime.providers)
+        }
     }
 
     private static func anyoneItIsListedForMayAddToARunningComputer() {

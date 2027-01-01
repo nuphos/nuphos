@@ -68,6 +68,35 @@ class NewRuntimeFixtureDeviceTest {
         compose.waitUntil { inventory.loaded }
         compose.onNodeWithTag("new-runtime-no-access").assertIsDisplayed()
     }
+    /** A Windows computer is not offered the runtimes that run on macOS and Linux only. */
+    @Test fun windowsComputerLeavesOutMacAndLinuxOnlyProviders() {
+        var platform by mutableStateOf("darwin")
+        compose.setContent {
+            val scope = rememberCoroutineScope()
+            val sheet = remember(platform) { NewRuntimeStore(object : RuntimeCreationTransport {
+                override suspend fun create(deviceId: String, provider: String, instanceId: String, label: String): CreatedRuntime = error("Not created here")
+                override suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String = error("Not added here")
+                override suspend fun discard(deviceId: String, instanceId: String) = Unit
+            }, scope, RuntimeDevice("host", "Studio", true, null, "unavailable", null, null, null, "manage", platform = platform), { emptyList() }, { true }, {}, {}) }
+            val setup = remember { RuntimeSetupStore(object : RuntimeTransport {
+                override suspend fun catalog() = emptyList<AgentRuntime>()
+                override suspend fun start(runtimeId: String): RuntimeLogin = error("No external provider in fixture")
+                override suspend fun login(runtimeId: String): RuntimeLogin = error("No external provider in fixture")
+                override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin = error("No external provider in fixture")
+                override suspend fun cancel(runtimeId: String, attemptId: String) = Unit
+            }, scope, { true }, { false }, RuntimeSelections.Selection("synthetic", "507f1f77bcf86cd799439011"), {},
+                loginAllowed = { true }, useSelectedRuntime = false) }
+            NuphosTheme(darkTheme = false) { Surface(Modifier.fillMaxSize()) { NewRuntimeSheet(sheet, setup) } }
+        }
+        fun offered(os: String) = run {
+            compose.runOnIdle { platform = os }
+            compose.onNodeWithTag("new-runtime-provider-omp").performScrollTo().assertIsDisplayed()
+            shot("new-runtime-platform-$os.png")
+            listOf("cursor", "codebuddy", "minimax", "copilot").map { compose.onAllNodesWithTag("new-runtime-provider-$it").fetchSemanticsNodes().size }
+        }
+        assertEquals(listOf(1, 1, 1, 1), offered("darwin"))
+        assertEquals(listOf(0, 0, 0, 0), offered("win32"))
+    }
     /** Each Antigravity has an account of its own: the list offers it where it is missing, to add another where one is signed in, and to sign in again where it is signed out. */
     @Test fun antigravityIsListedOnEveryComputer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
