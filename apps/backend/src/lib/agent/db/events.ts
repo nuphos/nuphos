@@ -92,10 +92,10 @@ export async function setupAgentIndexes(): Promise<void> {
       { teamId: 1, 'metadata.trigger.id': 1, lastActiveAt: -1, _id: -1 },
       { background: true },
     )
-    // Conversations that went quiet in a time window, whoever owns them: the
-    // stuck-turn probe's only query. Every other index here starts with userId
-    // or teamId, so none of them can serve an unscoped range on lastActiveAt.
-    await c.createIndex({ lastActiveAt: 1 }, { background: true })
+    // Conversations by recent activity, whoever owns them: the stuck-turn probe's
+    // time window, and the admin list's (lastActiveAt, _id) pages. Every other
+    // index here starts with userId or teamId, so none of them can serve these.
+    await c.createIndex({ lastActiveAt: 1, _id: 1 }, { background: true })
     await dropLegacyConversationTtlIndex()
     await m.createIndex({ userId: 1, sessionId: 1, index: 1 }, { unique: true, background: true })
     await m.createIndex(

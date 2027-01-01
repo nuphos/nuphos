@@ -1,7 +1,9 @@
 import { getConversationMessages } from './conversations'
+import { after, decodeCursor, encodeCursor } from './conversations-cursor'
 import { agentConversations, agentMessages } from './shared'
 
 import type { AgentConversation, AgentMessage, AgentMessageFeedback } from './shared'
+import type { ObjectId } from 'mongodb'
 
 export type AdminFeedbackEntry = {
   sessionId: string
@@ -33,20 +35,22 @@ export async function getAdminFeedback(options?: {
   const match: Record<string, unknown> = {
     'feedback.rating': options?.rating ?? { $exists: true },
   }
-
-  if (options?.cursor) match['feedback.updatedAt'] = { $lt: new Date(options.cursor) }
+  const paged = options?.cursor
+    ? after(match, 'feedback.updatedAt', decodeCursor(options.cursor))
+    : match
 
   const [docs, up, down] = await Promise.all([
     agentMessages()
       .aggregate<{
+        _id: ObjectId
         sessionId: string
         messageId: string
         userId: string
         feedback: AgentMessageFeedback
         textParts?: { text?: string }[]
       }>([
-        { $match: match },
-        { $sort: { 'feedback.updatedAt': -1 } },
+        { $match: paged },
+        { $sort: { 'feedback.updatedAt': -1, _id: -1 } },
         { $limit: limit + 1 },
         {
           $project: {
@@ -101,12 +105,12 @@ export async function getAdminFeedback(options?: {
     }
   })
 
-  const last = feedback[feedback.length - 1]
+  const last = docs[docs.length - 1]
 
   return {
     feedback,
     counts: { up, down },
-    nextCursor: hasMore && last ? last.votedAt.toISOString() : null,
+    nextCursor: hasMore && last ? encodeCursor(last.feedback.updatedAt, last._id) : null,
     hasMore,
   }
 }
