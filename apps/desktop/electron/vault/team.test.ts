@@ -1,332 +1,297 @@
 import assert from 'node:assert/strict'
-import { randomUUID, verify } from 'node:crypto'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { beforeEach, mock, test } from 'node:test'
+import { beforeEach, test } from 'node:test'
 
-import { fingerprint, generateDeviceKey } from './crypto.ts'
-import { unwrapTeamKey } from './team-key.ts'
+import { generateDeviceKey } from './crypto.ts'
+import { TEAM, backend, mockBackend, on, reset } from './team-backend.test-helper.ts'
+import { deviceCode } from './team-key.ts'
 
-type Recipient = {
-  id: string
-  userId: string
-  deviceId: string
-  name: string
-  publicKey: string
-  computer: boolean
-  state: 'pending' | 'approved'
-  signingKey?: string
-  verified?: boolean
-}
-type Wrap = { recipientId: string; wrapped: string }
-
-const TEAM = '64b5f1c2e4b0a1d2c3e4f501'
-const ED25519_SPKI = Buffer.from('302a300506032b6570032100', 'hex')
-
-// The backend's Vault device and team key routes, in memory, for the signed-in `u1`.
-const backend = {
-  devices: [] as { id: string; name: string; publicKey: string; state: string }[],
-  recipients: [] as Recipient[],
-  versions: [] as { version: number; wraps: Wrap[] }[],
-}
-const fail = (status: number) => Object.assign(new Error(String(status)), { status })
-const approved = () => backend.recipients.filter((r) => r.state === 'approved')
-const sameIds = (a: string[], b: string[]) =>
-  a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id))
-const signed = (r: Recipient, signature: string, ...parts: string[]) =>
-  verify(
-    null,
-    Buffer.from(['nuphos-e2e/v1 recovery', ...parts].join('|')),
-    {
-      key: Buffer.concat([ED25519_SPKI, Buffer.from(r.signingKey ?? '', 'base64')]),
-      format: 'der',
-      type: 'spki',
-    },
-    Buffer.from(signature, 'base64'),
-  )
-
-function addToEveryVersion(recipientId: string, wraps: { version: number; wrapped: string }[]) {
-  if (
-    !sameIds(
-      wraps.map((w) => String(w.version)),
-      backend.versions.map((v) => String(v.version)),
-    )
-  )
-    throw fail(409)
-  for (const w of wraps)
-    backend.versions.find((v) => v.version === w.version)?.wraps.push({ recipientId, ...w })
-}
-
-function teamKey(method: string, rest: string[], body: Record<string, unknown>) {
-  const [kind, id, action] = rest
-  const recovery = backend.recipients.find((r) => r.deviceId === 'recovery')
-
-  if (!kind && method === 'GET') {
-    const mine = new Set(
-      approved()
-        .filter((r) => r.userId === 'u1')
-        .map((r) => r.id),
-    )
-
-    return {
-      recipients: backend.recipients,
-      versions: backend.versions.map((v) => ({
-        version: v.version,
-        wraps: v.wraps.filter((w) => mine.has(w.recipientId)),
-      })),
-      rotationRequired:
-        backend.versions
-          .at(-1)
-          ?.wraps.some((w) => !approved().some((r) => r.id === w.recipientId)) ?? false,
-      backup: {
-        recoveryVerifiedAt: null,
-        personalDevices: 0,
-        satisfied: Boolean(recovery?.verified),
-      },
-    }
-  }
-  if (kind === 'recipients' && method === 'POST' && !id) {
-    const device = backend.devices.find((d) => d.id === body.deviceId && d.state === 'enrolled')
-
-    if (!device) throw fail(404)
-    const recipient: Recipient = {
-      id: randomUUID(),
-      userId: 'u1',
-      deviceId: device.id,
-      name: device.name,
-      publicKey: device.publicKey,
-      computer: false,
-      state: 'pending',
-    }
-
-    backend.recipients.push(recipient)
-
-    return { recipient }
-  }
-  const target = backend.recipients.find((r) => r.id === id)
-
-  if (kind === 'recipients' && action === 'approve' && target?.state === 'pending') {
-    const proof = body.recoverySignature as string | undefined
-
-    if (
-      proof !== undefined &&
-      !(recovery && signed(recovery, proof, 'approve', TEAM, target.id, target.publicKey))
-    )
-      throw fail(403)
-    addToEveryVersion(target.id, body.wraps as { version: number; wrapped: string }[])
-    target.state = 'approved'
-
-    return { recipient: target }
-  }
-  if (kind === 'recipients' && method === 'DELETE' && target) {
-    backend.recipients = backend.recipients.filter((r) => r !== target)
-
-    return {}
-  }
-  if (kind === 'versions') {
-    const first = !backend.versions.length
-    const owed = (first ? backend.recipients.filter((r) => r.userId === 'u1') : approved()).map(
-      (r) => r.id,
-    )
-    const wraps = body.wraps as Wrap[]
-
-    if (body.version !== backend.versions.length + 1) throw fail(409)
-    if (
-      !sameIds(
-        wraps.map((w) => w.recipientId),
-        owed,
-      )
-    )
-      throw fail(409)
-    for (const r of backend.recipients) if (owed.includes(r.id)) r.state = 'approved'
-    backend.versions.push({ version: body.version, wraps })
-    for (const v of backend.versions) v.wraps = v.wraps.filter((w) => owed.includes(w.recipientId))
-
-    return { version: body.version }
-  }
-  if (kind === 'recovery' && !id && method === 'GET')
-    return {
-      recovery: recovery && {
-        id: recovery.id,
-        publicKey: recovery.publicKey,
-        wraps: backend.versions.flatMap((v) =>
-          v.wraps
-            .filter((w) => w.recipientId === recovery.id)
-            .map((w) => ({ version: v.version, wrapped: w.wrapped })),
-        ),
-      },
-    }
-  if (kind === 'recovery' && method === 'PUT') {
-    const fresh = randomUUID()
-
-    addToEveryVersion(fresh, body.wraps as { version: number; wrapped: string }[])
-    backend.recipients = backend.recipients.filter((r) => r !== recovery)
-    backend.recipients.push({
-      id: fresh,
-      userId: '',
-      deviceId: 'recovery',
-      name: 'Recovery code',
-      publicKey: body.publicKey as string,
-      computer: false,
-      state: 'approved',
-      signingKey: body.signingKey as string,
-    })
-
-    return {}
-  }
-  if (kind === 'recovery' && id === 'verify' && recovery) {
-    if (!signed(recovery, body.signature as string, 'verify', TEAM, recovery.id)) throw fail(409)
-    recovery.verified = true
-
-    return { backup: { recoveryVerifiedAt: 'now', personalDevices: 0, satisfied: true } }
-  }
-  throw fail(404)
-}
-
-function route(method: string, url: string, body: Record<string, unknown>) {
-  const parts = url.split('/').slice(1)
-
-  if (parts[0] === 'vault' && parts[1] === 'devices' && method === 'GET')
-    return { devices: backend.devices }
-  if (parts[0] === 'vault' && parts[1] === 'devices' && method === 'POST') {
-    const device = {
-      id: randomUUID(),
-      name: body.name as string,
-      publicKey: body.publicKey as string,
-      state: 'enrolled',
-    }
-
-    backend.devices.push(device)
-
-    return { device }
-  }
-  if (parts[0] === 'teams' && parts[1] === TEAM && parts[2] === 'vault' && parts[3] === 'team-key')
-    return teamKey(method, parts.slice(4), body)
-  throw fail(404)
-}
-
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-team-test-'))
-
-mock.module('../account-request.ts', {
-  namedExports: { signedIn: async () => ({ api: 'https://backend', userId: 'u1', token: 't' }) },
-})
-mock.module('../atlas/client.ts', {
-  namedExports: {
-    call: async (method: string, url: string, body?: Record<string, unknown>) =>
-      structuredClone(route(method, url, structuredClone(body ?? {}))),
-  },
-})
-mock.module('../auth/token-store.ts', {
-  namedExports: { secureStorageEnabled: () => false, keychainFor: () => ({}) },
-})
-mock.module('../cli-config-path.ts', {
-  namedExports: { DESKTOP_CONFIG_PATH: path.join(dir, 'desktop.yaml') },
-})
-
+mockBackend()
 const vault = await import('./vault.ts')
 const team = await import('./team.ts')
+const change = await import('./team-changes.ts')
+
+const as = (name: string) => on(name, vault.enroll)
+const recipientOf = async () => (await team.teamStatus(TEAM)).thisRecipientId ?? ''
+const held = async () => Object.fromEntries(await team.teamKeys(TEAM))
+
+/** The device `name` asks for the key and shows its code; this app is that device afterwards. */
+async function asks(name: string) {
+  await as(name)
+  await team.teamJoin(TEAM)
+  const { thisRecipientId, code } = await team.teamStatus(TEAM)
+
+  assert.ok(thisRecipientId && code)
+
+  return { id: thisRecipientId, code }
+}
+
+/** `mac`, which made the key, approves the device `name`. This app is `mac` afterwards. */
+async function lets(name: string) {
+  const { id, code } = await asks(name)
+
+  await as('mac')
+  await change.teamApprove(TEAM, id, code)
+
+  return id
+}
+
+/** What an app from before these values left: version 1 without a link, for whoever holds it now. */
+function unlink() {
+  const [first] = backend.versions
+
+  assert.equal(backend.versions.length, 1)
+  delete first?.link
+  for (const r of backend.recipients) delete r.confirm
+}
 
 beforeEach(async () => {
-  Object.assign(backend, { devices: [], recipients: [], versions: [] })
-  fs.rmSync(path.join(dir, 'vault-u1.yaml'), { force: true })
-  await vault.enroll()
+  reset()
+  await as('mac')
 })
-
-/** Another enrolled device of `u1`, a CLI say, asking for the team key. */
-async function otherDevice() {
-  const key = generateDeviceKey()
-  const device = {
-    id: randomUUID(),
-    name: 'cli',
-    publicKey: key.publicKey.toString('base64'),
-    state: 'enrolled',
-  }
-
-  backend.devices.push(device)
-  await team.teamJoin(TEAM, device.id)
-  const recipient = backend.recipients.find((r) => r.deviceId === device.id)
-
-  assert.ok(recipient)
-
-  return { key, recipient }
-}
-
-const opens = (key: Buffer, recipientId: string, version = 1) => {
-  const wrap = backend.versions
-    .find((v) => v.version === version)
-    ?.wraps.find((w) => w.recipientId === recipientId)
-
-  return unwrapTeamKey(wrap?.wrapped ?? '', TEAM, version, key)
-}
 
 test('an administrator makes the team key for this device, which then holds it', async () => {
   assert.equal((await team.teamStatus(TEAM)).holds, false)
-  await team.teamRotate(TEAM)
+  await change.teamRotate(TEAM)
   const status = await team.teamStatus(TEAM)
   const [device] = (await vault.status()).devices
 
   assert.equal(status.holds, true)
   assert.equal(status.version, 1)
+  assert.equal(status.unlinked, false)
+  assert.equal(status.code, null)
   assert.equal(status.recipients[0]?.id, status.thisRecipientId)
+  assert.equal(status.recipients[0]?.keeps, true)
   assert.equal(status.recipients[0]?.fingerprint, device?.fingerprint)
   assert.equal((await team.teamKeys(TEAM)).get(1)?.length, 32)
 })
 
-test('a device gets every version only with the fingerprint that was compared', async () => {
-  await team.teamRotate(TEAM)
-  const other = await otherDevice()
+test('a device gets every version with the code it shows', async () => {
+  await change.teamRotate(TEAM)
+  await change.teamRotate(TEAM)
+  const all = await held()
+  const { id, code } = await asks('cli')
 
-  await team.teamRotate(TEAM)
-  await assert.rejects(
-    team.teamApprove(TEAM, other.recipient.id, fingerprint(generateDeviceKey().publicKey)),
-    /key changed/,
-  )
-  await team.teamApprove(TEAM, other.recipient.id, fingerprint(other.key.publicKey))
-  const keys = await team.teamKeys(TEAM)
+  assert.equal((await team.teamStatus(TEAM)).code, code, 'the same code each time')
+  await assert.rejects(held(), /does not hold/)
+  await as('mac')
+  const other = deviceCode(generateDeviceKey().publicKey, Buffer.alloc(5))
 
-  for (const version of [1, 2])
-    assert.deepEqual(opens(other.key.privateKey, other.recipient.id, version), keys.get(version))
-  await assert.rejects(
-    team.teamApprove(TEAM, other.recipient.id, fingerprint(other.key.publicKey)),
-    /no longer waiting/,
-  )
+  await assert.rejects(change.teamApprove(TEAM, id, other), /another device/)
+  await assert.rejects(change.teamApprove(TEAM, id, code.slice(1)), /not a device’s code/)
+  await change.teamApprove(TEAM, id, code.toLowerCase())
+  await assert.rejects(change.teamApprove(TEAM, id, code), /no longer waiting/)
+  await as('cli')
+  assert.deepEqual(await held(), all)
+  assert.equal((await team.teamStatus(TEAM)).code, null)
 })
 
-test('the next version leaves out a removed device', async () => {
-  await team.teamRotate(TEAM)
-  const other = await otherDevice()
+test('a device takes the key only with the answer to its own code', async () => {
+  await change.teamRotate(TEAM)
+  const { id, code } = await asks('cli')
 
-  await team.teamApprove(TEAM, other.recipient.id, fingerprint(other.key.publicKey))
-  await team.teamRemove(TEAM, other.recipient.id)
-  assert.equal((await team.teamStatus(TEAM)).rotationRequired, true)
-  await team.teamRotate(TEAM)
+  await as('mac')
+  // The right device, and another secret than the one it shows.
+  await change.teamApprove(
+    TEAM,
+    id,
+    code.replace(/.$/, (c) => (c === '0' ? '1' : '0')),
+  )
+  await as('cli')
+  await assert.rejects(held(), /could not check/)
+  assert.equal((await team.teamStatus(TEAM)).holds, false)
+  await change.teamRemove(TEAM, id)
+  const again = await asks('cli')
+
+  assert.notEqual(again.code, code, 'a code is answered once')
+  await as('mac')
+  await change.teamApprove(TEAM, again.id, again.code)
+  await as('cli')
+  assert.equal((await team.teamStatus(TEAM)).holds, true)
+})
+
+test('an approved device reads later versions, and goes on from the one it read last', async () => {
+  await change.teamRotate(TEAM)
+  await lets('cli')
+  await change.teamRotate(TEAM)
+  const all = await held()
+
+  await as('cli')
+  assert.deepEqual(await held(), all)
+  const newest = backend.versions.pop()
+
+  await assert.rejects(held(), /could not check/)
+  if (newest) backend.versions.push(newest)
+  assert.deepEqual(await held(), all)
+})
+
+test('the next version goes to the recipients a holder vouched for, and the rest wait', async () => {
+  await change.teamRotate(TEAM)
+  const [cli, pad] = [await lets('cli'), await lets('pad')]
+
+  for (const wrap of backend.versions[0]?.wraps ?? [])
+    if (wrap.recipientId === pad) wrap.holder = Buffer.alloc(32).toString('base64')
+  const keeps = (await team.teamStatus(TEAM)).recipients.filter((r) => r.keeps).map((r) => r.id)
+
+  assert.deepEqual(keeps, [await recipientOf(), cli])
+  await change.teamRotate(TEAM)
   assert.deepEqual(
-    backend.versions.map((v) => v.wraps.map((w) => w.recipientId)),
-    [[backend.recipients[0]?.id], [backend.recipients[0]?.id]],
+    backend.versions.at(-1)?.wraps.map((w) => w.recipientId),
+    keeps,
   )
+  assert.equal(backend.recipients.find((r) => r.id === pad)?.state, 'pending')
 })
 
-test('the recovery code, once typed back, approves a new device of its own', async () => {
-  await team.teamRotate(TEAM)
-  const code = await team.teamSetRecovery(TEAM)
+test('removing a device makes the next version without it at once', async () => {
+  await change.teamRotate(TEAM)
+  const cli = await lets('cli')
 
-  await assert.rejects(team.teamVerifyRecovery(TEAM, 'not a code'), /not a recovery code/)
+  await change.teamRemove(TEAM, cli)
+  const status = await team.teamStatus(TEAM)
+
+  assert.equal(status.version, 2)
+  assert.equal(status.rotationRequired, false)
+  assert.ok(backend.versions.every((v) => v.wraps.every((w) => w.recipientId !== cli)))
+})
+
+test('a removal from a device without the key leaves the next version to a holder', async () => {
+  await change.teamRotate(TEAM)
+  const mac = await recipientOf()
+
+  await lets('cli')
+  await asks('pad')
+  await change.teamRemove(TEAM, mac)
+  const status = await team.teamStatus(TEAM)
+
+  assert.equal(status.version, 1)
+  assert.equal(status.rotationRequired, true)
+})
+
+test('a member’s removal makes the next version without their devices at once', async () => {
+  await change.teamRotate(TEAM)
+  const cli = await lets('cli')
+  const pad = await lets('pad')
+  const recipient = (id: string) => backend.recipients.find((r) => r.id === id)
+
+  Object.assign(recipient(cli) ?? {}, { userId: 'u2' })
+  await change.teamMemberRemoved(TEAM, 'u2')
+  assert.equal(backend.versions.length, 2)
+  assert.equal(recipient(cli)?.state, 'pending')
+  assert.equal(recipient(pad)?.state, 'approved')
+
+  await asks('phone')
+  await change.teamMemberRemoved(TEAM, 'u2')
+  assert.equal(backend.versions.length, 2, 'this device holds no key')
+})
+
+test('a version whose answer was lost is still this device’s own', async () => {
+  for (const versions of [['1'], ['1', '2']]) {
+    backend.loseAnswer = true
+    await assert.rejects(change.teamRotate(TEAM), /connection closed/)
+    assert.deepEqual(Object.keys(await held()), versions)
+  }
+  await change.teamRotate(TEAM)
+  assert.equal((await team.teamStatus(TEAM)).version, 3)
+})
+
+test('a version that never reached the backend does not count', async () => {
+  await change.teamRotate(TEAM)
+  backend.loseAnswer = true
+  await assert.rejects(change.teamRotate(TEAM))
+  backend.versions.pop()
+  assert.deepEqual(Object.keys(await held()), ['1'])
+})
+
+test('a team key from an older app gets one new version, which devices take with a code', async () => {
+  await change.teamRotate(TEAM)
+  const mac = await recipientOf()
+  const cli = await lets('cli')
+  const { 1: first } = await held()
+
+  unlink()
+  // As after the update: nothing is remembered yet.
+  const { deviceId, privateKey } = (await vault.loadDevice()) ?? { deviceId: '', privateKey: '' }
+
+  await vault.saveDevice({ deviceId, privateKey })
+  const before = await team.teamStatus(TEAM)
+
+  assert.equal(before.unlinked, true)
+  assert.equal(before.holds, false)
+  await assert.rejects(held(), /needs a new version first/)
+  await assert.rejects(change.teamSetRecovery(TEAM), /needs a new version first/)
+  await change.teamRotate(TEAM)
+  const keys = await held()
+
+  assert.equal((await team.teamStatus(TEAM)).unlinked, false)
+  assert.deepEqual(keys[1], first, 'what was sealed before still opens')
+  assert.deepEqual(
+    backend.recipients.map((r) => [r.id, r.state]),
+    [
+      [mac, 'approved'],
+      [cli, 'pending'],
+    ],
+  )
+  await as('cli')
+  const { code } = await team.teamStatus(TEAM)
+
+  await as('mac')
+  await change.teamApprove(TEAM, cli, code ?? '')
+  await as('cli')
+  assert.deepEqual(await held(), keys)
+})
+
+test('a device that accepted a linked version never goes back to one without', async () => {
+  await change.teamRotate(TEAM)
+  unlink()
+  await assert.rejects(change.teamRotate(TEAM), /remembers a newer team key/)
+  assert.equal(backend.versions.length, 1)
+})
+
+test('the recovery code, once typed back, lets in a device when every other one is gone', async () => {
+  await change.teamRotate(TEAM)
+  const code = await change.teamSetRecovery(TEAM)
+
+  await assert.rejects(change.teamVerifyRecovery(TEAM, 'not a code'), /not a recovery code/)
   await assert.rejects(
-    team.teamVerifyRecovery(
+    change.teamVerifyRecovery(
       TEAM,
       code.replace(/^./, (c) => (c === '0' ? '1' : '0')),
     ),
     /team’s recovery code/,
   )
-  assert.equal((await team.teamVerifyRecovery(TEAM, code)).satisfied, true)
+  assert.equal((await change.teamVerifyRecovery(TEAM, code)).satisfied, true)
+  await change.teamRotate(TEAM)
+  const lost = await held()
 
-  // Every device lost: a new one is approved with the code alone.
-  const lost = (await team.teamKeys(TEAM)).get(1)
-
+  await assert.rejects(change.teamApproveWithCode(TEAM, code), /not waiting/)
   backend.recipients = backend.recipients.filter((r) => r.deviceId === 'recovery')
-  const other = await otherDevice()
+  await asks('new mac')
+  await change.teamApproveWithCode(TEAM, code)
+  assert.deepEqual(await held(), lost)
+  const recovery = backend.recipients.find((r) => r.deviceId === 'recovery')
 
-  await team.teamApproveWithCode(TEAM, other.recipient.id, fingerprint(other.key.publicKey), code)
-  assert.deepEqual(opens(other.key.privateKey, other.recipient.id), lost)
+  assert.ok(recovery?.confirm)
+  recovery.confirm.proof = Buffer.alloc(32).toString('base64')
+  await asks('another mac')
+  await assert.rejects(change.teamApproveWithCode(TEAM, code), /does not match this recovery code/)
+})
+
+test('a replaced recovery code gets no later version', async () => {
+  await change.teamRotate(TEAM)
+  await change.teamSetRecovery(TEAM)
+  const old = backend.recipients.find((r) => r.deviceId === 'recovery')
+
+  assert.equal((await team.teamStatus(TEAM)).version, 1, 'the first code replaces nothing')
+  const code = await change.teamSetRecovery(TEAM)
+  const status = await team.teamStatus(TEAM)
+
+  assert.equal(status.version, 2)
+  assert.equal(status.rotationRequired, false)
+  assert.ok(backend.versions.at(-1)?.wraps.every((w) => w.recipientId !== old?.id))
+  assert.equal((await change.teamVerifyRecovery(TEAM, code)).satisfied, true)
+})
+
+test('a server from before these values is named as the reason', async () => {
+  await change.teamRotate(TEAM)
+  backend.old = true
+  await assert.rejects(team.teamStatus(TEAM), /Update the Nuphos server/)
 })

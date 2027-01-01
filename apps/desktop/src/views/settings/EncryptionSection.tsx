@@ -12,6 +12,7 @@ import { teamKeyQuery, vaultStatusQuery } from '../../lib/query/vault'
 import { LoadFailed, SectionHeader } from './shared'
 import { TeamKeyDevices } from './TeamKeyDevices'
 import { Backup, RecoveryCodeDialog, UseRecoveryCodeDialog } from './TeamKeyRecovery'
+import { NewVersion } from './TeamKeyVersion'
 import { NoTeam } from './TeamPageSections'
 import { badge } from './styles'
 import { vaultCard } from './VaultDevices'
@@ -140,40 +141,25 @@ function TeamKey({
       {!missing && own?.state === 'pending' && (
         <WaitingForKey
           teamId={team.id}
-          recipientId={own.id}
-          fingerprint={own.fingerprint}
+          code={status.code ?? ''}
           withCode={isAdmin && status.recipients.some((r) => r.kind === 'recovery')}
           onApproved={refresh}
         />
       )}
-      {!missing && own?.state === 'approved' && !status.holds && (
+      {!missing && own?.state === 'approved' && !status.holds && !status.unlinked && (
         <p role="alert" className={`${vaultCard} mb-6 text-[12.5px] text-warning`}>
           {t(
             'This computer was approved but cannot open the team key. Remove it below, then request access again.',
           )}
         </p>
       )}
-      {!missing && status.rotationRequired && (
-        <div className={`${vaultCard} mb-6`}>
-          <p className="text-[13px] text-warning">{t('The team key needs a new version.')}</p>
-          <p className="mt-1 text-[12.5px] text-tertiary">
-            {t(
-              'A device or recovery code that was removed or replaced still has the current one. A new version closes new content to it; what it already read stays readable to it.',
-            )}{' '}
-            {!status.holds && t('Do this on a device that holds the team key.')}
-          </p>
-          {status.holds && (
-            <Button
-              type="button"
-              size="sm"
-              className="mt-3"
-              disabled={run.isPending}
-              onClick={() => run.mutate(() => api.vaultTeamRotate(team.id))}
-            >
-              {t('Rotate key')}
-            </Button>
-          )}
-        </div>
+      {(status.unlinked || (!missing && status.rotationRequired)) && (
+        <NewVersion
+          status={status}
+          isAdmin={isAdmin}
+          busy={run.isPending}
+          onMake={() => run.mutate(() => api.vaultTeamRotate(team.id))}
+        />
       )}
       {!missing && (
         <TeamKeyDevices
@@ -203,17 +189,15 @@ function TeamKey({
   )
 }
 
-/** This computer's own request: the fingerprint to compare, or an administrator's way in by code. */
+/** This computer's own request: the code to read out, or an administrator's way in by recovery code. */
 function WaitingForKey({
   teamId,
-  recipientId,
-  fingerprint,
+  code,
   withCode,
   onApproved,
 }: {
   teamId: string
-  recipientId: string
-  fingerprint: string
+  code: string
   withCode: boolean
   onApproved: () => Promise<void>
 }) {
@@ -223,11 +207,9 @@ function WaitingForKey({
     <div className={`${vaultCard} mb-6`}>
       <p className="text-[13px] text-main">{t('This computer waits for the team key.')}</p>
       <p className="mt-1 text-[12.5px] text-tertiary">
-        {t(
-          'Ask a team administrator to approve it and to check that they see this same fingerprint:',
-        )}
+        {t('A team administrator approves it with this code, read from this screen:')}
       </p>
-      <p className="mt-2 font-mono text-[13px] text-main">{fingerprint}</p>
+      <p className="mt-2 font-mono text-[13px] text-main">{code}</p>
       {withCode && (
         <Button
           type="button"
@@ -242,8 +224,8 @@ function WaitingForKey({
       {entering && (
         <UseRecoveryCodeDialog
           onClose={() => setEntering(false)}
-          onSubmit={async (code) => {
-            await api.vaultTeamApproveWithCode(teamId, recipientId, fingerprint, code)
+          onSubmit={async (recovery) => {
+            await api.vaultTeamApproveWithCode(teamId, recovery)
             await onApproved()
           }}
         />

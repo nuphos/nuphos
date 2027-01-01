@@ -27,6 +27,7 @@ import {
   wrap,
 } from './crypto.ts'
 
+import type { TeamMemory } from './team-memory.ts'
 import type { VaultDevice, VaultItemSummary, VaultStatus } from '../../src/types/vault'
 
 type RemoteDevice = {
@@ -36,7 +37,12 @@ type RemoteDevice = {
   state: 'pending' | 'enrolled'
 }
 export type Item = { ciphertext: string; keys: { deviceId: string; wrapped: string }[] }
-type Device = { deviceId: string; privateKey: string }
+export type Device = {
+  deviceId: string
+  privateKey: string
+  /** What it remembers of each team's key. */
+  teams?: Record<string, TeamMemory>
+}
 
 /** This app's own item: the CLI's is `ai.nuphos.vault.device`, so neither asks for the other's. */
 const keychain = keychainFor('ai.nuphos.desktop.vault')
@@ -70,7 +76,7 @@ export async function loadDevice(): Promise<Device | null> {
   return stored?.deviceId && stored.privateKey ? (stored as Device) : null
 }
 
-async function saveDevice(device: Device): Promise<void> {
+export async function saveDevice(device: Device): Promise<void> {
   const { item, file } = await account()
 
   if (secureStorageEnabled()) await keychain.set(item, JSON.stringify(device))

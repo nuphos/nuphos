@@ -28,15 +28,21 @@ export type TeamKeyRecipient = {
   kind: 'device' | 'computer' | 'recovery'
   state: 'pending' | 'approved'
   fingerprint: string
+  /** Whether the next version goes to it too, as far as this app can tell. */
+  keeps: boolean
 }
 
 export type TeamKeyStatus = {
   /** This app's device among the recipients, when it asked. */
   thisRecipientId: string | null
-  /** Whether this app opened every version, not what the backend says. */
+  /** What this app shows while it waits: the approving administrator types it in. */
+  code: string | null
+  /** Whether this app opened and checked every version, not what the backend says. */
   holds: boolean
   /** The latest version, or null before the team key is made. */
   version: number | null
+  /** An older app made the newest version. Devices take the key again once there is a new one. */
+  unlinked: boolean
   rotationRequired: boolean
   backup: TeamKeyBackup
   recipients: TeamKeyRecipient[]

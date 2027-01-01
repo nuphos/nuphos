@@ -45,6 +45,11 @@ function load(teamId: string) {
   return loading
 }
 
+/** The next use reads the team key again: this app just made a version, and seals under it. */
+export function forgetKeys(teamId: string) {
+  keys.delete(teamId)
+}
+
 /** The team key's versions, kept until a sign-out or account switch; a newer version refetches once. */
 export async function keysFor(teamId: string, version?: number) {
   const { signal } = await signedIn()

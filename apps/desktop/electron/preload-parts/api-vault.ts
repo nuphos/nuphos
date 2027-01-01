@@ -32,19 +32,16 @@ export const vaultApi = {
     ipcRenderer.invoke('vault:teamStatus', teamId),
   vaultTeamJoin: (teamId: string, deviceId?: string): Promise<void> =>
     ipcRenderer.invoke('vault:teamJoin', teamId, deviceId),
-  vaultTeamApprove: (teamId: string, recipientId: string, fingerprint: string): Promise<void> =>
-    ipcRenderer.invoke('vault:teamApprove', teamId, recipientId, fingerprint),
-  vaultTeamApproveWithCode: (
-    teamId: string,
-    recipientId: string,
-    fingerprint: string,
-    code: string,
-  ): Promise<void> =>
-    ipcRenderer.invoke('vault:teamApproveWithCode', teamId, recipientId, fingerprint, code),
+  vaultTeamApprove: (teamId: string, recipientId: string, code: string): Promise<void> =>
+    ipcRenderer.invoke('vault:teamApprove', teamId, recipientId, code),
+  vaultTeamApproveWithCode: (teamId: string, code: string): Promise<void> =>
+    ipcRenderer.invoke('vault:teamApproveWithCode', teamId, code),
   vaultTeamRotate: (teamId: string): Promise<void> =>
     ipcRenderer.invoke('vault:teamRotate', teamId),
   vaultTeamRemove: (teamId: string, recipientId: string): Promise<void> =>
     ipcRenderer.invoke('vault:teamRemove', teamId, recipientId),
+  vaultTeamMemberRemoved: (teamId: string, userId: string): Promise<void> =>
+    ipcRenderer.invoke('vault:teamMemberRemoved', teamId, userId),
   vaultTeamSetRecovery: (teamId: string): Promise<string> =>
     ipcRenderer.invoke('vault:teamSetRecovery', teamId),
   vaultTeamVerifyRecovery: (teamId: string, code: string): Promise<TeamKeyBackup> =>

@@ -244,7 +244,7 @@ export function Backup({
         open={replacing}
         title={t('Replace the recovery code?')}
         description={t(
-          'The code you saved stops working right away, and the team key then needs a new version.',
+          'The code you saved stops working right away, and the team key gets a new version.',
         )}
         confirmLabel={t('Replace')}
         destructive

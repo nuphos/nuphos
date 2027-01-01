@@ -44,6 +44,7 @@ const recipient = (over: Partial<TeamKeyRecipient>): TeamKeyRecipient => ({
   kind: 'device',
   state: 'approved',
   fingerprint: 'FP-MAC',
+  keeps: true,
   ...over,
 })
 const hiro = recipient({
@@ -52,6 +53,7 @@ const hiro = recipient({
   name: 'Hiro Air',
   state: 'pending',
   fingerprint: 'FP-HIRO',
+  keeps: false,
 })
 let status: TeamKeyStatus
 let offline = false
@@ -87,8 +89,10 @@ async function show(role: 'ADMINISTRATOR' | 'MEMBER', over: Partial<TeamKeyStatu
   calls.length = 0
   status = {
     thisRecipientId: 'mac',
+    code: null,
     holds: true,
     version: 1,
+    unlinked: false,
     rotationRequired: false,
     backup: { recoveryVerifiedAt: null, personalDevices: 1, satisfied: false },
     recipients: [recipient({})],
@@ -185,18 +189,63 @@ test('a read that fails later keeps the recovery code on screen', async () => {
   await page.close()
 })
 
-test('a request is approved only once its fingerprint was compared', async () => {
+test('a request is approved with the code its device shows', async () => {
   const page = await show('ADMINISTRATOR', { recipients: [recipient({}), hiro] })
 
   await page.click('Approve…')
-  assert.match(page.text(), /FP-HIRO/)
   assert.equal(page.button('Approve')?.disabled, true)
-  await act(() =>
-    dom.document.body.querySelector<HTMLInputElement>('input[type=checkbox]')?.click(),
-  )
+  await page.type(0, 'ABCD-1234')
   await page.click('Approve')
-  assert.deepEqual(calls, [['approve', 't1', 'hiro', 'FP-HIRO']])
+  assert.deepEqual(calls, [['approve', 't1', 'hiro', 'ABCD-1234']])
   await page.close()
+})
+
+test('a computer without a screen is approved with the code a command shows there', async () => {
+  const page = await show('ADMINISTRATOR', {
+    recipients: [recipient({}), { ...hiro, kind: 'computer' }],
+  })
+
+  await page.click('Approve…')
+  assert.match(page.text(), /nuphos vault team code --team t1 --user u2/)
+  await page.close()
+
+  const device = await show('ADMINISTRATOR', { recipients: [recipient({}), hiro] })
+
+  await device.click('Approve…')
+  assert.doesNotMatch(device.text(), /nuphos vault team code/)
+  await device.close()
+})
+
+test('a waiting device shows its own code', async () => {
+  const page = await show('MEMBER', {
+    holds: false,
+    code: 'WAIT-C0DE',
+    recipients: [recipient({ state: 'pending' })],
+  })
+
+  assert.match(page.text(), /WAIT-C0DE/)
+  await page.close()
+})
+
+test('a new version names who gets it and who asks again', async () => {
+  const other = { ...hiro, state: 'approved' as const }
+  const page = await show('ADMINISTRATOR', {
+    holds: false,
+    unlinked: true,
+    recipients: [recipient({ keeps: false }), other],
+  })
+
+  await page.click('Rotate key')
+  assert.match(page.text(), /These get it:My Mac.*These do not.*Hiro Air/)
+  assert.deepEqual(calls, [])
+  await page.click('Rotate key')
+  assert.deepEqual(calls, [['rotate', 't1']])
+  await page.close()
+  const member = await show('MEMBER', { holds: false, unlinked: true })
+
+  assert.equal(member.button('Rotate key'), undefined)
+  assert.match(member.text(), /A team administrator makes it/)
+  await member.close()
 })
 
 test('a member neither approves, declines nor removes for others, and sees no backup', async () => {
@@ -243,7 +292,7 @@ test('only an administrator with a recovery code set can let this computer in by
   await page.type(0, CODE)
   await act(() => page.button('Continue')?.click())
   await act(() => new Promise((resolve) => setTimeout(resolve, 60)))
-  assert.deepEqual(calls, [['approveWithCode', 't1', 'mac', 'FP-MAC', CODE]])
+  assert.deepEqual(calls, [['approveWithCode', 't1', CODE]])
   await page.close()
 })
 
@@ -261,7 +310,5 @@ test('removing the only holder without a confirmed code warns that the key is lo
   await two.click('Remove')
   assert.doesNotMatch(two.text(), /nobody can open/)
   await two.click('Cancel')
-  await two.click('Rotate key')
-  assert.deepEqual(calls, [['rotate', 't1']])
   await two.close()
 })
