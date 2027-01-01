@@ -346,6 +346,30 @@ describe('local runtime tunnel', () => {
     expect(inT2.events.some((event) => event.type === 'close')).toBe(false)
   })
 
+  test('without a person, one team’s terminals close; its turns go on', async () => {
+    const bus = createLocalTunnelBus()
+    const presence = createMemoryPresenceStore()
+
+    await connectDesktop(bus, presence, new Set(['t1', 't2']), { echo: true })
+    const terminal = openStream(bus, presence, 't1', 'alice', 'control')
+    const turn = openStream(bus, presence, 't1', 'alice')
+    const elsewhere = openStream(bus, presence, 't2', 'alice', 'control')
+    const has = ({ events }: typeof turn, type: string) =>
+      events.some((event) => event.type === type)
+
+    await eventually(() => [terminal, turn, elsewhere].every((stream) => has(stream, 'open')))
+    await bus.publish(
+      holderChannel(owner.userId, owner.deviceId),
+      JSON.stringify({ t: 'revoke-actor', teamId: 't1' }),
+    )
+    await eventually(() => has(terminal, 'close'))
+    for (const stream of [turn, elsewhere]) {
+      stream.socket.send('still here')
+      await eventually(() => has(stream, 'message'))
+      expect(has(stream, 'close')).toBe(false)
+    }
+  })
+
   test('an offline computer fails the connection instead of hanging, and says why', async () => {
     let events: { type: string; reason?: string }[] = []
     const lines = await logged('warn', async () => {

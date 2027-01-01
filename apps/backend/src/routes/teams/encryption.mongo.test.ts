@@ -8,6 +8,9 @@ import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { agentConversations } from '@/lib/agent/db/shared'
+import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
+import { holderChannel } from '@/lib/agent/devices/local-runtime/protocol'
+import { agentDevices } from '@/lib/agent/devices/store'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
@@ -187,7 +190,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     )
     const files = [await storeFile(TEAM), await storeFile(TEAM)]
     const elsewhere = await storeFile(new ObjectId())
+
+    // An editor's computer, to hear what it is told to close.
+    await agentDevices().insertOne({ userId: EDITOR.toHexString(), deviceId: 'd1' } as never)
+    const told: unknown[] = []
+    const stop = await tunnelBus().subscribe(holderChannel(EDITOR.toHexString(), 'd1'), (raw) => {
+      told.push(JSON.parse(raw))
+    })
     const response = await enable(ADMIN)
+
+    stop()
+    await agentDevices().deleteOne({ userId: EDITOR.toHexString() })
+    expect(told).toEqual([{ t: 'revoke-actor', teamId: TEAM.toHexString() }])
     const body = (await response.json()) as {
       encryption: { state: string; since: string }
       capabilities: TeamCapabilities
