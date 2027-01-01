@@ -1,9 +1,6 @@
 import { z } from 'zod'
 
-import { sanitizeUpstreamErrorText } from '@/lib/claude-code-preview/acp-refusal-notice'
-import { redactSecrets } from '@/lib/secrets/scan'
-
-import { turnDiagnosticsSchema } from '../turn-diagnostics-schema'
+import { diagnosticText, turnDiagnosticsSchema } from '../turn-diagnostics-schema'
 
 const timestamp = z.string().datetime()
 
@@ -34,9 +31,7 @@ export async function transcriptTurnDiagnostics(message: {
           ? part.reason
           : undefined
       const messageText =
-        typeof part.message === 'string'
-          ? (await redactSecrets(sanitizeUpstreamErrorText(part.message))).redacted.slice(0, 2000)
-          : undefined
+        typeof part.message === 'string' ? await diagnosticText(part.message) : undefined
 
       return {
         message_index: message.index,

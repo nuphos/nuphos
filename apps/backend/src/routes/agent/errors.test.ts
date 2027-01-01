@@ -130,6 +130,16 @@ test('a runtime out of disk space names the fix and keeps the raw cause in detai
   expect(JSON.stringify(frame.details)).toContain('ENOSPC')
 })
 
+test('an encrypted turn refused for a full disk names the same fix', () => {
+  // What a computer answers when it cannot keep its notes (desktop vault/sealed-teams.ts).
+  const raw =
+    'End-to-end encrypted turn refused: This computer cannot save what it needs for an encrypted team (ENOSPC). Check its disk space and the permissions of its Nuphos folder.'
+  const error = new OpenAbRpcError(raw, -32602)
+
+  expect(agentStreamErrorFrame(error, undefined).errorCode).toBe('runtime_disk_full')
+  expect(classifyPreviewInterruption(error, false).message).toContain('out of disk space')
+})
+
 test('a message over the runtime frame limit says how to send it instead of retrying it', () => {
   const raw = 'Frame too large: 1281329 exceeds the 1048576-byte limit for `session/prompt`'
   const frame = agentStreamErrorFrame(new OpenAbRpcError(raw, -32000), undefined)

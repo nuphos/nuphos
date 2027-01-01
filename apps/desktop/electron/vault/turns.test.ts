@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
+import fs, { mkdtempSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { mock, test } from 'node:test'
 
+import { DISK_FULL } from '../../../backend/src/lib/claude-code-preview/failure-words.ts'
 import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { UNREADABLE, openField, sealField } from './envelope.ts'
@@ -372,6 +374,29 @@ test('without the team key a turn is refused with the reason', async () => {
   await ask(prompt(seal('secret')))
   assert.equal(sent.length, 0)
   assert.match((out[0] as { error: { message: string } }).error.message, /no team key/)
+})
+
+test('a turn refused for a full disk says so in words the backend knows, and names no path', async (t) => {
+  const dir = folder()
+  const { sent, out, ask } = setup(undefined, TEAM, dir)
+  const write = t.mock.method(fs, 'writeFileSync', (file: string) => {
+    throw Object.assign(new Error(`ENOSPC: no space left on device, open '${file}'`), {
+      code: 'ENOSPC',
+    })
+  })
+
+  syncBuiltinESMExports()
+  try {
+    await ask(prompt(seal('hi')))
+  } finally {
+    write.mock.restore()
+    syncBuiltinESMExports()
+  }
+  const { message } = (out[0] as { error: { message: string } }).error
+
+  assert.equal(sent.length, 0)
+  assert.match(message, DISK_FULL)
+  assert.ok(!message.includes(dir))
 })
 
 test('tokens are redacted before sealing, even split across chunks and flushes', async (t) => {
