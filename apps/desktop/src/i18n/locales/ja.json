@@ -683,7 +683,7 @@
   "Bucket name": "バケット名",
   "Bucket name is required.": "バケット名は必須です。",
   "Build it for me": "作成を任せる",
-  "Build me a Nuphos dashboard from my connected accounts — add a useful set of panels automatically.": "接続済みのアカウントから Nuphos ダッシュボードを作成し、役立つパネルを自動で追加してください。",
+  "Build me a Nuphos Board from my connected accounts — add a useful set of live panels automatically.": "接続済みのアカウントから Nuphos の Board を作成し、役立つライブパネルを自動で追加してください。",
   "Building instructions…": "指示を構築中…",
   "Building plan": "プランを作成中",
   "Bundle": "バンドル",

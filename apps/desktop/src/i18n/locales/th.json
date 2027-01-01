@@ -683,7 +683,7 @@
   "Bucket name": "ชื่อบักเก็ต",
   "Bucket name is required.": "ต้องระบุชื่อบักเก็ต",
   "Build it for me": "สร้างให้ฉัน",
-  "Build me a Nuphos dashboard from my connected accounts — add a useful set of panels automatically.": "สร้างแดชบอร์ด Nuphos จากบัญชีที่ฉันเชื่อมต่อไว้ และเพิ่มชุดแผงที่มีประโยชน์ให้โดยอัตโนมัติ",
+  "Build me a Nuphos Board from my connected accounts — add a useful set of live panels automatically.": "สร้าง Board ของ Nuphos จากบัญชีที่ฉันเชื่อมต่อไว้ และเพิ่มชุดแผงข้อมูลสดที่มีประโยชน์ให้โดยอัตโนมัติ",
   "Building instructions…": "กำลังสร้างคำสั่ง…",
   "Building plan": "กำลังสร้างแผน",
   "Bundle": "Bundle",

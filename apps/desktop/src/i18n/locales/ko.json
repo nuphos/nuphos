@@ -683,7 +683,7 @@
   "Bucket name": "버킷 이름",
   "Bucket name is required.": "버킷 이름은 필수입니다.",
   "Build it for me": "대신 만들어 줘",
-  "Build me a Nuphos dashboard from my connected accounts — add a useful set of panels automatically.": "연결된 계정으로 Nuphos 대시보드를 만들고 유용한 패널을 자동으로 추가해 주세요.",
+  "Build me a Nuphos Board from my connected accounts — add a useful set of live panels automatically.": "연결된 계정으로 Nuphos Board를 만들고 유용한 실시간 패널을 자동으로 추가해 주세요.",
   "Building instructions…": "지침 작성 중…",
   "Building plan": "플랜 작성 중",
   "Bundle": "번들",

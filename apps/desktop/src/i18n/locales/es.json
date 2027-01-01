@@ -683,7 +683,7 @@
   "Bucket name": "Nombre del bucket",
   "Bucket name is required.": "El nombre del bucket es obligatorio.",
   "Build it for me": "Créalo por mí",
-  "Build me a Nuphos dashboard from my connected accounts — add a useful set of panels automatically.": "Créame un panel de Nuphos a partir de mis cuentas conectadas y añade automáticamente un conjunto útil de paneles.",
+  "Build me a Nuphos Board from my connected accounts — add a useful set of live panels automatically.": "Créame un tablero (Board) de Nuphos a partir de mis cuentas conectadas y añade automáticamente un conjunto útil de paneles en vivo.",
   "Building instructions…": "Generando instrucciones…",
   "Building plan": "Elaborando el plan",
   "Bundle": "Paquete",
