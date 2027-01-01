@@ -7,6 +7,7 @@ import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useAutoModeStore } from '@/lib/test/doubles/auto-mode-store'
+import { useFileTransferService } from '@/lib/test/doubles/file-transfer-service'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useLiveTurn } from '@/lib/test/doubles/live-turn'
 import { usePendingQueue } from '@/lib/test/doubles/pending-queue'
@@ -49,6 +50,16 @@ let lastParts: unknown[]
 let events: { event: string; data?: Record<string, unknown> }[]
 
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
+useFileTransferService({
+  getTransferGroup: async (_scope, groupId) =>
+    ({
+      groupId,
+      files:
+        groupId === 'g1'
+          ? [{ fileName: 'screenshot.png', contentType: 'image/png' }]
+          : [{ fileName: 'report.pdf', contentType: null }],
+    }) as never,
+})
 useAgentRunStore({ getActiveAgentRunForSession: async () => (running ? {} : null) })
 // The running turn shows the call that waits for approval.
 useLiveTurn({
@@ -307,6 +318,47 @@ describe('nuphos_check', () => {
     ])
   })
 
+  test('a decisions-only token does not see tool approvals and is not waiting only on one', async () => {
+    running = true
+    runtimeRequests.records.set('s1:w1', {
+      wait: {
+        waitId: 'w1',
+        userId: 'u1',
+        sessionId: 's1',
+        kind: 'agent-permission',
+        ref: 'call-1',
+        createdAt: 0,
+      },
+      decision: null,
+    })
+    const result = body(await nuphosCheck({ session_id: 's1' }, { ...ctx, scopes: ['decisions'] }))
+
+    expect(result).toMatchObject({ status: 'running', session_id: 's1' })
+    expect(result.requests).toBeUndefined()
+  })
+
+  test('a decisions-only token still lists its open questions', async () => {
+    running = true
+    stored = session({ inputRequests: [question] })
+    runtimeRequests.records.set('s1:w1', {
+      wait: {
+        waitId: 'w1',
+        userId: 'u1',
+        sessionId: 's1',
+        kind: 'agent-permission',
+        ref: 'call-1',
+        createdAt: 0,
+      },
+      decision: null,
+    })
+    const result = body(await nuphosCheck({ session_id: 's1' }, { ...ctx, scopes: ['decisions'] }))
+
+    expect(result.status).toBe('running')
+    expect(result.requests.map((request: { request_id: string }) => request.request_id)).toEqual([
+      'q1',
+    ])
+  })
+
   test("a task does not see its person's tool approvals: they are not its to decide", async () => {
     running = true
     runtimeRequests.records.set('s1:w1', {
@@ -339,6 +391,34 @@ describe('nuphos_check', () => {
       }),
     ])
     expect(result.answer).toBe('Done so far.')
+  })
+
+  test('an open question reports its version, attachments (name and type), and multi-select', async () => {
+    stored = session({
+      teamId: '64b5f1c2e4b0a1d2c3e4f5a6',
+      inputRequests: [
+        {
+          ...question,
+          files: ['g1'],
+          multiSelect: true,
+        },
+      ],
+    })
+    const result = body(await nuphosCheck({ session_id: 's1' }, ctx))
+    const [request] = result.requests
+
+    expect(request).toMatchObject({
+      request_id: 'q1',
+      multi_select: true,
+      attachments: [{ name: 'screenshot.png', type: 'image/png' }],
+      version: expect.any(String),
+    })
+
+    stored = session({ inputRequests: [question] })
+    const plain = body(await nuphosCheck({ session_id: 's1' }, ctx)).requests[0]
+
+    expect(plain).toMatchObject({ multi_select: false, attachments: [] })
+    expect(plain.version).not.toBe(request.version)
   })
 
   test('a session whose queue waits out a usage limit says so instead of reporting a result', async () => {

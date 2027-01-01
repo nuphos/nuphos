@@ -30,7 +30,7 @@ const killed: string[] = []
 // What instabox answers a kill with, when it refuses.
 let killFailure: Error | undefined
 // Called for each error logged.
-let onError = (_event: string) => {}
+let onError = (_event: string, _level?: string) => {}
 // The time each instabox connection was given.
 const budgets: number[] = []
 // Spies are restored one by one: mock.restore() would also clear other files' doubles.
@@ -55,8 +55,8 @@ useInstaboxMachines({
   },
 })
 useObservability({
-  logError: (event) => {
-    onError(event)
+  logError: (event, _error, _props, level) => {
+    onError(event, level)
   },
 })
 const installStore = useAgentDeviceStore({
@@ -191,8 +191,16 @@ test('the order leaves the idle setting out, so a plan that keeps its idle pause
   expect(deleted).toEqual([])
 })
 
-test('a plan that refuses turning the idle pause off still gets its Box, set up to the end', async () => {
+test.each([
+  ['a plan that refuses turning the idle pause off', idleRefusal(), 'warn'],
+  ['any other failure to turn the idle pause off', new InstaboxError('socket closed'), 'error'],
+])('%s still gets its Box, and logs it', async (_case, failure, expected) => {
   const idle: number[] = []
+  const levels: (string | undefined)[] = []
+
+  onError = (event, level) => {
+    if (event === 'agent.box.idle_pause_kept') levels.push(level)
+  }
   let joined = () => {}
   const waited = new Promise<void>((resolve) => {
     joined = resolve
@@ -202,7 +210,7 @@ test('a plan that refuses turning the idle pause off still gets its Box, set up 
     setAutoSuspend: (ms: number) => {
       idle.push(ms)
 
-      return Promise.reject(idleRefusal())
+      return Promise.reject(failure)
     },
     commands: { run: () => Promise.resolve({}) },
   } as unknown as Sandbox
@@ -223,6 +231,7 @@ test('a plan that refuses turning the idle pause off still gets its Box, set up 
   await waited
 
   expect(idle).toEqual([0])
+  expect(levels).toEqual([expected])
   expect(deleted).toEqual([])
 })
 

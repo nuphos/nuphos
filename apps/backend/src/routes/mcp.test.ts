@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto'
+
 import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
@@ -186,6 +188,63 @@ test('an unknown or revoked CLI token gets the OAuth challenge', async () => {
   expect(response.headers.get('WWW-Authenticate')).toContain('error="invalid_token"')
 })
 
+test('a decisions-scoped OAuth token exposes only decisions tools and its selected teams', async () => {
+  const token = signAccessToken({
+    userId: USER.id,
+    clientId: 'mcp_client',
+    grantId: 'grant-1',
+    resource: mcpResourceUrl(config.auth.publicBaseUrl),
+    issuer: config.auth.publicBaseUrl,
+    scope: 'decisions',
+    teamIds: ['t1'],
+    approvedAt: new Date(),
+    ttlSec: 60,
+  })
+
+  store.rows.mcp_oauth_connections = [
+    {
+      _id: `${USER.id}:mcp_client`,
+      grantId: 'grant-1',
+      endedAt: null,
+      lastUsedAt: new Date(),
+    },
+  ]
+  const rpc = async (method: string, params: Record<string, unknown>) => {
+    const response = await mcp.request('/', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    })
+
+    return { response, result: ((await response.json()) as { result: any }).result }
+  }
+  const list = await rpc('tools/list', {})
+
+  expect(list.result.tools.map((tool: { name: string }) => tool.name).sort()).toEqual([
+    'nuphos_ask',
+    'nuphos_check',
+    'nuphos_list_sessions',
+    'nuphos_list_teams',
+  ])
+  expect(await teamIds(await listTeams(token))).toEqual(['t1'])
+
+  const stopped = await rpc('tools/call', {
+    name: 'nuphos_stop',
+    arguments: { session_id: 's1' },
+  })
+
+  expect(stopped.result.isError).toBe(true)
+  expect(stopped.result.content[0].text).toContain('Unknown tool')
+
+  const asked = await rpc('tools/call', {
+    name: 'nuphos_ask',
+    arguments: { prompt: 'Go', team_id: 't1' },
+  })
+
+  expect(asked.result.isError).toBe(true)
+  expect(asked.result.content[0].text).toContain('request_id')
+})
+
 test('a slow POST /mcp call streams keep-alive whitespace before its JSON even with gzip requested', async () => {
   let release!: () => void
 
@@ -234,4 +293,70 @@ test('a slow POST /mcp call streams keep-alive whitespace before its JSON even w
   } finally {
     release()
   }
+})
+
+test('a decisions-only token is refused the session notification stream before any session work', async () => {
+  const token = signAccessToken({
+    userId: USER.id,
+    clientId: 'mcp_client',
+    grantId: 'grant-1',
+    resource: mcpResourceUrl(config.auth.publicBaseUrl),
+    issuer: config.auth.publicBaseUrl,
+    scope: 'decisions',
+    approvedAt: new Date(),
+    ttlSec: 60,
+  })
+
+  store.rows.mcp_oauth_connections = [
+    { _id: `${USER.id}:mcp_client`, grantId: 'grant-1', endedAt: null, lastUsedAt: new Date() },
+  ]
+  const response = await mcp.request('/?session_id=any-session', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  expect(response.status).toBe(403)
+  const body = (await response.json()) as {
+    error: { code: number; message: string }
+  }
+
+  expect(body.error.code).toBe(-32000)
+  expect(body.error.message).toContain('decisions scope')
+  expect(body.error.message).toContain('nuphos_check')
+})
+
+test('an access token with an empty team_ids claim is refused as no access', async () => {
+  const base = signAccessToken({
+    userId: USER.id,
+    clientId: 'mcp_client',
+    grantId: 'grant-1',
+    resource: mcpResourceUrl(config.auth.publicBaseUrl),
+    issuer: config.auth.publicBaseUrl,
+    teamIds: ['t1'],
+    approvedAt: new Date(),
+    ttlSec: 60,
+  })
+  const [header, payload] = base.split('.')
+  const claims = JSON.parse(Buffer.from(payload!, 'base64url').toString('utf8')) as Record<
+    string,
+    unknown
+  >
+
+  delete claims.teamIds
+  claims.team_ids = []
+  const body = Buffer.from(JSON.stringify(claims)).toString('base64url')
+  const signature = createHmac('sha256', String(config.auth.jwtSecret))
+    .update(`${header}.${body}`)
+    .digest('base64url')
+  const token = `${header}.${body}.${signature}`
+
+  store.rows.mcp_oauth_connections = [
+    { _id: `${USER.id}:mcp_client`, grantId: 'grant-1', endedAt: null, lastUsedAt: new Date() },
+  ]
+  const response = await listTeams(token)
+
+  expect(response.status).toBe(403)
+  expect(await response.json()).toEqual({
+    error: 'invalid_token',
+    error_description: 'This token has no team access.',
+  })
 })

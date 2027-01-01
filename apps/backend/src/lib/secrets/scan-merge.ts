@@ -38,7 +38,7 @@ const RANDOM_MIN = 32
 // text dressed up as an envelope must not hide a key. Its payload holds no `.`, so one envelope
 // ends where the next `e2e1.` begins; its payload is at least salt, nonce and tag (44 bytes).
 const SEALED =
-  /(?<![\w.-])(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59}[\w-]*)+(?<!e2e1(?=\.))(?!(?!e2e1\.)[\w-])/gu
+  /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59}[\w-]*)+(?<!e2e1(?=\.))(?!(?!e2e1\.)[\w-])/gu
 
 export function sealedSpans(text: string): Bounds[] {
   return Array.from(text.matchAll(SEALED), ({ index, 0: run }): Bounds => [

@@ -1,7 +1,14 @@
+import {
+  BOT_INSTRUCTIONS_LIMIT,
+  BOT_PERSONAS,
+  botPersonaFit,
+  botPersonaState,
+} from '../../../backend/src/lib/agent/bot-persona.ts'
 import { call } from '../atlas/client.ts'
-import { sealTitle } from '../vault/conversation.ts'
+import { sealTitle, sealsIn } from '../vault/conversation.ts'
+import { UNREADABLE } from '../vault/envelope.ts'
 
-import { callJson, teamQuery } from './http'
+import { callJson, teamQuery } from './http.ts'
 
 export async function renameConversation(
   sessionId: string,
@@ -38,20 +45,53 @@ export async function setBotInstructions(
   instructions: string,
   teamId?: string,
 ): Promise<{ instructions: string }> {
+  if (teamId && instructions.includes(UNREADABLE) && (await sealsIn(teamId)))
+    throw new Error(
+      'These instructions can’t be read on this device. Edit them on one that can, or replace them all.',
+    )
+
   return callJson(
     'PATCH',
     `/agent/conversations/${encodeURIComponent(sessionId)}/instructions${teamQuery(teamId)}`,
-    { instructions },
+    { instructions: await sealTitle(teamId, instructions) },
   )
 }
 
-/** Which personality a Bot's instructions carry and, given `persona`, the instructions switched to it. Saves nothing. */
+type ResolvedPersona = {
+  current: string | null
+  instructions?: string
+  /** How many characters each personality would put past the limit; 0 fits. */
+  overBy?: Record<string, number>
+}
+
+/**
+ * Which personality a Bot's instructions carry and, given `persona`, the instructions switched to
+ * it. Saves nothing. The backend answers, but for a team that encrypts this device does.
+ */
 export async function resolveBotPersona(
   instructions: string,
   persona?: string,
   teamId?: string,
-): Promise<{ current: string | null; instructions?: string; overBy?: Record<string, number> }> {
-  return callJson('POST', `/agent/bot-persona`, { instructions, persona, teamId })
+): Promise<ResolvedPersona> {
+  if (!teamId || !(await sealsIn(teamId)))
+    return callJson('POST', `/agent/bot-persona`, { instructions, persona, teamId })
+  const next = BOT_PERSONAS.find((one) => one === persona)
+
+  if (!next)
+    return {
+      current: botPersonaState(instructions),
+      overBy: Object.fromEntries(
+        BOT_PERSONAS.map((one) => [one, botPersonaFit(instructions, one).overBy]),
+      ),
+    }
+  const { rewritten, overBy } = botPersonaFit(instructions, next)
+
+  if (overBy > 0)
+    throw new Error(
+      `The instructions are too long for this personality: ${String(overBy)} characters over the ${String(BOT_INSTRUCTIONS_LIMIT)} limit`,
+    )
+
+  return { current: next, instructions: rewritten }
 }
 
 /** The faces this team can see and pick. */

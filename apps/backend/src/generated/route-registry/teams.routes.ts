@@ -337,6 +337,8 @@ export const teamsRoutes = {
   'teams.discord.members.list': { method: 'get', path: "/teams/:teamId/discord/members" },
   'teams.discord.search.list': { method: 'get', path: "/teams/:teamId/discord/search" },
   'teams.encryption.create': { method: 'post', path: "/teams/:teamId/encryption" },
+  'teams.encryption.older.list': { method: 'get', path: "/teams/:teamId/encryption/older" },
+  'teams.encryption.older.create': { method: 'post', path: "/teams/:teamId/encryption/older" },
   'teams.entityRefs.resolve.create': { method: 'post', path: "/teams/:teamId/entity-refs/resolve" },
   'teams.favorites.list': { method: 'get', path: "/teams/:teamId/favorites" },
   'teams.favorites.put': { method: 'put', path: "/teams/:teamId/favorites" },

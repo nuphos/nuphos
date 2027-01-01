@@ -2,10 +2,12 @@
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
 import { randomUUID } from 'node:crypto'
 
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
+import { Collection } from 'mongodb'
 
 import { closeDb, connectDb } from '@/lib/db'
 
+import { decisionVersion, resolveInputRequestIfVersion } from '../decision-version'
 import {
   findInputRequest,
   resolvePlanInputRequests,
@@ -15,6 +17,8 @@ import {
 } from './pending-decision'
 import { markDesktopTakenOver } from './desktop-takeover'
 import { agentConversations } from './shared'
+
+import type { InputRequest } from './pending-decision'
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('withdrawing a question on a real database', () => {
   beforeAll(async () => {
@@ -195,5 +199,142 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('withdrawing a question on a real
     ])
 
     await agentConversations().deleteMany({ sessionId: session })
+  })
+
+  test('a versioned answer matches requests with missing optional fields and multiSelect absent or false', async () => {
+    const [owner, session] = [randomUUID(), randomUUID()]
+    const absent = {
+      id: 'absent',
+      category: 'preference',
+      question: 'Which region?',
+      askedAt: new Date('2026-01-01T00:00:00Z'),
+      status: 'open',
+    } as InputRequest
+    const falseMulti = {
+      ...absent,
+      id: 'false-multi',
+      multiSelect: false,
+    } as InputRequest
+
+    await agentConversations().insertOne({
+      sessionId: session,
+      userId: owner,
+      inputRequests: [absent, falseMulti],
+    } as never)
+
+    expect(
+      await resolveInputRequestIfVersion(session, owner, 'absent', decisionVersion(absent)),
+    ).toBe('resolved')
+    expect(
+      await resolveInputRequestIfVersion(
+        session,
+        owner,
+        'false-multi',
+        decisionVersion(falseMulti),
+      ),
+    ).toBe('resolved')
+    const stored = await agentConversations().findOne({ sessionId: session })
+
+    expect(stored?.inputRequests).toEqual([])
+    expect(stored?.closedInputRequests?.map((request) => request.id)).toEqual([
+      'absent',
+      'false-multi',
+    ])
+    await agentConversations().deleteMany({ sessionId: session })
+  })
+
+  test('a versioned answer matches a question with nested questions', async () => {
+    const [owner, session] = [randomUUID(), randomUUID()]
+    const nested = {
+      id: 'nested',
+      category: 'preference',
+      question: 'Which deploy?',
+      body: 'Pick the region and zone.',
+      options: ['us', 'eu'],
+      questions: [
+        { question: 'Which zone?', options: ['a', 'b'] },
+        {
+          question: 'Which window?',
+          options: ['now', 'later'],
+          body: 'A nested body.',
+        },
+      ],
+      multiSelect: true,
+      files: ['group-1'],
+      askedAt: new Date('2026-01-01T00:00:00Z'),
+      status: 'open',
+    } as InputRequest
+
+    await agentConversations().insertOne({
+      sessionId: session,
+      userId: owner,
+      inputRequests: [nested],
+    } as never)
+
+    expect(
+      await resolveInputRequestIfVersion(session, owner, 'nested', decisionVersion(nested)),
+    ).toBe('resolved')
+    const stored = await agentConversations().findOne({ sessionId: session })
+
+    expect(stored?.inputRequests).toEqual([])
+    expect(stored?.closedInputRequests).toEqual([
+      { id: 'nested', question: 'Which deploy?', outcome: 'answered' },
+    ])
+    await agentConversations().deleteMany({ sessionId: session })
+  })
+
+  test('a change between read and write leaves the question open and reports changed', async () => {
+    const [owner, session] = [randomUUID(), randomUUID()]
+    const id = 'race'
+    const request = {
+      id,
+      category: 'preference',
+      question: 'Which region?',
+      options: ['us', 'eu'],
+      multiSelect: false,
+      askedAt: new Date('2026-01-01T00:00:00Z'),
+      status: 'open',
+    } as InputRequest
+    const version = decisionVersion(request)
+
+    await agentConversations().insertOne({
+      sessionId: session,
+      userId: owner,
+      inputRequests: [request],
+    } as never)
+    const originalUpdateOne = Reflect.get(Collection.prototype, 'updateOne') as (
+      ...args: unknown[]
+    ) => Promise<unknown>
+    let interleaved = false
+    const spy = spyOn(Collection.prototype, 'updateOne').mockImplementation(async function (
+      this: Collection,
+      ...args: unknown[]
+    ) {
+      const [filter] = args as [Record<string, unknown>]
+
+      if (!interleaved && filter && filter.sessionId === session) {
+        interleaved = true
+        await originalUpdateOne.call(
+          this,
+          { sessionId: session, userId: owner },
+          { $set: { 'inputRequests.0.question': 'Changed mid-answer?' } },
+        )
+      }
+
+      return originalUpdateOne.apply(this, args)
+    } as never)
+
+    try {
+      expect(await resolveInputRequestIfVersion(session, owner, id, version)).toBe('changed')
+      expect(interleaved).toBe(true)
+      const stored = await agentConversations().findOne({ sessionId: session })
+
+      expect(stored?.inputRequests).toHaveLength(1)
+      expect(stored?.inputRequests?.[0]?.question).toBe('Changed mid-answer?')
+      expect(stored?.closedInputRequests).toBeUndefined()
+    } finally {
+      spy.mockRestore()
+      await agentConversations().deleteMany({ sessionId: session })
+    }
   })
 })

@@ -8,7 +8,7 @@ import { AppError } from '@/lib/errors'
 import { eraseTransfers } from '@/lib/file-transfer/erase'
 import { capabilities, isEnvelope, isSealedTitle } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
-import { FIELD, TOOL, knownSealedParts, readable } from '@/lib/sealed-transcript-parts'
+import { FIELD, SHAPE, TOOL, knownSealedParts, readable } from '@/lib/sealed-transcript-parts'
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
 import { telegramBots } from '@/lib/telegram/store'
 import { exclusive } from '@/lib/vault'
@@ -137,12 +137,10 @@ export const titleRefused = async (teamId: string, title: string) =>
 
 /** Part types that carry no words, or whose words the server wrote. */
 const WORDLESS = /^(step-start|memory-provenance)$/
-/** The words a tool's answer is read by before it is opened, which computers leave as they are. */
-const SHAPE = /^(type:(text|content|diff)|ai\.nuphos\/toolPresentation:runtime)$/
 
 /** Every text in what a tool was given or answered, but for its shape and its fields' names. */
 export const answerTexts = (value: unknown, key = ''): unknown[] => {
-  if (typeof value === 'string') return !value || SHAPE.test(`${key}:${value}`) ? [] : [value]
+  if (typeof value === 'string') return !value || SHAPE.has(`${key}:${value}`) ? [] : [value]
   if (Array.isArray(value)) return value.flatMap((item) => answerTexts(item))
 
   return Object.entries(value ?? {}).flatMap(([name, one]) => [

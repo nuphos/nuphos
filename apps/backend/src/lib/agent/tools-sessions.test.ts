@@ -629,6 +629,19 @@ test('create_bot says so when the instructions were not saved', async () => {
   }
 })
 
+test('create_bot tells why the instructions were refused', async () => {
+  const result = await createSessionTools('u', 'c', 'team').create_bot!.execute!(
+    { label: 'New Bot', name: 'Helper', instructions: 'Too long with the section.' },
+    { toolCallId: 'bot', messages: [] },
+  )
+
+  expect(result).toHaveProperty('session_id')
+  expect(result).toHaveProperty(
+    'error',
+    'The Bot was created, but its instructions were not saved. 8001 characters, 1 over the 8000 limit',
+  )
+})
+
 test('update_self tells the Bot why a rewrite that does not fit was refused (#8484)', async () => {
   const result = await createSessionTools('u', 'c', 'team').update_self!.execute!(
     { instructions: 'Too long with the section.', label: 'Rewrite' },

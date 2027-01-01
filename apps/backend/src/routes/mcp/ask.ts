@@ -7,20 +7,18 @@ import {
   getReadableConversation,
   recordAgentEvent,
 } from '@/lib/agent/db'
-import { answerWithSameScreen } from '@/lib/agent/decision-same-screen'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
-import { createMessageMetadata } from '@/lib/agent/message-attribution'
 import { buildPendingUserMessage } from '@/lib/agent/pending-messages'
 import { requeueAsk } from '@/lib/agent/requeue-report'
 import { resentAfter } from '@/lib/claude-code-preview/runtime-refusal'
-import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { logError } from '@/lib/observability'
 import { plaintextRefused } from '@/lib/team-encryption'
 import { claimAgentRunOrEnqueue, runAgentForTrigger } from '@/routes/agent'
+import { answerQuestion, attribute } from '@/routes/mcp/answer-question'
 import { startChoice } from '@/routes/mcp/ask-pick'
-import { FULL_ACCESS_REFUSED, mcpEventData } from '@/routes/mcp/bot-scope'
+import { FULL_ACCESS_REFUSED } from '@/routes/mcp/bot-scope'
 import { queuedReply } from '@/routes/mcp/queue-hold'
 import { answerToolAuthorization } from '@/routes/mcp/tool-authorizations'
 import { persistedMessageToUiMessage, readLatestAnswer } from '@/routes/mcp/transcript'
@@ -48,52 +46,6 @@ async function maySendTo(
   )
 }
 
-/** The caller, or their Bot when they signed in with its agent token. */
-const attribute = (ctx: McpCallContext) =>
-  createMessageMetadata(ctx.userId, 'nuphos', undefined, ctx.cliToken?.principal, 'mcp')
-
-/**
- * An answer to an open question is not a message: the question is resolved and
- * the agent that asked is woken with it, as when a person answers its card.
- */
-async function answerQuestion(
-  conversation: AgentConversation,
-  teamId: string,
-  requestId: string,
-  text: string,
-  ctx: McpCallContext,
-): Promise<ToolResult> {
-  try {
-    const sent = await attribute(ctx)
-
-    await answerWithSameScreen({
-      conversation,
-      requestId,
-      answer: { text },
-      actor: { id: ctx.userId, displayName: sent.sender.displayName, sent },
-      byAgent: !ctx.principal.person,
-      teamId,
-    })
-    recordAgentEvent({
-      conversationId: conversation.sessionId,
-      userId: ctx.userId,
-      event: 'decision.answered',
-      data: { requestId, ...mcpEventData(ctx) },
-    })
-  } catch (err) {
-    if (err instanceof AppError) return toolError(err.message)
-    throw err
-  }
-
-  return toolResult({
-    status: 'running',
-    session_id: conversation.sessionId,
-    progress: {
-      message: 'The answer was delivered and the Nuphos Agent carries on. Poll nuphos_check.',
-    },
-  })
-}
-
 /** Resolves once the conversation exists, or after five seconds without it. */
 async function untilStored(sessionId: string): Promise<void> {
   for (let tries = 0; tries < 100; tries++) {
@@ -108,6 +60,10 @@ export async function nuphosAsk(
 ): Promise<ToolResult> {
   if (args.full_access === true && !ctx.principal.person) return toolError(FULL_ACCESS_REFUSED)
   const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : ''
+  const expectedVersion =
+    typeof args.expected_version === 'string' && args.expected_version.trim()
+      ? args.expected_version.trim()
+      : undefined
 
   if (!prompt) return toolError('`prompt` is required and must be a non-empty string.')
 
@@ -150,10 +106,12 @@ export async function nuphosAsk(
     if (!existing) return toolError(`Session not found: ${sessionId}`)
 
     return (
-      (await answerToolAuthorization(sessionId, requestId, prompt, ctx)) ??
-      answerQuestion(existing, teamId, requestId, prompt, ctx)
+      (await answerToolAuthorization(sessionId, requestId, prompt, ctx, expectedVersion)) ??
+      answerQuestion(existing, teamId, requestId, prompt, ctx, expectedVersion)
     )
   }
+  if (expectedVersion !== undefined)
+    return toolError('`expected_version` is only valid with `request_id`.')
 
   // Fold optional structured context into the user turn. The agent takes plain
   // text turns, so we wrap the JSON in a tagged block it can read.

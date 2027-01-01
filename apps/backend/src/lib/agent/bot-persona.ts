@@ -1,4 +1,6 @@
-import { BOT_INSTRUCTIONS_LIMIT } from './bot-instructions'
+// Desktop reads this file too, so it imports nothing.
+
+export const BOT_INSTRUCTIONS_LIMIT = 8000
 
 /** The voices a Bot's owner can pick, when creating it or later in its settings (#7038). */
 export const BOT_PERSONAS = ['gentle', 'professional', 'concise', 'coach', 'cheeky'] as const
