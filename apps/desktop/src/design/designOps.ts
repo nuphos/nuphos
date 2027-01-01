@@ -133,7 +133,8 @@ function diffById<T extends { id: string }>(
     if (prev === item) return false
     const fields = changedFields(prev, item)
 
-    if (fields.length) changed[item.id] = fields
+    // Another type is written whole: the old type's field names are not fields of the new one.
+    if (fields.length && !fields.includes('type')) changed[item.id] = fields
 
     return fields.length > 0
   })

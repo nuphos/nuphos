@@ -146,3 +146,15 @@ test('an upsert that changes the type replaces the whole object', () => {
 
   assert.deepEqual(next.pages[0]!.objects, [frame('n')])
 })
+
+test('a merge across a type change is saved whole, without field names', () => {
+  const base = design([page('p', [note('n')])])
+  const mine = design([page('p', [{ ...note('n'), x: 40 }])])
+  const theirs = design([page('p', [frame('n')])], 'd', '2')
+  const merged = mergeDesign(base, mine, theirs)
+
+  // The frame's own field names are not a note's: the server would refuse the save.
+  assert.deepEqual(diffDesignOps(theirs, merged), [
+    { op: 'upsertObjects', pageId: 'p', objects: [{ ...note('n'), x: 40 }], changed: {} },
+  ])
+})
