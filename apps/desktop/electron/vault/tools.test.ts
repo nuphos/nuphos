@@ -232,13 +232,15 @@ test('a tool and a field it does not know stay here, and a step title is blank',
       'refs.note',
     ],
     ['bind_session_resource', { resource: { provider: 'github', note: 'x' } }, 'resource.note'],
+    ['channel_post', { channelId: 'c', text: 'x', 'refs.kind': 'x' }, 'refs.kind'],
+    ['render_chart', { type: 'bar', 'data.*': 'x' }, 'data.*'],
     ['channel_read', { channelId: { note: 'x' } }, 'channelId.note'],
     ['channel_read', { channelId: [['x', { note: 'x' }]] }, 'channelId.note'],
     ['request_user_decision', { questions: [{ question: 'x', name: 'x' }] }, 'questions.name'],
   ] as const
 
   for (const [name, args, field] of inside)
-    assert.match((await call(url, name, args))[1], new RegExp(`\`${field}\` cannot be sealed`))
+    assert.ok((await call(url, name, args))[1].includes(`\`${field}\` cannot be sealed`), field)
   assert.equal(reached.length, 0)
 
   const label = 'Ask Olive for the plan'

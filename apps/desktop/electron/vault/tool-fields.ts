@@ -134,7 +134,9 @@ function unknownIn(value: unknown, fields: ReadonlySet<string>, at = ''): string
   const found = Array.isArray(value)
     ? value.map((item) => unknownIn(item, fields, at))
     : Object.entries(record(value) ?? {}).map(([name, one]) =>
-        fields.has(at + name) ? unknownIn(one, fields, `${at}${name}.`) : at + name,
+        !name.includes('.') && fields.has(at + name)
+          ? unknownIn(one, fields, `${at}${name}.`)
+          : at + name,
       )
 
   return found.find(Boolean)
