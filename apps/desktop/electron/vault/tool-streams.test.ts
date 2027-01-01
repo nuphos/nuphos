@@ -319,13 +319,17 @@ test('once a team’s calls came sealed, this computer runs none of its that did
 
   assert.deepEqual([runs('exec', 'team-1'), runs('exec')], [true, true])
   await computer('exec', call('exec', { command: 'ls' }), teamsIn(dir)).ask('')
-  for (const purpose of ['exec', 'terminal', 'cua', 'browser', 'upload', 'download'] as const)
+  const purposes: StreamPurpose[] = [
+    ...(['exec', 'terminal', 'cua', 'browser', 'upload', 'download'] as const),
+    ...(['file', 'attachments', 'vnc', 'browserView'] as const),
+  ]
+
+  for (const purpose of purposes)
     assert.deepEqual(
       [runs(purpose, 'team-1'), runs(purpose), runs(purpose, 'team-2')],
       [false, false, true],
       purpose,
     )
-  assert.equal(runs('file', 'team-1'), true, 'what no agent calls is not sealed')
   // Adding a computer to a person's vault prints a public key, and no agent asks for it.
   const { sent, stream, closed } = plain('exec', 'team-1')
 

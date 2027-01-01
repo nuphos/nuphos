@@ -7,6 +7,8 @@ import { openLocalDesktop } from '@/lib/agent/devices/local-runtime/instances'
 import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { holderChannel, streamChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { AppError, errorHandler } from '@/lib/errors'
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
@@ -97,6 +99,23 @@ test('the owner reaches a display the Box reports as this conversation’s; a te
   await expect(runtimeDesktopTarget('team', 'owner', 'chat', '2', presence)).rejects.toThrow(
     'not found',
   )
+})
+
+test('an encrypted team’s computers show and open no screen', async () => {
+  const team = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities('on'))
+  const open = async () => {
+    throw new Error('asked')
+  }
+
+  for (const refused of [
+    () => runtimeDesktopTarget('team', 'owner', 'chat', '2', presence),
+    () => openRuntimeDesktop('team', 'owner', 'chat', { presence, open }),
+  ])
+    await expect(refused()).rejects.toMatchObject({
+      status: 409,
+      code: 'team_end_to_end_encrypted',
+    })
+  team.mockRestore()
 })
 
 test('opening by hand always asks the Box, which answers the display it holds or claims one', async () => {

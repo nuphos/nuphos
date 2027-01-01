@@ -4,6 +4,7 @@ import { getReadableConversation } from '@/lib/agent/db'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { AppError } from '@/lib/errors'
+import { assertTakesFiles } from '@/lib/file-transfer/admission'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { OpenAbAcpClient } from './openab-acp-client'
@@ -43,6 +44,7 @@ export async function runtimeTerminalTarget(teamId: string, userId: string, sess
     endpoint,
     runtimeId: runtime.id,
     label: runtime.label,
+    teamId,
     sessionId,
     userId,
     // A restored Task works in a new home generation; the shell opens the same one.
@@ -81,6 +83,9 @@ export function runtimeTerminalEvents(
 
   async function start(ws: WSContext) {
     try {
+      // Refused here rather than before the upgrade, so Desktop can show why.
+      await assertTakesFiles(target.teamId, 'opens no terminal on its computers')
+      if (stopped) return
       const count = activeTerminals.get(target.userId) ?? 0
 
       if (count >= 8) throw new Error('Close a runtime terminal before opening another one.')
@@ -140,7 +145,8 @@ export function runtimeTerminalEvents(
             type: 'error',
             message:
               error instanceof Error &&
-              (error.message.startsWith('This runtime does not offer') ||
+              (error instanceof AppError ||
+                error.message.startsWith('This runtime does not offer') ||
                 error.message.startsWith('Close a runtime terminal'))
                 ? error.message
                 : 'Could not connect to the runtime terminal.',

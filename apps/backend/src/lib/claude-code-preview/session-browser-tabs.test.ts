@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
 import {
@@ -210,6 +212,18 @@ describe('session browser view', () => {
       viewer: 'owner',
       tab,
     })
+    const team = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities('on'))
+
+    for (const refused of [
+      () => sessionBrowserViewTarget('t1', 'owner', 's1', tab, fake.deps),
+      () => sessionDock('t1', 'owner', 's1', fake.deps),
+    ])
+      await expect(refused()).rejects.toMatchObject({
+        status: 409,
+        code: 'team_end_to_end_encrypted',
+      })
+    team.mockRestore()
+    expect(fake.sent).toEqual([])
     expect(fake.audits).toEqual(['[browser] phone view tab=tab-1'])
     conversation = { userId: 'other', teamId: 't1' }
     await expect(

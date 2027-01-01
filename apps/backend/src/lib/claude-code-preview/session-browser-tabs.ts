@@ -7,6 +7,7 @@
 // it over is a stream instead (`sessionBrowserViewTarget`), audited when it opens.
 import { getReadableConversation } from '@/lib/agent/db'
 import { AppError } from '@/lib/errors'
+import { assertTakesFiles } from '@/lib/file-transfer/admission'
 
 import {
   createDeviceToolHandler,
@@ -100,6 +101,7 @@ export async function requireOwnConversation(teamId: string, userId: string, ses
 
   if (conversation?.userId !== userId || conversation.teamId !== teamId)
     throw new AppError(404, 'not_found', 'Conversation not found')
+  await assertTakesFiles(teamId, 'shows no screen of its computers')
 }
 
 async function call(
