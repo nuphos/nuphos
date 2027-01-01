@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { activeFolder, folderNotFound, lockBoardFolder } from '@/lib/agent/board-folder-placement'
 import { anchorSchema, moveInOrder } from '@/lib/agent/board-order'
+import { readableFilter } from '@/lib/boards/visibility'
 import { withTransaction } from '@/lib/db'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -12,6 +13,8 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { boardFolders } from '@/models/board-folders'
 import { boards } from '@/models/boards'
+
+import { assertAnchorReadable, viewerOf } from './board-access'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { BoardFolder } from '@/models/board-folders'
@@ -94,6 +97,7 @@ boardFoldersRoutes.put('/:folderId/position', edit, zv('json', positionSchema), 
   if (!(await boardFolders().findOne(activeFolder(teamId, id), { projection: { _id: 1 } }))) {
     throw folderNotFound()
   }
+  await assertAnchorReadable(c, c.req.valid('json').before)
   await moveInOrder(
     { teamId, folderId: null },
     id.toHexString(),
@@ -121,12 +125,20 @@ boardFoldersRoutes.delete('/:folderId', edit, async (c) => {
 
   await withTransaction(async (session) => {
     await lockBoardFolder(teamId, id, session)
+    const inFolder = { teamId, folderId: id.toHexString(), deletedAt: { $exists: false } }
     const occupied = await boards().findOne(
-      { teamId, folderId: id.toHexString(), deletedAt: { $exists: false } },
+      { ...inFolder, ...readableFilter(viewerOf(c)) },
       { session, projection: { _id: 1 } },
     )
 
     if (occupied) throw new AppError(409, 'folder_not_empty', 'Move its boards before deleting')
+    // Boards the caller cannot see are not theirs to move, and must not keep a folder
+    // that looks empty from being deleted: they return to the top level.
+    await boards().updateMany(
+      inFolder,
+      { $set: { folderId: null }, $unset: { position: '' } },
+      { session },
+    )
     await boardFolders().updateOne(
       activeFolder(teamId, id),
       { $set: { active: false }, $currentDate: { deletedAt: true, updatedAt: true } },
