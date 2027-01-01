@@ -64,7 +64,7 @@ const updateSchema = z
 // The `updatedAt` the caller last read: a diagram saved since then is not
 // replaced. In the query so that an older backend ignores it, and optional so
 // that an older client can still save.
-export const updateQuerySchema = z.object({ updatedAt: z.string().datetime().optional() })
+const updateQuerySchema = z.object({ updatedAt: z.string().datetime().optional() })
 
 function serializeDiagram(doc: ArchitectureDiagram) {
   return {

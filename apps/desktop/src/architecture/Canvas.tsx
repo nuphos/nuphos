@@ -9,7 +9,7 @@ import { DEFAULT_FIT_PADDING, reactFlowProps } from '../lib/reactFlow'
 
 import { Canvas3D } from './canvas/Canvas3D'
 import { buildFlowEdges, buildFlowNodes } from './canvas/graph'
-import { snap } from './canvas/helpers'
+import { movedSince, snap } from './canvas/helpers'
 import { Inspector } from './canvas/Inspector'
 import { Toolbar, ViewTabs } from './canvas/Toolbar'
 import { useDiagramSync } from './canvas/useDiagramSync'
@@ -118,6 +118,12 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
   // when it changes for non-drag reasons (add/remove, view switch, undo, agent).
   const [rfNodes, setRfNodes] = useState<Node[]>([])
   const [rfEdges, setRfEdges] = useState<Edge[]>([])
+  const rfNodesRef = useRef<Node[]>([])
+
+  useInsertionEffect(() => {
+    rfNodesRef.current = rfNodes
+  })
+
   // Rebuilt during render rather than from an effect, so ReactFlow never
   // commits a frame still built from the previous diagram. While a drag is
   // live the node source is deliberately left stale — the rebuild happens once
@@ -219,11 +225,10 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
                   setDragging(true)
                   dragSnap.current = snap(diagramRef.current)
                 }}
-                onNodeDragStop={(_e, _node, dragged) => {
+                onNodeDragStop={() => {
                   setDragging(false)
-                  // Commit where the dragged nodes ended up. The others keep what
-                  // `diagram` says, which a save made during the drag may have moved.
-                  const posById = new Map(dragged.map((n) => [n.id, n.position]))
+                  // The others keep what `diagram` says, which a save may have moved.
+                  const posById = movedSince(dragSnap.current?.nodes, rfNodesRef.current)
 
                   if (dragSnap.current) {
                     const s = dragSnap.current

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api } from '../../api'
 import { parseAtlasError } from '../../api/errors'
@@ -61,44 +61,73 @@ export function useDiagramSync({
   const serverRef = useRef(initial)
   // One save at a time: the server would refuse a second one as stale.
   const savingRef = useRef(false)
+  // The edit not yet sent. It goes out after the debounce and the save before
+  // it, or, once the canvas has closed, as soon as that save settles.
+  const waitingRef = useRef<Diagram | null>(null)
+  const closedRef = useRef(false)
   const [settled, setSettled] = useState(0)
 
-  // --- autosave (debounced) ------------------------------------------------
-  useEffect(() => {
-    if (savedRef.current === diagram) return
-    setSaveState('saving')
-    const timer = setTimeout(() => {
-      if (savingRef.current) return
+  const flush = useCallback(
+    function flush() {
+      const sent = waitingRef.current
+
+      if (!sent || savingRef.current) return
+      waitingRef.current = null
       savingRef.current = true
-      save(teamId, serverRef.current, diagram)
+      save(teamId, serverRef.current, sent)
         .then(({ stored, merged }) => {
           serverRef.current = stored
-          savedRef.current = merged ? stored : diagram
+          savedRef.current = merged ? stored : sent
           // Show what others had changed, under any edit made since this was sent.
           if (merged) {
-            setDiagram((local) =>
-              local === diagram ? stored : mergeDiagram(diagram, local, stored),
-            )
+            if (waitingRef.current) {
+              waitingRef.current = mergeDiagram(sent, waitingRef.current, stored)
+            }
+            setDiagram((local) => (local === sent ? stored : mergeDiagram(sent, local, stored)))
             // Their rename, unless this client renamed it since sending.
-            if (stored.name !== diagram.name && diagramRef.current.name === diagram.name) {
+            if (stored.name !== sent.name && diagramRef.current.name === sent.name) {
               onRenameRef.current?.(stored.name)
             }
           }
           setSaveState('saved')
         })
         .catch((e: unknown) => {
-          if (diagramRef.current === diagram) savedRef.current = diagram
+          if (diagramRef.current === sent) savedRef.current = sent
           setSaveState('idle')
           toast.apiError(t('Failed to save diagram'), e)
         })
         .finally(() => {
           savingRef.current = false
-          setSettled((n) => n + 1)
+          // A closed canvas runs no more effects, so nothing else would send it.
+          if (closedRef.current) flush()
+          else setSettled((n) => n + 1)
         })
-    }, 700)
+    },
+    [teamId, diagramRef, onRenameRef, setDiagram],
+  )
+
+  // --- autosave (debounced) ------------------------------------------------
+  useEffect(() => {
+    if (savedRef.current === diagram) {
+      waitingRef.current = null
+
+      return
+    }
+    waitingRef.current = diagram
+    setSaveState('saving')
+    const timer = setTimeout(flush, 700)
 
     return () => clearTimeout(timer)
-  }, [diagram, settled, teamId, diagramRef, onRenameRef, setDiagram])
+  }, [diagram, settled, flush])
+
+  useEffect(() => {
+    closedRef.current = false
+
+    return () => {
+      closedRef.current = true
+      flush()
+    }
+  }, [flush])
 
   // Report the loaded diagram's name up so the breadcrumb is correct even when
   // we arrived via a deep link (which carries only the id, with a placeholder

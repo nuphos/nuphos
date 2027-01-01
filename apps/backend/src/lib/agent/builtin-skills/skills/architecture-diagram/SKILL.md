@@ -19,6 +19,7 @@ token, accepts inline JSON or `@file`, and fails on non-2xx responses:
 ```bash
 SCRIPT=skills/architecture-diagram/scripts/diagram-api.sh
 bash "$SCRIPT" "$TEAM" GET "$DIAGRAM" > /tmp/diagram.json
+UPDATED_AT=$(jq -r .updatedAt /tmp/diagram.json)
 bash "$SCRIPT" "$TEAM" PUT "$DIAGRAM?updatedAt=$UPDATED_AT" @/tmp/diagram-update.json
 ```
 

@@ -51,3 +51,22 @@ test('a delete on either side stays deleted, and takes the edges to it', () => {
   assert.deepEqual(merged.nodes, [node('a')])
   assert.deepEqual(merged.views[0].edges, [])
 })
+
+test('editing what the other side deleted brings it back, without the edges they removed', () => {
+  const base = diagram([node('a'), node('b')], { edges: [edge('a', 'b')] })
+  const edited = diagram([node('a'), node('b', 50)], { edges: [edge('a', 'b')] })
+  const deleted = diagram([node('a')])
+
+  const merged = mergeDiagram(base, edited, deleted)
+
+  assert.deepEqual(merged.nodes, [node('a'), node('b', 50)])
+  assert.deepEqual(merged.views[0].edges, [])
+})
+
+test('deleting what the other side edited removes it', () => {
+  const base = diagram([node('a'), node('b')])
+  const deleted = diagram([node('a')])
+  const edited = diagram([node('a'), node('b', 50)])
+
+  assert.deepEqual(mergeDiagram(base, deleted, edited).nodes, [node('a')])
+})
