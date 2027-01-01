@@ -118,7 +118,7 @@ class UnreadableMessagesSessionDeviceTest {
     /** What a turn would send, with the session's own choice of how much. */
     private fun window(session: ChatSession, full: Boolean): Pair<List<String>, Int> {
         val method = ChatSession::class.java.declaredMethods.first { it.name.startsWith("transcriptWindow") }.also { it.isAccessible = true }
-        val window = runBlocking(Dispatchers.Main) { method.invoke(session, full, null) }!!
+        val window = runBlocking(Dispatchers.Main) { method.invoke(session, "stream", full, null) }!!
         fun <T> field(name: String) = window.javaClass.getDeclaredField(name).also { it.isAccessible = true }.get(window) as T
         return field<List<ai.nuphos.android.model.ChatMessage>>("messages").map { it.id } to field<Int>("baseIndex")
     }
