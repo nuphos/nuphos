@@ -126,6 +126,8 @@ export async function getConversationTranscriptForAgent(
     title: string
     createdAt: Date
     messageCount: number
+    /** 'channel' for a chat. */
+    kind: string | undefined
     instructions?: string
   }
   lines: string[]
@@ -164,6 +166,7 @@ export async function getConversationTranscriptForAgent(
       title: conversation.title,
       createdAt: conversation.createdAt,
       messageCount: conversation.messageCount,
+      kind: conversation.kind,
       instructions: conversation.instructions,
     },
     lines: page.map((message) =>

@@ -12,6 +12,7 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
 import { createSessionTools } from './tools-sessions'
+import { fenceUntrusted } from './untrusted-content'
 
 import type * as dbActual from './db'
 import type { AgentRun } from '@/routes/agent/types'
@@ -222,7 +223,8 @@ useAgentDb({
         lastAssistantAt: runningLastAssistantAt,
       }
     }
-    expect(options).toMatchObject({ teamId: 'team', sessionId: 'other', fromIndex: 7, limit: 1 })
+    expect(options).toMatchObject({ teamId: 'team', fromIndex: 7, limit: 1 })
+    expect(['other', 'group']).toContain(options.sessionId)
 
     return {
       conversation: {
@@ -232,6 +234,7 @@ useAgentDb({
         createdAt: new Date(0),
         messageCount: 9,
         instructions: botInstructions,
+        kind: options.sessionId === 'group' ? 'channel' : 'chat',
       },
       lines: ['#7 assistant: … [truncated]'],
       turnDiagnostics: diagnostics,
@@ -281,6 +284,19 @@ test("read_conversation returns a Bot's full instructions, not the clipped updat
   )
 
   expect(result).toMatchObject({ instructions: botInstructions })
+})
+
+test("read_conversation returns a group's shared instructions the way channel_read does", async () => {
+  const tool = createSessionTools('u', 'c', 'team').read_conversation!
+  const result = await tool.execute!(
+    { label: 'Read group', session_id: 'group', from_index: 7, limit: 1 },
+    { toolCallId: 'read', messages: [] },
+  )
+
+  expect(result).toMatchObject({
+    sharedInstructions: fenceUntrusted('channel-setup', botInstructions, ''),
+  })
+  expect(result).not.toHaveProperty('instructions')
 })
 
 function frame(event: Record<string, unknown>) {
