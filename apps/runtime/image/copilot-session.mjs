@@ -6,7 +6,6 @@
 // `allow_all` session option, the `/allow-all` and `/yolo` commands, and COPILOT_ALLOW_ALL
 // in its environment. A Nuphos conversation turns those off, so every write and command
 // still reaches the conversation's approval (or its Full Access) instead.
-import { randomBytes } from 'node:crypto'
 
 /** Copilot's slash commands that approve tools, or change approvals, without the client. */
 export const COPILOT_BLOCKED_COMMANDS = new Set([
@@ -119,12 +118,10 @@ export function copilotOffers(message) {
 // is how it tells a Bot's reply (channel_post) from any other tool, above all in an automatic
 // turn, where nobody is there to approve it. The shim renames both.
 
-/** The MCP servers of the last session opened: the name Copilot has for each, and its own. */
-const mcpServerNames = new Map()
 /** What a call that is no known server's is named. */
 const UNKNOWN_TOOL = 'copilot'
-/** For each MCP call Copilot announced and has not finished, by its id: the Claude Code name it has
- *  for each bare tool name its title can be read as. */
+/** For each MCP call Copilot announced and has not finished, by session and call id: the Claude
+ *  Code name it has for each bare tool name its title can be read as. */
 const mcpCalls = new Map()
 const MAX_MCP_CALLS = 500
 /** Announcements held for the request that names the call, when its title has two readings. One
@@ -133,9 +130,12 @@ const heldCalls = new Map()
 /** How long one is held: Copilot asks right after it announces a call, if it asks at all. */
 const HOLD_MS = 1000
 
+/** One call's map key, its session's own: two sessions can reuse one tool call id. */
+const mcpCallKey = (session, toolCallId) => `${session?.id ?? ''}\u0000${toolCallId}`
+
 /** The announcement held for a call, now to be passed on. */
-function takeHeld(id) {
-  const held = heldCalls.get(id)
+function takeHeld(key) {
+  const held = heldCalls.get(key)
   if (!held || held.passed) return []
   clearTimeout(held.timer)
   held.passed = true
@@ -144,51 +144,41 @@ function takeHeld(id) {
 
 /** What to pass on for a held call once the request named it: its announcement under that name, or
  *  an update that gives the name when the announcement is already passed on. */
-function namedCall(id, title) {
-  const held = heldCalls.get(id)
+function namedCall(key, title) {
+  const held = heldCalls.get(key)
   if (!held) return []
   const { message, passed } = held
   clearTimeout(held.timer)
-  heldCalls.delete(id)
+  heldCalls.delete(key)
   // The call may be running by now, and with newer arguments than it was announced with.
   const update = passed
-    ? { sessionUpdate: 'tool_call_update', toolCallId: id, title }
+    ? { sessionUpdate: 'tool_call_update', toolCallId: message.params?.update?.toolCallId, title }
     : { ...message.params.update, title }
   return [{ ...message, params: { ...message.params, update } }]
 }
 
-/** Every announcement still held, for when the turn or Copilot itself ends. */
-export function copilotHeldCalls() {
-  const messages = [...heldCalls.keys()].flatMap(takeHeld)
-  heldCalls.clear()
+/** The announcements still held, for when the turn or Copilot itself ends: one session's when
+ *  asked with it, or every session's when Copilot itself ends and nothing is asked again. */
+export function copilotHeldCalls(session) {
+  if (session === undefined) {
+    const messages = [...heldCalls.keys()].flatMap(takeHeld)
+    heldCalls.clear()
+    return messages
+  }
+  // A prefix of its own, so one session's end cannot release another session's calls.
+  const prefix = `${session?.id ?? ''}\u0000`
+  const keys = [...heldCalls.keys()].filter((key) => key.startsWith(prefix))
+  const messages = keys.flatMap(takeHeld)
+  for (const key of keys) heldCalls.delete(key)
   return messages
 }
 
-/**
- * The MCP servers to open a Copilot session with, noted to tell them in its tool titles. Copilot
- * also loads servers from its own configuration, and one with the name of a server given here
- * takes that server's place. Nuphos's own get a name no configuration has, new at every open.
- */
-export function copilotMcpServers(servers) {
-  const suffix = randomBytes(4).toString('hex')
-  mcpServerNames.clear()
-  return servers.map((server) => {
-    if (typeof server?.name !== 'string' || !server.name) return server
-    const name = /^nuphos-/u.test(server.name) ? `${server.name}-${suffix}` : server.name
-    mcpServerNames.set(name, server.name)
-    return { ...server, name }
-  })
-}
-
-/**
- * `mcp__<server>__<tool>` for Copilot's `<server>-<tool>` title, by `<tool>`, for each known server
- * it can start with: `a-b-c` is `c` of `a-b`, or `b-c` of `a`. `servers` has the name each one is
- * known by here, by the name Copilot has for it.
- */
-export function copilotMcpTitles(title, servers = mcpServerNames) {
+// `mcp__<server>__<tool>` for Copilot's `<server>-<tool>` title, by `<tool>`, for each server
+// the session's alias map carries: `a-b-c` is `c` of `a-b`, or `b-c` of `a`.
+export function copilotMcpTitles(title, aliases) {
   const names = new Map()
   if (typeof title !== 'string') return names
-  for (const [server, name] of servers) {
+  for (const [server, name] of aliases ?? []) {
     const tool = title.slice(server.length + 1)
     if (!tool || !title.startsWith(`${server}-`)) continue
     // Only Nuphos's own server can start a title with the suffix in it.
@@ -209,20 +199,25 @@ function nameUnknown(call) {
  * Copilot asks about it, so the transcript and the approval give it one name. One Copilot does not
  * ask about is announced under Copilot's own title: by `later` after a moment, or before its next
  * update or the end of the turn if that comes first. If Copilot asks after that, an update gives
- * the call its name.
+ * the call its name. `session` carries the frame's session id and that session's alias map, so a
+ * permission request answers by its own session's names, and the end of one prompt releases only
+ * its session's held calls.
  */
-export function copilotMcpNames(message, later) {
+export function copilotMcpNames(message, later, session) {
+  const announceLater = typeof later === 'function' ? later : undefined
+  const aliases = session?.aliases ?? new Map()
   // The answer to a prompt, whether the turn finished, was cancelled or failed.
   if (message?.method === undefined && (message?.result?.stopReason || message?.error))
-    return [...copilotHeldCalls(), message]
+    return [...copilotHeldCalls(session), message]
   if (message?.method === 'session/update') {
     const update = message.params?.update
     if (update?.sessionUpdate !== 'tool_call' && update?.sessionUpdate !== 'tool_call_update')
       return [message]
     const id = update.toolCallId
-    const known = mcpCalls.get(id)
+    const key = mcpCallKey(session, id)
+    const known = mcpCalls.get(key)
     // With a `description` argument, the announced title is that text, not `<server>-<tool>`.
-    const names = update.rawInput?.description ? new Map() : copilotMcpTitles(update.title)
+    const names = update.rawInput?.description ? new Map() : copilotMcpTitles(update.title, aliases)
     if (known?.size === 1 && names.size > 1) {
       // The request already told which tool this is.
       ;[update.title] = known.values()
@@ -234,23 +229,24 @@ export function copilotMcpNames(message, later) {
           mcpCalls.delete(oldest)
           if (heldCalls.get(oldest)?.passed) heldCalls.delete(oldest)
         }
-        mcpCalls.set(id, names)
+        mcpCalls.set(key, names)
         if (names.size > 1 && update.sessionUpdate === 'tool_call' && update.status === 'pending') {
-          const timer = setTimeout(() => takeHeld(id).forEach(later), HOLD_MS)
-          heldCalls.set(id, { message, timer })
+          const timer = setTimeout(() => takeHeld(key).forEach(announceLater), HOLD_MS)
+          heldCalls.set(key, { message, timer })
           return []
         }
       }
     } else nameUnknown(update)
-    const messages = [...takeHeld(id), message]
+    const messages = [...takeHeld(key), message]
     if (update.status === 'completed' || update.status === 'failed') {
-      mcpCalls.delete(id)
-      heldCalls.delete(id)
+      mcpCalls.delete(key)
+      heldCalls.delete(key)
     }
     return messages
   } else if (message?.method === 'session/request_permission') {
     const toolCall = message.params?.toolCall
-    const names = mcpCalls.get(toolCall?.toolCallId)
+    const key = mcpCallKey(session, toolCall?.toolCallId)
+    const names = mcpCalls.get(key)
     const name =
       toolCall?.title === undefined && names?.size === 1
         ? names.values().next().value
@@ -258,11 +254,11 @@ export function copilotMcpNames(message, later) {
     if (name) {
       // The bare tool name matched what this call was announced as, so Nuphos can go by it. A
       // command is titled with its own text both times, and is not renamed here.
-      if (names.size > 1) mcpCalls.set(toolCall.toolCallId, new Map([[toolCall.title, name]]))
+      if (names.size > 1) mcpCalls.set(key, new Map([[toolCall.title, name]]))
       Object.assign(toolCall, { title: name, name })
-      return [...namedCall(toolCall.toolCallId, name), message]
+      return [...namedCall(key, name), message]
     } else nameUnknown(toolCall)
-    return [...takeHeld(toolCall?.toolCallId), message]
+    return [...takeHeld(key), message]
   }
   return [message]
 }

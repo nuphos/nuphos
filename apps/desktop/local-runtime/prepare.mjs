@@ -87,6 +87,7 @@ export const SHIM_SOURCES = [
   'opencode-session.mjs',
   'pi-session.mjs',
   'process-death.mjs',
+  'mcp-aliases.mjs',
   'mcp-bridge-config.mjs',
   'mcp-http-bridge.mjs',
   'minimax-auth.mjs',
