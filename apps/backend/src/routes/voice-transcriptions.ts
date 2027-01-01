@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { config } from '@/config'
 import { teamVcpuLimit } from '@/lib/agent/devices/box-instabox-limit'
 import { AppError } from '@/lib/errors'
+import { logEvent } from '@/lib/observability'
 import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -34,6 +35,15 @@ async function assertVoiceAccess(teamId: string) {
       'Voice input is included with a Nuphos subscription.',
     )
   }
+}
+
+/** Never the error message: OpenAI can quote part of the key in it. */
+function logUpstreamFailure(status?: number, error?: { type?: unknown; code?: unknown }) {
+  logEvent('error', 'voice.transcription.upstream_failed', {
+    upstreamStatus: status,
+    upstreamErrorType: error?.type,
+    upstreamErrorCode: error?.code,
+  })
 }
 
 // Asked before recording, so an app does not record a take the team cannot send.
@@ -73,9 +83,11 @@ router.handle(
     const reply = (await res?.json().catch(() => null)) as {
       text?: unknown
       languages?: { code?: unknown }[]
+      error?: { type?: unknown; code?: unknown }
     } | null
 
     if (!res?.ok || typeof reply?.text !== 'string') {
+      logUpstreamFailure(res?.status, reply?.error)
       throw new AppError(503, 'transcription_failed', "The recording couldn't be transcribed.")
     }
 
