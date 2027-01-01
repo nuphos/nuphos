@@ -134,7 +134,7 @@ impl SessionState {
             }
         });
     }
-    /// The agent reports no turn running.
+    /// The state reads idle: the agent reported it, or nothing since a successful session open.
     pub(super) fn is_idle(&self) -> bool {
         self.0.lock().unwrap_or_else(|e| e.into_inner())["state"] == "idle"
     }

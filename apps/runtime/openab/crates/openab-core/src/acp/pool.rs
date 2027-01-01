@@ -1080,8 +1080,8 @@ impl SessionPool {
         let mut state = self.state.write().await;
         let conn = handle.try_lock().ok()?;
         let sid = conn.acp_session_id.clone()?;
-        // Without session/load the replacement would start a new conversation.
         let env_stale = env_changed(conn.stable_env.as_ref(), session_meta);
+        // Without session/load the replacement would start a new conversation.
         if !conn.supports_load_session
             || !(mcp_declaration_changed(&conn.mcp_servers, declared) || env_stale)
         {
@@ -1090,7 +1090,8 @@ impl SessionPool {
         drop(conn);
         let activity = state.activity.get(thread_id).map(Arc::as_ref);
         // The relay grace only guesses at a live agent turn. A changed env does not wait it
-        // out once the agent itself reports idle.
+        // out while the agent's state reads idle: reported so, or nothing reported since the
+        // session opened.
         let idle_env_stale = env_stale && activity.is_some_and(|a| a.execution.is_idle());
         if candidate_in_flight(activity)
             || (!idle_env_stale
@@ -2774,7 +2775,8 @@ read -r line
         assert_eq!(counting.minted.lock().unwrap().as_slice(), ["acp_x"]);
     }
 
-    /// A prompt that carries a new setting gets an agent started with it, unless a turn is live.
+    /// A prompt that carries a new setting gets an agent started with it, unless the agent's state
+    /// reads active or a permission request is pending.
     #[cfg(unix)]
     #[tokio::test]
     async fn a_changed_env_is_applied_once_the_agent_reports_idle() {
