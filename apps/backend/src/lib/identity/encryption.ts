@@ -98,6 +98,19 @@ export function cutUnsealed(text: string, max: number): string {
   return text.search(ENVELOPE_RUNS) < 0 ? text.slice(0, max) : text
 }
 
+/** Where a cut at `from` keeps sealed text whole: at the next envelope after the one it would split. */
+export function outsideEnvelopes(text: string, from: number): number {
+  for (const { index, 0: run } of text.matchAll(ENVELOPE_RUNS)) {
+    if (index >= from || from >= index + run.length) continue
+    // One that names its conversation loses that name with its start, so it goes whole.
+    const next = run.startsWith('e2e1.') ? run.indexOf('e2e1.', from - index) : -1
+
+    return next < 0 ? index + run.length : index + next
+  }
+
+  return from
+}
+
 /** Whether `text` ends in an envelope. It must go out whole: no part of it opens on its own. */
 export function endsSealed(text: string): boolean {
   const last = text.lastIndexOf('e2e1.')

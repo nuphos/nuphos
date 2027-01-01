@@ -2,7 +2,7 @@
 // CLI's (`apps/cli/src/envelope.rs`): `e2e1.<keyVersion>.<base64url(salt ‖ nonce ‖ ct ‖ tag)>`,
 // sealed with AES-256-GCM under a key derived per value from the team key with HKDF-SHA256.
 
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto'
 
 const KINDS = ['message', 'event', 'memory', 'title'] as const
 
@@ -109,11 +109,32 @@ export function openPost(keys: Map<number, Buffer>, teamId: string, chatId: stri
   }
 }
 
-export function sealField(teamKey: Buffer, version: number, at: Place, plain: string): string {
+/** One retry's salt and nonce: any other text, place or key gets others, as if they were random. */
+function repeated(teamKey: Buffer, at: Place, plain: string, retry: string): Buffer {
+  const key = Buffer.from(hkdfSync('sha256', teamKey, '', 'nuphos-e2e/v1 retry', 32))
+
+  return createHmac('sha256', key)
+    .update(JSON.stringify([associated(at).toString('utf-8'), retry, plain]))
+    .digest()
+}
+
+/**
+ * A call the server knows again by its key names it as `retry`: the same text is sealed the same
+ * then, so the server can tell a retry from another text under that key.
+ */
+export function sealField(
+  teamKey: Buffer,
+  version: number,
+  at: Place,
+  plain: string,
+  retry?: string,
+): string {
   if (!Number.isInteger(version) || version < 1 || version > MAX_VERSION)
     throw new Error('invalid key version')
-  const salt = randomBytes(SALT)
-  const nonce = randomBytes(NONCE)
+  const drawn =
+    retry === undefined ? randomBytes(SALT + NONCE) : repeated(teamKey, at, plain, retry)
+  const salt = drawn.subarray(0, SALT)
+  const nonce = drawn.subarray(SALT, SALT + NONCE)
   const cipher = createCipheriv('aes-256-gcm', recordKey(teamKey, salt, at.kind), nonce)
 
   cipher.setAAD(associated(at))

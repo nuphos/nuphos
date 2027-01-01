@@ -9,6 +9,7 @@ import {
   updateThread,
 } from '@/lib/agent/thread-bridge'
 import { stopAgentThread } from '@/lib/agent/thread-stop'
+import { titleOf, wordsOf } from '@/lib/agent/title-schema'
 import { MODEL_ID_HINT } from '@/lib/mcp/model-id-hint'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 import { plaintextRefused } from '@/lib/team-encryption'
@@ -26,12 +27,9 @@ const common = {
     .min(1)
     .max(200)
     .describe('Short step label in the conversation language.'),
-  prompt: z
-    .string()
-    .trim()
-    .min(1)
-    .max(3000)
-    .describe('Bounded task or result; never include credentials.'),
+  prompt: wordsOf(3000).describe(
+    'Bounded task or result, in at most 3,000 characters; never include credentials.',
+  ),
 }
 // The thread's model picker: values from its agent's catalog, refused with the choices.
 const modelPick = {
@@ -43,7 +41,7 @@ const runtimeId = z.string().trim().min(1).optional().describe('From list_agent_
 const create = z
   .object({
     ...common,
-    title: z.string().trim().min(1).max(160),
+    title: titleOf(160),
     runtimeId,
     requestId: z
       .string()

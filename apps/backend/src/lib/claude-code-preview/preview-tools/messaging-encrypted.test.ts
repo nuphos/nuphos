@@ -14,6 +14,7 @@ import { threadToolModule } from './threads'
 
 import type { PreviewToolContext } from '../preview-tool-context'
 import type { EncryptionState } from '@/lib/identity/encryption'
+import type { z } from 'zod'
 
 const TEAM = new ObjectId().toHexString()
 const ID = '00000000-0000-4000-8000-000000000000'
@@ -68,6 +69,28 @@ test.each(Object.keys(calls))('%s refuses plaintext in an encrypted team only', 
   }
   state = 'off'
   expect(await outcome(name, 'the result')).toContain('went on')
+})
+
+test('the longest text a tool takes fits once its computer has sealed it', async () => {
+  // Salt, nonce and tag, then three bytes a character, in base64url.
+  const sealed = (length: number) => `e2e1.1.${'A'.repeat(Math.ceil(((44 + 3 * length) * 4) / 3))}`
+  const summary = createCoordinationTools('owner', 'source', TEAM).report_task
+    .inputSchema as z.ZodObject<{ summary: z.ZodString }>
+  const fits = async (name: string, text: string) =>
+    name === 'report_task'
+      ? summary.shape.summary.safeParse(text).success
+      : (await outcome(name, text)).includes('went on')
+
+  for (const name of Object.keys(calls)) {
+    const max = name === 'channel_post' ? 20_000 : 3000
+
+    state = 'on'
+    expect([name, await fits(name, sealed(max))]).toEqual([name, true])
+    expect([name, await fits(name, sealed(max + 100))]).toEqual([name, false])
+    state = 'off'
+    expect([name, await fits(name, '語'.repeat(max))]).toEqual([name, true])
+    expect([name, await fits(name, 'x'.repeat(max + 1))]).toEqual([name, false])
+  }
 })
 
 test('report_task takes no data in an encrypted team, as nothing seals it', async () => {

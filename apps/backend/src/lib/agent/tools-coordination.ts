@@ -7,6 +7,7 @@ import { plaintextRefused } from '@/lib/team-encryption'
 import { getConversationBySessionId, getConversations } from './db'
 import { openInputRequests } from './db/pending-decision'
 import { TASK_STATUSES, taskReportDelivery, taskReports } from './task-reports'
+import { wordsOf } from './title-schema'
 import { withLabel } from './tools-skilled/labeling'
 
 /** Structured state is evidence of a report, never proof that its claimed work succeeded. */
@@ -22,12 +23,9 @@ export function createCoordinationTools(userId: string, sessionId: string, teamI
       .max(128)
       .describe('Unique for this update; reuse unchanged when retrying.'),
     status: z.enum(TASK_STATUSES),
-    summary: z
-      .string()
-      .trim()
-      .min(1)
-      .max(3000)
-      .describe('Result, evidence, next step or blocker. Never include secrets.'),
+    summary: wordsOf(3000).describe(
+      'Result, evidence, next step or blocker, in at most 3,000 characters. Never include secrets.',
+    ),
     data: z
       .record(z.string(), z.unknown())
       .refine((data) => JSON.stringify(data).length <= 8192, 'data must be at most 8 KB as JSON.')
