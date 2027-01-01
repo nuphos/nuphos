@@ -11,6 +11,9 @@ import java.util.UUID
 object NewRuntime {
     val providers = listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax", "copilot", "omp")
     val previews = setOf("dsh", "pi", "cursor", "codebuddy", "minimax", "copilot", "omp")
+    /** A Windows computer leaves out those that run on macOS and Linux only, as Desktop's `WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS` does. */
+    fun providersOn(platform: String?) =
+        if (platform == "win32") providers - setOf("cursor", "codebuddy", "minimax", "copilot") else providers
     sealed interface Action {
         data object Create : Action
         data class SignIn(val runtime: AgentRuntime) : Action
@@ -62,7 +65,7 @@ class NewRuntimeStore(
     val canCreate get() = !closed && current() && device.canAddRuntime && !busy && name.trim().length in 1..100 && !nameTaken && (provider != CUSTOM || acp.ready && offersCustomAcp)
     fun choose(candidate: String) {
         if (closed || !current() || !device.canAddRuntime || busy ||
-            candidate !in NewRuntime.providers && !(candidate == CUSTOM && offersCustomAcp)) return
+            candidate !in NewRuntime.providersOn(device.platform) && !(candidate == CUSTOM && offersCustomAcp)) return
         when (val action = NewRuntime.action(existing(), candidate)) {
             NewRuntime.Action.Create -> { provider = candidate; name = NewRuntime.defaultName(existing(), candidate) }
             is NewRuntime.Action.SignIn -> { provider = candidate; runtime = action.runtime }

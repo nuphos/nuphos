@@ -8,6 +8,13 @@ enum NewRuntime {
         .claudeCode, .codex, .grok, .antigravity, .opencode, .dsh, .hermes, .pi, .cursor, .codebuddy, .minimax, .copilot, .omp,
     ]
 
+    /// The providers a computer on `platform` can run: a Windows one leaves out those that
+    /// run on macOS and Linux only, as Desktop's `WINDOWS_UNSUPPORTED_LOCAL_AGENT_PROVIDERS` does.
+    static func providers(on platform: String?) -> [RuntimeInstance.Provider] {
+        guard platform == "win32" else { return providers }
+        return providers.filter { ![.cursor, .codebuddy, .minimax, .copilot].contains($0) }
+    }
+
     /// The runtimes a new Box lists, in this same order, so one that joins later
     /// never moves the rows already shown. Ties keep a fixed order by id.
     static func ordered(_ runtimes: [RuntimeInstance]) -> [RuntimeInstance] {

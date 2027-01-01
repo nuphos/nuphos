@@ -39,6 +39,10 @@ class NewRuntimeStoreTest {
         assertEquals("Codex 3", NewRuntime.defaultName(listOf(runtime(), runtime("codex 2")), "codex"))
         assertTrue(NewRuntime.nameTaken(listOf(runtime()), " codEX "))
     }
+    @Test fun aWindowsComputerLeavesOutMacAndLinuxOnlyProviders() {
+        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "omp"), NewRuntime.providersOn("win32"))
+        listOf("darwin", "linux", null).forEach { assertEquals(NewRuntime.providers, NewRuntime.providersOn(it)) }
+    }
     @Test fun anyoneARunningComputerIsListedForCanAddAndEmptyHostsAreListed() {
         assertTrue(host.canAddRuntime)
         assertTrue(host.copy(access = "owner").canAddRuntime)

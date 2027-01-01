@@ -69,7 +69,7 @@ struct NewRuntimeSheet: View {
     private var providers: some View {
         List {
             Section {
-                ForEach(NewRuntime.providers, id: \.rawValue) { candidate in
+                ForEach(NewRuntime.providers(on: device.platform), id: \.rawValue) { candidate in
                     let action = NewRuntime.action(existing, candidate)
                     Button { choose(candidate, action) } label: { row(candidate, action) }
                         .buttonStyle(.plain)
