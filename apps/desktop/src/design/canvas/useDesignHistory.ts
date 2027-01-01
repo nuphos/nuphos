@@ -16,8 +16,6 @@ export function useDesignHistory(
   const pastRef = useRef<DesignPage[][]>([])
   const futureRef = useRef<DesignPage[][]>([])
   const [depth, setDepth] = useState({ canUndo: false, canRedo: false })
-  // A drag or draw records once at its start, not on every move.
-  const pendingRef = useRef<DesignPage[] | null>(null)
 
   const sync = useCallback(() => {
     setDepth({ canUndo: pastRef.current.length > 0, canRedo: futureRef.current.length > 0 })
@@ -35,17 +33,6 @@ export function useDesignHistory(
   )
 
   const record = useCallback(() => push(designRef.current.pages), [designRef, push])
-
-  const begin = useCallback(() => {
-    pendingRef.current = designRef.current.pages
-  }, [designRef])
-
-  const commit = useCallback(() => {
-    const snapshot = pendingRef.current
-
-    pendingRef.current = null
-    if (snapshot && snapshot !== designRef.current.pages) push(snapshot)
-  }, [designRef, push])
 
   // The history outlives a downgrade to Viewer, and ⌘Z still reaches these two.
   const undo = useCallback(() => {
@@ -68,8 +55,5 @@ export function useDesignHistory(
     sync()
   }, [canEdit, designRef, setDesign, sync])
 
-  return useMemo(
-    () => ({ ...depth, record, begin, commit, undo, redo }),
-    [depth, record, begin, commit, undo, redo],
-  )
+  return useMemo(() => ({ ...depth, record, undo, redo }), [depth, record, undo, redo])
 }
