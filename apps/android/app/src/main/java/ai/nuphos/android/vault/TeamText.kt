@@ -6,7 +6,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import java.util.UUID
 
 /**
  * The text of a conversation in an end-to-end encrypted team (nuphos/nuphos#7149), sealed and opened in
@@ -26,9 +29,26 @@ class TeamText(
     private fun place(sessionId: String, key: String?) =
         if (key == "title") Place(teamId, "title", sessionId, "title") else Place(teamId, "message", sessionId, "text")
 
-    fun seal(text: String, sessionId: String, key: String? = null): String {
+    fun seal(text: String, sessionId: String, key: String? = null): String = seal(text, place(sessionId, key))
+
+    private fun seal(text: String, at: Place): String {
         val (version, teamKey) = keys.maxBy { it.key }
-        return TeamEnvelope.seal(teamKey, version, place(sessionId, key), text)
+        return TeamEnvelope.seal(teamKey, version, at, text)
+    }
+
+    /**
+     * Settings for one of a computer's agents, as the one call only that computer opens, once
+     * (`apps/desktop/electron/vault/device-settings.ts`).
+     */
+    fun sealSettings(value: JsonObject, deviceId: String, request: String, agent: String): String {
+        val call = buildJsonObject {
+            put("id", UUID.randomUUID().toString())
+            put("sentAt", System.currentTimeMillis())
+            put("device", deviceId)
+            put("tool", request)
+            put("args", buildJsonObject { put("agent", agent); put("value", value) })
+        }
+        return seal(call.toString(), Place(teamId, "message", deviceId, "call"))
     }
 
     fun sealName(name: String): String = NAMED + seal(name, NAME)

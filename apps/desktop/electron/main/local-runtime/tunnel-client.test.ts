@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-import { callSealed } from '../../vault/computer-call.ts'
+import { callSealed, sealedCall } from '../../vault/computer-call.ts'
 import { openField } from '../../vault/envelope.ts'
 import { sealedTeams } from '../../vault/sealed-teams.ts'
 import { AUTO_INSTALL_IDLE_SECONDS, shouldAutoInstall } from '../auto-update.ts'
@@ -215,6 +215,7 @@ test('a call sealed for a conversation reaches its tool only where the team key 
     client.start()
     backend.emit('open')
     assert.equal(frames()[0].status.sealedTools, Boolean(teams))
+    assert.equal(frames()[0].status.sealedSettings, Boolean(teams))
     tell({ t: 'open', s: 's1', purpose: 'exec', e2e: { ...chat, call } })
     if (!teams) {
       assert.equal(frames().at(-1).t, 'close', 'it is refused, not run as it came')
@@ -236,6 +237,44 @@ test('a call sealed for a conversation reaches its tool only where the team key 
     assert.deepEqual([frames().at(-1).t, frames().at(-1).s], ['close', 's2'], 'unsealed')
     client.stop()
   }
+})
+
+test('settings sealed for this computer reach it opened', async () => {
+  const key = randomBytes(32)
+  const backend = new FakeSocket()
+  const requests: unknown[] = []
+  const client = new RuntimeTunnelClient({
+    connectBackend: () => backend,
+    connectRuntime: () => null,
+    instances: async (request) => {
+      requests.push(request)
+
+      return {}
+    },
+    sealedTeams: sealedTeams(
+      async () => new Map([[1, key]]),
+      mkdtempSync(path.join(tmpdir(), 'sealed-teams-')),
+      () => 'mac',
+    ),
+    status: () => ({ agents: {} }),
+  })
+  const tell = (frame: object) => backend.emit('message', { data: JSON.stringify(frame) })
+  const value = { baseUrl: 'https://gw.example.com/v1', models: ['m'] }
+  const request = { method: 'setCustomProvider', provider: 'codex', teamId: 'team-1' }
+  const sealed = sealedCall(
+    { teamId: 'team-1', conversationId: 'mac', version: 1, key },
+    'mac',
+    request.method,
+    { agent: 'codex', value },
+  )
+
+  client.start()
+  backend.emit('open')
+  tell({ t: 'open', s: 'set', purpose: 'instances' })
+  tell({ t: 'data', s: 'set', d: JSON.stringify({ ...request, value: { sealed } }) })
+  await new Promise((resolve) => setImmediate(resolve))
+  client.stop()
+  assert.deepEqual(requests, [{ ...request, value }])
 })
 
 test('refuses streams while the runtime is not up', () => {

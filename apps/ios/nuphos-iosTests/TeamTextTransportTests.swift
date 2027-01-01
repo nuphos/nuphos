@@ -103,6 +103,59 @@ struct TeamTextTransportTests {
     }
     private var onlyAsked: Bool { Backend.sent.allSatisfy { $0.path == "/api/teams/\(Self.team)" } }
 
+    /// The call in a request's `sealed`, opened. The computer uses one once and only while it is recent, by its
+    /// own id and time.
+    private func sealedCall(_ wire: NSDictionary) throws -> NSDictionary {
+        let sealed = try #require(wire["sealed"] as? String)
+        let call = try object(TeamEnvelope.open(
+            sealed, at: .init(teamId: Self.team, kind: "message", recordId: "mac", field: "call")
+        ) { _ in Self.key })
+        let sentAt = try #require(call["sentAt"] as? Double) / 1000
+        let age = Date.now.timeIntervalSince1970 - sentAt
+        #expect(age > -1 && age < 60)
+        #expect(call["device"] as? String == "mac")
+        return call
+    }
+
+    @Test func settingsForAComputerLeaveAsOneSealedCallForItAndThatRequestAlone() async throws {
+        try await signedIn {
+            var ids: [String] = []
+            for (method, path, tool, agent) in [
+                ("PUT", "a-1/custom-provider", "setCustomProvider", "a-1"),
+                ("POST", "codex/custom-provider/check", "checkCustomProvider", "codex"),
+                ("PUT", "custom", "setCustomAgent", "custom"),
+            ] {
+                let body = #"{"teamId":"\#(Self.team)","label":"Mine","baseUrl":"https://gw.example/v1","apiKey":"SECRET"}"#
+                #expect(try await call(method, "devices/mac/agents/\(path)", body, asks: false).code == 200, "\(path)")
+                let wire = try object(#require(Backend.sent.last).body)
+                #expect(wire.count == 3 && wire["teamId"] as? String == Self.team && wire["label"] as? String == "Mine", "\(path)")
+                let sealed = try sealedCall(wire)
+                ids.append(try #require(sealed["id"] as? String))
+                #expect(sealed["tool"] as? String == tool, "\(path)")
+                let value = ["baseUrl": "https://gw.example/v1", "apiKey": "SECRET"]
+                let args = NSDictionary(dictionary: ["agent": agent, "value": value])
+                #expect(sealed["args"] as? NSDictionary == args, "\(path)")
+            }
+            // What a sign-in is answered with goes the same way, beside which sign-in it answers.
+            for (runtime, agent) in [("local_u_mac", "claude-code"), ("local_u_mac_codex", "codex"), ("local_u_mac_codex_a-1", "a-1")] {
+                let path = "\(Self.team)/agent-runtimes/\(runtime)/login/code"
+                #expect(try await call("POST", path, #"{"attemptId":"t-1","code":"SECRET"}"#, asks: false, under: "teams").code == 200)
+                let wire = try object(#require(Backend.sent.last).body)
+                #expect(wire.count == 2 && wire["attemptId"] as? String == "t-1", "\(runtime)")
+                let sealed = try sealedCall(wire)
+                ids.append(try #require(sealed["id"] as? String))
+                #expect(sealed["tool"] as? String == "answerSignIn", "\(runtime)")
+                let args = NSDictionary(dictionary: ["agent": agent, "value": ["code": "SECRET"]])
+                #expect(sealed["args"] as? NSDictionary == args, "\(runtime)")
+            }
+            #expect(Set(ids).count == 6)
+            // Adding a built-in agent says nothing worth sealing.
+            let added = #"{"teamId":"\#(Self.team)","provider":"codex"}"#
+            _ = try await call("POST", "devices/mac/agents", added, asks: false)
+            #expect(Backend.sent.last?.body == added)
+        }
+    }
+
     @Test func eachWayOfSendingWordsLeavesTheDeviceSealedForItsConversation() async throws {
         try await signedIn {
             let messages = #""messages":[{"id":"m","role":"user","parts":[{"type":"text","text":"SECRET"}]}]"#

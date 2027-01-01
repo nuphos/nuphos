@@ -1,4 +1,6 @@
-import { call } from './client'
+import { sealSettings } from '../vault/conversation.ts'
+
+import { call } from './client.ts'
 
 import type { OpenAbRuntimeStatus } from './claude-code'
 import type { SessionConfigPick, SessionConfigState } from '../../src/api/session-config-types'
@@ -83,16 +85,20 @@ export function cancelRuntimeLogin(
 ): Promise<void> {
   return call('DELETE', `${path(teamId, runtimeId)}/login`, { attemptId }, { retry: false })
 }
-export function submitRuntimeLoginCode(
+export async function submitRuntimeLoginCode(
   teamId: string,
   runtimeId: string,
   attemptId: string,
   code: string,
 ): Promise<RuntimeLoginStatus> {
+  // `local_<owner>_<device>[_<provider>[_<instance>]]`; without a provider it is Claude Code.
+  const [, , deviceId = '', provider = 'claude-code', added = provider] = runtimeId.split('_')
+  const answer = await sealSettings(teamId, deviceId, 'answerSignIn', added, { code })
+
   return call(
     'POST',
     `${path(teamId, runtimeId)}/login/code`,
-    { attemptId, code },
+    { ...answer, attemptId },
     { retry: false },
   )
 }

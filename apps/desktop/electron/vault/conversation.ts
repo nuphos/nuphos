@@ -18,6 +18,7 @@ import {
   sealField,
   sealName,
 } from './envelope.ts'
+import { sealedCall } from './computer-call.ts'
 import { teamKeys } from './team.ts'
 import { sealMessage } from './turn-seal.ts'
 
@@ -103,6 +104,22 @@ export async function sealTitle(teamId: string | undefined, title: string) {
   const sealing = title ? await sealingKey(teamId) : undefined
 
   return sealing ? sealName(sealing.key, sealing.version, sealing.teamId, title) : title
+}
+
+/** Settings for one of a computer's agents, or its sign-in's answer, sealed if the team encrypts. */
+export async function sealSettings<T extends object>(
+  teamId: string,
+  deviceId: string,
+  request: 'setCustomProvider' | 'checkCustomProvider' | 'setCustomAgent' | 'answerSignIn',
+  agent: string,
+  value: T,
+): Promise<T | { sealed: string }> {
+  const sealing = await sealingKey(teamId)
+
+  if (!sealing) return value
+  const bound = { ...sealing, conversationId: deviceId }
+
+  return { sealed: sealedCall(bound, deviceId, request, { agent, value }) }
 }
 
 /** A transcript upload sealed as turns are. A title this device could not open is not sent back. */

@@ -9,7 +9,8 @@
 
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
-import { SEALED, envelopes, openPost, openRuns, sealField } from './envelope.ts'
+import { SIGN_IN, openedAnswer } from './device-settings.ts'
+import { SEALED, envelopes, keyIn, openPost, openRuns, sealField } from './envelope.ts'
 import { ending } from './failure.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, frameSealed, parse, stateSealed, terminalAnswers } from './turn-frames.ts'
@@ -55,13 +56,7 @@ function opened(
   sealed?: Map<string, string>,
 ) {
   if (!Array.isArray(prompt)) return prompt
-  const key = (version: number) => {
-    const held = keys.get(version)
-
-    if (!held) throw new Error('This computer does not hold that version of the team key.')
-
-    return held
-  }
+  const key = keyIn(keys)
 
   return prompt.map((block: unknown) => {
     const { type, text } = (block ?? {}) as { type?: unknown; text?: unknown }
@@ -107,7 +102,8 @@ const hasEnvelope = (prompt: unknown) =>
 export function sealingTurns(teams: SealedTeams) {
   const turns: Turns = { bound: new Map(), steers: new Map(), tools: toolsEndpoint(teams.keys) }
 
-  return (runtime: SocketLike, teamId?: string) => sealedSocket(runtime, teams, turns, teamId)
+  return (runtime: SocketLike, teamId?: string, agent?: string) =>
+    sealedSocket(runtime, teams, turns, teamId, agent)
 }
 
 function sealedSocket(
@@ -115,6 +111,7 @@ function sealedSocket(
   teams: SealedTeams,
   { bound, steers, tools }: Turns,
   openedFor?: string,
+  agent?: string,
 ): SocketLike {
   const { keys } = teams
   const listeners: ((event: SocketEvent) => void)[] = []
@@ -128,6 +125,7 @@ function sealedSocket(
   let inbound: Promise<unknown> | undefined
 
   async function admit(message: Rpc): Promise<Rpc> {
+    if (message.method === SIGN_IN) return openedAnswer(message, teams, openedFor, agent)
     const params = message.params ?? {}
     const sessionId = String(params.sessionId)
     const named = params._meta?.['ai.nuphos/e2e'] as Partial<Bound> | undefined
@@ -176,7 +174,7 @@ function sealedSocket(
   function send(data: string | Uint8Array) {
     const message = typeof data === 'string' ? parse(data) : undefined
     const method = String(message?.method)
-    const turn = method === 'session/prompt' || method === '_openab/session/steer'
+    const turn = ['session/prompt', '_openab/session/steer', SIGN_IN].includes(method)
     const sessionId = String(message?.params?.sessionId)
 
     if (message && STATE.has(method) && bound.has(sessionId))
