@@ -50,7 +50,7 @@ export type TeamRuntimeEndpoint = {
   /** Where the runtime reaches this backend, when its host reported it. */
   backendUrl?: string
   /** The owner's own computer, reached through its tunnel; `authKey` then names the purpose. */
-  local?: { userId: string; deviceId: string }
+  local?: { userId: string; deviceId: string; windows?: boolean }
   /** The Nuphos that computer reports running, for error reports. */
   host?: HostRelease
   /** A hosted runtime that joined as a device is dialled here, not at `url`. */

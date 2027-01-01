@@ -261,11 +261,12 @@ async function failSnapshot(run: Pick<Run, 'snapshot' | 'leaseId'>, err: unknown
   const { snapshot } = run
   const kind = err instanceof PanelExecError ? err.kind : 'internal'
 
-  logError('dashboard.panel.exec_failed', err, {
-    panel_id: snapshot.panelId.toHexString(),
-    snapshot_id: snapshot._id.toHexString(),
-    kind,
-  })
+  logError(
+    'dashboard.panel.exec_failed',
+    err,
+    { panel_id: snapshot.panelId.toHexString(), snapshot_id: snapshot._id.toHexString(), kind },
+    err instanceof PanelExecError ? err.level : 'error',
+  )
   const now = new Date()
   const fence = run.leaseId
     ? { leaseId: run.leaseId }

@@ -12,6 +12,7 @@ import {
   randomRuntimeOrder,
   selectPanelRuntime,
   UNREACHABLE_RUNTIME_MESSAGE,
+  WINDOWS_RUNTIME_MESSAGE,
 } from './runtime-select'
 
 import type { PanelRuntimeClient, PanelRuntimeDeps } from './runtime-select'
@@ -28,6 +29,7 @@ const client = (jobs: string[]): PanelRuntimeClient => ({
   supportsRuntimeJob: (job) => jobs.includes(job),
   runJob: () => Promise.resolve({}),
 })
+const onWindows = { userId: 'user-1', deviceId: 'pc-1', windows: true }
 const inOrder = (candidates: readonly TeamRuntimeEndpoint[]) => [...candidates]
 
 function deps(
@@ -137,6 +139,42 @@ describe('selectPanelRuntime', () => {
 
     expect(err.kind).toBe('runtime_unavailable')
     expect(err.message).toBe(PARTLY_UNREACHABLE_RUNTIME_MESSAGE)
+  })
+
+  test.each([
+    ['answers', client([])],
+    ['is unreachable beside one that answers', new Error('timeout')],
+  ])('does not ask a Windows owner to update when the other computer %s', async (_, other) => {
+    const windows = (id: string) => ({ ...endpoint(id), local: onWindows })
+    const err = await selectionError(
+      selectPanelRuntime(
+        context,
+        inOrder,
+        deps([windows('a'), other instanceof Error ? endpoint('b') : windows('b')], {
+          a: client([]),
+          b: other,
+        }),
+      ),
+    )
+
+    expect(err.message).toBe(WINDOWS_RUNTIME_MESSAGE)
+    expect(err.level).toBe('warn')
+  })
+
+  test('still asks to update a computer that is not on Windows', async () => {
+    const err = await selectionError(
+      selectPanelRuntime(
+        context,
+        inOrder,
+        deps([{ ...endpoint('a'), local: onWindows }, endpoint('b')], {
+          a: client([]),
+          b: client([]),
+        }),
+      ),
+    )
+
+    expect(err.message).toBe(OUTDATED_RUNTIME_MESSAGE)
+    expect(err.level).toBe('error')
   })
 
   test('follows the strategy order', async () => {

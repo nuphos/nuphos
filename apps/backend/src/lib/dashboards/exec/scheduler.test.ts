@@ -1,8 +1,10 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { beforeEach, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
+import { controlRegistry } from '@/lib/claude-code-preview/agent-chat-registry'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
 import { scheduleSnapshot } from './scheduler'
@@ -70,4 +72,56 @@ test('a panel whose author is now a Viewer says that instead', async () => {
   expect((snapshot(id) as { error: { message: string } }).error.message).toContain(
     'is now a Viewer in this team',
   )
+})
+
+// The path a Windows computer takes: its host offers no runtime jobs (local-runtime/config.ts).
+test('a panel on a Windows computer says no update helps, and only warns', async () => {
+  membership({ getTeamMembership: async () => ({ role: 'EDITOR' }) })
+  // A whole team row: in a shared process the real identity reads it instead of the double.
+  const userId = new ObjectId(author)
+
+  memory.rows('teams').push({
+    _id: teamId,
+    name: 't',
+    ownerID: userId,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    members: [{ userId, role: 'EDITOR' }],
+  })
+  memory.rows('agent_devices').push({
+    userId: author,
+    deviceId: 'pc-1',
+    label: 'PC',
+    platform: 'win32',
+    allowLocalExec: false,
+    listsAgents: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  await runtimePresenceStore().claim(author, 'pc-1', 'c1', {
+    conn: 'c1',
+    status: {
+      agents: { 'claude-code': { cli: { installed: true, loggedIn: true } } },
+      agentInventory: [],
+    },
+    seenAt: Date.now(),
+  })
+  const acquire = spyOn(controlRegistry, 'acquire').mockResolvedValue({} as never)
+  const jobs = spyOn(controlRegistry, 'runtimeJobs').mockReturnValue([])
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+  const error = spyOn(console, 'error').mockImplementation(() => {})
+
+  try {
+    const id = seed()
+
+    await scheduleSnapshot(id)
+    expect(snapshot(id)).toMatchObject({ status: 'failed', error: { kind: 'runtime_outdated' } })
+    expect((snapshot(id) as { error: { message: string } }).error.message).toStartWith(
+      "Windows computers can't run dashboard panels",
+    )
+    expect(warn.mock.calls.join('\n')).toContain('dashboard.panel.exec_failed')
+    expect(error.mock.calls.join('\n')).not.toContain('dashboard.panel.exec_failed')
+  } finally {
+    for (const spy of [acquire, jobs, warn, error]) spy.mockRestore()
+  }
 })
