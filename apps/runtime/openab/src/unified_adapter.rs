@@ -191,7 +191,20 @@ impl ChatAdapter for UnifiedGatewayAdapter {
     }
 
     async fn send_message(&self, channel: &ChannelRef, content: &str) -> Result<MessageRef> {
-        let reply = self.build_reply(channel, content, None, None);
+        self.send_terminal_message(channel, content, None).await
+    }
+
+    async fn send_terminal_message(
+        &self,
+        channel: &ChannelRef,
+        content: &str,
+        stop_reason: Option<&str>,
+    ) -> Result<MessageRef> {
+        // Only ACP reads the reason; other platforms get a plain message.
+        let command = stop_reason
+            .filter(|_| channel.platform == "acp")
+            .map(|reason| format!("finish_turn:{reason}"));
+        let reply = self.build_reply(channel, content, command.as_deref(), None);
         self.dispatch_reply(&reply).await;
         Ok(MessageRef {
             channel: channel.clone(),
@@ -381,7 +394,7 @@ while IFS= read -r line; do
   case "$line" in
     *'"initialize"'*) result='{"protocolVersion":1,"agentCapabilities":{}}' ;;
     *'"session/new"'*) result='{"sessionId":"agent-session"}' ;;
-    *'"session/prompt"'*) printf '%s\n' "$line" >>"$1"; result='{"stopReason":"end_turn"}' ;;
+    *'"session/prompt"'*) printf '%s\n' "$line" >>"$1"; result='{"stopReason":"max_tokens"}' ;;
     *) continue ;;
   esac
   printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$id" "$result"
@@ -470,7 +483,7 @@ done
         assert_eq!(
             state.acp_session_operations.snapshot("acp_detached")["lastOutcome"]["result"]
                 ["stopReason"],
-            "end_turn"
+            "max_tokens"
         );
     }
 }
