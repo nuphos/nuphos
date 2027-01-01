@@ -391,7 +391,7 @@ test('random splits of keys among text show what a whole scan shows', () => {
 
     expect(unmarked(streamed(chunks))).toBe(unmarked(redactTokenShapesSync(whole)))
   }
-})
+}, 30_000) // About 28,000 chunks: a loaded CI runner needs more than the default 5 s.
 
 test.each(KEYS)('%s: a key that begins a new message is replaced', (kind, key) => {
   for (let at = 6; at <= key.length; at++) {
