@@ -1587,6 +1587,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # The action's default GPU mode, swiftshader_indirect, can crash the emulator process and
+          # take the rest of the suite with it (#8583). These are its default options otherwise.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: apps/android
           # The image's SystemUI can crash while drawing its clipboard overlay, which fails the tests
           # that use the clipboard (#9215). It shows no overlay on a device that is not set up. The
