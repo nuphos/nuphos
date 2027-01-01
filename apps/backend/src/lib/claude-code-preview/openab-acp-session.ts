@@ -1,8 +1,10 @@
 // Wire-level types for the OpenAB ACP client and the session-creation
 // options it forwards to the runtime's inner claude-agent-acp session.
+import { defaultsMeta } from './runtime-defaults-meta'
 import { runsBehindAcpShim } from './runtime-provider'
 
 import type { PreviewAgentUpdate, PreviewTextMetadata } from './preview-agent-update'
+import type { RuntimeDefaults, RuntimeSettings } from './runtime-defaults-meta'
 import type { OpenAbProvider } from './runtime-provider'
 
 export const ACP_INITIALIZE_PARAMS = {
@@ -67,11 +69,9 @@ export type OpenAbAcpClientOptions = {
   retireGraceMs?: number
 }
 
-/** Model settings the runtime applies when it creates the session. */
-export type RuntimeDefaults = { model?: string; fast?: string; effort?: string }
+export type { RuntimeDefaults }
 
-export type OpenAbSessionRuntime = {
-  defaults?: RuntimeDefaults
+export type OpenAbSessionRuntime = RuntimeSettings & {
   provider?: OpenAbProvider
   env?: Record<string, string>
   workingDirectory?: string
@@ -155,7 +155,7 @@ export function sessionMeta(
         'dev.openab/permissionPolicy': 'relay',
         'ai.nuphos/runtimeAuthority': 2,
         ...openabMeta(runtime),
-        ...(runtime.defaults ? { 'ai.nuphos/runtimeDefaults': runtime.defaults } : {}),
+        ...defaultsMeta(runtime),
         'ai.nuphos/codex': {
           ...(systemPrompt ? { developerInstructions: systemPrompt } : {}),
           ...(runtime.env ? { env: runtime.env } : {}),
@@ -171,7 +171,7 @@ export function sessionMeta(
         'dev.openab/permissionPolicy': 'relay',
         'ai.nuphos/runtimeAuthority': 2,
         ...openabMeta(runtime),
-        ...(runtime.defaults ? { 'ai.nuphos/runtimeDefaults': runtime.defaults } : {}),
+        ...defaultsMeta(runtime),
         'ai.nuphos/session': {
           ...(systemPrompt ? { systemPrompt } : {}),
           ...(runtime.env ? { env: runtime.env } : {}),
@@ -183,7 +183,7 @@ export function sessionMeta(
     'dev.openab/permissionPolicy': 'relay',
     'ai.nuphos/runtimeAuthority': 2,
     ...openabMeta(runtime),
-    ...(runtime?.defaults ? { 'ai.nuphos/runtimeDefaults': runtime.defaults } : {}),
+    ...defaultsMeta(runtime),
     ...(systemPrompt ? { systemPrompt: { append: systemPrompt } } : {}),
     ...claudeCodeOptions(runtime),
   }

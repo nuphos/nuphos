@@ -11,7 +11,7 @@ import {
 import { backgroundWorkPrompt, noteLostInnerSession } from './background-work'
 import { e2eTurn } from './e2e-turn'
 import { openConversationSession } from './open-conversation-session'
-import { pendingTurnDefaults } from './own-session-config'
+import { pendingTurnSettings } from './own-session-config'
 import { codexAccountLookupFailed } from './plain-failure'
 import { promptFailure } from './prompt-failure'
 import { redactedPromptUpdates } from './redacted-prompt-updates'
@@ -191,7 +191,7 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
 
     activeTurn.client = client
     if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
-    nextContext.runtime.defaults = await pendingTurnDefaults(client, session, attachment)
+    Object.assign(nextContext.runtime, await pendingTurnSettings(client, session, attachment))
     if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
     // MCP tokens, runtime environment, and the personal portion of the system
     // prompt are execution-principal scoped. A shared Slack conversation can

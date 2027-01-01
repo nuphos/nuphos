@@ -32,3 +32,13 @@ export async function restartOnSavedPick(
 
   return pick
 }
+
+/** The saved pick, sent with every resume for a session that replaces a lost one. */
+export async function replacementPick(
+  sessionId: string,
+  teamId: string,
+): Promise<RuntimeDefaults | undefined> {
+  const doc = await agentConversations().findOne({ sessionId, teamId })
+
+  return doc?.claudeCodePreview ? savedPick(doc) : undefined
+}

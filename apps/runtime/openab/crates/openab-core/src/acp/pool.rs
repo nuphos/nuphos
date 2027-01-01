@@ -145,6 +145,22 @@ fn with_spawn_env(
     serde_json::Value::Object(meta)
 }
 
+/// The meta of a session that replaces a lost one. `ai.nuphos/runtimeDefaults` names what the
+/// lost one ran, which may be a model it fell back to, so a client that picked another one also
+/// sends `ai.nuphos/replacementDefaults`.
+fn for_replacement(mut meta: Option<serde_json::Value>) -> Option<serde_json::Value> {
+    if let Some(pick) = meta
+        .as_ref()
+        .and_then(|meta| meta.get("ai.nuphos/replacementDefaults"))
+        .cloned()
+    {
+        if let Some(meta) = meta.as_mut() {
+            meta["ai.nuphos/runtimeDefaults"] = pick;
+        }
+    }
+    meta
+}
+
 /// One agent process, started and initialized before any session needs it (#5158).
 /// It is no session's yet, so it counts against no limit; dropping it kills its group.
 struct Spare {
@@ -1542,6 +1558,14 @@ impl SessionPool {
             if restore_only {
                 return Err(anyhow!("Agent does not support restoring the saved session").into());
             }
+            // A restored session or a stale live entry that cannot be resumed: either way the
+            // caller is continuing after an unexpected session loss.
+            let replaces = had_existing || saved_session_id.is_some();
+            let session_meta = if replaces {
+                for_replacement(session_meta)
+            } else {
+                session_meta
+            };
             let new = new_conn.session_new(
                 &effective_workdir,
                 &session_mcp_servers,
@@ -1549,11 +1573,7 @@ impl SessionPool {
             );
             self.unless_stopped(thread_id, began, new).await??;
 
-            // Surface the reset banner both for restored sessions and for stale
-            // live entries that died before we could recover a resumable
-            // session id. In both cases the caller is continuing after an
-            // unexpected session loss.
-            if had_existing || saved_session_id.is_some() {
+            if replaces {
                 new_conn.session_reset = true;
             }
         }

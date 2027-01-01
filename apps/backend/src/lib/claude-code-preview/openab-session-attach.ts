@@ -51,11 +51,15 @@ export async function attachOpenAbSession(
   )
   const resumes = stored && sameRuntimeUrl(stored.runtimeUrl, endpoint.url)
   // The same session keeps what it runs; a new one starts on the saved pick.
-  const defaults = resumes
-    ? storedPick(stored)
-    : savedPick({ ...conversation, claudeCodePreview: stored ?? undefined })
+  const pick = savedPick({ ...conversation, claudeCodePreview: stored ?? undefined })
+  const defaults = resumes ? storedPick(stored) : pick
   const workingDirectory = workspaceDirectory(conversation, endpoint.runtimeId)
-  const sessionRuntime = { ...runtime, defaults, ...(workingDirectory && { workingDirectory }) }
+  const sessionRuntime = {
+    ...runtime,
+    defaults,
+    ...(resumes && { replacementDefaults: pick }),
+    ...(workingDirectory && { workingDirectory }),
+  }
 
   if (resumes) {
     // Resuming may immediately replay output, before the RPC response.
