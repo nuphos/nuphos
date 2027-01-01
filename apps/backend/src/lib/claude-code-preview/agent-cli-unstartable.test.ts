@@ -78,8 +78,14 @@ test('a broken agent CLI is the agent’s own cause, so the line can offer its i
   expect(classifyPreviewInterruption(einval, false).cause).toBe('cli')
 })
 
-test('another program the agent spawns is not its CLI', () => {
-  const tool = codexDied('Error: spawn /usr/local/bin/rg ENOENT')
+test.each([
+  ['another program the agent spawns', 'Error: spawn /usr/local/bin/rg ENOENT'],
+  [
+    'a file the agent opens',
+    "ENOENT: no such file or directory, open '/work/x'\nopen /work/codex ENOENT",
+  ],
+])('%s is not its CLI', (_, said) => {
+  const tool = codexDied(said)
 
   expect(classifyPreviewInterruption(tool, false).cause).toBeUndefined()
   expect(formatAgentStreamError(tool)).not.toBe(AGENT_CLI_UNSTARTABLE_MESSAGE)

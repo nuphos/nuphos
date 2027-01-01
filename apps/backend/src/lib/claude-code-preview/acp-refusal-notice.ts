@@ -1,5 +1,5 @@
 // How an agent's refusal reads: its adapter error, its notice, and whether it is out of usage.
-// Only failure-words, so logging can classify a refusal without importing the backend's errors.
+// Only files without imports, so logging can classify a refusal without importing the backend's errors.
 
 import {
   CLAUDE_SUBSCRIPTION_INACTIVE,
@@ -9,9 +9,9 @@ import {
   PROVIDER_REFUSED,
   PROVIDER_THROTTLED,
   PROVIDER_USAGE_SPENT,
-  sanitizeUpstreamErrorText,
   SUBSCRIPTION_INACTIVE_KIND,
 } from './failure-words'
+import { sanitizeUpstreamErrorText } from './provider-links'
 
 export { sanitizeUpstreamErrorText }
 

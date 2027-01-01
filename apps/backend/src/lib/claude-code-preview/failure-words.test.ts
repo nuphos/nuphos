@@ -79,6 +79,8 @@ const NOTICES = [
   'workspace routing discovery unauthorized',
   'spawn EINVAL',
   'Error: spawn /Users/me/codex-darwin-arm64/vendor/codex/codex ENOENT',
+  'Error: spawn C:\\Users\\me\\AppData\\Local\\claude.exe UNKNOWN',
+  'open /Users/me/work/codex ENOENT',
   'Error: Missing optional dependency @openai/codex-darwin-arm64. Reinstall Codex: npm install -g @openai/codex@latest',
   'Claude Code native binary at /home/me/.local/bin/claude exists but failed to launch.',
   'Autocompact is thrashing: the context refilled three times. Set CLAUDE_CODE_AUTO_COMPACT_WINDOW',
@@ -179,6 +181,11 @@ test('what a failure is not told by leaves sealed, whole and apart from the rest
   )
   for (const text of [
     "ENOSPC: no space left on device, mkdir '/home/mateo/x'",
+    'Error: spawn /home/mateo/.local/bin/codex ENOENT',
+    '**Mateo ships on Friday**\nCould not start',
+    "Mateo ships on Friday · automatic compaction failed: You've hit your weekly limit",
+    'Internal error: Mateo ships on Friday · Please run /login',
+    'Mateo ships on Friday requires usage credits. Switch to another model.',
     'Prompt is too long: Mateo ships on Friday',
     'Mateo ships on Friday; request timed out',
     'Internal error\n> {"errorKind":"oauth_org_not_allowed","note":"Mateo"}',
@@ -190,9 +197,15 @@ test('what a failure is not told by leaves sealed, whole and apart from the rest
 })
 
 test('a sealed failure is shown whole', () => {
-  const text = aroundFailureWords('Internal error: Mateo ships on Friday', sealing().seal)
+  // Not a random one: that can spell a key, and is then sealed again.
+  const bytes = Buffer.from(Array.from({ length: 60 }, (_, i) => (i * 37) % 256))
+  const envelope = `e2e1.1.${bytes.toString('base64url')}`
 
-  expect(shownErrorText(text)).toBe(text)
+  for (const one of ['Internal error: Mateo ships on Friday', ...TEXTS]) {
+    const text = aroundFailureWords(one, () => envelope)
+
+    expect(shownErrorText(text)).toBe(text)
+  }
 })
 
 test('a long text is read about as fast as its length', () => {
@@ -207,6 +220,7 @@ test('a long text is read about as fast as its length', () => {
 
   for (const words of [
     ...['timeout-', 'cancelled_', 'ENOSPC-', 'timeout ', 'spawn /', 'not_found_error'],
+    ...['spawn /codex ENOENT ', '/codex ENOENT '],
     ...['API Error: Connection refused ', 'The Example subscription for ', '\n'],
   ])
     expect({ words, slow: read(32_000, words) > 500 }).toEqual({ words, slow: false })
