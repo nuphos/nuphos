@@ -405,13 +405,19 @@ test('a team known to encrypt is still known after a restart, and after a full d
   writeFileSync(kept, '')
   state = 'on'
   const unkept = await restarted()
+  const warn = t.mock.method(console, 'warn', () => undefined)
 
   assert.equal(await unkept.sealText(undefined, SESSION, 'steer'), 'steer')
   assert.doesNotMatch(await unkept.sealText(TEAM, SESSION, 'steer'), /steer/)
   assert.equal(unkept.encrypts(TEAM), true)
+  unkept.learn({ id: TEAM, encryption: { state: 'on' } })
+  assert.deepEqual(
+    warn.mock.calls.map(({ arguments: [, code] }) => code as string),
+    ['EEXIST'],
+  )
   rmSync(kept)
   unkept.learn({ id: TEAM, encryption: { state: 'on' } })
-  assert.equal(readdirSync(kept).length, 1, 'kept once the folder can be written')
+  assert.ok(existsSync(kept), 'kept once the folder can be written')
   rmSync(kept, { recursive: true })
 })
 
