@@ -101,8 +101,9 @@ nonisolated enum TeamTextTransport {
         _ request: URLRequest, send: Send = { try await URLSession.shared.data(for: $0) }
     ) async throws -> URLRequest {
         guard let route = Route(request), route.seals, let data = request.httpBody,
-              let body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let teamId = teamId(request) ?? body["teamId"] as? String else { return request }
+              let body = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return request }
+        // Without its team, whether to seal a send is unknown.
+        guard let teamId = teamId(request) ?? body["teamId"] as? String else { throw Refused(TeamKeys.Missing.failed.send) }
         guard try await encrypts(teamId, asking: request, send: send) else { return request }
         // A sentence standing for a message this device could not open must not replace it.
         if String(decoding: data, as: UTF8.self).contains(TeamText.unreadable) { throw Refused(TeamKeys.Missing.failed.send) }

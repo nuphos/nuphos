@@ -535,6 +535,20 @@ struct TeamTextTransportTests {
         }
     }
 
+    @Test func wordsForNoNamedTeamAreRefusedAndNothingLeaves() async throws {
+        try await signedIn {
+            for (method, path) in [
+                ("POST", "conversations/s-1/steer"), ("POST", "chat"), ("PUT", "devices/d-1/agents/codex/custom-provider"),
+            ] {
+                let code = try await call(method, path, #"{"text":"SECRET"}"#, asks: false).code
+                #expect(code == 422, "\(path)")
+            }
+            #expect(Backend.sent.isEmpty)
+            let read = try await call("GET", "conversations", asks: false).code
+            #expect(read == 200, "a read needs none")
+        }
+    }
+
     @Test func otherRequestsPassUntouched() async throws {
         try await signedIn {
             Backend.reply = #"{"text":"\#(try sealed("words"))"}"#

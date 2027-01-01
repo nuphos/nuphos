@@ -89,7 +89,9 @@ class TeamTextInterceptor(
         val route = route(request) ?: return chain.proceed(request)
         val body = if (route.seals) parse(Buffer().also { request.body?.writeTo(it) }.readUtf8()) as? JsonObject else null
         val teamId = request.url.queryParameter("teamId") ?: body?.text("teamId")
-            ?: request.url.pathSegments.dropWhile { it != "teams" }.getOrNull(1) ?: return chain.proceed(request)
+            ?: request.url.pathSegments.dropWhile { it != "teams" }.getOrNull(1)
+            // Without its team, whether to seal a send is unknown.
+            ?: return if (route.seals) refused(request, Words(R.string.team_text_send_failed)) else chain.proceed(request)
         val sessionId = route.sessionId ?: body?.text("id").orEmpty()
         var sent = request
 

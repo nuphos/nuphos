@@ -346,6 +346,14 @@ class TeamTextInterceptorTest {
         assertTrue("words" in call("GET", "conversations/s-1").second)
     }
 
+    @Test fun `words for no named team are refused, and nothing leaves`() {
+        for ((method, path) in listOf("POST" to "conversations/s-1/steer", "POST" to "chat", "PUT" to "devices/d-1/agents/codex/custom-provider")) {
+            assertEquals(path, 422, call(method, path, """{"text":"SECRET"}""", query = "").first)
+        }
+        assertTrue(sent.isEmpty())
+        assertEquals("a read needs none", 200, call("GET", "conversations", query = "").first)
+    }
+
     @Test fun `other requests pass untouched`() {
         reply = """{"text":"${sealed("words")}"}"""
         assertEquals(reply, call("GET", "runtimes").second)
