@@ -2,6 +2,7 @@ package ai.nuphos.android.model
 
 import ai.nuphos.android.R
 import ai.nuphos.android.data.ComputerPresence
+import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.ChatSession
 import java.time.Instant
 
@@ -45,6 +46,11 @@ sealed class ChatRow {
     }
     data object Bottom : ChatRow() {
         override val id = "bottom"
+    }
+
+    /** A Task's open question, at the end of its transcript. */
+    data class Question(val question: BotQuestion) : ChatRow() {
+        override val id = "question.${question.id}"
     }
 
     data class MemoryEntry(val id: String, val label: String, val scope: String)
@@ -94,6 +100,20 @@ sealed class ChatRow {
 
         /** Tools the desktop never renders as a row. */
         private fun isHidden(tool: ChatPart.Tool) = tool.toolName == "skill" || tool.isQuestionCard
+
+        /** [rows] with a card for each open question, ahead of the end marker. */
+        fun withQuestions(rows: List<ChatRow>, open: List<BotQuestion>, messages: List<ChatMessage>): List<ChatRow> {
+            // A secret, an integration and a plan already have their own card at the call.
+            val drawn = messages.flatMap { it.parts }.filterIsInstance<ChatPart.Tool>().mapNotNullTo(mutableSetOf()) {
+                when {
+                    it.toolName == "plan_create" -> it.toolCallId
+                    it.secretRequest != null || it.isIntegrationRequest -> it.decisionRequestId
+                    else -> null
+                }
+            }
+            val cards = open.filter { it.request.id !in drawn }.map(::Question)
+            return if (cards.isEmpty()) rows else rows.filter { it != Bottom } + cards + Bottom
+        }
 
         /** `presence`: how the conversation's computer stands right now. */
         fun rows(session: ChatSession, presence: ComputerPresence = ComputerPresence.Online): List<ChatRow> = rows(

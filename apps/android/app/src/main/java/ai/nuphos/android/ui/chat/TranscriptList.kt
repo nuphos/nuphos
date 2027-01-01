@@ -71,6 +71,7 @@ private fun messageRowSpacing(row: ChatRow): Dp = when (row) {
     is ChatRow.Memory, is ChatRow.MemoryRecall, is ChatRow.Downloads -> 14.dp
     is ChatRow.Activity, is ChatRow.Hint, is ChatRow.Event -> 18.dp
     is ChatRow.Answered -> 6.dp
+    is ChatRow.Question -> 14.dp
     // Under the emoji, the space its message would have had: a person's message 22, an answer 28.
     is ChatRow.Reactions -> if (row.mine) 22.dp else 28.dp
     // Android's own 1 dp end marker: it adds nothing under the last row.

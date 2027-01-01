@@ -10,9 +10,11 @@ final class AgentSummaryUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Task summary"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["dock-search"].exists)
         XCTAssertFalse(app.buttons["dock-new-tab"].exists)
-        XCTAssertTrue(app.staticTexts["Ship the release after checks pass?"].waitForExistence(timeout: 10))
+        // The summary's row: the chat behind asks the same question.
+        let row = app.scrollViews["agent-summary-list"].staticTexts["Ship the release after checks pass?"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
         shot("agent-summary-top")
-        app.staticTexts["Ship the release after checks pass?"].tap()
+        row.tap()
         XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5))
         app.buttons["Close question"].tap()
         for _ in 0..<4 {
@@ -80,7 +82,7 @@ final class AgentSummaryUITests: XCTestCase {
         let button = app.buttons["agent-summary-button"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         button.tap()
-        let question = app.staticTexts["Ship the release after checks pass?"]
+        let question = app.scrollViews["agent-summary-list"].staticTexts["Ship the release after checks pass?"]
         XCTAssertTrue(question.waitForExistence(timeout: 10))
         question.tap()
         XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5))
