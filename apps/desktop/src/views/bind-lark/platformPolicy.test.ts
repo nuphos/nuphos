@@ -43,3 +43,11 @@ test('every other bind failure is left to the generic error toast', () => {
   )
   assert.equal(larkPlatformPolicyMessage(new Error('fetch failed')), null)
 })
+
+test('tells the admin to enable an app the organization has not enabled', () => {
+  const message = larkPlatformPolicyMessage(
+    backendError({ code: 'lark_app_not_enabled', message: 'from the server' }),
+  )
+
+  assert.match(message ?? '', /code 232034/)
+})
