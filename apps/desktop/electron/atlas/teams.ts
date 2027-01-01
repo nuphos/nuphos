@@ -1,3 +1,5 @@
+import { learn } from '../vault/conversation'
+
 import { call } from './client'
 
 import type { AgentProvider } from '../../src/types/runtime'
@@ -21,6 +23,7 @@ export type Team = {
   billing?: TeamBillingSummary
   /** Free Boxes the cleanup deleted, newest last. */
   freeBoxesDeleted?: { deviceId: string; at: string }[]
+  encryption?: { state: string }
 }
 
 export type DiscoverableTeam = {
@@ -79,6 +82,8 @@ export async function listTeams(): Promise<Team[]> {
   // Tailscale path is relayed, so let the backend finish instead of leaving the
   // entire app on an opaque IPC timeout screen.
   const data = await call<{ teams: Team[] }>('GET', '/teams', undefined, { timeoutMs: 60_000 })
+
+  data.teams?.forEach((team) => learn(team))
 
   return data.teams ?? []
 }

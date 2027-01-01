@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { beforeEach, mock, test } from 'node:test'
 
 import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
 import { buildAtlasError } from '../atlas/error.ts'
+import { DESKTOP_CONFIG_PATH } from '../cli-config-path.ts'
 
 import { UNREADABLE, openField, sealField, sealName } from './envelope.ts'
 
@@ -18,6 +21,7 @@ let holdsKey = true
 let approved = true
 let keyFetches = 0
 let teamFetches = 0
+let state = 'on'
 let account = new AbortController()
 
 // Every text the scan for keys reads.
@@ -41,7 +45,7 @@ mock.module('../atlas/client.ts', {
     call: async (_method: string, url: string) => {
       teamFetches += 1
 
-      return { encryption: { state: url.includes(TEAM) ? 'on' : 'off' } }
+      return { encryption: { state: url.includes(TEAM) ? state : 'off' } }
     },
   },
 })
@@ -61,6 +65,7 @@ mock.module('./team.ts', {
   },
 })
 
+const app = await import('./conversation.ts')
 const {
   inOrder,
   openConversation,
@@ -70,7 +75,16 @@ const {
   sealText,
   sealTitle,
   sealTranscript,
-} = await import('./conversation.ts')
+} = app
+
+/** The module as the app loads it at its next start. */
+let starts = 0
+const restarted = () => {
+  starts += 1
+
+  return import(`./conversation.ts?start=${String(starts)}`) as Promise<typeof app>
+}
+const kept = path.join(path.dirname(DESKTOP_CONFIG_PATH), 'encrypted-teams')
 
 const message = { kind: 'message', recordId: SESSION, field: 'text' } as const
 const sealed = (text: string, at: Partial<Place> = {}, version = 1) =>
@@ -106,6 +120,7 @@ test("a plaintext team's turn leaves as it is", async () => {
   assert.equal(await sealMessages(PLAIN_TEAM, SESSION, turn), turn)
   assert.equal(await sealMessages(undefined, SESSION, turn), turn)
   assert.equal(keyFetches, 0)
+  assert.ok(!existsSync(kept))
 })
 
 test("an encrypted team's turn leaves only as ciphertext, and opens back in its conversation", async () => {
@@ -352,6 +367,51 @@ test('a team that turned encryption on stays on; one that is off is asked again'
   assert.equal(teamFetches, 2)
 })
 
+test('a team known to encrypt is still known after a restart, and after a full disk until then', async (t) => {
+  t.after(() => {
+    state = 'on'
+  })
+  for (const learn of [
+    (one: typeof app) => one.sealText(TEAM, SESSION, 'steer'),
+    async (one: typeof app) => {
+      one.learn({ id: PLAIN_TEAM })
+      one.learn({ id: PLAIN_TEAM, encryption: { state: 'off' } })
+      one.learn({ id: TEAM, encryption: { state: 'on' } })
+    },
+  ]) {
+    rmSync(kept, { recursive: true, force: true })
+    state = 'on'
+    const first = await restarted()
+
+    assert.deepEqual([first.encrypts(TEAM), first.encrypts()], [false, false])
+    await learn(first)
+    assert.equal(readdirSync(kept).length, 1)
+    state = 'off'
+    const next = await restarted()
+
+    for (const one of [first, next]) {
+      assert.deepEqual(
+        [one.encrypts(TEAM), one.encrypts(), one.encrypts(PLAIN_TEAM)],
+        [true, true, false],
+      )
+      assert.doesNotMatch(await one.sealText(TEAM, SESSION, 'steer'), /steer/)
+      // Without its team, what is sent could belong to the one that encrypts.
+      await assert.rejects(one.sealText(undefined, SESSION, 'steer'), /which team/)
+      await assert.rejects(one.sealTitle(undefined, 'Release notes'), /which team/)
+      assert.equal(await one.sealText(PLAIN_TEAM, SESSION, 'steer'), 'steer')
+    }
+  }
+  rmSync(kept, { recursive: true })
+  writeFileSync(kept, '')
+  state = 'on'
+  const unkept = await restarted()
+
+  assert.equal(await unkept.sealText(undefined, SESSION, 'steer'), 'steer')
+  assert.doesNotMatch(await unkept.sealText(TEAM, SESSION, 'steer'), /steer/)
+  assert.equal(unkept.encrypts(TEAM), true)
+  rmSync(kept)
+})
+
 test('streamed envelopes open as one text, and a title opens as a title', async () => {
   const detail = {
     title: sealed('Release notes', { kind: 'title', field: 'title' }),
@@ -371,7 +431,6 @@ test('a name is sealed the same way everywhere, and opens wherever it is quoted'
 
   assert.match(name, /^sealed-for:name:e2e1\.1\.[\w-]+$/)
   assert.equal(await sealTitle(PLAIN_TEAM, 'Release notes'), 'Release notes')
-  assert.equal(await sealTitle(undefined, 'Release notes'), 'Release notes')
   assert.equal(await sealTitle(TEAM, ''), '')
   assert.deepEqual(
     await openConversation(TEAM, SESSION, { title: name, sender: { displayName: name } }),
