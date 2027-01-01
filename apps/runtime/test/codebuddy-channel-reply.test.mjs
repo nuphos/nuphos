@@ -26,7 +26,7 @@ rl.on('line', (line) => {
 const CODEBUDDY = { provider: 'codebuddy', agent: FAKE_CODEBUDDY }
 
 test('CodeBuddy’s channel calls reach the backend as the tool and its input', async () => {
-  const tools = ['channel_read', 'channel_post', 'message_react'].map(
+  const tools = ['channel_read', 'channel_post', 'channel_set_instructions', 'message_react'].map(
     (tool) => `mcp__nuphos-tools__${tool}`,
   )
   const calls = await permissionRequests(

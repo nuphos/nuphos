@@ -118,8 +118,8 @@ function customEnv(json) {
   }
 }
 
-// The calls that can answer the channel that woke an automatic turn.
-const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'message_react']
+// The calls an automatic turn may make on the channel that woke it.
+const CHANNEL_TOOLS = ['channel_read', 'channel_post', 'channel_set_instructions', 'message_react']
 
 // Grok runs every MCP tool through its own `use_tool`, so a permission request names the
 // tool and nests its input where the backend does not read them. The channel tools are named

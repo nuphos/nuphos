@@ -235,6 +235,19 @@ test('words the backend would only search titles by stay here', async () => {
   assert.equal(reached.length, 0)
 })
 
+test('a group’s instructions leave sealed for that group, and an empty text clears them', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+
+  reached.length = 0
+  for (const instructions of ['Ada leads.', ''])
+    await call(url, 'channel_set_instructions', { channelId: 'group-1', instructions })
+  const [kept, cleared] = reached.map(({ body }) => body.params.arguments)
+
+  assert.equal(open(kept.instructions, 'group-1'), 'Ada leads.')
+  assert.deepEqual(cleared, { channelId: 'group-1', instructions: '' })
+})
+
 test('a note is sealed for the Task that keeps it, and listed to its agent in words', async () => {
   const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
   const { url } = meta!['dev.openab/mcpServers'][1]

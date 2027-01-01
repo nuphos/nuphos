@@ -4144,7 +4144,12 @@ test('omp’s channel calls reach the backend under the tool’s name, and no ot
     )[0].params.toolCall.title
 
   assert.match(own, /^nuphos-tools-[0-9a-f]{8}$/)
-  for (const tool of ['channel_read', 'channel_post', 'message_react']) {
+  for (const tool of [
+    'channel_read',
+    'channel_post',
+    'channel_set_instructions',
+    'message_react',
+  ]) {
     assert.equal(announced(`${prefix}${tool}`), `mcp__nuphos-tools__${tool}`)
     assert.equal(asked(`${own}/${tool}`), `mcp__nuphos-tools__${tool}`)
   }
