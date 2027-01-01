@@ -263,3 +263,50 @@ test('arrow keys move a section together with its contents', async () => {
 
   await close()
 })
+
+test('dragging an unselected section carries a selected object inside it', async () => {
+  const { close } = await open({
+    ...design,
+    pages: [
+      {
+        id: 'page-1',
+        name: 'Page 1',
+        links: [],
+        objects: [
+          { id: 'section-1', type: 'section', title: 'Group', x: 0, y: 0, width: 400, height: 300 },
+          { id: 'inside', type: 'note', text: 'Note', x: 20, y: 20, width: 200, height: 120 },
+        ],
+      },
+    ],
+  })
+  const at = (id: string) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!
+  const mouse = (target: EventTarget, type: string, x: number, y: number) =>
+    act(async () => {
+      target.dispatchEvent(
+        new dom.MouseEvent(type, { bubbles: true, clientX: x, clientY: y, view: dom }) as never,
+      )
+    })
+
+  await act(async () => {
+    at('inside').dispatchEvent(
+      new dom.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }) as never,
+    )
+  })
+  assert.match(at('inside').className, /\bselected\b/, 'the note is selected')
+
+  await mouse(at('section-1'), 'mousedown', 10, 10)
+  await mouse(window, 'mousemove', 60, 40)
+  await mouse(window, 'mousemove', 110, 70)
+  await mouse(window, 'mouseup', 110, 70)
+
+  const xy = (id: string) =>
+    at(id)
+      .style.transform.match(/-?[\d.]+/g)!
+      .map(Number)
+  const [dx, dy] = xy('section-1')
+
+  assert.ok(dx || dy, 'the section moved')
+  assert.deepEqual(xy('inside'), [20 + dx!, 20 + dy!], 'the note moved with it')
+
+  await close()
+})
