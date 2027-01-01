@@ -1,34 +1,6 @@
-import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
 
-import type {
-  NuphosDashboard,
-  NuphosDashboardDetail,
-  DashboardPanel,
-  DashboardRangePreset,
-} from '../schema'
-
-export function defaultRange(): { periodStart: string; periodEnd: string } {
-  const end = new Date()
-  const start = new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000)
-
-  return { periodStart: start.toISOString(), periodEnd: end.toISOString() }
-}
-
-/** Create a dashboard with the standard naming and default range, personal until shared. */
-export function createNuphosDashboard(
-  teamId: string,
-  hasExisting: boolean,
-): Promise<NuphosDashboard> {
-  const name = hasExisting ? 'New dashboard' : 'Overview'
-
-  return api.dashboardsCreate(teamId, {
-    name,
-    timeRange: defaultRange(),
-    rangePreset: 'last30',
-    visibility: 'personal',
-  })
-}
+import type { NuphosDashboardDetail, DashboardPanel, DashboardRangePreset } from '../schema'
 
 export const RANGE_PRESETS: { key: DashboardRangePreset; label: string }[] = [
   { key: 'last7', label: t('Last 7 days') },

@@ -30,19 +30,8 @@ export function kindRank(kind: string): number {
   return rank === -1 ? KIND_ORDER.length : rank
 }
 
-// What marks a value by the words before it or by how random it is, not by a key's own shape.
-const SHAPELESS = new Set([
-  'high-entropy',
-  'url-credentials',
-  'bearer-token',
-  'secret-assignment',
-  'secret-flag',
-  'secret-phrase',
-])
 /** The shortest text the entropy sweep reads. */
 const RANDOM_MIN = 32
-/** What is part of a value, and not the quotes, commas and brackets around one. */
-const OF_A_VALUE = /[^\s"'`\\,.:;()[\]{}<>]/u
 
 // Ciphertext, an `e2e1.` envelope (nuphos/nuphos#7146), is random by design, so the entropy
 // sweep flags every one, and redacting it would destroy it. Token shapes still count inside one:
@@ -60,8 +49,8 @@ export function sealedSpans(text: string): Bounds[] {
 
 const byStart = (findings: SecretFinding[]) => findings.toSorted((a, b) => a.range[0] - b.range[0])
 
-/** `all` without the sealed parts of what no key's shape marks; the rest of such a value stays. */
-function besideSealed(text: string, all: SecretFinding[], sealed: Bounds[]): SecretFinding[] {
+/** `all`, where what is found for being random leaves out its sealed parts. */
+function besideSealed(all: SecretFinding[], sealed: Bounds[]): SecretFinding[] {
   const spans = sealed.toSorted((a, b) => a[0] - b[0])
   let next = 0
 
@@ -70,7 +59,7 @@ function besideSealed(text: string, all: SecretFinding[], sealed: Bounds[]): Sec
     let [from] = range
 
     while ((spans[next]?.[1] ?? Infinity) <= from) next++
-    if (!SHAPELESS.has(kind) || (spans[next]?.[0] ?? Infinity) >= range[1]) return [finding]
+    if (kind !== 'high-entropy' || (spans[next]?.[0] ?? Infinity) >= range[1]) return [finding]
     const parts: Bounds[] = []
     let i = next
 
@@ -82,21 +71,13 @@ function besideSealed(text: string, all: SecretFinding[], sealed: Bounds[]): Sec
     }
 
     return parts
-      .filter(([start, end]) =>
-        kind === 'high-entropy'
-          ? end - start >= RANDOM_MIN
-          : OF_A_VALUE.test(text.slice(start, end)),
-      )
+      .filter(([start, end]) => end - start >= RANDOM_MIN)
       .map((part) => ({ kind, range: part }))
   })
 }
 
-export function mergeFindings(
-  all: SecretFinding[],
-  sealed: Bounds[] = [],
-  text = '',
-): SecretFinding[] {
-  const findings = byStart(sealed.length ? besideSealed(text, all, sealed) : all)
+export function mergeFindings(all: SecretFinding[], sealed: Bounds[] = []): SecretFinding[] {
+  const findings = byStart(sealed.length ? besideSealed(all, sealed) : all)
   const merged: SecretFinding[] = []
 
   for (const finding of findings) {

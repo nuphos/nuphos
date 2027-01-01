@@ -9,7 +9,7 @@ import type { TeamAuthVariables } from '@/middleware/auth'
 import type { DashboardPanel, DashboardVisibility, NuphosDashboard } from '@/models'
 import type { ObjectId } from 'mongodb'
 
-export const WRITE_ROLES = 'Requires one of: ADMINISTRATOR, EDITOR'
+const WRITE_ROLES = 'Requires one of: ADMINISTRATOR, EDITOR'
 
 /** The member asking, as the visibility rules read them. */
 export function viewerOf(c: {
@@ -38,6 +38,7 @@ async function creatorInTeam(
 /**
  * Throws unless `viewer` may do `need` with `dashboard`. A personal dashboard that
  * `viewer` does not hold reads as not found, so its existence is not confirmed.
+ * A dashboard converted into a Board is read-only for everyone.
  */
 export function assertDashboardAccess(
   dashboard: NuphosDashboard | null,
@@ -49,6 +50,9 @@ export function assertDashboardAccess(
     throw new AppError(404, 'dashboard_not_found', 'Dashboard not found')
   }
   if (!canDo(dashboard, viewer, need, inTeam)) throw new AppError(403, 'forbidden', WRITE_ROLES)
+  if (need !== 'read' && dashboard.convertedAt) {
+    throw new AppError(409, 'dashboard_converted', 'This dashboard is now a Board and is read-only')
+  }
 }
 
 export async function loadDashboard(

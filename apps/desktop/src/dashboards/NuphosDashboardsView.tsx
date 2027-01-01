@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { useTeamRole } from '../hooks/useTeamRole'
-import { useToolbarPrimaryAction } from '../hooks/useToolbarPrimaryAction'
-import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
 
 import { AlertModal } from './AlertModal'
 import { PanelEditorModal } from './PanelEditorModal'
+import { ConvertedNotice } from './view/ConvertedNotice'
 import { DashboardCanvas } from './view/DashboardCanvas'
 import { DashboardListPage } from './view/DashboardListPage'
 import { DashboardToolbar } from './view/DashboardToolbar'
@@ -27,6 +25,8 @@ type Props = {
   onCount?: (n: number) => void
   onLoading?: (loading: boolean) => void
   onOpenAgentChat: OpenAgentChat
+  /** Opens an in-app link, such as the Board a converted dashboard became. */
+  onOpenLink: (url: string) => void
   /** Opens a conversation in this window, such as the Bot chat a panel is asked about in. */
   onOpenConversation?: (sessionId: string) => void
   /** Open dashboard drill-down (breadcrumb + URL own it, like Architecture's
@@ -49,6 +49,7 @@ export function NuphosDashboardsView({
   onCount,
   onLoading,
   onOpenAgentChat,
+  onOpenLink,
   onOpenConversation,
   openDashboardId,
   onDashboardOpened,
@@ -62,11 +63,8 @@ export function NuphosDashboardsView({
     null,
   )
   const [editingLayout, setEditingLayout] = useState(false)
-  const { isActive } = useWorkspaceTab()
   const dragFrom = useRef<number | null>(null)
   const selectedId = openDashboardId ?? null
-  // Any member creates a dashboard, which starts personal; what else they may change is per dashboard.
-  const canCreate = useTeamRole(teamId) !== undefined
 
   const {
     dashboards,
@@ -109,36 +107,20 @@ export function NuphosDashboardsView({
     [dashboards, selectedId],
   )
 
-  const {
-    refreshing,
-    creating,
-    openPanelAssistant,
-    createDashboard,
-    deleteDashboard,
-    refreshAll,
-    applyDate,
-  } = useDashboardActions({
-    teamId,
-    viewRange,
-    selectedId,
-    dashboards,
-    setDashboards,
-    detail,
-    selectedDashboard,
-    loadDetail,
-    onDashboardOpened,
-    onOpenAgentChat,
-    setDashboardToDelete,
-    setCustomRange,
-  })
-
-  // Publish "New dashboard" to the shared toolbar CTA slot — nothing while a
-  // dashboard is open, or while this is a keep-alive'd background tab.
-  useToolbarPrimaryAction(
-    !embedded && isActive && !selectedId && canCreate ? t('New dashboard') : null,
-    () => void createDashboard(),
-    creating,
-  )
+  const { refreshing, openPanelAssistant, deleteDashboard, refreshAll, applyDate } =
+    useDashboardActions({
+      teamId,
+      viewRange,
+      selectedId,
+      setDashboards,
+      detail,
+      selectedDashboard,
+      loadDetail,
+      onDashboardOpened,
+      onOpenAgentChat,
+      setDashboardToDelete,
+      setCustomRange,
+    })
 
   const { busyPanels, saving, onExecutePanel, deletePanel, savePanel, onDrop, movePanel } =
     usePanelActions({
@@ -180,7 +162,6 @@ export function NuphosDashboardsView({
         visibleDashboards={visibleDashboards}
         dashboardToDelete={dashboardToDelete}
         setDashboardToDelete={setDashboardToDelete}
-        createDashboard={createDashboard}
         deleteDashboard={deleteDashboard}
         onOpenAgentChat={onOpenAgentChat}
         onDashboardOpened={onDashboardOpened}
@@ -193,6 +174,8 @@ export function NuphosDashboardsView({
     setDetail((current) => current && { ...current, dashboard })
     setDashboards((prev) => prev.map((d) => (d.id === dashboard.id ? dashboard : d)))
   }
+
+  const converted = Boolean(detail?.dashboard.convertedAt)
 
   return (
     <div className="flex h-full flex-col">
@@ -207,23 +190,33 @@ export function NuphosDashboardsView({
           </button>
         </div>
       )}
-      <DashboardToolbar
-        teamId={teamId}
-        onDefaultSaved={loadDetail}
-        detail={detail}
-        viewRange={viewRange}
-        customRange={customRange}
-        setCustomRange={setCustomRange}
-        refreshing={refreshing}
-        lastRefreshAt={lastRefreshAt}
-        onRefresh={() => void refreshAll(true)}
-        editingLayout={editingLayout}
-        setEditingLayout={setEditingLayout}
-        applyDate={applyDate}
-        onAddPanel={() => setEditor({ panel: null })}
-        openPanelAssistant={openPanelAssistant}
-        onSaved={onDashboardSaved}
-      />
+      {converted ? (
+        <ConvertedNotice
+          onOpenBoard={() =>
+            onOpenLink(
+              `/teams/${encodeURIComponent(teamId)}/boards/${encodeURIComponent(selectedId)}`,
+            )
+          }
+        />
+      ) : (
+        <DashboardToolbar
+          teamId={teamId}
+          onDefaultSaved={loadDetail}
+          detail={detail}
+          viewRange={viewRange}
+          customRange={customRange}
+          setCustomRange={setCustomRange}
+          refreshing={refreshing}
+          lastRefreshAt={lastRefreshAt}
+          onRefresh={() => void refreshAll(true)}
+          editingLayout={editingLayout}
+          setEditingLayout={setEditingLayout}
+          applyDate={applyDate}
+          onAddPanel={() => setEditor({ panel: null })}
+          openPanelAssistant={openPanelAssistant}
+          onSaved={onDashboardSaved}
+        />
+      )}
 
       <DashboardCanvas
         teamId={teamId}
@@ -234,7 +227,7 @@ export function NuphosDashboardsView({
         panels={panels}
         busyPanels={busyPanels}
         refreshing={refreshing}
-        editingLayout={editingLayout}
+        editingLayout={editingLayout && !converted}
         dragFromRef={dragFrom}
         onOpenAgentChat={onOpenAgentChat}
         onOpenConversation={onOpenConversation}

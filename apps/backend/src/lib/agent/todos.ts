@@ -10,6 +10,7 @@ import { getConversationBySessionId } from './db'
 import { attentionInputRequests } from './db/pending-decision'
 import { entityLink } from './entity-link'
 import { createReminder, reminders } from './reminders'
+import { wordsOf } from './title-schema'
 import { withLabel } from './tools-skilled/labeling'
 
 /** A note a Task (or Bot, which is a Task) keeps so it does not forget something. Open until `doneAt` is set. */
@@ -111,8 +112,6 @@ const DESCRIPTION =
 const DEFAULT_ALARM_MS = 24 * 3_600_000
 
 const MAX_TITLE = 300
-/** What `MAX_TITLE` characters come to once sealed, at three bytes each. */
-const MAX_SEALED_TITLE = 1300
 
 /** A note's alarm is found by its key, so the note needs no field for it. */
 const alarmKey = (id: ObjectId) => `todo-${id.toHexString()}`
@@ -125,13 +124,7 @@ export function createTodoTools(
   if (!teamId) return {}
   const shape = {
     action: z.enum(['add', 'done', 'list']),
-    title: z
-      .string()
-      .trim()
-      .min(1)
-      .refine((title) => title.length <= (isEnvelope(title) ? MAX_SEALED_TITLE : MAX_TITLE), {
-        message: `title must be at most ${String(MAX_TITLE)} characters`,
-      })
+    title: wordsOf(MAX_TITLE)
       .optional()
       .describe(`For add: what needs doing, in at most ${String(MAX_TITLE)} characters.`),
     id: z.string().length(24).optional().describe('For done: the to-do id from add or list.'),

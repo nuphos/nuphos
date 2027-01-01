@@ -8,8 +8,6 @@ export const dashboardChannels = {
   'dashboards:list': (_e: unknown, teamId: string) => atlas.dashboardsList(teamId),
   'dashboards:former-members': (_e: unknown, teamId: string) =>
     atlas.dashboardsFormerMembers(teamId),
-  'dashboards:create': (_e: unknown, teamId: string, input: unknown) =>
-    atlas.dashboardsCreate(teamId, input),
   'dashboards:get': (
     _e: unknown,
     teamId: string,
