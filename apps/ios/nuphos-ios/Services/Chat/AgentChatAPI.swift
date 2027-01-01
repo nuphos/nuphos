@@ -612,7 +612,7 @@ enum AgentChatAPI {
     static let encoder = ChatMessage.wireEncoder
 
     /// The language the app shows, which the backend writes an offline Bot's sentence in (#7214).
-    static var appLanguage: String { Bundle.main.preferredLocalizations.first ?? "en" }
+    nonisolated static var appLanguage: String { Bundle.main.preferredLocalizations.first ?? "en" }
 
     static var clientVersion: String {
         "nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")"
