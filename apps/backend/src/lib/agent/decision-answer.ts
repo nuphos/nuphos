@@ -10,7 +10,7 @@ import { logError } from '@/lib/observability'
 import { reopenInputRequest, resolveInputRequest } from './db/pending-decision'
 import { DECISION_SENDER, tellAbout } from './decision-about'
 import { assertSealedWords, ownWords } from './decision-answer-sealed'
-import { answerChat, answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
+import { answered, ownerBotChat, recordInChannel } from './decision-channel-reply'
 import { systemSender } from './message-metadata'
 import { COMPUTER_OPTIONS, ownBody } from './tools-skilled/decision-tools'
 
@@ -159,14 +159,7 @@ export async function answerDecision(args: {
       ? asked.questions.map((q) => q.options ?? [])
       : [asked.options ?? []],
   })
-  // The asker already has the answer and this is a copy for the chat, so failing it fails nothing.
-  try {
-    const chat = asked.channelId ?? (await answerChat(conversation))
-
-    if (chat) await recordInChannel(chat, conversation, asked, answer, actor)
-  } catch (error) {
-    logError('agent.decision.answer_record_failed', error, { session_id: conversation.sessionId })
-  }
+  if (asked.channelId) await recordInChannel(conversation, asked, answer, actor)
   await tellAbout(conversation, asked, actor, teamId, (asker) =>
     answerNotice(asked, answer, who, asker),
   )
