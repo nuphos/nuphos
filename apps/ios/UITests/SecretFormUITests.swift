@@ -29,7 +29,7 @@ final class SecretFormUITests: XCTestCase {
         let birth = app.secureTextFields["Date of birth (YYYY-MM-DD)"]
         birth.tap()
         birth.typeText("1990-04-12")
-        XCTAssertTrue(send.isEnabled, "A filled form cannot be sent")
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 5), "A filled form cannot be sent")
         XCTAssertFalse(app.staticTexts["A123456789"].exists || app.textFields["National ID number"].exists, "A masked value is shown")
         capture("typed-masked")
 
