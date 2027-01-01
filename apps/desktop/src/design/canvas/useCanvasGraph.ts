@@ -222,7 +222,7 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
   } | null>(null)
 
   const onNodeDragStart = useCallback(
-    (_e: unknown, node: Node) => {
+    (_e: unknown, node: Node, dragged: Node[]) => {
       busyRef.current = true
       setDragging(true)
 
@@ -230,14 +230,14 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
       if (!page?.objects.some((o) => o.id === node.id && o.type === 'section')) return
       const members = new Map<string, { x: number; y: number }>()
 
-      for (const o of contentsOf(page, new Set([node.id]), selectedIds)) {
+      for (const o of contentsOf(page, new Set([node.id]), new Set(dragged.map((n) => n.id)))) {
         const b = boxOf(o)
 
         members.set(o.id, { x: b.x, y: b.y })
       }
       sectionDrag.current = { origin: { ...node.position }, members }
     },
-    [page, selectedIds, busyRef],
+    [page, busyRef],
   )
 
   const onNodeDrag = useCallback((_e: unknown, node: Node) => {
