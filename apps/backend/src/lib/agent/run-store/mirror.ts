@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { redisEnabled, withRedis } from '@/lib/redis'
 
 import {
@@ -13,9 +15,24 @@ import {
 // Frames not sent yet and their conversations, by stream key.
 const unsent = new Map<string, [sessionId: string, frame: string][]>()
 
+// A resume skips by frame count, so a batch must be appended once. When replies are
+// lost ioredis sends the unanswered commands again, in their original order and ahead
+// of newer ones, so the number of this process' last appended batch is enough.
+const APPEND_BATCH_SCRIPT = `
+if tonumber(redis.call('GET', KEYS[2]) or '0') >= tonumber(ARGV[1]) then return 0 end
+for i = 4, #ARGV, 2 do
+  redis.call('XADD', KEYS[1], 'MAXLEN', '~', ARGV[2], '*', 'f', ARGV[i], 's', ARGV[i + 1])
+end
+redis.call('EXPIRE', KEYS[1], ARGV[3])
+redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[3])
+return 1
+`
+const lastBatchKey = `atlas:frame-batch:${randomUUID()}`
+let batches = 0
+
 /** Fire-and-forget append a frame to the Redis Stream. Order is preserved on a
  *  single ioredis client (pipelined FIFO). The frames of one event-loop turn are
- *  sent together, so a burst costs one EXPIRE and one op timer. Failures are
+ *  sent together, so a burst costs one command and one op timer. Failures are
  *  logged inside withRedis and don't surface to callers. */
 export function mirrorAgentRunFrame(
   userId: string,
@@ -41,26 +58,22 @@ function sendUnsentFrames(key: string): void {
 
   if (!frames) return
   unsent.delete(key)
+  batches += 1
+  const batch = batches
 
-  // Not a pipeline: when the connection closes, ioredis resends unanswered
-  // commands but drops the unanswered rest of a pipeline.
+  // Not a pipeline: when the connection closes, ioredis resends an unanswered
+  // command but drops the unanswered rest of a pipeline.
   void withRedis((c) =>
-    Promise.all([
-      ...frames.map(([sessionId, frame]) =>
-        c.xadd(
-          key,
-          'MAXLEN',
-          '~',
-          String(RUN_STREAM_MAXLEN),
-          '*',
-          'f',
-          replayFrame(frame),
-          's',
-          sessionId,
-        ),
-      ),
-      c.expire(key, RUN_KEY_TTL_SEC),
-    ]),
+    c.eval(
+      APPEND_BATCH_SCRIPT,
+      2,
+      key,
+      lastBatchKey,
+      batch,
+      RUN_STREAM_MAXLEN,
+      RUN_KEY_TTL_SEC,
+      ...frames.flatMap(([sessionId, frame]) => [replayFrame(frame), sessionId]),
+    ),
   )
 }
 
