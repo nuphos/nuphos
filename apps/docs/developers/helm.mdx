@@ -248,9 +248,12 @@ Some notes on each part:
 - **S3 storage.** Any S3-compatible service works, such as Amazon S3,
   Cloudflare R2 or MinIO. Create the three buckets before you install. Create
   the journal bucket with Object Lock turned on, because the backend writes to
-  it with retention. With storage off, the chart renders no storage Ingress, so
-  `storage.url` must already be public. Set `storage.endpoint` when the backend
-  should reach storage at another address, such as an in-cluster one.
+  it with retention. On the file transfers bucket, add a lifecycle rule that
+  deletes objects under `transfers/` after 1 day, because files in a chat last
+  24 hours. The bundled RustFS sets this rule itself. With storage off, the
+  chart renders no storage Ingress, so `storage.url` must already be public. Set
+  `storage.endpoint` when the backend should reach storage at another address,
+  such as an in-cluster one.
 - **TLS and Ingress.** With storage off, the TLS entry needs only the backend
   name. Agent replies stream over WebSockets, so raise the proxy timeouts as
   shown. Bot bundles can be up to 100 MB, which is why the body size is `100m`.

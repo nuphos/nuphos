@@ -41,7 +41,7 @@ data:
         esac
       done
     done
-    # The journal writes every segment under Object Lock, which needs versioning. Both PUTs
+    # The journal writes every segment under Object Lock, which needs versioning. These PUTs
     # are idempotent, so buckets made by older charts get them too.
     s3put() {
       status=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/xml' \
@@ -55,6 +55,8 @@ data:
       s3put "$bucket?object-lock=" "<ObjectLockConfiguration $xmlns><ObjectLockEnabled>Enabled</ObjectLockEnabled></ObjectLockConfiguration>"
       echo "bucket $bucket has Object Lock"
     done
+    # A file in a chat lasts 24 hours. Its object goes too; crash reports in the same bucket stay.
+    s3put "$FILES_BUCKET?lifecycle=" "<LifecycleConfiguration $xmlns><Rule><ID>expire-transfers-1d</ID><Filter><Prefix>transfers/</Prefix></Filter><Status>Enabled</Status><Expiration><Days>1</Days></Expiration></Rule></LifecycleConfiguration>"
     touch /tmp/buckets-ready
     wait $pid
 ---
@@ -121,6 +123,8 @@ spec:
               value: {{ values .Values.storage.buckets | sortAlpha | join " " | quote }}
             - name: LOCKED_BUCKETS
               value: {{ .Values.storage.buckets.journal | quote }}
+            - name: FILES_BUCKET
+              value: {{ .Values.storage.buckets.fileTransfers | quote }}
           ports:
             - name: http
               containerPort: 9000
