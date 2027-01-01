@@ -315,6 +315,108 @@ test('diagram undo and redo do nothing once the role drops to Viewer', async () 
   api.archSaveDiagram = save
 })
 
+/** As the backend does: a field sent replaces the stored one, and a stale `updatedAt` is refused. */
+function diagramServer(ids: string[]) {
+  const node = (id: string) => ({ id, label: id, position: { x: 0, y: 0 } })
+  const server = {
+    stored: { ...diagram, nodes: ids.map(node) },
+    saves: 0,
+    held: Promise.resolve(),
+    node,
+    write(patch: object) {
+      const updatedAt = new Date(Date.parse(server.stored.updatedAt) + 1000).toISOString()
+
+      server.stored = { ...server.stored, ...patch, updatedAt }
+
+      return server.stored
+    },
+  }
+
+  Object.assign(api, {
+    archGetDiagram: async () => server.stored,
+    archSaveDiagram: async (_team: string, _id: string, body: { updatedAt?: string }) => {
+      const { updatedAt, ...patch } = body
+
+      server.saves += 1
+      await server.held
+      if (updatedAt && updatedAt !== server.stored.updatedAt)
+        throw new Error('__ATLAS_API_ERROR__{"message":"Changed","code":"diagram_conflict"}')
+
+      return server.write(patch)
+    },
+  })
+
+  return server
+}
+
+test('a save made over someone else’s change keeps both', async () => {
+  role = 'EDITOR'
+  const { archGetDiagram, archSaveDiagram } = api
+  const server = diagramServer(['mine', 'other'])
+
+  try {
+    const view = await mount(
+      createElement(DiagramCanvas, { teamId: 'team-1', initial: server.stored }),
+    )
+
+    await view.fire(view.button('2D'), 'click')
+    await view.fire(view.button('Edit'), 'click')
+    // Someone else adds a node, and this canvas has not read it yet.
+    server.write({ nodes: [...server.stored.nodes, server.node('theirs')] })
+    await view.fire(
+      [...view.container.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Node'),
+      'click',
+    )
+    await afterAutosave()
+
+    const ids = server.stored.nodes.map((n) => n.id)
+
+    assert.equal(ids.length, 4, ids.join())
+    assert.ok(ids.includes('theirs'), ids.join())
+    assert.ok(view.text('theirs'), 'their node shows on this canvas')
+    await view.unmount()
+  } finally {
+    Object.assign(api, { archGetDiagram, archSaveDiagram })
+  }
+})
+
+test('an edit made during a save waits for it instead of racing it', async () => {
+  role = 'EDITOR'
+  const { archGetDiagram, archSaveDiagram } = api
+  const server = diagramServer([])
+  const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')!.set!
+  let release!: () => void
+
+  server.held = new Promise((done) => {
+    release = done
+  })
+  try {
+    const view = await mount(
+      createElement(DiagramCanvas, { teamId: 'team-1', initial: server.stored }),
+    )
+    const input = view.container.querySelector('input')!
+    const rename = (name: string) =>
+      act(async () => {
+        setValue.call(input, name)
+        input.dispatchEvent(new dom.Event('input', { bubbles: true }) as never)
+      })
+
+    await rename('First')
+    await afterAutosave()
+    await rename('Second')
+    await afterAutosave()
+    assert.equal(server.saves, 1, 'while the first is out')
+
+    await act(async () => release())
+    await afterAutosave()
+    assert.equal(server.saves, 2)
+    assert.equal(server.stored.name, 'Second')
+    await view.unmount()
+  } finally {
+    Object.assign(api, { archGetDiagram, archSaveDiagram })
+  }
+}, 20_000)
+
 const design = {
   id: 'design-1',
   teamId: 'team-1',

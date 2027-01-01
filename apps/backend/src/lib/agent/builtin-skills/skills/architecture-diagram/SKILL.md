@@ -19,19 +19,21 @@ token, accepts inline JSON or `@file`, and fails on non-2xx responses:
 ```bash
 SCRIPT=skills/architecture-diagram/scripts/diagram-api.sh
 bash "$SCRIPT" "$TEAM" GET "$DIAGRAM" > /tmp/diagram.json
-bash "$SCRIPT" "$TEAM" PUT "$DIAGRAM" @/tmp/diagram-update.json
+bash "$SCRIPT" "$TEAM" PUT "$DIAGRAM?updatedAt=$UPDATED_AT" @/tmp/diagram-update.json
 ```
 
-| Action | Call |
-|---|---|
-| List | `GET /teams/{teamId}/architecture-diagrams` |
-| Create | `POST …/architecture-diagrams` with `{ "name": string }` |
-| Read | `GET …/architecture-diagrams/{diagramId}` |
-| Update | `PUT …/{diagramId}` with any of `{ name, nodes, views }` |
-| Delete | `DELETE …/{diagramId}`; only when explicitly requested |
+| Action | Call                                                                 |
+| ------ | -------------------------------------------------------------------- |
+| List   | `GET /teams/{teamId}/architecture-diagrams`                          |
+| Create | `POST …/architecture-diagrams` with `{ "name": string }`             |
+| Read   | `GET …/architecture-diagrams/{diagramId}`                            |
+| Update | `PUT …/{diagramId}?updatedAt=…` with any of `{ name, nodes, views }` |
+| Delete | `DELETE …/{diagramId}`; only when explicitly requested               |
 
 An update replaces the supplied `nodes` or `views` array, so always derive it
-from the latest GET. Preserve unknown fields and untouched views. Generate
+from the latest GET, and pass that GET's `updatedAt` as `$UPDATED_AT`. A `409
+diagram_conflict` means someone saved since: GET again and reapply your change.
+Preserve unknown fields and untouched views. Generate
 stable unique string ids locally. Do not call `arch_*` bound tools; this API is
 the single contract shared with Desktop.
 
@@ -87,7 +89,7 @@ Set `kind` on every node so it's colour-coded: `cloud` (infra/cloud resources, t
 
 Every node is one of two kinds:
 
-- **Concrete** — it maps to a real resource/page, so set its **`url`**. There is NO separate "resource tag" (no provider/type/id); the url *is* the binding. Use the app's own page URL — the same path you'd land on by browsing to the resource in the UI — so a double-click navigates **in-app**:
+- **Concrete** — it maps to a real resource/page, so set its **`url`**. There is NO separate "resource tag" (no provider/type/id); the url _is_ the binding. Use the app's own page URL — the same path you'd land on by browsing to the resource in the UI — so a double-click navigates **in-app**:
 
   `https://nuphos.ai/teams/<teamId>/infra/aws/<accountId>/clusters/<region>/<cluster>/workloads/deployments/namespaces/<ns>/resources/deployment/<name>`
 
