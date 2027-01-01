@@ -10,7 +10,17 @@ mock.module('../../hooks/useTeamRole', () => ({ useTeamRole: () => 'EDITOR' }))
 
 const dom = new Window()
 
-Object.assign(dom, { api: {} })
+const saves: unknown[] = []
+
+Object.assign(dom, {
+  api: {
+    designsApplyOps: (_team: string, _design: string, ops: unknown) => {
+      saves.push(ops)
+
+      return new Promise(() => {})
+    },
+  },
+})
 
 const browser: Record<string, unknown> = {
   window: dom,
@@ -44,7 +54,7 @@ const design = {
   updatedAt: '2026-01-01T00:00:00Z',
 }
 
-test('a drag can be undone and redone', async () => {
+async function open() {
   const container = document.createElement('div')
 
   document.body.append(container)
@@ -65,6 +75,16 @@ test('a drag can be undone and redone', async () => {
     act(async () =>
       container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click(),
     )
+  const close = async () => {
+    await act(async () => root.unmount())
+    container.remove()
+  }
+
+  return { node, press, close }
+}
+
+test('a drag can be undone and redone', async () => {
+  const { node, press, close } = await open()
   const mouse = (target: EventTarget, type: string, x: number, y: number) =>
     act(async () => {
       target.dispatchEvent(
@@ -90,6 +110,31 @@ test('a drag can be undone and redone', async () => {
   await press('Redo')
   assert.equal(node().style.transform, moved, 'redo')
 
-  await act(async () => root.unmount())
-  container.remove()
+  await close()
+})
+
+test('an arrow-key move is saved and can be undone', async () => {
+  const { node, press, close } = await open()
+  const key = (name: string) =>
+    act(async () => {
+      node().dispatchEvent(
+        new dom.KeyboardEvent('keydown', { key: name, code: name, bubbles: true }) as never,
+      )
+    })
+  const start = node().style.transform
+
+  saves.length = 0
+  await key('Enter') // selects the focused node
+  await key('ArrowRight')
+  const moved = node().style.transform
+
+  assert.notEqual(moved, start, 'the arrow key moved the note')
+  await act(() => new Promise((done) => setTimeout(done, 700)))
+  assert.match(JSON.stringify(saves), /"x":[1-9]/, 'saved')
+  await press('Undo')
+  assert.equal(node().style.transform, start, 'undo')
+  await press('Redo')
+  assert.equal(node().style.transform, moved, 'redo')
+
+  await close()
 })
