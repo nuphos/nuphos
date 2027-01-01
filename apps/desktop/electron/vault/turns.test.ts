@@ -28,6 +28,7 @@ mock.module('../../../backend/src/lib/secrets/scan-sync.ts', {
   },
 })
 const { sealingTurns } = await import('./turns.ts')
+const { sealedCall } = await import('./computer-call.ts')
 
 const KEY = randomBytes(32)
 const TEAM = 'team-1'
@@ -61,7 +62,7 @@ function setup(keys = async () => new Map([[1, KEY]]), teamId = TEAM, dir = fold
     close: () => handlers.get('close')?.forEach((h) => h({})),
     addEventListener: (type, h) => handlers.set(type, [...(handlers.get(type) ?? []), h]),
   }
-  const socket = sealingTurns(sealedTeams(keys, dir, () => 'mac'))(runtime, teamId)
+  const socket = sealingTurns(sealedTeams(keys, dir, () => 'mac'))(runtime, teamId, 'codex')
 
   socket.addEventListener('message', (event) => out.push(JSON.parse(String(event.data))))
   const reply = (message: object) =>
@@ -1635,4 +1636,36 @@ test('a runtime state leaves with only what is read of it, and quoted labels sea
       commands: [{ name: 'compact' }],
     })),
   )
+})
+
+test('a sign-in’s answer opens for the agent it was given to, once; a refused one never reaches it', async () => {
+  const dir = folder()
+  const input = (text: string) => ({
+    id: 7,
+    method: '_openab/runtime/login/input',
+    params: { attemptId: 'a', text },
+  })
+  const sealed = (agent: string, tool = 'answerSignIn') =>
+    sealedCall({ teamId: TEAM, conversationId: 'mac', version: 1, key: KEY }, 'mac', tool, {
+      agent,
+      value: { code: 'sk-fake' },
+    })
+  const given = async (text: string) => {
+    const { sent, out, ask } = setup(undefined, TEAM, dir)
+
+    await ask(input(text))
+
+    return sent[0] ?? (out[0] as { error: { message: string } }).error.message
+  }
+  const answer = sealed('codex')
+
+  assert.deepEqual(await given('plain'), { jsonrpc: '2.0', ...input('plain') })
+  assert.deepEqual(await given(answer), { jsonrpc: '2.0', ...input('sk-fake') })
+  for (const [text, why] of [
+    [answer, /refused/],
+    [sealed('claude-code'), /another agent/],
+    [sealed('codex', 'setCustomProvider'), /tool/],
+    ['plain', /not sealed/],
+  ] as const)
+    assert.match(String(await given(text)), why)
 })

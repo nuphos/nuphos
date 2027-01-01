@@ -64,6 +64,15 @@ export const sealName = (teamKey: Buffer, version: number, teamId: string, name:
 /** The envelopes of a SEALED run. */
 export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
 
+/** The team key's versions in `held`, each by its number. */
+export const keyIn = (held?: Map<number, Buffer>) => (version: number) => {
+  const key = held?.get(version)
+
+  if (!key) throw new Error('This computer does not hold that version of the team key.')
+
+  return key
+}
+
 /** The newest key version the envelopes in `text` name, for a computer that holds older ones. */
 export const newestVersion = (text: string) => {
   const versions = [...text.matchAll(/e2e1\.([1-9]\d{0,3})\./g)].map((match) => Number(match[1]))
@@ -91,18 +100,11 @@ export const openRuns = (
 
 /** A chat's post opened for an agent. One that cannot open says so, and the rest still reads. */
 export function openPost(keys: Map<number, Buffer>, teamId: string, chatId: string, run: string) {
-  const key = (version: number) => {
-    const held = keys.get(version)
-
-    if (!held) throw new Error('no key of that version')
-
-    return held
-  }
   const at: Place = { teamId, kind: 'message', recordId: chatId, field: 'text' }
 
   try {
     return envelopes(run)
-      .map((one) => openField(key, at, one))
+      .map((one) => openField(keyIn(keys), at, one))
       .join('')
   } catch {
     return UNREADABLE

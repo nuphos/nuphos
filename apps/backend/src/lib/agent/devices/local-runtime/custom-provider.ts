@@ -5,6 +5,7 @@ import type {
   CustomProviderCheck,
   CustomProviderInput,
   CustomProviderView,
+  SealedSettings,
 } from './instance-answers'
 import type { Options, Target } from './instances'
 import type { RemovableAgent } from './protocol'
@@ -33,13 +34,13 @@ export async function readLocalCustomProvider(
 export async function setLocalCustomProvider(
   target: Target,
   agent: RemovableAgent,
-  value: CustomProviderInput | null,
+  value: CustomProviderInput | SealedSettings | null,
   options: Options = {},
 ): Promise<void> {
   // Restarting the agent waits for it to stop, as removal does.
   await requestInstances(
     target,
-    { method: 'setCustomProvider', ...agent, value },
+    { method: 'setCustomProvider', ...agent, teamId: target.teamId, value },
     { timeoutMs: 45_000, ...options },
   )
 }
@@ -48,12 +49,14 @@ export async function setLocalCustomProvider(
 export function checkLocalCustomProvider(
   target: Target,
   agent: RemovableAgent,
-  value: CustomProviderInput,
+  value: CustomProviderInput | SealedSettings,
   options: Options = {},
 ): Promise<CustomProviderCheck> {
   // A gateway that does not answer is given up on by the computer first.
-  return requestField(target, { method: 'checkCustomProvider', ...agent, value }, 'check', {
-    timeoutMs: 30_000,
-    ...options,
-  })
+  return requestField(
+    target,
+    { method: 'checkCustomProvider', ...agent, teamId: target.teamId, value },
+    'check',
+    { timeoutMs: 30_000, ...options },
+  )
 }

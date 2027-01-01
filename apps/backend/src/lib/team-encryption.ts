@@ -16,6 +16,7 @@ import { backupStatus } from '@/lib/vault-team-recovery'
 import { lockOf, versions } from '@/lib/vault-team-store'
 import { teamByosBindings } from '@/models/team'
 
+import type { LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
 import type { TeamCapabilities } from '@/lib/identity/encryption'
 import type { NuphosTeam } from '@/lib/identity/types'
 
@@ -103,6 +104,16 @@ export async function encryptedTurn({
 /** What an agent is told of a computer whose Nuphos cannot open a sealed call yet. */
 export const updateNuphos = (deviceId: string) =>
   `Device ${deviceId} cannot run this for an end-to-end encrypted team: update Nuphos on it.`
+
+/** An older Nuphos reads a sealed setting as an empty one; a computer that is away says nothing. */
+export function assertOpensSettings(status?: LocalRuntimeStatus) {
+  if (status && !status.sealedSettings)
+    throw new AppError(
+      409,
+      'computer_update_required',
+      'Update Nuphos on that computer first: this team is end-to-end encrypted, and the version there cannot open what you sent.',
+    )
+}
 
 /**
  * In an end-to-end encrypted team an agent's messaging tools take only what its computer sealed

@@ -12,10 +12,13 @@ import { publicLogin, readRuntimeLogin } from '@/lib/claude-code-preview/runtime
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
+import { assertSealedSettings, sealedOr } from '@/routes/agent/device-settings-sealed'
 import { createRouter } from '@/routes/registry/router'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono, MiddlewareHandler } from 'hono'
+
+const attemptSchema = z.object({ attemptId: z.string().uuid() }).strict()
 
 /** Whether this person uses the computer; a Box's owner is whoever holds it now. */
 async function managesComputer(userId: string, teamId: string, deviceId: string): Promise<boolean> {
@@ -71,7 +74,7 @@ export function registerRuntimeLoginRoutes(teamScoped: Hono<{ Variables: TeamAut
   router.handle(
     'teams.agentRuntimes.login.delete',
     requireLoginRole,
-    zv('json', z.object({ attemptId: z.string().uuid() }).strict()),
+    zv('json', attemptSchema),
     async (c) => {
       await cancelRuntimeLogin(
         c.get('teamId'),
@@ -88,9 +91,10 @@ export function registerRuntimeLoginRoutes(teamScoped: Hono<{ Variables: TeamAut
     requireLoginRole,
     zv(
       'json',
-      z
-        .object({
-          attemptId: z.string().uuid(),
+      // Or sealed for the computer that signs in.
+      sealedOr(
+        attemptSchema,
+        attemptSchema.extend({
           // A code, an address, a choice or a typed value; checked against the step.
           code: z
             .string()
@@ -98,12 +102,14 @@ export function registerRuntimeLoginRoutes(teamScoped: Hono<{ Variables: TeamAut
             .min(1)
             .max(4096)
             .regex(/^[^\r\n]+$/u),
-        })
-        .strict(),
+        }),
+      ),
     ),
     async (c) => {
       c.header('Cache-Control', 'no-store')
-      const { attemptId, code } = c.req.valid('json')
+      const { attemptId, ...answer } = c.req.valid('json')
+
+      await assertSealedSettings(c.get('teamId'), answer)
 
       return c.json(
         await submitRuntimeLoginCode(
@@ -111,7 +117,7 @@ export function registerRuntimeLoginRoutes(teamScoped: Hono<{ Variables: TeamAut
           c.req.param('runtimeId'),
           c.get('userId'),
           attemptId,
-          code,
+          'sealed' in answer ? answer.sealed : answer.code,
         ),
       )
     },

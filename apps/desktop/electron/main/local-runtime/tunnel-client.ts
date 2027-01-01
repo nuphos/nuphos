@@ -1,3 +1,5 @@
+import { withOpenedSettings } from '../../vault/device-settings.ts'
+
 import { InstanceStreams } from './instance-streams.ts'
 import { reportMetrics } from './metrics-report.ts'
 import { agentsInTurn } from './runtime-turn.ts'
@@ -36,7 +38,10 @@ export class RuntimeTunnelClient {
 
   constructor(deps: TunnelClientDeps) {
     this.deps = deps
-    this.instanceStreams = new InstanceStreams(deps.instances, (frame) => this.send(frame))
+    this.instanceStreams = new InstanceStreams(
+      withOpenedSettings(deps.instances, deps.sealedTeams),
+      (frame) => this.send(frame),
+    )
     if (deps.activity) deps.activity.inTurn = () => agentsInTurn(deps)
   }
 
@@ -88,6 +93,7 @@ export class RuntimeTunnelClient {
         localAttachments: Boolean(this.deps.connectAttachments),
         fileImport: Boolean(this.deps.connectFile),
         sealedTools: Boolean(this.deps.sealedTeams),
+        sealedSettings: Boolean(this.deps.sealedTeams),
         secureFileRead: Boolean(this.deps.connectFile),
         secureFileWrite: Boolean(this.deps.connectAttachments && this.deps.connectFile),
       },

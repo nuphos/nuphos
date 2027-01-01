@@ -14,6 +14,8 @@ import type { Bound } from './turns.ts'
 
 /** The conversation a call is sealed for, as the backend names it, and the call. */
 export type SealedFor = { teamId: string; conversationId: string; call?: string }
+/** The team key a call is sealed with. */
+type Sealing = Pick<Bound, 'teamId' | 'conversationId' | 'version' | 'key'>
 type Call = { id: string; sentAt: number; device: string; tool: string; args: Fields }
 
 /** A computer's tools, and the fields that say what to run, which the approval card shows. */
@@ -41,6 +43,13 @@ export function callProblem(args: Fields): string | undefined {
   return undefined
 }
 
+/** A whole call to `tool` on `device`, sealed for the one place `bound` names. */
+export function sealedCall(bound: Sealing, device: unknown, tool: string, args: Fields): string {
+  const call = { id: randomUUID(), sentAt: Date.now(), device, tool, args }
+
+  return sealField(bound.key, bound.version, place(bound), JSON.stringify(call))
+}
+
 /** The call's arguments with what they say sealed, and the whole call as its computer opens it. */
 export function callSealed(tool: string, args: Fields, turn: Bound): Fields {
   const told = RUN.get(tool) ?? []
@@ -50,12 +59,11 @@ export function callSealed(tool: string, args: Fields, turn: Bound): Fields {
 
   while (typeof data === 'string' && ENTER.test(data)) data = data.replace(ENTER, '')
   const said: Fields = { ...args, data }
-  const call = { id: randomUUID(), sentAt: Date.now(), device: args.device, tool, args: said }
 
   return {
     ...said,
     ...Object.fromEntries(told.map((name) => [name, eachText(said[name], seal, name)])),
-    call: sealField(turn.key, turn.version, place(turn), JSON.stringify(call)),
+    call: sealedCall(turn, args.device, tool, said),
   }
 }
 
@@ -67,7 +75,7 @@ export function openedCall(
   teams: SealedTeams,
 ): Fields {
   if (!bound.call || !isEnvelope(bound.call))
-    throw new Error('It is not sealed: update Nuphos on the computer that runs the agent.')
+    throw new Error('It is not sealed: update Nuphos where it was sent from.')
   const call = record(JSON.parse(openField(key, place(bound), bound.call))) as Call
 
   if (call.device !== teams.deviceId() || call.tool !== tool)

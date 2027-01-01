@@ -329,6 +329,18 @@ test('an Antigravity callback address fits the 4096-character line the runtime r
   expect(acceptsAnswer(doc, callback + 'c'.repeat(4097 - callback.length))).toBe(false)
 })
 
+test('an answer sealed for the computer passes whatever is asked: only the computer reads it', async () => {
+  const { acceptsAnswer } = await import('./runtime-login-step')
+  const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+  const sealed = `e2e1.1.${'A'.repeat(80)}`
+  const choice = { kind: 'choose' as const, message: 'How?', options: [{ value: 'a', label: 'A' }] }
+
+  for (const step of [undefined, choice]) {
+    expect(acceptsAnswer({ ...doc, step }, sealed)).toBe(true)
+    expect(acceptsAnswer({ ...doc, step }, `${sealed} and more`)).toBe(false)
+  }
+})
+
 test('an authorize page replaces the question before it, and takes the code as a plain sign-in does', async () => {
   const { acceptsAnswer } = await import('./runtime-login-step')
   const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
