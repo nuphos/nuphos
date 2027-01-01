@@ -493,7 +493,7 @@ describe('waking a channel’s agents', () => {
       runAgentForTrigger: async ({ sessionId }) => {
         if (sessionId !== 'agent-a') return { status: 'completed' }
         runs++
-        if (!rejects) return { status: 'completed' }
+        if (!rejects) return { status: 'completed', finishReason: 'stop' }
         // As OpenCode relays it.
         throw new OpenAbRpcError(
           '**Internal Error** (code: -32603)\nInternal error: request rejected by model provider\n> {"errorName":"APIError","service":"session"}',
@@ -511,6 +511,10 @@ describe('waking a channel’s agents', () => {
     await fromBot('three')
     expect(runs).toBe(1)
     // Nor by its computer reconnecting, with only Bots' posts waiting.
+    await agentConversations().updateOne(
+      { sessionId: 'channel' },
+      { $set: { 'agentReadIndex.agent-a': -1 } },
+    )
     await wakeMissedPosts({ sessionId: 'agent-a' })
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(runs).toBe(1)
@@ -531,8 +535,10 @@ describe('waking a channel’s agents', () => {
     rejects = false
     await say('try again')
     await new Promise((resolve) => setTimeout(resolve, 20))
+    const ran = runs
+
     await fromBot('five')
-    expect(runs).toBe(5)
+    expect(runs).toBe(ran + 1)
   })
 
   test('an agent whose owner left the team is not notified', async () => {

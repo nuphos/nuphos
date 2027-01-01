@@ -8,7 +8,6 @@ import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 
 import { channelIdOf, remindUnanswered, withChannelPosts } from './channel-wake'
 import { agentMessages, getConversationBySessionId } from './db'
-import { clearReplyFailed } from './db/participants'
 import { systemSender } from './message-metadata'
 import { usageTriesSpent, waitsForUsage } from './pending-message-types'
 import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pending-messages'
@@ -193,10 +192,6 @@ export async function runTurn(
     if (!outcome) return
     if (outcome.status === 'failed')
       throw new Error('Thread run failed; inspect the target conversation.')
-    // It ran, so its couldn't-reply record no longer says how it is, whether or not it posted.
-    if (!outcome.finishReason?.startsWith('connection-lost'))
-      for (const id of new Set(fresh.flatMap((m) => channelIdOf(m) ?? [])))
-        await clearReplyFailed(id, data.targetSessionId).catch(() => undefined)
     await recordFiresRan(fresh)
     await remindUnanswered(target, fresh, outcome.finishReason, startConversationTurn)
     if (outcome.finishReason?.startsWith('connection-lost'))
