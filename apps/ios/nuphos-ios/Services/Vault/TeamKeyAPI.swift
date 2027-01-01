@@ -32,8 +32,22 @@ enum TeamKeyAPI {
         /// What ties the versions together; nil while the newest has none.
         let link: String?
 
-        /// Every version of the key, opened with this device's Vault key and checked against what it remembers.
+        var newest: Int? { versions.map(\.version).max() }
+
+        /// Every version of the key, opened with this device's Vault key and checked against what it remembers,
+        /// which also learns when that fails.
         func open(
+            teamId: String, deviceId: String, with privateKey: Curve25519.KeyAgreement.PrivateKey, memory: TeamKeyMemory
+        ) throws -> [Int: Data] {
+            do {
+                return try opened(teamId: teamId, deviceId: deviceId, with: privateKey, memory: memory)
+            } catch {
+                try? memory.refuse(newest, teamId)
+                throw error
+            }
+        }
+
+        private func opened(
             teamId: String, deviceId: String, with privateKey: Curve25519.KeyAgreement.PrivateKey, memory: TeamKeyMemory
         ) throws -> [Int: Data] {
             let keys = try TeamKey.open(

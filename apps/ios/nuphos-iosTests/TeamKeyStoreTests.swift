@@ -113,6 +113,29 @@ enum TeamKeyStoreTests {
             version: 2, proof: TeamKeyProof.confirm(keys, teamId: team, publicKey: meta.publicKey, secret: memory.secret(team))
         ))
 
+        // A version after the one it took has to be checked. One it does not take leaves it without the key, until it
+        // takes one or asks anew.
+        let approved = [recipient("phone", phone, "approved")]
+        let taken = kept
+        let first = try TeamKeyMemory.Team(accepted: TeamKeyProof.accepted([1: keys[1]!]))
+        kept = String(decoding: try JSONEncoder().encode([team: first]), as: UTF8.self)
+        #expect(await access(approved, try versions([1, 2])) == .unchecked)
+        #expect(await access(approved, try versions([1, 2]), link: "another") == .unchecked)
+        await #expect(throws: VaultStore.Failure.self) { try await store.check { _ in phone } }
+        #expect(await access(approved, try versions([1, 2])) == .incomplete)
+        #expect(await access([recipient("phone", phone, "pending")], try versions([])) == .waiting)
+        #expect(await access(approved, try versions([1, 2])) == .unchecked)
+        try await store.check { _ in phone }
+        #expect(await access(approved, try versions([1, 2])) == .holds)
+        kept = taken
+        var broken = try versions([1, 2])
+        broken[1]["wraps"] = [["recipientId": "r-phone", "wrapped": "AAAA"]]
+        #expect(await access(approved, broken) == .holds)
+        await #expect(throws: VaultStore.Failure.self) { try await store.check { _ in phone } }
+        #expect(await access(approved, broken) == .incomplete)
+        try memory.accept(keys, teamId: team, publicKey: meta.publicKey, link: link, confirm: nil)
+        #expect(try memory.team(team).refused == nil)
+
         let asked = [recipient("phone", phone, "approved"), recipient("laptop", laptop, "pending"), recipient("recovery", laptop, "approved")]
         #expect(await access(asked, try versions([1, 2])) == .holds)
         #expect(store.holders.map(\.deviceId) == ["phone"])

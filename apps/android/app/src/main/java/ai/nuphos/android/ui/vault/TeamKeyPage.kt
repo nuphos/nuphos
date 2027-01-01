@@ -226,8 +226,10 @@ private fun Approval(target: TeamKeyRecipient, onDismiss: () -> Unit, approve: s
         confirmEnabled = !busy && code.isNotBlank(),
     ) {
         NuphosTextField(
-            code, { code = it }, Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("team-key-approval-code"),
+            code, { code = it; error = null }, Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("team-key-approval-code"),
             enabled = !busy, label = stringResource(R.string.team_key_code_shown, target.name), supportingText = error, isError = error != null,
+            // A whole code is wider than the dialog.
+            singleLine = false,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, autoCorrectEnabled = false),
         )
         Note(stringResource(R.string.team_key_approve_permanent))

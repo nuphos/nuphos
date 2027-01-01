@@ -69,8 +69,9 @@ final class TeamKeyStore {
         guard mine.state == .approved else { return .waiting }
         guard status.link != nil else { return .needsVersion }
         guard status.versions.allSatisfy({ $0.wraps.contains { $0.recipientId == mine.id } }) else { return .incomplete }
-        if remembered.accepted != nil { return .holds }
-        return remembered.secret == nil ? .incomplete : .unchecked
+        if remembered.refused == status.newest { return .incomplete }
+        if remembered.accepted?.version == status.newest { return .holds }
+        return remembered.accepted == nil && remembered.secret == nil ? .incomplete : .unchecked
     }
 
     func load() async {

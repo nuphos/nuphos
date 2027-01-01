@@ -34,11 +34,14 @@ fun teamKeyAccess(state: TeamKeyState, devices: List<VaultDevice>, deviceId: Str
         !mine.approved -> TeamKeyAccess.Waiting
         state.link == null -> TeamKeyAccess.NeedsVersion
         !state.versions.all { v -> v.wraps.any { it.recipientId == mine.id } } -> TeamKeyAccess.Incomplete
-        remembered.accepted != null -> TeamKeyAccess.Holds
-        remembered.secret == null -> TeamKeyAccess.Incomplete
+        remembered.refused == state.newest -> TeamKeyAccess.Incomplete
+        remembered.accepted?.version == state.newest -> TeamKeyAccess.Holds
+        remembered.accepted == null && remembered.secret == null -> TeamKeyAccess.Incomplete
         else -> TeamKeyAccess.Unchecked
     }
 }
+
+private val TeamKeyState.newest get() = versions.maxOf { it.version }
 
 /** Nothing was approved, and [reason] says why. */
 class TeamKeyRefused(@StringRes val reason: Int) : Exception()
@@ -46,8 +49,11 @@ class TeamKeyRefused(@StringRes val reason: Int) : Exception()
 /** This phone's copy of the team key does not open. */
 class TeamKeyUnusable(cause: Exception) : Exception(cause)
 
-/** Every version of the team key, opened on this phone and checked against what [memory] keeps. */
-fun TeamKeyState.open(teamId: String, deviceId: String, privateKey: ByteArray, memory: TeamKeyMemory): Map<Int, ByteArray> {
+/** Every version of the team key, opened on this phone and checked against what [memory] keeps, which also learns when that fails. */
+fun TeamKeyState.open(teamId: String, deviceId: String, privateKey: ByteArray, memory: TeamKeyMemory): Map<Int, ByteArray> =
+    try { opened(teamId, deviceId, privateKey, memory) } catch (e: Exception) { memory.refuse(newest, teamId); throw e }
+
+private fun TeamKeyState.opened(teamId: String, deviceId: String, privateKey: ByteArray, memory: TeamKeyMemory): Map<Int, ByteArray> {
     val keys = try {
         TeamKey.open(
             teamId, deviceId,

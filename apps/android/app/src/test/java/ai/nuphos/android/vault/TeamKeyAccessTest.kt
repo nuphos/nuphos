@@ -82,6 +82,11 @@ class TeamKeyAccessTest {
         assertEquals(TeamKeyAccess.Unchecked, access(held, remembered = TeamKeyMemory.Team(secret = "AQIDBAU=")))
         assertEquals(TeamKeyAccess.Incomplete, access(held, remembered = TeamKeyMemory.Team()))
         assertEquals(TeamKeyAccess.NeedsVersion, access(held.copy(link = null)))
+        // A version after the one it took has to be checked, and one it did not take leaves it without the key.
+        val first = TeamKeyMemory.Team(accepted = TeamKeyProof.accepted(mapOf(1 to teamKeys.getValue(1))))
+        assertEquals(TeamKeyAccess.Unchecked, access(held, remembered = first))
+        assertEquals(TeamKeyAccess.Unchecked, access(held, remembered = first.copy(refused = 1)))
+        for (team in listOf(first, accepted)) assertEquals(TeamKeyAccess.Incomplete, access(held, remembered = team.copy(refused = 2)))
         assertEquals(TeamKeyAccess.Incomplete, access(held.copy(versions = held.versions + TeamKeyVersion(3))))
     }
 
@@ -134,6 +139,23 @@ class TeamKeyAccessTest {
             fail("approved without the key")
         } catch (_: TeamKeyUnusable) {}
         assertTrue(bodies.isEmpty())
+    }
+
+    @Test fun `keys it does not take are remembered until it takes some or asks anew`() {
+        fun open(state: TeamKeyState) = state.open(team, "d-phone", phone.privateKey, memory)
+        fun refused(state: TeamKeyState) {
+            try { open(state); fail("took them") } catch (_: TeamKeyUnproven) {} catch (_: TeamKeyUnusable) {}
+            assertEquals(2, memory.team(team).refused)
+        }
+        holding()
+        val first = memory.team(team)
+        refused(held.copy(link = "another"))
+        assertEquals(first.accepted, memory.team(team).accepted)
+        open(held)
+        assertEquals(TeamKeyMemory.Team(accepted = TeamKeyProof.accepted(teamKeys)), memory.team(team))
+        refused(held.copy(versions = held.versions.take(1) + TeamKeyVersion(2, listOf(TeamKeyWrap("phone", "AAAA")))))
+        memory.secret(team)
+        assertEquals(null, memory.team(team).refused)
     }
 
     @Test fun `a server without the link is too old, and one without a link yet is not`() = runTest {

@@ -117,6 +117,8 @@ final class TeamKeyUITests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: shown.count))
         let kenjiKey = kenji.publicKey.rawRepresentation, kenjiSecret = Data([1, 2, 3, 4, 5])
         field.typeText(code(kenjiKey, kenjiSecret))
+        XCTAssertFalse(app.staticTexts["That is the code of another device. Nothing was approved."].exists, "The old reason stays under a new code")
+        snap("8-whole-code", style)
         confirm.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 15))
         let given = try XCTUnwrap(sent("POST \(route)/vault/team-key/recipients/r-kenji/approve"))

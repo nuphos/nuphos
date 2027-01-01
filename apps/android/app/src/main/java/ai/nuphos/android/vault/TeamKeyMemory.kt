@@ -13,8 +13,11 @@ class TeamKeyUnproven : Exception()
  * It holds no key.
  */
 class TeamKeyMemory(private val file: File) {
-    /** [accepted] is the version taken last; [secret], while the phone waits, the part of its code only it knows. */
-    @Serializable data class Team(val accepted: TeamKeyProof.Accepted? = null, val secret: String? = null)
+    /**
+     * [accepted] is the version taken last; [secret], while the phone waits, the part of its code only it knows;
+     * [refused] the newest version when its keys last did not open or were not taken.
+     */
+    @Serializable data class Team(val accepted: TeamKeyProof.Accepted? = null, val secret: String? = null, val refused: Int? = null)
 
     /** An unreadable file counts as none: the phone asks for the key again. */
     private fun teams(): Map<String, Team> = runCatching { Json.decodeFromString<Map<String, Team>>(file.readText()) }.getOrDefault(emptyMap())
@@ -30,12 +33,16 @@ class TeamKeyMemory(private val file: File) {
         check(next.renameTo(file)) { "could not keep the team key's state" }
     }
 
-    /** The secret in this phone's code, made when it first shows one. */
+    /** The secret in this phone's code, made when it first shows one. Asking anew leaves what it refused behind. */
     fun secret(teamId: String): ByteArray = synchronized(LOCK) {
         val team = team(teamId)
-        team.secret?.let { return VaultCrypto.fromB64(it) }
-        ByteArray(TeamKey.SECRET_BYTES).also(SecureRandom()::nextBytes).also { keep(teamId, team.copy(secret = VaultCrypto.b64(it))) }
+        val secret = team.secret?.let(VaultCrypto::fromB64) ?: ByteArray(TeamKey.SECRET_BYTES).also(SecureRandom()::nextBytes)
+        keep(teamId, team.copy(secret = VaultCrypto.b64(secret), refused = null))
+        secret
     }
+
+    /** Remembers that the keys up to [version] did not open here or were not taken. */
+    fun refuse(version: Int, teamId: String) = synchronized(LOCK) { keep(teamId, team(teamId).copy(refused = version)) }
 
     /**
      * Takes the keys this phone opened, or throws: they continue from what it accepted, or they come with the

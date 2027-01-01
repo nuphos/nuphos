@@ -219,10 +219,11 @@ private struct TeamKeyApproval: View {
         NavigationStack {
             List {
                 Section {
-                    TextField("Code shown on \(recipient.name)", text: $code)
+                    TextField("Code shown on \(recipient.name)", text: $code, axis: .vertical)
                         .font(.system(.body, design: .monospaced)).foregroundStyle(Theme.heading)
                         .textInputAutocapitalization(.characters).autocorrectionDisabled()
                         .accessibilityIdentifier("team-key-approval-code")
+                        .onChange(of: code) { error = nil }
                     if let error {
                         Text(error).foregroundStyle(Theme.attention).accessibilityIdentifier("team-key-approval-error")
                     }

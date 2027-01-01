@@ -256,8 +256,11 @@ class TeamKeyFixtureDeviceTest {
         awaitTag("team-key-phone:Holds")
     }
 
-    private fun approveWith(code: String) {
+    private fun approveWith(code: String, shown: String? = null) {
         compose.onNodeWithTag("team-key-approval-code").performTextReplacement(code)
+        // What was wrong with the code before it is not said of this one.
+        compose.onNodeWithText(str(R.string.team_key_code_other)).assertDoesNotExist()
+        shown?.let(::shot)
         compose.onNodeWithTag("team-key-approve-confirm").assertIsEnabled().performClick()
     }
 
@@ -337,7 +340,7 @@ class TeamKeyFixtureDeviceTest {
         awaitText(str(R.string.team_key_code_other))
         shot("5-approve-other-code")
         assertTrue("approved with another device's code", approvals.isEmpty())
-        approveWith(laptopCode.lowercase())
+        approveWith(laptopCode, shown = "5-approve-code")
         await("the approval") { approvals.isNotEmpty() }
         val proofs = approvals.single().getJSONObject("proofs")
         assertEquals(TeamKeyProof.holder(teamKeys, team, laptop.publicKey), proofs.getString("holder"))
@@ -362,7 +365,7 @@ class TeamKeyFixtureDeviceTest {
         shot("8-load-failed")
     }
 
-    @Test fun aNewVersionIsTakenByItselfAndAMissingOneAsksAgain() {
+    @Test fun aNewVersionIsCheckedAndOneItDoesNotTakeAsksAgain() {
         assumeTrue(context.getSystemService(KeyguardManager::class.java).isDeviceSecure)
         open("ADMINISTRATOR")
         hold()
@@ -370,8 +373,13 @@ class TeamKeyFixtureDeviceTest {
         val own = VaultCrypto.fromB64(VaultKeys(context, user.id).device()!!.publicKey)
         synchronized(this) { state = state.copy(versions = copies(next, own), link = TeamKeyProof.link(next, team)) }
         askFromLaptop()
+        awaitTag("team-key-phone:Unchecked")
+        compose.onNodeWithTag("team-key-approve:laptop").assertDoesNotExist()
+        click(R.string.team_key_check)
         awaitTag("team-key-phone:Holds")
-        synchronized(this) { state = state.copy(versions = state.versions + TeamKeyVersion(4)) }
+        synchronized(this) { state = state.copy(versions = copies(next + (4 to ByteArray(32) { 4 }), own)) }
+        awaitTag("team-key-phone:Unchecked")
+        click(R.string.team_key_check)
         awaitTag("team-key-phone:Incomplete")
         shot("9-incomplete")
         click(R.string.vault_remove)

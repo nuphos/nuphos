@@ -10,6 +10,8 @@ struct TeamKeyMemory {
         var accepted: TeamKeyProof.Accepted?
         /// While it waits for an approval, the part of the code it shows that only it knows.
         var secret: Data?
+        /// The newest version when its keys last did not open or were not taken.
+        var refused: Int?
     }
 
     /// Where the teams are kept; tests that have no Keychain pass their own.
@@ -34,16 +36,28 @@ struct TeamKeyMemory {
         try write(String(decoding: JSONEncoder().encode(all), as: UTF8.self))
     }
 
-    /// The secret in this device's code, made when it first shows one.
+    /// The secret in this device's code, made when it first shows one. Asking anew leaves what it refused behind.
     func secret(_ teamId: String) throws -> Data {
         var team = try team(teamId)
-        if let secret = team.secret { return secret }
+        let secret = try team.secret ?? random()
+        team.secret = secret
+        team.refused = nil
+        try keep(team, for: teamId)
+        return secret
+    }
+
+    private func random() throws -> Data {
         var bytes = [UInt8](repeating: 0, count: TeamKey.secretBytes)
         let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         guard status == errSecSuccess else { throw VaultDeviceKey.Failure(status) }
-        team.secret = Data(bytes)
-        try keep(team, for: teamId)
         return Data(bytes)
+    }
+
+    /// Remembers that the keys up to `version` did not open here or were not taken.
+    func refuse(_ version: Int?, _ teamId: String) throws {
+        var team = try team(teamId)
+        team.refused = version
+        try keep(team, for: teamId)
     }
 
     /// Takes the keys this device opened, or throws: they continue from what it accepted, or they come with the
