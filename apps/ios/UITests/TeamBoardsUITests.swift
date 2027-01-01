@@ -95,7 +95,29 @@ final class TeamBoardsUITests: XCTestCase {
         shot("access-edit-swipe")
         held.swipeRight()
         XCTAssertTrue(pin.waitForNonExistence(timeout: 5), "The row's actions did not close")
-        app.buttons["boards.row.\(Self.boardOverviewId)"].firstMatch.swipeLeft()
+
+        // Edit access alone doesn't let a Viewer run scripts: Reload only reads the Board again.
+        let board = "/teams/\(Self.teamId)/boards/\(Self.boardSprintId)"
+        try answer([
+            "GET \(board)": ["status": 200, "body": ["id": Self.boardSprintId, "title": "My Private Notes (can edit)",
+                                                    "access": "edit", "html": "<h1>Notes</h1>"]],
+            "GET \(board)/items": ["status": 200, "body": ["items": []]],
+            "GET \(board)/runners": ["status": 200, "body": ["runners": [["id": "runner-1", "running": false]]]],
+            "POST \(board)/runners/runner-1/run": ["status": 403, "body": ["error": ["message": "Forbidden"]]],
+        ])
+        held.tap()
+        let reload = app.buttons["boards.reload"].firstMatch
+        XCTAssertTrue(reload.waitForExistence(timeout: 10), "Reload button missing")
+        XCTAssertTrue(app.webViews.staticTexts["Notes"].waitForExistence(timeout: 15), "Board did not render")
+        reload.tap()
+        XCTAssertFalse(app.alerts["Refresh failed"].waitForExistence(timeout: 5), "A Viewer's Reload started a runner")
+        shot("access-viewer-reload")
+
+        // A row without actions opens on a swipe, so the legacy Board comes last.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let legacy = app.buttons["boards.row.\(Self.boardOverviewId)"].firstMatch
+        XCTAssertTrue(legacy.waitForExistence(timeout: 10), "Legacy Board row missing")
+        legacy.swipeLeft()
         XCTAssertFalse(pin.waitForExistence(timeout: 5), "A Viewer can pin a legacy Board")
     }
 

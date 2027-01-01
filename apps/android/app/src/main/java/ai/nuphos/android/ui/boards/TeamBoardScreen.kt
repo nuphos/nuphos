@@ -181,7 +181,8 @@ internal fun TeamBoardScreen(boards: TeamBoardsStore, boardId: String, wide: Boo
         scope.launch {
             val open = (detail.state as? TeamBoardDetail.State.Open)?.board
             val access = open?.access ?: boards.boards.firstOrNull { it.id == boardId }?.access
-            detail.refresh(canEditBoard(access, canEdit)) { Toast.makeText(context, R.string.boards_refresh_failed, Toast.LENGTH_SHORT).show() }
+            // Running a script takes a team write role on top of editing the Board, as on Desktop.
+            detail.refresh(canEdit && canEditBoard(access, canEdit)) { Toast.makeText(context, R.string.boards_refresh_failed, Toast.LENGTH_SHORT).show() }
         }
     }
     val state = detail.state

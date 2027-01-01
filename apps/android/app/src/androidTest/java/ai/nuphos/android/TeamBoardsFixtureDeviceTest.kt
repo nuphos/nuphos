@@ -254,7 +254,10 @@ class TeamBoardsFixtureDeviceTest {
 
     @Test fun refreshingAViewOnlyBoardStartsNoRunners() = assertTrue(!refreshStartsRunners("view", canEdit = true))
 
-    @Test fun refreshingABoardWithEditAccessStartsItsRunners() = assertTrue(refreshStartsRunners("edit", canEdit = false))
+    // Running a script takes a team write role on top of `edit`.
+    @Test fun aViewersRefreshOfABoardTheyHoldStartsNoRunners() = assertTrue(!refreshStartsRunners("edit", canEdit = false))
+
+    @Test fun anEditorsRefreshOfABoardWithEditAccessStartsItsRunners() = assertTrue(refreshStartsRunners("edit", canEdit = true))
 
     @Test fun theFirstAndLastRowsRestBetweenHomesBars() {
         boards = { (0 until 30).joinToString(",", "{\"boards\":[", "]}") { """{"id":"m$it","title":"Board $it"}""" } }

@@ -140,12 +140,14 @@ struct TeamBoardDetailView: View {
     private func refreshData() async {
         starting = true
         defer { starting = false }
-        if canEditBoard {
+        // Running a script takes a team write role on top of editing the Board, as on Desktop.
+        let canRun = canEdit && canEditBoard
+        if canRun {
             do { try await runners.startAll() }
             catch { refreshFailed = true }
         }
         await reload(forceWebReload: true)
-        if canEditBoard {
+        if canRun {
             following = true
             follows += 1
         }
