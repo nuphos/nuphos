@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, mock, test } from 'node:test'
 
+import { delegationThreadId } from '../../../backend/src/lib/agent/delegation-id.ts'
+
 import { openField, sealField, sealName } from './envelope.ts'
 import { sealedTeams } from './sealed-teams.ts'
 import { sealedTool } from './tool-streams.ts'
@@ -134,6 +136,103 @@ test('an encrypted turn’s messaging text reaches the backend sealed', async ()
   assert.equal(open(report.summary, 'parent-1'), 'done it')
   assert.throws(() => open(post.text, 'other'), 'it opens only where it is stored')
   assert.deepEqual(read, { channelId: 'channel-1' })
+})
+
+test('a new Task’s prompt is sealed for the Task its request key names, and its title as a name', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+  const start = { title: 'Fix the "blue" one', prompt: 'the work', runtimeId: 'r-1' }
+
+  reached.length = 0
+  await call(url, 'create_thread', { ...start, requestId: ' key-1 ', modelReason: 'It is hard.' })
+  await call(url, 'create_thread', { ...start, requestId: 'key-1' })
+  await call(url, 'create_thread', { ...start, requestId: 'key-1', prompt: 'other work' })
+  await call(url, 'create_thread', start)
+  await call(url, 'create_thread', start)
+  const sent = reached.map(({ body }) => body.params.arguments)
+  const words = sent.map(({ requestId, prompt }) =>
+    open(prompt, delegationThreadId('task-1', requestId)),
+  )
+
+  assert.deepEqual(words, ['the work', 'the work', 'other work', 'the work', 'the work'])
+  for (const { title, prompt: _, requestId, ...rest } of sent) {
+    assert.equal(open(title.slice('sealed-for:name:'.length), 'name'), start.title)
+    assert.ok(requestId)
+    assert.deepEqual(rest, { runtimeId: 'r-1' })
+  }
+  assert.equal(sent[0].requestId, 'key-1')
+  assert.equal(sent[1].prompt, sent[0].prompt, 'the backend knows a retry by its text')
+  const others = sent.slice(1)
+
+  assert.equal(new Set(others.map(({ prompt }) => prompt)).size, 4)
+  assert.equal(new Set(others.map(({ requestId }) => requestId)).size, 3)
+})
+
+test('a report sent again under its id is sealed the same, and another one is not', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1', parentId: 'parent-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+
+  reached.length = 0
+  for (const [report_id, summary] of [
+    ['r-1', 'done'],
+    ['r-1', 'done'],
+    ['r-1', 'not done'],
+    ['r-2', 'done'],
+  ])
+    await call(url, 'report_task', { report_id, status: 'ready', summary })
+  const [first, again, ...others] = reached.map(({ body }) => body.params.arguments.summary)
+
+  assert.equal(again, first)
+  assert.equal(new Set([first, ...others]).size, 3)
+  assert.equal(open(others[0], 'parent-1'), 'not done')
+})
+
+test('an agent reads another conversation and its Tasks’ reports in words', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+  const text = (words: string, recordId: string) =>
+    sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, words)
+  const read = async (name: string, args: object, page: object) => {
+    answering = JSON.stringify({ id: 7, result: { structuredContent: page } })
+    const [, body] = await call(url, name, args).finally(() => {
+      answering = '{"result":"done"}'
+    })
+
+    return JSON.parse(body).result.structuredContent
+  }
+  const transcript = (words: string) => ({ transcript: `#0 user: ${words}\n#1 assistant: …` })
+
+  assert.deepEqual(
+    await read(
+      'read_conversation',
+      { session_id: 'task-2' },
+      transcript(text('say "hi"\n', 'task-2')),
+    ),
+    transcript('say "hi"\n'),
+  )
+  assert.deepEqual(
+    await read(
+      'read_conversation',
+      { session_id: 'task-2' },
+      transcript(`sealed-for:chat-1:${text('posted there', 'chat-1')}`),
+    ),
+    transcript('posted there'),
+  )
+  assert.deepEqual(
+    await read('list_tasks', {}, { tasks: [{ report: { summary: text('all done', 'task-1') } }] }),
+    { tasks: [{ report: { summary: 'all done' } }] },
+  )
+})
+
+test('words the backend would only search titles by stay here', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+
+  reached.length = 0
+  const [, refusal] = await call(url, 'list_recent_conversations', { search: 'the launch' })
+
+  assert.match(JSON.parse(refusal).error.message, /`search` cannot be sealed/)
+  assert.equal(reached.length, 0)
 })
 
 test('a note is sealed for the Task that keeps it, and listed to its agent in words', async () => {

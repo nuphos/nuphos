@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 import { agentEvents } from './agent-log.ts'
-import { api, joinTeam } from './dashboard-scenarios.ts'
+import { api, joinTeam, memberId, seedDashboard } from './dashboard-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
@@ -36,7 +36,7 @@ async function expectVisibility(stack: Stack, name: string, visibility: string) 
 }
 
 /** Opens the Dashboards page the way a link in a chat does. */
-async function openDashboardsPage(page: Page, stack: Stack) {
+export async function openDashboardsPage(page: Page, stack: Stack) {
   const url = `https://nuphos.ai/teams/${stack.teamId}/dashboards`
 
   await newTask(page)
@@ -77,29 +77,20 @@ function failForNoAgent(stack: Stack, panelId: string) {
   })
 }
 
-const shot = (page: Page, name: string) =>
+export const shot = (page: Page, name: string) =>
   page.screenshot({ path: `${artifacts}/dashboards-${name}.png` })
 
 export const dashboardUiScenarios: Scenario[] = [
   {
-    name: 'create a dashboard under Personal, move it to Team and back, and take over a former member’s',
+    name: 'move a Personal dashboard to Team and back, and take over a former member’s',
     run: async (page, stack) => {
       // A member creates a personal dashboard and leaves; the Administrator sees it in its own section.
       const leaver = await joinTeam(stack, 'leaver')
-      const created = await fetch(`${stack.apiUrl}/teams/${stack.teamId}/dashboards`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${leaver.token}` },
-        body: JSON.stringify({
-          name: 'Release health',
-          timeRange: {
-            periodStart: new Date(Date.now() - 30 * 86_400_000).toISOString(),
-            periodEnd: new Date().toISOString(),
-          },
-          visibility: 'personal',
-        }),
-      })
 
-      if (created.status !== 201) throw new Error(`the leaver's dashboard: ${created.status}`)
+      seedDashboard(stack, leaver.id, 'Release health', 'personal')
+      const owner = await memberId(stack, stack.token, stack.teamId, stack.email)
+
+      seedDashboard(stack, owner, 'Ops review', 'personal')
       const removed = await fetch(`${stack.apiUrl}/teams/${stack.teamId}/members/${leaver.id}`, {
         method: 'DELETE',
         headers: { authorization: `Bearer ${stack.token}` },
@@ -117,17 +108,22 @@ export const dashboardUiScenarios: Scenario[] = [
       await page.getByRole('heading', { name: 'Team', exact: true }).waitFor()
       await shot(page, '1-list')
 
-      // A new dashboard opens, and the backend has it as Personal.
-      await page.getByRole('button', { name: 'New dashboard', exact: true }).click()
+      // Dashboards are retiring (#7457): none can be made, and an existing one still opens.
+      if ((await page.getByRole('button', { name: 'New dashboard', exact: true }).count()) > 0)
+        throw new Error('The list still offers a new dashboard')
+      await page
+        .getByRole('row', { name: /Ops review/ })
+        .getByRole('button', { name: /Ops review/ })
+        .click()
       await page.getByText('This dashboard is empty.').waitFor()
-      await expectVisibility(stack, 'New dashboard', 'personal')
-      await shot(page, '2-new-dashboard')
+      await expectVisibility(stack, 'Ops review', 'personal')
+      await shot(page, '2-dashboard')
       // Refresh and auto-refresh on the dashboard itself, in the panel beside the chat (#3821).
       await page.getByRole('button', { name: 'Refresh', exact: true }).waitFor()
       await page.getByTitle('Auto-refresh is off').click()
       await page.getByRole('menuitem', { name: /^Daily at/ }).click()
-      await until('"New dashboard" to refresh daily on the backend', async () => {
-        const dashboard = await ownersDashboard(stack, 'New dashboard')
+      await until('"Ops review" to refresh daily on the backend', async () => {
+        const dashboard = await ownersDashboard(stack, 'Ops review')
 
         return dashboard?.cadence === 'daily'
       })
@@ -156,31 +152,31 @@ export const dashboardUiScenarios: Scenario[] = [
       await page.getByRole('menuitem', { name: 'Team', exact: true }).waitFor()
       await shot(page, '3-toolbar-menu')
       await page.getByRole('menuitem', { name: 'Team', exact: true }).click()
-      await expectVisibility(stack, 'New dashboard', 'team')
+      await expectVisibility(stack, 'Ops review', 'team')
       await page.getByRole('button', { name: 'Team', exact: true }).waitFor()
       await shot(page, '3b-toolbar-team')
       await page.getByRole('button', { name: 'Team', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Personal', exact: true }).click()
-      await expectVisibility(stack, 'New dashboard', 'personal')
+      await expectVisibility(stack, 'Ops review', 'personal')
       await page.getByRole('button', { name: 'Personal', exact: true }).waitFor()
 
       // Back in the list, its row menu moves it to Team and back to Personal.
       await link.click()
       await formerSection.waitFor()
-      const row = page.getByRole('row', { name: /New dashboard/ })
+      const row = page.getByRole('row', { name: /Ops review/ })
 
       await row.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Move to Team' }).waitFor()
       await shot(page, '4-row-menu-personal')
       await page.getByRole('menuitem', { name: 'Move to Team' }).click()
-      await expectVisibility(stack, 'New dashboard', 'team')
+      await expectVisibility(stack, 'Ops review', 'team')
       await page.waitForTimeout(500)
       await shot(page, '5-list-team')
       await row.click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Move to Personal' }).waitFor()
       await shot(page, '6-row-menu-team')
       await page.getByRole('menuitem', { name: 'Move to Personal' }).click()
-      await expectVisibility(stack, 'New dashboard', 'personal')
+      await expectVisibility(stack, 'Ops review', 'personal')
       await page.waitForTimeout(500)
       await shot(page, '7-list-personal-again')
 
@@ -201,23 +197,13 @@ export const dashboardUiScenarios: Scenario[] = [
     expected: /"event":"dashboard\.panel\.exec_failed".*"kind":"no_runtime"/,
     run: async (page, stack) => {
       const owner = api(stack, stack.token)
-      const created = await owner('POST', `/teams/${stack.teamId}/dashboards`, {
-        name: 'No agent',
-        timeRange: {
-          periodStart: new Date(Date.now() - 7 * 86_400_000).toISOString(),
-          periodEnd: new Date().toISOString(),
-        },
-        visibility: 'team',
+      const ownerId = await memberId(stack, stack.token, stack.teamId, stack.email)
+      const dashboardId = seedDashboard(stack, ownerId, 'No agent')
+      const panel = await owner('POST', `/teams/${stack.teamId}/dashboards/${dashboardId}/panels`, {
+        title: 'Spend',
+        kind: 'scalar',
+        code: 'export default async () => ({ kind: "scalar", title: "Spend", value: 1 })',
       })
-      const panel = await owner(
-        'POST',
-        `/teams/${stack.teamId}/dashboards/${String(created.body.id)}/panels`,
-        {
-          title: 'Spend',
-          kind: 'scalar',
-          code: 'export default async () => ({ kind: "scalar", title: "Spend", value: 1 })',
-        },
-      )
 
       if (!panel.body.id) throw new Error(`No panel: ${String(panel.status)}`)
       failForNoAgent(stack, panel.body.id)
@@ -261,15 +247,8 @@ export const dashboardUiScenarios: Scenario[] = [
         'POST',
         `/invitations/${String(invited.body.invitation?.id)}/accept`,
       )
-      const created = await admin('POST', `/teams/${teamId}/dashboards`, {
-        name: 'No agent here',
-        timeRange: {
-          periodStart: new Date(Date.now() - 86_400_000).toISOString(),
-          periodEnd: new Date().toISOString(),
-        },
-        visibility: 'team',
-      })
-      const dashboardId = String(created.body.id)
+      const adminId = await memberId(stack, String(signedIn.body.token), teamId, email)
+      const dashboardId = seedDashboard(stack, adminId, 'No agent here', 'team', teamId)
 
       // Its first run finds no agent at all, so the backend fails it as no_runtime itself.
       await admin('POST', `/teams/${teamId}/dashboards/${dashboardId}/panels`, {

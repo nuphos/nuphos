@@ -44,7 +44,9 @@ async function repoActivity(teamId: string, repo: HomeRepo) {
 /** Panels of the team's first dashboard that already have a result to show. */
 async function firstDashboardPanels(teamId: string): Promise<HomePanel[]> {
   const dashboards = await api.dashboardsList(teamId)
-  const first = dashboards.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
+  const first = dashboards
+    .filter((d) => !d.convertedAt)
+    .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
 
   if (!first) return []
   const detail = await api.dashboardsGet(teamId, first.id)

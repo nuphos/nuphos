@@ -239,10 +239,11 @@ test('an Editor refreshes the data: every idle runner starts, and the button sho
   const view = await openBoard(true)
 
   try {
-    assert.equal(view.button('Reload'), null)
     const reads = itemReads
 
+    // The button says Reload until the runners are read, so this waits for them.
     await view.click('Refresh data')
+    assert.equal(view.button('Reload'), null)
     assert.deepEqual(runs, ['idle', 'other'])
     assert.ok(itemReads > reads)
     assert.equal(view.button('Refresh data')?.getAttribute('aria-busy'), 'true')

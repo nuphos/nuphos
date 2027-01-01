@@ -24,8 +24,6 @@ import { prepareThread } from './thread-delegation'
 import type { AgentConversation } from './db'
 import type { ThreadModelPick } from './thread-runtime'
 
-export { delegationThreadId } from './thread-delegation'
-
 export type ThreadActor = { userId: string; teamId: string; sessionId: string; locale: string }
 export type ThreadTurn = ThreadActor & {
   targetSessionId: string

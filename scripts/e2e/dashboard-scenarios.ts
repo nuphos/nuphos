@@ -73,22 +73,50 @@ function expectStatus(label: string, actual: number, expected: number) {
   if (actual !== expected) throw new Error(`${label}: expected ${expected}, got ${actual}`)
 }
 
-const range = {
-  periodStart: new Date(Date.now() - 30 * 86_400_000).toISOString(),
-  periodEnd: new Date().toISOString(),
+const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
+
+/** A member's user id, as `token` sees the team. */
+export async function memberId(stack: Stack, token: string, teamId: string, email: string) {
+  const members = await api(stack, token)('GET', `/teams/${teamId}/members`)
+  const id = (members.body.members ?? []).find((member) => member.email === email)?.id
+
+  if (!id) throw new Error(`${email} is not listed as a member`)
+
+  return id
 }
 
-/** Creates a personal dashboard with one panel, as `member`. */
+/** Stores a dashboard of the last 30 days: the API creates none since they retired (#7457). */
+export function seedDashboard(
+  stack: Stack,
+  createdBy: string,
+  name: string,
+  visibility: 'team' | 'personal' = 'team',
+  teamId = stack.teamId,
+): string {
+  const script = `
+    import { MongoClient, ObjectId } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const [teamId, createdBy, name, visibility] = process.argv.slice(2)
+    const now = new Date()
+    const { insertedId } = await client.db('nuphos_e2e').collection('cost_dashboards').insertOne({
+      teamId: new ObjectId(teamId), name, visibility, layout: [], createdBy,
+      createdAt: now, updatedAt: now,
+      timeRange: { periodStart: new Date(now - 30 * 86_400_000), periodEnd: now },
+    })
+    console.log(insertedId.toHexString())
+    await client.close()`
+
+  return execFileSync('bun', ['-e', script, stack.mongoUri, teamId, createdBy, name, visibility], {
+    cwd: BACKEND_DIR,
+    encoding: 'utf8',
+    timeout: 10_000,
+  }).trim()
+}
+
+/** A personal dashboard with one panel, of `member`'s. */
 async function personalDashboard(stack: Stack, member: Member, name: string) {
   const as = api(stack, member.token)
-  const created = await as('POST', `/teams/${stack.teamId}/dashboards`, {
-    name,
-    timeRange: range,
-    visibility: 'personal',
-  })
-
-  expectStatus(`${name} created`, created.status, 201)
-  const id = String(created.body.id)
+  const id = seedDashboard(stack, member.id, name, 'personal')
   const panel = await as('POST', `/teams/${stack.teamId}/dashboards/${id}/panels`, {
     title: 'Spend',
     kind: 'scalar',
@@ -100,7 +128,6 @@ async function personalDashboard(stack: Stack, member: Member, name: string) {
   return { id, panelId: String(panel.body.id) }
 }
 
-const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const DAY_MS = 86_400_000
 
 /** Next 00:00 UTC after `now`: when every rolling range starts its new day. */
@@ -146,14 +173,9 @@ export const dashboardScenarios: Scenario[] = [
     run: async (_page, stack) => {
       const as = api(stack, stack.token)
       const team = `/teams/${stack.teamId}/dashboards`
-      const created = await as('POST', team, {
-        name: 'Rollover E2E',
-        timeRange: range,
-        rangePreset: 'last30',
-      })
-
-      expectStatus('dashboard created', created.status, 201)
-      const path = `${team}/${String(created.body.id)}`
+      const owner = await memberId(stack, stack.token, stack.teamId, stack.email)
+      const id = seedDashboard(stack, owner, 'Rollover E2E')
+      const path = `${team}/${id}`
       const scheduled = await as('PUT', path, { cadence: 'daily', rangePreset: 'last30' })
 
       expectStatus('daily refresh set', scheduled.status, 200)
@@ -163,7 +185,7 @@ export const dashboardScenarios: Scenario[] = [
       const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
       const due = new Date()
 
-      makeRefreshDue(stack, String(created.body.id), {
+      makeRefreshDue(stack, id, {
         start: new Date(today.getTime() - 30 * DAY_MS),
         end: new Date(today.getTime() - 1),
       })

@@ -9,19 +9,10 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 
-import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
-
 import { ANSWERED, CARDS, cardSealed } from './card-seal.ts'
 import { callProblem, callSealed, runsOnComputer } from './computer-call.ts'
-import {
-  NAME,
-  holdsName,
-  newestVersion,
-  openPost,
-  openRuns,
-  sealField,
-  sealName,
-} from './envelope.ts'
+import { NAME, holdsName, newestVersion, openPost, openRuns } from './envelope.ts'
+import { textSealed } from './tool-text.ts'
 import { parse } from './turn-frames.ts'
 import { record } from './turn-seal.ts'
 
@@ -30,26 +21,15 @@ import type { Bound, Keys } from './turns.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-/** What a call's answer opens: the posts that name `chatId`, or the envelopes that name no place. */
-type Opens = { recordId: string; chatId?: string }
-type Tool = { field: string; at: (args: Fields, turn: Bound) => unknown; unsealed?: string }
-
-const NAMING: Tool = { field: 'name', at: () => NAME }
-/** Each tool's text or name, the conversation it is stored in, and what it cannot carry. */
-const TEXT = new Map<string, Tool>([
-  ['send_message_to_thread', { field: 'prompt', at: (args) => args.threadId }],
-  // Nothing seals `decision`, the card a post carries.
-  ['channel_post', { field: 'text', at: (args) => args.channelId, unsealed: 'decision' }],
-  // Nothing seals `data`, which is stored and sent to webhooks.
-  ['report_task', { field: 'summary', at: (_, turn) => turn.parentId, unsealed: 'data' }],
-  ['update_self', NAMING],
-  ['create_bot', NAMING],
-  ['channel_create', NAMING],
-  ['todos', { field: 'title', at: (_, turn) => turn.conversationId }],
-])
-/** Tools answered with text sealed for the turn's conversation: notes, answers, what the app ran. */
+/**
+ * What a call's answer opens: the envelopes that name no place, as sealed for `recordId`, and the
+ * posts that name a chat: that one, or with `anyChat` whichever a transcript quotes.
+ */
+type Opens = { recordId: string; chatId?: string; anyChat?: boolean }
+/** Tools answered with text sealed for the turn's conversation: notes, reports, answers, what the app ran. */
 const OWN = new Set([
   'todos',
+  'list_tasks',
   'port_forward_start',
   'port_forward_stop',
   'port_forward_list',
@@ -63,6 +43,15 @@ const refused = (id: unknown, message: string) => ({
   refusal: JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code: -32602, message } }),
 })
 
+function opensFor(name: string, args: Fields | undefined, turn: Bound): Opens | undefined {
+  if (name === 'channel_read' && typeof args?.channelId === 'string')
+    return { recordId: args.channelId, chatId: args.channelId }
+  if (name === 'read_conversation' && typeof args?.session_id === 'string')
+    return { recordId: args.session_id, anyChat: true }
+
+  return runsOnComputer(name) || OWN.has(name) ? { recordId: turn.conversationId } : undefined
+}
+
 /**
  * A tool call's body with its messaging text sealed, anything else as it came, or a refusal.
  * `opens` is what its answer holds sealed for the agent to read.
@@ -75,13 +64,9 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
     return refused(null, 'Send one JSON-RPC call at a time in an encrypted team.')
   const params = record(call.params)
   const args = record(params?.arguments)
-  const tool = TEXT.get(String(params?.name))
-
-  if (params?.name === 'channel_read' && typeof args?.channelId === 'string')
-    return { body, opens: { recordId: args.channelId, chatId: args.channelId } }
   const name = String(params?.name)
   const run = runsOnComputer(name)
-  const opens = run || OWN.has(name) ? { recordId: turn.conversationId } : undefined
+  const opens = opensFor(name, args, turn)
 
   if (call.method !== 'tools/call' || !args) return { body, opens }
   const sent = (sealedArgs: Fields) => ({
@@ -95,25 +80,11 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
     return problem ? refused(call.id, problem) : sent(callSealed(name, args, turn))
   }
   if (CARDS.has(name)) return sent(cardSealed(args, turn))
-  if (!tool) return { body, opens }
-  const { field, at, unsealed } = tool
-  const text = args[field]
-  const recordId = at(args, turn)
+  const { said, problem } = textSealed(name, args, turn)
 
-  if (unsealed && args[unsealed] !== undefined)
-    return refused(call.id, `\`${unsealed}\` cannot be sealed: leave it out in an encrypted team.`)
-  // The backend refuses a blank one, which it could not tell once sealed.
-  if (text === undefined || (typeof text === 'string' && !text.trim())) return { body, opens }
-  if (typeof text !== 'string' || typeof recordId !== 'string')
-    return refused(call.id, `\`${field}\` could not be sealed here, so nothing was sent.`)
-  const { teamId, version, key } = turn
-  const said = redactTokenShapesSync(text)
-  const value =
-    recordId === NAME
-      ? sealName(key, version, teamId, said.trim())
-      : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, said)
+  if (problem) return refused(call.id, problem)
 
-  return sent({ ...args, [field]: value })
+  return said ? sent(said) : { body, opens }
 }
 
 /**
@@ -138,8 +109,9 @@ async function openedAnswer(
   const open = (json: string) =>
     openRuns(json, (run, named) => {
       if (named === NAME) return openPost(keys, teamId, NAME, run)
-      if (!opens || named !== opens.chatId) return named ? `sealed-for:${named}:${run}` : run
-      const text = openPost(keys, teamId, opens.recordId, run)
+      if (!opens || (named !== opens.chatId && !opens.anyChat))
+        return named ? `sealed-for:${named}:${run}` : run
+      const text = openPost(keys, teamId, named ?? opens.recordId, run)
 
       // openRuns escapes only a post that names its chat. One that is all of a text is in no JSON.
       return named || run === json ? text : JSON.stringify(text).slice(1, -1)

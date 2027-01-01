@@ -9,6 +9,7 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useSkillStoreService } from '@/lib/test/doubles/skill-store-service'
 
 import { exportTeam } from './export'
+import { importSchemas } from './import-schemas'
 
 const teamId = '000000000000000000000001'
 const otherTeam = '000000000000000000000002'
@@ -225,7 +226,8 @@ test('personal dashboards and their panels stay out of a team export', async () 
     createdAt: now,
     updatedAt: now,
   })
-  const shared = dashboard('TEAM-DASHBOARD')
+  // Converted into a Board (#7457): the archive has no field for that.
+  const shared = { ...dashboard('TEAM-DASHBOARD'), convertedAt: now }
   const personal = dashboard('PERSONAL-DASHBOARD', 'personal')
 
   records.cost_dashboards = [shared, personal]
@@ -247,6 +249,9 @@ test('personal dashboards and their panels stay out of a team export', async () 
     expect(dashboards).toContain('TEAM-DASHBOARD')
     expect(dashboards).not.toContain('PERSONAL-DASHBOARD')
     expect(dashboards).not.toContain('visibility')
+    const imported = importSchemas['work/dashboards.ndjson']!
+
+    for (const line of dashboards.trim().split('\n')) imported.parse(JSON.parse(line))
     expect(panels).not.toContain('PERSONAL-PANEL')
   } finally {
     archive.dispose()
