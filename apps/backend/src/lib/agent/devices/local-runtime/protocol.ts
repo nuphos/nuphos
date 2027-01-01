@@ -10,9 +10,7 @@ import type { LocalAgentProvider } from './local-agent-providers'
 import type { TunnelPurpose } from './tunnel-purpose'
 import type { EncryptedTurn } from '@/lib/team-encryption'
 
-export type { LocalAgentProvider, TunnelPurpose }
-
-export { LOCAL_AGENT_PROVIDERS }
+export { LOCAL_AGENT_PROVIDERS, type LocalAgentProvider, type TunnelPurpose }
 
 const controlChoicesSchema = z
   .array(
@@ -239,6 +237,7 @@ export type BackendFrame =
       purpose: TunnelPurpose
       provider?: LocalAgentProvider
       instanceId?: string
+      teamId: string
       /** The computer may send this stream's bytes in binary frames (`parseFrame`); an older one ignores it. */
       binary?: true
       /** The encrypted conversation this tool call is sealed for. */

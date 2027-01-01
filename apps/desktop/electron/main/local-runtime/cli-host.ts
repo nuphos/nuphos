@@ -186,8 +186,7 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
       ...localToolStreams(bundleRoot),
       ...cliBrowser(dataDir, findBrowser(), desktopPool),
       // An encrypted team's turns open with the team key this computer was approved for.
-      teamKeys: cliTeamKeys(cli),
-      connectRuntime: runtimeSockets(cliTeamKeys(cli), runtime),
+      ...runtimeSockets(cliTeamKeys(cli), dataDir, () => deviceId, runtime),
       status,
       onChange: (connected, superseded, revoked) => {
         onChange(connected, superseded, revoked)

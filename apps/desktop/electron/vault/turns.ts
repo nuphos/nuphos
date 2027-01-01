@@ -17,6 +17,7 @@ import { ended, endsReply, heldReply, isShown } from './turn-reply.ts'
 import { at, openOne, sealer } from './turn-seal.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
+import type { SealedTeams } from './sealed-teams.ts'
 import type { Rpc } from './turn-frames.ts'
 
 export type Keys = (teamId: string, version?: number) => Promise<Map<number, Buffer>>
@@ -99,27 +100,23 @@ const hasEnvelope = (prompt: unknown) =>
   })
 
 /**
- * `connect` with every runtime socket it opens sealing its turns. `keys` is the team key's
- * versions; where this computer holds none it throws, and an encrypted turn is refused.
+ * What makes each runtime socket seal its turns. `teams` reads the team key's versions; where this
+ * computer holds none it throws, and an encrypted turn is refused. So is a plain one opened for
+ * `teamId` once that team's turns came sealed.
  */
-export function sealingTurns<A extends unknown[]>(
-  keys: Keys,
-  connect: (...args: A) => SocketLike | null,
-) {
-  const turns: Turns = { bound: new Map(), steers: new Map(), tools: toolsEndpoint(keys) }
+export function sealingTurns(teams: SealedTeams) {
+  const turns: Turns = { bound: new Map(), steers: new Map(), tools: toolsEndpoint(teams.keys) }
 
-  return (...args: A) => {
-    const runtime = connect(...args)
-
-    return runtime && sealedSocket(runtime, keys, turns)
-  }
+  return (runtime: SocketLike, teamId?: string) => sealedSocket(runtime, teams, turns, teamId)
 }
 
 function sealedSocket(
   runtime: SocketLike,
-  keys: Keys,
+  teams: SealedTeams,
   { bound, steers, tools }: Turns,
+  openedFor?: string,
 ): SocketLike {
+  const { keys } = teams
   const listeners: ((event: SocketEvent) => void)[] = []
   // This socket's encrypted turns and requests for a bound session's runtime state, by id.
   const asked = new Map<unknown, { method: string; sessionId: string }>()
@@ -152,6 +149,7 @@ function sealedSocket(
       const prompt = opened(params.prompt, turn, held)
       const meta = await tools(params._meta, sessionId, turn)
 
+      teams.remember(teamId)
       bound.set(sessionId, turn)
       asked.set(message.id, { method: message.method, sessionId })
 
@@ -169,7 +167,8 @@ function sealedSocket(
 
       return { ...message, params: { ...params, prompt } }
     }
-    if (hasEnvelope(params.prompt)) throw new Error('The turn does not name its conversation.')
+    if (hasEnvelope(params.prompt) || !teams.takesPlain(openedFor))
+      throw new Error('The turn does not name its conversation.')
 
     return message
   }

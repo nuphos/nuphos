@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { mock, test } from 'node:test'
 
 import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { UNREADABLE, openField, sealField } from './envelope.ts'
+import { sealedTeams } from './sealed-teams.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
 
@@ -43,7 +47,9 @@ const JWT = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'a'.repeat(20)}.${'b'.repeat
 
 const ES256 = `${Buffer.from('{"alg":"ES256","typ":"JWT","kid":"made-up"}').toString('base64url')}.${'a'.repeat(20)}.${'b'.repeat(20)}`
 
-function setup(keys = async () => new Map([[1, KEY]])) {
+const folder = () => mkdtempSync(path.join(tmpdir(), 'sealed-teams-'))
+
+function setup(keys = async () => new Map([[1, KEY]]), teamId = TEAM, dir = folder()) {
   const sent: unknown[] = []
   const out: unknown[] = []
   const handlers = new Map<string, ((event: SocketEvent) => void)[]>()
@@ -53,7 +59,7 @@ function setup(keys = async () => new Map([[1, KEY]])) {
     close: () => handlers.get('close')?.forEach((h) => h({})),
     addEventListener: (type, h) => handlers.set(type, [...(handlers.get(type) ?? []), h]),
   }
-  const socket = sealingTurns(keys, () => runtime)() as SocketLike
+  const socket = sealingTurns(sealedTeams(keys, dir, () => 'mac'))(runtime, teamId)
 
   socket.addEventListener('message', (event) => out.push(JSON.parse(String(event.data))))
   const reply = (message: object) =>
@@ -91,6 +97,21 @@ const update = (frame: unknown) =>
   (frame as { params: { update: { content: { text: string }; title?: string } } }).params.update
 /** The text of the reply frame at `index`, opened. */
 const opened = (out: unknown[], index: number) => open(update(out[index]).content.text)
+
+test('once a team’s turns came sealed, its plain ones are refused', async () => {
+  const dir = folder()
+  const plain = async (teamId?: string) => {
+    const { sent, ask } = setup(undefined, teamId, dir)
+
+    await ask(prompt('hi', null))
+
+    return sent.length === 1
+  }
+
+  assert.equal(await plain(TEAM), true, 'nothing says it is encrypted yet')
+  await setup(undefined, TEAM, dir).ask(prompt(seal('hi')))
+  assert.deepEqual([await plain(TEAM), await plain('team-2')], [false, true])
+})
 
 test('a plaintext team’s turn and reply pass through untouched', async () => {
   const { socket, sent, out, reply, ask } = setup()

@@ -116,7 +116,7 @@ test('offline and old clients without exec capability fail immediately', async (
 })
 
 test('a sealed command reaches only a computer that can open it, with its conversation', async () => {
-  const e2e = { teamId: 't1', conversationId: 'c1' }
+  const e2e = { teamId: 't1', conversationId: 'c1', call: 'sealed call' }
   const old = await setup()
 
   expect(

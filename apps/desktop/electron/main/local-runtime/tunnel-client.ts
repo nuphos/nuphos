@@ -87,7 +87,7 @@ export class RuntimeTunnelClient {
         localBrowserView: Boolean(this.deps.connectBrowserView),
         localAttachments: Boolean(this.deps.connectAttachments),
         fileImport: Boolean(this.deps.connectFile),
-        sealedTools: Boolean(this.deps.teamKeys),
+        sealedTools: Boolean(this.deps.sealedTeams),
         secureFileRead: Boolean(this.deps.connectFile),
         secureFileWrite: Boolean(this.deps.connectAttachments && this.deps.connectFile),
       },
@@ -258,8 +258,8 @@ export class RuntimeTunnelClient {
     }
     const runtime =
       purpose === 'transport' || purpose === 'control'
-        ? this.deps.connectRuntime(purpose, provider, ask.instanceId)
-        : connectLocalStream(this.deps, purpose, ask.instanceId, ask.e2e)
+        ? this.deps.connectRuntime(purpose, provider, ask.instanceId, ask.teamId)
+        : connectLocalStream(this.deps, purpose, ask)
 
     if (!runtime) {
       this.send({ t: 'close', s, reason: 'The local runtime is not running' })

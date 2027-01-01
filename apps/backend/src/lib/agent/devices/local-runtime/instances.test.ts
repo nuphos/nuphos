@@ -144,6 +144,7 @@ test('the holder forwards the selected instance id and never opens an unknown on
       instanceId: instance.instanceId,
       provider: instance.provider,
       purpose: 'control',
+      teamId: target.teamId,
     })
     expect(missing.readyState).toBe(3)
   } finally {

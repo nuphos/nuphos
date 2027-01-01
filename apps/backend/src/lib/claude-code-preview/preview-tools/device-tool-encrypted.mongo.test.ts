@@ -23,6 +23,8 @@ const ORDINARY = new ObjectId()
 const TYPED = 'the plan for Friday'
 /** What an agent's computer sends in place of the words. */
 const SEALED = `e2e1.1.${'A'.repeat(59)}`
+/** The whole call, sealed for the computer it is made to. */
+const CALL = `e2e1.1.${'B'.repeat(59)}`
 const REFUSED = 'takes only text sealed on the agent’s computer'
 /** The commands a computer was sent, with the conversation each is sealed for. */
 const commands: { command: string; e2e: unknown }[] = []
@@ -56,7 +58,7 @@ async function conversation(teamId: ObjectId) {
 }
 
 /** Runs a call that types `text`, on a computer that answers with it, or closes with `code`. */
-async function typeIn(teamId: ObjectId, text = TYPED, code?: number) {
+async function typeIn(teamId: ObjectId, text = TYPED, code?: number, call?: string) {
   const { userId, sessionId, ...team } = await conversation(teamId)
   const frames: Record<string, unknown>[] = []
   const opened: unknown[] = []
@@ -91,7 +93,7 @@ async function typeIn(teamId: ObjectId, text = TYPED, code?: number) {
       },
       audit: recordDeviceExecAudit,
     },
-  )({ code: text })
+  )({ code: text, ...(call && { call }) })
 
   return {
     answer,
@@ -140,6 +142,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('what a call on a computer leaves
     expect(activity).toMatchObject([{ deviceId: 'mac', outcome: 'ok', command: '' }])
   })
 
+  test('the whole call as its computer opens it goes beside the frame, only sealed', async () => {
+    const { opened, sessionId } = await typeIn(ENCRYPTED, SEALED, undefined, CALL)
+    const words = await typeIn(ENCRYPTED, SEALED, undefined, TYPED)
+
+    expect(opened).toEqual([
+      { teamId: ENCRYPTED.toHexString(), conversationId: sessionId, call: CALL },
+    ])
+    expect(words.answer.isError).toBe(true)
+    expect(words.opened).toEqual([])
+    expect((await typeIn(ORDINARY, TYPED, undefined, CALL)).opened).toEqual([undefined])
+  })
+
   test('an encrypted team’s agent is told which computer needs a newer Nuphos', async () => {
     const said = async (...call: Parameters<typeof typeIn>) =>
       (await typeIn(...call)).answer.content[0] as object
@@ -173,23 +187,31 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('what a call on a computer leaves
     commands.length = 0
     for (const refused of [
       await exec.execute({ label: 'Run', command: TYPED }, {}),
+      await exec.execute({ label: 'Run', command: SEALED, call: TYPED }, {}),
       await terminal.execute({ ...write, data: TYPED }, {}),
+      await terminal.execute({ ...write, data: SEALED, call: TYPED }, {}),
       await terminal.execute({ label: 'Open', action: 'open', cwd: '/srv' }, {}),
     ])
       expect(refused).toEqual({ error: expect.stringContaining(REFUSED) })
     expect(commands).toEqual([])
 
-    expect(await exec.execute({ label: 'Run', command: SEALED }, {})).toEqual({
+    expect(await exec.execute({ label: 'Run', command: SEALED, call: CALL }, {})).toEqual({
       stdout: SEALED,
       stderr: '',
       exitCode: 0,
     })
     expect(await terminal.execute({ ...write, data: SEALED }, {})).toEqual({ result: SEALED })
     // Enter on its own says nothing.
-    expect(await terminal.execute({ ...write, data: '' }, {})).toEqual({ result: SEALED })
+    expect(await terminal.execute({ ...write, data: '', call: CALL }, {})).toEqual({
+      result: SEALED,
+    })
     const e2e = { teamId, conversationId: sessionId }
 
-    expect(commands.map((sent) => sent.e2e)).toEqual([e2e, e2e, e2e])
+    expect(commands.map((sent) => sent.e2e)).toEqual([
+      { ...e2e, call: CALL },
+      e2e,
+      { ...e2e, call: CALL },
+    ])
     expect(commands[0]!.command).toBe(SEALED)
     expect(commands.slice(1).map(({ command }) => JSON.parse(command).data)).toEqual([
       `${SEALED}\r`,

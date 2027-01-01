@@ -204,6 +204,8 @@ export async function resolveDevice(
   return deviceId
 }
 
+const given = (value: unknown) => (typeof value === 'string' ? value : undefined)
+
 export function createDeviceToolHandler(
   ctx: PreviewToolContext,
   tool: DeviceTool,
@@ -215,12 +217,7 @@ export function createDeviceToolHandler(
     const refused = tool.invalid(args) ?? (await plaintextRefused(ctx.teamId, ...answerTexts(said)))
 
     if (refused) return toolError(refused)
-    const deviceId = await resolveDevice(
-      ctx,
-      tool,
-      typeof args.device === 'string' ? args.device : undefined,
-      deps,
-    )
+    const deviceId = await resolveDevice(ctx, tool, given(args.device), deps)
 
     if (typeof deviceId !== 'string') return deviceId
     // Rechecked on every call: a revoked person loses the next action.
@@ -230,7 +227,8 @@ export function createDeviceToolHandler(
 
     const toolCallId = `nuphos-${randomUUID()}`
     const requestedAt = new Date()
-    const e2e = await encryptedTurn({ teamId: ctx.teamId, conversationId: ctx.sessionId })
+    const call = given(args.call)
+    const e2e = await encryptedTurn({ teamId: ctx.teamId, conversationId: ctx.sessionId, call })
 
     // An end-to-end encrypted team shows the runtime's own call instead, which its computer sealed.
     await deps

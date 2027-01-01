@@ -12,6 +12,7 @@ import { Readable } from 'node:stream'
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { ANSWERED, CARDS, cardSealed } from './card-seal.ts'
+import { callProblem, callSealed, runsOnComputer } from './computer-call.ts'
 import {
   NAME,
   holdsName,
@@ -22,7 +23,7 @@ import {
   sealName,
 } from './envelope.ts'
 import { parse } from './turn-frames.ts'
-import { at, eachText, record } from './turn-seal.ts'
+import { record } from './turn-seal.ts'
 
 import type { Fields } from './turn-seal.ts'
 import type { Bound, Keys } from './turns.ts'
@@ -54,15 +55,6 @@ const OWN = new Set([
   'port_forward_list',
   ...ANSWERED,
 ])
-/** A computer's tools, and what they are told: the computer that runs one opens it (tool-streams.ts). */
-const RUN = new Map([
-  ['local_exec', ['command']],
-  ['local_terminal', ['data', 'cwd']],
-  ['local_browser', ['url', 'script']],
-  ['local_cua', ['code', 'title', 'arguments']],
-])
-/** The Enter the backend ends a terminal's input with itself, sealed or not. */
-const ENTER = /(?:[\r\n]|\\[rn])$/
 const SERVERS = 'dev.openab/mcpServers'
 const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length'])
 
@@ -70,22 +62,6 @@ const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'c
 const refused = (id: unknown, message: string) => ({
   refusal: JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code: -32602, message } }),
 })
-
-/** A call's arguments with what the computer that runs it opens sealed, exactly as given. */
-function runSealed(args: Fields, told: string[], turn: Bound): Fields {
-  const seal = (text: string, field: string) =>
-    sealField(turn.key, turn.version, at(turn, field), text)
-  let { data } = args
-
-  while (typeof data === 'string' && ENTER.test(data)) data = data.replace(ENTER, '')
-
-  return Object.fromEntries(
-    Object.entries({ ...args, data }).map(([name, value]) => [
-      name,
-      told.includes(name) ? eachText(value, seal, name) : value,
-    ]),
-  )
-}
 
 /**
  * A tool call's body with its messaging text sealed, anything else as it came, or a refusal.
@@ -103,8 +79,9 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
 
   if (params?.name === 'channel_read' && typeof args?.channelId === 'string')
     return { body, opens: { recordId: args.channelId, chatId: args.channelId } }
-  const run = RUN.get(String(params?.name))
-  const opens = run || OWN.has(String(params?.name)) ? { recordId: turn.conversationId } : undefined
+  const name = String(params?.name)
+  const run = runsOnComputer(name)
+  const opens = run || OWN.has(name) ? { recordId: turn.conversationId } : undefined
 
   if (call.method !== 'tools/call' || !args) return { body, opens }
   const sent = (sealedArgs: Fields) => ({
@@ -112,10 +89,12 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
     opens,
   })
 
-  if (run && args.fields !== undefined)
-    return refused(call.id, '`fields` cannot be sealed: leave it out in an encrypted team.')
-  if (run) return sent(runSealed(args, run, turn))
-  if (CARDS.has(String(params?.name))) return sent(cardSealed(args, turn))
+  if (run) {
+    const problem = callProblem(args)
+
+    return problem ? refused(call.id, problem) : sent(callSealed(name, args, turn))
+  }
+  if (CARDS.has(name)) return sent(cardSealed(args, turn))
   if (!tool) return { body, opens }
   const { field, at, unsealed } = tool
   const text = args[field]
