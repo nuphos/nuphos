@@ -13,6 +13,9 @@ struct ConversationView: View {
     @State private var draft = ""
     @State private var reactingTo: ReactionTarget?
     @State private var toolDetail: ChatPart.ToolPart?
+    /// This Task's open questions, and the one whose sheet is open.
+    @State private var questions: OpenQuestions?
+    @State private var round: InboxRound?
     @State private var openCard: ToolCard?
     /// A plan link tapped in the transcript.
     @State private var planLink: PlanLink.Target?
@@ -149,6 +152,18 @@ struct ConversationView: View {
     private var rows: [ChatRow] {
         let devices = store.agentDevicesLoaded || store.agentDevicesError ? store.agentDevices : nil
         return ChatRow.rows(for: session, presence: .of(conversationRuntime?.local, devices: devices))
+            + ChatRow.questions(questions?.list ?? [], messages: session.messages)
+    }
+
+    /// Read again when a turn starts or ends, and while the chat is open, as the summary panel does.
+    private func watchQuestions() async {
+        guard !session.isNew else { return }
+        let id = session.sessionId
+        if questions == nil { questions = OpenQuestions(token: store.token, teamId: session.teamId) }
+        while !Task.isCancelled {
+            await questions?.refresh { BotQuestions.open(rows: $0.filter { $0.sessionId == id }) }
+            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+        }
     }
 
     /// Shown instead of the transcript while it loads or after it failed.
@@ -329,6 +344,15 @@ struct ConversationView: View {
             Button("OK") { session.stopNotice = nil }
         }
         .sheet(item: $toolDetail) { ToolDetailSheet(part: $0, session: session) }
+        .task(id: "\(session.sessionId) \(session.isNew) \(session.isStreaming)") { await watchQuestions() }
+        .sheet(item: $round) { round in
+            if let questions {
+                InboxRoundSheet(inbox: questions, round: round, inInbox: false, botId: session.sessionId) { url in
+                    self.round = nil
+                    open(link: url)
+                }
+            }
+        }
         .sheet(item: $reactingTo) { target in
             ReactionPicker { emoji in
                 let server = session.messages.last { $0.id == target.id }?.reactions ?? []
@@ -645,6 +669,7 @@ struct ConversationView: View {
         case .activity, .hint, .event: 18
         case .answered: 6
         case .channel: 0
+        case .question: 14
         }
     }
 
@@ -702,6 +727,8 @@ struct ConversationView: View {
             MemoryPill(created: created, updated: updated)
         case .memoryRecall(_, let entries, let fetched):
             MemoryRecallPill(entries: entries, fetched: fetched)
+        case .question(let question):
+            QuestionBubble(question: question) { round = InboxRound(only: question) }
         case .downloads(_, let groupId):
             TransferCard(groupId: groupId, fromUser: false, session: session)
                 .frame(maxWidth: .infinity, alignment: .leading)

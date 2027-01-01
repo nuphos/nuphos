@@ -40,6 +40,24 @@ final class InboxUITests: XCTestCase {
         try? FileManager.default.removeItem(at: sent)
     }
 
+    /// A Task's own chat asks its open question and takes the answer there.
+    func testATasksChatAsksItsQuestionAndAnswersThere() throws {
+        app = launch(page: "agent",
+                     extra: ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops"])
+        let card = decision("Roll out 1.4 to production?")
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "The question is not in the Task's chat")
+        shot("task-chat-question")
+        openCard("Roll out 1.4 to production?")
+        shot("task-chat-question-sheet")
+        app.buttons["Ship it"].firstMatch.tap()
+        app.buttons["question.send"].tap()
+        let body = try answerBody(session: "agent-ops", request: "q-deploy")
+        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+        XCTAssertNil(body["answeredIn"], "An answer in the chat says it was given in the Inbox")
+        XCTAssertTrue(card.waitForNonExistence(timeout: 10), "The answered question is still asked")
+        shot("task-chat-question-answered")
+    }
+
     /// An answer given on the card in a Bot's chat does not claim the Inbox.
     func testAChatCardAnswerDoesNotSayInbox() throws {
         var ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]

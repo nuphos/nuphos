@@ -11,6 +11,11 @@ import ai.nuphos.android.data.TransferDownloads
 import ai.nuphos.android.model.RefKind
 import androidx.compose.ui.text.AnnotatedString
 import ai.nuphos.android.ui.chats.ChannelFiles
+import ai.nuphos.android.ui.chats.ChatDecisions
+import ai.nuphos.android.ui.chats.DecisionBubble
+import ai.nuphos.android.ui.chats.rememberQuestionConnect
+import ai.nuphos.android.session.BotQuestions
+import ai.nuphos.android.session.OpenQuestions
 import ai.nuphos.android.ui.components.rememberAttachmentRefs
 import ai.nuphos.android.ui.components.annotate
 import ai.nuphos.android.ui.components.attachmentChips
@@ -295,8 +300,30 @@ fun ConversationScreen(
         }
         onDispose { session.bindLocalSender(null) { null } }
     }
-    val rows = ChatRow.rows(session, ai.nuphos.android.ui.agent.rememberComputerPresence(auth.token, session.teamId, session.runtimeId))
+    // What this Task's agent is waiting to hear, drawn where it can be answered.
+    val questions = remember(session, auth.token) { auth.token?.let { OpenQuestions(OpenQuestions.Api(it, session.teamId)) } }
+    var shownQuestion by remember(questions) { mutableStateOf<String?>(null) }
+    LaunchedEffect(questions, resourcesAllowed, session.isNew, session.isStreaming) {
+        if (questions == null || !resourcesAllowed || session.isNew) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                questions.refresh { rows -> BotQuestions.open(rows.filter { it.sessionId == session.sessionId }) }
+                delay(20_000)
+            }
+        }
+    }
+    val rows = ChatRow.withQuestions(
+        ChatRow.rows(session, ai.nuphos.android.ui.agent.rememberComputerPresence(auth.token, session.teamId, session.runtimeId)),
+        questions?.list.orEmpty(), session.messages)
     val openLink = rememberLinkHandler(nav)
+
+    val shown = shownQuestion
+    if (shown != null && questions != null) {
+        val consent = remember { AiAccess.revision }
+        val allowed = { AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed }
+        ChatDecisions(questions, questions.list, session.sessionId, listOf(shown), rememberCoroutineScope(), allowed,
+            rememberQuestionConnect(questions, allowed), openLink, { openLink(it.link(session.teamId)) }) { shownQuestion = null }
+    }
 
     var showTriggers by remember(sessionId) { mutableStateOf(false) }
     // A Trigger's Edit starts a message to the agent; the composer below picks it up.
@@ -410,7 +437,10 @@ fun ConversationScreen(
                             jumpTo = jumpTo?.let { ChatRow.rowId(rows, it) },
                             onJumped = { jumpTo = null },
                         ) { row ->
-                            ChatRowView(
+                            if (row is ChatRow.Question) Column {
+                                DecisionBubble(row.question) { shownQuestion = row.question.id }
+                                questions?.failures?.get(row.question.id)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            } else ChatRowView(
                                 row = row,
                                 session = session,
                                 onLink = openLink,
