@@ -88,6 +88,14 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
 }
 
 /**
+ * The most an agent gets of one text on another conversation's page, as the backend sends a sealed
+ * one whole. A group's instructions are on that page too, and may be this long.
+ */
+const LONGEST = 8000
+const clipped = (text: string) =>
+  text.length > LONGEST ? `${text.slice(0, LONGEST)}… [truncated]` : text
+
+/**
  * A tool's answer with its names and what it `opens` opened; an envelope for any other place stays
  * as it is. The answer carries its page twice, as JSON text and as the object itself. One sealed
  * with a newer key than the turn began with has `load` look again.
@@ -111,7 +119,8 @@ async function openedAnswer(
       if (named === NAME) return openPost(keys, teamId, NAME, run)
       if (!opens || (named !== opens.chatId && !opens.anyChat))
         return named ? `sealed-for:${named}:${run}` : run
-      const text = openPost(keys, teamId, named ?? opens.recordId, run)
+      const whole = openPost(keys, teamId, named ?? opens.recordId, run)
+      const text = opens.anyChat ? clipped(whole) : whole
 
       // openRuns escapes only a post that names its chat. One that is all of a text is in no JSON.
       return named || run === json ? text : JSON.stringify(text).slice(1, -1)

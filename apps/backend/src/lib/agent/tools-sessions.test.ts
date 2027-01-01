@@ -68,6 +68,7 @@ let runningLastAssistantAt: Date | null = null
 const diagnostics = [{ message_index: 7, outcome: 'interrupted', reason: 'timeout' }]
 // Longer than any clipped tool input, so only the stored value can carry it whole.
 const botInstructions = 'You watch the deploys. '.repeat(400)
+const groupInstructions = `e2e1.1.${'A'.repeat(59)}`
 
 let listOptions: unknown
 const selfUpdates: unknown[] = []
@@ -233,7 +234,7 @@ useAgentDb({
         title: 'Long turn',
         createdAt: new Date(0),
         messageCount: 9,
-        instructions: botInstructions,
+        instructions: options.sessionId === 'group' ? groupInstructions : botInstructions,
         kind: options.sessionId === 'group' ? 'channel' : 'chat',
       },
       lines: ['#7 assistant: … [truncated]'],
@@ -308,7 +309,11 @@ test("read_conversation returns a group's shared instructions the way channel_re
   )
 
   expect(result).toMatchObject({
-    sharedInstructions: fenceUntrusted('channel-setup', botInstructions, ''),
+    sharedInstructions: fenceUntrusted(
+      'channel-setup',
+      `sealed-for:other:${groupInstructions}`,
+      '',
+    ),
   })
   expect(result).not.toHaveProperty('instructions')
 })

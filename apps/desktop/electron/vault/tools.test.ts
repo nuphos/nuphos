@@ -288,6 +288,19 @@ test('an agent reads another conversation and its Tasks’ reports in words', as
     ),
     transcript('posted there'),
   )
+  // Only so much of a long message reaches the agent, a post of another chat's too.
+  for (const [chatId, named] of [
+    ['task-2', ''],
+    ['chat-1', 'sealed-for:chat-1:'],
+  ] as const)
+    assert.deepEqual(
+      await read(
+        'read_conversation',
+        { session_id: 'task-2' },
+        transcript(named + text('"'.repeat(8001), chatId)),
+      ),
+      transcript('"'.repeat(8000) + '… [truncated]'),
+    )
   assert.deepEqual(
     await read('list_tasks', {}, { tasks: [{ report: { summary: text('all done', 'task-1') } }] }),
     { tasks: [{ report: { summary: 'all done' } }] },
