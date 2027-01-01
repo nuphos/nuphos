@@ -42,7 +42,7 @@ export type ConversationTimelineEvent = { at: Date; actorId: string } & (
        */
       kind: 'agent_reply_failed'
       agentId?: string
-      cause?: 'context_too_long' | 'provider_rejected' | 'usage_limit'
+      cause?: 'context_too_long' | 'provider_rejected' | 'runtime_gone' | 'usage_limit'
     }
   | {
       /** One of the session's messages was edited and ran again in a fork: the session it ran in. */
