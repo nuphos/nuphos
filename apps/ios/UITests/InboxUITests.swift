@@ -60,6 +60,36 @@ final class InboxUITests: XCTestCase {
         shot("task-chat-question-answered")
     }
 
+    func testATasksChatSaysWhyAnAnswerWasRefused() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let question = "Roll out 1.4 to production now, or wait until the remaining QA checks on the staging cluster have finished?"
+        var ask = try XCTUnwrap((deploy["inputRequests"] as? [[String: Any]])?.first)
+        ask["question"] = question
+        try listQuestions([InboxUITests.row("agent-ops", "Release ops", ask)])
+        responses["GET /agent/conversations/agent-ops"] = ["status": 200, "body": [
+            "title": "Release ops", "isOwner": true, "readOnly": false, "timelineEvents": [],
+            "messages": [["id": "m1", "role": "assistant", "parts": [["type": "text", "text": "The build is green."]]]]]]
+        responses["POST /agent/conversations/agent-ops/decisions/q-deploy/answer"] = [
+            "status": 409, "body": ["error": ["message": "Please try again."]]]
+        app = launch(page: "agent",
+                     extra: ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops"])
+        XCTAssertTrue(decision(question).waitForExistence(timeout: 30))
+        sleep(1)
+        shot("task-chat-question-dark-long")
+        openCard(question)
+        app.buttons["Wait for QA"].firstMatch.tap()
+        app.buttons["question.send"].tap()
+        let failure = app.staticTexts["question.failure"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 8))
+        let reason = failure.label
+        app.buttons["Close question"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["chat.decision.failure"].waitForExistence(timeout: 8), "The chat does not say why")
+        XCTAssertEqual(app.staticTexts["chat.decision.failure"].label, reason)
+        sleep(1)
+        shot("task-chat-question-refused")
+    }
+
     /// An answer given on the card in a Bot's chat does not claim the Inbox.
     func testAChatCardAnswerDoesNotSayInbox() throws {
         var ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]

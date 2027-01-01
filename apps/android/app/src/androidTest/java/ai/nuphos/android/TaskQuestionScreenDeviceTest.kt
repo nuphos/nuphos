@@ -35,6 +35,8 @@ class TaskQuestionScreenDeviceTest {
     private val team = Team("fixture-team", "Synthetic workspace")
     private val originals = mutableMapOf<String, OkHttpClient>()
     private val answers = CopyOnWriteArrayList<JsonValue>()
+    private var question = "Roll out 1.4 to production?"
+    @Volatile private var refusals = 0
     private lateinit var auth: AuthSession
     private lateinit var store: AgentStore
     private lateinit var savedAccess: Any
@@ -51,10 +53,14 @@ class TaskQuestionScreenDeviceTest {
             val body = when {
                 path == "/agent/conversations/fixture/decisions/q-1/answer" -> {
                     answers += JsonValue.parse(okio.Buffer().also { request.body?.writeTo(it) }.readUtf8())!!
-                    "{}"
+                    // A refusal that arrives after the sheet has closed.
+                    if (refusals > 0) {
+                        android.os.SystemClock.sleep(3000)
+                        """{"error":{"message":"Please try again."}}"""
+                    } else "{}"
                 }
                 path == "/agent/conversations" && request.url.queryParameter("pendingDecision") == "true" -> {
-                    val asked = if (answers.isEmpty()) """{"id":"q-1","category":"preference","question":"Roll out 1.4 to production?",
+                    val asked = if (answers.isEmpty() || refusals > 0) """{"id":"q-1","category":"preference","question":"$question",
                         "options":["Ship it","Wait for QA"],"askedAt":"2026-11-16T09:00:00Z","status":"open"}""" else ""
                     """{"conversations":[{"sessionId":"fixture","title":"Fixture","isOwner":true,"inputRequests":[$asked]}],"hasMore":false}"""
                 }
@@ -62,7 +68,8 @@ class TaskQuestionScreenDeviceTest {
                     """{"title":"Fixture","isOwner":true,"canManage":true,"messages":[{"id":"one","role":"assistant","parts":[{"type":"text","text":"The build is green."}]}]}"""
                 else -> "{}"
             }
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+            val code = if (request.method == "POST" && path.endsWith("/answer") && refusals > 0) 409.also { refusals-- } else 200
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("fixture")
                 .header("Content-Type", Http.jsonMedia.toString()).body(body.toResponseBody(Http.jsonMedia)).build()
         }.build()
         for (name in listOf("client", "chatClient")) {
@@ -97,14 +104,18 @@ class TaskQuestionScreenDeviceTest {
         }
     }
 
-    @Test fun aTasksQuestionIsAnsweredInItsChat() {
-        compose.setContent {
+    private fun show() = compose.setContent {
             NuphosTheme {
                 CompositionLocalProvider(LocalAuthSession provides auth, LocalAgentStore provides store) {
                     ConversationScreen("fixture", false, {}, rememberNavController())
                 }
             }
-        }
+    }
+
+    private fun shows(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun aTasksQuestionIsAnsweredInItsChat() {
+        show()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("The build is green.").fetchSemanticsNodes().isNotEmpty() }
         capture("task-chat")
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat.decision").fetchSemanticsNodes().isNotEmpty() }
@@ -117,5 +128,29 @@ class TaskQuestionScreenDeviceTest {
         assertEquals("Ship it", answers[0]["choices"]?.arrayValue?.single()?.stringValue)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("chat.decision").fetchSemanticsNodes().isEmpty() }
         capture("task-chat-question-answered")
+    }
+
+    @Test fun aRefusedAnswerComesBackAndADraftSurvivesTheSheet() {
+        question = "Roll out 1.4 to production now, or wait until the remaining QA checks on the staging cluster have finished?"
+        refusals = 1
+        show()
+        compose.waitUntil(10_000) { shows("chat.decision") }
+        capture("task-chat-question-long")
+        compose.onNodeWithTag("chat.decision").performClick()
+        compose.onNodeWithText("Wait for QA").performClick()
+        val close = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.decision_close)
+        compose.onNodeWithContentDescription(close).performClick()
+        compose.waitUntil(10_000) { !shows("decision-sheet") }
+        compose.onNodeWithTag("chat.decision").performClick()
+        compose.onNode(hasTestTag("bot-question-option") and hasText("Wait for QA")).assertIsSelected()
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(10_000) { !shows("chat.decision") }
+        compose.waitUntil(20_000) { shows("chat.decision") && compose.onAllNodesWithText("Please try again.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        capture("task-chat-question-refused")
+        compose.onNodeWithTag("chat.decision").performClick()
+        compose.onNodeWithTag("decision-forward").performClick()
+        compose.waitUntil(10_000) { answers.size == 2 }
+        assertEquals("Wait for QA", answers[1]["choices"]?.arrayValue?.single()?.stringValue)
+        compose.waitUntil(10_000) { !shows("chat.decision") }
     }
 }

@@ -728,7 +728,13 @@ struct ConversationView: View {
         case .memoryRecall(_, let entries, let fetched):
             MemoryRecallPill(entries: entries, fetched: fetched)
         case .question(let question):
-            QuestionBubble(question: question) { round = InboxRound(only: question) }
+            VStack(alignment: .leading, spacing: 4) {
+                QuestionBubble(question: question) { round = InboxRound(only: question) }
+                if let failure = questions?.failures[question.id] {
+                    Text(verbatim: failure).font(.footnote).foregroundStyle(.red)
+                        .accessibilityIdentifier("chat.decision.failure")
+                }
+            }
         case .downloads(_, let groupId):
             TransferCard(groupId: groupId, fromUser: false, session: session)
                 .frame(maxWidth: .infinity, alignment: .leading)

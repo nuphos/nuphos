@@ -111,6 +111,7 @@ import ai.nuphos.android.ui.components.nuphosBackdropSource
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -303,6 +304,9 @@ fun ConversationScreen(
     // What this Task's agent is waiting to hear, drawn where it can be answered.
     val questions = remember(session, auth.token) { auth.token?.let { OpenQuestions(OpenQuestions.Api(it, session.teamId)) } }
     var shownQuestion by remember(questions) { mutableStateOf<String?>(null) }
+    // Both outlive the sheet, which closes as soon as an answer is sent.
+    val questionScope = rememberCoroutineScope()
+    val questionDrafts = rememberSaveableStateHolder()
     LaunchedEffect(questions, resourcesAllowed, session.isNew, session.isStreaming) {
         if (questions == null || !resourcesAllowed || session.isNew) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -321,8 +325,8 @@ fun ConversationScreen(
     if (shown != null && questions != null) {
         val consent = remember { AiAccess.revision }
         val allowed = { AiAccess.revision == consent && store.selectedTeam?.id == session.teamId && auth.aiAllowed }
-        ChatDecisions(questions, questions.list, session.sessionId, listOf(shown), rememberCoroutineScope(), allowed,
-            rememberQuestionConnect(questions, allowed), openLink, { openLink(it.link(session.teamId)) }) { shownQuestion = null }
+        ChatDecisions(questions, questions.list, session.sessionId, listOf(shown), questionScope, allowed,
+            rememberQuestionConnect(questions, allowed), openLink, { openLink(it.link(session.teamId)) }, questionDrafts) { shownQuestion = null }
     }
 
     var showTriggers by remember(sessionId) { mutableStateOf(false) }
