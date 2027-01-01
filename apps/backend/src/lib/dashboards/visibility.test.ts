@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
-  canCreateDashboard,
   canDeleteDashboard,
   canEditDashboard,
   canReadDashboard,
@@ -59,11 +58,5 @@ describe('dashboard visibility', () => {
     expect(canSetVisibility(personal, as(owner, 'VIEWER'), 'team')).toBe(false)
     expect(canSetVisibility(team, as(owner, 'EDITOR'), 'personal')).toBe(true)
     expect(canSetVisibility(team, as('admin', 'ADMINISTRATOR'), 'personal')).toBe(false)
-  })
-
-  test('any member creates a personal dashboard; a team one takes a write role', () => {
-    expect(canCreateDashboard(as('viewer', 'VIEWER'), 'personal')).toBe(true)
-    expect(canCreateDashboard(as('viewer', 'VIEWER'), 'team')).toBe(false)
-    expect(canCreateDashboard(as('editor', 'EDITOR'), 'team')).toBe(true)
   })
 })

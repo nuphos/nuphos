@@ -29,6 +29,8 @@ const tableStorageKey = (panelId: string) => `costPanel.${panelId}`
 
 type Props = {
   panel: DashboardPanel
+  /** Shows the result only, without the panel's actions. */
+  readOnly?: boolean
   /** The dashboard's team, where a Box would be rented. */
   teamId: string
   viewTimeRange?: NuphosDashboard['timeRange']
@@ -100,6 +102,7 @@ function Body({
 export const PanelCard = memo(
   ({
     panel,
+    readOnly = false,
     teamId,
     viewTimeRange,
     loading = false,
@@ -136,54 +139,56 @@ export const PanelCard = memo(
             {rangeLabel && <div className="text-[11px] text-status-warning">{rangeLabel}</div>}
             {subtitle && <div className="truncate text-[11px] text-tertiary">{subtitle}</div>}
           </div>
-          <Menu>
-            <MenuTrigger
-              render={
-                <button
-                  type="button"
-                  title={t('Panel actions')}
-                  aria-label={t('Actions for {title}', { title: panel.title })}
-                  className="rounded p-1 text-tertiary outline-none hover:bg-state-hover hover:text-main focus:bg-state-hover focus:text-main"
+          {!readOnly && (
+            <Menu>
+              <MenuTrigger
+                render={
+                  <button
+                    type="button"
+                    title={t('Panel actions')}
+                    aria-label={t('Actions for {title}', { title: panel.title })}
+                    className="rounded p-1 text-tertiary outline-none hover:bg-state-hover hover:text-main focus:bg-state-hover focus:text-main"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                }
+              />
+              <MenuContent align="end">
+                {askBots && onAskBot && (
+                  <AskBotMenuItems menu={askBots} onAsk={(bot) => onAskBot(panel, bot)} />
+                )}
+                <MenuItem
+                  icon={<Sparkles className="h-3.5 w-3.5" />}
+                  onClick={() => onAskAgent(panel)}
                 >
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
-              }
-            />
-            <MenuContent align="end">
-              {askBots && onAskBot && (
-                <AskBotMenuItems menu={askBots} onAsk={(bot) => onAskBot(panel, bot)} />
-              )}
-              <MenuItem
-                icon={<Sparkles className="h-3.5 w-3.5" />}
-                onClick={() => onAskAgent(panel)}
-              >
-                {t('Ask in a task')}
-              </MenuItem>
-              <MenuItem
-                icon={<RefreshCw className="h-3.5 w-3.5" />}
-                disabled={snapshotLoading}
-                onClick={() => onExecute(panel)}
-              >
-                {t('Refresh')}
-              </MenuItem>
-              <MenuItem
-                icon={<Bell className="h-3.5 w-3.5" />}
-                onClick={() => onConfigureAlert(panel)}
-              >
-                {t('Configure alert')}
-              </MenuItem>
-              <MenuItem icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => onEdit(panel)}>
-                {t('Edit script')}
-              </MenuItem>
-              <MenuItem
-                destructive
-                icon={<Trash2 className="h-3.5 w-3.5" />}
-                onClick={() => onDelete(panel)}
-              >
-                {t('Delete panel')}
-              </MenuItem>
-            </MenuContent>
-          </Menu>
+                  {t('Ask in a task')}
+                </MenuItem>
+                <MenuItem
+                  icon={<RefreshCw className="h-3.5 w-3.5" />}
+                  disabled={snapshotLoading}
+                  onClick={() => onExecute(panel)}
+                >
+                  {t('Refresh')}
+                </MenuItem>
+                <MenuItem
+                  icon={<Bell className="h-3.5 w-3.5" />}
+                  onClick={() => onConfigureAlert(panel)}
+                >
+                  {t('Configure alert')}
+                </MenuItem>
+                <MenuItem icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => onEdit(panel)}>
+                  {t('Edit script')}
+                </MenuItem>
+                <MenuItem
+                  destructive
+                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  onClick={() => onDelete(panel)}
+                >
+                  {t('Delete panel')}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+          )}
           {panel.currentSnapshot?.status === 'failed' && (
             <button
               type="button"

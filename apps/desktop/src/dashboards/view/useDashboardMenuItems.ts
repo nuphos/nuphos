@@ -39,6 +39,8 @@ export function useDashboardMenuItems(
   )
 
   return (row: NuphosDashboard): ContextMenuItem[] => {
+    // Converted into a Board: nothing about it changes any more.
+    if (row.convertedAt) return []
     const to = moveTarget(row, userId, role)
     const items: ContextMenuItem[] = []
 

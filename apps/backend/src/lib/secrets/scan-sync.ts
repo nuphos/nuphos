@@ -89,5 +89,5 @@ function findSecretsSync(
     for (const span of sealedSpans(view.text)) sealed.push(view.toOriginal(span))
   }
 
-  return mergeFindings(findings, sealed, text)
+  return mergeFindings(findings, sealed)
 }
