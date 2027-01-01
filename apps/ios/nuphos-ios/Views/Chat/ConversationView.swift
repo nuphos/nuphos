@@ -155,13 +155,17 @@ struct ConversationView: View {
             + ChatRow.questions(questions?.list ?? [], messages: session.messages)
     }
 
+    private func readQuestions() async {
+        let id = session.sessionId
+        await questions?.refresh { BotQuestions.open(rows: $0.filter { $0.sessionId == id }) }
+    }
+
     /// Read again when a turn starts or ends, and while the chat is open, as the summary panel does.
     private func watchQuestions() async {
         guard !session.isNew else { return }
-        let id = session.sessionId
         if questions == nil { questions = OpenQuestions(token: store.token, teamId: session.teamId) }
         while !Task.isCancelled {
-            await questions?.refresh { BotQuestions.open(rows: $0.filter { $0.sessionId == id }) }
+            await readQuestions()
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
         }
     }
@@ -232,7 +236,8 @@ struct ConversationView: View {
             #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(isPresented: $summaryOpen) {
+        // The summary answers questions too, so closing it reads the chat's again.
+        .sheet(isPresented: $summaryOpen, onDismiss: { Task { await readQuestions() } }) {
             AgentSummaryPanel(session: session, close: { summaryOpen = false }, archive: archiveTask, editTrigger: { message in
                 draft = message
                 summaryOpen = false

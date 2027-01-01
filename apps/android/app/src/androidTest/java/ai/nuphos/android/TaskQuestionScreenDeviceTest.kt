@@ -130,6 +130,28 @@ class TaskQuestionScreenDeviceTest {
         capture("task-chat-question-answered")
     }
 
+    /** The Task summary lists the questions on its own, so the chat reads again once it closes. */
+    @Test fun anAnswerInTheTaskSummaryLeavesNoQuestionInTheChat() {
+        show()
+        compose.waitUntil(10_000) { shows("chat.decision") }
+        compose.onNodeWithText("Fixture").performClick()
+        // The summary's card, not the chat's bubble behind it.
+        val card = hasText(question, substring = true) and hasAnyAncestor(hasTestTag("task-summary"))
+        compose.waitUntil(10_000) { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(card).onFirst().performClick()
+        compose.waitUntil(10_000) { shows("bot-question-option") }
+        compose.onNode(hasTestTag("bot-question-option") and hasText("Ship it")).performClick()
+        if (answers.isEmpty() && shows("bot-question-send")) compose.onNodeWithTag("bot-question-send").performClick()
+        compose.waitUntil(10_000) { answers.size == 1 }
+        // Back closes the topmost sheet, so the question's has to be gone first.
+        compose.waitUntil(10_000) { !shows("decision-sheet") }
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        compose.waitUntil(5_000) { !shows("task-summary") }
+        // Inside the 20 s poll, so only closing the summary can have read the list again.
+        compose.waitUntil(10_000) { !shows("chat.decision") }
+    }
+
     @Test fun aRefusedAnswerComesBackAndADraftSurvivesTheSheet() {
         question = "Roll out 1.4 to production now, or wait until the remaining QA checks on the staging cluster have finished?"
         refusals = 1

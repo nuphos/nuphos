@@ -304,10 +304,12 @@ fun ConversationScreen(
     // What this Task's agent is waiting to hear, drawn where it can be answered.
     val questions = remember(session, auth.token) { auth.token?.let { OpenQuestions(OpenQuestions.Api(it, session.teamId)) } }
     var shownQuestion by remember(questions) { mutableStateOf<String?>(null) }
+    // The Task summary answers them too, so closing it reads the list again.
+    var showSummary by remember(session, selectedTeamId) { mutableStateOf(false) }
     // Both outlive the sheet, which closes as soon as an answer is sent.
     val questionScope = rememberCoroutineScope()
     val questionDrafts = rememberSaveableStateHolder()
-    LaunchedEffect(questions, resourcesAllowed, session.isNew, session.isStreaming) {
+    LaunchedEffect(questions, resourcesAllowed, session.isNew, session.isStreaming, showSummary) {
         if (questions == null || !resourcesAllowed || session.isNew) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
@@ -335,7 +337,6 @@ fun ConversationScreen(
     if (showTriggers && auth.token != null) {
         ConversationTriggersSheet(auth.token!!, session.teamId, sessionId, onEdit = { triggerEditDraft = it }) { showTriggers = false }
     }
-    var showSummary by remember(session, selectedTeamId) { mutableStateOf(false) }
     val summaryToken = auth.token
     val summaryAllowed = session.readAllowed && (!fresh || !session.isNew) && !newChat && auth.aiAllowed && selectedTeamId == session.teamId &&
         summaryToken != null && conversation?.isBot != true && ai.nuphos.android.model.BotFaces.face(sessionId) == null

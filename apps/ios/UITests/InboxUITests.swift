@@ -92,6 +92,27 @@ final class InboxUITests: XCTestCase {
         shot("task-chat-question-refused")
     }
 
+    /// The Task summary lists the questions on its own, so the chat reads again once it closes.
+    func testAnAnswerInTheTaskSummaryLeavesNoQuestionInTheChat() throws {
+        app = launch(page: "agent",
+                     extra: ["-open-links", "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops"])
+        let question = "Roll out 1.4 to production?"
+        XCTAssertTrue(decision(question).waitForExistence(timeout: 30))
+        app.buttons["agent-summary-button"].tap()
+        // The summary's row: the chat behind asks the same question.
+        let row = app.scrollViews["agent-summary-list"].staticTexts[question]
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "No question in the summary")
+        row.tap()
+        app.buttons["Ship it"].firstMatch.tap()
+        app.buttons["question.send"].tap()
+        _ = try answerBody(session: "agent-ops", request: "q-deploy")
+        try listQuestions([])
+        XCTAssertTrue(app.buttons["Close question"].waitForNonExistence(timeout: 5), "The question sheet stays up")
+        app.buttons["Close summary"].tap()
+        XCTAssertTrue(app.buttons["Close summary"].waitForNonExistence(timeout: 5), "The summary stays up")
+        XCTAssertTrue(decision(question).waitForNonExistence(timeout: 5), "The chat still asks it")
+    }
+
     /// An answer given on the card in a Bot's chat does not claim the Inbox.
     func testAChatCardAnswerDoesNotSayInbox() throws {
         var ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]

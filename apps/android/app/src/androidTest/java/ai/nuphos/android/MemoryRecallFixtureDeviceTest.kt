@@ -58,7 +58,7 @@ class MemoryRecallFixtureDeviceTest {
                     request.url.queryParameter("sessionId") == "saved"
                 val favoritesRequest = request.method == "GET" && request.url.encodedPath in setOf("/teams/A/favorites", "/teams/B/favorites")
                 // Background reads of the screen around the transcript, none of which show recall details.
-                val backgroundRead = request.method == "GET" && (request.url.encodedPath in setOf("/auth/me", "/auth/social/login") ||
+                val backgroundRead = request.method == "GET" && (request.url.encodedPath in setOf("/auth/me", "/auth/social/login", "/agent/conversations") ||
                     request.url.encodedPath == "/agent/conversations/saved/resources" ||
                     request.url.encodedPath.endsWith("/file-transfers/downloads"))
                 if (!detailRequest && !bypassRequest && !favoritesRequest && !backgroundRead) unexpected += request
