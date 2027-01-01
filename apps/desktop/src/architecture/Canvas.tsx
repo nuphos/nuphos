@@ -65,9 +65,14 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
   // State rather than a ref because the rebuild below reads it during render.
   const [dragging, setDragging] = useState(false)
 
+  const role = useTeamRole(teamId)
+  // A Viewer only looks: the backend refuses their save.
+  const canEdit = role !== undefined && role !== 'VIEWER'
+
   const { past, future, setPast, setFuture, record, undo, redo } = useHistory(
     diagramRef,
     setDiagram,
+    canEdit,
   )
   const saveState = useDiagramSync({
     teamId,
@@ -79,9 +84,6 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
     dragSnap,
   })
 
-  const role = useTeamRole(teamId)
-  // A Viewer only looks: the backend refuses their save.
-  const canEdit = role !== undefined && role !== 'VIEWER'
   const editing = canEdit && !threeD && mode === 'edit'
   const view: DiagramView | undefined =
     diagram.views.find((v) => v.id === viewId) ?? diagram.views[0]
