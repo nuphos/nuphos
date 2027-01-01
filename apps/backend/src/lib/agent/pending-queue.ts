@@ -1,6 +1,8 @@
 // A session's one message queue, read in arrival order. Human sends and agent
 // messages wait in the same list; the turn that starts next takes its head.
 
+import { randomUUID } from 'node:crypto'
+
 import { config } from '@/config'
 import { logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
@@ -130,9 +132,10 @@ export async function requeuePendingAtHead(
   }
   const raws = messages.map((message) => JSON.stringify(message))
   const args = [queuedSession(userId, sessionId), waitingId, unlessWaiting ? '1' : '', ...raws]
+  const once = `atlas:agentrun-requeued:${randomUUID()}`
   // A slow reply is not a failed write.
   const conflicts = await withRedis(
-    (c) => c.eval(REQUEUE_SCRIPT, 2, key, QUEUED_SESSIONS_KEY, ...args),
+    (c) => c.eval(REQUEUE_SCRIPT, 3, key, QUEUED_SESSIONS_KEY, once, ...args),
     { untilAnswered: true },
   )
 

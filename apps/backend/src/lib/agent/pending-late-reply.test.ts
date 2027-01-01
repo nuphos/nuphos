@@ -11,7 +11,8 @@ const DELAY_MS = 800
 let lateCommand = ''
 // The next one runs on Redis, and the connection closes before its reply arrives.
 let lostCommand = ''
-let losing = false
+// Runs after a lost command took effect, before the client sees its connection close.
+let beforeClose: () => Promise<unknown> = () => Promise.resolve()
 // Replies the proxy held back: a test that reached no proxy proves nothing.
 let delayed = 0
 let proxy: net.Server | undefined
@@ -22,6 +23,7 @@ beforeAll(async () => {
 
   proxy = net.createServer((client) => {
     let due = 0
+    let losing = false
     let written = Promise.resolve()
 
     const up = net.connect(Number(UPSTREAM.port || 6379), UPSTREAM.hostname)
@@ -44,7 +46,7 @@ beforeAll(async () => {
     up.on('data', (d) => {
       if (losing) {
         losing = false
-        client.destroy()
+        void beforeClose().then(() => client.destroy())
 
         return
       }
@@ -79,6 +81,7 @@ afterAll(async () => {
 // Let the late reply of one test land before the next one starts.
 afterEach(async () => {
   lateCommand = ''
+  beforeClose = () => Promise.resolve()
   expect(delayed).toBeGreaterThan(0)
   delayed = 0
   await new Promise((r) => setTimeout(r, DELAY_MS + 100))
@@ -167,6 +170,27 @@ run('a late Redis reply', () => {
     const left = await pq.listPendingUserMessages('u7', 's7')
 
     expect(left.map((message) => message.renderedText)).toEqual(['once'])
+  })
+
+  test('requeue: a message removed before the write is sent again stays removed', async () => {
+    const pm = await import('./pending-messages')
+    const pq = await import('./pending-queue')
+    const msg = pm.buildPendingUserMessage({ renderedText: 'gone', source: 'agent.thread' })
+    const other = (await import('@/lib/redis')).getRedis().duplicate()
+    let removed = 0
+
+    await pm.clearPendingUserMessages('u8', 's8')
+    lostCommand = 'EVAL'
+    // As a Stop, a queue delete or a steer does: none of them waits for the turn putting it back.
+    beforeClose = async () => {
+      removed = await other.lrem(pm.pendingKey('u8', 's8'), 1, JSON.stringify(msg))
+    }
+    await pq.requeuePendingAtHead('u8', 's8', [msg])
+    const left = await pq.listPendingUserMessages('u8', 's8')
+
+    await other.quit()
+    expect(removed).toBe(1)
+    expect(left).toEqual([])
   })
 
   // 0 delays the first reply (the read, or main's one script), 2 the removal of the message.

@@ -156,8 +156,10 @@ export function redisClientEnded(): boolean {
  *  side side-effect can still land later — callers that need stronger
  *  semantics (e.g. compare-and-delete) use Lua scripts.
  *
- *  `untilAnswered` drops the timeout, for a write where giving up loses data:
- *  ioredis still fails the command when the connection is lost. */
+ *  `untilAnswered` drops the timeout, for a write where giving up loses data.
+ *  A command already sent when the connection is lost is sent again after the
+ *  reconnect, so the call then lasts as long as the outage: the op must be safe
+ *  to run twice, and the caller must be able to wait that long. */
 export async function withRedis<T>(
   op: (client: Redis) => Promise<T>,
   { untilAnswered = false } = {},
