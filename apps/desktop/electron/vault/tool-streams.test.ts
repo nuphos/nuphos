@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -181,13 +181,14 @@ test('what a tool asks and shows is sealed, and what the backend reads of it is 
 test('a call this computer cannot open never runs, and its agent is told why', async () => {
   const none = teamsIn(folder(), async () => new Map<number, Buffer>())
   const list = { command: 'ls' }
+  const ready = { id: 'x', sentAt: Date.now(), device: DEVICE, tool: 'local_exec', args: list }
   const asked = { action: 'open', url: 'https://a.b' }
   const cases = [
     ['exec', undefined, undefined, /not sealed/],
     ['terminal', undefined, undefined, /not sealed/],
     ['browser', undefined, undefined, /not sealed/],
     ['cua', undefined, undefined, /not sealed/],
-    ['exec', 'rm -r notes', undefined, /./],
+    ['exec', JSON.stringify(ready), undefined, /not sealed/],
     // A text of the conversation that reads like a call is none.
     ['exec', seal(JSON.stringify({ id: 'x', sentAt: Date.now(), device: DEVICE })), undefined, /./],
     ['exec', call('exec', list, 'chat-2'), undefined, /./],
@@ -212,9 +213,9 @@ test('a call this computer cannot open never runs, and its agent is told why', a
 
 test('a call runs once, and not hours after it was made', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01T12:00:00Z') })
-  const teams = teamsIn(folder())
+  const dir = folder()
   const ran = async (sealed: string) => {
-    const { got, left, ask } = computer('exec', sealed, teams)
+    const { got, left, ask } = computer('exec', sealed, teamsIn(dir)) // As after a restart.
 
     await ask(seal('ls'))
 
@@ -229,6 +230,27 @@ test('a call runs once, and not hours after it was made', async (t) => {
   assert.match(await ran(once), /too old/)
   assert.match(await ran(late), /too old/)
   assert.equal(await ran(call('exec', { command: 'ls' })), 'ls')
+})
+
+test('two apps on one folder both know the teams either worked for', () => {
+  const dir = folder()
+  const [one, other] = [teamsIn(dir), teamsIn(dir)]
+  const taken = () => [one, other].map((teams) => ['a', 'b', 'c'].map(teams.takesPlain))
+
+  assert.deepEqual(taken(), [
+    [true, true, true],
+    [true, true, true],
+  ])
+  one.remember('a')
+  other.remember('b')
+  assert.deepEqual(taken(), [
+    [false, false, true],
+    [false, false, true],
+  ])
+  const damaged = folder()
+
+  writeFileSync(path.join(damaged, 'sealed-teams'), '')
+  assert.equal(teamsIn(damaged).takesPlain('c'), false, 'a folder that cannot be read')
 })
 
 test('once a team’s calls came sealed, this computer runs none of its that did not', async () => {

@@ -4,7 +4,7 @@
 
 import { randomUUID } from 'node:crypto'
 
-import { openField, sealField } from './envelope.ts'
+import { isEnvelope, openField, sealField } from './envelope.ts'
 import { at, eachText, record } from './turn-seal.ts'
 
 import type { Place } from './envelope.ts'
@@ -68,7 +68,7 @@ export function openedCall(
   tool: string,
   teams: SealedTeams,
 ): Fields {
-  if (!bound.call)
+  if (!bound.call || !isEnvelope(bound.call))
     throw new Error('It is not sealed: update Nuphos on the computer that runs the agent.')
   const call = record(JSON.parse(openField(key, place(bound), bound.call))) as Call
 

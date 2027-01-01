@@ -1,8 +1,9 @@
 // What this computer keeps to work for end-to-end encrypted teams (nuphos/nuphos#7150): how it
-// reads their keys, and which teams it has worked for sealed. Encryption is never turned off, so
-// from then on it runs nothing for such a team that came unsealed.
+// reads their keys, which teams it has worked for sealed, and which calls it ran. Encryption is
+// never turned off, so from then on it runs nothing for such a team that came unsealed.
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import type { Keys } from './turns.ts'
@@ -10,45 +11,74 @@ import type { Keys } from './turns.ts'
 export type SealedTeams = ReturnType<typeof sealedTeams>
 
 export function sealedTeams(keys: Keys, dir: string, deviceId: () => string) {
-  const file = path.join(dir, 'sealed-teams.json')
-  let held: Set<string> | undefined
-  const teams = () => {
-    held ??= new Set(saved(file))
-
-    return held
-  }
-  const ran = new Map<string, number>()
+  const teams = notes(path.join(dir, 'sealed-teams'))
+  const calls = notes(path.join(dir, 'sealed-calls'))
 
   return {
     keys,
     deviceId,
     remember(teamId: string) {
-      if (teams().has(teamId)) return
-      mkdirSync(dir, { recursive: true })
-      writeFileSync(`${file}.tmp`, JSON.stringify([...teams(), teamId]), { mode: 0o600 })
-      renameSync(`${file}.tmp`, file)
-      teams().add(teamId)
+      teams.add(teamId)
     },
-    /** Whether unsealed work may run here. Work that names no team could be for any of them. */
-    takesPlain: (teamId?: string) => (teamId ? !teams().has(teamId) : teams().size === 0),
+    /**
+     * Whether unsealed work may run here: not when it names no team, which could be any of them,
+     * nor when what this computer kept cannot be read.
+     */
+    takesPlain(teamId?: string) {
+      try {
+        return teamId ? !teams.has(teamId) : teams.all().length === 0
+      } catch {
+        return false
+      }
+    },
     /** Whether the call `id` is new here. A call is forgotten `keptMs` after it ran. */
     first(id: string, keptMs: number) {
-      const now = Date.now()
+      calls.forget(Date.now() - keptMs)
 
-      for (const [one, at] of ran) if (now - at > keptMs) ran.delete(one)
-      if (ran.has(id)) return false
-      ran.set(id, now)
-
-      return true
+      return calls.add(id)
     },
   }
 }
 
-function saved(file: string): string[] {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8')) as string[]
-  } catch {
-    // None yet.
-    return []
+/** Ids kept as one empty file each, so a restart or a second app on the folder loses none. */
+function notes(dir: string) {
+  const named = (id: string) => createHash('sha256').update(id).digest('hex')
+  const ignoring = (code: string, error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code !== code) throw error
+  }
+  const all = () => {
+    try {
+      return readdirSync(dir)
+    } catch (error) {
+      ignoring('ENOENT', error)
+
+      return []
+    }
+  }
+
+  return {
+    all,
+    has: (id: string) => all().includes(named(id)),
+    /** Keeps `id`; false when it was kept already. */
+    add(id: string) {
+      mkdirSync(dir, { recursive: true, mode: 0o700 })
+      try {
+        writeFileSync(path.join(dir, named(id)), '', { flag: 'wx', mode: 0o600 })
+
+        return true
+      } catch (error) {
+        ignoring('EEXIST', error)
+
+        return false
+      }
+    },
+    forget(before: number) {
+      for (const name of all()) {
+        const file = path.join(dir, name)
+
+        if ((statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? before) < before)
+          rmSync(file, { force: true })
+      }
+    },
   }
 }
