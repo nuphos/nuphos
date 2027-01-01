@@ -461,22 +461,32 @@ test('a name an agent gives leaves sealed, and names reach it in words', async (
 
   reached.length = 0
   for (const name of ['update_self', 'create_bot'])
-    await call(endpoint, name, { name: ' Olive ', avatar: '07-ada' })
+    await call(endpoint, name, {
+      name: ' Olive ',
+      avatar: '07-ada',
+      instructions: 'Watch the "deploys".\nBe brief.',
+    })
   await call(endpoint, 'channel_create', { name: ' Olive ' })
   for (const { body } of reached) {
-    const { name, avatar = '07-ada' } = body.params.arguments
+    const { name, avatar = '07-ada', instructions } = body.params.arguments
 
     assert.match(name, /^sealed-for:name:/, body.params.name)
     assert.equal(open(name.slice('sealed-for:name:'.length), 'name'), 'Olive')
     assert.equal(avatar, '07-ada')
+    if (body.params.name === 'channel_create') continue
+    assert.match(instructions, /^sealed-for:name:/, body.params.name)
+    assert.equal(
+      open(instructions.slice('sealed-for:name:'.length), 'name'),
+      'Watch the "deploys".\nBe brief.',
+    )
   }
   reached.length = 0
-  // The backend refuses a blank name itself, and a call may give none.
-  for (const args of [{ name: ' ' }, { instructions: 'Be brief.' }])
+  // The backend refuses a blank name itself, a call may give none, and empty clears instructions.
+  for (const args of [{ name: ' ' }, { instructions: '' }, { avatar: '07-ada' }])
     await call(endpoint, 'update_self', args)
   assert.deepEqual(
     reached.map(({ body }) => body.params.arguments),
-    [{ name: ' ' }, { instructions: 'Be brief.' }],
+    [{ name: ' ' }, { instructions: '' }, { avatar: '07-ada' }],
   )
   const [status, refusal] = await call(endpoint, 'channel_create', { name: 7 })
 

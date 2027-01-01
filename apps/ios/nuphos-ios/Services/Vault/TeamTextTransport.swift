@@ -53,7 +53,7 @@ nonisolated enum TeamTextTransport {
             seals = switch action {
             case "chat", "new", "steer", "channel-messages", "answer", "resolve": request.httpMethod == "POST"
             case "transcript": request.httpMethod == "PUT"
-            case "title": request.httpMethod == "PATCH"
+            case "title", "instructions": request.httpMethod == "PATCH"
             default: false
             }
         }
@@ -143,6 +143,9 @@ nonisolated enum TeamTextTransport {
         if let title = body["title"] as? String, !title.isEmpty {
             // One made from the history can be a whole message.
             sealed["title"] = try text.sealName(action == "transcript" ? String(decoding: title.utf16.prefix(120), as: UTF16.self) : title)
+        }
+        if let instructions = body["instructions"] as? String, !instructions.isEmpty {
+            sealed["instructions"] = try text.sealName(instructions)
         }
         sealed["reason"] = try words(body["reason"])
         // The server records what was picked as one text, so it leaves as one.

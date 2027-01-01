@@ -10,12 +10,13 @@
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
 import { SIGN_IN, openedAnswer } from './device-settings.ts'
-import { SEALED, envelopes, keyIn, openPost, openRuns, sealField } from './envelope.ts'
+import { holdsName, sealField } from './envelope.ts'
 import { ending } from './failure.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, frameSealed, parse, stateSealed, terminalAnswers } from './turn-frames.ts'
+import { hasEnvelope, openSettings, opened } from './turn-prompt.ts'
 import { ended, endsReply, heldReply, isShown } from './turn-reply.ts'
-import { at, openOne, sealer } from './turn-seal.ts'
+import { at, sealer } from './turn-seal.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
 import type { SealedTeams } from './sealed-teams.ts'
@@ -45,39 +46,6 @@ type Turns = {
 /** Requests whose answer is a runtime state, which names the session's tools. */
 const STATE = new Set(['_openab/session/state', '_openab/session/requests'])
 
-/**
- * Every envelope in the prompt's text blocks opened for `bound`'s conversation; throws otherwise.
- * `sealed` gets each opened block's text as it came, so its echo can go back sealed the same way.
- */
-function opened(
-  prompt: unknown,
-  bound: Bound,
-  keys: Map<number, Buffer>,
-  sealed?: Map<string, string>,
-) {
-  if (!Array.isArray(prompt)) return prompt
-  const key = keyIn(keys)
-
-  return prompt.map((block: unknown) => {
-    const { type, text } = (block ?? {}) as { type?: unknown; text?: unknown }
-
-    if (type !== 'text' || typeof text !== 'string') return block
-    const open = openRuns(text, (run, chatId, quoted) => {
-      if (chatId) return openPost(keys, bound.teamId, chatId, run)
-      const plain = envelopes(run)
-        .map((one) => openOne(key, bound, one))
-        .join('')
-
-      // What an earlier tool call was given stands in the prompt as JSON.
-      return quoted ? JSON.stringify(plain).slice(1, -1) : plain
-    })
-
-    sealed?.set(open, text)
-
-    return { ...(block as object), text: open }
-  })
-}
-
 /** A frame of an agent session bound to an encrypted conversation, with that conversation. */
 function inTurn(data: unknown, bound: Map<string, Bound>) {
   const message = typeof data === 'string' ? parse(data) : undefined
@@ -85,14 +53,6 @@ function inTurn(data: unknown, bound: Map<string, Bound>) {
 
   return message && turn ? { message, turn } : undefined
 }
-
-const hasEnvelope = (prompt: unknown) =>
-  Array.isArray(prompt) &&
-  prompt.some((block: unknown) => {
-    const { type, text } = (block ?? {}) as { type?: unknown; text?: unknown }
-
-    return type === 'text' && typeof text === 'string' && new RegExp(SEALED.source).test(text)
-  })
 
 /**
  * What makes each runtime socket seal its turns. `teams` reads the team key's versions; where this
@@ -171,20 +131,35 @@ function sealedSocket(
     return message
   }
 
+  /** A frame whose settings say who a Bot's agent is, with that in words. */
+  async function told(message: Rpc): Promise<Rpc> {
+    const { params } = message
+
+    if (!params?._meta) return message
+    const named = params._meta['ai.nuphos/e2e'] as Partial<Bound> | undefined
+    const teamId = named?.teamId ?? bound.get(String(params.sessionId))?.teamId ?? openedFor
+    const _meta = (await openSettings(params._meta, keys, teamId)) as typeof params._meta
+
+    return { ...message, params: { ...params, _meta } }
+  }
+
   function send(data: string | Uint8Array) {
     const message = typeof data === 'string' ? parse(data) : undefined
     const method = String(message?.method)
     const turn = ['session/prompt', '_openab/session/steer', SIGN_IN].includes(method)
     const sessionId = String(message?.params?.sessionId)
+    const opens = turn || (typeof data === 'string' && holdsName(data))
 
     if (message && STATE.has(method) && bound.has(sessionId))
       asked.set(message.id, { method, sessionId })
 
-    if (!inbound && !turn) return runtime.send(data)
+    if (!inbound && !opens) return runtime.send(data)
     inbound = (inbound ?? Promise.resolve())
       .then(async () => {
-        if (!message || !turn) return runtime.send(data)
-        const admitted = await admit(message).catch((error: unknown) => refuse(message, error))
+        if (!message || !opens) return runtime.send(data)
+        const admitted = await told(message)
+          .then((open) => (turn ? admit(open) : open))
+          .catch((error: unknown) => refuse(message, error))
 
         if (admitted) runtime.send(JSON.stringify(admitted))
       })

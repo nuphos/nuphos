@@ -75,6 +75,7 @@ class TeamTextInterceptorTest {
             Triple("POST", "conversations/s-1/decisions/d-1/answer", """{"text":"SECRET","questions":[{"id":"q","text":"SECRET"}]}"""),
             Triple("POST", "conversations/s-1/decisions/d-1/resolve", """{"dismissed":true,"reason":"SECRET"}"""),
             Triple("PATCH", "conversations/s-1/title", """{"title":"SECRET"}"""),
+            Triple("PATCH", "conversations/s-1/instructions", """{"instructions":"SECRET"}"""),
             Triple("POST", "bots", """{"title":"SECRET","avatar":"05-rembrandt"}"""),
             Triple("POST", "channels", """{"group":true,"title":"SECRET"}"""),
         )) {
@@ -154,6 +155,17 @@ class TeamTextInterceptorTest {
             assertTrue(path, sent.last().second.startsWith("""{"title":"sealed-for:name:e2e1.2."""))
             assertEquals(path, """{"title":"${"é".repeat(kept)}"}""", open(sent.last().second).toString())
         }
+    }
+
+    @Test fun `a Bot's instructions are sealed whole as a name, and empty ones clear them`() {
+        val path = "conversations/s-1/instructions"
+        val written = """{"instructions":"${"é".repeat(300)}"}"""
+        reply = """{"instructions":"${TeamText(team, mapOf(2 to key)) { it.name }.sealName("é".repeat(300))}"}"""
+        assertEquals(written, call("PATCH", path, written).second)
+        assertTrue(sent.last().second.startsWith("""{"instructions":"sealed-for:name:e2e1.2."""))
+        assertEquals(written, open(sent.last().second).toString())
+        call("PATCH", path, """{"instructions":""}""")
+        assertEquals("""{"instructions":""}""", sent.last().second)
     }
 
     @Test fun `a name opens in any answer, and the rest of it stays`() {

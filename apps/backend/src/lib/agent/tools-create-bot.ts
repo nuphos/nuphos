@@ -6,7 +6,8 @@ import { resolveNewConversationRuntime } from '@/lib/claude-code-preview/convers
 import { getSessionBypass } from './auto-mode/store'
 import { FACE_NAME } from './bot-avatars'
 import { FACE_REFUSED, faceRefusal, faceUnavailable } from './bot-faces'
-import { botInstructions } from './bot-instructions'
+import { botInstructions, refusedRewrite } from './bot-instructions'
+import { BOT_INSTRUCTIONS_LIMIT } from './bot-persona'
 import { createBot } from './bots'
 import { credentialSourceOf, updateBotSelf } from './db'
 import { authorizeThreadActor } from './thread-bridge'
@@ -35,7 +36,9 @@ export function createBotTool(userId: string, conversationId: string, teamId: st
       .describe(`Its face, by name, such as 07-ada; one is picked otherwise.${FACE_REFUSED}`),
     instructions: botInstructions
       .optional()
-      .describe('Its standing instructions, in the second person.'),
+      .describe(
+        `Its standing instructions, in the second person, up to ${String(BOT_INSTRUCTIONS_LIMIT)} characters.`,
+      ),
     public: z
       .boolean()
       .optional()
@@ -79,7 +82,11 @@ export function createBotTool(userId: string, conversationId: string, teamId: st
           },
         )
         const saved =
-          !instructions || (await updateBotSelf(bot.sessionId, userId, teamId, { instructions }))
+          !instructions ||
+          (await updateBotSelf(bot.sessionId, userId, teamId, { instructions }).catch(
+            refusedRewrite,
+          ))
+        const refused = typeof saved === 'object' && 'error' in saved ? saved.error : ''
 
         return {
           session_id: bot.sessionId,
@@ -90,7 +97,12 @@ export function createBotTool(userId: string, conversationId: string, teamId: st
           // It starts idle, so no turn would find out; the listing does not say either.
           ...(asked?.local?.online === false ? { offline: OFFLINE } : {}),
           full_access: await getSessionBypass(bot.sessionId, userId),
-          ...(saved ? {} : { error: 'The Bot was created, but its instructions were not saved.' }),
+          ...(saved && !refused
+            ? {}
+            : {
+                error:
+                  `The Bot was created, but its instructions were not saved. ${refused}`.trim(),
+              }),
           _links: { web: `/teams/${teamId}/agent/${bot.sessionId}` },
         }
       },

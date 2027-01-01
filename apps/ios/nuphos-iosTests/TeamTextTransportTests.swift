@@ -169,6 +169,7 @@ struct TeamTextTransportTests {
                 ("POST", "conversations/s-1/decisions/d-1/answer", #"{"text":"SECRET","questions":[{"id":"q","text":"SECRET"}]}"#),
                 ("POST", "conversations/s-1/decisions/d-1/resolve", #"{"dismissed":true,"reason":"SECRET"}"#),
                 ("PATCH", "conversations/s-1/title", #"{"title":"SECRET"}"#),
+                ("PATCH", "conversations/s-1/instructions", #"{"instructions":"SECRET"}"#),
                 ("POST", "bots", #"{"title":"SECRET","avatar":"05-rembrandt"}"#),
                 ("POST", "channels", #"{"group":true,"title":"SECRET"}"#),
             ] {
@@ -235,6 +236,20 @@ struct TeamTextTransportTests {
                 #expect(try (object(body)["title"] as? String)?.hasPrefix("sealed-for:name:e2e1.2.") == true)
                 #expect(try opened(body) == ["title": String(repeating: "é", count: kept)])
             }
+        }
+    }
+
+    @Test func aBotsInstructionsAreSealedWholeAsANameAndEmptyOnesClearThem() async throws {
+        try await signedIn {
+            let (path, long) = ("conversations/s-1/instructions", String(repeating: "é", count: 300))
+            Backend.reply = #"{"instructions":"\#(try name(long))"}"#
+            let saved = try object(try await call("PATCH", path, #"{"instructions":"\#(long)"}"#).text)
+            #expect(saved == ["instructions": long])
+            let body = Backend.sent.last?.body ?? ""
+            #expect(try (object(body)["instructions"] as? String)?.hasPrefix("sealed-for:name:e2e1.2.") == true)
+            #expect(try opened(body) == ["instructions": long])
+            _ = try await call("PATCH", path, #"{"instructions":""}"#)
+            #expect(Backend.sent.last?.body == #"{"instructions":""}"#)
         }
     }
 

@@ -1,14 +1,16 @@
 import '@/routes/agent'
 
-import { beforeEach, expect, test } from 'bun:test'
+import { beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
+import { capabilities } from '@/lib/identity/encryption'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+import * as teamEncryption from '@/lib/team-encryption'
 
 import { botImportRoutes as agent } from './routes-bot-imports'
 
@@ -19,6 +21,7 @@ let reads = 0
 let writes = 0
 let stored: Record<string, unknown> | null = null
 let online = true
+let encrypted = false
 let defaultFails = false
 let ownRuntimes = true
 let teamAgent = false
@@ -30,6 +33,9 @@ useIdentity({
   authenticateToken: async () => ({ user: { id: caller }, ...signedInAs }),
   getTeamMembership: async (_user, team) => (team === teamId && member ? { role: 'MEMBER' } : null),
 })
+spyOn(teamEncryption, 'teamCapabilities').mockImplementation(() =>
+  Promise.resolve(capabilities(encrypted ? 'on' : undefined)),
+)
 useRuntimeCatalog({
   listRuntimeInstances: async () =>
     [
@@ -103,6 +109,7 @@ app.onError(errorHandler)
 beforeEach(() => {
   member = true
   online = true
+  encrypted = false
   defaultFails = false
   ownRuntimes = true
   teamAgent = false
@@ -142,6 +149,21 @@ test('invalid ZIP content is rejected before staging and errors do not echo the 
 
   expect(response.status).toBe(400)
   expect(await response.text()).not.toContain('synthetic private note')
+  expect(reads).toBe(0)
+  expect(writes).toBe(0)
+})
+
+test('an end-to-end encrypted team imports nothing', async () => {
+  encrypted = true
+  const selection = JSON.stringify({ botKeys: [], chatKeys: [], enableSchedules: false })
+
+  for (const response of [
+    await request('preview', 'not a ZIP', 'application/zip'),
+    await request('some-batch/apply', selection),
+  ]) {
+    expect(response.status).toBe(409)
+    expect(await response.text()).toContain('team_end_to_end_encrypted')
+  }
   expect(reads).toBe(0)
   expect(writes).toBe(0)
 })

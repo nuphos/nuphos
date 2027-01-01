@@ -55,7 +55,7 @@ export const SEALED =
 export const NAME = 'name'
 const NAMED = `sealed-for:${NAME}:`
 
-export const holdsName = (text: string) => text.includes(NAMED)
+export const holdsName = (text: string) => text.includes(`${NAMED}e2e1.`)
 
 export const sealName = (teamKey: Buffer, version: number, teamId: string, name: string) =>
   NAMED +
