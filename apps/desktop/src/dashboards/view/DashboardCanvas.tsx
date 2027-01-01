@@ -126,6 +126,7 @@ export function DashboardCanvas({
               >
                 <PanelCard
                   panel={panel}
+                  readOnly={Boolean(detail.dashboard.convertedAt)}
                   teamId={detail.dashboard.teamId}
                   viewTimeRange={detail.viewTimeRange ?? detail.dashboard.timeRange}
                   loading={refreshing || busyPanels.has(panel.id)}

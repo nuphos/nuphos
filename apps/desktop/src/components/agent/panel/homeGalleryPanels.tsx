@@ -147,7 +147,11 @@ export function GalleryPanelPicker({
     async () => (await api.teamBoardsList(teamId)).filter((board) => board.runnerCount),
     teamId,
   )
-  const dashboards = useList(() => api.dashboardsList(teamId), teamId)
+  // A converted dashboard's panels are offered by its Board above.
+  const dashboards = useList(
+    async () => (await api.dashboardsList(teamId)).filter((d) => !d.convertedAt),
+    teamId,
+  )
   const runners = layout.runners ?? []
   const pinned = new Set([...layout.panels, ...runners].map(pinKey))
   const option = (pin: HomePin, title: string): PinOption => {

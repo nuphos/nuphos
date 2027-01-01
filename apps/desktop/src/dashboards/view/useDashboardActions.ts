@@ -1,10 +1,8 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { api } from '../../api'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n/index.ts'
-
-import { createNuphosDashboard } from './helpers'
 
 import type {
   DashboardViewRange,
@@ -18,7 +16,6 @@ type Args = {
   teamId: string
   viewRange?: DashboardViewRange
   selectedId: string | null
-  dashboards: NuphosDashboard[]
   setDashboards: Dispatch<SetStateAction<NuphosDashboard[]>>
   detail: NuphosDashboardDetail | null
   selectedDashboard: NuphosDashboard | null
@@ -35,7 +32,6 @@ export function useDashboardActions({
   teamId,
   viewRange,
   selectedId,
-  dashboards,
   setDashboards,
   detail,
   selectedDashboard,
@@ -46,11 +42,6 @@ export function useDashboardActions({
   setCustomRange,
 }: Args) {
   const [refreshing, setRefreshing] = useState(false)
-  const [creating, setCreating] = useState(false)
-  // Ref guard as well as state: the toolbar CTA reads `disabled` a render late,
-  // so a double click must be rejected synchronously.
-  const creatingRef = useRef(false)
-
   const openPanelAssistant = useCallback(() => {
     if (!selectedId) return
     const dashboardName =
@@ -61,23 +52,6 @@ export function useDashboardActions({
       { send: false },
     )
   }, [selectedId, selectedDashboard?.name, detail?.dashboard.name, onOpenAgentChat])
-
-  const createDashboard = useCallback(async () => {
-    if (creatingRef.current) return
-    creatingRef.current = true
-    setCreating(true)
-    try {
-      const created = await createNuphosDashboard(teamId, dashboards.length > 0)
-
-      setDashboards((prev) => [created, ...prev])
-      onDashboardOpened?.({ dashboardId: created.id, dashboardName: created.name })
-    } catch (err) {
-      toast.apiError(t('Could not create dashboard'), err)
-    } finally {
-      creatingRef.current = false
-      setCreating(false)
-    }
-  }, [teamId, dashboards.length, onDashboardOpened, setDashboards])
 
   const deleteDashboard = useCallback(
     async (dashboard: NuphosDashboard) => {
@@ -133,9 +107,7 @@ export function useDashboardActions({
 
   return {
     refreshing,
-    creating,
     openPanelAssistant,
-    createDashboard,
     deleteDashboard,
     refreshAll,
     applyDate,

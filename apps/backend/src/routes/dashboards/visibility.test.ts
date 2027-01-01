@@ -8,6 +8,7 @@ import { createRouter } from '@/routes/registry/router'
 
 import { registerDashboardAlertRoutes } from './alerts'
 import { registerDashboardRoutes } from './dashboards'
+import { registerDashboardExecutionRoutes } from './execution'
 import { registerDashboardPanelRoutes } from './panels'
 
 import type { TeamAuthVariables, VerifiedTeamId } from '@/middleware/auth'
@@ -105,6 +106,7 @@ const router = createRouter('/teams/:teamId/dashboards', app)
 registerDashboardRoutes(router, 'dashboards')
 registerDashboardPanelRoutes(router, 'dashboards')
 registerDashboardAlertRoutes(router, 'dashboards')
+registerDashboardExecutionRoutes(router, 'dashboards')
 
 type Who = { user: string; role: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' }
 const member = (role: Who['role']): Who => ({ user: new ObjectId().toHexString(), role })
@@ -265,29 +267,67 @@ describe('a personal dashboard whose creator is no longer in the team', () => {
   })
 })
 
-describe('creating', () => {
-  test('a request without visibility creates a team dashboard, as older clients expect', async () => {
-    const res = await call(owner, 'POST', '/', { name: 'Old client', timeRange: range })
-    const body = (await res.json()) as { visibility: string }
+describe('retirement', () => {
+  test('a new dashboard is refused, whoever asks', async () => {
+    for (const who of [owner, viewerOwner]) {
+      const res = await call(who, 'POST', '/', {
+        name: 'New',
+        timeRange: range,
+        visibility: 'personal',
+      })
 
-    expect(res.status).toBe(201)
-    expect(body.visibility).toBe('team')
+      expect(res.status).toBe(410)
+    }
+    expect(rowsOf('cost_dashboards')).toHaveLength(4)
   })
 
-  test('a Viewer creates a personal dashboard, but not a team one', async () => {
-    const mine = await call(viewerOwner, 'POST', '/', {
-      name: 'Mine',
-      timeRange: range,
-      visibility: 'personal',
-    })
-    const team = await call(viewerOwner, 'POST', '/', {
-      name: 'Team',
-      timeRange: range,
-      visibility: 'team',
+  test('a converted dashboard is still read, but nothing on it changes', async () => {
+    Object.assign(shared, { convertedAt: new Date('2026-12-30T00:00:00Z') })
+    const path = `/${shared._id.toHexString()}`
+    const read = await call(owner, 'GET', path)
+    const body = (await read.json()) as { canEdit: boolean; dashboard: { convertedAt: string } }
+
+    expect(read.status).toBe(200)
+    expect(body.canEdit).toBe(false)
+    expect(body.dashboard.convertedAt).toBe('2026-12-30T00:00:00.000Z')
+    expect((await call(owner, 'PUT', path, { cadence: 'daily' })).status).toBe(409)
+    expect((await call(admin, 'DELETE', path)).status).toBe(409)
+    const panel = await call(owner, 'POST', `${path}/panels`, {
+      title: 'Spend',
+      kind: 'scalar',
+      code: 'emit(1)',
     })
 
-    expect(mine.status).toBe(201)
-    expect(team.status).toBe(403)
+    expect(panel.status).toBe(409)
+    expect(rowsOf('cost_dashboards')).toContain(shared)
+  })
+
+  test.each([
+    ['PUT', '/panels/:panel', { title: 'Renamed' }],
+    ['DELETE', '/panels/:panel', undefined],
+    ['POST', '/panels/:panel/execute', {}],
+    ['POST', '/refresh', {}],
+    [
+      'PUT',
+      '/panels/:panel/alert',
+      {
+        enabled: true,
+        metric: { extract: 'scalar' },
+        condition: { op: 'gt', threshold: 1 },
+        channels: [{ type: 'slack', channelId: 'C1' }],
+      },
+    ],
+    ['DELETE', '/panels/:panel/alert', undefined],
+  ])('a converted dashboard refuses %s %s', async (method, path, body) => {
+    Object.assign(shared, { convertedAt: new Date('2026-12-30T00:00:00Z') })
+    const res = await call(
+      owner,
+      method,
+      `/${shared._id.toHexString()}${path.replace(':panel', panelId.toHexString())}`,
+      body,
+    )
+
+    expect(res.status).toBe(409)
   })
 })
 

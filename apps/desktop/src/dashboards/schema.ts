@@ -123,6 +123,8 @@ export type NuphosDashboardLayoutItem = {
 export type DashboardVisibility = 'personal' | 'team'
 
 export type NuphosDashboard = {
+  /** Set once the dashboard is a Board; it is read-only from then on. */
+  convertedAt?: string | null
   id: string
   teamId: string
   name: string
@@ -178,13 +180,6 @@ export type DashboardTimeRangeInput = {
   periodStart: string
   periodEnd: string
   granularity?: DashboardGranularity
-}
-
-export type CreateDashboardInput = {
-  name: string
-  timeRange: DashboardTimeRangeInput
-  rangePreset?: DashboardRangePreset
-  visibility?: DashboardVisibility
 }
 
 export type UpdateDashboardInput = {

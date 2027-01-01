@@ -69,6 +69,8 @@ export function serializeDashboard(doc: NuphosDashboard) {
     createdBy: doc.createdBy,
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
+    // Set once the dashboard has a Board; it is read-only from then on.
+    convertedAt: doc.convertedAt?.toISOString() ?? null,
   }
 }
 
@@ -135,4 +137,18 @@ export function serializePanel(
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   }
+}
+
+/** A dashboard as a team archive carries it. */
+export function portableDashboard(row: NuphosDashboard) {
+  const {
+    nextRefreshAt: _next,
+    lastScheduledRefreshAt: _last,
+    visibility: _visibility,
+    // Boards are not archived, so an imported copy is an ordinary, editable dashboard.
+    convertedAt: _converted,
+    ...portable
+  } = serializeDashboard(row)
+
+  return portable
 }
