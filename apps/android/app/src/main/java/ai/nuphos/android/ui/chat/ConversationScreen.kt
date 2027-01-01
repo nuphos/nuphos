@@ -437,10 +437,7 @@ fun ConversationScreen(
                             jumpTo = jumpTo?.let { ChatRow.rowId(rows, it) },
                             onJumped = { jumpTo = null },
                         ) { row ->
-                            if (row is ChatRow.Question) Column {
-                                DecisionBubble(row.question) { shownQuestion = row.question.id }
-                                questions?.failures?.get(row.question.id)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                            } else ChatRowView(
+                            ChatRowView(
                                 row = row,
                                 session = session,
                                 onLink = openLink,
@@ -451,6 +448,8 @@ fun ConversationScreen(
                                 onOpenChannel = { channelId ->
                                     nav.navigate("channel/${android.net.Uri.encode(channelId)}") { launchSingleTop = true }
                                 },
+                                onOpenQuestion = { shownQuestion = it },
+                                questionFailures = questions?.failures.orEmpty(),
                             )
                         }
                     } }
@@ -724,8 +723,14 @@ private fun ChatRowView(
     onOpenChannel: ((String) -> Unit)? = null,
     onEditRejected: () -> Unit = {},
     onOpenConnectors: (() -> Unit)? = null,
+    onOpenQuestion: (String) -> Unit = {},
+    questionFailures: Map<String, String> = emptyMap(),
 ) {
     when (row) {
+        is ChatRow.Question -> Column {
+            DecisionBubble(row.question) { onOpenQuestion(row.question.id) }
+            questionFailures[row.question.id]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
         is ChatRow.Timestamp -> TimestampLabel(row.date)
         is ChatRow.Event -> AgentEventRow(row, onLink, onOpenChannel) {
             UserAttachments(row.content, session, userRefs(row.content, session.canReadAttachments))
