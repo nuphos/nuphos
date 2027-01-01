@@ -67,6 +67,15 @@ export function callSealed(tool: string, args: Fields, turn: Bound): Fields {
   }
 }
 
+function readCall(text: string): Call {
+  try {
+    return record(JSON.parse(text)) as Call
+  } catch {
+    // In its own words, like every other refusal here.
+    throw new Error('It could not be read.')
+  }
+}
+
 /** The arguments of the call `bound` brings, made to `tool` on this computer; it opens once. */
 export function openedCall(
   key: (version: number) => Buffer,
@@ -76,11 +85,13 @@ export function openedCall(
 ): Fields {
   if (!bound.call || !isEnvelope(bound.call))
     throw new Error('It is not sealed: update Nuphos where it was sent from.')
-  const call = record(JSON.parse(openField(key, place(bound), bound.call))) as Call
+  const call = readCall(openField(key, place(bound), bound.call))
 
   if (call.device !== teams.deviceId() || call.tool !== tool)
     throw new Error('It was made to another computer or tool.')
-  if (Math.abs(Date.now() - call.sentAt) > FRESH_MS)
+  const age = Math.abs(Date.now() - call.sentAt)
+
+  if (Number.isNaN(age) || age > FRESH_MS)
     throw new Error('It is too old, or the clocks of the two computers differ.')
   if (!teams.first(call.id, 2 * FRESH_MS)) throw new Error('It already ran.')
   teams.remember(bound.teamId)

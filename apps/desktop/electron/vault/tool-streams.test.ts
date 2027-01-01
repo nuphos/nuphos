@@ -22,6 +22,7 @@ const held = new Map<number, Buffer>([
 ])
 const BOUND = { teamId: 'team-1', conversationId: 'chat-1' }
 const DEVICE = 'mac'
+const CALL = { ...at(BOUND), field: 'call' }
 const seal = (text: string) => sealField(KEY, 1, at(BOUND), text)
 const open = (value: string, field?: string) =>
   openField((version) => held.get(version)!, at(BOUND, field), value)
@@ -191,6 +192,13 @@ test('a call this computer cannot open never runs, and its agent is told why', a
     ['exec', JSON.stringify(ready), undefined, /not sealed/],
     // A text of the conversation that reads like a call is none.
     ['exec', seal(JSON.stringify({ id: 'x', sentAt: Date.now(), device: DEVICE })), undefined, /./],
+    ['exec', sealField(KEY, 1, CALL, 'ls {'), undefined, /refused: It could not be read\.$/],
+    [
+      'exec',
+      sealField(KEY, 1, CALL, JSON.stringify({ ...ready, sentAt: undefined })),
+      undefined,
+      /too old/,
+    ],
     ['exec', call('exec', list, 'chat-2'), undefined, /./],
     ['exec', call('exec', { ...list, device: 'box' }), undefined, /another computer or tool/],
     ['terminal', call('exec', list), undefined, /another computer or tool/],
