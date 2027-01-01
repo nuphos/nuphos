@@ -131,7 +131,8 @@ struct TeamTextTransportTests {
                 try isOwn(call, &ids)
                 #expect(call["device"] as? String == "mac" && call["tool"] as? String == tool, "\(path)")
                 let value = ["baseUrl": "https://gw.example/v1", "apiKey": "SECRET"]
-                #expect(call["args"] as? NSDictionary == ["agent": agent, "value": value], "\(path)")
+                let args = NSDictionary(dictionary: ["agent": agent, "value": value])
+                #expect(call["args"] as? NSDictionary == args, "\(path)")
             }
             // What a sign-in is answered with goes the same way, beside which sign-in it answers.
             for (runtime, agent) in [("local_u_mac", "claude-code"), ("local_u_mac_codex", "codex"), ("local_u_mac_codex_a-1", "a-1")] {
@@ -145,7 +146,8 @@ struct TeamTextTransportTests {
                 let call = try object(plain)
                 try isOwn(call, &ids)
                 #expect(call["device"] as? String == "mac" && call["tool"] as? String == "answerSignIn", "\(runtime)")
-                #expect(call["args"] as? NSDictionary == ["agent": agent, "value": ["code": "SECRET"]], "\(runtime)")
+                let args = NSDictionary(dictionary: ["agent": agent, "value": ["code": "SECRET"]])
+                #expect(call["args"] as? NSDictionary == args, "\(runtime)")
             }
             // Adding a built-in agent says nothing worth sealing.
             let added = #"{"teamId":"\#(Self.team)","provider":"codex"}"#
