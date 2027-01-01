@@ -56,8 +56,24 @@ nonisolated struct TeamText {
     }
 
     func seal(_ text: String, in sessionId: String, key: String? = nil) throws -> String {
+        try seal(text, at: place(sessionId, key))
+    }
+
+    private func seal(_ text: String, at place: TeamEnvelope.Place) throws -> String {
         guard let newest = keys.max(by: { $0.key < $1.key }) else { throw NoKey() }
-        return try TeamEnvelope.seal(text, version: newest.key, at: place(sessionId, key), with: newest.value)
+        return try TeamEnvelope.seal(text, version: newest.key, at: place, with: newest.value)
+    }
+
+    /// Settings for one of a computer's agents, as the one call only that computer opens, once
+    /// (`apps/desktop/electron/vault/device-settings.ts`).
+    func sealSettings(_ value: [String: Any], for deviceId: String, _ request: String, agent: String) throws -> String {
+        let call: [String: Any] = [
+            "id": UUID().uuidString, "sentAt": Int(Date.now.timeIntervalSince1970 * 1000), "device": deviceId, "tool": request,
+            "args": ["agent": agent, "value": value],
+        ]
+        let json = try JSONSerialization.data(withJSONObject: call, options: .withoutEscapingSlashes)
+        return try seal(
+            String(decoding: json, as: UTF8.self), at: .init(teamId: teamId, kind: "message", recordId: deviceId, field: "call"))
     }
 
     func sealName(_ name: String) throws -> String { try Self.named + seal(name, in: Self.name) }

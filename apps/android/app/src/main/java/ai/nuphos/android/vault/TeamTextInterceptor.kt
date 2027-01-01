@@ -37,11 +37,12 @@ class TeamTextInterceptor(
 ) : Interceptor {
     /**
      * A conversation's request; [action] is what follows its id, `chat` for a turn, `new` for a Bot or a chat, or
-     * `names` for a request that is no conversation's: only titles and names open in its answer.
+     * `names` for a request that is no conversation's: only titles and names open in its answer. Settings for a
+     * computer's [agent] are one of those, with the computer for [sessionId] and its request for [action].
      */
-    private class Route(val method: String, val sessionId: String?, val action: String) {
-        val namesOnly get() = action == "new" || action == "names"
-        val seals get() = when (action) {
+    private class Route(val method: String, val sessionId: String?, val action: String, val agent: String? = null) {
+        val namesOnly get() = action == "new" || action == "names" || agent != null
+        val seals get() = agent != null || when (action) {
             "chat", "new", "steer", "channel-messages", "answer", "resolve" -> method == "POST"
             "transcript" -> method == "PUT"
             "title" -> method == "PATCH"
@@ -52,18 +53,29 @@ class TeamTextInterceptor(
     private fun route(request: Request): Route? {
         val all = request.url.pathSegments.filter { it.isNotEmpty() }
         val path = all.dropWhile { it != "agent" }.drop(1)
+        val settings = settings(request.method, path)
         return when {
             // A file stays as it is, and the vault's own requests are how the key is read. The team's own request
             // is how it is known to encrypt.
             "attachments" in all || "vault" in all || all.getOrNull(all.size - 2) == "teams" -> null
             path == listOf("chat") -> Route(request.method, null, "chat")
             path == listOf("bots") || path == listOf("channels") -> Route(request.method, null, "new")
+            settings != null -> Route(request.method, path[1], settings, agent = path[3])
             path.firstOrNull() != "conversations" -> Route(request.method, null, "names")
             path.getOrNull(2) == "decisions" -> Route(request.method, path[1], path.last())
             // A chat read through a Bot in it: its words are sealed for the chat, not for the Bot.
             path.getOrNull(2) == "guest-chats" -> Route(request.method, path.getOrNull(3) ?: path[1], "guest-chats")
             else -> Route(request.method, path.getOrNull(1), path.getOrNull(2).orEmpty())
         }
+    }
+
+    /** What a computer calls the request that brings it settings, if `agent/`[path] does. */
+    private fun settings(method: String, path: List<String>) = when {
+        path.firstOrNull() != "devices" || path.getOrNull(2) != "agents" -> null
+        method == "PUT" && path.drop(3) == listOf("custom") -> "setCustomAgent"
+        method == "PUT" && path.drop(4) == listOf("custom-provider") -> "setCustomProvider"
+        method == "POST" && path.drop(4) == listOf("custom-provider", "check") -> "checkCustomProvider"
+        else -> null
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -87,8 +99,13 @@ class TeamTextInterceptor(
                 if (TeamText.UNREADABLE in body.toString()) return refused(request, Words(R.string.team_text_send_failed))
                 val held = teams.keys(teamId, emptySet(), sending = true)
                 held.missing?.let { return refused(request, Words(it.send)) }
-                val sealed = seal(body, route.action, TeamText(teamId, held.keys) { "" }, sessionId).toString()
-                sent = request.newBuilder().method(request.method, sealed.toRequestBody(Http.jsonMedia)).build()
+                val text = TeamText(teamId, held.keys) { "" }
+                val sealed = route.agent?.let { agent ->
+                    val beside = body.filterKeys { it == "teamId" || it == "label" }
+                    val settings = text.sealSettings(JsonObject(body - beside.keys), sessionId, route.action, agent)
+                    JsonObject(beside + ("sealed" to JsonPrimitive(settings)))
+                } ?: seal(body, route.action, text, sessionId)
+                sent = request.newBuilder().method(request.method, sealed.toString().toRequestBody(Http.jsonMedia)).build()
             }
         }
         // Asked only once an envelope is seen: anyone can type one, so it says nothing about the team.

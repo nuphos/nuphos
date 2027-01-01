@@ -64,6 +64,7 @@ function app(
         ? Promise.resolve(box)
         : Promise.reject(new AppError(403, 'owner_only', refusal)),
     verifyRecently: note('verified'),
+    assertSealed: () => Promise.resolve(),
     isMember: () => Promise.resolve(true),
     getPresence: () =>
       Promise.resolve({
@@ -228,4 +229,18 @@ test('a malformed or oversized program is refused before anything else', async (
   ])
     expect((await put(bad)).status).toBe(400)
   expect(calls).toEqual([])
+})
+
+test('an encrypted team’s program reaches the computer only sealed, its name beside it', async () => {
+  const assertSealed = (_team: string, settings: object) =>
+    'sealed' in settings
+      ? Promise.resolve()
+      : Promise.reject(new AppError(409, 'team_end_to_end_encrypted', 'Update the app'))
+  const { put, calls } = app({ assertSealed })
+
+  expect(await put()).toMatchObject({ status: 409, code: 'team_end_to_end_encrypted' })
+  expect(calls).toEqual([])
+  expect((await put({ ...program, sealed: 'e2e1.1.x', label: 'My agent' })).status).toBe(201)
+  expect(calls[1]?.[2]).toEqual({ sealed: 'e2e1.1.x' })
+  expect(calls.at(-1)).toEqual(['named', 'transport', 'box', 'My agent'])
 })

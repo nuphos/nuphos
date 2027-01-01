@@ -18,10 +18,12 @@ nonisolated enum TeamTextTransport {
     }
 
     /// A conversation's request; `action` is what follows its id, `chat` for a turn, or `new` for a Bot or a chat.
+    /// Settings for a computer's `agent` have the computer for `sessionId` and its request for `action`.
     private struct Route {
         let sessionId: String?
         let action: String
         let seals: Bool
+        var agent: String?
 
         init?(_ request: URLRequest) {
             guard let path = request.url?.pathComponents.drop(while: { $0 != "agent" }).dropFirst().map({ $0 }) else { return nil }
@@ -29,6 +31,9 @@ nonisolated enum TeamTextTransport {
                 (sessionId, action) = (nil, "chat")
             } else if path == ["bots"] || path == ["channels"] {
                 (sessionId, action) = (nil, "new")
+            } else if let settings = Self.settings(request.httpMethod, path) {
+                (sessionId, action, agent, seals) = (path[1], settings, path[3], true)
+                return
             } else {
                 guard path.first == "conversations", !path.contains("attachments") else { return nil }
                 // A chat read through a Bot in it: its words are sealed for the chat, not for the Bot.
@@ -41,6 +46,17 @@ nonisolated enum TeamTextTransport {
             case "transcript": request.httpMethod == "PUT"
             case "title": request.httpMethod == "PATCH"
             default: false
+            }
+        }
+
+        /// What a computer calls the request that brings it settings, if `path` does.
+        private static func settings(_ method: String?, _ path: [String]) -> String? {
+            guard path.first == "devices", path.count > 3, path[2] == "agents" else { return nil }
+            return switch (method, Array(path[4...])) {
+            case ("PUT", []) where path[3] == "custom": "setCustomAgent"
+            case ("PUT", ["custom-provider"]): "setCustomProvider"
+            case ("POST", ["custom-provider", "check"]): "checkCustomProvider"
+            default: nil
             }
         }
     }
@@ -85,8 +101,21 @@ nonisolated enum TeamTextTransport {
         if let missing = held.missing { throw Refused(missing.send) }
         let text = TeamText(teamId: teamId, keys: held.keys)
         var sent = request
-        sent.httpBody = try JSONSerialization.data(
-            withJSONObject: seal(body, route.action, text, route.sessionId ?? body["id"] as? String ?? ""), options: .withoutEscapingSlashes)
+        let sessionId = route.sessionId ?? body["id"] as? String ?? ""
+        let sealed = if let agent = route.agent { try sealSettings(body, text, sessionId, route.action, agent) } else {
+            try seal(body, route.action, text, sessionId)
+        }
+        sent.httpBody = try JSONSerialization.data(withJSONObject: sealed, options: .withoutEscapingSlashes)
+        return sent
+    }
+
+    /// The server reads only the team and the label the computer is listed with.
+    private static func sealSettings(
+        _ body: [String: Any], _ text: TeamText, _ deviceId: String, _ request: String, _ agent: String
+    ) throws -> [String: Any] {
+        var sent = body.filter { ["teamId", "label"].contains($0.key) }
+        let value = body.filter { sent[$0.key] == nil }
+        sent["sealed"] = try text.sealSettings(value, for: deviceId, request, agent: agent)
         return sent
     }
 
@@ -137,7 +166,7 @@ nonisolated enum TeamTextTransport {
         let versions = TeamText.versions(in: data)
         guard !versions.isEmpty else { return data }
         let route = Route(request)
-        let isConversation = route.map { $0.action != "new" } ?? false
+        let isConversation = route.map { $0.action != "new" && $0.agent == nil } ?? false
         guard isConversation || holdsNames(data, answering: request),
               let value = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) else { return data }
         let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }

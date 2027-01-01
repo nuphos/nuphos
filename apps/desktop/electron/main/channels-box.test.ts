@@ -6,7 +6,8 @@ const calls: unknown[][] = []
 mock.module('../atlas/client.ts', {
   namedExports: {
     call: (...args: unknown[]) => {
-      calls.push(args)
+      // Whether the team encrypts is asked before settings leave; this one does not.
+      if (args[1] !== '/teams/team-1') calls.push(args)
 
       return Promise.resolve({})
     },

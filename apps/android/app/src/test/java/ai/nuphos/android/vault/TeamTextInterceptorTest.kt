@@ -5,6 +5,8 @@ import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.ChatMessage
 import ai.nuphos.android.model.ChatPart
 import ai.nuphos.android.vault.TeamEnvelope.Place
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -82,6 +84,29 @@ class TeamTextInterceptorTest {
         }
         assertEquals("the key is opened once", 1, opens)
         assertEquals("the team is asked about once", 1, sent.count { it.first.url.encodedPath == "/api/teams/$team" })
+    }
+
+    @Test fun `settings for a computer leave as one sealed call, for it and that request alone`() {
+        val value = """{"baseUrl":"https://gw.example/v1","apiKey":"SECRET"}"""
+        for ((method, path, meant) in listOf(
+            Triple("PUT", "a-1/custom-provider", "setCustomProvider" to "a-1"),
+            Triple("POST", "codex/custom-provider/check", "checkCustomProvider" to "codex"),
+            Triple("PUT", "custom", "setCustomAgent" to "custom"),
+        )) {
+            val body = Http.json.parseToJsonElement(value) as JsonObject
+            val beside = mapOf("teamId" to JsonPrimitive(team), "label" to JsonPrimitive("Mine"))
+            assertEquals(path, 200, call(method, "devices/mac/agents/$path", JsonObject(body + beside).toString(), query = "").first)
+            val wire = Http.json.parseToJsonElement(sent.last().second) as JsonObject
+            assertEquals(path, beside, wire - "sealed")
+            val sealed = (wire.getValue("sealed") as JsonPrimitive).content
+            val call = Http.json.parseToJsonElement(TeamEnvelope.open({ key }, Place(team, "message", "mac", "call"), sealed)) as JsonObject
+            assertEquals(path, JsonPrimitive("mac"), call["device"])
+            assertEquals(path, JsonPrimitive(meant.first), call["tool"])
+            assertEquals(path, JsonObject(mapOf("agent" to JsonPrimitive(meant.second), "value" to body)), call["args"])
+        }
+        // Adding a built-in agent says nothing worth sealing.
+        call("POST", "devices/mac/agents", """{"teamId":"$team","provider":"codex"}""", query = "")
+        assertEquals("""{"teamId":"$team","provider":"codex"}""", sent.last().second)
     }
 
     @Test fun `what was picked leaves as one sealed text, and the server's own options stay`() {

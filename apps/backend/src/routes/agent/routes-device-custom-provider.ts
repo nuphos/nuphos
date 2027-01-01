@@ -9,6 +9,8 @@ import { LOCAL_AGENT_PROVIDERS } from '@/lib/agent/devices/local-runtime/protoco
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 
+import { assertSealedSettings } from './device-settings-sealed'
+
 import type { HostDevice } from './device-agent-host'
 import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
 import type { AuthVariables } from '@/middleware/auth'
@@ -29,10 +31,17 @@ const providerSchema = z.object({
 /** One request to a computer holds 16,384 characters, its method and agent included. */
 const MAX_PROVIDER_CHARS = 16_000
 
+/** In an end-to-end encrypted team the sender's device seals it all for the computer. */
+const sentSchema = z.union([
+  providerSchema.pick({ teamId: true }).extend({ sealed: z.string() }),
+  providerSchema,
+])
+
 export const customProviderDeps = {
   readCustomProvider: readLocalCustomProvider,
   setCustomProvider: setLocalCustomProvider,
   checkCustomProvider: checkLocalCustomProvider,
+  assertSealed: assertSealedSettings,
 }
 
 export type CustomProviderDeps = typeof customProviderDeps
@@ -78,7 +87,10 @@ export function customProviderRoutes(
     return { target, agent }
   }
 
-  const parsed = ({ teamId: _teamId, ...value }: z.infer<typeof providerSchema>) => {
+  const parsed = async (teamId: string, sent: z.infer<typeof sentSchema>) => {
+    const { teamId: _teamId, ...value } = sent
+
+    await deps.assertSealed(teamId, value)
     if (JSON.stringify(value).length > MAX_PROVIDER_CHARS)
       throw new AppError(400, 'custom_provider_invalid', 'That is too long. Enter fewer model IDs.')
 
@@ -91,18 +103,14 @@ export function customProviderRoutes(
     return c.json({ provider: await deps.readCustomProvider(target, agent) })
   })
 
-  routes.handle(
-    'agent.devices.agents.customProvider.put',
-    zv('json', providerSchema),
-    async (c) => {
-      const body = c.req.valid('json')
-      const { target, agent } = await agentOn(c, body.teamId)
+  routes.handle('agent.devices.agents.customProvider.put', zv('json', sentSchema), async (c) => {
+    const body = c.req.valid('json')
+    const { target, agent } = await agentOn(c, body.teamId)
 
-      await deps.setCustomProvider(target, agent, parsed(body))
+    await deps.setCustomProvider(target, agent, await parsed(target.teamId, body))
 
-      return c.json({ ok: true })
-    },
-  )
+    return c.json({ ok: true })
+  })
 
   routes.handle('agent.devices.agents.customProvider.delete', async (c) => {
     const { target, agent } = await agentOn(c)
@@ -112,14 +120,12 @@ export function customProviderRoutes(
     return c.body(null, 204)
   })
 
-  routes.handle(
-    'agent.devices.agents.customProvider.check',
-    zv('json', providerSchema),
-    async (c) => {
-      const body = c.req.valid('json')
-      const { target, agent } = await agentOn(c, body.teamId)
+  routes.handle('agent.devices.agents.customProvider.check', zv('json', sentSchema), async (c) => {
+    const body = c.req.valid('json')
+    const { target, agent } = await agentOn(c, body.teamId)
 
-      return c.json(await deps.checkCustomProvider(target, agent, parsed(body)))
-    },
-  )
+    const value = await parsed(target.teamId, body)
+
+    return c.json(await deps.checkCustomProvider(target, agent, value))
+  })
 }

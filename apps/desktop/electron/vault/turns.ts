@@ -9,7 +9,7 @@
 
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
-import { SEALED, envelopes, openPost, openRuns, sealField } from './envelope.ts'
+import { SEALED, envelopes, keyIn, openPost, openRuns, sealField } from './envelope.ts'
 import { ending } from './failure.ts'
 import { toolsEndpoint } from './tools.ts'
 import { chunkShape, frameSealed, parse, stateSealed, terminalAnswers } from './turn-frames.ts'
@@ -55,13 +55,7 @@ function opened(
   sealed?: Map<string, string>,
 ) {
   if (!Array.isArray(prompt)) return prompt
-  const key = (version: number) => {
-    const held = keys.get(version)
-
-    if (!held) throw new Error('This computer does not hold that version of the team key.')
-
-    return held
-  }
+  const key = keyIn(keys)
 
   return prompt.map((block: unknown) => {
     const { type, text } = (block ?? {}) as { type?: unknown; text?: unknown }

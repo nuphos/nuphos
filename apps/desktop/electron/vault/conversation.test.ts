@@ -4,7 +4,7 @@ import { beforeEach, mock, test } from 'node:test'
 import * as scan from '../../../backend/src/lib/secrets/scan-sync.ts'
 import { buildAtlasError } from '../atlas/error.ts'
 
-import { UNREADABLE, sealField, sealName } from './envelope.ts'
+import { UNREADABLE, openField, sealField, sealName } from './envelope.ts'
 
 import type { Place } from './envelope.ts'
 
@@ -61,8 +61,16 @@ mock.module('./team.ts', {
   },
 })
 
-const { inOrder, openConversation, openNames, sealMessages, sealText, sealTitle, sealTranscript } =
-  await import('./conversation.ts')
+const {
+  inOrder,
+  openConversation,
+  openNames,
+  sealMessages,
+  sealSettings,
+  sealText,
+  sealTitle,
+  sealTranscript,
+} = await import('./conversation.ts')
 
 const message = { kind: 'message', recordId: SESSION, field: 'text' } as const
 const sealed = (text: string, at: Partial<Place> = {}, version = 1) =>
@@ -483,4 +491,22 @@ test('frames reach the renderer opened and in order', async () => {
     { type: 'text-delta', delta: 'Hi' },
     { type: 'finish' },
   ])
+})
+
+test('settings for a computer leave sealed for it, its agent and the request, unless the team does not encrypt', async () => {
+  const value = { baseUrl: 'https://gw.example.com', apiKey: 'sk-fake' }
+  const settings = (teamId: string) =>
+    sealSettings(teamId, 'mac', 'setCustomProvider', 'codex', value)
+
+  assert.equal(await settings(PLAIN_TEAM), value)
+  const sent = (await settings(TEAM)) as { sealed: string }
+
+  assert.deepEqual(Object.keys(sent), ['sealed'])
+  const at: Place = { teamId: TEAM, kind: 'message', recordId: 'mac', field: 'call' }
+  const call = JSON.parse(openField((version) => held.get(version)!, at, sent.sealed))
+
+  assert.deepEqual(
+    { device: call.device, tool: call.tool, args: call.args },
+    { device: 'mac', tool: 'setCustomProvider', args: { agent: 'codex', value } },
+  )
 })

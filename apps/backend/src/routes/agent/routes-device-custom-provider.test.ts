@@ -18,7 +18,10 @@ function app(
   {
     customProviders,
     agentInstances = true,
-  }: { customProviders?: string[]; agentInstances?: boolean } = { customProviders: ['codex'] },
+    encrypted = false,
+  }: { customProviders?: string[]; agentInstances?: boolean; encrypted?: boolean } = {
+    customProviders: ['codex'],
+  },
 ) {
   const log: unknown[] = []
   const routes = createRouter('/agent', new Hono<{ Variables: AuthVariables }>())
@@ -34,6 +37,10 @@ function app(
         presence: { status: { agents: {}, agentInstances: true, customProviders } },
       } as unknown as HostDevice)
     },
+    assertSealed: (_team, settings) =>
+      encrypted && !('sealed' in settings)
+        ? Promise.reject(new AppError(409, 'team_end_to_end_encrypted', 'Update the app'))
+        : Promise.resolve(),
     readCustomProvider: (_target, agent) => {
       log.push(agent)
 
@@ -119,4 +126,24 @@ test('more than one request to the computer holds is refused before it is sent',
     { code: 'custom_provider_invalid' },
   ])
   expect(log).toEqual([['use', team]])
+})
+
+test('an encrypted team’s provider reaches the computer only sealed, and only that', async () => {
+  const { log, send } = app({ customProviders: ['codex'], encrypted: true })
+  const refused = [409, { code: 'team_end_to_end_encrypted' }]
+  const sent = { teamId: team, sealed: 'e2e1.1.x' }
+
+  expect(await send('PUT', added, { teamId: team, ...value })).toEqual(refused)
+  expect(await send('POST', 'codex', { teamId: team, ...value }, '/check')).toEqual(refused)
+  log.length = 0
+  // What stands beside the sealed text goes no further.
+  expect((await send('PUT', added, { ...value, ...sent }))[0]).toBe(200)
+  expect((await send('POST', 'codex', sent, '/check'))[0]).toBe(200)
+  expect(log).toEqual([
+    ['use', team],
+    [target, { instanceId: added }, { sealed: sent.sealed }],
+    ['use', team],
+    [{ provider: 'codex' }, { sealed: sent.sealed }],
+  ])
+  expect((await send('PUT', added, { ...sent, sealed: 'x'.repeat(16_001) }))[0]).toBe(400)
 })

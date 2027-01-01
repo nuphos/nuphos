@@ -103,6 +103,32 @@ struct TeamTextTransportTests {
     }
     private var onlyAsked: Bool { Backend.sent.allSatisfy { $0.path == "/api/teams/\(Self.team)" } }
 
+    @Test func settingsForAComputerLeaveAsOneSealedCallForItAndThatRequestAlone() async throws {
+        try await signedIn {
+            for (method, path, tool, agent) in [
+                ("PUT", "a-1/custom-provider", "setCustomProvider", "a-1"),
+                ("POST", "codex/custom-provider/check", "checkCustomProvider", "codex"),
+                ("PUT", "custom", "setCustomAgent", "custom"),
+            ] {
+                let body = #"{"teamId":"\#(Self.team)","label":"Mine","baseUrl":"https://gw.example/v1","apiKey":"SECRET"}"#
+                #expect(try await call(method, "devices/mac/agents/\(path)", body, asks: false).code == 200, "\(path)")
+                let wire = try object(#require(Backend.sent.last).body)
+                #expect(wire.count == 3 && wire["teamId"] as? String == Self.team && wire["label"] as? String == "Mine", "\(path)")
+                let plain = try TeamEnvelope.open(
+                    #require(wire["sealed"] as? String), at: .init(teamId: Self.team, kind: "message", recordId: "mac", field: "call")
+                ) { _ in Self.key }
+                let call = try object(plain)
+                #expect(call["device"] as? String == "mac" && call["tool"] as? String == tool, "\(path)")
+                let value = ["baseUrl": "https://gw.example/v1", "apiKey": "SECRET"]
+                #expect(call["args"] as? NSDictionary == ["agent": agent, "value": value], "\(path)")
+            }
+            // Adding a built-in agent says nothing worth sealing.
+            let added = #"{"teamId":"\#(Self.team)","provider":"codex"}"#
+            _ = try await call("POST", "devices/mac/agents", added, asks: false)
+            #expect(Backend.sent.last?.body == added)
+        }
+    }
+
     @Test func eachWayOfSendingWordsLeavesTheDeviceSealedForItsConversation() async throws {
         try await signedIn {
             let messages = #""messages":[{"id":"m","role":"user","parts":[{"type":"text","text":"SECRET"}]}]"#
