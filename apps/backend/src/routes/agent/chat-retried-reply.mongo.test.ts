@@ -119,4 +119,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a turn retried on the same strea
     // The failed attempt is not history for the agent.
     expect(messages.map((message) => message.id)).toEqual(['u1'])
   })
+
+  test('keeps a failed reply that ran a tool', async () => {
+    await agentMessages().deleteMany({ sessionId: SESSION })
+    await persistInterruptedPreviewTurn({
+      ...turn([prompt]),
+      text: '',
+      toolSteps: [{ toolCallId: 'call-1', toolName: 'Bash', input: {}, output: 'done' }],
+      error: new AppError(409, 'runtime_offline', 'The computer running this agent is offline.'),
+    })
+
+    await plan()
+
+    expect(await transcript()).toContainEqual([STREAM, ['tool', 'turn-interrupted']])
+  })
 })

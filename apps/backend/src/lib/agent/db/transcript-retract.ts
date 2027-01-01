@@ -4,6 +4,7 @@ import { withTranscriptWriteLock } from './transcript-write-lock'
 import type { AgentMessage } from './shared'
 
 import { withoutEmptyTurnSentinel } from '@/lib/claude-code-preview/codex-turn-failure'
+import { TOOL } from '@/lib/sealed-transcript-parts'
 
 export type RetractOutcome = 'retracted' | 'not_found' | 'not_sender' | 'answered'
 
@@ -17,10 +18,7 @@ function isOutput(part: unknown): boolean {
     return Boolean((part as { text?: string }).text?.trim())
 
   return (
-    type === 'file' ||
-    type === 'dynamic-tool' ||
-    type === 'data-steering' ||
-    (typeof type === 'string' && type.startsWith('tool-'))
+    type === 'file' || type === 'data-steering' || (typeof type === 'string' && TOOL.test(type))
   )
 }
 
