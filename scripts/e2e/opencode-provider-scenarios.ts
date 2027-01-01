@@ -12,10 +12,10 @@ import {
   symlinkSync,
 } from 'node:fs'
 import { createServer } from 'node:http'
-import { hostname, tmpdir } from 'node:os'
+import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { artifacts, home, until } from './processes.ts'
+import { artifacts, home, scratch, until } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
@@ -76,7 +76,7 @@ function installOpenCode(): () => void {
   const link = join(home, '.local', 'bin', 'opencode')
 
   if (existsSync(link)) return () => {}
-  const dir = mkdtempSync(join(tmpdir(), 'nuphos-e2e-opencode-'))
+  const dir = mkdtempSync(join(scratch, 'opencode-'))
 
   execFileSync('npm', ['install', '--no-audit', '--no-fund', `opencode-ai@${OPENCODE}`], {
     cwd: dir,

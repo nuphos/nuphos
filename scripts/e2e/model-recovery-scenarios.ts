@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 
 import { agentLog } from './agent-log.ts'
 import { forgetComputer } from './computer-scenarios.ts'
-import { artifacts, until } from './processes.ts'
+import { artifacts, scratch, until } from './processes.ts'
 import { DESKTOP_DIR, startSecondComputer } from './second-computer.ts'
 import { newTask, pickInRow, send } from './ui.ts'
 
@@ -21,7 +21,7 @@ const PROBE_FAILS = join(artifacts, 'model-recovery-probe-fails')
 /** The app's bundle with the fixture agent as the computer's own Codex. */
 function codexBundle(stack: Stack): string {
   const real = join(DESKTOP_DIR, 'build', 'local-runtime', 'linux-x64')
-  const root = join(artifacts, 'model-recovery-bundle')
+  const root = join(scratch, 'model-recovery-bundle')
   const adapter = join(root, 'adapters', 'codex')
   const manifest = JSON.parse(readFileSync(join(real, 'manifest.json'), 'utf8')) as {
     adapters: Record<string, { version: string }>

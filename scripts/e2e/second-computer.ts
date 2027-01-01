@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { backendLog } from './backend-log.ts'
-import { artifacts, frozen, spawn, stop, until } from './processes.ts'
+import { artifacts, frozen, scratch, spawn, stop, until } from './processes.ts'
 
 import type { Stack } from './stack.ts'
 
@@ -132,7 +132,7 @@ export function fixtureBundle(
   { provider = 'claude-code', env = {} }: { provider?: string; env?: Record<string, string> } = {},
 ): string {
   const real = join(DESKTOP_DIR, 'build', 'local-runtime', 'linux-x64')
-  const root = join(artifacts, `${name}-bundle`)
+  const root = join(scratch, `${name}-bundle`)
   const adapter = join(root, 'adapters', provider)
   const manifest = JSON.parse(readFileSync(join(real, 'manifest.json'), 'utf8')) as {
     adapters: Record<string, { version: string }>

@@ -3,8 +3,9 @@
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:https'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+import { scratch } from './processes.ts'
 
 import type { IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -31,7 +32,7 @@ export const replyWith = (sessionId: string, status: number) => replies.set(sess
 
 /** Starts it on a free port; the backend's environment to trust it. */
 export async function startWebhookReceiver(): Promise<Record<string, string>> {
-  const dir = mkdtempSync(join(tmpdir(), 'nuphos-e2e-webhook-'))
+  const dir = mkdtempSync(join(scratch, 'webhook-'))
   const [key, cert] = [join(dir, 'key.pem'), join(dir, 'cert.pem')]
   const subject = ['-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1']
 

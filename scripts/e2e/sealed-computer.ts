@@ -2,14 +2,13 @@
 // scripted agent in place of a CLI. The agent is behind the sealing, so it reads and writes plain words.
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { RuntimeTunnelClient } from '../../apps/desktop/electron/main/local-runtime/tunnel-client.ts'
 import { sealedTeams } from '../../apps/desktop/electron/vault/sealed-teams.ts'
 import { sealingTurns } from '../../apps/desktop/electron/vault/turns.ts'
 
-import { until } from './processes.ts'
+import { scratch, until } from './processes.ts'
 
 import type {
   SocketEvent,
@@ -122,7 +121,7 @@ export async function sealedComputer(
     allowLocalExec: true,
   })
   const keys = async () => new Map([[version, key]])
-  const dir = mkdtempSync(path.join(tmpdir(), 'sealed-teams-'))
+  const dir = mkdtempSync(path.join(scratch, 'sealed-teams-'))
   const sealing = sealingTurns(sealedTeams(keys, dir, () => deviceId))
   const client = new RuntimeTunnelClient({
     connectBackend: () =>

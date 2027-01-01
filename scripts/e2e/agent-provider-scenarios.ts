@@ -11,13 +11,13 @@ import {
   rmSync,
   symlinkSync,
 } from 'node:fs'
-import { hostname, tmpdir } from 'node:os'
+import { hostname } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { AZURE_STAND_IN_PORT, anthropicStub, azureStub } from './agent-provider-stubs.ts'
 import { moveFromPhone } from './phone-provider.ts'
-import { artifacts, home, until } from './processes.ts'
+import { artifacts, home, scratch, until } from './processes.ts'
 import { openRuntime } from './runtime-list.ts'
 import { escapeRuntimeSettings, newTask, openComputers, pickInRow, send } from './ui.ts'
 
@@ -30,7 +30,7 @@ import type { Page } from 'playwright-core'
 export async function install(bin: string, pkg: string, root = home): Promise<() => void> {
   const link = join(root, '.local', 'bin', bin)
   const aside = `${link}.e2e-aside`
-  const dir = mkdtempSync(join(tmpdir(), `nuphos-e2e-${bin}-`))
+  const dir = mkdtempSync(join(scratch, `${bin}-`))
 
   // Not the sync call: the stack's stubs run in this process and must keep answering meanwhile.
   await promisify(execFile)('npm', ['install', '--no-audit', '--no-fund', pkg], { cwd: dir })

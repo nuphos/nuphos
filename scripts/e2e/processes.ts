@@ -2,7 +2,7 @@
 // artifact directory and is stopped, newest first, when the run ends.
 import { spawn as spawnChild } from 'node:child_process'
 import { randomInt } from 'node:crypto'
-import { createWriteStream, mkdtempSync, readFileSync } from 'node:fs'
+import { createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,8 +11,11 @@ import type { ChildProcess } from 'node:child_process'
 import type { Server } from 'node:net'
 
 export const artifacts = process.env.E2E_ARTIFACTS ?? mkdtempSync(join(tmpdir(), 'nuphos-e2e-'))
-// Kept out of artifacts, which CI uploads: these hold a copy of node and the signed-in profile.
-const scratch = mkdtempSync(join(tmpdir(), 'nuphos-e2e-host-'))
+// What a run needs only while it runs, removed when this process exits, pass or fail. Kept out of
+// artifacts, which stay and CI uploads: these hold copies of binaries and the signed-in profile.
+export const scratch = mkdtempSync(join(tmpdir(), 'nuphos-e2e-host-'))
+// A child that is still exiting may add a file while this removes the folder around it.
+process.on('exit', () => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }))
 
 // The Desktop's home. The agent CLIs it finds there are the fixtures scenarios put there, never
 // this computer's own, and nothing a scenario adds or deletes there is a developer's (#5599).
