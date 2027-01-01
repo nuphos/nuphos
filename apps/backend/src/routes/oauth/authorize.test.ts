@@ -50,9 +50,11 @@ useDb({
     }),
   })) as unknown as typeof dbActual.db,
 })
-useEmailOtp({
+const defaultEmailOtp = {
   verifyEmailOtp: async () => USER as never,
-})
+}
+const installEmailOtp = useEmailOtp(defaultEmailOtp)
+
 useIdentity({
   getMyTeams: async () => teams as never,
   getNuphosUserForCredential: async (id: string) => (id === USER.id ? USER : null) as never,
@@ -168,11 +170,47 @@ describe('oauth authorize team scoping', () => {
     expect(issued[0]).not.toHaveProperty('teamIds')
   })
 
+  test('a wrong email code keeps requested teams and the explicit choice', async () => {
+    installEmailOtp({
+      verifyEmailOtp: async () => {
+        throw new AppError(401, 'invalid_code', 'Incorrect or expired code')
+      },
+    })
+    const response = await authorize({ team_ids: [TEAM_A], require_team_choice: '1' })
+
+    expect(response.status).toBe(400)
+    const html = await text(response)
+
+    expect(html).toContain('Incorrect or expired code')
+    expect(html).toContain(`type="hidden" name="team_ids" value="${TEAM_A}"`)
+    expect(html).toContain('type="hidden" name="require_team_choice" value="1"')
+    expect(issued).toEqual([])
+  })
+
   test('a user with no teams skips the picker', async () => {
     teams = []
     const response = await authorize()
 
     expect(response.status).toBe(302)
+    expect(issued[0]).not.toHaveProperty('teamIds')
+  })
+
+  test('a person with no teams can finish with an explicit all-teams choice by email', async () => {
+    teams = []
+    const first = await authorize({ team_ids: [TEAM_A] })
+
+    expect(first.status).toBe(400)
+    const html = await text(first)
+
+    expect(html).toContain('teams you belong to')
+    expect(html).toContain('name="all_teams"')
+    expect(html).toContain('type="hidden" name="require_team_choice" value="1"')
+    expect(issued).toEqual([])
+
+    const done = await authorize({ require_team_choice: '1', all_teams: '1' })
+
+    expect(done.status).toBe(302)
+    expect(issued).toHaveLength(1)
     expect(issued[0]).not.toHaveProperty('teamIds')
   })
 
@@ -388,6 +426,36 @@ describe('oauth authorize one-click team selection', () => {
     )
 
     expect(all.status).toBe(302)
+    expect(issued[0]).not.toHaveProperty('teamIds')
+  })
+
+  test('a signed-in person with no teams can finish with an explicit all-teams choice', async () => {
+    teams = []
+    const first = await authorizeGet({ team_ids: [TEAM_A] }, SESSION_TOKEN)
+
+    expect(first.status).toBe(400)
+    const html = await text(first)
+
+    expect(html).toContain('teams you belong to')
+    expect(html).toContain('name="all_teams"')
+    expect(html).toContain('type="hidden" name="require_team_choice" value="1"')
+    const consentToken = hiddenValue(html, 'consent_token')!
+
+    expect(issued).toEqual([])
+
+    const done = await authorize(
+      {
+        consent_token: consentToken,
+        require_team_choice: '1',
+        all_teams: '1',
+        email: '',
+        code: '',
+      },
+      { Cookie: `nuphos_token=${SESSION_TOKEN}` },
+    )
+
+    expect(done.status).toBe(302)
+    expect(issued).toHaveLength(1)
     expect(issued[0]).not.toHaveProperty('teamIds')
   })
 

@@ -215,6 +215,7 @@ export async function handleAuthorizePost(c: Context): Promise<Response> {
         consentPage(validation.params, {
           clientName,
           error: 'Incorrect or expired code. Request a new one and try again.',
+          explicitTeamChoice: requireTeamChoice,
         }),
         400,
       )

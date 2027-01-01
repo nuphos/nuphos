@@ -164,6 +164,17 @@ describe('team selection errors and explicit choice', () => {
     expect(unknown).toContain('type="hidden" name="team_ids" value="requested"')
   })
 
+  test('known empty teams still offer the explicit all-teams choice when required', () => {
+    const html = consentPage(
+      { ...params, teamIds: ['not-mine'] },
+      { clientName: 'Claude Code', teams: [], explicitTeamChoice: true },
+    )
+
+    expect(html).not.toContain('name="team_ids"')
+    expect(html).toContain('name="all_teams" value="1"')
+    expect(html).toContain('type="hidden" name="require_team_choice" value="1"')
+  })
+
   test('a team-choice error page renders checkboxes and explicit all-teams choice', () => {
     const html = teamChoicePage(
       { ...params, teamIds: ['team-a'] },

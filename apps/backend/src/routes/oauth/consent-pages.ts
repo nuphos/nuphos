@@ -7,6 +7,12 @@ import type { AuthorizeParams } from '@/routes/oauth/authorize-validate'
 // (self-hosted or other clients), so it is flagged rather than refused.
 const KNOWN_CLIENT_HOSTS = new Set(['claude.ai', 'claude.com', 'chatgpt.com'])
 
+const hidden = (name: string, value: string) =>
+  `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
+
+const errorNotice = (error?: string) =>
+  error ? `<p style="color:#c0392b;margin:0 0 12px">${escapeHtml(error)}</p>` : ''
+
 /** Where the authorization code goes, so a look-alike app name cannot hide it. */
 export function redirectNotice(redirectUri: string): string {
   const { hostname, host } = new URL(redirectUri)
@@ -56,13 +62,13 @@ export type TeamOption = { id: string; name: string }
 export function teamPicker(
   params: AuthorizeParams,
   opts: { teams?: TeamOption[]; explicitTeamChoice?: boolean },
-  hidden: (name: string, value: string) => string,
+  hiddenField: (name: string, value: string) => string,
 ): string {
   // Teams unknown yet (the email-code page before sign-in): keep requested ids.
   if (opts.teams === undefined) {
-    return (params.teamIds ?? []).map((id) => hidden('team_ids', id)).join('')
+    return (params.teamIds ?? []).map((id) => hiddenField('team_ids', id)).join('')
   }
-  if (!opts.teams.length) return ''
+  if (!opts.teams.length && !opts.explicitTeamChoice) return ''
   const chosen = new Set(params.teamIds ?? [])
   const boxes = opts.teams
     .map(
@@ -93,13 +99,6 @@ export function consentPage(
     explicitTeamChoice?: boolean
   },
 ): string {
-  const hidden = (name: string, value: string) =>
-    `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
-  const appName = escapeHtml(opts.clientName || 'An application')
-  const errorHtml = opts.error
-    ? `<p style="color:#c0392b;margin:0 0 12px">${escapeHtml(opts.error)}</p>`
-    : ''
-
   return `<!doctype html>
 <html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Authorize · Nuphos</title>
@@ -118,9 +117,9 @@ export function consentPage(
 </style></head>
 <body><div class="card">
   <h1>Authorize access</h1>
-  <p class="sub"><b>${appName}</b> wants to connect to your Nuphos account.</p>
+  <p class="sub"><b>${escapeHtml(opts.clientName || 'An application')}</b> wants to connect to your Nuphos account.</p>
   ${redirectNotice(params.redirectUri)}
-  ${errorHtml}
+  ${errorNotice(opts.error)}
   ${scopeNotice(params.scope)}
   <form method="post" action="/oauth/authorize">
     ${hidden('response_type', 'code')}
@@ -172,13 +171,6 @@ export function mfaPage(
     explicitTeamChoice?: boolean
   },
 ): string {
-  const hidden = (name: string, value: string) =>
-    `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
-  const appName = escapeHtml(opts.clientName || 'An application')
-  const errorHtml = opts.error
-    ? `<p style="color:#c0392b;margin:0 0 12px">${escapeHtml(opts.error)}</p>`
-    : ''
-
   return `<!doctype html>
 <html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Authorize · Nuphos</title>
@@ -196,9 +188,9 @@ export function mfaPage(
 </style></head>
 <body><div class="card">
   <h1>Two-factor authentication</h1>
-  <p class="sub">Enter the code from your authenticator app, or a recovery code, to let <b>${appName}</b> connect to your Nuphos account.</p>
+  <p class="sub">Enter the code from your authenticator app, or a recovery code, to let <b>${escapeHtml(opts.clientName || 'An application')}</b> connect to your Nuphos account.</p>
   ${redirectNotice(params.redirectUri)}
-  ${errorHtml}
+  ${errorNotice(opts.error)}
   ${scopeNotice(params.scope)}
   <form method="post" action="/oauth/authorize">
     ${hidden('response_type', 'code')}
@@ -254,13 +246,6 @@ export function oneClickConsentPage(
     explicitTeamChoice?: boolean
   },
 ): string {
-  const hidden = (name: string, value: string) =>
-    `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`
-  const appName = escapeHtml(opts.clientName || 'An application')
-  const errorHtml = opts.error
-    ? `<p style="color:#c0392b;margin:0 0 12px">${escapeHtml(opts.error)}</p>`
-    : ''
-
   return `<!doctype html>
 <html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Authorize · Nuphos</title>
@@ -278,9 +263,9 @@ export function oneClickConsentPage(
 </style></head>
 <body><div class="card">
   <h1>Authorize access</h1>
-  <p class="sub"><b>${appName}</b> wants to connect to your Nuphos account.</p>
+  <p class="sub"><b>${escapeHtml(opts.clientName || 'An application')}</b> wants to connect to your Nuphos account.</p>
   ${redirectNotice(params.redirectUri)}
-  ${errorHtml}
+  ${errorNotice(opts.error)}
   ${scopeNotice(params.scope)}
   <p class="who">Signed in as <b>${escapeHtml(opts.email)}</b></p>
   <form method="post" action="/oauth/authorize">

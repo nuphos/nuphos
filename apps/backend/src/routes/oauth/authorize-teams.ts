@@ -21,7 +21,7 @@ export async function teamOptions(userId: string): Promise<TeamOption[]> {
   return (await getMyTeams(userId)).map(({ id, name }) => ({ id, name }))
 }
 
-export function withoutTeamIds(params: AuthorizeParams): AuthorizeParams {
+function withoutTeamIds(params: AuthorizeParams): AuthorizeParams {
   const { teamIds: _ignored, ...rest } = params
 
   return rest

@@ -149,12 +149,11 @@ with `nuphos_check` over `POST /mcp` instead. It cannot start work, send
 general messages, stop sessions, or change credentials.
 
 When you approve a connection, you can optionally limit it to selected teams;
-leave every team unchecked to allow all your teams. If you sign in by email
-without two-factor authentication and belong to teams, Nuphos asks which teams
-to allow before finishing the connection. Requested teams you do not belong to
-are refused, and the page asks you to choose from your own teams or explicitly
-allow all of them. A team-limited grant only lists and answers questions in
-those teams.
+leave every team unchecked to allow all your teams. If you sign in by email and
+belong to teams, Nuphos asks which teams to allow before finishing the
+connection. Requested teams you do not belong to are refused, and the page asks
+you to choose from your own teams or explicitly allow all of them. A
+team-limited grant only lists and answers questions in those teams.
 
 Each open question in `nuphos_check` includes a `version`, `multi_select`
 (whether several choices are allowed), and `attachments` with each file's name
