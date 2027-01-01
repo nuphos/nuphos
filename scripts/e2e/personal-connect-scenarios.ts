@@ -26,7 +26,7 @@ const light = (page: Page) =>
 /** The question's card where it is shown now: the Task's, or the Inbox's. */
 const card = (page: Page) => page.locator(`[data-decision-question="${QUESTION}"]:visible`).last()
 
-async function shoot(page: Page, name: string) {
+export async function shoot(page: Page, name: string) {
   await light(page)
   await page.waitForTimeout(300)
   await page.screenshot({ path: `${artifacts}/${name}-light.png` })

@@ -203,3 +203,40 @@ test('a personal Connect card for a credential that needs reconnecting offers Re
   assert.deepEqual(connectPersonalCredential.mock.calls.at(-1), ['gmail', 'team'])
   await act(() => root.unmount())
 })
+
+// #9513: the account already connected is not the only one the member can use.
+test('an open personal Connect card for a connected credential offers to connect another account', async () => {
+  for (const access of [credentials, connected]) {
+    const dom = setUpDom()
+    const { createRoot } = await import('react-dom/client')
+    const container = dom.document.createElement('div')
+
+    dom.document.body.append(container)
+    const root = createRoot(container as unknown as HTMLElement)
+
+    await act(() =>
+      root.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value: { send: () => true, credentials: access } },
+          createElement(PersonalConnectCard, {
+            toolCallId: 'call-1',
+            teamId: 'team',
+            reason: 'Add your other GitHub',
+            state: 'open',
+            providers: ['github'],
+          }),
+        ),
+      ),
+    )
+    const another = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Connect another account',
+    )
+
+    assert.ok(another, container.textContent)
+    await act(() => (another as unknown as HTMLElement).click())
+    assert.deepEqual(connectPersonalCredential.mock.calls.at(-1), ['github', 'team'])
+    await act(() => root.unmount())
+  }
+  assert.equal((await render(true, 'closed', connected)).buttons, 0)
+})

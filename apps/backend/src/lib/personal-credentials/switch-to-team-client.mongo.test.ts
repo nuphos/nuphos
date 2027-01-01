@@ -262,7 +262,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('moving from Composio to the team
     await watch(true)
     await addTeamClient()
     const { id } = await connect('ada@example.com')
-    const gmail = { provider: 'gmail', login: 'ada@example.com' }
+    const gmail = {
+      provider: 'gmail',
+      login: 'ada@example.com',
+      connectedAt: expect.any(Date),
+    }
     const unnamed = (viaComposio: boolean) =>
       teamCredentialFor(userId, 'gmail', teamId, undefined, viaComposio)
 
