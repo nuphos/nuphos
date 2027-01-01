@@ -36,7 +36,7 @@ export type ConversationTimelineEvent = { at: Date; actorId: string } & (
        * A channel post woke an agent that could not reply; actorId is 'system'. Moving the agent
        * wakes it there again; clients are not sent it. `context_too_long`: a reconnect does not
        * wake it there, as every turn would fail the same. `provider_rejected`: other agents' posts do
-       * not wake it there for a moment. `usage_limit`: an allowance no reset gives back is spent,
+       * not wake it there for a moment, nor does a reconnect for them. `usage_limit`: an allowance no reset gives back is spent,
        * which the Bot's presence says. Older events also carry what a removed
        * line showed (agentName, other causes, reason, resetsAt, verifyUrl), and may lack agentId.
        */

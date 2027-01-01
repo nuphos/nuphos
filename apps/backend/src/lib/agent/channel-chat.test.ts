@@ -486,12 +486,14 @@ describe('waking a channel’s agents', () => {
   // Other Bots kept posting, and each post ran one more turn its provider rejected at once.
   test('a Bot its provider rejected is not woken by each Bot’s post, but is by a person’s', async () => {
     let runs = 0
+    let rejects = true
 
     installTurnRunner({
       claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
       runAgentForTrigger: async ({ sessionId }) => {
         if (sessionId !== 'agent-a') return { status: 'completed' }
         runs++
+        if (!rejects) return { status: 'completed' }
         // As OpenCode relays it.
         throw new OpenAbRpcError(
           '**Internal Error** (code: -32603)\nInternal error: request rejected by model provider\n> {"errorName":"APIError","service":"session"}',
@@ -508,6 +510,10 @@ describe('waking a channel’s agents', () => {
     await fromBot('two')
     await fromBot('three')
     expect(runs).toBe(1)
+    // Nor by its computer reconnecting, with only Bots' posts waiting.
+    await wakeMissedPosts({ sessionId: 'agent-a' })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(runs).toBe(1)
 
     await say('are you there?')
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -520,6 +526,13 @@ describe('waking a channel’s agents', () => {
     )
     await fromBot('four')
     expect(runs).toBe(3)
+
+    // A turn that runs ends the quiet, though the Bot posts nothing.
+    rejects = false
+    await say('try again')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await fromBot('five')
+    expect(runs).toBe(5)
   })
 
   test('an agent whose owner left the team is not notified', async () => {
