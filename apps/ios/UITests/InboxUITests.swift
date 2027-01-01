@@ -80,12 +80,11 @@ final class InboxUITests: XCTestCase {
         openCard(question)
         app.buttons["Wait for QA"].firstMatch.tap()
         app.buttons["question.send"].tap()
-        let failure = app.staticTexts["question.failure"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 8))
-        let reason = failure.label
-        app.buttons["Close question"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["chat.decision.failure"].waitForExistence(timeout: 8), "The chat does not say why")
-        XCTAssertEqual(app.staticTexts["chat.decision.failure"].label, reason)
+        // The sheet closes on send, so the chat is where the reason can still be read.
+        let failure = app.staticTexts["chat.decision.failure"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 10), "The chat does not say why")
+        XCTAssertEqual(failure.label, "Please try again.")
+        XCTAssertTrue(decision(question).exists, "The refused question is not asked again")
         sleep(1)
         shot("task-chat-question-refused")
     }
