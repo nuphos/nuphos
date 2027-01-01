@@ -187,6 +187,60 @@ test('a report sent again under its id is sealed the same, and another one is no
   assert.equal(open(others[0], 'parent-1'), 'not done')
 })
 
+test('two Tasks’ reports to one parent are never sealed the same', async () => {
+  const [one] = await admitted({ teamId: TEAM, conversationId: 'task-1', parentId: 'parent-1' })
+  const [two] = await admitted({ teamId: TEAM, conversationId: 'task-2', parentId: 'parent-1' })
+  const report = { report_id: ' r-1 ', status: 'ready', summary: 'done' }
+
+  reached.length = 0
+  for (const meta of [one, one, two])
+    await call(meta!['dev.openab/mcpServers'][1].url, 'report_task', report)
+  const sent = reached.map(({ body }) => body.params.arguments)
+  const [first, again, other] = sent.map(({ summary }) => summary)
+
+  assert.deepEqual(
+    sent.map(({ report_id, summary }) => [report_id, open(summary, 'parent-1')]),
+    Array(3).fill(['r-1', 'done']),
+  )
+  assert.equal(again, first)
+  assert.notEqual(other, first)
+})
+
+test('a tool and a field it does not know stay here, and a step title is blank', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+  const problem = async (name: string, args: unknown) =>
+    JSON.parse((await call(url, name, args as object))[1]).error.message
+
+  reached.length = 0
+  assert.match(await problem('new_tool', { text: 'the plan' }), /needs an update/)
+  assert.match(await problem('todos', { action: 'list', why: 'the plan' }), /`why` cannot/)
+  assert.match(await problem('local_exec', { device: 'mac', command: 'ls', why: 'x' }), /`why`/)
+  assert.match(await problem('update_user_decision', { requestId: 'q', why: 'x' }), /`why`/)
+  assert.match(await problem('todos', 'the plan'), /as an object/)
+  for (const requestId of [' ', 7])
+    assert.match(
+      await problem('create_thread', { title: 'x', prompt: 'the plan', requestId }),
+      /`requestId` must be text/,
+    )
+  assert.equal(reached.length, 0)
+
+  const label = 'Ask Olive for the plan'
+
+  await call(url, 'todos', { label, action: 'list' })
+  await call(url, 'team_directory', { label })
+  await call(url, 'local_exec', { label, device: 'mac', command: 'ls' })
+  await call(url, 'withdraw_user_decision', { label, requestId: 'q' })
+  await call(url, 'get_kubeconfig', { description: label })
+  // One that takes nothing may leave its arguments out.
+  assert.equal((await call(url, 'list_computers', undefined as never))[0], 200)
+  assert.equal(JSON.stringify(reached).includes('Olive'), false)
+  assert.deepEqual(
+    reached.map(({ body: { params } }) => params.arguments.label ?? params.arguments.description),
+    [...Array(5).fill('-'), undefined],
+  )
+})
+
 test('an agent reads another conversation and its Tasks’ reports in words', async () => {
   const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
   const { url } = meta!['dev.openab/mcpServers'][1]
@@ -279,7 +333,6 @@ test('a question card leaves with its words sealed as names, and its answer come
     options: ['North', ''],
     questions: [{ question: 'When?', options: ['Now'], multiSelect: true }],
     fields: [{ name: 'BIRTH', label: 'Date of birth' }],
-    unknown: 'words',
   })
   await call(url, 'update_user_decision', { requestId: 'q-1', question: 'Which one?' })
   const [asked, updated] = reached.map(({ body }) => body.params.arguments) as any[]
@@ -288,14 +341,12 @@ test('a question card leaves with its words sealed as names, and its answer come
 
     return open(value.slice('sealed-for:name:'.length), 'name')
   }
-  const { question, body, options, questions, fields, unknown, ...rest } = asked
+  const { question, body, options, questions, fields, ...rest } = asked
 
-  assert.deepEqual(rest, kept)
+  assert.deepEqual(rest, { ...kept, label: '-' })
   assert.deepEqual(
-    [question, body, options[0], questions[0].question, questions[0].options[0], unknown].map(
-      named,
-    ),
-    ['Which clinic?', 'by [REDACTED:github-token]', 'North', 'When?', 'Now', 'words'],
+    [question, body, options[0], questions[0].question, questions[0].options[0]].map(named),
+    ['Which clinic?', 'by [REDACTED:github-token]', 'North', 'When?', 'Now'],
   )
   assert.equal(options[1], '')
   assert.equal(questions[0].multiSelect, true)
@@ -307,7 +358,7 @@ test('a question card leaves with its words sealed as names, and its answer come
 
   answering = JSON.stringify({ id: 7, result: { structuredContent: { notice } } })
   for (const name of ['update_user_decision', 'withdraw_user_decision', 'list_user_decisions']) {
-    const [, told] = await call(url, name, { requestId: 'q-1' })
+    const [, told] = await call(url, name, name.startsWith('list') ? {} : { requestId: 'q-1' })
 
     assert.equal(
       JSON.parse(told).result.structuredContent.notice,
@@ -370,7 +421,7 @@ test('a chat read by an encrypted turn’s agent answers with that chat’s post
     await read('channel_read', { channelId: 'channel-1' }, ...posts),
     answer('say "hi" &lt;now>\n', '<channel-message>\nsay "hi" &lt;now>\n', elsewhere, bare),
   )
-  for (const name of ['slack_read', 'read_conversation', 'channel_post'])
+  for (const name of ['message_react', 'channel_invite', 'channel_post'])
     assert.deepEqual(await read(name, { channelId: 'channel-1' }, ...posts), answer(...posts), name)
   assert.deepEqual(await read('channel_read', {}, ...posts), answer(...posts))
 })
@@ -380,10 +431,11 @@ test('a name an agent gives leaves sealed, and names reach it in words', async (
   const endpoint: string = meta!['dev.openab/mcpServers'][1].url
 
   reached.length = 0
-  for (const name of ['update_self', 'create_bot', 'channel_create'])
+  for (const name of ['update_self', 'create_bot'])
     await call(endpoint, name, { name: ' Olive ', avatar: '07-ada' })
+  await call(endpoint, 'channel_create', { name: ' Olive ' })
   for (const { body } of reached) {
-    const { name, avatar } = body.params.arguments
+    const { name, avatar = '07-ada' } = body.params.arguments
 
     assert.match(name, /^sealed-for:name:/, body.params.name)
     assert.equal(open(name.slice('sealed-for:name:'.length), 'name'), 'Olive')
@@ -441,7 +493,7 @@ test('a chart and an artifact leave as their shape, with only their title, seale
       language: 'the plan',
       content: 'the plan',
     }),
-    { label: 'x', artifactId: 'runway', kind: 'code', content: '--------' },
+    { label: '-', artifactId: 'runway', kind: 'code', content: '--------' },
   )
   assert.deepEqual(
     await sent('render_chart', {
@@ -453,10 +505,9 @@ test('a chart and an artifact leave as their shape, with only their title, seale
         { month: 'Jan', cash: 4711 },
         { month: 'Feb', cash: null, note: { its: 'plan' } },
       ],
-      note: 'plan',
     }),
     {
-      label: 'x',
+      label: '-',
       type: 'bar',
       description: '----',
       xKey: 'column 1',
@@ -469,7 +520,7 @@ test('a chart and an artifact leave as their shape, with only their title, seale
   )
   // The backend says what is wrong with it.
   assert.deepEqual(await sent('render_chart', { xKey: 7, series: 'plan' }), {
-    label: 'x',
+    label: '-',
     xKey: null,
   })
 })
@@ -489,7 +540,7 @@ test('what the desktop app answered a waiting call with reaches its agent in wor
   }
   const read = async (name: string, result: object) => {
     answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result })
-    const [, body] = await call(endpoint, name, { device: 'mac' }).finally(() => {
+    const [, body] = await call(endpoint, name, {}).finally(() => {
       answering = '{"result":"done"}'
     })
 
@@ -504,7 +555,7 @@ test('what the desktop app answered a waiting call with reaches its agent in wor
     assert.deepEqual(structuredContent, { tool: 'port_forward_start', output }, name)
     assert.deepEqual(JSON.parse(content[0].text), structuredContent, name)
   }
-  assert.deepEqual(await read('slack_read', ours), ours, 'another tool’s answer stays as it is')
+  assert.deepEqual(await read('list_computers', ours), ours, 'another tool’s answer stays as it is')
   assert.doesNotMatch(
     JSON.stringify(await read('port_forward_list', await answered('task-2'))),
     /pf-1|blue/,
@@ -613,7 +664,7 @@ test('a call for a computer is sealed for its conversation, exactly as the agent
   assert.deepEqual(calls, [{ device: 'mac', label: 'List files', command: `ls && echo ${key}` }])
   assert.equal(open(command, 'task-1'), `ls && echo ${key}`)
   assert.throws(() => open(command, 'other'), 'it opens only for its conversation')
-  assert.deepEqual(exec, { label: 'List files' })
+  assert.deepEqual(exec, { label: '-' })
   const { data, cwd, ...terminal } = await sent('local_terminal', {
     action: 'write',
     terminalId: 't-1',
@@ -666,7 +717,11 @@ test('what a computer answered with reaches its agent in words, pictures too', a
     sealField(KEY, 1, { teamId: TEAM, kind: 'message', recordId, field: 'text' }, text)
   const read = async (name: string, content: object[]) => {
     answering = JSON.stringify({ jsonrpc: '2.0', id: 7, result: { content } })
-    const [, body] = await call(endpoint, name, { device: 'mac' }).finally(() => {
+    const [, body] = await call(
+      endpoint,
+      name,
+      name === 'list_computers' ? {} : { device: 'mac' },
+    ).finally(() => {
       answering = '{"result":"done"}'
     })
 
@@ -694,7 +749,7 @@ test('what a computer answered with reaches its agent in words, pictures too', a
   assert.match(elsewhere.text, /^Can’t decrypt/, 'another conversation’s does not open')
   const foreign = [text(seal(said))]
 
-  assert.deepEqual(await read('slack_read', foreign), foreign, 'another tool’s stays as it is')
+  assert.deepEqual(await read('list_computers', foreign), foreign, 'another tool’s stays as it is')
 })
 
 /** The keys as the app keeps them: the first answer, until it is asked for a version it lacks. */

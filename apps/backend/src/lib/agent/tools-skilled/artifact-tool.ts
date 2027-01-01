@@ -60,7 +60,9 @@ export function createArtifactTool(
           'Short kebab-case id, e.g. "q3-cost-report". Reuse it to publish a new version of an ' +
             'artifact shown earlier in this conversation; use a new id for a different artifact.',
         ),
-      title: titleOf(120).describe('Title shown on the card and the panel.'),
+      title: titleOf(120).describe(
+        'Title shown on the card and the panel, in at most 120 characters.',
+      ),
       kind: z
         .enum(ARTIFACT_KINDS)
         .describe(

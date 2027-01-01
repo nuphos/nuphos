@@ -35,8 +35,6 @@ export const runsOnComputer = (tool: string) => RUN.has(tool)
 
 /** Why a computer's tool cannot be called with `args`, if it cannot. */
 export function callProblem(args: Fields): string | undefined {
-  if (args.fields !== undefined)
-    return '`fields` cannot be sealed: leave it out in an encrypted team.'
   if (typeof args.device !== 'string' || !args.device)
     return 'In an encrypted team a call is sealed for one computer: pass its `device`. list_credentials lists them.'
 
