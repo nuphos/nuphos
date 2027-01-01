@@ -329,6 +329,10 @@ test('a prompt suggestion after the turn is forwarded as session info', async (t
 // of its own whose result carries the steer's uuid and no origin.
 test('a steer during a cycle Claude Code started on its own is injected and completes', async (t) => {
   const h = harness(t)
+  let refreshes = 0
+
+  globalThis.nuphosRefreshSkills = async () => void refreshes++
+  t.after(() => delete globalThis.nuphosRefreshSkills)
   const steer = (text) =>
     h.agent.steer({
       sessionId: SESSION,
@@ -346,6 +350,8 @@ test('a steer during a cycle Claude Code started on its own is injected and comp
   assert.deepEqual(await steer('stop'), { outcome: 'injected' })
   const { value: sent } = await h.session.input[Symbol.asyncIterator]().next()
   assert.equal(sent.priority, 'now')
+  // It carries no credential of its own, so it does not wait on a skills re-sync.
+  assert.equal(refreshes, 0)
 
   await h.emit({ ...result(undefined), origin: { kind: 'task-notification' } })
   await h.emit({ ...result(sent.uuid), origin: undefined })

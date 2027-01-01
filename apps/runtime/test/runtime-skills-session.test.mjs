@@ -269,7 +269,7 @@ test('both adapters re-sync skills before a prompt', () => {
 
     assert.match(
       patched,
-      /async prompt\(params(, signal)?\) \{\n\s+await globalThis\.nuphosRefreshSkills\?\.\(this, params\);/u,
+      /async prompt\(params(, signal)?\) \{\n\s+if \(!params\.nuphosSteer\) await globalThis\.nuphosRefreshSkills\?\.\(this, params\);/u,
     )
   }
   assert.throws(
