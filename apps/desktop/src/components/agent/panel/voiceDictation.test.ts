@@ -94,7 +94,10 @@ test('writes a Chinese transcript in Traditional characters, as the mobile apps 
 
   assert.equal(await dictationText(chinese, 'zh-TW', ['zh-Hant-TW']), traditional)
   assert.equal(await dictationText(chinese, 'en', ['en-US']), traditional)
-  assert.equal(await dictationText({ text: 'ship it', language: 'english' }, 'zh-TW', []), 'ship it')
+  assert.equal(
+    await dictationText({ text: 'ship it', language: 'english' }, 'zh-TW', []),
+    'ship it',
+  )
   assert.equal(await dictationText({ text: '这里', language: null }, 'zh-TW', []), '这里')
 })
 
