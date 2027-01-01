@@ -1,12 +1,10 @@
 import { NodeChangeset } from '@xyflow/react'
 import { useCallback, useInsertionEffect, useMemo, useRef, useState } from 'react'
 
-import { insideSection } from '../schema'
-
 import { buildFlowEdges, buildFlowNodes } from './graph'
-import { boxOf, genId } from './helpers'
+import { boxOf, contentsOf, genId } from './helpers'
 
-import type { DesignFrame, DesignLink, DesignObject, DesignPage, DesignSection } from '../schema'
+import type { DesignFrame, DesignLink, DesignObject, DesignPage } from '../schema'
 import type { useDesignHistory } from './useDesignHistory'
 import type { Connection, Edge, EdgeChangeset, Node, XYPosition } from '@xyflow/react'
 import type { RefObject } from 'react'
@@ -98,13 +96,17 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
   }, [])
 
   const placeNodes = useCallback(
-    (posById: ReadonlyMap<string, XYPosition>) => {
-      patchPage((p) => ({
-        ...p,
-        objects: p.objects.map((o) => {
+    (posById: ReadonlyMap<string, XYPosition>, carried?: ReadonlySet<string>) => {
+      patchPage((p) => {
+        // Selected nodes move by one step together, so any moved section gives it.
+        const lead = p.objects.find((o) => o.type === 'section' && posById.has(o.id))
+        const to = lead && posById.get(lead.id)
+        const dx = to ? to.x - lead.x : 0
+        const dy = to ? to.y - lead.y : 0
+        const objects = p.objects.map((o) => {
           const pos = posById.get(o.id)
 
-          if (!pos) return o
+          if (!pos) return carried?.has(o.id) ? { ...o, x: o.x + dx, y: o.y + dy } : o
           // A shape's node sits at its box corner; a flipped line keeps its own origin.
           if (o.type === 'shape') {
             return {
@@ -115,14 +117,18 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
           }
 
           return { ...o, x: pos.x, y: pos.y }
-        }),
-      }))
+        })
+
+        return { ...p, objects }
+      })
     },
     [patchPage],
   )
 
-  // A held arrow key is one undo step: only its first keydown records.
+  // A held arrow key is one move: its first keydown records the undo step and
+  // settles which objects a section carries.
   const keyRepeatRef = useRef(false)
+  const keyCarriedRef = useRef<ReadonlySet<string>>(new Set())
   const onKeyDownCapture = useCallback((e: { repeat: boolean }) => {
     keyRepeatRef.current = e.repeat
   }, [])
@@ -137,8 +143,15 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
         : changes.getByType('position').filter((c) => c.dragging === false && c.position)
 
       if (moved.length) {
-        if (!keyRepeatRef.current) record()
-        placeNodes(new Map(moved.map((c) => [c.id, c.position!])))
+        const posById = new Map(moved.map((c) => [c.id, c.position!]))
+
+        if (!keyRepeatRef.current) {
+          const ids = new Set(posById.keys())
+
+          record()
+          keyCarriedRef.current = new Set(page ? contentsOf(page, ids, ids).map((o) => o.id) : [])
+        }
+        placeNodes(posById, keyCarriedRef.current)
       }
       const removed = changes.getByType('remove').map((c) => c.id)
 
@@ -150,7 +163,7 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
         links: p.links.filter((l) => !removed.includes(l.source) && !removed.includes(l.target)),
       }))
     },
-    [record, patchPage, placeNodes, busyRef],
+    [page, record, patchPage, placeNodes, busyRef],
   )
 
   const onEdgesChange = useCallback(
@@ -212,18 +225,15 @@ export function useCanvasGraph({ page, patchPage, history, busyRef, canEdit }: A
     (_e: unknown, node: Node) => {
       busyRef.current = true
       setDragging(true)
-      const section = page?.objects.find((o) => o.id === node.id)
 
       sectionDrag.current = null
-      if (!page || section?.type !== 'section') return
+      if (!page?.objects.some((o) => o.id === node.id && o.type === 'section')) return
       const members = new Map<string, { x: number; y: number }>()
 
-      for (const o of page.objects) {
-        if (!selectedIds.has(o.id) && insideSection(o, section as DesignSection)) {
-          const b = boxOf(o)
+      for (const o of contentsOf(page, new Set([node.id]), selectedIds)) {
+        const b = boxOf(o)
 
-          members.set(o.id, { x: b.x, y: b.y })
-        }
+        members.set(o.id, { x: b.x, y: b.y })
       }
       sectionDrag.current = { origin: { ...node.position }, members }
     },
