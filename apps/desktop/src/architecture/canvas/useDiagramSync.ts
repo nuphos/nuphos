@@ -84,8 +84,11 @@ export function useDiagramSync({
               waitingRef.current = mergeDiagram(sent, waitingRef.current, stored)
             }
             setDiagram((local) => (local === sent ? stored : mergeDiagram(sent, local, stored)))
-            // Their rename, unless this client renamed it since sending.
-            if (stored.name !== sent.name && diagramRef.current.name === sent.name) {
+            // Their rename, unless this client renamed it since sending. A closed
+            // canvas stays quiet: reporting the name would bring its tab back.
+            const renamed = stored.name !== sent.name && diagramRef.current.name === sent.name
+
+            if (renamed && !closedRef.current) {
               onRenameRef.current?.(stored.name)
             }
           }

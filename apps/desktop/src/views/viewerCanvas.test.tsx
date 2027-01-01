@@ -457,6 +457,46 @@ test('an edit waiting on a save is still sent when the canvas closes', async () 
   }
 }, 20_000)
 
+test('a save that settles after the canvas closes does not report a rename', async () => {
+  role = 'EDITOR'
+  const { archGetDiagram, archSaveDiagram } = api
+  const server = diagramServer([])
+  const names: string[] = []
+  let release!: () => void
+
+  server.held = new Promise((done) => {
+    release = done
+  })
+  try {
+    const view = await mount(
+      createElement(DiagramCanvas, {
+        teamId: 'team-1',
+        initial: server.stored,
+        onRename: (name: string) => names.push(name),
+      }),
+    )
+
+    await view.fire(view.button('2D'), 'click')
+    await view.fire(view.button('Edit'), 'click')
+    server.write({ name: 'Theirs' })
+    await view.fire(
+      [...view.container.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Node'),
+      'click',
+    )
+    // The save goes out before the poll brings their name in.
+    await act(() => new Promise<void>((done) => setTimeout(done, 750)))
+    await view.unmount()
+    names.length = 0
+    await act(async () => release())
+    await afterAutosave()
+
+    assert.equal(server.stored.nodes.length, 1)
+    assert.deepEqual(names, [])
+  } finally {
+    Object.assign(api, { archGetDiagram, archSaveDiagram })
+  }
+}, 20_000)
+
 /** Presses on the node, moves, runs `meanwhile`, then lets go. */
 async function drag(container: Element, id: string, meanwhile: () => Promise<void> | void) {
   const mouse = (target: EventTarget, type: string, clientX: number) =>
