@@ -28,6 +28,7 @@ export function createArtifactTool(
       'Use it when the content runs past about 15 lines and stands on its own. Do not use it for short ' +
       'answers, snippets the user reads once, or content that only makes sense next to the chat. ' +
       'Numeric charts belong to render_chart. ' +
+      'A channel does not see it until you pass it to channel_post in `artifacts`. ' +
       'To change an artifact, call this again with the same artifactId and the complete new content; ' +
       'each call adds a version. Do not paste the content into your reply as well. After the call, say ' +
       'in one or two sentences what it is or what changed. ' +
