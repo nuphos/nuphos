@@ -214,10 +214,16 @@ describe('session browser view', () => {
     })
     const team = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities('on'))
 
-    await expect(
-      sessionBrowserViewTarget('t1', 'owner', 's1', tab, fake.deps),
-    ).rejects.toMatchObject({ status: 409, code: 'team_end_to_end_encrypted' })
+    for (const refused of [
+      () => sessionBrowserViewTarget('t1', 'owner', 's1', tab, fake.deps),
+      () => sessionDock('t1', 'owner', 's1', fake.deps),
+    ])
+      await expect(refused()).rejects.toMatchObject({
+        status: 409,
+        code: 'team_end_to_end_encrypted',
+      })
     team.mockRestore()
+    expect(fake.sent).toEqual([])
     expect(fake.audits).toEqual(['[browser] phone view tab=tab-1'])
     conversation = { userId: 'other', teamId: 't1' }
     await expect(

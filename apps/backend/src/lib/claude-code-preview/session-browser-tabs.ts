@@ -101,6 +101,7 @@ export async function requireOwnConversation(teamId: string, userId: string, ses
 
   if (conversation?.userId !== userId || conversation.teamId !== teamId)
     throw new AppError(404, 'not_found', 'Conversation not found')
+  await assertTakesFiles(teamId, 'shows no screen of its computers')
 }
 
 async function call(
@@ -202,7 +203,6 @@ export async function sessionBrowserViewTarget(
   deps: DeviceToolDeps = quietDeps,
 ): Promise<RuntimeDesktopTarget> {
   await requireOwnConversation(teamId, userId, sessionId)
-  await assertTakesFiles(teamId, 'shows no screen of its computers')
   const ctx = { userId, teamId, sessionId, locale: 'en' }
   const deviceId = await resolveDevice(ctx, dockTool, undefined, deps)
 
