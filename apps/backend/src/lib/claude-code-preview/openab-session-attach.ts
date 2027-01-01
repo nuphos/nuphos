@@ -4,6 +4,7 @@ import {
   markConversationWorkLost,
   setConversationPreviewAttachment,
 } from '@/lib/agent/db'
+import { savedPick } from '@/lib/agent/db/settings-history'
 import { runtimeAddress, sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { logEvent } from '@/lib/observability'
 
@@ -45,13 +46,17 @@ export async function attachOpenAbSession(
   // backend replica recreating it later applies the same ones.
   const conversation = await agentConversations().findOne(
     { sessionId: conversationId, teamId },
-    { projection: { initialSessionConfig: 1, workspace: 1 } },
+    { projection: { initialSessionConfig: 1, workspace: 1, settingsHistory: 1 } },
   )
-  const defaults = (stored ? storedPick(stored) : conversation?.initialSessionConfig) ?? {}
+  const resumes = stored && sameRuntimeUrl(stored.runtimeUrl, endpoint.url)
+  // The same session keeps what it runs; a new one starts on the saved pick.
+  const defaults = resumes
+    ? storedPick(stored)
+    : savedPick({ ...conversation, claudeCodePreview: stored ?? undefined })
   const workingDirectory = workspaceDirectory(conversation, endpoint.runtimeId)
   const sessionRuntime = { ...runtime, defaults, ...(workingDirectory && { workingDirectory }) }
 
-  if (stored && sameRuntimeUrl(stored.runtimeUrl, endpoint.url)) {
+  if (resumes) {
     // Resuming may immediately replay output, before the RPC response.
     onResume?.(stored.openabSessionId, defaults, workingDirectory)
     const { alive } = await client.loadSession(
