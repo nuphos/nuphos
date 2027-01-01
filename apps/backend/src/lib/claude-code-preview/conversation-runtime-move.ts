@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { updateConversationSettings } from '@/lib/agent/db/settings-history'
+import { savedPick, updateConversationSettings } from '@/lib/agent/db/settings-history'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { agentConversations } from '@/lib/agent/db/shared'
 import { deliverWaitingAnswers, wakeWhereReplyFailed } from '@/lib/agent/deliver-waiting-answers'
@@ -16,7 +16,6 @@ import { runtimeModelCatalog } from './runtime-models'
 import { runtimeProvider } from './runtime-provider'
 import { reclaimSessionHome } from './runtime-session-home'
 import { offeredSessionConfig } from './session-config-catalog'
-import { storedPick } from './session-config-options'
 
 import type { FailedPrompt } from './failed-turn-retry'
 import type { SettingsChangeBy } from '@/lib/agent/db/settings-history'
@@ -101,19 +100,17 @@ export async function moveConversationRuntime(
 
     // A person's move, likely off a runtime that just failed a turn: it runs again there.
     retry = options.reason ? null : await lastFailedPrompt(conversation.sessionId, ownerId)
-    const saved = latest?.claudeCodePreview
-      ? storedPick(latest.claudeCodePreview)
-      : latest?.initialSessionConfig
+    const saved = savedPick(latest ?? {})
     // The choices the destination still offers, and its own effort and fast
     // where none is, so the moved Task never runs on a level nobody sees.
     // Another provider's ids mean nothing there: its choices start over.
     const sameProvider = target.provider === provider
     const pick = await offeredSessionConfig(
       (model) => runtimeModelCatalog(teamId, target.id, model, userId),
-      (sameProvider && saved) || {},
+      sameProvider ? saved : {},
     ).then(
       ({ kept }) => kept,
-      () => (sameProvider ? (saved ?? {}) : undefined),
+      () => (sameProvider ? saved : undefined),
     )
     const from = parseLocalRuntimeId(conversation.runtimeId ?? '')
     const to = parseLocalRuntimeId(target.id)
