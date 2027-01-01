@@ -14,13 +14,16 @@ const HOUR_MS = 60 * 60 * 1000
 /** What one admitted transfer took, so a transfer that fails can give it back. */
 export type AdmittedTransfer = { key: string; bytes: number }
 
-/** Nothing seals a file yet, so an end-to-end encrypted team stores and delivers none. */
-export async function assertTakesFiles(teamId: string): Promise<void> {
+/** Nothing seals a file or a screen yet, so an end-to-end encrypted team stores, delivers and shows none. */
+export async function assertTakesFiles(
+  teamId: string,
+  otherwise = 'takes no files',
+): Promise<void> {
   if (!(await teamCapabilities(teamId)).plaintextTurns)
     throw new AppError(
       409,
       'team_end_to_end_encrypted',
-      'This team is end-to-end encrypted, so it takes no files yet.',
+      `This team is end-to-end encrypted, so it ${otherwise} yet.`,
     )
 }
 

@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import * as transfers from '@/lib/file-transfer/service'
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
@@ -22,8 +24,10 @@ useRuntimeCatalog({
   developmentRuntimeEndpoint: () => endpoint,
 })
 let restore = () => {}
+const team = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities())
 
 afterEach(() => restore())
+afterAll(() => team.mockRestore())
 
 beforeEach(() => {
   const acquire = spyOn(controlRegistry, 'acquire').mockResolvedValue({
@@ -57,6 +61,15 @@ test('reads the requested source through its panel job', async () => {
     size: 2,
   })
   expect(calls).toBe(1)
+})
+
+test('opens no file in an encrypted team', async () => {
+  team.mockResolvedValueOnce(capabilities('on'))
+  await expect(readRuntimeFile('team', 'owner', 'r', 's', 'report.md')).rejects.toMatchObject({
+    status: 409,
+    code: 'team_end_to_end_encrypted',
+  })
+  expect(calls).toBe(0)
 })
 
 test('rejects another viewer, team and unrelated runtime before reading', async () => {

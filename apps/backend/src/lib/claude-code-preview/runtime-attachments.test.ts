@@ -1,6 +1,8 @@
 import { expect, spyOn, test } from 'bun:test'
 
 import * as transfers from '@/lib/file-transfer/service'
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 
 import { controlRegistry } from './agent-chat-registry'
 import * as chatRoute from './conversation-chat-route'
@@ -99,6 +101,23 @@ test('materialization is a no-op for text turns and exposes only paths to the mo
     route.mockRestore()
     acquire.mockRestore()
     jobs.mockRestore()
+  }
+})
+
+test('an encrypted team’s computer is sent nothing to save', async () => {
+  const team = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities('on'))
+  const route = controlRoute()
+
+  try {
+    await expect(
+      materializeRuntimeAttachments('team', 'owner', endpoint, [
+        { name: 'a', url: 'https://store.example/signed', size: 1 },
+      ]),
+    ).rejects.toMatchObject({ status: 409, code: 'team_end_to_end_encrypted' })
+    expect(route).not.toHaveBeenCalled()
+  } finally {
+    team.mockRestore()
+    route.mockRestore()
   }
 })
 

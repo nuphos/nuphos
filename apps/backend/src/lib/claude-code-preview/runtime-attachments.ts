@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
+import { assertTakesFiles } from '@/lib/file-transfer/admission'
 import { resolveDownloads } from '@/lib/file-transfer/service'
 
 import { controlRegistry } from './agent-chat-registry'
@@ -92,6 +93,7 @@ export async function materializeRuntimeAttachments(
   secret = false,
 ): Promise<PromptAttachment[]> {
   if (!files.length) return []
+  await assertTakesFiles(teamId, 'saves no files on its computers')
   // A runtime job needs the operator credential, which a turn's transport endpoint lacks.
   const { endpoint } = await resolveConversationChatRuntime(teamId, null, {
     userId: ownerUserId,

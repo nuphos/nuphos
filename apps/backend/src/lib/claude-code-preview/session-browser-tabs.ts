@@ -7,6 +7,7 @@
 // it over is a stream instead (`sessionBrowserViewTarget`), audited when it opens.
 import { getReadableConversation } from '@/lib/agent/db'
 import { AppError } from '@/lib/errors'
+import { assertTakesFiles } from '@/lib/file-transfer/admission'
 
 import {
   createDeviceToolHandler,
@@ -201,6 +202,7 @@ export async function sessionBrowserViewTarget(
   deps: DeviceToolDeps = quietDeps,
 ): Promise<RuntimeDesktopTarget> {
   await requireOwnConversation(teamId, userId, sessionId)
+  await assertTakesFiles(teamId, 'shows no screen of its computers')
   const ctx = { userId, teamId, sessionId, locale: 'en' }
   const deviceId = await resolveDevice(ctx, dockTool, undefined, deps)
 
