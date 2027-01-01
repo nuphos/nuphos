@@ -10,6 +10,8 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 
+import { BOT_INSTRUCTIONS_LIMIT } from '../../../backend/src/lib/agent/bot-persona.ts'
+
 import { ANSWERED, CARDS, cardSealed } from './card-seal.ts'
 import { callProblem, callSealed, runsOnComputer } from './computer-call.ts'
 import { NAME, holdsName, newestVersion, openPost, openRuns } from './envelope.ts'
@@ -38,7 +40,18 @@ const OWN = new Set([
   ...ANSWERED,
 ])
 const SERVERS = 'dev.openab/mcpServers'
-const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length'])
+/** Headers of one connection, not passed on. Chromium's fetch throws on most, `sec-fetch-mode` too. */
+const HOP = new Set([
+  'host',
+  'connection',
+  'keep-alive',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'content-length',
+  'sec-fetch-mode',
+])
 
 /** A JSON-RPC error answered here, in place of a call that would leave unsealed. */
 const refused = (id: unknown, message: string) => ({
@@ -88,6 +101,15 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
 }
 
 /**
+ * The most an agent gets of one text on another conversation's page, as the backend sends a sealed
+ * one whole. A group's instructions are on that page too, and may be this long.
+ */
+const clipped = (text: string) =>
+  text.length > BOT_INSTRUCTIONS_LIMIT
+    ? `${text.slice(0, BOT_INSTRUCTIONS_LIMIT)}… [truncated]`
+    : text
+
+/**
  * A tool's answer with its names and what it `opens` opened; an envelope for any other place stays
  * as it is. The answer carries its page twice, as JSON text and as the object itself. One sealed
  * with a newer key than the turn began with has `load` look again.
@@ -111,7 +133,8 @@ async function openedAnswer(
       if (named === NAME) return openPost(keys, teamId, NAME, run)
       if (!opens || (named !== opens.chatId && !opens.anyChat))
         return named ? `sealed-for:${named}:${run}` : run
-      const text = openPost(keys, teamId, named ?? opens.recordId, run)
+      const whole = openPost(keys, teamId, named ?? opens.recordId, run)
+      const text = opens.anyChat ? clipped(whole) : whole
 
       // openRuns escapes only a post that names its chat. One that is all of a text is in no JSON.
       return named || run === json ? text : JSON.stringify(text).slice(1, -1)

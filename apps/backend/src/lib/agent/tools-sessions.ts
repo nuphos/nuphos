@@ -5,6 +5,7 @@ import { FACE_NAME } from './bot-avatars'
 import { FACE_REFUSED, faceRefusal, faceUnavailable } from './bot-faces'
 import { botInstructions, refusedRewrite } from './bot-instructions'
 import { BOT_INSTRUCTIONS_LIMIT, BOT_PERSONA_HEADING } from './bot-persona'
+import { sharedInstructions } from './db/channel-setup'
 import {
   getConversation,
   getConversations,
@@ -19,7 +20,6 @@ import { createBotTool } from './tools-create-bot'
 import { renameConversationTool } from './tools-rename'
 import { conversationSummary } from './tools-session-summary'
 import { withLabel } from './tools-skilled/labeling'
-import { fenceUntrusted } from './untrusted-content'
 
 const LIST_DESCRIPTION =
   'List the most recent conversations in this workspace (newest first), optionally filtered by a substring of their title or first message. ' +
@@ -156,9 +156,7 @@ export function createSessionTools(
           created_at: page.conversation.createdAt.toISOString(),
           message_count: page.conversation.messageCount,
           ...(session_id === conversationId ? { is_current_conversation: true } : {}),
-          ...(instructions && shared
-            ? { sharedInstructions: fenceUntrusted('channel-setup', instructions, '') }
-            : {}),
+          ...(shared ? sharedInstructions(page.conversation) : {}),
           ...(instructions && !shared ? { instructions } : {}),
           turn_diagnostics: page.turnDiagnostics,
           ...(live
