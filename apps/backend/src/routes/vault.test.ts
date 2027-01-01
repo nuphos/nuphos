@@ -176,7 +176,13 @@ describe('a computer reading the team key with its device credential', () => {
       teamKey: async (teamId, computer) => {
         asked.push([teamId, computer])
 
-        return { userId: VAULT, deviceId: 'vault-device-1', recipients: [], versions: [] }
+        return {
+          userId: VAULT,
+          deviceId: 'vault-device-1',
+          recipients: [],
+          link: null,
+          versions: [],
+        }
       },
     }),
   )

@@ -12,8 +12,8 @@ import { FIELD, TOOL, knownSealedParts, readable } from '@/lib/sealed-transcript
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
 import { telegramBots } from '@/lib/telegram/store'
 import { exclusive } from '@/lib/vault'
-import { lockOf } from '@/lib/vault-team'
 import { backupStatus } from '@/lib/vault-team-recovery'
+import { lockOf, versions } from '@/lib/vault-team-store'
 import { teamByosBindings } from '@/models/team'
 
 import type { TeamCapabilities } from '@/lib/identity/encryption'
@@ -37,6 +37,12 @@ export async function enableTeamEncryption(teamId: string): Promise<NuphosTeam> 
         409,
         'vault_team_backup_required',
         'Verify a recovery code or approve a second personal device first',
+      )
+    if (!(await versions(teamId)).at(-1)?.link)
+      throw new AppError(
+        409,
+        'vault_team_key_unlinked',
+        'Update Nuphos and make a new version of the team key first',
       )
     const bridges = await connectedBridges(teamId)
 

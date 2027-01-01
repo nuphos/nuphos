@@ -11,13 +11,7 @@ import { ObjectId } from 'mongodb'
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 import { addVaultDevice, removeVaultDevice } from '@/lib/vault'
-import {
-  approveTeamRecipient,
-  getTeamKey,
-  recipients,
-  requestTeamKey,
-  rotateTeamKey,
-} from '@/lib/vault-team'
+import { approveTeamRecipient, getTeamKey, requestTeamKey, rotateTeamKey } from '@/lib/vault-team'
 import {
   approvedWithCode,
   backupStatus,
@@ -25,6 +19,7 @@ import {
   setTeamRecovery,
   verifyTeamRecovery,
 } from '@/lib/vault-team-recovery'
+import { recipients } from '@/lib/vault-team-store'
 
 const KEY = Buffer.alloc(32, 1).toString('base64')
 const fails = async (promise: Promise<unknown>) => {
@@ -55,7 +50,8 @@ const setCode = (
   adminId: string,
   { publicKey, signingKey }: ReturnType<typeof code>,
   wraps = [{ version: 1, wrapped: 'r1' }],
-) => setTeamRecovery(teamId, adminId, publicKey, signingKey, wraps)
+  proofs?: Parameters<typeof setTeamRecovery>[5],
+) => setTeamRecovery(teamId, adminId, publicKey, signingKey, wraps, proofs)
 
 /** A member of the team with one enrolled Vault device asking for the team key. */
 async function member(teamId: string) {
@@ -181,6 +177,29 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team recovery on a real database
     const seen = await getTeamKey(teamId, admin.userId)
 
     expect(seen.versions.flatMap((v) => v.wraps.map((w) => w.wrapped))).toEqual(['a1', 'a2'])
+  })
+
+  test('on a linked key a code comes with what the device that types it checks', async () => {
+    const { teamId, admin } = await started()
+
+    await rotateTeamKey(
+      teamId,
+      admin.userId,
+      true,
+      2,
+      [{ recipientId: admin.recipientId, wrapped: 'a2', holder: 'h' }],
+      { link: 'l' },
+    )
+    const wraps = [1, 2].map((version) => ({ version, wrapped: 'r' }))
+
+    expect((await fails(setCode(teamId, admin.userId, code(), wraps))).code).toBe('client_outdated')
+    expect(await getTeamRecovery(teamId)).toBeNull()
+    await setCode(teamId, admin.userId, code(), wraps, { holder: 'rh', confirm: 'rc' })
+    const recovery = await getTeamRecovery(teamId)
+    const view = await getTeamKey(teamId, admin.userId)
+
+    expect(recovery?.confirm).toEqual({ version: 2, proof: 'rc' })
+    expect(view.recipients.find((r) => r.id === recovery?.id)?.holder).toBe('rh')
   })
 
   test('a new code retires the old one, and only a holder sets one', async () => {

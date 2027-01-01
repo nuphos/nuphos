@@ -47,10 +47,15 @@ function call(method: string, url: string, actor: ObjectId, body?: object) {
   })
 }
 
+const laptops = new Map<ObjectId, string>()
+
 /** `actor`'s enrolled device asks to hold `team`'s key; returns the recipient id. */
 async function ask(team: ObjectId, actor: ObjectId) {
-  const device = await addVaultDevice(actor.toHexString(), 'laptop', KEY)
-  const response = await call('POST', at(team, '/recipients'), actor, { deviceId: device.id })
+  const deviceId =
+    laptops.get(actor) ?? (await addVaultDevice(actor.toHexString(), 'laptop', KEY)).id
+
+  laptops.set(actor, deviceId)
+  const response = await call('POST', at(team, '/recipients'), actor, { deviceId })
 
   expect(response.status).toBe(201)
 
@@ -140,6 +145,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team key routes on MongoDB', () 
     ).toBe(400)
   })
 
+  test('a link comes with a holder value for every recipient, each of 32 bytes', async () => {
+    const wrap = { recipientId: adminRecipient, wrapped: WRAPPED }
+    const refused = async (body: object) =>
+      expect(
+        (await call('POST', at(TEAM, '/versions'), ADMIN, { version: 2, ...body })).status,
+      ).toBe(400)
+
+    await refused({ wraps: [wrap], link: KEY })
+    await refused({ wraps: [{ ...wrap, holder: KEY }] })
+    await refused({ wraps: [{ ...wrap, holder: KEY }], link: WRAPPED })
+    await refused({ wraps: [{ ...wrap, holder: 'x' }], link: KEY })
+  })
+
   test('only an administrator reaches the recovery code, and only with its signature', async () => {
     const { publicKey, privateKey } = generateKeyPairSync('ed25519')
     const signingKey = Buffer.from(publicKey.export({ format: 'jwk' }).x ?? '', 'base64url')
@@ -184,5 +202,52 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team key routes on MongoDB', () 
     }
 
     expect(view.backup.satisfied).toBe(true)
+  })
+
+  test('what devices check is stored as sent and read back', async () => {
+    const value = (n: number) => Buffer.alloc(32, n).toString('base64')
+    const view = async () =>
+      (await (await call('GET', at(TEAM), EDITOR)).json()) as {
+        link: string
+        recipients: { id: string; state: string }[]
+      }
+    const code = (await view()).recipients.find((r) => r.id !== adminRecipient)?.id ?? ''
+    const next = {
+      version: 2,
+      link: value(10),
+      wraps: [{ recipientId: adminRecipient, wrapped: WRAPPED, holder: value(11) }],
+      waiting: [code],
+    }
+    const wraps = [1, 2].map((version) => ({ version, wrapped: WRAPPED }))
+
+    expect((await call('POST', at(TEAM, '/versions'), ADMIN, next)).status).toBe(201)
+    const editor = await ask(TEAM, EDITOR)
+
+    expect(
+      (
+        await call('POST', at(TEAM, `/recipients/${editor}/approve`), ADMIN, {
+          wraps,
+          proofs: { holder: value(12), confirm: value(13) },
+        })
+      ).status,
+    ).toBe(200)
+    expect(
+      (
+        await call('PUT', at(TEAM, '/recovery'), ADMIN, {
+          publicKey: value(3),
+          signingKey: value(4),
+          wraps,
+          proofs: { holder: value(14), confirm: value(15) },
+        })
+      ).status,
+    ).toBe(200)
+    expect(await view()).toMatchObject({
+      link: value(10),
+      recipients: [
+        { id: adminRecipient, holder: value(11) },
+        { id: editor, holder: value(12), confirm: { version: 2, proof: value(13) } },
+        { holder: value(14), confirm: { version: 2, proof: value(15) } },
+      ],
+    })
   })
 })
