@@ -14,7 +14,15 @@
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { lstatSync, mkdirSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  realpathSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { basename, delimiter, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
@@ -1312,6 +1320,27 @@ export function runShim({
     write(message)
   }
   const prompting = (sessionId) => [...prompts.values()].includes(sessionId)
+  // A computer's Hermes remembers a failed install of its provider's package until its background
+  // daemon stops. Stopping it kills what its tools left running, which also keeps it alive after
+  // the agent ends, so the conversation's profile notes that a tool has run, and so does the shim
+  // in case that cannot be written.
+  let ranTool = false
+  const recoversHermes = provider === 'hermes' && Boolean(runtimeEnv.NUPHOS_AGENT_HOME)
+  const ranToolNote = () => join(agentEnvironment.HERMES_HOME, 'nuphos-ran-tool')
+  const stoppedFor = new Set()
+  const stopHermesDaemon = () =>
+    new Promise((resolve) => {
+      const executable = agentEnvironment.NUPHOS_AGENT_EXECUTABLE || spec.command[0]
+      const child = spawnAgent([executable, 'gateway', 'stop'], agentEnvironment)
+      const timer = setTimeout(() => child.kill(), 30_000)
+      const done = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      child.once('error', done).once('exit', done)
+      child.stdin.on('error', () => {}).end()
+      child.stdout.resume()
+    })
   const dispatchSteer = (sessionId, turn) => {
     const next = turn.queuedSteers.shift()
     if (!next) return
@@ -1350,6 +1379,15 @@ export function runShim({
       activityVersion.set(sessionId, (activityVersion.get(sessionId) ?? 0) + 1)
     }
     const kind = message.params?.update?.sessionUpdate
+    // A replayed call counts too: the daemon that ran it may still be up.
+    if (recoversHermes && kind === 'tool_call') {
+      ranTool = true
+      try {
+        writeFileSync(ranToolNote(), '')
+      } catch (error) {
+        log(`could not note that a Hermes tool ran: ${error.message}`)
+      }
+    }
     if (kind === 'usage_update') noteContextSize(sessionId, message.params.update.used)
     if (sessionId && spec.mcpReady && message.method === spec.mcpReady) mcpRelease(sessionId)
     if (sessionId && spec.mcpConnecting && message.method === spec.mcpConnecting) {
@@ -1447,6 +1485,18 @@ export function runShim({
         since: timings.get(promptSession)?.sentAt,
         cancelled: true,
       }).then(() => fromAgent(message))
+    }
+    if (
+      recoversHermes &&
+      message.error?.data?.details === 'admitted_turn_failed' &&
+      prompts.has(message.id) &&
+      !ranTool &&
+      !existsSync(ranToolNote()) &&
+      !stoppedFor.delete(message.id)
+    ) {
+      stoppedFor.add(message.id)
+      // Answered once it has stopped, so the next turn cannot reach the old one.
+      return void stopHermesDaemon().then(() => fromAgent(message))
     }
     if (message.method === undefined && prompts.has(message.id)) {
       const promptSession = prompts.get(message.id)
