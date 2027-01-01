@@ -90,6 +90,7 @@ test('matchLocale maps system languages to supported locales', () => {
   assert.equal(matchLocale('zh-Hant-HK'), 'zh-TW')
   assert.equal(matchLocale('zh-HK'), 'zh-TW')
   assert.equal(matchLocale('zh-CN'), 'zh-CN')
+  assert.equal(matchLocale('zh-Hans-HK'), 'zh-CN')
   assert.equal(matchLocale('zh'), 'zh-CN')
   assert.equal(matchLocale('ja-JP'), 'ja')
   assert.equal(matchLocale('es-419'), 'es')
