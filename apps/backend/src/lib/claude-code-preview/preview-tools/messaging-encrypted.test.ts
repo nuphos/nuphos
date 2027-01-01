@@ -7,8 +7,11 @@ import * as agentDb from '@/lib/agent/db'
 import * as taskReports from '@/lib/agent/task-reports'
 import * as threadBridge from '@/lib/agent/thread-bridge'
 import { createCoordinationTools } from '@/lib/agent/tools-coordination'
+import { createArtifactTool } from '@/lib/agent/tools-skilled/artifact-tool'
+import { createChartTool } from '@/lib/agent/tools-skilled/chart-tool'
 import { useDb } from '@/lib/test/doubles/db'
 
+import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
 import { channelToolModule } from './channels'
 import { threadToolModule } from './threads'
 
@@ -115,4 +118,41 @@ test('channel_post takes no card in an encrypted team, as nothing seals it', asy
   expect(await post()).toContain('end-to-end encrypted')
   state = 'off'
   expect(await post()).toContain('went on')
+})
+
+test('a chart and an artifact are taken in an encrypted team as their shape, by their sealed title', async () => {
+  const { handlers } = toolModuleFromAiSdkTools(
+    {
+      render_chart: createChartTool(TEAM),
+      render_artifact: createArtifactTool({ teamId: TEAM, sessionId: 's' }, async () => null),
+    },
+    { publish: async () => {} },
+  )
+  const { render_chart, render_artifact } = handlers(ctx as PreviewToolContext)
+  // As the agent's computer sends them (apps/desktop/electron/vault/tool-text.ts).
+  const chart = async (title: string, more = {}) =>
+    render_chart!({
+      label: 'x',
+      type: 'bar',
+      title,
+      xKey: 'column 1',
+      series: [{ key: 'column 2', label: '----' }],
+      data: [{ 'column 1': '---', 'column 2': 0 }],
+      ...more,
+    })
+  const artifact = async (title: string) =>
+    render_artifact!({ label: 'x', artifactId: 'a', title, kind: 'html', content: '-----' })
+  const name = `sealed-for:name:${SEALED}`
+
+  for (const show of [chart, artifact]) {
+    state = 'on'
+    expect(JSON.stringify(await show('Runway'))).toContain('end-to-end encrypted')
+    expect((await show(name)).isError).toBeUndefined()
+    state = 'off'
+    expect((await show('Runway')).isError).toBeUndefined()
+  }
+  // Its card is drawn from the call, so the answer repeats none of it.
+  expect((await chart('Runway')).structuredContent).toEqual({ shown: 'The chart is in the chat.' })
+  expect((await chart('Runway', { data: [{ 'column 2': 0 }] })).isError).toBe(true)
+  expect((await chart('R'.repeat(121))).isError).toBe(true)
 })

@@ -349,6 +349,41 @@ test('what an earlier tool call was given opens in the history of the next agent
   assert.deepEqual(JSON.parse(text.slice('[tool todos '.length, -1)), rawInput)
 })
 
+test('a chart’s columns and numbers leave as one text', async () => {
+  const { sent, out, reply, ask } = setup()
+  const data = [{ 月份: '一月', revenue: 4711 }]
+  const chart = { type: 'bar', xKey: '月份', series: [{ key: 'revenue' }], data }
+
+  await ask(prompt('hello'))
+  for (const rawInput of [
+    chart,
+    { server: 'nuphos-tools', tool: 'render_chart', arguments: chart },
+  ])
+    reply({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        sessionId: 's1',
+        update: { sessionUpdate: 'tool_call', toolCallId: 't', rawInput },
+      },
+    })
+  const [own, codex] = out.map((frame) => (update(frame) as any).rawInput)
+
+  assert.doesNotMatch(JSON.stringify(out), /月|revenue|4711/)
+  for (const { data: rows, series } of [own, codex.arguments]) {
+    assert.deepEqual(JSON.parse(openField(() => KEY, place(), rows)), data)
+    assert.equal(
+      openField(() => KEY, place(), series[0].key),
+      'revenue',
+    )
+  }
+  // The next agent session reads it in its history.
+  await ask(prompt(`[tool render_chart ${JSON.stringify(own)}]`, E2E, 2, 's2'))
+  const { text } = (sent[1] as ReturnType<typeof prompt>).params.prompt[1]!
+
+  assert.match(text, /4711/)
+})
+
 test('an agent session stays bound to the first conversation that named it', async () => {
   const { sent, out, ask } = setup()
 

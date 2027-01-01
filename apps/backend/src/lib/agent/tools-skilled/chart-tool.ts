@@ -1,16 +1,19 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 
+import { titleOf } from '@/lib/agent/title-schema'
+import { titleRefused } from '@/lib/team-encryption'
+
 import { labelField } from './labeling'
 
-export function createChartTool() {
+export function createChartTool(teamId: string) {
   return tool({
     description:
       'Render a data visualization (area, bar, or line chart) inline in the chat. ' +
       'Use this whenever the user asks to see trends, breakdowns, comparisons, distributions, ' +
       'or any numeric data that would be clearer as a chart than a table or prose. ' +
       'After calling this tool, briefly explain what the chart shows — do not restate the raw numbers. ' +
-      'Output of this tool is just an echo of the input; the chart is drawn by the frontend.',
+      'The chart is drawn from the call itself.',
     inputSchema: z
       .object({
         label: labelField,
@@ -19,7 +22,7 @@ export function createChartTool() {
           .describe(
             'Chart type. Use area for cumulative / over-time series, bar for categorical comparisons, line for trends.',
           ),
-        title: z.string().min(1).max(120).describe('Chart title shown above the chart.'),
+        title: titleOf(120).describe('Chart title shown above the chart.'),
         description: z
           .string()
           .max(200)
@@ -93,10 +96,12 @@ export function createChartTool() {
           }
         })
       }),
-    execute: async (input) => {
-      const { label: _label, ...payload } = input
+    execute: async ({ title }) => {
+      const refused = await titleRefused(teamId, title)
 
-      return payload
+      if (refused) throw new Error(refused)
+
+      return { shown: 'The chart is in the chat.' }
     },
   })
 }

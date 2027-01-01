@@ -162,7 +162,7 @@ export async function previewAiSdkToolSets(
         ? { conversationOwnerUserId: ctx.conversationOwnerUserId }
         : {}),
     }),
-    chart: { render_chart: createChartTool() },
+    chart: { render_chart: createChartTool(ctx.teamId) },
     artifact: {
       render_artifact: createArtifactTool({
         teamId: ctx.teamId,
