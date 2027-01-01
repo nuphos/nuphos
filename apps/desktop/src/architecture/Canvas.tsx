@@ -69,11 +69,7 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
   // A Viewer only looks: the backend refuses their save.
   const canEdit = role !== undefined && role !== 'VIEWER'
 
-  const { past, future, setPast, setFuture, record, undo, redo } = useHistory(
-    diagramRef,
-    setDiagram,
-    canEdit,
-  )
+  const { past, future, record, rebase, undo, redo } = useHistory(diagramRef, setDiagram, canEdit)
   const saveState = useDiagramSync({
     teamId,
     initial,
@@ -82,6 +78,7 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
     diagramRef,
     onRenameRef,
     dragSnap,
+    onRemote: rebase,
   })
 
   const editing = canEdit && !threeD && mode === 'edit'
@@ -230,11 +227,10 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
                   // The others keep what `diagram` says, which a save may have moved.
                   const posById = movedSince(dragSnap.current?.nodes, rfNodesRef.current)
 
+                  // Not the drag-start snapshot: a save may have brought in
+                  // someone else's changes since, and undo has to keep them.
                   if (dragSnap.current) {
-                    const s = dragSnap.current
-
-                    setPast((p) => [...p, s].slice(-50))
-                    setFuture([])
+                    record()
                     dragSnap.current = null
                   }
                   setDiagram((d) => ({

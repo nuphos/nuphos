@@ -30,6 +30,19 @@ function toolLog(): ToolLog {
   }
 }
 
+async function importCopilot() {
+  const runtime = new URL('../../../../runtime/image/', import.meta.url)
+  const { copilotMcpNames } = await import(new URL('copilot-session.mjs', runtime).href)
+  const { assignMcpServerAliases, NUPHOS_SERVER } = await import(
+    new URL('mcp-aliases.mjs', runtime).href
+  )
+  // The way the shim opens a Copilot session.
+  const aliasMcpServers = (servers: { name: string }[]) =>
+    assignMcpServerAliases(servers, NUPHOS_SERVER, true)
+
+  return { copilotMcpNames, aliasMcpServers }
+}
+
 describe('handlePreviewToolUpdate', () => {
   test('a Codex nuphos-tools call is recorded as the classic tool with its own input', () => {
     const frames: Record<string, unknown>[] = []
@@ -132,9 +145,8 @@ describe('handlePreviewToolUpdate', () => {
     })
   })
   test('a Copilot call to a Nuphos tool has one card beside a server named nuphos', async () => {
-    const { copilotMcpNames, copilotMcpServers } = await import(
-      new URL('../../../../runtime/image/copilot-session.mjs', import.meta.url).href
-    )
+    const { copilotMcpNames, aliasMcpServers } = await importCopilot()
+    const session = { id: 's', aliases: new Map<string, string>() }
     const frames: Record<string, unknown>[] = []
     const failures: string[] = []
     const log = toolLog()
@@ -145,14 +157,19 @@ describe('handlePreviewToolUpdate', () => {
       return error
     }
     const send = (method: string, params: Record<string, unknown>) => {
-      for (const message of [copilotMcpNames({ method, params })].flat()) {
+      for (const message of [copilotMcpNames({ method, params }, undefined, session)].flat()) {
         const update = parseToolUpdate('c1', message.params.update ?? message.params.toolCall)
 
         if (update.kind === 'tool') handlePreviewToolUpdate((f) => frames.push(f), log, update)
       }
     }
 
-    const [, tools] = copilotMcpServers([{ name: 'nuphos' }, { name: 'nuphos-tools' }])
+    const {
+      renamed: [, tools],
+      aliases,
+    } = aliasMcpServers([{ name: 'nuphos' }, { name: 'nuphos-tools' }])
+
+    session.aliases = aliases
 
     send('session/update', {
       update: {
@@ -182,15 +199,14 @@ describe('handlePreviewToolUpdate', () => {
     expect(failures).toEqual(['no data'])
   })
   test('a Copilot call shown before it asks ends with the name and result of the asked one', async () => {
-    const { copilotMcpNames, copilotMcpServers } = await import(
-      new URL('../../../../runtime/image/copilot-session.mjs', import.meta.url).href
-    )
+    const { copilotMcpNames, aliasMcpServers } = await importCopilot()
+    const session = { id: 's', aliases: new Map<string, string>() }
     const log = createRealToolLog()
     const handleTool = (update: Parameters<typeof handlePreviewToolUpdate>[2]) => {
       handlePreviewToolUpdate(() => undefined, log, update)
     }
     const send = async (method: string, params: Record<string, unknown>) => {
-      for (const { params: sent } of copilotMcpNames({ method, params })) {
+      for (const { params: sent } of copilotMcpNames({ method, params }, undefined, session)) {
         if (sent.update) {
           const update = parseToolUpdate('late_1', sent.update)
 
@@ -217,7 +233,7 @@ describe('handlePreviewToolUpdate', () => {
       send('session/update', { update: { toolCallId: 'late_1', ...fields } })
 
     // `read` of `files-team`, or `team-read` of `files`: shown by Copilot's title until it asks.
-    copilotMcpServers([{ name: 'files' }, { name: 'files-team' }])
+    session.aliases = aliasMcpServers([{ name: 'files' }, { name: 'files-team' }]).aliases
     await update({ sessionUpdate: 'tool_call', title: 'files-team-read', status: 'pending' })
     await update({ sessionUpdate: 'tool_call_update', status: 'in_progress' })
     expect(log.list().map((step) => step.toolName)).toEqual(['files-team-read'])
