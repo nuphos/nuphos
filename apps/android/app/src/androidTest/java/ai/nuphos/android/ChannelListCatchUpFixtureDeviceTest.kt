@@ -121,7 +121,7 @@ class ChannelListCatchUpFixtureDeviceTest {
             if (::store.isInitialized) store.disposeForConsent()
             access().value = savedAccess
         }
-        TeamKeys.identityReset()
+        TeamKeys.forgetEncrypted()
         if (::chats.isInitialized) chats.forget(token)
         if (::lists.isInitialized) lists.forget(token)
         swap("client", client); swap("chatClient", chatClient)

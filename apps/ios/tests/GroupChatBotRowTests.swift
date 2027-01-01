@@ -19,6 +19,7 @@ final class Analytics {
 enum GroupChatBotRowTests {
     @MainActor
     static func main() {
+        TeamKeys.shared.encrypted = []
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         func decode(_ json: String) -> AgentConversation {

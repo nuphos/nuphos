@@ -93,6 +93,7 @@ private func makeStore() async -> AgentStore {
 enum RemovedTeamTests {
     @MainActor
     static func main() async {
+        TeamKeys.shared.encrypted = []
         URLProtocol.registerClass(Backend.self)
 
         do {
@@ -128,7 +129,7 @@ enum RemovedTeamTests {
             check(!LaunchCache.hasChat("chat-1", token: store.token), "The kept chats stayed after the team list changed")
 
             // A new launch reads a chat before the teams, and knows only what is on the device.
-            TeamKeys.shared.identityReset()
+            TeamKeys.shared.encrypted = []
             let next = AgentStore(token: store.token, loadsHistory: false)
             LaunchCache.storeChat(keptChat, as: "chat-1", team: "team-a", token: store.token)
             LaunchCache.storeChat(keptChat, as: "chat-2", team: "team-b", token: store.token)

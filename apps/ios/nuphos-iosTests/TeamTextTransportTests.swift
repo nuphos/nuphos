@@ -57,14 +57,16 @@ struct TeamTextTransportTests {
         Backend.state = #"{"encryption":{"state":"on"}}"#
         let keys = TeamKeys.shared
         let host = host
-        keys.identityReset()
+        keys.lock()
+        keys.encrypted = []
         keys.now = { host.clock }
         keys.host = { _ in
             host.opens += 1
             return host.held
         }
         defer {
-            keys.identityReset()
+            keys.lock()
+            keys.encrypted = []
             keys.host = nil
             keys.now = { .now }
             URLProtocol.unregisterClass(Backend.self)
@@ -243,7 +245,8 @@ struct TeamTextTransportTests {
             let directory = try object(try await call("GET", "team-directory").text)
             #expect(directory == ["agents": [["sessionId": "b-1", "title": "Ada", "text": words]]])
             // The team is named in the path alone, and is still to be asked about.
-            TeamKeys.shared.identityReset()
+            TeamKeys.shared.lock()
+            TeamKeys.shared.encrypted = []
             let ofTeam = try object(try await call("GET", "\(Self.team)/triggers", asks: false, under: "teams").text)
             #expect(ofTeam == directory)
             let opens = host.opens
@@ -317,6 +320,17 @@ struct TeamTextTransportTests {
                 for try await _ in events(#"{"id":"s-1","teamId":"\#(Self.team)","messages":[]}"#) {}
             }
             #expect(onlyAsked)
+        }
+    }
+
+    @Test func aTeamKnownToEncryptIsRememberedByTheNextLaunchAndTheNextAccount() async throws {
+        try await signedIn {
+            #expect(!TeamKeys().encrypts(Self.team))
+            _ = try await call("POST", "conversations/s-1/steer", #"{"text":"SECRET"}"#)
+            TeamKeyVault.signedIn(token: nil, userId: "another")
+            TeamKeyVault.signedIn(token: nil, userId: nil)
+            #expect(TeamKeys.shared.encrypts(Self.team))
+            #expect(TeamKeys().encrypts(Self.team))
         }
     }
 
