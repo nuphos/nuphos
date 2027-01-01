@@ -10,7 +10,7 @@ export function larkPlatformPolicyMessage(e: unknown): string | null {
 
   if (parsed.code === 'lark_app_not_enabled') {
     return t(
-      'This app is not installed or enabled in your Feishu / Lark organization (code 232034). Publish a version in the developer console, or ask an organization admin to enable the app in the Admin Console, then try again.',
+      'This app isn’t enabled in your Feishu / Lark organization (code 232034). Publish a version, or ask an organization admin to enable the app.',
     )
   }
   if (parsed.code !== 'lark_platform_policy') return null

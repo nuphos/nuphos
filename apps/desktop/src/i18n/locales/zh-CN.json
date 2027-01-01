@@ -5201,7 +5201,7 @@
   "This ZIP contains private team conversations and knowledge. Text and scripts may include secrets pasted by members. Store it securely. Import always creates a new team; accounts and computers must be reconnected.": "此 ZIP 包含私人的团队对话与知识。文字和脚本可能含有成员粘贴的机密。请妥善保存。导入始终创建新团队；账号与电脑需要重新连接。",
   "This address is not allowed. Use a public address.": "不允许使用此地址。请使用公网地址。",
   "This app has no role assignments on the subscription. Grant it a role in the Azure portal (Access control → Add role assignment).": "此应用在该订阅上没有任何角色分配。请在 Azure 门户中为其分配角色（访问控制 → 添加角色分配）。",
-  "This app is not installed or enabled in your Feishu / Lark organization (code 232034). Publish a version in the developer console, or ask an organization admin to enable the app in the Admin Console, then try again.": "这个应用尚未在你的飞书 / Lark 组织中安装或启用（代码 232034）。请在开发者后台发布一个版本，或请组织管理员在管理后台启用该应用，然后重试。",
+  "This app isn’t enabled in your Feishu / Lark organization (code 232034). Publish a version, or ask an organization admin to enable the app.": "这个应用尚未在你的飞书 / Lark 组织中启用（代码 232034）。请发布一个版本，或请组织管理员启用该应用。",
   "This app uses a self-hosted backend, so it checks for updates only when you ask.": "此应用使用自托管后端，因此只会在你要求时检查更新。",
   "This branch has conflicts that must be resolved": "此分支存在必须解决的冲突",
   "This branch has no conflicts with the base branch": "此分支与基础分支没有冲突",
