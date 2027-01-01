@@ -223,6 +223,22 @@ test('a tool and a field it does not know stay here, and a step title is blank',
       await problem('create_thread', { title: 'x', prompt: 'the plan', requestId }),
       /`requestId` must be text/,
     )
+  // A field inside another, and a step title for a tool that has none.
+  const inside = [
+    ['get_kubeconfig', { label: 'x' }, 'label'],
+    [
+      'channel_post',
+      { channelId: 'c', text: 'x', refs: [{ kind: 'todo', note: 'x' }] },
+      'refs.note',
+    ],
+    ['bind_session_resource', { resource: { provider: 'github', note: 'x' } }, 'resource.note'],
+    ['channel_read', { channelId: { note: 'x' } }, 'channelId.note'],
+    ['channel_read', { channelId: [['x', { note: 'x' }]] }, 'channelId.note'],
+    ['request_user_decision', { questions: [{ question: 'x', name: 'x' }] }, 'questions.name'],
+  ] as const
+
+  for (const [name, args, field] of inside)
+    assert.match((await call(url, name, args))[1], new RegExp(`\`${field}\` cannot be sealed`))
   assert.equal(reached.length, 0)
 
   const label = 'Ask Olive for the plan'
