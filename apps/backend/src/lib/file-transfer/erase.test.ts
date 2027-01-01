@@ -25,7 +25,12 @@ beforeEach(() => {
 })
 
 const collection = (name: string, rows: () => unknown[]) => () => ({
-  find: () => ({ toArray: async () => rows() }),
+  find: () => ({
+    toArray: async () => rows(),
+    async *[Symbol.asyncIterator]() {
+      yield* rows()
+    },
+  }),
   deleteMany: async () => {
     records = records.filter((kept) => kept !== name)
   },

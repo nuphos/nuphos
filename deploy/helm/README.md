@@ -283,8 +283,10 @@ secrets:
 ```
 
 With `storage.enabled: false` the chart renders no RustFS and no storage
-Ingress; create the buckets yourself, the journal bucket with Object Lock enabled, and put the secret key in
-`STORAGE_SECRET_KEY` of the Secret, next to `storage.accessKey`. The NetworkPolicies
+Ingress; create the buckets yourself, the journal bucket with Object Lock enabled. On the
+file transfers bucket, add a lifecycle rule that deletes objects under `transfers/`
+after 1 day. Put the secret key in `STORAGE_SECRET_KEY` of the Secret, next to
+`storage.accessKey`. The NetworkPolicies
 cover only the services the chart runs; label the backend with
 `backend.podLabels` if your own policies admit clients by label.
 
@@ -324,6 +326,12 @@ Upgrade with the values file you installed with, or with
 `--reset-then-reuse-values` (Helm 3.14+). Plain `--reuse-values` keeps the
 previous chart's defaults, so settings added in a newer chart are missing and the
 upgrade fails to render.
+
+The bundled RustFS deletes files sent in chats, stored under `transfers/` in the
+file transfers bucket, once they are older than a day. After an upgrade from a
+chart without this rule, files of that age that are already there are deleted
+too. Every start of RustFS replaces all lifecycle rules of that bucket, so rules
+you added to it yourself are lost.
 
 ## Upgrading to 0.6.0
 

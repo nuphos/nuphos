@@ -83,6 +83,14 @@ Wait for `https://<API_DOMAIN>/health/ready` to return 200. Services restart aut
 `/health/redis` reports disabled. In Nuphos Desktop select **Self-hosted? Set API
 endpoint**, enter the backend HTTPS origin, sign in by email, and create a team.
 
+## File storage
+
+The storage service deletes files sent in chats, stored under `transfers/` in the
+`nuphos-file-transfers` bucket, once they are older than a day. After you redeploy
+a project without this rule, files of that age that are already there are deleted
+too. Every start of the service replaces all lifecycle rules of that bucket, so
+rules you added to it yourself are lost.
+
 ## Client IP
 
 Per-IP rate limits key on `CLIENT_IP_SOURCE`, which the template sets to
