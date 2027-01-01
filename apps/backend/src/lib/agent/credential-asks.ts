@@ -121,7 +121,8 @@ async function usableMcpServers(conversation: AgentConversation): Promise<Set<st
 
 /**
  * Whether everything `refs` asks for is already selected and usable: no selection save or
- * sign-in would change anything, so a question for it could never be answered.
+ * sign-in would change anything, so a question for it could never be answered. One for
+ * `another` account is answered by the next sign-in, whatever is connected already.
  */
 export async function ownCredentialsUsable(
   sessionId: string,
@@ -136,7 +137,9 @@ export async function ownCredentialsUsable(
     : new Set<string>()
 
   return refs.every((ref) =>
-    ref.provider === 'personal' ? providers.has(ref.id) : servers.has(ref.id.toLowerCase()),
+    ref.provider === 'personal'
+      ? !ref.another && providers.has(ref.id)
+      : servers.has(ref.id.toLowerCase()),
   )
 }
 

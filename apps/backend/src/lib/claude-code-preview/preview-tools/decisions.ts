@@ -166,7 +166,7 @@ function requestHandler(
     if (own && (await ownCredentialsUsable(ctx.sessionId, own)))
       return toolError(
         'Not asked: this conversation already has the credential you named selected and connected. ' +
-          "Call list_credentials and use it; your own credential only works in the conversation owner's turns. If calls with it keep failing, tell the user to sign in to it again under Connectors.",
+          "Call list_credentials and use it. Only when the user wants to add one more account, ask again with `another: true` on it. Your own credential only works in the conversation owner's turns. If calls with it keep failing, tell the user to sign in to it again under Connectors.",
       )
     const about = await aboutRefs(ctx, args.about)
 

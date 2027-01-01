@@ -95,6 +95,7 @@ export function ConnectRow({
   status,
   interactive,
   blocked,
+  canAddAnother = false,
   onConnect,
   onUse,
 }: {
@@ -102,26 +103,40 @@ export function ConnectRow({
   status: ConnectRowStatus
   interactive: boolean
   blocked?: { label: string }
+  /** The member's own provider that takes several accounts. */
+  canAddAnother?: boolean
   onConnect: () => void
   onUse: () => void
 }) {
   const item = connectItem(provider)
 
   return (
-    <li className="flex items-center gap-3 border-t border-line-control/60 px-4 py-2.5">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-control/60 px-4 py-2.5">
       <ProviderLogo provider={provider} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[96px] flex-1">
         <div className="truncate text-[13px] font-medium text-main">{item?.name ?? provider}</div>
         {item && <div className="truncate text-[12px] text-tertiary">{item.description}</div>}
       </div>
-      <RowAction
-        key={status}
-        status={status}
-        interactive={interactive}
-        blocked={blocked}
-        onConnect={onConnect}
-        onUse={onUse}
-      />
+      <div className="ml-auto flex items-center gap-3">
+        {canAddAnother && interactive && (status === 'connected' || status === 'available') && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-7 px-2.5 text-[12.5px]"
+            onClick={onConnect}
+          >
+            {t('Connect another account')}
+          </Button>
+        )}
+        <RowAction
+          key={status}
+          status={status}
+          interactive={interactive}
+          blocked={blocked}
+          onConnect={onConnect}
+          onUse={onUse}
+        />
+      </div>
     </li>
   )
 }

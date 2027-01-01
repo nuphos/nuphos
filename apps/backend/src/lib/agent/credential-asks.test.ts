@@ -263,6 +263,16 @@ describe('answerOwnSignInAsks', () => {
     expect(turns[0]?.text).not.toContain('q-any')
   })
 
+  // #9513: the one connected already does not count, so only a sign-in gets here.
+  test('a sign-in answers a question for another account', async () => {
+    own.credentials = [{ provider: 'personal', id: 'github', another: true }]
+    await signIn(['github'], [account, { ...account, login: 'octo-work' }])
+    own.credentials = [{ provider: 'personal', id: 'github' }]
+
+    expect(resolved).toHaveLength(1)
+    expect(turns[0]?.text).toContain('q-own')
+  })
+
   test('an account that is not selected, or still needs reconnecting, stays asked', async () => {
     await signIn([], [account])
     await signIn(['github'], [{ ...account, reconnectRequiredAt: new Date() }])

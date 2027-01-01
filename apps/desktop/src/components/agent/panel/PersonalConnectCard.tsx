@@ -69,6 +69,7 @@ export function PersonalConnectCard({
               status={status}
               interactive={interactive}
               onConnect={() => void connectPersonalCredential(provider, teamId)}
+              canAddAnother={provider !== 'robinhood'}
               onUse={() =>
                 credentials?.onChange(setPersonalOnly(credentials.value, provider, true))
               }

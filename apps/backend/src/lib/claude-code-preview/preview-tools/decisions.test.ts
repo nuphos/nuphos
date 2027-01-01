@@ -488,15 +488,18 @@ describe('decision tool module', () => {
 
   // #8110: nothing on such a card could answer it.
   test.each([
-    ['selected and connected opens no card', ['github'], {}, true],
+    ['selected and connected opens no card', ['github'], {}, {}, true],
+    // #9513: the next sign-in answers this one.
+    ['selected and connected still asks for another', ['github'], {}, { another: true }, false],
     [
       'selected but needing a reconnect still asks',
       ['github'],
       { reconnectRequiredAt: new Date() },
+      {},
       false,
     ],
-    ['connected but not selected still asks', [], {}, false],
-  ])("the member's own GitHub %s", async (_, personalCredentialIds, account, refused) => {
+    ['connected but not selected still asks', [], {}, {}, false],
+  ])("the member's own GitHub %s", async (_, personalCredentialIds, account, extra, refused) => {
     storedConversation = {
       sessionId: ctx.sessionId,
       userId: ctx.userId,
@@ -512,7 +515,7 @@ describe('decision tool module', () => {
       label: 'Ask for your own GitHub',
       category: 'integration',
       question: 'Select your own GitHub for this task.',
-      credentials: [{ provider: 'personal', id: 'github' }],
+      credentials: [{ provider: 'personal', id: 'github', ...extra }],
     })
 
     expect(Boolean(result.isError)).toBe(refused)
