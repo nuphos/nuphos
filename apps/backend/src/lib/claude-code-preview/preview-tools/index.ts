@@ -21,6 +21,7 @@ import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
 import { boxToolModule } from './boxes'
 import { connectorToolModule } from './connectors'
 import { decisionToolModule } from './decisions'
+import { channelInstructionsToolModule } from './channel-instructions'
 import { channelInviteToolModule } from './channel-invites'
 import { channelToolModule } from './channels'
 import { reactionToolModule } from './reactions'
@@ -184,6 +185,7 @@ const EXTRA_MODULES: ModuleFactory[] = [
   () => Promise.resolve(threadToolModule()),
   async (ctx) => channelToolModule((await channelsOf(ctx.sessionId)).length > 0),
   () => Promise.resolve(channelInviteToolModule()),
+  () => Promise.resolve(channelInstructionsToolModule()),
   () => Promise.resolve(reactionToolModule()),
   () => Promise.resolve(meetingToolModule()),
   (ctx) => Promise.resolve(connectorToolModule(ctx)),
