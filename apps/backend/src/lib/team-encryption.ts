@@ -6,7 +6,7 @@ import { agentConversations } from '@/lib/agent/db/shared'
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { eraseTransfers } from '@/lib/file-transfer/erase'
-import { capabilities, isEnvelope } from '@/lib/identity/encryption'
+import { capabilities, isEnvelope, isSealedTitle } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
 import { FIELD, TOOL, knownSealedParts, readable } from '@/lib/sealed-transcript-parts'
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
@@ -113,6 +113,10 @@ export async function plaintextRefused(
 
   return 'This team is end-to-end encrypted, so this tool takes only text sealed on the agent’s computer. What was sent was not sealed.'
 }
+
+/** The same for a title, which is sealed under its own name. */
+export const titleRefused = async (teamId: string, title: string) =>
+  isSealedTitle(title) ? undefined : plaintextRefused(teamId, title)
 
 /** Part types that carry no words, or whose words the server wrote. */
 const WORDLESS = /^(step-start|memory-provenance)$/

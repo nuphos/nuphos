@@ -137,6 +137,11 @@ test('collects each chart as an artifact of its own, named after its content', (
       ['c2', 'chart', 'Chart', 1],
     ],
   )
+  // An end-to-end encrypted team's call holds the rows as one text.
+  const sealed = chart('c1', 'Spend')
+  const input = { ...sealed.input, data: JSON.stringify(sealed.input.data) }
+
+  assert.deepEqual([...collectArtifacts([{ parts: [{ ...sealed, input }] }]).keys()], [spend])
   assert.equal(JSON.parse(all.get(spend ?? '')?.[0]?.content ?? '{}').xKey, 'day')
   assert.equal(artifactFileName({ title: 'Spend', kind: 'chart' }), 'spend.json')
 })

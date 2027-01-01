@@ -29,6 +29,11 @@ class ToolCardTest {
         assertNull(ToolCard.from(terminal("t")))
     }
 
+    @Test fun aChartDrawsWithItsRowsAsOneText() {
+        val sealed = JsonValue.Obj(chartJson!!.objectValue!! + ("data" to JsonValue.Str("""[{"item":"Hotel","eur":240}]""")))
+        assertEquals(ToolCard.from(chart), ToolCard.from(chart.copy(input = sealed, output = null)))
+    }
+
     @Test fun aChartScaleHoldsZeroAndLosses() {
         fun bounds(json: String) = (ToolCard.from(chart.copy(input = JsonValue.parse(json), output = null)) as ToolCard.Chart).bounds
         assertEquals(0.0..240.0, bounds("""{"type":"bar","title":"t","xKey":"m","series":[{"key":"v"}],"data":[{"m":"a","v":240},{"m":"b","v":40}]}"""))
