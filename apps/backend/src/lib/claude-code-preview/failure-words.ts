@@ -37,12 +37,13 @@ export const CODEX_ACCOUNT_UNCHECKED = /\bworkspace routing discovery failed\b/u
 /**
  * Node's refusal to start the agent's CLI: missing, not executable, not a program (npm's
  * placeholder claude.exe before its postinstall ran, which Windows reports as UNKNOWN), or a
- * Windows .cmd spawned without a shell. Node names the path when it has one, npm's `codex`
- * wrapper names the platform package it cannot find, and the Claude Agent SDK checks the file
- * before it spawns; another program an agent spawns is not its CLI.
+ * Windows .cmd spawned without a shell. Node names the path when it has one, of which
+ * only the CLI's own name is read, npm's `codex` wrapper names the platform package it cannot find,
+ * and the Claude Agent SDK checks the file before it spawns; another program an agent spawns is
+ * not its CLI.
  */
 export const AGENT_CLI_UNSTARTABLE =
-  /\bspawn (?:[^\n]{0,300}[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
+  /(?:\bspawn|[\\/](?:codex|claude)(?:\.exe)?) (?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
 /**
  * Claude Code giving up after three compactions that refilled at once. Its own advice names
  * CLAUDE_CODE_AUTO_COMPACT_WINDOW, which the backend sets and the user cannot.
@@ -183,9 +184,12 @@ export const PROVIDER_REFUSED = [
   /\bmonthly spend cap on this API key\b/u,
 ]
 
+/** The runtime's titles that are read, and its code beside any title. */
+const TITLED =
+  /^\*\*(?:Internal Error|Agent Output)\*\*|(?<=^\*\*[^*\n]{1,40}\*\* )\(code: -?\d+\)$/u
 /** What the runtime and the adapters put around a failure's own words. */
 const WRAPPING =
-  /^\*\*[^*\n]+\*\*(?: \(code: -?\d+\))?$|^(?:JSON-RPC error -32603: )?Internal error(?::|$)|^_The agent did not return any error details\.[^\n]*_$/u
+  /^(?:JSON-RPC error -32603: )?Internal error(?::|$)|^_The agent did not return any error details\.[^\n]*_$/u
 /** The two kinds read on a `> ` detail line. */
 const DETAIL = /(?:^> \{)|"errorKind":"oauth_org_not_allowed"|"errorName":"provider\.[\w.-]+"/u
 /** ACP's own refusals, and what tells a stopped turn from one that ran out of time. */
@@ -197,8 +201,8 @@ const [, ...REFUSED_BY_WORDS] = PROVIDER_REFUSED
 const ANYWHERE = [
   ...[CONTEXT_TOO_LONG, MODEL_UNAVAILABLE, PROVIDER_UNREACHABLE, CODEX_ACCOUNT_UNCHECKED],
   ...[AGENT_CLI_UNSTARTABLE, COMPACTION_THRASH, OPENCODE_START_COLLISION, DISK_FULL],
-  ...[SESSION_NOT_FOUND, PROVIDER_USAGE_SPENT, WRAPPING, DETAIL, PLAIN, STOPPED],
-  ...[...PROVIDER_THROTTLED, ...REFUSED_BY_WORDS],
+  ...[SESSION_NOT_FOUND, PROVIDER_USAGE_SPENT, TITLED, WRAPPING, DETAIL, PLAIN, STOPPED],
+  ...[...PROVIDER_THROTTLED, ...REFUSED_BY_WORDS, new RegExp(NUPHOS_TOOLS_START_PREFIX, 'u')],
 ].map(({ source, flags }) => new RegExp(source, [...new Set(`${flags}gm`)].join('')))
 /** What can stand before the notice in its line. */
 const LEAD =
@@ -206,16 +210,27 @@ const LEAD =
 /** What a notice is told by at its start. */
 const OPENINGS = [PROVIDER_RATE_LIMIT, PROVIDER_SUBSCRIPTION_ENDED]
 
-/** How much of a line is read: all of a product state's notice, for its reset time and its link. */
-function readOf(line: string): number {
-  const lead = LEAD.exec(line)?.[0].length ?? 0
-  const notice = line.slice(lead)
+const COMPACTION_FAILED = 'automatic compaction failed: '
+/** What a notice told by words further on has before them: a model's name, or anything at all. */
+const BEFORE_NOTICE = /^.*?(?=\bPlease run \/login\b| requires usage credits\.)/u
 
-  if (isProductStateNotice(notice)) return line.length
-  if (notice.startsWith(NUPHOS_TOOLS_START_PREFIX)) return lead + NUPHOS_TOOLS_START_PREFIX.length
+/** What of a line is read: all of a product state's own notice, for its reset time and its link. */
+function readOf(line: string): [start: number, end: number] {
+  const lead = LEAD.exec(line)?.[0] ?? ''
+  const notice = line.slice(lead.length)
+  const from = Math.max(0, lead.lastIndexOf(COMPACTION_FAILED))
+
+  if (isProductStateNotice(notice)) {
+    const before = BEFORE_NOTICE.exec(notice)?.[0] ?? ''
+
+    return [
+      before && !isProductStateNotice(before) ? lead.length + before.length : from,
+      line.length,
+    ]
+  }
   const opening = OPENINGS.map((pattern) => pattern.exec(notice)?.[0].length).find(Boolean)
 
-  return opening ? lead + opening : 0
+  return opening ? [from, lead.length + opening] : [0, 0]
 }
 
 const inWord = (text: string, at: number) =>
@@ -227,7 +242,9 @@ function readSpans(text: string): [start: number, end: number][] {
   let start = 0
 
   for (const line of text.split('\n')) {
-    spans.push([start, start + readOf(line)])
+    const [from, to] = readOf(line)
+
+    spans.push([start + from, start + to])
     start += line.length + 1
   }
   for (const pattern of ANYWHERE) {

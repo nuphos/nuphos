@@ -176,6 +176,11 @@ test('what a failure is not told by leaves sealed, whole and apart from the rest
   )
   for (const text of [
     "ENOSPC: no space left on device, mkdir '/home/mateo/x'",
+    'Error: spawn /home/mateo/.local/bin/codex ENOENT',
+    '**Mateo ships on Friday**\nCould not start',
+    "Mateo ships on Friday · automatic compaction failed: You've hit your weekly limit",
+    'Internal error: Mateo ships on Friday · Please run /login',
+    'Mateo ships on Friday requires usage credits. Switch to another model.',
     'Prompt is too long: Mateo ships on Friday',
     'Mateo ships on Friday; request timed out',
     'Internal error\n> {"errorKind":"oauth_org_not_allowed","note":"Mateo"}',
@@ -187,9 +192,15 @@ test('what a failure is not told by leaves sealed, whole and apart from the rest
 })
 
 test('a sealed failure is shown whole', () => {
-  const text = aroundFailureWords('Internal error: Mateo ships on Friday', sealing().seal)
+  // Not a random one: that can spell a key, and is then sealed again.
+  const bytes = Buffer.from(Array.from({ length: 60 }, (_, i) => (i * 37) % 256))
+  const envelope = `e2e1.1.${bytes.toString('base64url')}`
 
-  expect(shownErrorText(text)).toBe(text)
+  for (const one of ['Internal error: Mateo ships on Friday', ...TEXTS]) {
+    const text = aroundFailureWords(one, () => envelope)
+
+    expect(shownErrorText(text)).toBe(text)
+  }
 })
 
 test('a long text is read about as fast as its length', () => {

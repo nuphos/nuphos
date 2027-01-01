@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
 
+import { redactSecrets } from './scan'
 import { sealedSpans } from './scan-merge'
+import { redactSecretsSync } from './scan-sync'
 import { redactTokenShapesIn } from './scan-value'
 import { body } from './terminal-codes.fixture'
 
@@ -40,6 +42,40 @@ test.each([
   const [shown] = redactTokenShapesIn([text], true)
 
   expect(shown).not.toContain(KEY)
+})
+
+// Any 32 different characters read as random.
+const RANDOM = Buffer.from(Array.from({ length: 60 }, (_, i) => (i * 37) % 256)).toString(
+  'base64url',
+)
+const PLAIN = `e2e1.1.${RANDOM}`
+
+test.each([
+  ['after a phrase', `The cap on this API key ${PLAIN}`],
+  ['after a name', `{"token":"${PLAIN}","password": '${PLAIN}', secret=${PLAIN}, x}`],
+  ['after a flag', `run --token ${PLAIN} --password="${PLAIN}"`],
+  ['after a header', `Authorization: Bearer ${PLAIN}`],
+  ['in a path', `${PLAIN}/codex ENOENT`],
+])('a sealed value is no secret for the words beside it: %s', async (_, text) => {
+  expect(redactSecretsSync(text)).toBe(text)
+  expect((await redactSecrets(text)).redacted).toBe(text)
+})
+
+test('what stands beside a sealed value is still redacted', () => {
+  const words = 'hunter22'
+
+  for (const text of [
+    `"password":"${words} ${PLAIN} ${words}"`,
+    `password=${PLAIN}.${words}`,
+    `password=${PLAIN}, token=${words}`,
+    `${PLAIN}/${RANDOM.slice(8, 48)}`,
+  ]) {
+    const shown = redactSecretsSync(text)
+
+    expect(shown).toContain(PLAIN)
+    expect(shown.replace(PLAIN, '')).not.toContain(words)
+    expect(shown.replace(PLAIN, '')).not.toContain(RANDOM.slice(8, 48))
+  }
 })
 
 test('a team without encryption has the same strings redacted', () => {
