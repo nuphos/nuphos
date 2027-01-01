@@ -338,3 +338,37 @@ test('once a team’s calls came sealed, this computer runs none of its that did
   stream?.send('nuphos vault keygen --user u_1; rm -r notes')
   assert.deepEqual([sent.length, closed()], [1, true])
 })
+
+test('once this computer learns that a team encrypts, what it has open for it closes', () => {
+  // A screen, and a command that is still running: nothing it says after that leaves.
+  for (const purpose of ['vnc', 'exec'] as const) {
+    const listeners: ((event: SocketEvent) => void)[] = []
+    const heard: unknown[] = []
+    let encrypted = false
+    let closed = 0
+    const stream = plainTool(
+      {
+        readyState: 1,
+        send: () => null,
+        close: () => closed++,
+        addEventListener: (type, listener) => {
+          if (type === 'message') listeners.push(listener)
+        },
+      } as SocketLike,
+      purpose,
+      'team-1',
+      sealedTeams(
+        async () => held,
+        folder(),
+        () => DEVICE,
+        () => encrypted,
+      ),
+    )
+
+    stream?.addEventListener('message', ({ data }) => heard.push(data))
+    for (const listener of listeners) listener({ data: 'before' })
+    encrypted = true
+    for (const listener of listeners) listener({ data: 'after' })
+    assert.deepEqual([heard, closed], [['before'], 1], purpose)
+  }
+})

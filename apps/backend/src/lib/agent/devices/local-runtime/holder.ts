@@ -10,6 +10,7 @@ import { RUNTIME_PRESENCE_HEARTBEAT_MS, publishAtOnce } from './presence'
 import { ACCESS_REMOVED_REASON, desktopFrameSchema, holderChannel } from './protocol'
 import { signInCheck } from './sign-in-check'
 import { parseFrame, streamRelay } from './stream-relay'
+import { UNSEALED, UNSEALED_REASON } from './tunnel-purpose'
 
 import type { RuntimeTunnel, TunnelConnection, TunnelHolderDeps } from './holder-types'
 import type { BoxMetrics } from '../metrics-schema'
@@ -154,15 +155,16 @@ export async function attachRuntimeTunnel(
       case 'recheck':
         return signIn.check()
       case 'revoke-actor':
-        for (const [s, { actorId, teamId }] of streams)
-          if (actorId === message.actorId && (message.teamId ?? teamId) === teamId) {
+        for (const [s, { actorId, teamId, purpose }] of streams)
+          if (
+            (message.teamId ?? teamId) === teamId &&
+            (message.actorId ? actorId === message.actorId : UNSEALED.has(purpose))
+          ) {
             streams.delete(s)
             connection.send({ t: 'close', s })
-            void toStream(s, {
-              t: 'close',
-              code: 4003,
-              reason: ACCESS_REMOVED_REASON,
-            })
+            const reason = message.actorId ? ACCESS_REMOVED_REASON : UNSEALED_REASON
+
+            void toStream(s, { t: 'close', code: 4003, reason })
           }
 
         return

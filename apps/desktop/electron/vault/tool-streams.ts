@@ -140,7 +140,19 @@ export function plainTool(
   teamId?: string,
   teams?: SealedTeams,
 ): SocketLike | undefined {
-  if (!teams || teams.takesPlain(teamId)) return stream
+  if (!teams) return stream
+  if (teams.takesPlain(teamId)) {
+    const listen = stream.addEventListener.bind(stream)
+
+    // Learned while it is open: nothing more leaves.
+    stream.addEventListener = (type, listener) =>
+      listen(type, (event) => {
+        if (type !== 'message' || teams.takesPlain(teamId)) listener(event)
+        else stream.close()
+      })
+
+    return stream
+  }
   if (purpose !== 'exec') return undefined
   const send = stream.send.bind(stream)
 

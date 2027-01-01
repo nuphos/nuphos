@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { agentConversations } from '@/lib/agent/db/shared'
+import { closeUnsealed } from '@/lib/agent/devices/local-runtime/recheck'
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { eraseTransfers } from '@/lib/file-transfer/erase'
@@ -64,6 +65,10 @@ export async function enableTeamEncryption(teamId: string): Promise<NuphosTeam> 
     const team = await teams().findOne(live)
 
     if (!team) throw new AppError(404, 'team_not_found', 'Team not found')
+    await closeUnsealed(
+      teamId,
+      team.members.map((member) => member.userId.toHexString()),
+    )
 
     return mapTeam(team)
   })
