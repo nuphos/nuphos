@@ -1,9 +1,10 @@
 // The Nuphos tools of an end-to-end encrypted team's agent session (nuphos/nuphos#7259). The
 // agent calls them over HTTP, not through its turn's socket, so its turn points them at a
-// loopback endpoint here. It forwards every request as it came, except that the text a messaging
-// tool carries has its keys redacted and is sealed for the conversation that stores it, and a name
-// a tool gives as names are. The posts of a chat the agent reads, what the desktop app answered a
-// call with, and names are opened. A call it cannot seal is answered here and never sent.
+// loopback endpoint here. It forwards a call of a tool it knows with the fields it knows
+// (tool-fields.ts): the text a messaging tool carries has its keys redacted and is sealed for the
+// conversation that stores it, and a name a tool gives as names are. The posts of a chat the agent
+// reads, what the desktop app answered a call with, and names are opened. Any other call is
+// answered here and never sent.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -12,6 +13,7 @@ import { Readable } from 'node:stream'
 import { ANSWERED, CARDS, cardSealed } from './card-seal.ts'
 import { callProblem, callSealed, runsOnComputer } from './computer-call.ts'
 import { NAME, holdsName, newestVersion, openPost, openRuns } from './envelope.ts'
+import { fieldProblem, untitled } from './tool-fields.ts'
 import { textSealed } from './tool-text.ts'
 import { parse } from './turn-frames.ts'
 import { record } from './turn-seal.ts'
@@ -53,7 +55,7 @@ function opensFor(name: string, args: Fields | undefined, turn: Bound): Opens | 
 }
 
 /**
- * A tool call's body with its messaging text sealed, anything else as it came, or a refusal.
+ * A tool call's body with its messaging text sealed, another request's as it came, or a refusal.
  * `opens` is what its answer holds sealed for the agent to read.
  */
 function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { refusal: string } {
@@ -63,28 +65,26 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
   if (!call || Array.isArray(call))
     return refused(null, 'Send one JSON-RPC call at a time in an encrypted team.')
   const params = record(call.params)
-  const args = record(params?.arguments)
+  const args = record(params?.arguments ?? {})
   const name = String(params?.name)
   const run = runsOnComputer(name)
   const opens = opensFor(name, args, turn)
 
-  if (call.method !== 'tools/call' || !args) return { body, opens }
-  const sent = (sealedArgs: Fields) => ({
-    body: JSON.stringify({ ...call, params: { ...params, arguments: sealedArgs } }),
+  if (call.method !== 'tools/call') return { body, opens }
+  if (!args) return refused(call.id, 'Pass `arguments` as an object.')
+  const unfit = fieldProblem(name, args) ?? (run ? callProblem(args) : undefined)
+
+  if (unfit) return refused(call.id, unfit)
+  const sent = (said: Fields) => ({
+    body: JSON.stringify({ ...call, params: { ...params, arguments: untitled(name, said) } }),
     opens,
   })
 
-  if (run) {
-    const problem = callProblem(args)
-
-    return problem ? refused(call.id, problem) : sent(callSealed(name, args, turn))
-  }
+  if (run) return sent(callSealed(name, args, turn))
   if (CARDS.has(name)) return sent(cardSealed(args, turn))
-  const { said, problem } = textSealed(name, args, turn)
+  const { said = args, problem } = textSealed(name, args, turn)
 
-  if (problem) return refused(call.id, problem)
-
-  return said ? sent(said) : { body, opens }
+  return problem ? refused(call.id, problem) : sent(said)
 }
 
 /**

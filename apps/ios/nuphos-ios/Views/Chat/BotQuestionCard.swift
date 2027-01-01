@@ -1,5 +1,32 @@
 import SwiftUI
 
+/// An open question's row in a chat; opening it answers it in its sheet.
+struct QuestionBubble: View {
+    let question: BotQuestion
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(AgentConversation.DecisionQuestion(question: question.request.question).asked.title)
+                    .font(.system(size: 17))
+                    .foregroundStyle(Theme.heading)
+                    .multilineTextAlignment(.leading)
+                Image("home-tab-inbox").renderingMode(.template).resizable().frame(width: 16, height: 16).accessibilityHidden(true)
+            }
+            .foregroundStyle(Theme.attention)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 18))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Open decision")
+        .accessibilityIdentifier("chat.decision")
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// A question's saved secret, on one line.
 struct SubmittedLine: View {
     let answer: SubmittedAnswer

@@ -59,7 +59,7 @@ const post = z
     label,
     channelId,
     text: wordsOf(MAX_BOT_POST_CHARS).describe(
-      'One short message: one idea, no headings or long tables.',
+      `One short message: one idea, no headings or long tables. At most ${MAX_BOT_POST_CHARS.toLocaleString('en-US')} characters.`,
     ),
     files: filesField.optional(),
     replyTo: z
@@ -88,7 +88,7 @@ const post = z
 const create = z
   .object({
     label,
-    name: titleOf(200).describe('Channel name, shown in the sidebar.'),
+    name: titleOf(200).describe('Channel name, shown in the sidebar, in at most 200 characters.'),
     people: z
       .array(z.string().trim().min(1))
       .max(20)

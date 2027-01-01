@@ -333,6 +333,15 @@ fn warn_force_evicting_hung(
 /// forwards, which is the only honest signal available without the mutex.
 pub(crate) const AGENT_RELAY_GRACE_SECS: u64 = 120;
 
+/// How long a prompt waits for a busy connection before it goes on with the running agent.
+const CONTEXT_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// A changed context that the running agent does not have yet. Names the reason, never values.
+fn log_context_kept(thread_id: &str, reason: &str) {
+    let thread_id = crate::redact::redact_session_ids(thread_id);
+    info!(%thread_id, reason, "MCP servers or env changed, keeping the running session");
+}
+
 /// True while the relay stamp is fresh enough that an agent-initiated turn is
 /// still streaming through the idle subscriber.
 ///
@@ -1068,51 +1077,49 @@ impl SessionPool {
 
     /// Removes an idle live connection whose MCP declaration or env is out of date, keeping its
     /// native session resumable and its admission slot for the replacement spawn.
-    /// Returns that session id, or `None` and leaves the agent running when nothing changed,
-    /// it cannot resume its session, or a turn is still live.
+    /// Returns that session id, or leaves the agent running: `Err(None)` when nothing changed,
+    /// `Err(Some(reason))` when something did but it cannot resume its session or may be busy.
     async fn suspend_for_context_change(
         &self,
         thread_id: &str,
         handle: &Arc<Mutex<AcpConnection>>,
         declared: &[serde_json::Value],
         session_meta: Option<&serde_json::Value>,
-    ) -> Option<String> {
+    ) -> Result<String, Option<&'static str>> {
         let mut state = self.state.write().await;
-        let conn = handle.try_lock().ok()?;
-        let sid = conn.acp_session_id.clone()?;
+        let conn = handle.try_lock().map_err(|_| Some("lock_busy"))?;
         let env_stale = env_changed(conn.stable_env.as_ref(), session_meta);
-        // Without session/load the replacement would start a new conversation.
-        if !conn.supports_load_session
-            || !(mcp_declaration_changed(&conn.mcp_servers, declared) || env_stale)
-        {
-            return None;
+        if !(env_stale || mcp_declaration_changed(&conn.mcp_servers, declared)) {
+            return Err(None);
         }
+        // Without session/load the replacement would start a new conversation.
+        if !conn.supports_load_session {
+            return Err(Some("no_load_session"));
+        }
+        let sid = conn.acp_session_id.clone().ok_or(None)?;
         drop(conn);
         let activity = state.activity.get(thread_id).map(Arc::as_ref);
         // The relay grace only guesses at a live agent turn. A changed env does not wait it
-        // out while the agent's state reads idle: reported so, or nothing reported since the
-        // session opened.
-        let idle_env_stale = env_stale && activity.is_some_and(|a| a.execution.is_idle());
-        if candidate_in_flight(activity)
-            || (!idle_env_stale
-                && candidate_relaying(
-                    activity,
-                    std::time::Duration::from_secs(AGENT_RELAY_GRACE_SECS),
-                ))
-            || candidate_awaiting_permission(
-                activity,
-                std::time::Duration::from_secs(self.hung_threshold_secs),
-            )
-        {
-            return None;
+        // out while the agent's state says none is running.
+        let env_stale_at_rest = env_stale && activity.is_some_and(|a| a.execution.is_at_rest());
+        if candidate_in_flight(activity) {
+            return Err(Some("in_flight"));
         }
-        remove_if_same_handle(&mut state.active, thread_id, handle)?;
+        let grace = std::time::Duration::from_secs(AGENT_RELAY_GRACE_SECS);
+        if !env_stale_at_rest && candidate_relaying(activity, grace) {
+            return Err(Some("relaying"));
+        }
+        let hung = std::time::Duration::from_secs(self.hung_threshold_secs);
+        if candidate_awaiting_permission(activity, hung) {
+            return Err(Some("permission_pending"));
+        }
+        remove_if_same_handle(&mut state.active, thread_id, handle).ok_or(None)?;
         info!(thread_id = %crate::redact::redact_session_ids(thread_id), "MCP servers or env changed, respawning idle session");
         suspend_entry(&mut state, thread_id, &sid);
         let mapping = self.snapshot_mapping(&state.persisted);
         drop(state);
         self.save_mapping(mapping).await;
-        Some(sid)
+        Ok(sid)
     }
 
     /// Drops a thread's connection but keeps its session id, so the next `get_or_create`
@@ -1120,14 +1127,11 @@ impl SessionPool {
     /// For an agent that no longer holds the session its process still runs.
     pub async fn suspend_session(&self, thread_id: &str) {
         let mut state = self.state.write().await;
-        let Some(handle) = state.active.remove(thread_id) else {
+        let Some(_handle) = state.active.remove(thread_id) else {
             return;
         };
-        let sid = handle
-            .try_lock()
-            .ok()
-            .and_then(|conn| conn.acp_session_id.clone());
-        if let Some(sid) = sid {
+        // From the pool's own record: a waiting prompt may hold the connection.
+        if let Some(sid) = state.persisted.get(thread_id).cloned() {
             info!(thread_id = %crate::redact::redact_session_ids(thread_id), "agent lost its session, restoring it");
             suspend_entry(&mut state, thread_id, &sid);
             let mapping = self.snapshot_mapping(&state.persisted);
@@ -1158,10 +1162,26 @@ impl SessionPool {
     ) -> Result<bool, SessionStartError> {
         let working_dir_override = working_dir_override.or_else(|| meta_working_dir(session_meta));
         let began = std::time::Instant::now();
+        // A prompt waits out a short hold so that the check below can read the connection,
+        // as its send queues behind the same lock. Nothing is read or held across the wait:
+        // the session may be replaced or removed meanwhile.
+        if session_meta.is_some() && !restore_only {
+            let busy = self.state.read().await.active.get(thread_id).cloned();
+            if let Some(handle) = busy {
+                let _ = tokio::time::timeout(CONTEXT_LOCK_WAIT, handle.lock()).await;
+            }
+        }
         let credentials_lock = self.credentials_lock(thread_id);
         let credentials_guard = Arc::clone(&credentials_lock).lock_owned().await;
-        let create_gate = {
+        let (create_gate, context_changed) = {
             let mut state = self.state.write().await;
+            // Against the last prompt: a busy connection cannot say what it started with.
+            let last_servers = state.session_mcp_servers.get(thread_id);
+            let last_meta = state.session_meta.get(thread_id);
+            let last_env = super::connection::meta_stable_env(last_meta);
+            let context_changed = !restore_only
+                && (last_servers.is_some_and(|last| mcp_declaration_changed(last, mcp_servers))
+                    || env_changed(last_env.as_ref(), session_meta));
             if restore_only
                 && !state.persisted.contains_key(thread_id)
                 && !state.active.contains_key(thread_id)
@@ -1185,7 +1205,8 @@ impl SessionPool {
                         .insert(thread_id.to_string(), meta.clone());
                 }
             }
-            get_or_insert_gate(&mut state.creating, thread_id)
+            let gate = get_or_insert_gate(&mut state.creating, thread_id);
+            (gate, context_changed)
         };
         // A live agent keeps its spawn-time env; credentials reach it through
         // these files, refreshed on every prompt.
@@ -1219,6 +1240,9 @@ impl SessionPool {
             // Lock held = busy streaming = alive (same convention as
             // has_active_session); cleanup_idle owns hung recovery.
             let Ok(conn) = handle.try_lock() else {
+                if context_changed {
+                    log_context_kept(thread_id, "lock_busy");
+                }
                 return Ok(false);
             };
             if conn.alive() {
@@ -1230,13 +1254,18 @@ impl SessionPool {
                 if restore_only {
                     return Ok(false);
                 }
-                let Some(sid) = self
+                let suspended = self
                     .suspend_for_context_change(thread_id, &handle, mcp_servers, session_meta)
-                    .await
-                else {
-                    return Ok(false);
-                };
-                saved_session_id = Some(sid);
+                    .await;
+                match suspended {
+                    Ok(sid) => saved_session_id = Some(sid),
+                    Err(kept) => {
+                        if let Some(reason) = kept {
+                            log_context_kept(thread_id, reason);
+                        }
+                        return Ok(false);
+                    }
+                }
             } else if saved_session_id.is_none() {
                 saved_session_id = conn.acp_session_id.clone();
             }
@@ -2838,6 +2867,137 @@ done
             .await
             .unwrap();
         assert_eq!(starts(), 2);
+    }
+
+    /// A pool over a fake agent that logs each process it starts and each request it gets.
+    #[cfg(unix)]
+    fn logging_pool(dir: &std::path::Path) -> super::SessionPool {
+        let script = r#"
+echo start >> starts
+while read -r line; do
+  printf '%s\n' "$line" >> requests
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"initialize"'*) result='{"agentCapabilities":{"loadSession":true}}' ;;
+    *) result='{"sessionId":"saved"}' ;;
+  esac
+  printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$id" "$result"
+done
+"#;
+        let mut pool = super::SessionPool::new(
+            crate::config::AgentConfig {
+                command: "/bin/sh".into(),
+                args: vec!["-c".into(), script.into()],
+                working_dir: dir.display().to_string(),
+                ..Default::default()
+            },
+            1,
+            60,
+            HashMap::new(),
+        );
+        // Not the mapping files under HOME, which outlive a test run.
+        pool.state = std::sync::Arc::new(tokio::sync::RwLock::new(empty_pool_state()));
+        pool.mapping_path = dir.join("thread_map.json");
+        pool.meta_path = dir.join("session_meta.json");
+        pool.credentials_root = dir.join("credentials");
+        pool
+    }
+
+    #[cfg(unix)]
+    fn setting(value: &str) -> serde_json::Value {
+        serde_json::json!({"claudeCode": {"options": {"env": {"SETTING": value}}}})
+    }
+
+    #[cfg(unix)]
+    fn lines_with(path: std::path::PathBuf, text: &str) -> usize {
+        let log = std::fs::read_to_string(path).unwrap();
+        log.lines().filter(|line| line.contains(text)).count()
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_changed_env_waits_out_a_briefly_busy_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = logging_pool(dir.path());
+        let key = "acp:busy-connection";
+        let starts = || lines_with(dir.path().join("starts"), "start");
+        pool.get_or_create(key, None, &[], Some(&setting("1")))
+            .await
+            .unwrap();
+        let handle = pool.state.read().await.active[key].clone();
+
+        // A hold longer than the limit: the turn goes on with the running agent.
+        let held = handle.clone().lock_owned().await;
+        tokio::time::pause();
+        pool.get_or_create(key, None, &[], Some(&setting("2")))
+            .await
+            .unwrap();
+        tokio::time::resume();
+        assert_eq!(starts(), 1);
+        drop(held);
+
+        let held = handle.clone().lock_owned().await;
+        drop(handle);
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            drop(held);
+        });
+        pool.get_or_create(key, None, &[], Some(&setting("3")))
+            .await
+            .unwrap();
+        assert_eq!(starts(), 2);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_changed_env_is_applied_to_an_interrupted_agent_and_keeps_its_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = logging_pool(dir.path());
+        let key = "acp:interrupted-agent";
+        pool.get_or_create(key, None, &[], Some(&setting("1")))
+            .await
+            .unwrap();
+        let activity = pool.state.read().await.activity[key].clone();
+        activity.mark_agent_relay();
+        activity.execution.set("interrupted");
+
+        pool.get_or_create(key, None, &[], Some(&setting("2")))
+            .await
+            .unwrap();
+
+        assert_eq!(lines_with(dir.path().join("starts"), "start"), 2);
+        let requests = |method: &str| lines_with(dir.path().join("requests"), method);
+        assert_eq!(requests(r#""session/new""#), 1);
+        assert_eq!(requests(r#""session/load""#), 1);
+        let handle = pool.state.read().await.active[key].clone();
+        let session = handle.lock().await.acp_session_id.clone();
+        assert_eq!(session.as_deref(), Some("saved"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_session_removed_while_a_prompt_waits_is_loaded_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = logging_pool(dir.path());
+        let key = "acp:removed-while-waiting";
+        pool.get_or_create(key, None, &[], Some(&setting("1")))
+            .await
+            .unwrap();
+        let held = pool.state.read().await.active[key].clone().lock_owned().await;
+
+        let meta = setting("2");
+        let (prompt, ()) = tokio::join!(
+            pool.get_or_create(key, None, &[], Some(&meta)),
+            async {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                drop(held);
+                pool.suspend_session(key).await;
+            }
+        );
+
+        prompt.unwrap();
+        assert!(pool.state.read().await.active.contains_key(key));
+        assert_eq!(lines_with(dir.path().join("requests"), r#""session/load""#), 1);
     }
 
     #[test]

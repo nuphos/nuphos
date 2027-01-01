@@ -42,4 +42,10 @@ Fix: New questions no longer wait in the Inbox while mentions load.
 
 Fix: A tap in a computer's menu is no longer ignored.
 
+Fix: A Bot's question now stays in the chat after you answer it, and your answer shows as a reply to it.
+
+Fix: Adding a runtime to a Windows computer no longer lists runtimes that Windows cannot run.
+
+Fix: The buttons that change or reload a Board now follow your access to that Board.
+
 Fix: The app now says when no new sign-in code was sent.

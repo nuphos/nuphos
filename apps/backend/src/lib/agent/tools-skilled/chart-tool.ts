@@ -22,7 +22,9 @@ export function createChartTool(teamId: string) {
           .describe(
             'Chart type. Use area for cumulative / over-time series, bar for categorical comparisons, line for trends.',
           ),
-        title: titleOf(120).describe('Chart title shown above the chart.'),
+        title: titleOf(120).describe(
+          'Chart title shown above the chart, in at most 120 characters.',
+        ),
         description: z
           .string()
           .max(200)
