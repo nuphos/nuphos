@@ -12,7 +12,7 @@ import { notifyLiveActivities } from '@/lib/push/live-activities'
 
 import { registry, sessionsByConversation } from './agent-chat-registry'
 import { invokeUpdateHandler, observeAutonomousUpdates } from './autonomous-session-observer'
-import { markBackgroundWorkLost } from './background-work'
+import { markBackgroundWorkLost, noteLostInnerSession } from './background-work'
 import { publishLostSessionHandoff } from './runtime-handoff-store'
 import { forgetRuntimeState, holdRuntimeState } from './runtime-state-store'
 import { storedRuntime } from './session-context'
@@ -161,7 +161,7 @@ export async function resumeSessionOn(
       session_id: session.conversationId,
       openab_session_id: session.openabSessionId,
     })
-    await markBackgroundWorkLost(session, 'session_lost')
+    await noteLostInnerSession(session)
   }
 
   return result

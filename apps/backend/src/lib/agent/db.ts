@@ -52,6 +52,7 @@ export {
   stampConversationRuntimeInstance,
   setConversationInstructionsDigest,
 } from './db/conversations-runtime'
+export { restartOnSavedPick } from './db/restart-on-saved-pick'
 export {
   buildEmptyContentFilteredReplyEvent,
   EMPTY_CONTENT_FILTERED_REPLY_EVENT,

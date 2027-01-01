@@ -39,6 +39,25 @@ export async function storeSessionConfig(
   )
 }
 
+/** A model change reported while the user's own `/model` runs is their pick. */
+export function startedTurn(
+  cancelled: boolean,
+  text: string,
+  userId: string,
+): NonNullable<TeamSession['activeTurn']> {
+  return { cancelled, ...(/^\/model\s+\S/u.test(text) ? { modelPickedBy: userId } : {}) }
+}
+
+/**
+ * Who a session's report of its own settings comes from: the agent's own doing, unless a
+ * person's `/model` is what is running.
+ */
+export function reportedBy(turn?: TeamSession['activeTurn']): SettingsChangeBy {
+  return turn?.modelPickedBy
+    ? { actorId: turn.modelPickedBy, via: 'picker' }
+    : { actorId: 'system', via: 'runtime_reported' }
+}
+
 /**
  * Store what the session runs now. The runtime changes settings on its own
  * (Claude Code turns fast mode off when the account has no extra usage), and a
@@ -51,17 +70,14 @@ export async function recordSessionConfig(
   conversationId: string,
   teamId: string | undefined,
   openabSessionId: string,
+  by = reportedBy(),
 ) {
   try {
     const result = await client.getSessionConfigOptions(openabSessionId)
     const options = parseSessionConfigOptions(result.configOptions)
 
-    // What the session reports after a turn is the agent's own doing.
     if (options.length)
-      await storeSessionConfig(conversationId, teamId, openabSessionId, options, {
-        actorId: 'system',
-        via: 'runtime_reported',
-      })
+      await storeSessionConfig(conversationId, teamId, openabSessionId, options, by)
   } catch {
     // The reply already succeeded; the chip keeps its last stored settings.
   }
@@ -74,7 +90,13 @@ export async function settledTurn(
   result: Record<string, unknown>,
   lastTextChunk: string,
 ): Promise<string> {
-  await recordSessionConfig(client, session.conversationId, session.teamId, session.openabSessionId)
+  await recordSessionConfig(
+    client,
+    session.conversationId,
+    session.teamId,
+    session.openabSessionId,
+    reportedBy(session.activeTurn),
+  )
 
   return settledCodexStopReason(session, result, lastTextChunk)
 }

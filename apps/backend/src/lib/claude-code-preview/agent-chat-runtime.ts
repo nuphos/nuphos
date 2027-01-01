@@ -8,7 +8,7 @@ import {
   setClaudeCodeAutonomousPermissionHandler,
   setClaudeCodeAutonomousUpdateHandler,
 } from './autonomous-session-observer'
-import { backgroundWorkPrompt, markBackgroundWorkLost } from './background-work'
+import { backgroundWorkPrompt, noteLostInnerSession } from './background-work'
 import { e2eTurn } from './e2e-turn'
 import { openConversationSession } from './open-conversation-session'
 import { pendingTurnDefaults } from './own-session-config'
@@ -20,7 +20,7 @@ import { materializeRuntimeAttachments } from './runtime-attachments'
 import { noteTurnSignIn } from './runtime-auth-refusal'
 import { assertConversationRuntimeAvailable } from './runtime-portability-store'
 import { refusal } from './runtime-refusal'
-import { settledTurn } from './session-config-record'
+import { settledTurn, startedTurn } from './session-config-record'
 import {
   previewSessionPrincipalChanged,
   sessionContextStale,
@@ -38,7 +38,6 @@ import { renewTurnCredentials } from './turn-credential-renewal'
 import { cancels, lostBeforePrompt, probeFailure } from './turn-diagnostics'
 
 import type { PromptTurnArgs } from './prompt-turn-args'
-import type { TeamSession } from './team-openab-runtime'
 
 export {
   previewRuntimeObservability,
@@ -155,6 +154,11 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
     throw refusal(observed.label ?? 'The agent cannot accept a message yet')
 
   const session = await open()
+  // A lost session found while opening may have moved the stored settings back to the pick.
+  const attachment =
+    fresh && currentAttachment
+      ? await getConversationPreviewAttachment(args.conversationId, args.teamId)
+      : currentAttachment
   const principalChanged = previewSessionPrincipalChanged(session, args.userId, args.runtime)
 
   const nextContext = {
@@ -162,7 +166,7 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
     systemPrompt: args.systemPrompt ?? (principalChanged ? undefined : session.systemPrompt),
     runtime: {
       ...(args.runtime || principalChanged ? args.runtime : session.runtime),
-      defaults: turnDefaults(session, currentAttachment),
+      defaults: turnDefaults(session, attachment),
       // Fixed when the session opened; a turn's own runtime context never carries it.
       workingDirectory: session.runtime?.workingDirectory,
     },
@@ -170,7 +174,7 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
     conversationOwnerUserId: args.conversationOwnerUserId ?? args.userId,
     locale: args.locale,
   }
-  const activeTurn = { cancelled: cancels(args.signal) } as NonNullable<TeamSession['activeTurn']>
+  const activeTurn = startedTurn(cancels(args.signal), args.text, args.userId)
   const onAbort = () => {
     if (!cancels(args.signal)) return
     activeTurn.cancelled = true
@@ -187,7 +191,7 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
 
     activeTurn.client = client
     if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
-    nextContext.runtime.defaults = await pendingTurnDefaults(client, session, currentAttachment)
+    nextContext.runtime.defaults = await pendingTurnDefaults(client, session, attachment)
     if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
     // MCP tokens, runtime environment, and the personal portion of the system
     // prompt are execution-principal scoped. A shared Slack conversation can
@@ -206,7 +210,11 @@ async function promptTurn(args: PromptTurnArgs): Promise<{ stopReason: string; u
       )
 
       session.contextDeliveredAt = Date.now()
-      if (!alive) fresh = await markBackgroundWorkLost(session, 'session_lost')
+      if (!alive)
+        ({ fresh, defaults: nextContext.runtime.defaults } = await noteLostInnerSession(
+          session,
+          nextContext.runtime.defaults,
+        ))
       if (activeTurn.cancelled) return { stopReason: 'cancelled', unsent: true }
       // Transport routing only; runtime admission owns execution.
       if (rebind) {
