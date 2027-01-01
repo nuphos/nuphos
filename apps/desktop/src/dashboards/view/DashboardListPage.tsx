@@ -1,10 +1,11 @@
-import { LayoutGrid } from 'lucide-react'
+import { LayoutGrid, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { ContextMenu } from '../../components/ContextMenu'
 import { EmptyState } from '../../components/EmptyState'
 import { Table } from '../../components/Table'
+import { Button } from '../../components/ui/button'
 import { useTeamRole } from '../../hooks/useTeamRole'
 import { t } from '../../i18n'
 
@@ -28,6 +29,7 @@ type Props = {
   visibleDashboards: NuphosDashboard[]
   dashboardToDelete: NuphosDashboard | null
   setDashboardToDelete: Dispatch<SetStateAction<NuphosDashboard | null>>
+  createDashboard: () => Promise<void>
   deleteDashboard: (dashboard: NuphosDashboard) => Promise<void>
   onOpenAgentChat: OpenAgentChat
   onDashboardOpened?: (d: { dashboardId: string; dashboardName: string } | null) => void
@@ -42,6 +44,7 @@ export function DashboardListPage({
   visibleDashboards,
   dashboardToDelete,
   setDashboardToDelete,
+  createDashboard,
   deleteDashboard,
   onOpenAgentChat,
   onDashboardOpened,
@@ -50,6 +53,7 @@ export function DashboardListPage({
   const [menu, setMenu] = useState<{ row: NuphosDashboard; x: number; y: number } | null>(null)
   const role = useTeamRole(teamId)
   const menuItems = useDashboardMenuItems(teamId, setDashboards, setDashboardToDelete)
+  const canCreate = role !== undefined // a new dashboard is personal: no team write role needed
 
   if (!loading && dashboards.length === 0) {
     return (
@@ -57,13 +61,22 @@ export function DashboardListPage({
         icon={LayoutGrid}
         title={t('Custom boards')}
         description={t(
-          'Dashboards are now Boards. Have Nuphos build a Board from your connected accounts.',
+          'Dashboards chart what matters to your team — cloud spend, AI usage, delivery, and system health — with panels that pull live data from Nuphos and your connected accounts. Create one and add panels, or have Nuphos build it.',
         )}
-        agentAction={{
-          label: t('Build it for me'),
-          prompt:
-            'Build me a Nuphos Board from my connected accounts — add a useful set of live panels automatically.',
-        }}
+        {...(canCreate
+          ? {
+              primaryAction: {
+                label: embedded ? t('New custom board') : t('Create dashboard'),
+                icon: Plus,
+                onClick: () => void createDashboard(),
+              },
+              agentAction: {
+                label: t('Build it for me'),
+                prompt:
+                  'Build me a Nuphos dashboard from my connected accounts — add a useful set of panels automatically.',
+              },
+            }
+          : {})}
         onOpenAgentChat={onOpenAgentChat}
       />
     )
@@ -117,6 +130,14 @@ export function DashboardListPage({
           onClose={() => setMenu(null)}
           items={menuItems(menu.row)}
         />
+      )}
+      {embedded && canCreate && (
+        <div className="mb-3 flex justify-end">
+          <Button variant="ghost" size="sm" onClick={() => void createDashboard()}>
+            <Plus className="size-3.5" />
+            {t('New custom board')}
+          </Button>
+        </div>
       )}
       {listSections(visibleDashboards, dashboards).map((section) => (
         <section key={section.key} className="mb-6">
