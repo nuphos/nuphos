@@ -53,6 +53,7 @@ nonisolated enum ChangelogFeed {
 
     /// The page the app opens for a changelog address: without the site's header and footer, and in `prefix`'s
     /// language when given. Not `embedded`, the same page for the browser. Nil for any other address.
+    /// Without `lang`, the site may switch the page to a language it remembers.
     static func articleURL(_ address: URL, prefix: String? = nil, embedded: Bool = true) -> URL? {
         guard var parts = URLComponents(url: address, resolvingAgainstBaseURL: true),
               parts.scheme?.lowercased() == "https", parts.host?.lowercased() == "nuphos.ai", (parts.port ?? 443) == 443,
@@ -63,8 +64,9 @@ nonisolated enum ChangelogFeed {
         guard path.count >= 2, path[0] == "changelog", !path.contains(".."), !path.contains(".") else { return nil }
         if let prefix { language = prefix }
         parts.path = "/" + ((language.isEmpty ? [] : [language]) + path).joined(separator: "/")
-        let query = (parts.queryItems ?? []).filter { $0.name != "embed" } + (embedded ? [URLQueryItem(name: "embed", value: "1")] : [])
-        parts.queryItems = query.isEmpty ? nil : query
+        parts.queryItems = (parts.queryItems ?? []).filter { !["embed", "lang"].contains($0.name) }
+            + (embedded ? [URLQueryItem(name: "embed", value: "1")] : [])
+            + [URLQueryItem(name: "lang", value: language.isEmpty ? "en" : language)]
         return parts.url
     }
 
