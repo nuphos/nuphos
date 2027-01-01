@@ -47,7 +47,15 @@ useIdentity({
 })
 useAgentDb({ getReadableConversation: async () => conversation })
 useConversationComputer({ canReplyIn: async () => true })
-useAgentRunStore({ getActiveAgentRunForSession: async () => null })
+// The backend's record of the running turn, which the sender started.
+useAgentRunStore({
+  getActiveAgentRunForSession: async () => ({
+    streamId: 'running',
+    startedAt: null,
+    actorUserId: userId,
+    runtimeOwned: false,
+  }),
+})
 useSessionExecutionState({
   conversationExecutionState: async () => ({ state: 'active', actions: { steer: true } }),
   steerConversationRuntime: async (_conversation: unknown, steer: { text: string }) => {
