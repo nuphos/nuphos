@@ -5,6 +5,7 @@ import { useDb } from '@/lib/test/doubles/db'
 
 import { OpenAbRpcError } from './openab-acp-errors'
 import { cancelRuntimeLogin, performRuntimeLogin } from './runtime-login'
+import { driveControlRuntimeLogin } from './runtime-login-control'
 
 import type { RuntimeLoginDeps } from './runtime-login'
 import { loginFrameReader } from './runtime-login-frames'
@@ -204,17 +205,31 @@ test('a sign-in whose computer refuses the answer ends with what the computer sa
 
   for (const [error, shown] of [
     [new OpenAbRpcError(said, -32602), said],
-    [new Error('socket detail'), 'Sign-in could not complete.'],
+    [new Error('socket detail'), 'was interrupted before sign-in finished.'],
   ] as const) {
     docs = []
     const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
     const { deps } = dependencies()
 
-    deps.exec = async (_target, emit, signal) => {
-      emit({ type: 'authorize', url: 'https://claude.com/cai/oauth/authorize?code=true&state=s' })
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
-      throw new Error('Runtime login cancelled')
-    }
+    // The transport a sign-in on a computer runs over, which has words of its own for a stop.
+    deps.exec = (_target, emit, signal) =>
+      driveControlRuntimeLogin(
+        {
+          onRuntimeLoginFrame: (_attemptId, handler) => {
+            handler({
+              type: 'authorize',
+              url: 'https://claude.com/cai/oauth/authorize?code=true&state=s',
+            })
+
+            return () => {}
+          },
+          runtimeLogin: () => Promise.resolve({ started: true }),
+          cancelRuntimeLogin: () => Promise.resolve({ cancelled: true }),
+        },
+        emit,
+        signal,
+        doc,
+      )
     deps.input = () => Promise.reject(error)
     const login = performRuntimeLogin(doc, deps)
 
