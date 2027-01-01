@@ -2,9 +2,10 @@ import { randomBytes } from 'node:crypto'
 
 import { expect, test } from 'bun:test'
 
-import { aroundFailureWords } from './failure-words'
+import { aroundFailureWords, PROVIDER_REJECTED } from './failure-words'
 import {
   acpErrorCode,
+  claudeNotice,
   isProviderRefusal,
   isRuntimeAuthRequired,
   isSignInRefused,
@@ -36,6 +37,7 @@ const NOTICES = [
   'Quota exceeded. Check your plan and billing details.',
   'Key limit exceeded (total limit): $1.00 of $1.00',
   'turn failed: Insufficient Balance',
+  'request rejected by model provider',
   'The model provider refused the request: Free usage limit reached. Free models work in OpenCode',
   'The model provider refused the request: Free usage exceeded, subscribe to Go',
   'This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens, but can only afford 1000.',
@@ -143,6 +145,7 @@ function told(message: string, change = (text: string) => text) {
       renew: subscriptionRenewUrl(error),
       limited: [isUpstreamRateLimit(error), providerRateLimited(error)],
       refused: isProviderRefusal(error),
+      rejected: PROVIDER_REJECTED.test(claudeNotice(error) ?? ''),
       lost: agentLostSession(error),
       account: accountUnchecked(error),
       startsOver: historyBeyondCompaction(error),

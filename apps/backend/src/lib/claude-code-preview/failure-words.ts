@@ -183,6 +183,12 @@ export const PROVIDER_REFUSED = [
   /\bmonthly spend cap on this API key\b/u,
 ]
 
+/**
+ * A provider's rejection that names no status or reason, as OpenCode relays it once it will not
+ * retry. Not in PROVIDER_REFUSED: it may be a request we built wrong, so it stays reported.
+ */
+export const PROVIDER_REJECTED = /^request rejected by model provider$/iu
+
 /** What the runtime and the adapters put around a failure's own words. */
 const WRAPPING =
   /^\*\*[^*\n]+\*\*(?: \(code: -?\d+\))?$|^(?:JSON-RPC error -32603: )?Internal error(?::|$)|^_The agent did not return any error details\.[^\n]*_$/u
@@ -204,7 +210,7 @@ const ANYWHERE = [
 const LEAD =
   /^(?:> )?(?:Internal error: )?(?:.* automatic compaction failed: )?(?:Error running remote compact task: )?/u
 /** What a notice is told by at its start. */
-const OPENINGS = [PROVIDER_RATE_LIMIT, PROVIDER_SUBSCRIPTION_ENDED]
+const OPENINGS = [PROVIDER_RATE_LIMIT, PROVIDER_REJECTED, PROVIDER_SUBSCRIPTION_ENDED]
 
 /** How much of a line is read: all of a product state's notice, for its reset time and its link. */
 function readOf(line: string): number {
