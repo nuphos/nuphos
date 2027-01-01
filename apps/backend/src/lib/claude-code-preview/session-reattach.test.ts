@@ -76,6 +76,7 @@ useRedis({
 })
 
 useAgentDb({
+  restartOnSavedPick: async () => undefined,
   isConversationArchived: () => Promise.resolve(archived),
   getConversationPreviewAttachment: async () => {
     const failure = attachmentError

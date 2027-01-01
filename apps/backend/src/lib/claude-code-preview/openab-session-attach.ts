@@ -2,6 +2,7 @@ import {
   agentConversations,
   getConversationPreviewAttachment,
   markConversationWorkLost,
+  restartOnSavedPick,
   setConversationPreviewAttachment,
 } from '@/lib/agent/db'
 import { savedPick } from '@/lib/agent/db/settings-history'
@@ -79,8 +80,14 @@ export async function attachOpenAbSession(
       })
       await markConversationWorkLost(conversationId, teamId, 'session_lost')
     }
+    const restarted = alive ? undefined : await restartOnSavedPick(conversationId, teamId)
 
-    return { openabSessionId: stored.openabSessionId, fresh: !alive, defaults, workingDirectory }
+    return {
+      openabSessionId: stored.openabSessionId,
+      fresh: !alive,
+      defaults: restarted ?? defaults,
+      workingDirectory,
+    }
   }
   const { sessionId: openabSessionId } = await client.createSession(
     RUNTIME_CWD,

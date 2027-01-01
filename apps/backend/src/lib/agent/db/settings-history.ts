@@ -109,7 +109,8 @@ export function conversationSettings(doc: SettingsDoc): Settings {
 
 /**
  * The pick a new session or Task starts on. A model the runtime switched to on its own, as
- * Claude Code does after a refusal, stays with its session and never replaces the pick.
+ * Claude Code does after a refusal, stays with its session and never replaces the pick; nor
+ * does an effort level that went with that switch.
  */
 export function savedPick(
   doc: Partial<
@@ -118,15 +119,20 @@ export function savedPick(
 ): RuntimeDefaults {
   const attachment = liveAttachment(doc)
   const pick = attachment ? storedPick(attachment) : (doc.initialSessionConfig ?? {})
-  let { model } = pick
+  let { model, effort } = pick
+  let effortPickedSince = false
 
   for (const change of (doc.settingsHistory ?? []).toReversed()) {
+    const reported = change.via === 'runtime_reported'
+
+    if (!reported && change.effort) effortPickedSince = true
     if (!change.model) continue
-    if (change.via !== 'runtime_reported' || !change.model.from) break
+    if (!reported || !change.model.from) break
     model = change.model.from.value
+    if (!effortPickedSince && change.effort?.from) effort = change.effort.from.value
   }
 
-  return model ? { ...pick, model } : pick
+  return { ...pick, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
 }
 
 /** The fields whose value differs; null when none does. Names alone are no change. */

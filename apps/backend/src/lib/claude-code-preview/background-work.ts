@@ -1,5 +1,10 @@
-import { consumeConversationWorkLost, markConversationWorkLost } from '@/lib/agent/db'
+import {
+  consumeConversationWorkLost,
+  markConversationWorkLost,
+  restartOnSavedPick,
+} from '@/lib/agent/db'
 
+import type { RuntimeDefaults } from './openab-acp-session'
 import type { BackgroundWorkLoss } from '@/lib/agent/db'
 import type { TeamSession } from './team-openab-runtime'
 
@@ -38,6 +43,17 @@ export function backgroundWorkNotice(uncertain: boolean): string {
  * a caller that detects it mid-turn can fold it into `fresh` in one
  * expression, while the record outlives a turn cancelled before it reports.
  */
+/**
+ * A resume found the agent session gone: its work is lost, and what replaces it starts on the
+ * saved pick rather than `defaults`, which may name what the lost one fell back to.
+ */
+export async function noteLostInnerSession(session: TeamSession, defaults?: RuntimeDefaults) {
+  const fresh = await markBackgroundWorkLost(session, 'session_lost')
+  const restarted = await restartOnSavedPick(session.conversationId, session.teamId)
+
+  return { fresh, defaults: restarted ?? defaults }
+}
+
 export async function markBackgroundWorkLost(
   session: TeamSession,
   reason: BackgroundWorkLoss,

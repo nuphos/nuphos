@@ -94,7 +94,7 @@ export type TeamSession = {
   reattaching?: TeamPreviewClient
   /** Outcome of the latest background re-attach; true once the session is back on the air. */
   reattached?: Promise<boolean>
-  activeTurn?: { cancelled: boolean; client?: TeamPreviewClient }
+  activeTurn?: { cancelled: boolean; client?: TeamPreviewClient; modelPickedBy?: string }
 }
 
 /**

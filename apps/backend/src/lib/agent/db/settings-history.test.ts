@@ -275,3 +275,28 @@ test('a person’s later pick replaces the one kept through a fallback', async (
 
   expect(picked()).toBe('vega')
 })
+
+// Claude Code takes the effort level away when the fallback model has no such level (#9592).
+const fellBackWithoutEffort = async () => {
+  conversation(attached(undefined, { model: 'sol', effort: 'xhigh' }))
+  await storeSessionConfig('c', 't', 's', options('astra', 'default'), {
+    actorId: 'system',
+    via: 'runtime_reported',
+  })
+}
+
+test('an effort level a fallback took away stays picked', async () => {
+  await fellBackWithoutEffort()
+
+  expect(currentPick(stored() as never)).toMatchObject({ model: 'sol', effort: 'xhigh' })
+})
+
+test('an effort level a person picked after a fallback replaces the earlier one', async () => {
+  await fellBackWithoutEffort()
+  await storeSessionConfig('c', 't', 's', options('astra', 'low'), {
+    actorId: 'owner',
+    via: 'picker',
+  })
+
+  expect(currentPick(stored() as never)).toMatchObject({ model: 'sol', effort: 'low' })
+})

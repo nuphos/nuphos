@@ -204,16 +204,15 @@ export async function forgetConversationPreviewSession(
 ): Promise<void> {
   const pick = initialSessionConfig && Object.keys(initialSessionConfig).length > 0
   const doc = pick ? await agentConversations().findOne({ sessionId, teamId }) : null
-  const { model } = doc ? savedPick(doc) : {}
+  const { model, effort } = doc ? savedPick(doc) : {}
+  const picked = { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }
 
   await updateConversationSettings(
     { sessionId, teamId, 'claudeCodePreview.openabSessionId': openabSessionId },
     {
       $unset: { claudeCodePreview: '' },
       $set: {
-        ...(pick
-          ? { initialSessionConfig: { ...initialSessionConfig, ...(model ? { model } : {}) } }
-          : {}),
+        ...(pick ? { initialSessionConfig: { ...initialSessionConfig, ...picked } } : {}),
         ...(failure ? { forgottenFailure: failure } : {}),
       },
     },
