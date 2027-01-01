@@ -5212,7 +5212,7 @@
   "This ZIP contains private team conversations and knowledge. Text and scripts may include secrets pasted by members. Store it securely. Import always creates a new team; accounts and computers must be reconnected.": "ZIP นี้มีการสนทนาส่วนตัวและความรู้ของทีม ข้อความและสคริปต์อาจมีความลับที่สมาชิกวางไว้ โปรดเก็บอย่างปลอดภัย การนำเข้าจะสร้างทีมใหม่เสมอ ต้องเชื่อมต่อบัญชีและคอมพิวเตอร์ใหม่",
   "This address is not allowed. Use a public address.": "ไม่อนุญาตให้ใช้ที่อยู่นี้ โปรดใช้ที่อยู่สาธารณะ",
   "This app has no role assignments on the subscription. Grant it a role in the Azure portal (Access control → Add role assignment).": "แอปนี้ไม่มีการกำหนดบทบาทในการสมัครสมาชิกนี้ ให้มอบบทบาทใน Azure portal (Access control → Add role assignment)",
-  "This app is not installed or enabled in your Feishu / Lark organization (code 232034). Publish a version in the developer console, or ask an organization admin to enable the app in the Admin Console, then try again.": "แอปนี้ยังไม่ได้ติดตั้งหรือเปิดใช้งานในองค์กร Feishu / Lark ของคุณ (รหัส 232034) เผยแพร่เวอร์ชันในคอนโซลนักพัฒนา หรือขอให้ผู้ดูแลองค์กรเปิดใช้งานแอปในคอนโซลผู้ดูแลระบบ แล้วลองอีกครั้ง",
+  "This app isn’t enabled in your Feishu / Lark organization (code 232034). Publish a version, or ask an organization admin to enable the app.": "แอปนี้ยังไม่เปิดใช้งานในองค์กร Feishu / Lark ของคุณ (รหัส 232034) เผยแพร่เวอร์ชัน หรือขอให้ผู้ดูแลองค์กรเปิดใช้แอป",
   "This app uses a self-hosted backend, so it checks for updates only when you ask.": "แอปนี้ใช้แบ็กเอนด์ที่โฮสต์เอง จึงตรวจหาอัปเดตเฉพาะเมื่อคุณสั่งเท่านั้น",
   "This branch has conflicts that must be resolved": "branch นี้มีข้อขัดแย้งที่ต้องแก้ไข",
   "This branch has no conflicts with the base branch": "branch นี้ไม่มีข้อขัดแย้งกับ branch ฐาน",

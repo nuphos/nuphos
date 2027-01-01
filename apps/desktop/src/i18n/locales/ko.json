@@ -5212,7 +5212,7 @@
   "This ZIP contains private team conversations and knowledge. Text and scripts may include secrets pasted by members. Store it securely. Import always creates a new team; accounts and computers must be reconnected.": "이 ZIP에는 비공개 팀 대화와 지식이 포함됩니다. 텍스트와 스크립트에 멤버가 붙여 넣은 비밀 정보가 있을 수 있습니다. 안전하게 보관하세요. 가져오기는 항상 새 팀을 만듭니다. 계정과 컴퓨터는 다시 연결해야 합니다.",
   "This address is not allowed. Use a public address.": "허용되지 않는 주소입니다. 공개 주소를 사용하세요.",
   "This app has no role assignments on the subscription. Grant it a role in the Azure portal (Access control → Add role assignment).": "이 앱에는 구독에 대한 역할 할당이 없습니다. Azure Portal에서 역할을 부여하세요(액세스 제어 → 역할 할당 추가).",
-  "This app is not installed or enabled in your Feishu / Lark organization (code 232034). Publish a version in the developer console, or ask an organization admin to enable the app in the Admin Console, then try again.": "이 앱은 Feishu / Lark 조직에 설치되어 있지 않거나 사용 설정되어 있지 않습니다(코드 232034). 개발자 콘솔에서 버전을 게시하거나 조직 관리자에게 관리 콘솔에서 앱을 사용 설정해 달라고 요청한 다음 다시 시도하세요.",
+  "This app isn’t enabled in your Feishu / Lark organization (code 232034). Publish a version, or ask an organization admin to enable the app.": "Feishu / Lark 조직에서 이 앱이 사용 설정되어 있지 않습니다(코드 232034). 버전을 게시하거나 조직 관리자에게 앱 사용 설정을 요청하세요.",
   "This app uses a self-hosted backend, so it checks for updates only when you ask.": "이 앱은 자체 호스팅 백엔드를 사용하므로 요청할 때만 업데이트를 확인합니다.",
   "This branch has conflicts that must be resolved": "이 브랜치에 해결해야 할 충돌이 있습니다",
   "This branch has no conflicts with the base branch": "이 브랜치는 기본 브랜치와 충돌이 없습니다",

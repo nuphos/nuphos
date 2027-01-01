@@ -5212,7 +5212,7 @@
   "This ZIP contains private team conversations and knowledge. Text and scripts may include secrets pasted by members. Store it securely. Import always creates a new team; accounts and computers must be reconnected.": "この ZIP には非公開のチーム会話とナレッジが含まれます。テキストやスクリプトにはメンバーが貼り付けた機密情報が含まれる可能性があります。安全に保管してください。インポートでは必ず新しいチームが作成されます。アカウントとコンピューターは再接続が必要です。",
   "This address is not allowed. Use a public address.": "このアドレスは使用できません。公開アドレスを指定してください。",
   "This app has no role assignments on the subscription. Grant it a role in the Azure portal (Access control → Add role assignment).": "このアプリにはサブスクリプションのロール割り当てがありません。Azure portal でロールを付与してください（アクセス制御 → ロールの割り当ての追加）。",
-  "This app is not installed or enabled in your Feishu / Lark organization (code 232034). Publish a version in the developer console, or ask an organization admin to enable the app in the Admin Console, then try again.": "このアプリは、お使いの Feishu / Lark 組織でインストールまたは有効化されていません（コード 232034）。開発者コンソールでバージョンを公開するか、組織の管理者に管理コンソールでアプリを有効化してもらってから、もう一度お試しください。",
+  "This app isn’t enabled in your Feishu / Lark organization (code 232034). Publish a version, or ask an organization admin to enable the app.": "このアプリは Feishu / Lark 組織で有効化されていません（コード 232034）。バージョンを公開するか、組織の管理者に有効化を依頼してください。",
   "This app uses a self-hosted backend, so it checks for updates only when you ask.": "このアプリはセルフホストのバックエンドを使用しているため、アップデートは確認を求めたときだけ行います。",
   "This branch has conflicts that must be resolved": "このブランチにはコンフリクトがあり、解決が必要です",
   "This branch has no conflicts with the base branch": "このブランチはベースブランチとのコンフリクトがありません",
