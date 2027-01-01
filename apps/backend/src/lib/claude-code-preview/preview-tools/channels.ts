@@ -11,7 +11,7 @@ import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
 import { MAX_BOT_POST_CHARS } from '@/lib/agent/message-size'
-import { titleOf } from '@/lib/agent/title-schema'
+import { titleOf, wordsOf } from '@/lib/agent/title-schema'
 import { filesField } from '@/lib/agent/tools-skilled/decision-fields'
 import { toolError } from '@/lib/mcp/protocol'
 
@@ -58,12 +58,9 @@ const post = z
   .object({
     label,
     channelId,
-    text: z
-      .string()
-      .trim()
-      .min(1)
-      .max(MAX_BOT_POST_CHARS)
-      .describe('One short message: one idea, no headings or long tables.'),
+    text: wordsOf(MAX_BOT_POST_CHARS).describe(
+      'One short message: one idea, no headings or long tables.',
+    ),
     files: filesField.optional(),
     replyTo: z
       .number()

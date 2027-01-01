@@ -13,11 +13,11 @@ import { signIn } from '@/lib/test/sign-in'
 
 import { getSessionBypass, setFullAccess } from './auto-mode/store'
 import { threadReadGrants } from './db/access'
+import { delegationThreadId } from './delegation-id'
 import { clearPendingUserMessages } from './pending-messages'
 import {
   authorizeThreadDelivery,
   createAgentThread,
-  delegationThreadId,
   listThreadRuntimes,
   sendAgentThreadMessage,
   updateThread,
@@ -253,13 +253,13 @@ const installAgentDb = useAgentDb({
   }),
 })
 
-test('a delegation key is stable and scoped to its parent, owner and team', () => {
-  const id = delegationThreadId(actor, 'request-1')
+test('a delegation key is stable and scoped to its parent', () => {
+  const id = delegationThreadId('source', 'request-1')
 
   expect(id).toMatch(/^[\da-f]{8}-[\da-f]{4}-5[\da-f]{3}-a[\da-f]{3}-[\da-f]{12}$/)
-  expect(delegationThreadId(actor, 'request-1')).toBe(id)
-  for (const changed of [{ sessionId: 'elsewhere' }, { userId: 'other' }, { teamId: 'other' }])
-    expect(delegationThreadId({ ...actor, ...changed }, 'request-1')).not.toBe(id)
+  expect(delegationThreadId('source', 'request-1')).toBe(id)
+  expect(delegationThreadId('elsewhere', 'request-1')).not.toBe(id)
+  expect(delegationThreadId('source', 'request-2')).not.toBe(id)
 })
 
 test('retrying a delegation preserves its task and delivery id; changed prompts are refused', async () => {

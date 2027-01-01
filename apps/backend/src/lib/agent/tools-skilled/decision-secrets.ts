@@ -2,7 +2,7 @@
 // details a website's form needs, asked together.
 import { z } from 'zod'
 
-import { cardWords } from './decision-fields'
+import { wordsOf } from '@/lib/agent/title-schema'
 
 /** A secret's name: also the file name it is written to on the runtime. */
 export const SECRET_NAME = /^[A-Za-z]\w{0,63}$/
@@ -11,7 +11,7 @@ export const SECRET_NAME = /^[A-Za-z]\w{0,63}$/
 const SECRET_FIELD = z
   .object({
     name: z.string().regex(SECRET_NAME),
-    label: cardWords(80),
+    label: wordsOf(80),
   })
   .strict()
 

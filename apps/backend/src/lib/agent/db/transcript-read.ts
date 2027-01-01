@@ -1,3 +1,5 @@
+import { outsideEnvelopes } from '@/lib/identity/encryption'
+
 import { renderAttributedMessage } from '../message-metadata'
 import { steeringHistoryText } from '../steering-history'
 
@@ -35,8 +37,11 @@ function messageToolParts(parts: unknown[]): ToolPart[] {
   return out
 }
 
+/** Cut after `max`, and after the sealed text it would split: part of one opens nowhere. */
 function clip(value: string, max: number): string {
-  return value.length > max ? `${value.slice(0, max)}… [truncated]` : value
+  const end = value.length > max ? outsideEnvelopes(value, max) : value.length
+
+  return end < value.length ? `${value.slice(0, end)}… [truncated]` : value
 }
 
 function toolDetail(value: unknown): string {
@@ -99,7 +104,7 @@ export function liveTurnTranscriptLine(
     .join('\n')
   const clipped =
     body.length > TRANSCRIPT_MESSAGE_MAX_CHARS
-      ? `[earlier output truncated] …${body.slice(-TRANSCRIPT_MESSAGE_MAX_CHARS)}`
+      ? `[earlier output truncated] …${body.slice(outsideEnvelopes(body, body.length - TRANSCRIPT_MESSAGE_MAX_CHARS))}`
       : body
 
   return `#${String(index)} assistant (in progress, started ${turn.startedAt ?? 'unknown'}, last update ${turn.updatedAt ?? 'unknown'}): ${clipped || '(no output yet)'}`
