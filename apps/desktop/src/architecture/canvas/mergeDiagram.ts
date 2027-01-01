@@ -3,7 +3,7 @@ import type { Diagram, DiagramView } from '../schema'
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** `theirs` with the fields changed from `base` to `mine` laid over it. */
-function mergeFields<T extends object>(base: T, mine: T, theirs: T): T {
+export function mergeFields<T extends object>(base: T, mine: T, theirs: T): T {
   const changed = [...new Set([...Object.keys(base), ...Object.keys(mine)])]
     .map((key) => key as keyof T)
     .filter((key) => !same(base[key], mine[key]))

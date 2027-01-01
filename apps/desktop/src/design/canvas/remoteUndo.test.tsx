@@ -41,14 +41,44 @@ function write(ops: DesignOp[]) {
   stored = { ...applyDesignOps(stored, ops), updatedAt: `v${String(++version)}` }
 }
 
+// Replies a test can keep on their way: each is read when asked and delivered on release.
+const held: Partial<Record<'stamp' | 'get' | 'save', Promise<void>>> = {}
+
+function hold(reply: keyof typeof held) {
+  let release = () => {}
+
+  held[reply] = new Promise<void>((done) => {
+    release = done
+  })
+
+  return async () => {
+    delete held[reply]
+    release()
+    await wait(100)
+  }
+}
+
 Object.assign(dom, {
   api: {
-    designsStamp: () => Promise.resolve({ updatedAt: stored.updatedAt }),
-    designsGet: () => Promise.resolve(structuredClone(stored)),
-    designsApplyOps: (_team: string, _design: string, ops: DesignOp[]) => {
-      write(ops)
+    designsStamp: async () => {
+      await held.stamp
 
-      return Promise.resolve(structuredClone(stored))
+      return { updatedAt: stored.updatedAt }
+    },
+    designsGet: async () => {
+      const read = structuredClone(stored)
+
+      await held.get
+
+      return read
+    },
+    designsApplyOps: async (_team: string, _design: string, ops: DesignOp[]) => {
+      write(ops)
+      const saved = structuredClone(stored)
+
+      await held.save
+
+      return saved
     },
   },
 })
@@ -161,5 +191,58 @@ test('undoing a move does not bring back an object a teammate deleted', async ()
   assert.deepEqual(onServer(), [], 'undo')
   await press('Redo')
   assert.deepEqual(onServer(), [], 'redo')
+  await close()
+}, 15_000)
+
+test('undo keeps what a teammate changed on the object moved here', async () => {
+  const { move, press, close } = await open()
+
+  await move()
+  await afterSave()
+  const mine = stored.pages[0]!.objects[0]!
+
+  write([
+    {
+      op: 'upsertObjects',
+      pageId: 'page-1',
+      objects: [{ ...mine, text: 'theirs', width: 320 } as DesignObject],
+    },
+  ])
+  await afterPoll()
+
+  await press('Undo')
+  assert.deepEqual(stored.pages[0]!.objects, [{ ...mine, x: 0, text: 'theirs', width: 320 }])
+  await close()
+}, 15_000)
+
+test('a poll that reads this save before its reply does not take the move for theirs', async () => {
+  const { move, press, close } = await open()
+  const answerPoll = hold('stamp')
+
+  await afterPoll()
+  const answerSave = hold('save')
+
+  await move()
+  await afterSave()
+  await answerPoll()
+  await answerSave()
+
+  await press('Undo')
+  assert.deepEqual(onServer(), ['mine@0'])
+  await close()
+}, 15_000)
+
+test('a poll answered with the document from before a save is dropped', async () => {
+  const { move, press, close } = await open()
+  const answerPoll = hold('get')
+
+  theyAdd()
+  await afterPoll()
+  await move()
+  await afterSave()
+  await answerPoll()
+
+  await press('Undo')
+  assert.deepEqual(onServer(), ['mine@0', 'theirs@600'])
   await close()
 }, 15_000)

@@ -101,20 +101,23 @@ export function useDesignSync({
   useEffect(() => {
     const poll = setInterval(() => {
       if (savingRef.current || busyRef.current) return
+      const asked = baselineRef.current
+
       // The stamp is a few bytes; the document carries every screen's HTML.
       api
         .designsStamp(teamId, initial.id)
         .then((stamp) =>
-          stamp.updatedAt === baselineRef.current.updatedAt
-            ? null
-            : api.designsGet(teamId, initial.id),
+          stamp.updatedAt === asked.updatedAt ? null : api.designsGet(teamId, initial.id),
         )
         .then((remote) => {
-          if (!remote || remote.updatedAt === baselineRef.current.updatedAt) return
+          // A save made while this was on its way makes the answer stale: it would
+          // pass this client's own edit off as someone else's.
+          if (savingRef.current || baselineRef.current !== asked) return
+          if (!remote || remote.updatedAt === asked.updatedAt) return
           const local = designRef.current
-          const merged = mergeDesign(baselineRef.current, local, remote)
+          const merged = mergeDesign(asked, local, remote)
 
-          onRemote(baselineRef.current, remote)
+          onRemote(asked, remote)
           baselineRef.current = remote
           setDesign(merged)
           if (merged.name !== local.name) onRenameRef.current?.(merged.name)

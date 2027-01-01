@@ -1,6 +1,8 @@
 // The desktop's copy of the backend's op reducer, so a merge can replay local
 // edits onto a newer remote document without a round trip. Unlike the server,
 // an op that no longer applies (its page is gone) is skipped, not an error.
+import { mergeFields, withoutDeleted } from '../architecture/canvas/mergeDiagram.ts'
+
 import type { Design, DesignLink, DesignObject, DesignOp, DesignPage } from './schema'
 
 type Doc = Pick<Design, 'name' | 'pages'>
@@ -179,21 +181,27 @@ export function mergeDesign(base: Design, local: Design, remote: Design): Design
   return applyDesignOps(remote, diffDesignOps(base, local))
 }
 
-/** `items` without those deleted between `from` and `to`. */
-function withoutDeleted<T extends { id: string }>(items: T[], from: T[], to: T[]): T[] {
-  const kept = new Set(to.map((item) => item.id))
-  const deleted = new Set(from.map((item) => item.id).filter((id) => !kept.has(id)))
+/** A step's items after someone else's change took them from `from` to `to`. */
+function rebaseItems<T extends { id: string }>(step: T[], from: T[], to: T[]): T[] {
+  const was = new Map(from.map((item) => [item.id, item]))
+  const now = new Map(to.map((item) => [item.id, item]))
 
-  return items.filter((item) => !deleted.has(item.id))
+  return withoutDeleted(step, from, to).map((item) => {
+    const before = was.get(item.id)
+    const after = now.get(item.id)
+
+    // Only the fields this step takes back stay its own.
+    return before && after ? mergeFields(before, item, after) : item
+  })
 }
 
 /**
  * Someone else's change took the design from `from` to `to`: an undo step with
- * it applied. What they deleted leaves the step first, since a step is older
- * than `from` and an object moved here would otherwise come back.
+ * it applied. What they deleted leaves the step, since a step is older than
+ * `from` and an object moved here would otherwise come back.
  */
 export function rebasePages(pages: DesignPage[], from: Design, to: Design): DesignPage[] {
-  const pruned = pages.map((page) => {
+  const rebased = pages.map((page) => {
     const before = from.pages.find((p) => p.id === page.id)
     const after = to.pages.find((p) => p.id === page.id)
 
@@ -201,10 +209,10 @@ export function rebasePages(pages: DesignPage[], from: Design, to: Design): Desi
 
     return {
       ...page,
-      objects: withoutDeleted(page.objects, before.objects, after.objects),
-      links: withoutDeleted(page.links, before.links, after.links),
+      objects: rebaseItems(page.objects, before.objects, after.objects),
+      links: rebaseItems(page.links, before.links, after.links),
     }
   })
 
-  return mergeDesign(from, { ...from, pages: pruned }, to).pages
+  return mergeDesign(from, { ...from, pages: rebased }, to).pages
 }
