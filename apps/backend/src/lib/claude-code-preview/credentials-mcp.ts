@@ -126,7 +126,6 @@ export type PreviewSessionAccessOptions = {
   sessionHomeEpoch?: number
   /** A Bot's own session, which it resumes for weeks. */
   bot?: boolean
-  agentRuntime?: string // Antigravity is held to the tool-declaration budget
   includeCustomMcp?: boolean
 }
 
@@ -175,7 +174,6 @@ export async function previewSessionAccess(
             conversationId,
             teamId,
             actorUserId: userId,
-            agentRuntime: options?.agentRuntime,
             proxy: {
               baseUrl: `${mount}/mcp-servers`,
               authorization: `Bearer ${token}`,
@@ -188,7 +186,6 @@ export async function previewSessionAccess(
             conversationOwnerUserId,
             humanTurn: options?.humanTurn,
             isSubAgent: Boolean(options?.parentSessionId),
-            agentRuntime: options?.agentRuntime,
             proxy: {
               baseUrl: `${mount}/personal-mcp`,
               authorization: `Bearer ${token}`,

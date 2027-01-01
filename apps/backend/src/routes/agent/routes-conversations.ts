@@ -18,7 +18,9 @@ import { questionsBotField } from '@/lib/agent/decision-channel-reply'
 import { runChannels } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { liveAttachment } from '@/lib/agent/db/shared'
+import { withoutResentFailure } from '@/lib/agent/resent-failure'
 import { withCurrentAgentNames } from '@/lib/agent/sender-names'
+import { forgottenFailureState } from '@/lib/claude-code-preview/forgotten-failure'
 import { withRunChannels } from '@/lib/claude-code-preview/runtime-execution-snapshot'
 import { readRuntimeStates } from '@/lib/claude-code-preview/runtime-state-store'
 import { withSessionDesktops } from '@/lib/claude-code-preview/session-desktops'
@@ -174,7 +176,8 @@ agent.get('/conversations/:sessionId', async (c) => {
     getLocalActiveAgentRun(result.conversation.userId, sessionId) ??
     (await getActiveAgentRunForSession(result.conversation.userId, sessionId))
   // Opening a chat (`runtimeState=omit`) probes the runtime only to confirm a run.
-  const probe = transportRun || c.req.query('runtimeState') !== 'omit'
+  const forgotten = transportRun ? null : forgottenFailureState(result.conversation)
+  const probe = !forgotten && (transportRun || c.req.query('runtimeState') !== 'omit')
   const probed = probe ? await conversationExecutionState(result.conversation) : undefined
   const { teamId: conversationTeamId } = result.conversation
   const openabSessionId = liveAttachment(result.conversation)?.openabSessionId
@@ -188,12 +191,12 @@ agent.get('/conversations/:sessionId', async (c) => {
           restingRuntimeState(
             conversationTeamId && openabSessionId
               ? (await readRuntimeStates(conversationTeamId, [openabSessionId]))[0]
-              : null,
+              : forgotten,
             Boolean(transportRun),
           ),
           result.conversation,
         )
-  const runtimeState = withRunChannels(resting, {
+  const runtimeState = withRunChannels(await withoutResentFailure(resting, result.conversation), {
     channelIds: transportRun
       ? await runChannels({ ...result.conversation, streamId: transportRun.streamId })
       : [],

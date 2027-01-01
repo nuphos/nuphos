@@ -108,6 +108,17 @@ Computers** and you can start a Task on it.
 - **CLI:** set `NUPHOS_API_URL` to your backend's address. See the
   [CLI](/developers/cli#environment-variables).
 
+## Users by sign-in region
+
+Your backend can count new and active users per day by the country they signed in
+from. Set `SIGN_IN_REGIONS_TEAM_ID` to a team ID in your backend's environment and
+restart it. Administrators of that team can then read the counts for the whole
+server from a dashboard panel, and the setting gives them no other access. A panel
+shows its author's data to everyone who can open that dashboard. Counts are exact, so a count of 1 can point to
+a person.
+Without it, nothing is counted. Countries are known only behind Cloudflare, with
+`CLIENT_IP_SOURCE=cloudflare`; otherwise everyone counts as `unknown`.
+
 ## Live voice calls
 
 Desktop, the iOS app and the Android app can hold a live voice call with a

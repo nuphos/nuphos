@@ -38,6 +38,8 @@ struct ChannelView: View {
     @State private var replyFocus = 0
     /// The post a quote was tapped for: scrolled to and flashed.
     @State private var jump: TranscriptJump?
+    /// The older post being read back to.
+    @State private var readingBackTo: String?
     @State private var flashed: String?
     /// The Bot's desktop, opened from the header as its Task page opens it.
     @State private var desktop: DesktopSession?
@@ -333,6 +335,7 @@ struct ChannelView: View {
                 }
             }
             .onChange(of: channel.loaded ? channel.posts.count : -1, initial: true) { showPendingPost() }
+            .onChange(of: ChannelPostJump.shared.pending[channel.channelId]) { showPendingPost() }
             // The Bot posts after its turn's work, so a new post is when a new card may exist.
             .onChange(of: channel.posts.count) {
                 if canOpenTask { Task { await botSession?.load() } }
@@ -533,8 +536,6 @@ struct ChannelView: View {
             botId: botId
         )
         liveCall = session
-        // The call takes the audio session; a reply read aloud stops first.
-        ReadAloud.shared.stop()
         session.start(precheckedSubscribed: voiceUsage?.subscribed)
     }
 
@@ -640,16 +641,46 @@ struct ChannelView: View {
         } else { show(post: id) }
     }
 
-    /// Opened from a wake-up's line: once the chat has loaded, it goes to the post that
-    /// line named. A post no longer loaded leaves it at its latest post.
+    /// Opened from a wake-up's line or an Inbox mention: once the chat has loaded, it goes to the
+    /// post that named, reading further back for an older one. A post that is gone leaves it at its latest post.
     private func showPendingPost() {
-        guard channel.loaded, let id = ChannelPostJump.pending.removeValue(forKey: channel.channelId) else { return }
-        show(post: id)
+        guard channel.loaded, let id = ChannelPostJump.shared.pending[channel.channelId] else { return }
+        if channel.posts.contains(where: { $0.id == id }) {
+            open(at: id)
+        } else if readingBackTo != id {
+            readingBackTo = id
+            Task {
+                await channel.loadBack(to: id)
+                readingBackTo = nil
+                guard ChannelPostJump.shared.pending[channel.channelId] == id else { return showPendingPost() }
+                if channel.posts.contains(where: { $0.id == id }) { open(at: id) } else {
+                    ChannelPostJump.shared.pending[channel.channelId] = nil
+                }
+            }
+        }
     }
 
-    private func show(post id: String) {
+    private func open(at id: String) {
+        #if os(iOS)
+        ChannelPostJump.shared.arrive(in: channel.channelId)
+        #else
+        ChannelPostJump.shared.pending[channel.channelId] = nil
+        #endif
+        show(post: id, animated: false)
+    }
+
+    #if os(iOS)
+    /// Told once the newest post is on screen, while the chat waits for that to be read. Nil until the
+    /// chat is at its message: the end it opened at does not count.
+    private var reachedEnd: (() -> Void)? {
+        let id = channel.channelId
+        return ChannelPostJump.shared.hasArrived(in: id) && jump != nil ? { ChannelPostJump.shared.reachEnd(of: id) } : nil
+    }
+    #endif
+
+    private func show(post id: String, animated: Bool = true) {
         guard channel.posts.contains(where: { $0.id == id }) else { return }
-        jump = TranscriptJump(rowID: "post.\(id)")
+        jump = TranscriptJump(rowID: "post.\(id)", animated: animated)
         flashed = id
         Task {
             try? await Task.sleep(for: .milliseconds(900))
@@ -663,7 +694,7 @@ struct ChannelView: View {
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
                        composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction,
+                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, onEnd: reachedEnd, swipeAction: replyAction,
                        topInset: ReadAloud.shared.capsuleInset(in: channel.channelId)) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
@@ -724,6 +755,7 @@ struct ChannelView: View {
                     ChannelPostRow(post: post, first: first && post.senderId != channel.botId, mine: post.isMine(viewerId: channel.viewerId),
                                    upload: channel.sendingUploads[post.id], channel: channel,
                                    onLink: open(link:),
+                                   onOpenCard: { openCard = $0 },
                                    onOpenBot: post.isAgent ? openBot(post.senderId) : nil,
                                    flashed: flashed == post.id,
                                    onReply: channel.readOnly || !post.stored ? nil : { reply(to: post) },
@@ -812,15 +844,11 @@ struct ChannelView: View {
     }
 }
 
-/// A row to bring to the middle of the transcript, once per request.
-/// The post a channel opens at, by channel: set just before a wake-up's line opens it.
-@MainActor
-enum ChannelPostJump {
-    static var pending: [String: String] = [:]
-}
-
+/// A row to bring into view, once per request.
 struct TranscriptJump: Equatable {
     let rowID: String
+    /// Scrolls to the middle from where the reader is; false opens the transcript there.
+    var animated = true
     var nonce = UUID()
 }
 
@@ -920,6 +948,7 @@ private struct ChannelPostRow: View {
     /// here, not passed in, so a group read after the row was drawn shows.
     let channel: ChannelSession
     let onLink: (URL) -> Void
+    let onOpenCard: (ToolCard) -> Void
     /// The sender's face and name open its details: one of your Bots.
     let onOpenBot: (() -> Void)?
     /// Briefly highlighted: a quote of it was tapped.
@@ -980,6 +1009,9 @@ private struct ChannelPostRow: View {
                     if let upload { UploadProgressBar(progress: upload.progress) }
                     if !downloads.isEmpty {
                         TransferCard(groupIds: downloads, fromUser: false, files: read(downloads), resolve: channel.transferGroup)
+                    }
+                    ForEach(post.artifacts) { card in
+                        ToolCardView(card: card) { onOpenCard(card) }
                     }
                     if !post.refs.isEmpty {
                         EntityTray(refs: post.refs, entities: channel.entities) { onLink($0.ref.url) }
@@ -1344,8 +1376,9 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Not `.task(id:)`: NavigationSplitView can cancel a view's task when switching chats (#1440).
-            .onChange(of: "\(teamId)|\(channelId)|\(botId ?? "")", initial: true) { _, _ in
-                guard botId != nil else { return }
+            // Asked again when the app comes back: the last answer may have failed or be out of date.
+            .onChange(of: "\(teamId)|\(channelId)|\(botId ?? "")|\(scenePhase == .background)", initial: true) { _, _ in
+                guard botId != nil, scenePhase != .background else { return }
                 let currentTeam = teamId
                 Task {
                     if let usage = try? await LiveVoiceAPI.usage(token: token, teamId: currentTeam) {

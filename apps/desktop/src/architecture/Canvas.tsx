@@ -3,6 +3,7 @@ import { useCallback, useInsertionEffect, useRef, useState } from 'react'
 
 import '@xyflow/react/dist/style.css'
 
+import { useTeamRole } from '../hooks/useTeamRole'
 import { useTheme } from '../hooks/useTheme'
 import { DEFAULT_FIT_PADDING, reactFlowProps } from '../lib/reactFlow'
 
@@ -64,9 +65,14 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
   // State rather than a ref because the rebuild below reads it during render.
   const [dragging, setDragging] = useState(false)
 
+  const role = useTeamRole(teamId)
+  // A Viewer only looks: the backend refuses their save.
+  const canEdit = role !== undefined && role !== 'VIEWER'
+
   const { past, future, setPast, setFuture, record, undo, redo } = useHistory(
     diagramRef,
     setDiagram,
+    canEdit,
   )
   const saveState = useDiagramSync({
     teamId,
@@ -78,7 +84,7 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
     dragSnap,
   })
 
-  const editing = !threeD && mode === 'edit'
+  const editing = canEdit && !threeD && mode === 'edit'
   const view: DiagramView | undefined =
     diagram.views.find((v) => v.id === viewId) ?? diagram.views[0]
   const selectedNode = editing ? (diagram.nodes.find((n) => n.id === selectedNodeId) ?? null) : null
@@ -159,6 +165,7 @@ export function DiagramCanvas({ teamId, initial, onRename, onOpenUrl }: Props) {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <Toolbar
         diagram={diagram}
+        canEdit={canEdit}
         editing={editing}
         threeD={threeD}
         mode={mode}

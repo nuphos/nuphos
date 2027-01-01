@@ -12,6 +12,7 @@ export function listRow(row: Record<string, unknown>): Record<string, unknown> {
     claudeCodePreview: _claudeCodePreview,
     claudeCodePreviewContext: _claudeCodePreviewContext,
     claudeCodePreviewWorkLost: _claudeCodePreviewWorkLost,
+    forgottenFailure: _forgottenFailure,
     initialSessionConfig: _initialSessionConfig,
     compactionSummary: _compactionSummary,
     compactionMessageCount: _compactionMessageCount,

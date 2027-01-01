@@ -27,8 +27,22 @@ const windowScope = (window: RuntimeQuotaWindow) =>
     ? undefined
     : labelParts(window).find((part) => part !== 'Weekly' && !isHourPart(part))
 
-/** `short` is `name` without the model a window is metered for. */
-export type QuotaRow = { name: string; short: string; window: RuntimeQuotaWindow }
+export type QuotaRow = { name: string; window: RuntimeQuotaWindow }
+
+/** The usage `model` draws on. Antigravity keeps one quota per model family, the `3p-` windows
+ *  for Claude and GPT and the rest for Gemini; every other runtime, and a model of neither
+ *  family, keeps them all. The backend's `windowsFor` decides the same way. */
+export function modelQuota(quota: RuntimeQuota | undefined, model = ''): RuntimeQuota | undefined {
+  const gemini = /gemini/iu.test(model)
+  const thirdParty = /claude|gpt/iu.test(model)
+
+  if (quota?.provider !== 'antigravity' || gemini === thirdParty) return quota
+
+  return {
+    ...quota,
+    windows: quota.windows.filter((window) => window.id.startsWith('3p-') === thirdParty),
+  }
+}
 
 /** The unscoped windows, or, when there are none, the scoped ones. */
 const unscopedFirst = (windows: RuntimeQuotaWindow[]) => {
@@ -60,7 +74,7 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const add = (short: string, window: RuntimeQuotaWindow) => {
     const scope = windowScope(window)
 
-    rows.push({ name: scope ? `${short} ${scope}` : short, short, window })
+    rows.push({ name: scope ? `${short} ${scope}` : short, window })
   }
 
   if (session) add(t('{h}h', { h: windowHours(session) ?? '' }), session)
@@ -71,9 +85,8 @@ export function quotaRows(quota: RuntimeQuota | undefined): QuotaRow[] {
   const names: Record<string, string> = { Monthly: t('Month'), Daily: t('Day') }
 
   if (!only) return []
-  const name = names[only.label] ?? only.label
 
-  return [{ name, short: name, window: only }]
+  return [{ name: names[only.label] ?? only.label, window: only }]
 }
 
 /** The line of `quotaRows` that reads when only one fits: the tightest. A window that stays in
@@ -83,6 +96,15 @@ export function tightestQuotaRow(quota: RuntimeQuota | undefined): QuotaRow | un
     (worst, row) => (!worst || row.window.usedPercent > worst.window.usedPercent ? row : worst),
     undefined,
   )
+}
+
+/** The line of a runtime no model is picked for yet: the model family with the most left, since
+ *  the runtime can still run on it while another is used up. */
+export function pickerQuotaRow(quota: RuntimeQuota | undefined): QuotaRow | undefined {
+  return ['gemini', 'claude']
+    .flatMap((family) => tightestQuotaRow(modelQuota(quota, family)) ?? [])
+    .sort((a, b) => a.window.usedPercent - b.window.usedPercent)
+    .at(0)
 }
 
 /** Warning from 80% used and danger from 95%, as on iOS and Android. `exhausted` is danger too,

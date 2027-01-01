@@ -144,12 +144,25 @@ describe('redactSecrets', () => {
     expect(flag.matches.some((m) => m.kind === 'secret-flag')).toBe(true)
   })
 
-  test('PEM private key blocks', async () => {
-    const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIEow...base64...\n-----END RSA PRIVATE KEY-----'
+  test.each([
+    ['RSA ', ''],
+    ['PGP ', ' BLOCK'],
+  ])('%sprivate key blocks', async (before, after) => {
+    const label = `${before}PRIVATE KEY${after}`
+    const pem = `-----BEGIN ${label}-----\nMIIEow...base64...\n-----END ${label}-----`
     const { redacted } = await redactSecrets(`cat > key.pem <<'EOF'\n${pem}\nEOF`)
 
     expect(redacted).not.toContain('MIIEow')
     expect(redacted).toContain('[REDACTED:pem-private-key]')
+  })
+
+  test.each([17_000, 60_000])('redacts a private key block of %i characters', async (length) => {
+    const lines = `${'Zx9Qa7Lm'.repeat(8)}\n`.repeat(Math.ceil(length / 65))
+    const label = 'PGP PRIVATE KEY BLOCK'
+    const text = `key: -----BEGIN ${label}-----\n\n${lines}=njUN\n-----END ${label}----- end`
+
+    expect(await redactTokenShapes(text)).toBe('key: [REDACTED:pem-private-key] end')
+    expect(redactTokenShapesSync(text)).toBe('key: [REDACTED:pem-private-key] end')
   })
 
   test('Authorization: Bearer headers', async () => {

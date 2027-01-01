@@ -2,6 +2,8 @@
 // details a website's form needs, asked together.
 import { z } from 'zod'
 
+import { cardWords } from './decision-fields'
+
 /** A secret's name: also the file name it is written to on the runtime. */
 export const SECRET_NAME = /^[A-Za-z]\w{0,63}$/
 
@@ -9,7 +11,7 @@ export const SECRET_NAME = /^[A-Za-z]\w{0,63}$/
 const SECRET_FIELD = z
   .object({
     name: z.string().regex(SECRET_NAME),
-    label: z.string().trim().min(1).max(80),
+    label: cardWords(80),
   })
   .strict()
 
@@ -121,7 +123,7 @@ export const secretSchema = {
     .max(6)
     .optional()
     .describe(
-      "With `secretName`: the details a website's form needs from the user, each with a `name` (environment-variable style, its file name) and a `label` in the user's language that says what to type and in which format.",
+      "With `secretName`: the details a website's form needs from the user, each with a `name` (environment-variable style, its file name) and a `label` in the user's language that says what to type and in which format, at most 80 characters.",
     ),
   site: z
     .string()

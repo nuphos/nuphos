@@ -1,6 +1,6 @@
 // A computer's own setup failing a turn, said as what to do there, never the raw error.
 // #3401: an agent that cannot reach its model API is told what to check, not EPROTO.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 
 import { inDatabase } from './agent-sign-in-scenarios.ts'
 import { artifacts, until } from './processes.ts'
@@ -124,44 +124,7 @@ export const providerUnreachableScenarios: Scenario[] = [
     },
   },
   {
-    // Codex's account lookup often fails once and then works: no tool has run yet, so the
-    // turn is sent again instead of being handed back to the person.
-    name: 'a Codex account check failing once is tried again, and the turn answers',
-    expected: /workspace routing discovery failed/,
-    run: async (page, stack) => {
-      await newTask(page)
-      await pickAgent(page, 'E2E fixture agent')
-      writeFileSync(`${stack.acpLog}.codex-routing-opening`, '')
-      await send(page, 'Open it E2E_DELIVERY:codex-routing-once')
-      await page
-        .getByText('ACK E2E_DELIVERY:codex-routing-once')
-        .or(page.getByText(UNCHECKED))
-        .filter({ visible: true })
-        .first()
-        .waitFor()
-      await page.screenshot({ path: `${artifacts}/codex-routing-once.png` })
-      if ((await page.getByText(UNCHECKED).filter({ visible: true }).count()) > 0)
-        throw new Error('The chat hands the failed account check back to the person')
-    },
-  },
-  {
-    name: 'a Codex account check failing after a tool ran is not tried again',
-    expected: /workspace routing discovery timed out/,
-    run: async (page, stack) => {
-      const sent = () =>
-        readFileSync(stack.acpLog, 'utf8')
-          .split('\n')
-          .filter((line) => line.includes('E2E_DELIVERY:codex-routing-tool')).length
-
-      await newTask(page)
-      await pickAgent(page, 'E2E fixture agent')
-      await send(page, 'Deploy E2E_CODEX_ROUTING_AFTER_TOOL E2E_DELIVERY:codex-routing-tool')
-      await page.getByText(SENTENCE).filter({ visible: true }).first().waitFor()
-      await page.screenshot({ path: `${artifacts}/codex-routing-after-tool.png` })
-      if (sent() !== 1) throw new Error(`The turn reached the agent ${sent()} times`)
-    },
-  },
-  {
+    // Nobody waits on a setup turn, so it waits in the queue and runs once the lookup works.
     name: 'a Codex account check failing once on a new Bot’s setup turn is tried again',
     expected: /workspace routing discovery failed/,
     run: async (page, stack) => {
@@ -287,12 +250,36 @@ export const codexAccountBotScenarios: Scenario[] = [
     name: 'a Bot chat names Codex failing to check the ChatGPT account',
     // The fixture fails it on purpose; the backend still logs the agent's error.
     expected: /workspace routing discovery failed/,
-    run: async (page) => {
+    run: async (page, stack) => {
       await page.getByRole('tab', { name: 'Bots' }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
       await page.getByText('Message E2E Bot', { exact: true }).waitFor()
+      const since = new Date().toISOString()
+
       await send(page, 'Check it E2E_CODEX_ROUTING_FAILED E2E_DELIVERY:codex-routing-bot')
-      await page.getByText('Couldn’t reply: Codex couldn’t check the ChatGPT account').waitFor()
+      const failed = page.getByText('Couldn’t reply: Codex couldn’t check the ChatGPT account')
+      const gaveUp = () =>
+        inDatabase(
+          stack.mongoUri,
+          `const bot = await db.collection('agent_conversations').findOne({ title: 'E2E Bot' })
+          const row = bot && await db.collection('agent_conversations').findOne({ timelineEvents: { $elemMatch: { kind: 'agent_reply_failed', agentId: bot.sessionId, at: { $gt: new Date(process.argv[2]) } } } })
+          console.log(row ? 'yes' : 'no')`,
+          since,
+        ) === 'yes'
+
+      // The wake is queued and tried again: the chat says so only once the queue gives up.
+      let saidEarly = false
+
+      await until('the Bot’s wake to be given up', async () => {
+        const shown = await failed.isVisible()
+        const over = gaveUp()
+
+        saidEarly ||= shown && !over
+
+        return over
+      })
+      if (saidEarly) throw new Error('The chat said it couldn’t reply while the wake was queued')
+      await failed.waitFor()
       await page.screenshot({ path: `${artifacts}/codex-routing-failed-bot-chat.png` })
     },
   },

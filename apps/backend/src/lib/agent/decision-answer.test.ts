@@ -727,6 +727,16 @@ test('an end-to-end encrypted team takes a listed option and a bare dismissal', 
   expect(turns).toHaveLength(2)
 })
 
+test('an end-to-end encrypted team takes the server’s own options, and picks as sealed text', async () => {
+  encryption = 'on'
+  const sealed = `e2e1.1.${'A'.repeat(80)}`
+
+  await answerDecision({ ...inSealedTeam(), answer: { choices: ['Skip'] } })
+  await answerDecision({ ...inSealedTeam(), answer: { text: sealed } })
+  expect(turns[0]!.text).toContain('Skip')
+  expect(turns[1]!.text).toContain(sealed)
+})
+
 test("a Bot token's answer is not its owner's own, on the card or in the chat", async () => {
   const bot = { type: 'agent' as const, id: 'k1', displayName: 'Scribe token' }
 
@@ -734,14 +744,20 @@ test("a Bot token's answer is not its owner's own, on the card or in the chat", 
     conversation: ask({ channelId: 'chan-1' }),
     requestId: 'q1',
     answer: { text: 'yes' },
-    actor: { id: 'owner', displayName: bot.displayName, sentBy: bot },
+    actor: {
+      id: 'owner',
+      displayName: bot.displayName,
+      sent: { sender: bot, cliTokenId: 'k1', via: 'mcp' },
+    },
     teamId: 't1',
     byAgent: true,
   })
 
   expect(turns[0]!.text).toContain('not the owner')
   expect(turns[0]!.text).not.toContain('it is their own answer')
-  expect(channelRecords[0]!.messages[0]).toMatchObject({ metadata: { sender: bot } })
+  expect(channelRecords[0]!.messages[0]).toMatchObject({
+    metadata: { sender: bot, cliTokenId: 'k1', via: 'mcp' },
+  })
 })
 
 test('sealed words reach the asker as sent, and other conversations with the asker’s name', async () => {

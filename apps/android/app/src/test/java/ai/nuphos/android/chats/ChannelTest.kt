@@ -18,6 +18,7 @@ import ai.nuphos.android.model.ConversationScope
 import ai.nuphos.android.model.HomePage
 import ai.nuphos.android.model.InputRequest
 import ai.nuphos.android.model.PersonMention
+import ai.nuphos.android.model.ToolCard
 import ai.nuphos.android.session.BotQuestion
 import ai.nuphos.android.session.ChannelSession
 import kotlinx.coroutines.launch
@@ -71,6 +72,17 @@ class ChannelTest {
     @Test fun aPostATaskWroteInItsBotsNameIsTheBots() {
         val post = ChannelPost.from(message(agent.replace(""""sourceSessionId":"agent-ops"""", """"sourceSessionId":"task-under-ops"""")))!!
         assertEquals("agent-ops", post.senderId)
+    }
+
+    @Test fun aPostCarriesItsArtifactAndTheChatShowsItOnce() {
+        val report = """{"type":"tool-render_artifact","toolCallId":"call-1","state":"output-available","input":{"artifactId":"report","title":"Latency report","kind":"html","content":"<h1>Latency</h1>"}}"""
+        val post = ChannelPost.from(message(agent.replace("""{"type":"text","text":"Screenshots:"}""", report)))!!
+        assertEquals(listOf(ToolCard.Artifact("call-1", "Latency report", "html", "<h1>Latency</h1>")), post.artifacts)
+        // A person's message cannot bring one.
+        assertNull(ChannelPost.from(message(person.replace("""{"type":"text","text":"Morning!"}""", report))))
+        // The Bot's own turn made the same call: the post's card is the only one.
+        val items = ChannelPost.items(listOf(post), emptyList(), emptyList(), cards = listOf(Instant.now() to post.artifacts[0]))
+        assertTrue(items.none { it is ChannelItem.Card })
     }
 
     @Test fun aReplyReadsTheQuoteTheServerStored() {
@@ -214,6 +226,8 @@ class ChannelTest {
             const val POST = """{"id":"m1","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"d","displayName":"D"},"sentAt":"2026-11-03T09:20:00Z"},"parts":[{"type":"text","text":"hi"}]}"""
         }
         var details = mutableListOf<Int>()
+        /** With this many posts, "p1" the oldest, a read gives the newest of them. */
+        var history = 0
         var stamp = "t1"; var count = 1
         var title = "release-planning"; var avatar = "05"
         var activity: Int? = null
@@ -224,6 +238,11 @@ class ChannelTest {
         override suspend fun detail(tail: Int): AgentConversationDetail {
             details += tail
             if (failDetail) error("offline")
+            if (history > 0) {
+                val from = maxOf(0, history - tail)
+                val posts = (from until history).joinToString(",") { POST.replace("\"m1\"", "\"p${it + 1}\"") }
+                return Http.json.decodeFromString("""{"kind":"channel","title":"$title","transcriptUpdatedAt":"$stamp","messageCount":$history,"activitySeq":${activity ?: history},"messagesFirstIndex":$from,"messages":[$posts]}""")
+            }
             val mine = landed?.let { ",{\"id\":\"$it\",\"role\":\"user\",\"metadata\":{\"version\":1,\"sender\":{\"type\":\"user\",\"id\":\"me\",\"displayName\":\"Me\"},\"sentAt\":\"2026-11-03T09:40:00Z\"},\"parts\":[{\"type\":\"text\",\"text\":\"Posted\"}]}" }.orEmpty()
             val post = if (tail == 1) "" else POST + mine
             val answer: AgentConversationDetail = Http.json.decodeFromString(
@@ -279,6 +298,45 @@ class ChannelTest {
             if (wake) wakeConflict?.let { throw it }
             return statusChecks.size > onlineAfter
         }
+    }
+
+    @Test fun aJumpToAnOlderPostReadsBackToItAndLaterReadsKeepIt() = runTest {
+        val transport = FakeTransport().apply { history = 500 }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        assertFalse(session.stored.any { it.id == "p5" })
+        session.loadBack("p5")
+        assertEquals(500, session.stored.size); assertEquals("p1", session.stored.first().id)
+        transport.stamp = "t2"; transport.history = 501
+        session.refresh(force = true)
+        assertTrue("The next read keeps the post in view", session.stored.any { it.id == "p5" })
+        val reads = transport.details.size
+        session.loadBack("p5")
+        assertEquals("A post already read is not read again", reads, transport.details.size)
+    }
+
+    @Test fun aJumpToAPostNewerThanTheKeptCopyReadsTheChatAgain() = runTest {
+        val transport = FakeTransport().apply { history = 60 }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        transport.stamp = "t2"; transport.history = 90
+        session.loadBack("p61")
+        assertTrue("The post added since the last read is there", session.stored.any { it.id == "p61" })
+        assertEquals("One more read, of the usual size", listOf(ChannelSession.TAIL, ChannelSession.TAIL), transport.details)
+    }
+
+    @Test fun aJumpToAPostThatIsGoneOrCannotBeReadLeavesTheChat() = runTest {
+        val transport = FakeTransport().apply { history = 500 }
+        val session = ChannelSession("team", "chat-release", "Chat", transport)
+        session.refresh(force = true)
+        transport.failDetail = true
+        session.loadBack("p5")
+        assertEquals("p500", session.stored.last().id); assertEquals(200, session.stored.size)
+        transport.failDetail = false
+        session.loadBack("deleted")
+        assertEquals("p500", session.stored.last().id)
+        session.refresh(force = true)
+        assertEquals("Later reads are the usual size again", ChannelSession.TAIL, transport.details.last())
     }
 
     /** With the chat closed nothing takes a failed post back into the composer before the next one fails. */

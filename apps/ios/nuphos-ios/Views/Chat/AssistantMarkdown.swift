@@ -68,6 +68,7 @@ struct AssistantMarkdown: View {
     /// drawn as chips, and their icons as loaded so far.
     var attachments: AttachmentRefs?
     var thumbnails: [AttachmentRefs.Ref: AttachmentImage] = [:]
+    var attachmentDocument = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -76,7 +77,8 @@ struct AssistantMarkdown: View {
     }
 
     var body: some View {
-        let segments = MarkdownImages.segments(of: rendered, visualize: !streaming)
+        // Untrusted documents stay in the native text renderer. No image loads or executable blocks.
+        let segments = attachmentDocument ? [.markdown(rendered)] : MarkdownImages.segments(of: rendered, visualize: !streaming)
         let firstText = segments.firstIndex { if case .markdown = $0 { return true }; return false }
         if segments.count == 1, case .markdown(let text) = segments[0] {
             markdown(text, selectionRequest: selectionRequest)

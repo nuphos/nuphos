@@ -74,6 +74,14 @@ class ConversationLinksTest {
     /** What nuphos.ai sends: `path` carries the page's query and fragment too. */
     private fun handoff(page: String) = "${envelope(page)}&path=${encoded(page.removePrefix("https://nuphos.ai"))}"
 
+    @Test fun computersAndTheirScreensOpenInTheApp() {
+        assertEquals(ComputersLink(team), ComputersLink.parse("$site/agents"))
+        assertEquals(ComputersLink(team, "box-1"), ComputersLink.parse("$site/desktop/box-1"))
+        assertEquals(ComputersLink(team, "box-1"), ComputersLink.parseIncoming(envelope("$site/desktop/box-1")))
+        assertNull(ComputersLink.parse("$site/desktop"))
+        assertNull(ComputersLink.parse("https://evil.example/teams/$team/agents"))
+    }
+
     @Test fun teamPagesWithoutAScreenAreForAComputerTappedOrHandedOver() {
         for (page in computerPages) {
             assertTrue(page, ComputerPage.matches(page))
@@ -137,6 +145,11 @@ class ConversationLinksTest {
         assertTrue(restored.complete(request))
         assertFalse(restored.complete(request))
         assertNull(restored.value.value)
+    }
+
+    @Test fun aPendingBoardSurvivesRecreationToo() {
+        val board = "https://nuphos.ai/teams/$team/boards/launch-plan"
+        assertEquals(board, PendingConversationLink().also { it.restore(board) }.value.value?.destination?.url)
     }
 
     @Test fun lateCompletionCannotConsumeNewTapAndRestoreCannotReplaceIt() {

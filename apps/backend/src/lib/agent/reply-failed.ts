@@ -5,7 +5,7 @@ import {
 } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { withOutdatedHint } from '@/lib/claude-code-preview/host-minimum-version'
 import { turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
-import { userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
+import { historyBeyondCompaction, userSetupFailure } from '@/lib/claude-code-preview/plain-failure'
 import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 import { runtimeLabel } from '@/lib/claude-code-preview/runtime-provider'
 import { notifyNudge } from '@/lib/push/notify'
@@ -116,11 +116,15 @@ export async function noteReplyFailed(
   agentId: string,
   error: unknown,
   notify = notifyNudge,
+  gaveUp = false,
 ) {
-  // A limit that resets holds the queue instead, and the Bot's presence reads that.
-  const spent = Boolean(runtimeUsageExhaustedMessage(error)) && !outOfUsageUntilReset(error)
+  // A limit that resets holds the queue instead, and the Bot's presence reads that,
+  // until the queue gives up on it.
+  const spent =
+    Boolean(runtimeUsageExhaustedMessage(error)) && (gaveUp || !outOfUsageUntilReset(error))
+  // A history beyond compaction has had its session replaced, so the next post must wake the agent.
   const cause =
-    userSetupFailure(error) === 'context_too_long'
+    userSetupFailure(error) === 'context_too_long' && !historyBeyondCompaction(error)
       ? 'context_too_long'
       : spent
         ? 'usage_limit'

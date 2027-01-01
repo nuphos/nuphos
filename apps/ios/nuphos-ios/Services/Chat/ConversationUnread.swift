@@ -26,16 +26,20 @@ final class ConversationUnread {
     private var displayed: [String: Int] = [:]
     private var pending: [String: Int] = [:]
     private var readers: [UUID: String] = [:]
+    /// The readers above whose newest post has not been on screen, as in a chat opened at an older one.
+    private var behind: Set<UUID> = []
     @ObservationIgnored var markRead: MarkRead?
     @ObservationIgnored var probe: Probe?
 
     private func key(_ team: String, _ session: String) -> String { "\(team)/\(session)" }
     private func isReading(_ key: String) -> Bool { readers.values.contains(key) }
     func isReading(team: String, session: String) -> Bool { isReading(key(team, session)) }
+    /// On screen and read down to its newest post.
+    private func isCaughtUp(_ key: String) -> Bool { readers.contains { $0.value == key && !behind.contains($0.key) } }
 
     func contains(team: String, session: String) -> Bool {
         let value = key(team, session)
-        guard let marker = markers[value], !isReading(value) else { return false }
+        guard let marker = markers[value], !isCaughtUp(value) else { return false }
         return marker.activity > max(marker.read, pending[value] ?? 0)
     }
 
@@ -51,8 +55,10 @@ final class ConversationUnread {
         flush(team: team, session: session)
     }
 
-    func setReading(_ reading: Bool, reader: UUID, team: String, session: String) {
+    /// A reader not `caughtUp` leaves the conversation unread until it is.
+    func setReading(_ reading: Bool, reader: UUID, team: String, session: String, caughtUp: Bool = true) {
         readers[reader] = reading ? key(team, session) : nil
+        if reading, !caughtUp { behind.insert(reader) } else { behind.remove(reader) }
         if reading { flush(team: team, session: session) }
     }
 
@@ -68,7 +74,7 @@ final class ConversationUnread {
     /// The marker to send for an on-screen conversation, if it has shown anything newer.
     func claimRead(team: String, session: String) -> Int? {
         let value = key(team, session)
-        guard isReading(value), let target = displayed[value],
+        guard isCaughtUp(value), let target = displayed[value],
               target > max(markers[value]?.read ?? 0, pending[value] ?? 0) else { return nil }
         pending[value] = target
         return target

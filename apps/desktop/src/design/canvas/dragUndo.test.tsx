@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+
+import { mock, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act, createElement } from 'react'
+
+// Run with: cd apps/desktop && bun test src/design/canvas/dragUndo.test.tsx
+
+mock.module('../../hooks/useTeamRole', () => ({ useTeamRole: () => 'EDITOR' }))
+
+const dom = new Window()
+
+Object.assign(dom, { api: {} })
+
+const browser: Record<string, unknown> = {
+  window: dom,
+  navigator: dom.navigator,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}
+
+for (const key of Object.getOwnPropertyNames(dom))
+  if (!(key in globalThis)) browser[key] = Reflect.get(dom, key)
+for (const [key, value] of Object.entries(browser))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+
+// React reads the DOM it runs in once, on import.
+const { createRoot } = await import('react-dom/client')
+const { DesignCanvas } = await import('./DesignCanvas')
+const { ThemeContext } = await import('../../hooks/useTheme')
+
+const design = {
+  id: 'design-1',
+  teamId: 'team-1',
+  name: 'Example',
+  pages: [
+    {
+      id: 'page-1',
+      name: 'Page 1',
+      links: [],
+      objects: [{ id: 'note-1', type: 'note', text: 'Note', x: 0, y: 0, width: 200, height: 120 }],
+    },
+  ],
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+}
+
+test('a drag can be undone and redone', async () => {
+  const container = document.createElement('div')
+
+  document.body.append(container)
+  const root = createRoot(container)
+
+  await act(async () =>
+    root.render(
+      createElement(
+        ThemeContext.Provider,
+        { value: { resolved: 'light' } as never },
+        createElement(DesignCanvas, { teamId: 'team-1', initial: design as never }),
+      ),
+    ),
+  )
+
+  const node = () => container.querySelector<HTMLElement>('.react-flow__node')!
+  const press = (label: string) =>
+    act(async () =>
+      container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click(),
+    )
+  const mouse = (target: EventTarget, type: string, x: number, y: number) =>
+    act(async () => {
+      target.dispatchEvent(
+        new dom.MouseEvent(type, {
+          bubbles: true,
+          clientX: x,
+          clientY: y,
+          view: dom,
+        }) as never,
+      )
+    })
+  const start = node().style.transform
+
+  await mouse(node(), 'mousedown', 10, 10)
+  await mouse(window, 'mousemove', 60, 40)
+  await mouse(window, 'mousemove', 110, 70)
+  await mouse(window, 'mouseup', 110, 70)
+  const moved = node().style.transform
+
+  assert.notEqual(moved, start, 'the drag moved the note')
+  await press('Undo')
+  assert.equal(node().style.transform, start, 'undo')
+  await press('Redo')
+  assert.equal(node().style.transform, moved, 'redo')
+
+  await act(async () => root.unmount())
+  container.remove()
+})

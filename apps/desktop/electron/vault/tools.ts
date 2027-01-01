@@ -3,8 +3,7 @@
 // loopback endpoint here. It forwards every request as it came, except that the text a messaging
 // tool carries has its keys redacted and is sealed for the conversation that stores it, and a name
 // a tool gives as names are. The posts of a chat the agent reads, what the desktop app answered a
-// call with, and names are opened. A call it cannot seal is answered here and never sent, so its
-// text does not leave unsealed whatever the backend checks.
+// call with, and names are opened. A call it cannot seal is answered here and never sent.
 
 import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -12,6 +11,7 @@ import { Readable } from 'node:stream'
 
 import { redactTokenShapesSync } from '../../../backend/src/lib/secrets/scan-sync.ts'
 
+import { ANSWERED, CARDS, cardSealed } from './card-seal.ts'
 import {
   NAME,
   holdsName,
@@ -46,8 +46,14 @@ const TEXT = new Map<string, Tool>([
   ['channel_create', NAMING],
   ['todos', { field: 'title', at: (_, turn) => turn.conversationId }],
 ])
-/** Tools answered with text sealed for the turn's conversation: its notes, and what the app ran. */
-const OWN = new Set(['todos', 'port_forward_start', 'port_forward_stop', 'port_forward_list'])
+/** Tools answered with text sealed for the turn's conversation: notes, answers, what the app ran. */
+const OWN = new Set([
+  'todos',
+  'port_forward_start',
+  'port_forward_stop',
+  'port_forward_list',
+  ...ANSWERED,
+])
 /** A computer's tools, and what they are told: the computer that runs one opens it (tool-streams.ts). */
 const RUN = new Map([
   ['local_exec', ['command']],
@@ -100,14 +106,17 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
   const run = RUN.get(String(params?.name))
   const opens = run || OWN.has(String(params?.name)) ? { recordId: turn.conversationId } : undefined
 
-  if (call.method === 'tools/call' && run && args) {
-    if (args.fields !== undefined)
-      return refused(call.id, '`fields` cannot be sealed: leave it out in an encrypted team.')
-    const sent = { ...call, params: { ...params, arguments: runSealed(args, run, turn) } }
+  if (call.method !== 'tools/call' || !args) return { body, opens }
+  const sent = (sealedArgs: Fields) => ({
+    body: JSON.stringify({ ...call, params: { ...params, arguments: sealedArgs } }),
+    opens,
+  })
 
-    return { body: JSON.stringify(sent), opens }
-  }
-  if (call.method !== 'tools/call' || !tool || !args) return { body, opens }
+  if (run && args.fields !== undefined)
+    return refused(call.id, '`fields` cannot be sealed: leave it out in an encrypted team.')
+  if (run) return sent(runSealed(args, run, turn))
+  if (CARDS.has(String(params?.name))) return sent(cardSealed(args, turn))
+  if (!tool) return { body, opens }
   const { field, at, unsealed } = tool
   const text = args[field]
   const recordId = at(args, turn)
@@ -124,9 +133,8 @@ function sealed(body: string, turn: Bound): { body: string; opens?: Opens } | { 
     recordId === NAME
       ? sealName(key, version, teamId, said.trim())
       : sealField(key, version, { teamId, kind: 'message', recordId, field: 'text' }, said)
-  const sent = { ...call, params: { ...params, arguments: { ...args, [field]: value } } }
 
-  return { body: JSON.stringify(sent), opens }
+  return sent({ ...args, [field]: value })
 }
 
 /**

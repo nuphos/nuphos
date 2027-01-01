@@ -56,6 +56,7 @@ struct AppUpdatePrompt: ViewModifier {
     private var eligible: Bool {
         let push = PushNotifications.shared
         return atHome && push.pendingTarget == nil && push.pendingPlan == nil && push.pendingBoard == nil
+            && push.pendingComputers == nil
             && !push.pendingConversations
     }
 

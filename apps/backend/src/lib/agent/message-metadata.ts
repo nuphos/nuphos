@@ -53,6 +53,8 @@ export type MessageMetadata = {
   unattested?: true
   /** The stored CLI or agent token that sent it, for audit. */
   cliTokenId?: string
+  /** Sent by the person's MCP client, not typed in a Nuphos app. */
+  via?: 'mcp'
   /** Team members it @mentions, resolved by the server from the composer's chips. */
   mentions?: MessageMention[]
   /** A channel's wake notice: the newest post it brings, for the line people see. */
@@ -180,6 +182,7 @@ export function parseMessageMetadata(value: unknown): MessageMetadata | undefine
       : {}),
     ...(m.unattested === true && UNATTESTED.has(m.source) ? { unattested: true as const } : {}),
     ...(nonEmpty(m.cliTokenId) ? { cliTokenId: m.cliTokenId } : {}),
+    ...(m.via === 'mcp' ? { via: m.via } : {}),
     ...(mentions ? { mentions } : {}),
     ...(channelPost ? { channelPost } : {}),
     ...(createdTriggers ? { createdTriggers } : {}),
@@ -217,6 +220,7 @@ export function attributionHeader(id: string, metadata: unknown): string {
     replyTo,
     channelPost: _channelPost,
     answeredCard: _answeredCard,
+    via: _via,
     ...trusted
   } = attribution
   const { avatarURL: _avatarURL, ...sender } = attribution.sender

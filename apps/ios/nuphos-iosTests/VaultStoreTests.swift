@@ -8,6 +8,7 @@ import Testing
 enum VaultStoreTests {
     private final class Backend: URLProtocol, @unchecked Sendable {
         nonisolated(unsafe) static var devices = ""
+        nonisolated(unsafe) static var items = #"{"items":[]}"#
         nonisolated(unsafe) static var put: [String: Any]?
         override class func canInit(with request: URLRequest) -> Bool { request.url?.path.contains("/vault/") == true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -15,7 +16,7 @@ enum VaultStoreTests {
             guard let url = request.url else { return }
             var body = "{}"
             if url.path.hasSuffix("/vault/devices") { body = Self.devices }
-            if url.path.hasSuffix("/vault/items") { body = #"{"items":[]}"# }
+            if url.path.hasSuffix("/vault/items") { body = Self.items }
             if request.httpMethod == "PUT", let stream = request.httpBodyStream {
                 stream.open()
                 var data = Data()
@@ -76,6 +77,13 @@ enum VaultStoreTests {
         #expect(Backend.put == nil)
         try await store.save("github-token", value: "x", sharedWith: ["phone"], seen: "x")
         #expect(sentTo() == ["phone"])
+
+        // Only an item the list says is not shared with this phone is turned down before it is asked for.
+        Backend.items = #"{"items":[{"name":"mine","updatedAt":"x","deviceIds":["box","phone"]},{"name":"theirs","updatedAt":"x","deviceIds":["box"]}]}"#
+        await store.load()
+        #expect(store.refusal("mine") == nil)
+        #expect(store.refusal("theirs") == String(localized: "This item is not shared with this device."))
+        #expect(store.refusal("not-listed") == nil)
 
         #expect(throws: VaultStore.Failure.self) { try store.checked("-bad") }
         print("Vault store passed")

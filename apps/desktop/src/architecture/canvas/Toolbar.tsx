@@ -16,6 +16,7 @@ import type { Diagram, DiagramView } from '../schema'
 
 type ToolbarProps = {
   diagram: Diagram
+  canEdit: boolean
   editing: boolean
   threeD: boolean
   mode: 'browse' | 'edit'
@@ -32,6 +33,7 @@ type ToolbarProps = {
 
 export function Toolbar({
   diagram,
+  canEdit,
   editing,
   threeD,
   mode,
@@ -58,6 +60,7 @@ export function Toolbar({
     >
       <input
         value={diagram.name}
+        readOnly={!canEdit}
         onChange={(e) => onNameChange(e.target.value)}
         className="rounded focus:ring-1 focus:ring-line-focus"
         style={{
@@ -88,7 +91,7 @@ export function Toolbar({
         </>
       )}
       {/* Browse / Edit — editing only exists in 2D. */}
-      {!threeD && (
+      {canEdit && !threeD && (
         <div style={segGroup}>
           {(['browse', 'edit'] as const).map((m) => (
             <button key={m} onClick={() => onSetMode(m)} style={segBtn(mode === m)}>

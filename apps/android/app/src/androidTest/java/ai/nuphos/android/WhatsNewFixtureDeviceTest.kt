@@ -6,14 +6,20 @@ import ai.nuphos.android.ui.theme.NuphosTheme
 import ai.nuphos.android.ui.whatsnew.ChangelogArticlePage
 import ai.nuphos.android.ui.whatsnew.WhatsNewPage
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.os.LocaleList
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -58,7 +64,7 @@ class WhatsNewFixtureDeviceTest {
 
     @Test fun marksWhatCameAfterTheLastVisitAndThenForgetsIt() {
         preferences.edit().putString("seenSlug", "c").commit()
-        val store = WhatsNew(preferences, download = { feed("a", "b", "c") })
+        val store = WhatsNew(preferences, { "" }, download = { feed("a", "b", "c") })
         show(store)
         compose.waitUntil(5_000) { store.entries != null && !store.unread }
         compose.onAllNodesWithTag("whats-new-row").assertCountEquals(3)
@@ -77,7 +83,7 @@ class WhatsNewFixtureDeviceTest {
 
     @Test fun triesAgainAfterAFailure() {
         var online = false
-        val store = WhatsNew(preferences, download = { if (online) feed("a") else throw IOException("offline") })
+        val store = WhatsNew(preferences, { "" }, download = { if (online) feed("a") else throw IOException("offline") })
         show(store)
         compose.waitUntil(5_000) { store.failed }
         compose.onNodeWithTag("whats-new-error").assertIsDisplayed()
@@ -95,6 +101,25 @@ class WhatsNewFixtureDeviceTest {
             NuphosTheme { Surface(Modifier.fillMaxSize()) { ChangelogArticlePage("https://nuphos.ai/changelog/a", onBack = {}) } }
         }
         assertBelowHeader(compose.onNodeWithTag("article-webview"))
+    }
+
+    @Test fun opensTheBrowserInTheLanguageOfTheApp() {
+        val addresses = mutableListOf<String>()
+        var language by mutableStateOf("en")
+        compose.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply { setLocales(LocaleList.forLanguageTags(language)) }
+            CompositionLocalProvider(LocalConfiguration provides configuration, LocalUriHandler provides object : UriHandler {
+                override fun openUri(uri: String) { addresses += uri }
+            }) {
+                NuphosTheme { Surface(Modifier.fillMaxSize()) { ChangelogArticlePage("https://nuphos.ai/changelog/a", onBack = {}) } }
+            }
+        }
+        for (next in listOf("en", "zh-TW", "fr")) {
+            language = next
+            compose.waitForIdle()
+            compose.onNodeWithTag("article-open-browser").performClick()
+        }
+        assertEquals(listOf("https://nuphos.ai/changelog/a", "https://nuphos.ai/zh-TW/changelog/a", "https://nuphos.ai/changelog/a"), addresses)
     }
 
     /** The header floats over the page, so what comes first has to start under its back button. */

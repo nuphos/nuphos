@@ -21,6 +21,8 @@ class NewRuntimeStoreTest {
             ids += instanceId; gate?.await(); failure?.let { throw it }
             return CreatedRuntime(instanceId, "made", label)
         }
+        val acps = mutableListOf<Pair<String, CustomAcpDraft>>()
+        override suspend fun createCustomAcp(deviceId: String, label: String, draft: CustomAcpDraft): String { failure?.let { throw it }; acps += label to draft; return "acp" }
         override suspend fun discard(deviceId: String, instanceId: String) { discardFailure?.let { throw it }; removed += instanceId }
     }
     @Test fun providersReuseSignedOutAndAddAnotherAntigravity() {
@@ -45,6 +47,39 @@ class NewRuntimeStoreTest {
         assertTrue(host.copy(box = RuntimeDevice.Box("running")).canAddRuntime)
         assertTrue(runtimeGroups(emptyList(), listOf(host)).isEmpty())
         assertEquals(host, runtimeGroups(emptyList(), listOf(host), includeEmptyDevices = true).single().device)
+    }
+    private val ownComputer get() = host.copy(access = "owner", customAgentRemote = true)
+    private val program = CustomAcpDraft("/opt/agent", "--acp\n\n--fast", "TOKEN=a=b")
+    @Test fun customAcpIsOnlyForTheOwnerOfAComputerThatAllowsItAndHasNone() = runTest {
+        fun offered(device: RuntimeDevice, existing: List<AgentRuntime> = emptyList()): Boolean {
+            val store = NewRuntimeStore(Api(), this, device, { existing }, { true }, {}, {})
+            store.choose("custom")
+            assertEquals(store.offersCustomAcp, store.provider == "custom")
+            return store.offersCustomAcp
+        }
+        assertTrue(offered(ownComputer))
+        assertFalse(offered(ownComputer.copy(customAgentRemote = false)))
+        assertFalse(offered(ownComputer.copy(access = "manage")))
+        assertFalse(offered(ownComputer.copy(access = null)))
+        assertFalse(offered(ownComputer, listOf(runtime(provider = "custom"))))
+    }
+    @Test fun customAcpIsAddedOnceAndForgotten() = runTest {
+        val api = Api(); var done = 0
+        val store = NewRuntimeStore(api, this, ownComputer, { emptyList() }, { true }, {}, { done++ })
+        store.choose("custom"); assertFalse(store.canCreate)
+        store.acp = program; assertTrue(store.canCreate)
+        store.create(); advanceUntilIdle()
+        assertEquals(listOf("Custom ACP" to program), api.acps); assertEquals(1, done)
+        assertEquals("The form is cleared", CustomAcpDraft(), store.acp)
+        store.close(); advanceUntilIdle()
+        assertTrue("An added runtime is kept", api.removed.isEmpty()); assertTrue(api.ids.isEmpty())
+    }
+    @Test fun aRefusedCustomAcpSaysWhyAndReloadsTheList() = runTest {
+        val api = Api(); api.failure = RuntimeHttpFailure(504, "agent_instance_timeout", "The computer did not answer."); var reloads = 0
+        val store = NewRuntimeStore(api, this, ownComputer, { emptyList() }, { true }, {}, {}, { reloads++ })
+        store.choose("custom"); store.acp = program; store.create(); advanceUntilIdle()
+        assertEquals("The computer did not answer.", store.error); assertEquals(1, reloads); assertEquals(program, store.acp); assertFalse(store.busy)
+        store.cancel(); assertEquals(CustomAcpDraft(), store.acp)
     }
     @Test fun existingSignInNeverDeletesAnInstance() = runTest {
         val api = Api(); var done = 0

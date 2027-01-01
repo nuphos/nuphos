@@ -3,6 +3,7 @@ import { Monitor } from 'lucide-react'
 import { t } from '../../i18n'
 import { awayWord, listedAgents } from '../../lib/agentName'
 import { agentDisplayName } from '../../views/settings/agentPresentation'
+import { agentProvider } from '../../types/runtime'
 import { pausedBoxLabel } from '../agent/panel/runtimeControlSignOut'
 import { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
 import { StatusDot } from '../ui/status-dot'
@@ -11,8 +12,9 @@ import { StatusDot } from '../ui/status-dot'
  * Whether there is nowhere to run a Bot at all, and the card for the runtime the server placed an
  * import on (`targetId`, from its preview). The server picks the runtime, so before that there is
  * nothing to name. A paused or offline computer still takes the Bot: its first message wakes it.
+ * With `importsSkills`, it also says when that runtime will not load them: only Claude Code does.
  */
-export function useBotRuntimeCard(teamId: string, targetId?: string) {
+export function useBotRuntimeCard(teamId: string, targetId?: string, importsSkills = false) {
   const { runtimeInstances, runtimeInstancesLoading, runtimeInstancesError } =
     useNewConversationRuntime(teamId)
   const runtime = runtimeInstances.find((instance) => instance.id === targetId)
@@ -61,6 +63,14 @@ export function useBotRuntimeCard(teamId: string, targetId?: string) {
           <p className="truncate">{t('Runs on {runtime}', { runtime: name })}</p>
           {paused && (
             <p className="text-xs text-secondary">{t('Starts when you send the first message')}</p>
+          )}
+          {importsSkills && runtime.provider !== 'claude-code' && (
+            <p className="text-xs text-status-warning">
+              {t(
+                '{runtime} doesn’t load imported skills. Switch the Bot to Claude Code to use them.',
+                { runtime: agentProvider(runtime.provider).label },
+              )}
+            </p>
           )}
         </div>
         <span className="flex items-center gap-1.5 text-xs text-secondary">

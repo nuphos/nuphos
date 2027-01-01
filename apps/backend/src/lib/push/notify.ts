@@ -80,7 +80,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
     push: Alert,
     conversation?: PushConversation | null,
   ): Promise<void> {
-    const { sessionId, teamId, aps, speaker, mention: _, ...shown } = push
+    const { sessionId, teamId, aps, speaker, mention: _, invite: _invite, ...shown } = push
     const collapseId = mentionCollapseId(push)
     const alert = (await hidesPreviews(deps, teamId)) ? HIDDEN_ALERT : shown
     const projectId = deps.fcmProject?.()

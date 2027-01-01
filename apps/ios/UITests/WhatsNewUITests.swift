@@ -55,6 +55,9 @@ final class WhatsNewUITests: XCTestCase {
         for offset in [-19.0, 19] {
             middle.withOffset(CGVector(dx: 0, dy: offset)).tap()
             XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15), "A tap \(offset) points from the middle did nothing")
+            // Safari can count as in front before it covers the app, and until then activating the app does nothing.
+            // A predicate expectation reads the whole screen after each check, which can take up the time left on a slow machine.
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 30) || app.state == .runningBackgroundSuspended, "Safari did not cover the app")
             app.activate()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         }

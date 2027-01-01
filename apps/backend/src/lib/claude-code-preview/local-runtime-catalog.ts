@@ -21,6 +21,7 @@ import { AppError } from '@/lib/errors'
 
 import { hostRelease } from './host-release'
 import { localAgentSignIn, requireLocalAgentAccess } from './local-agent-access'
+import { signInRefusedRuntimes } from './runtime-auth-refusal'
 import { runtimeLabel } from './runtime-provider'
 import { localRuntimeKind, runtimeGone } from './runtime-refusal'
 
@@ -59,6 +60,8 @@ export type LocalRuntimeSummary = LocalAgentSignIn & {
   usage?: unknown
   /** When that computer read the usage above. */
   usageAt?: string
+  /** Signed in with an API key rather than an account; never the key itself. */
+  apiKey?: true
   /** Which account's quota the agent spends, hashed by that computer; see runtime-quota-shape. */
   accountKey?: string
   /** Present when the computer is a Box Nuphos made, rather than someone's own machine. */
@@ -83,12 +86,14 @@ export type LocalRuntimeCatalogDeps = {
   access: DeviceAccessDeps
   isMember: (userId: string, teamId: string) => Promise<boolean>
   getPresence: (userId: string, deviceId: string) => Promise<LocalRuntimePresence | null>
+  signInRefused: (runtimeIds: string[]) => Promise<Set<string>>
 }
 
 const defaultDeps: LocalRuntimeCatalogDeps = {
   access: deviceAccessDeps,
   isMember: (userId, teamId) => isActiveTeamMember(userId, teamId),
   getPresence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
+  signInRefused: signInRefusedRuntimes,
 }
 
 /** Explicit instances never fall back to a provider's legacy default. */
@@ -151,19 +156,16 @@ export async function listOwnLocalRuntimes(
           registered.has(registryKey(agent)) ||
           agent.signedIn === true,
       )
+      const idOf = ({ provider, instanceId }: RegisteredAgent) =>
+        localRuntimeId({ userId: device.userId, deviceId: device.deviceId, provider, instanceId })
+      const refused = await deps.signInRefused(running.map(idOf))
 
       return Promise.all(
         running.map(async (agent): Promise<LocalRuntimeInstance> => {
           const { provider, instanceId, label } = agent
-          const id = localRuntimeId({
-            userId: device.userId,
-            deviceId: device.deviceId,
-            provider,
-            instanceId,
-          })
+          const id = idOf(agent)
           const reported = presence ? reportedLocalAgent(presence.status, agent) : undefined
-          const added =
-            instanceId && device.addedAgents?.find((entry) => entry.instanceId === instanceId)
+          const added = device.addedAgents?.find((entry) => entry.instanceId === registryKey(agent))
 
           return {
             id,
@@ -184,7 +186,12 @@ export async function listOwnLocalRuntimes(
               ...(added ? { addedBy: { userId: added.userId, at: added.at.toISOString() } } : {}),
               // Reachable right now; offline, the last report still says who is signed in.
               online: reported !== undefined,
-              ...localAgentSignIn(device, agent, reported ? reported.cli.loggedIn : agent.signedIn),
+              ...localAgentSignIn(
+                device,
+                agent,
+                reported ? reported.cli.loggedIn : agent.signedIn,
+                refused.has(id),
+              ),
               ...(reported?.cli.probeError ? { probeError: reported.cli.probeError } : {}),
               ...(reported?.cli.customProvider
                 ? { customProvider: reported.cli.customProvider }
@@ -194,6 +201,7 @@ export async function listOwnLocalRuntimes(
                 ? { probeError: absentReason(presence.status, agent) }
                 : {}),
               ...(reported?.accountKey ? { accountKey: reported.accountKey } : {}),
+              ...(reported?.cli.loggedIn && reported.cli.apiKey ? { apiKey: true as const } : {}),
               ...(reported?.usage !== undefined
                 ? {
                     usage: reported.usage,

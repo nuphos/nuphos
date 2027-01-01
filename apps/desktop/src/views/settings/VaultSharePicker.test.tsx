@@ -44,13 +44,14 @@ const devices = [
 ]
 
 /** Renders the picker with its ids held in state, as the item row does, and opens it. */
-async function open(chosen: string[], save?: (ids: string[]) => Promise<void>) {
+async function open(chosen: string[], save?: (ids: string[]) => Promise<void>, readOnly?: boolean) {
   const { createRoot } = await import('react-dom/client')
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
   const calls: string[][] = []
+  const replaced: true[] = []
 
   function Harness() {
     const [ids, setIds] = useState(chosen)
@@ -61,7 +62,10 @@ async function open(chosen: string[], save?: (ids: string[]) => Promise<void>) {
       chosen: ids,
       shared: chosen,
       variant: 'field',
-      onReplaceValue: () => {},
+      readOnly,
+      onReplaceValue: () => {
+        replaced.push(true)
+      },
       onChange: async (next: string[]) => {
         calls.push(next)
         await save?.(next)
@@ -81,7 +85,7 @@ async function open(chosen: string[], save?: (ids: string[]) => Promise<void>) {
     return found as unknown as HTMLElement
   }
 
-  return { body, box, calls, unmount: () => act(() => root.unmount()) }
+  return { body, box, calls, replaced, unmount: () => act(() => root.unmount()) }
 }
 
 test('ticking a computer saves the new ids, and a pending one cannot be picked', async () => {
@@ -126,5 +130,36 @@ test('a refused change is shown in the list, which stays open with the ids uncha
   await act(async () => box('Studio Mac').click())
   assert.match(body.textContent, /Could not update sharing: The item changed since it was read/)
   assert.equal(box('Studio Mac').getAttribute('aria-checked'), 'false')
+  await unmount()
+})
+
+test('a read-only list changes nothing, says why, and offers a new value instead', async () => {
+  const { body, box, calls, replaced, unmount } = await open(['studio'], undefined, true)
+
+  for (const name of ['This Mac', 'Studio Mac', 'New Mac']) {
+    assert.equal(box(name).getAttribute('aria-disabled'), 'true', name)
+    await act(async () => box(name).click())
+  }
+  assert.deepEqual(calls, [])
+  assert.equal(box('Studio Mac').getAttribute('aria-checked'), 'true')
+  assert.match(body.textContent, /This item isn’t shared with this computer/)
+  assert.doesNotMatch(body.textContent, /Only computer|Anyone who can use/)
+  const replace = [...body.querySelectorAll('button')].filter(
+    (b) => b.textContent === 'Replace value',
+  )
+
+  assert.equal(replace.length, 1)
+  await act(async () => replace[0]?.click())
+  assert.equal(replaced.length, 1)
+  await unmount()
+})
+
+test('only this computer is marked as this device', async () => {
+  const { box, unmount } = await open(['mac'])
+  const marked = ['This Mac', 'Studio Mac', 'New Mac'].filter((name) =>
+    box(name).closest('label')?.textContent?.includes('This device'),
+  )
+
+  assert.deepEqual(marked, ['This Mac'])
   await unmount()
 })

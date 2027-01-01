@@ -3,6 +3,7 @@ import { expect, spyOn, test } from 'bun:test'
 import { setLocalMemoryProtection } from '@/lib/claude-code-preview/computer-app-update'
 
 import { createLocalTunnelBus } from './bus'
+import { setLocalCustomAgent } from './custom-agent'
 import { attachRuntimeTunnel } from './holder'
 import {
   checkLocalCustomProvider,
@@ -269,6 +270,34 @@ test('reset surfaces the host refusal and an unanswered reset times out', async 
   await expect(
     resetLocalAgentInstance(target, { provider: 'codex' }, { deps: setup().deps, timeoutMs: 5 }),
   ).rejects.toMatchObject({ code: 'agent_instance_timeout' })
+})
+
+test('a Custom ACP reaches the host whole, and a refusal logs nothing of it', async () => {
+  const agent = {
+    command: '/opt/secret-agent',
+    args: ['--secret-arg'],
+    env: { KEY: 'secret-value' },
+  }
+  let refuse = false
+  const { deps, requests } = await answering(() =>
+    refuse ? { ok: false, error: 'This computer can’t run that program.' } : { ok: true },
+  )
+  const logs = (['log', 'info', 'warn', 'error'] as const).map((level) => spyOn(console, level))
+
+  try {
+    await setLocalCustomAgent(target, agent, { deps })
+    expect(requests).toEqual([{ method: 'setCustomAgent', agent }])
+    refuse = true
+    await expect(setLocalCustomAgent(target, agent, { deps })).rejects.toMatchObject({
+      code: 'agent_instance_failed',
+    })
+    const logged = JSON.stringify(logs.map((log) => log.mock.calls))
+
+    expect(logged).toContain('setCustomAgent')
+    expect(logged).not.toContain('secret')
+  } finally {
+    for (const log of logs) log.mockRestore()
+  }
 })
 
 test('a host that can reset agents says so in its status', () => {

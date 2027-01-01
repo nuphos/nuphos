@@ -2,9 +2,12 @@ import XCTest
 
 final class LoginUITests: XCTestCase {
     private func launch(fixtureName: String = "login-responses.json") -> XCUIApplication {
-        let fixture = URL(filePath: #filePath)
+        launch(fixture: URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "tests/fixtures/\(fixtureName)")
+            .appending(path: "tests/fixtures/\(fixtureName)"))
+    }
+
+    private func launch(fixture: URL) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-preview-login", "-preview-no-push"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
@@ -84,6 +87,55 @@ final class LoginUITests: XCTestCase {
         XCTAssertNotEqual(code.value as? String, "123456", "The spent code is offered again")
         XCTAssertFalse(app.buttons["login.submit"].isEnabled)
         capture("Code screen after a sign-in that could not finish")
+    }
+
+    /// The server refuses a second code within a minute: the code screen opens anyway, since the last
+    /// code still works there, and says that no new one was sent.
+    func testARefusedCodeRequestStillOpensTheCodeScreenAndSaysNoCodeWasSent() throws {
+        let source = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/login-responses.json")
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: source)) as? [String: Any])
+        responses["POST /auth/email/verify-code"] = ["status": 400, "body": ["error": [
+            "code": "otp_invalid", "message": "Incorrect or expired code",
+        ]]]
+        let fixture = FileManager.default.temporaryDirectory.appending(path: "refused-code-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: fixture) }
+        try JSONSerialization.data(withJSONObject: responses).write(to: fixture)
+
+        let app = launch(fixture: fixture)
+        let email = app.textFields["login.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        email.tap()
+        email.typeText("alex@example.com")
+        app.buttons["login.submit"].tap()
+        let code = app.textFields["login.code"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        let error = app.staticTexts["login.error"]
+        XCTAssertFalse(error.exists)
+        app.buttons["login.change-email"].tap()
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+
+        responses["POST /auth/email/request-code"] = ["status": 429, "body": ["error": [
+            "code": "otp_cooldown", "message": "Please wait before requesting another code",
+        ]]]
+        try JSONSerialization.data(withJSONObject: responses).write(to: fixture)
+        app.buttons["login.submit"].tap()
+        XCTAssertTrue(code.waitForExistence(timeout: 5), "A refused request leaves no way to enter the last code")
+        XCTAssertTrue(error.waitForExistence(timeout: 5), "The code screen does not say that no code was sent")
+        XCTAssertEqual(error.label, "No new code was sent. Enter the last one if you just got it, or try again later.")
+        capture("Code screen when no new code was sent")
+
+        code.tap()
+        code.typeText("123456")
+        let wrong = "Incorrect or expired code. Request a new code if needed."
+        let refused = expectation(for: NSPredicate(format: "label == %@", wrong), evaluatedWith: error)
+        wait(for: [refused], timeout: 10)
+        capture("Code screen after a wrong or expired code")
+
+        app.buttons["login.change-email"].tap()
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertFalse(error.exists, "The code screen's error follows back to the email screen")
     }
 
     /// A self-hosted server (the fixture's, without the stand-in) has no onboarding: no welcome and no

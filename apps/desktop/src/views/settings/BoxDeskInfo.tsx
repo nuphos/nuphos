@@ -60,6 +60,7 @@ export function DeskReadings({
 
 /** The machine's agents, or one short line about why there are none yet. Never empty slots. */
 export function DeskAgents({
+  teamId,
   device,
   agents,
   starting,
@@ -71,6 +72,7 @@ export function DeskAgents({
   onAdd,
   canAdd,
 }: {
+  teamId: string
   device: AgentDevice
   agents: RuntimeInstance[]
   /** Setting up or restarting: its runtimes are on their way. */
@@ -105,7 +107,14 @@ export function DeskAgents({
       )}
       {plus && (
         <li className="shrink-0">
-          <NewAgentMenu device={device} agents={agents} busy={busy} here={here} onAdd={onAdd} />
+          <NewAgentMenu
+            teamId={teamId}
+            device={device}
+            agents={agents}
+            busy={busy}
+            here={here}
+            onAdd={onAdd}
+          />
         </li>
       )}
     </ul>

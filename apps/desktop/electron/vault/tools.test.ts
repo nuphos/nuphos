@@ -154,6 +154,64 @@ test('a note is sealed for the Task that keeps it, and listed to its agent in wo
   )
 })
 
+test('a question card leaves with its words sealed as names, and its answer comes back in words', async () => {
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const { url } = meta!['dev.openab/mcpServers'][1]
+  const kept = {
+    label: 'Ask for the details',
+    category: 'credential',
+    secretName: 'CLINIC',
+    site: 'example.com',
+    providers: ['github'],
+  }
+
+  reached.length = 0
+  await call(url, 'request_user_decision', {
+    ...kept,
+    question: 'Which clinic?',
+    body: ` by ghp_${'x9Y2'.repeat(9)}\n`, // Made up.
+    options: ['North', ''],
+    questions: [{ question: 'When?', options: ['Now'], multiSelect: true }],
+    fields: [{ name: 'BIRTH', label: 'Date of birth' }],
+    unknown: 'words',
+  })
+  await call(url, 'update_user_decision', { requestId: 'q-1', question: 'Which one?' })
+  const [asked, updated] = reached.map(({ body }) => body.params.arguments) as any[]
+  const named = (value: string) => {
+    assert.match(value, /^sealed-for:name:e2e1\./)
+
+    return open(value.slice('sealed-for:name:'.length), 'name')
+  }
+  const { question, body, options, questions, fields, unknown, ...rest } = asked
+
+  assert.deepEqual(rest, kept)
+  assert.deepEqual(
+    [question, body, options[0], questions[0].question, questions[0].options[0], unknown].map(
+      named,
+    ),
+    ['Which clinic?', 'by [REDACTED:github-token]', 'North', 'When?', 'Now', 'words'],
+  )
+  assert.equal(options[1], '')
+  assert.equal(questions[0].multiSelect, true)
+  assert.deepEqual([fields[0].name, named(fields[0].label)], ['BIRTH', 'Date of birth'])
+  assert.deepEqual([updated.requestId, named(updated.question)], ['q-1', 'Which one?'])
+
+  const place = { teamId: TEAM, kind: 'message', recordId: 'task-1', field: 'text' } as const
+  const notice = `They answered “${question}”: ${sealField(KEY, 1, place, 'the "north" one')}`
+
+  answering = JSON.stringify({ id: 7, result: { structuredContent: { notice } } })
+  for (const name of ['update_user_decision', 'withdraw_user_decision', 'list_user_decisions']) {
+    const [, told] = await call(url, name, { requestId: 'q-1' })
+
+    assert.equal(
+      JSON.parse(told).result.structuredContent.notice,
+      'They answered “Which clinic?”: the "north" one',
+      name,
+    )
+  }
+  answering = '{"result":"done"}'
+})
+
 test('a provider key is redacted from messaging text and names before it is sealed', async () => {
   const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-2', parentId: 'parent-1' })
   const { url } = meta!['dev.openab/mcpServers'][1]

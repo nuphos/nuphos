@@ -257,6 +257,24 @@ async function signInCustom(home, baseUrl, model = 'qwen2.5:1.5b') {
   return { frames, calls }
 }
 
+test('a pasted endpoint URL is kept as the base URL Pi adds its own path to', async () => {
+  for (const [pasted, kept] of [
+    ['http://localhost:11434/v1/chat/completions', 'http://localhost:11434/v1'],
+    ['https://gateway.example/openai/v1/responses/', 'https://gateway.example/openai/v1'],
+    ['https://responses/v1', 'https://responses/v1'],
+  ]) {
+    const home = mkdtempSync(join(tmpdir(), 'pi-login-'))
+    try {
+      const { calls } = await signInCustom(home, pasted)
+      const file = join(home, '.pi', 'agent', 'models.json')
+      assert.equal(calls[0].models.providers[CUSTOM].baseUrl, kept)
+      assert.equal(readJson(file).providers[CUSTOM].baseUrl, kept)
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  }
+})
+
 test('Pi signs in to an OpenAI-compatible endpoint of the user’s own', async () => {
   const home = mkdtempSync(join(tmpdir(), 'pi-login-'))
   try {
@@ -625,6 +643,12 @@ test('a provider error shown in the conversation carries no part of a key', () =
     redactKeys('key AIzaSyA1234567890abc and Bearer xyz.123'),
     'key [redacted] and [redacted]',
   )
+  assert.equal(redactKeys('key AQ.Ab0123456789abcdef rejected'), 'key [redacted] rejected')
+  // Neither `_` nor a written line break hides where a key starts.
+  assert.equal(redactKeys('bad KEY_sk-proj-abcd1234'), 'bad KEY_[redacted]')
+  assert.equal(redactKeys(String.raw`bad:\nsk-proj-abcd1234`), String.raw`bad:\n[redacted]`)
+  assert.equal(redactKeys('x_Bearer xyz.123'), 'x_[redacted]')
+  assert.equal(redactKeys('key AQ.Ab****cdef rejected'), 'key [redacted] rejected')
   assert.equal(
     redactKeys('GET https://person:pass@x.test/v1?alt=sse&access_token=abc123&a=1 failed'),
     'GET https://[redacted]@x.test/v1?alt=sse&access_token=[redacted]&a=1 failed',

@@ -1,5 +1,5 @@
 import { isBot } from '@/lib/agent/db/read-state'
-import { appendMcpServerNotices } from '@/lib/mcp/declaration-budget'
+import { appendMcpServerNotices } from '@/lib/mcp/session-servers'
 
 import { previewSessionAccess } from './credentials-mcp'
 import { sessionMeta } from './openab-acp-session'
@@ -31,7 +31,6 @@ export async function sessionConfigRestoreContext(
       parentSessionId: conversation.parentSessionId,
       sessionHomeEpoch: conversation.sessionHomeEpoch,
       bot: isBot(conversation),
-      agentRuntime: provider,
     },
   )
   const systemPrompt = appendMcpServerNotices(

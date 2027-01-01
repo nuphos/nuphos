@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { mergeAgentRegistry, reportedAgents } from '@/lib/agent/devices/agent-registry'
 import { localRuntimeId, parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { localRuntimeStatusSchema } from '@/lib/agent/devices/local-runtime/protocol'
+import { unavailableReason } from '@/lib/agent/thread-runtime'
 import { real, useObservability } from '@/lib/test/doubles/observability'
 
 import { listOwnLocalRuntimes, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
@@ -21,6 +22,7 @@ const runtimeId = localRuntimeId(ref)
 
 let teams: Set<string>
 let presence: LocalRuntimePresence | null
+let refused: Set<string>
 
 function device(userId: string, deviceId: string, label: string): AgentDevice {
   return {
@@ -48,6 +50,7 @@ const deps: LocalRuntimeCatalogDeps = {
   },
   isMember: async (userId, teamId) => teams.has(`${userId}:${teamId}`),
   getPresence: async () => presence,
+  signInRefused: async () => refused,
 }
 
 function online(loggedIn: boolean | null = true, codex = false): LocalRuntimePresence {
@@ -83,6 +86,7 @@ function registered(...providers: string[]): LocalRuntimeCatalogDeps {
 beforeEach(() => {
   teams = new Set(['owner:t1', 'teammate:t1'])
   presence = online()
+  refused = new Set()
 })
 
 describe('local runtime catalog', () => {
@@ -96,6 +100,29 @@ describe('local runtime catalog', () => {
       local: { ownerUserId: 'owner', deviceId: 'mac-1', signedIn: true },
     })
     expect(await listOwnLocalRuntimes('t2', 'owner', deps)).toEqual([])
+  })
+
+  test('an agent whose sign-in was refused is marked, and stays usable', async () => {
+    refused = new Set([runtimeId])
+    const inventory = (loggedIn: boolean | null) => {
+      const { status, ...rest } = online(loggedIn)
+
+      return { ...rest, status: { agents: status?.agents ?? {}, agentInventory: [] } }
+    }
+    const listing = async () => (await listOwnLocalRuntimes('t1', 'owner', deps))[0]?.local
+
+    for (const reported of [true, null]) {
+      presence = inventory(reported)
+      expect(await listing()).toMatchObject({ signedIn: reported, signInRefused: true })
+      // A sub-task still starts there: its turn is what can clear the refusal.
+      const local = await listing()
+
+      expect(local && unavailableReason({ provider: 'claude-code', local })).toBeUndefined()
+    }
+
+    presence = inventory(false)
+    expect(await listing()).toMatchObject({ signedIn: false })
+    expect((await listing())?.signInRefused).toBeUndefined()
   })
 
   test('a computer that opens its desktop on request says so', async () => {
@@ -460,6 +487,21 @@ describe('local runtime catalog', () => {
     })
   })
 
+  test('says when a runtime signed in with an API key, and only while it is signed in', async () => {
+    const claude = async (loggedIn: boolean) => {
+      presence = {
+        ...online(),
+        status: { agents: { 'claude-code': { cli: { installed: true, loggedIn, apiKey: true } } } },
+      }
+      const rows = await listOwnLocalRuntimes('t1', 'owner', deps)
+
+      return rows.find((row) => row.provider === 'claude-code')?.local
+    }
+
+    expect(await claude(true)).toMatchObject({ apiKey: true })
+    expect(await claude(false)).not.toHaveProperty('apiKey')
+  })
+
   test('a signed-out CLI refuses turns with its own reason', async () => {
     presence = online(false)
 
@@ -690,7 +732,7 @@ describe('a computer that reports settings without a model list', () => {
           },
         },
       },
-    } as LocalRuntimePresence
+    }
   }
 
   test('its effort reaches the catalog, instead of being lost with the missing model id', async () => {
@@ -745,7 +787,7 @@ describe('a computer that reports settings without a model list', () => {
           },
         },
       },
-    } as LocalRuntimePresence
+    }
     const catalog = await localRuntimeModels(runtimeId, undefined, {
       getPresence: async () => presence,
     })
@@ -774,7 +816,7 @@ describe('a computer that reports settings without a model list', () => {
       ),
     )
 
-    presence = { conn: 'c1', seenAt: Date.now(), status } as LocalRuntimePresence
+    presence = { conn: 'c1', seenAt: Date.now(), status }
     const catalog = await localRuntimeModels(runtimeId, undefined, {
       getPresence: async () => presence,
     })

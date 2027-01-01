@@ -1,3 +1,4 @@
+import { DISK_FULL, NUPHOS_TOOLS_START_PREFIX } from './failure-words'
 import { adapterError, OpenAbRpcError } from './openab-acp-errors'
 
 export const RUNTIME_DISK_FULL_CODE = 'runtime_disk_full'
@@ -20,14 +21,11 @@ export type RuntimeFailure = {
   message: string
 }
 
-const DISK_FULL = /\bENOSPC\b|no space left on device/iu
 /** The runtime gateway's refusal of a prompt over its 1 MiB frame cap: resending it is refused again. */
 const PROMPT_TOO_LARGE = /^Frame too large: \d+ exceeds the \d+-byte limit for `session\/prompt`/u
 /** The shapes an adapter's -32603 takes on its way here when it carries no cause at all. */
 const BARE_INTERNAL_ERROR =
   /^(?:JSON-RPC error -32603: Internal error|(?:\*\*Internal Error\*\* \(code: -32603\)\n)?Internal error(?:\n\n_The agent did not return any error details\.[^\n]*_)?)$/u
-/** Prefix authored by the runtime's own MCP-bridge startup check (acp-shim.mjs). */
-const NUPHOS_TOOLS_START_PREFIX = 'The Nuphos tools could not start:'
 
 function nuphosToolsStartMessage(error: unknown): string | undefined {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {

@@ -141,7 +141,11 @@ export function RuntimeInstanceCard({
               {runtime?.runtimeVersion && <span> · v{runtime.runtimeVersion}</span>}
             </p>
             {instance.local?.addedBy && (
-              <AgentAddedBy teamId={teamId} addedBy={instance.local.addedBy} />
+              <AgentAddedBy
+                teamId={teamId}
+                addedBy={instance.local.addedBy}
+                custom={instance.provider === 'custom'}
+              />
             )}
             {instance.local?.signedInBy && (
               <AgentSignedInBy teamId={teamId} signedInBy={instance.local.signedInBy} />

@@ -248,6 +248,7 @@ fun HomeRoute(
         LaunchedEffect(pendingLink, token, user.id, membershipAuth.generation, membershipAuth.aiAllowed, agentStore.workspaceRevision, membershipsLoading) {
             if (membershipsLoading) return@LaunchedEffect
             val request = pendingLink ?: return@LaunchedEffect
+            val destination = request.destination as? ai.nuphos.android.session.ConversationLink ?: return@LaunchedEffect
             if (!membershipAuth.aiAllowed || membershipAuth.user?.id != user.id) return@LaunchedEffect
             val generation = membershipAuth.generation
             val workspaceRevision = agentStore.workspaceRevision
@@ -261,10 +262,10 @@ fun HomeRoute(
                 val resolved = ai.nuphos.android.session.ConversationLinkAccess(
                     memberships = { WorkspaceApi(token).memberships() },
                     teamId = { team: ai.nuphos.android.model.Team -> team.id },
-                    conversation = { destination ->
-                        NuphosApi.conversationDetail(token, destination.teamId, destination.conversationId, tail = 1, runtimeState = false)
+                    conversation = { link ->
+                        NuphosApi.conversationDetail(token, link.teamId, link.conversationId, tail = 1, runtimeState = false)
                     },
-                ).resolve(request.destination, ::current)
+                ).resolve(destination, ::current)
                 // Navigation and workspace mutations require the Android main thread.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
                     if (!current()) return@withContext
@@ -274,7 +275,7 @@ fun HomeRoute(
                     } else if (agentStore.acceptMemberships(resolved.first, resolved.second.id)) {
                         // Its detail decides the screen, so a chat never shows the Task screen first.
                         val route = if (resolved.third.isChannel) "channel" else "conversation"
-                        nav.navigate("$route/${android.net.Uri.encode(request.destination.conversationId)}") {
+                        nav.navigate("$route/${android.net.Uri.encode(destination.conversationId)}") {
                             popUpTo("home")
                             launchSingleTop = true
                         }
@@ -287,8 +288,8 @@ fun HomeRoute(
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
                     if (current()) {
                         if (e is NuphosApi.Failure.Unauthorized || (e is NuphosApi.Failure.Http && e.code in setOf(403, 404))) {
-                            val key = ai.nuphos.android.session.ComposerDrafts.Key(user.id, request.destination.teamId,
-                                ai.nuphos.android.session.ComposerDrafts.Destination.Chat(request.destination.conversationId))
+                            val key = ai.nuphos.android.session.ComposerDrafts.Key(user.id, destination.teamId,
+                                ai.nuphos.android.session.ComposerDrafts.Destination.Chat(destination.conversationId))
                             shareDrafts.drop(key)
                         }
                         if (!current()) return@withContext
@@ -307,6 +308,25 @@ fun HomeRoute(
                 if (openingLink == request) openingLink = null
             }
         }
+        // A Board link, as iOS `openPendingBoard`: its workspace, then the Board, whose own page says when it cannot be read.
+        var boardLinkFailed by remember(token, user.id) { mutableStateOf(false) }
+        LaunchedEffect(pendingLink, user.id, membershipAuth.user?.id, membershipAuth.aiAllowed, agentStore.teamsPhase, agentStore.teams) {
+            val request = pendingLink ?: return@LaunchedEffect
+            val board = request.destination as? ai.nuphos.android.session.BoardLink ?: return@LaunchedEffect
+            if (!membershipAuth.aiAllowed || membershipAuth.user?.id != user.id) return@LaunchedEffect
+            if (agentStore.teamsPhase in setOf(AgentStore.Phase.Idle, AgentStore.Phase.Loading)) return@LaunchedEffect
+            val team = agentStore.teams.firstOrNull { it.id == board.teamId }
+            if (team == null) boardLinkFailed = true
+            else {
+                boardLinkFailed = false
+                agentStore.select(team)
+                nav.openBoard(board.boardId)
+            }
+            links.complete(request)
+        }
+        if (boardLinkFailed) NuphosAlertDialog(onDismissRequest = { boardLinkFailed = false },
+            title = { Text(stringResource(R.string.boards_board_failed)) },
+            confirmButton = { NuphosDialogButton(onClick = { boardLinkFailed = false }) { Text(stringResource(R.string.shell_ok)) } })
         linkError?.let { message ->
             NuphosAlertDialog(onDismissRequest = { linkError = null }, title = { Text(stringResource(R.string.shell_link_error_title)) },
                 text = { Text(message) }, confirmButton = { NuphosDialogButton(onClick = { linkError = null }) { Text(stringResource(R.string.shell_ok)) } })
@@ -492,6 +512,8 @@ internal fun HomeScreen(
             page = (if (store.channel(openedId) != null) HomePage.Chats else HomePage.Agent).route
         }
     }
+    // A Board opened from a link brings its tab under it, so Back lands on the Boards list.
+    LaunchedEffect(selectedBoardId) { if (selectedBoardId != null) page = HomePage.Boards.route }
     val context = LocalContext.current
     var showProfile by remember { mutableStateOf(TwoFactorResume.pending(context)) }
     var showSetup by remember { mutableStateOf(false) }
@@ -499,6 +521,8 @@ internal fun HomeScreen(
     // Create team, as iOS's sheet of that name.
     val auth = LocalAuthSession.current
     var showRuntimes by rememberSaveable(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
+    /** The computer whose screen a link asked for, until Computers & runtimes opens it. */
+    var linkedDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNewBot by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewTask by rememberSaveable(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showCreateMenu by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -571,6 +595,7 @@ internal fun HomeScreen(
 
     // The workspace's open questions, polled while in the foreground as Desktop's badge is.
     val inbox = remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.openQuestions() }
+    val mentions = remember(store, store.selectedTeam?.id, store.workspaceRevision, AiAccess.revision) { store.channelMentions() }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // An invitation can arrive while the app is open, so Home looks again each time it is shown.
     LaunchedEffect(invitations, lifecycle) {
@@ -581,6 +606,15 @@ internal fun HomeScreen(
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             while (true) {
                 inbox.refresh()
+                delay(15_000)
+            }
+        }
+    }
+    LaunchedEffect(mentions, lifecycle) {
+        if (mentions == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                mentions.refresh()
                 delay(15_000)
             }
         }
@@ -613,7 +647,7 @@ internal fun HomeScreen(
     val unreadTasks = remember(store.conversations, store.bots, store.selectedTeam?.id, selectedSessionId) {
         store.unreadTaskCount(readingSessionId = selectedSessionId)
     }
-    val inboxCount = inbox?.waiting?.size ?: 0
+    val inboxCount = (inbox?.waiting?.size ?: 0) + (mentions?.list?.size ?: 0)
     val profileLabel = stringResource(R.string.home_toolbar_account)
     val whatsNew = (context.applicationContext as ai.nuphos.android.NuphosApplication).whatsNew
     val offersWhatsNew = ai.nuphos.android.data.BackendOrigin.isCloud(auth.serverOrigin)
@@ -700,7 +734,7 @@ internal fun HomeScreen(
                             }
                         }
                         HomeActionItem(
-                            onClick = { toolbarFocus.clearFocus(); showRuntimes = true },
+                            onClick = { toolbarFocus.clearFocus(); linkedDeviceId = null; showRuntimes = true },
                             contentDescription = stringResource(R.string.home_toolbar_runtimes),
                             tag = "home-runtimes",
                         ) {
@@ -768,13 +802,11 @@ internal fun HomeScreen(
                             val team = store.selectedTeam?.id
                             ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
                                 AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
-                            })
+                            }, mentions = mentions?.list.orEmpty(), viewerName = auth.user?.let { it.name.ifBlank { it.email } },
+                                mentionsTried = mentions?.tried != false)
                         }
                         HomePage.Boards -> TeamBoardsPage(boards, canEdit = store.selectedTeam?.canEdit == true, wide = wide,
-                            selectedId = selectedBoardId, detailEmpty = detailEmpty) { id ->
-                            // Beside the list, another Board takes the open one's place.
-                            nav.navigate("board/${android.net.Uri.encode(id)}") { popUpTo("home"); launchSingleTop = true }
-                        }
+                            selectedId = selectedBoardId, detailEmpty = detailEmpty, onOpen = nav::openBoard)
                     }
                 } }
             }
@@ -826,6 +858,22 @@ internal fun HomeScreen(
         nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav, voiceRequest = sheetVoice) { showNewTask = false; sheetVoice = 0 }
+    // Waits for the memberships, switches to the link's workspace, then opens its computers.
+    val linkContext = LocalContext.current
+    val computersLinks = (linkContext.applicationContext as ai.nuphos.android.NuphosApplication).computersLink
+    val computersLink by computersLinks.collectAsState()
+    LaunchedEffect(computersLink, store.teamsPhase, store.selectedTeam?.id) {
+        val link = computersLink ?: return@LaunchedEffect
+        if (store.teamsPhase != AgentStore.Phase.Loaded || !auth.aiAllowed) return@LaunchedEffect
+        val team = store.teams.firstOrNull { it.id == link.teamId }
+        if (team != null && store.selectedTeam?.id != team.id) return@LaunchedEffect store.select(team)
+        computersLinks.value = null
+        if (team == null) return@LaunchedEffect android.widget.Toast.makeText(linkContext, ai.nuphos.android.model.Words(ai.nuphos.android.R.string.chat_link_unopenable), android.widget.Toast.LENGTH_SHORT).show()
+        // Computers & runtimes opens from Home, so the link leaves whatever is over Home.
+        nav.popBackStack("home", false)
+        linkedDeviceId = link.deviceId
+        showRuntimes = true
+    }
     if (showRuntimes) {
         var addingComputer by remember { mutableStateOf(false) }
         // iOS's plain `.sheet` on the canvas: no grabber, starting right under the status bar.
@@ -847,7 +895,8 @@ internal fun HomeScreen(
                     }
                 },
             )
-            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false)
+            ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false }, showConnectRow = false,
+                linkedDeviceId = linkedDeviceId, onLinkedDeviceOpened = { linkedDeviceId = null })
         }
     }
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }
@@ -899,6 +948,10 @@ internal object HomeChromeMetrics {
 
 /** Its argument is not "id", which names the open conversation to the lists. */
 private const val BOARD_ROUTE = "board/{boardId}"
+
+/** Another Board takes the open one's place, and a chat a link was tapped in closes. */
+private fun NavHostController.openBoard(id: String) =
+    navigate("board/${android.net.Uri.encode(id)}") { popUpTo("home"); launchSingleTop = true }
 
 private val HOME_TABS = listOf(HomePage.Chats, HomePage.Agent, HomePage.Inbox, HomePage.Boards)
 

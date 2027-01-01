@@ -9,6 +9,7 @@ import { persistedMessageToUiMessage } from '@/routes/mcp/transcript'
 import { channelIdOf, remindUnanswered, withChannelPosts } from './channel-wake'
 import { agentMessages, getConversationBySessionId } from './db'
 import { systemSender } from './message-metadata'
+import { usageTriesSpent, waitsForUsage } from './pending-message-types'
 import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pending-messages'
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
@@ -20,7 +21,8 @@ import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
 import { isHumanWake, turnRunner } from './turn-runner'
 import { lostTurn, remindAfterLoss } from './lost-turn'
-import { keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
+import { keepingUnsaid, keepUndelivered, keptForArchived, settleLostTurn } from './undelivered-send'
+import { keepUnrunAsks } from './unsaid-messages'
 import { failureLine, keepAnswersThatWait } from './waiting-answers'
 
 import type { ConversationTurn, DeliveredTo, TurnArgs } from './conversation-turn-types'
@@ -35,10 +37,9 @@ export async function executeConversationTurn(...args: TurnArgs): Promise<void> 
 }
 
 /**
- * Hands the message to the target: 'started' when it took the run (`run` settles
- * with the turn's finish reason), 'queued' when it waits behind the turns ahead
- * of it. Waiting messages run together in one turn, whoever sent them; an app
- * send still runs alone.
+ * Hands the message to the target: 'started' when it took the run (`run` settles with the
+ * turn's finish reason), 'queued' when it waits behind the turns ahead of it. Waiting
+ * messages run together in one turn, whoever sent them; an app send still runs alone.
  */
 export async function startConversationTurn(
   ...[data, target, renderedText, source, metadata]: TurnArgs
@@ -161,26 +162,25 @@ export async function runTurn(
         ...(!fresh.some(isHumanWake) ? { internalWoken: true } : {}),
         clientResendsRefusal: true,
         onPromptLost: (prompt) => lost.push(prompt),
-        // An answer keeps its own wait, with its question (#3055).
-        ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
+        ...(waitsForUsage(fresh) ? { waitsOutUsage: true } : {}),
         ...(data.trigger ? { trigger: data.trigger } : {}),
       })
       .catch(async (error: unknown) => {
         // Requeue transient refusals after a delay. Another replica handles draining.
         const offline = reconnecting(error, head)
         const draining = error instanceof AppError && error.code === 'server_draining'
-        const limited = outOfUsageUntilReset(error) && !fresh.some((message) => message.answers)
-        // Only an unbroken run of offline tries counts; out of usage waits for its reset.
+        const limited = waitsForUsage(fresh) && outOfUsageUntilReset(error)
+        // Only an unbroken run of offline or unchecked tries counts; out of usage waits for its reset.
         const offlineSince = offline ? (head.offlineSince ?? new Date().toISOString()) : undefined
         const usage = limited && { until: await usageResetsAtOf(target).catch(() => undefined) }
         const [first, ...rest] = (await unmarkRead?.(fresh)) ?? fresh
 
         if (!offline && !draining && !limited && !refusedForNow(error)) throw error
-        taken = []
         await requeueTurnQueue(data.userId, data.targetSessionId, rest, first, {
           usage,
           offlineSince,
-        })
+        }).catch(keepingUnsaid(data, fresh))
+        taken = []
         // A channel it is asked again in says why, once per post, however often it retries.
         if (limited)
           for (const id of new Set(rest.concat(first ?? []).flatMap((m) => channelIdOf(m) ?? [])))
@@ -206,6 +206,7 @@ export async function runTurn(
       `${undeliveredLead(source, started, error)}: ${failureLine(error)}`,
       error,
     )
+    await keepUnrunAsks(data, taken, failureLine(error))
     throw error
   }
 }
@@ -233,11 +234,10 @@ async function reportIfRestarted(
 }
 
 /**
- * The one rule for an accepted message: it runs as a turn of its target, or its
- * sender is told, once, that it did not. A thread message is answered in its
- * sender's thread; a person's send stays in the conversation, with the reason;
- * a channel's wake notice is a line in that channel; a Trigger's fire is
- * recorded on the Trigger, which has no sender to tell.
+ * The one rule for an accepted message: it runs as a turn of its target, or its sender is
+ * told, once, that it did not. A thread message is answered in its sender's thread; a
+ * person's send stays in the conversation, with the reason; a channel's wake notice is a
+ * line in that channel; a Trigger's fire is recorded on the Trigger, with no sender to tell.
  */
 export async function reportUndelivered(
   data: Omit<DeliveredTo, 'teamId'> & { teamId?: string },
@@ -249,7 +249,7 @@ export async function reportUndelivered(
   for (const message of messages) {
     const senderId = message.metadata?.sourceSessionId
 
-    await keepUndelivered(data, message, reason, error)
+    await keepUndelivered(data, message, reason, error, messages.some(usageTriesSpent))
     // Only an agent's message is answered. The answer is Nuphos's own notice,
     // never an agent's, so it is never reported back: threads cannot ping-pong.
     if (message.source !== 'agent.thread' || !senderId) continue
@@ -272,7 +272,7 @@ export async function reportUndelivered(
       )
         continue
       const excerpt = sealedFor(data.targetSessionId, cutUnsealed(message.renderedText, 200))
-      const notice = `Your message to thread ${data.targetSessionId} ${reason} It began: "${excerpt}". Check that thread before resending anything, since work may be partly done. If its agent is unavailable, move it to a running agent (update_task runtimeId) first.`
+      const notice = `Your message to thread ${data.targetSessionId} ${sealedFor(data.targetSessionId, reason)} It began: "${excerpt}". Check that thread before resending anything, since work may be partly done. If its agent is unavailable, move it to a running agent (update_task runtimeId) first.`
       // Not awaited: this turn still holds its own target, and the sender may be busy.
       const { run } = await startConversationTurn(
         {
