@@ -1,4 +1,4 @@
-import { forgetKeys } from '../vault/conversation'
+import { forgetKeys } from '../vault/held-keys'
 import * as team from '../vault/team'
 import * as changes from '../vault/team-changes'
 import * as vault from '../vault/vault'
