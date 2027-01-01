@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { snap } from './helpers'
+import { mergeDiagram } from './mergeDiagram'
 
 import type { Snapshot } from './helpers'
 import type { Diagram } from '../schema'
@@ -18,6 +19,15 @@ export function useHistory(
     setPast((p) => [...p, snap(diagramRef.current)].slice(-50))
     setFuture([])
   }, [diagramRef])
+
+  // Someone else's change took the diagram from `from` to `to`. Every step gets
+  // it too, so undo and redo take back only what was done here.
+  const rebase = useCallback((from: Diagram, to: Diagram) => {
+    const onto = (s: Snapshot) => snap(mergeDiagram(from, { ...from, ...s }, to))
+
+    setPast((p) => p.map(onto))
+    setFuture((f) => f.map(onto))
+  }, [])
 
   // The history outlives a downgrade to Viewer, and ⌘Z still reaches these two.
   const undo = useCallback(() => {
@@ -68,5 +78,5 @@ export function useHistory(
     return () => window.removeEventListener('keydown', onKey)
   }, [undo, redo])
 
-  return { past, future, setPast, setFuture, record, undo, redo }
+  return { past, future, record, rebase, undo, redo }
 }
