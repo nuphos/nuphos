@@ -10,8 +10,15 @@ struct TeamBoardSummary: Codable, Identifiable, Equatable, Hashable, Sendable {
     let pinnedAt: String?
     let createdAt: String?
     let updatedAt: String?
+    /// `view` or `edit`, as the backend says for this member; unset from one without per-Board permissions.
+    let access: String?
 
     var isPinned: Bool { pinnedAt != nil }
+
+    /// The Board's own answer; the team role only where the backend gives none.
+    static func canEdit(access: String?, teamWriter: Bool) -> Bool {
+        access.map { $0 == "edit" } ?? teamWriter
+    }
 
     var pinnedDate: Date? {
         pinnedAt.flatMap(NuphosAPI.parseDate)
@@ -25,7 +32,8 @@ struct TeamBoardSummary: Codable, Identifiable, Equatable, Hashable, Sendable {
         position: Double? = nil,
         pinnedAt: String? = nil,
         createdAt: String? = nil,
-        updatedAt: String? = nil
+        updatedAt: String? = nil,
+        access: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -35,6 +43,7 @@ struct TeamBoardSummary: Codable, Identifiable, Equatable, Hashable, Sendable {
         self.pinnedAt = pinnedAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.access = access
     }
 }
 
@@ -49,11 +58,13 @@ struct TeamBoard: Codable, Identifiable, Equatable, Sendable {
     let createdAt: String?
     let updatedAt: String?
     let html: String
+    var access: String?
 
     var summary: TeamBoardSummary {
         TeamBoardSummary(
             id: id, title: title, botId: botId, folderId: folderId,
-            position: position, pinnedAt: pinnedAt, createdAt: createdAt, updatedAt: updatedAt
+            position: position, pinnedAt: pinnedAt, createdAt: createdAt, updatedAt: updatedAt,
+            access: access
         )
     }
 }

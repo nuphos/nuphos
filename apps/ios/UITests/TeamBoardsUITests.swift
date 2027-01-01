@@ -64,6 +64,41 @@ final class TeamBoardsUITests: XCTestCase {
                       "Board content missing after reload")
     }
 
+    /// The Board's own `access` decides, not the team role (#8023).
+    func testAdministratorCannotEditABoardSharedAsCanView() throws {
+        continueAfterFailure = false
+        let app = try launch(boards: Self.sharedBoards, folders: [], style: "Light")
+
+        let row = app.buttons["boards.row.\(Self.boardReleaseId)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "Board row missing")
+        row.swipeLeft()
+        XCTAssertFalse(app.buttons["Pin"].firstMatch.waitForExistence(timeout: 5), "A view-only Board offers Pin")
+        // No runners are answered in the fixture, so asking to start them would raise the alert.
+        // A row with no actions may already have taken the swipe as a tap.
+        let reload = app.buttons["boards.reload"].firstMatch
+        if !reload.waitForExistence(timeout: 3) { row.tap() }
+        XCTAssertTrue(reload.waitForExistence(timeout: 10), "Reload button missing")
+        reload.tap()
+        XCTAssertFalse(app.alerts["Refresh failed"].waitForExistence(timeout: 5), "A view-only Board's runners were started")
+        shot("access-view-board")
+    }
+
+    func testViewerCanEditABoardTheyHoldAndLegacyBoardsFollowTheRole() throws {
+        continueAfterFailure = false
+        let app = try launch(boards: Self.sharedBoards, folders: [], style: "Light", role: "VIEWER")
+
+        let held = app.buttons["boards.row.\(Self.boardSprintId)"].firstMatch
+        XCTAssertTrue(held.waitForExistence(timeout: 15), "Board row missing")
+        held.swipeLeft()
+        let pin = app.buttons["Pin"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 10), "A Board with edit access offers no Pin")
+        shot("access-edit-swipe")
+        held.swipeRight()
+        XCTAssertTrue(pin.waitForNonExistence(timeout: 5), "The row's actions did not close")
+        app.buttons["boards.row.\(Self.boardOverviewId)"].firstMatch.swipeLeft()
+        XCTAssertFalse(pin.waitForExistence(timeout: 5), "A Viewer can pin a legacy Board")
+    }
+
     func testEmptyBoardsState() throws {
         continueAfterFailure = false
         let style = ProcessInfo.processInfo.environment["NUPHOS_UI_STYLE"] ?? "Light"
@@ -232,7 +267,7 @@ final class TeamBoardsUITests: XCTestCase {
     }
 
     private func launch(boards: [[String: Any]], folders: [[String: Any]], style: String,
-                        extra: [String] = ["-page", "boards"]) throws -> XCUIApplication {
+                        extra: [String] = ["-page", "boards"], role: String = "ADMINISTRATOR") throws -> XCUIApplication {
         let baseFixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/channel-responses.json")
@@ -240,7 +275,7 @@ final class TeamBoardsUITests: XCTestCase {
 
         // Replace team name with fictional Acme Demo for clean screenshots.
         responses["GET /teams"] = ["status": 200, "body": ["teams": [[
-            "id": Self.teamId, "name": "Acme Demo", "isOwner": true, "role": "ADMINISTRATOR",
+            "id": Self.teamId, "name": "Acme Demo", "isOwner": role == "ADMINISTRATOR", "role": role,
         ]]]]
         responses["GET /teams/\(Self.teamId)/boards"] = ["status": 200, "body": ["boards": boards]]
         responses["GET /teams/\(Self.teamId)/board-folders"] = ["status": 200, "body": ["folders": folders]]
@@ -328,6 +363,12 @@ final class TeamBoardsUITests: XCTestCase {
             "folderId": NSNull(), "position": 3072, "pinnedAt": NSNull(),
             "createdAt": "2026-12-08T10:00:00Z", "updatedAt": "2026-12-16T07:00:00Z",
         ],
+    ]
+
+    private static let sharedBoards: [[String: Any]] = [
+        ["id": boardReleaseId, "title": "Hiring Plan (can view)", "position": 1024, "access": "view"],
+        ["id": boardSprintId, "title": "My Private Notes (can edit)", "position": 2048, "access": "edit"],
+        ["id": boardOverviewId, "title": "Weekly Metrics (legacy)", "position": 3072],
     ]
 
     private static let sampleBoardHTML = """

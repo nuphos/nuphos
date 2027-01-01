@@ -127,6 +127,11 @@ struct TeamBoardDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var canEditBoard: Bool {
+        let access = board?.access ?? store.boards.first(where: { $0.id == boardId })?.access
+        return TeamBoardSummary.canEdit(access: access, teamWriter: canEdit)
+    }
+
     private var runners: TeamBoardRunners {
         TeamBoardRunners(token: store.token, teamId: store.teamId, boardId: boardId)
     }
@@ -135,12 +140,12 @@ struct TeamBoardDetailView: View {
     private func refreshData() async {
         starting = true
         defer { starting = false }
-        if canEdit {
+        if canEditBoard {
             do { try await runners.startAll() }
             catch { refreshFailed = true }
         }
         await reload(forceWebReload: true)
-        if canEdit {
+        if canEditBoard {
             following = true
             follows += 1
         }
