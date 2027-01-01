@@ -1081,19 +1081,23 @@ impl SessionPool {
         let conn = handle.try_lock().ok()?;
         let sid = conn.acp_session_id.clone()?;
         // Without session/load the replacement would start a new conversation.
+        let env_stale = env_changed(conn.stable_env.as_ref(), session_meta);
         if !conn.supports_load_session
-            || !(mcp_declaration_changed(&conn.mcp_servers, declared)
-                || env_changed(conn.stable_env.as_ref(), session_meta))
+            || !(mcp_declaration_changed(&conn.mcp_servers, declared) || env_stale)
         {
             return None;
         }
         drop(conn);
         let activity = state.activity.get(thread_id).map(Arc::as_ref);
+        // The relay grace only guesses at a live agent turn. A changed env does not wait it
+        // out once the agent itself reports idle.
+        let idle_env_stale = env_stale && activity.is_some_and(|a| a.execution.is_idle());
         if candidate_in_flight(activity)
-            || candidate_relaying(
-                activity,
-                std::time::Duration::from_secs(AGENT_RELAY_GRACE_SECS),
-            )
+            || (!idle_env_stale
+                && candidate_relaying(
+                    activity,
+                    std::time::Duration::from_secs(AGENT_RELAY_GRACE_SECS),
+                ))
             || candidate_awaiting_permission(
                 activity,
                 std::time::Duration::from_secs(self.hung_threshold_secs),
@@ -2768,6 +2772,70 @@ read -r line
 
         assert_eq!(token.as_deref(), Some("token-xyz"));
         assert_eq!(counting.minted.lock().unwrap().as_slice(), ["acp_x"]);
+    }
+
+    /// A prompt that carries a new setting gets an agent started with it, unless a turn is live.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_changed_env_is_applied_once_the_agent_reports_idle() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = r#"
+echo start >> starts
+while read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"initialize"'*) result='{"agentCapabilities":{"loadSession":true}}' ;;
+    *) result='{"sessionId":"saved"}' ;;
+  esac
+  printf '{"jsonrpc":"2.0","id":%s,"result":%s}\n' "$id" "$result"
+done
+"#;
+        let pool = super::SessionPool::new(
+            crate::config::AgentConfig {
+                command: "/bin/sh".into(),
+                args: vec!["-c".into(), script.into()],
+                working_dir: dir.path().display().to_string(),
+                ..Default::default()
+            },
+            1,
+            60,
+            HashMap::new(),
+        );
+        let key = "acp:changed-setting";
+        let meta = |value: &str| {
+            serde_json::json!({"claudeCode": {"options": {"env": {"SETTING": value}}}})
+        };
+        let starts = || {
+            std::fs::read_to_string(dir.path().join("starts"))
+                .unwrap()
+                .lines()
+                .count()
+        };
+        pool.get_or_create(key, None, &[], Some(&meta("1")))
+            .await
+            .unwrap();
+        let activity = pool.state.read().await.activity[key].clone();
+        // The agent's last turn of its own streamed moments ago.
+        activity.mark_agent_relay();
+
+        activity.execution.set("active");
+        pool.get_or_create(key, None, &[], Some(&meta("2")))
+            .await
+            .unwrap();
+        assert_eq!(starts(), 1, "a live turn keeps its agent");
+
+        activity.execution.set("idle");
+        activity.begin_agent_permission_wait();
+        pool.get_or_create(key, None, &[], Some(&meta("2")))
+            .await
+            .unwrap();
+        assert_eq!(starts(), 1, "a pending decision keeps its agent");
+
+        activity.end_agent_permission_wait();
+        pool.get_or_create(key, None, &[], Some(&meta("2")))
+            .await
+            .unwrap();
+        assert_eq!(starts(), 2);
     }
 
     #[test]

@@ -134,6 +134,11 @@ impl SessionState {
             }
         });
     }
+    /// The agent reports no turn running.
+    pub(super) fn is_idle(&self) -> bool {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())["state"] == "idle"
+    }
+
     /// Pressure eviction requires positive evidence that all work has finished.
     pub(super) fn idle_for_reclaim(&self) -> bool {
         let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
