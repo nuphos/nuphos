@@ -6,6 +6,7 @@
 import { db } from '@/lib/db'
 import { getNuphosUserForCredential } from '@/lib/identity'
 
+import { normalizeTeamIds } from './team-ids'
 import { generateOpaqueToken, hashToken } from './tokens'
 
 import type { Collection } from 'mongodb'
@@ -54,6 +55,7 @@ export type McpAuthCode = {
   redirectUri: string
   codeChallenge: string
   scope: string
+  teamIds?: string[]
   resource: string
   approvedAt?: Date
   expiresAt: Date
@@ -72,10 +74,12 @@ export async function issueAuthCode(params: {
   redirectUri: string
   codeChallenge: string
   scope: string
+  teamIds?: string[]
   resource: string
   approvedAt: Date
 }): Promise<string> {
   const code = generateOpaqueToken()
+  const teamIds = normalizeTeamIds(params.teamIds)
 
   await mcpAuthCodes().insertOne({
     _id: hashToken(code),
@@ -84,6 +88,7 @@ export async function issueAuthCode(params: {
     redirectUri: params.redirectUri,
     codeChallenge: params.codeChallenge,
     scope: params.scope,
+    ...(teamIds.length ? { teamIds } : {}),
     resource: params.resource,
     approvedAt: params.approvedAt,
     expiresAt: new Date(Date.now() + AUTH_CODE_TTL_MS),
@@ -138,6 +143,7 @@ export type McpRefreshToken = {
   /** The connection's grant (connections.ts); absent on tokens from before it was recorded. */
   grantId?: string
   scope: string
+  teamIds?: string[]
   resource: string
   approvedAt?: Date
   expiresAt: Date
@@ -153,10 +159,12 @@ export async function issueRefreshToken(params: {
   userId: string
   grantId: string
   scope: string
+  teamIds?: string[]
   resource: string
   approvedAt: Date
 }): Promise<string> {
   const token = generateOpaqueToken()
+  const teamIds = normalizeTeamIds(params.teamIds)
 
   await mcpRefreshTokens().insertOne({
     _id: hashToken(token),
@@ -164,6 +172,7 @@ export async function issueRefreshToken(params: {
     userId: params.userId,
     grantId: params.grantId,
     scope: params.scope,
+    ...(teamIds.length ? { teamIds } : {}),
     resource: params.resource,
     approvedAt: params.approvedAt,
     expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
@@ -180,6 +189,11 @@ export async function consumeRefreshToken(token: string): Promise<McpRefreshToke
   if (record.expiresAt.getTime() < Date.now()) return null
 
   return record
+}
+
+/** The stored refresh token for opaque `token`, even when expired. */
+export async function findRefreshToken(token: string): Promise<McpRefreshToken | null> {
+  return mcpRefreshTokens().findOne({ _id: hashToken(token) })
 }
 
 export function refreshTokenIssuedAt(record: McpRefreshToken): Date {

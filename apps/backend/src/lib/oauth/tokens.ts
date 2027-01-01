@@ -9,7 +9,8 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 
 import { config } from '@/config'
 
-import { MCP_SCOPE } from './metadata'
+import { MCP_SCOPE, normalizeScope, scopesOf } from './metadata'
+import { normalizeTeamIds } from './team-ids'
 
 function jwtSecret(): string {
   const secret = config.auth.jwtSecret
@@ -125,6 +126,8 @@ export type McpAccessClaims = {
   client_id: string
   /** The connection's grant (connections.ts); absent on tokens from before it was recorded. */
   grant?: string
+  /** Teams this grant is limited to; absent means every team the person belongs to. */
+  team_ids?: string[]
   iat: number
   auth_time?: number // when the grant was approved
   exp: number
@@ -138,10 +141,12 @@ export function signAccessToken(params: {
   resource: string
   issuer: string
   scope?: string
+  teamIds?: readonly string[]
   approvedAt: Date
   ttlSec: number
 }): string {
   const now = Math.floor(Date.now() / 1000)
+  const teamIds = normalizeTeamIds(params.teamIds)
   const claims: McpAccessClaims = {
     iss: params.issuer,
     sub: params.userId,
@@ -149,6 +154,7 @@ export function signAccessToken(params: {
     scope: params.scope ?? MCP_SCOPE,
     client_id: params.clientId,
     grant: params.grantId,
+    ...(teamIds.length ? { team_ids: teamIds } : {}),
     iat: now,
     auth_time: Math.floor(params.approvedAt.getTime() / 1000),
     exp: now + params.ttlSec,
@@ -206,7 +212,17 @@ export function verifyAccessToken(
   if (claims.from !== 'mcp') return null
   if (claims.iss !== issuer) return null
   if (claims.aud !== resource) return null
-  if (!(claims.scope ?? '').split(' ').includes(MCP_SCOPE)) return null
+  if (!normalizeScope(claims.scope) || !scopesOf(claims.scope)) return null
+  const rawTeams = claims.team_ids
+
+  if (rawTeams !== undefined) {
+    if (!Array.isArray(rawTeams) || !rawTeams.every((id) => typeof id === 'string' && id)) {
+      return null
+    }
+    claims.team_ids = normalizeTeamIds(rawTeams)
+  } else {
+    delete claims.team_ids
+  }
   if (typeof claims.exp !== 'number' || claims.exp < Math.floor(Date.now() / 1000)) return null
   if (!claims.sub) return null
 

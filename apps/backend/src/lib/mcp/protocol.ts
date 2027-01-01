@@ -115,6 +115,20 @@ const DEFAULT_SURFACE: McpSurface = {
   toolDefinitions: TOOL_DEFINITIONS,
 }
 
+/** The default surface restricted to the tools a caller's context exposes. */
+export function surfaceForTools(tools: Record<string, ToolHandler>): McpSurface {
+  const names = new Set(Object.keys(tools))
+
+  return {
+    ...DEFAULT_SURFACE,
+    toolDefinitions: DEFAULT_SURFACE.toolDefinitions.filter((definition) => {
+      const name = (definition as { name?: unknown }).name
+
+      return typeof name === 'string' && names.has(name)
+    }),
+  }
+}
+
 export async function handleMcpMessage(
   message: JsonRpcMessage,
   tools: Record<string, ToolHandler>,

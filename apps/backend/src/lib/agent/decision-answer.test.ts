@@ -413,6 +413,35 @@ test('an answered question, or one that lost the race, is refused and wakes no o
   expect(turns).toEqual([])
 })
 
+test('expectedVersion mismatch refuses decision_changed and leaves the question open', async () => {
+  await expect(
+    answerDecision({
+      conversation: ask(),
+      requestId: 'q1',
+      answer: { choices: ['us-east'] },
+      actor,
+      teamId: 't1',
+      expectedVersion: 'stale',
+    }),
+  ).rejects.toMatchObject({ status: 409, code: 'decision_changed' })
+  expect(turns).toEqual([])
+  expect(channelRecords).toEqual([])
+})
+
+test('a closed question is no longer open even with a stale expectedVersion', async () => {
+  await expect(
+    answerDecision({
+      conversation: ask({ status: 'answered' }),
+      requestId: 'q1',
+      answer: { choices: ['us-east'] },
+      actor,
+      teamId: 't1',
+      expectedVersion: 'stale',
+    }),
+  ).rejects.toMatchObject({ status: 409, code: 'decision_already_answered' })
+  expect(turns).toEqual([])
+})
+
 test('a dismissal closes the question and wakes the asking agent to carry on without it', async () => {
   await dismissDecision({ conversation: ask(), requestId: 'q1', actor: teammate, teamId: 't1' })
 

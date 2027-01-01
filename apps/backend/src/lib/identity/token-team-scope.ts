@@ -6,10 +6,12 @@ import { AsyncLocalStorage } from 'node:async_hooks'
  * conversation access) rather than in every route, so those consult this
  * instead of each route learning about agent tokens.
  */
-const scope = new AsyncLocalStorage<{ teamId: string }>()
+const scope = new AsyncLocalStorage<{ teamIds: readonly string[] }>()
 
-export function runInTokenTeamScope<T>(teamId: string, fn: () => T): T {
-  return scope.run({ teamId }, fn)
+export function runInTokenTeamScope<T>(teamId: string | readonly string[], fn: () => T): T {
+  const teamIds = typeof teamId === 'string' ? [teamId] : [...teamId]
+
+  return scope.run({ teamIds }, fn)
 }
 
 /**
@@ -22,7 +24,14 @@ export function outsideTokenTeamScope<T>(fn: () => T): T {
 
 /** The team the current request is limited to, or undefined for no limit. */
 export function tokenTeamScope(): string | undefined {
-  return scope.getStore()?.teamId
+  const teamIds = scope.getStore()?.teamIds
+
+  return teamIds?.length === 1 ? teamIds[0] : undefined
+}
+
+/** Every team the current request is limited to, or undefined for no limit. */
+export function tokenTeamScopes(): readonly string[] | undefined {
+  return scope.getStore()?.teamIds
 }
 
 /**
@@ -30,17 +39,24 @@ export function tokenTeamScope(): string | undefined {
  * nothing at all when the caller names another one. Undefined without a token
  * limit, so callers keep their usual filter. Team-less rows never match.
  */
-export function tokenTeamFilter(teamId: string | undefined): string | { $in: [] } | undefined {
-  const limit = tokenTeamScope()
+// eslint-disable-next-line sonarjs/function-return-type -- a team id or a Mongo $in filter
+export function tokenTeamFilter(
+  teamId: string | undefined,
+): string | { $in: string[] } | undefined {
+  const limit = tokenTeamScopes()
 
   if (limit === undefined) return undefined
+  if (teamId !== undefined) return limit.includes(teamId) ? teamId : { $in: [] }
+  if (limit.length === 1) return limit[0]
 
-  return teamId === undefined || teamId === limit ? limit : { $in: [] }
+  return { $in: [...limit] }
 }
 
 /** Whether a request limited by an agent token may touch `teamId`. */
 export function inTokenTeamScope(teamId: string | undefined): boolean {
-  const limit = tokenTeamScope()
+  const limit = tokenTeamScopes()
 
-  return limit === undefined || limit === teamId
+  if (limit === undefined) return true
+
+  return teamId !== undefined && limit.includes(teamId)
 }

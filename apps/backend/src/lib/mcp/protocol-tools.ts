@@ -108,6 +108,13 @@ export const TOOL_DEFINITIONS = [
             'connect an account are answered in Nuphos only. For a tool_authorization, ' +
             'prompt is "approve" or "deny".',
         },
+        expected_version: {
+          type: 'string',
+          description:
+            'With request_id: answer only if the open question still has this version. ' +
+            'If it changed, the answer is refused with decision_changed and the question ' +
+            'stays open. Read the current version from nuphos_check.',
+        },
         context: {
           type: 'object',
           description:
@@ -128,7 +135,8 @@ export const TOOL_DEFINITIONS = [
       'requests; answer one with nuphos_ask request_id), "completed" (with the ' +
       'answer) or "failed". Use this after nuphos_ask times out, to follow a ' +
       'long-running request, or to read an existing Task: from_index returns a ' +
-      'page of its transcript.',
+      'page of its transcript. Each open question includes its version, whether it ' +
+      'allows several choices (multi_select), and any attachments with name and type.',
     inputSchema: {
       type: 'object',
       properties: {

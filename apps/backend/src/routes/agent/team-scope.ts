@@ -3,7 +3,7 @@ import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { parseUrlContext } from '@/lib/agent/url-context'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
-import { tokenTeamScope } from '@/lib/identity/token-team-scope'
+import { tokenTeamScopes } from '@/lib/identity/token-team-scope'
 import { MANAGED_CONNECTOR_IDS } from '@/lib/managed-connector-types'
 import { isTeamIdShape } from '@/lib/team-id'
 import { PERSONAL_CREDENTIAL_PROVIDERS as PERSONAL_PROVIDERS } from '@/models/personal-credentials'
@@ -62,13 +62,17 @@ export async function resolveVerifiedTeamId(
   c: Context<{ Variables: AuthVariables }>,
   candidate: string | undefined,
 ): Promise<string | undefined> {
-  const limit = tokenTeamScope()
+  const limit = tokenTeamScopes()
 
-  if (limit && candidate && candidate !== limit) {
-    throw new AppError(403, 'team_out_of_scope', 'This agent token is limited to another team')
+  if (limit) {
+    if (candidate && !limit.includes(candidate)) {
+      throw new AppError(403, 'team_out_of_scope', 'This token is limited to other teams')
+    }
+    if (candidate) return candidate
+
+    return limit.length === 1 ? limit[0] : undefined
   }
-
-  if (limit || !candidate) return limit
+  if (!candidate) return undefined
   if (!isTeamIdShape(candidate)) return undefined
   const userId = c.get('userId')
   const membership = await getTeamMembership(userId, candidate)
